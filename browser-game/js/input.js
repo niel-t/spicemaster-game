@@ -319,14 +319,29 @@ function updateTouchUI(dt) {
 }
 
 // touch screens on a mission: the objective, the health / weapon panel and the parking box share the top-left corner,
-// so they stack under each other (the objective can be one line or four)
+// so they stack under each other (the objective can be one line or four). The Nachtklus strip (alarm, bag) goes in a
+// row of its own under the area name and the money, and the score box and the floor plan stack down the right side,
+// so nothing piles up on an upright phone (2026-11-28 phone pass).
 let stackT = 0, stacked = false;
+const STK = ['objective', 'nvHud', 'nvPark', 'nvHeist', 'nvScore', 'nvMap'];
 function stackLeft(inM) {
-  const els = ['nvHud', 'nvPark'].map($).filter(Boolean);
-  if (!inM || mode !== 'touch') { if (stacked) { for (const el of els) el.style.top = ''; stacked = false; } return; }
+  const els = STK.map($).filter(Boolean), map = $('nvMap');
+  const reset = () => { for (const el of els) el.style.top = ''; if (map) map.style.left = map.style.right = map.style.transformOrigin = ''; document.body.classList.remove('in-heist'); };
+  if (!inM || mode !== 'touch') { if (stacked) { reset(); stacked = false; } return; }
   if ((stackT = (stackT + 1) % 6)) return; stacked = true; // ten times a second is plenty
-  const ob = $('objective'); let y = ob && shown(ob) && ob.style.opacity !== '0' ? ob.getBoundingClientRect().bottom + 8 : 40;
-  for (const el of els) { if (!shown(el)) continue; const t = Math.round(y) + 'px'; if (el.style.top !== t) el.style.top = t; y += el.offsetHeight + 8; }
+  const vis = (el) => el && shown(el) && el.style.opacity !== '0';
+  const bot = (el) => (vis(el) ? el.getBoundingClientRect().bottom : 0);
+  const put = (el, y) => { const t = Math.round(y) + 'px'; if (el.style.top !== t) el.style.top = t; };
+  const land = innerWidth > innerHeight && innerHeight <= 500; // a phone on its side: the mission buttons take the right side's middle
+  let y0 = Math.max(bot($('area')), bot($('money')), 8) + 6;
+  const hs = $('nvHeist'), heist = vis(hs);
+  document.body.classList.toggle('in-heist', heist);
+  if (heist) { if (land) put(hs, 8); else { put(hs, y0); y0 = hs.getBoundingClientRect().bottom + 6; } }
+  if (map) { const l = land ? 'calc(12px + env(safe-area-inset-left))' : ''; if (map.style.left !== l) { map.style.left = l; map.style.right = land ? 'auto' : ''; map.style.transformOrigin = land ? 'left top' : ''; } }
+  let y = y0;
+  for (const id of land ? ['objective', 'nvHud', 'nvPark', 'nvMap'] : ['objective', 'nvHud', 'nvPark']) { const el = $(id); if (!vis(el)) continue; put(el, y); y = el.getBoundingClientRect().bottom + 8; }
+  y = Math.max(y0, bot($('kit')) + 4);
+  for (const id of land ? ['nvScore'] : ['nvScore', 'nvMap']) { const el = $(id); if (!vis(el)) continue; put(el, y); y = el.getBoundingClientRect().bottom + 8; }
 }
 // mission buttons: one row from the right edge, just above the thumb zones, wrapping upward only when the row would
 // cross into the left half (the night-vision, grenade and plate buttons come and go, so CSS alone can't place them)
@@ -339,7 +354,7 @@ function layoutMission(inM) {
   for (const id of ids) { const el = $(id); el.style.right = el.style.bottom = ''; }
   if (!inM) return;
   const W = innerWidth, H = innerHeight, gap = 8, maxW = W * (W > H ? 0.6 : 0.96);
-  let x = 14, y = H * 0.58 + 8, rowH = 0;
+  let x = 14, y = H > W ? Math.min(H * 0.58 + 8, 200) : H <= 500 ? Math.round(H * 0.5) : H * 0.58 + 8, rowH = 0; // upright: just above the aim stick's resting spot, in thumb reach (2026-11-28)
   for (const el of els) {
     const w = el.offsetWidth, h = el.offsetHeight;
     if (x + w > maxW && x > 14) { x = 14; y += rowH + gap; rowH = 0; }
