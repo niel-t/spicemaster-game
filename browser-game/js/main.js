@@ -65,7 +65,8 @@ import { createActivists } from './activists.js'; // the protesters' picket on t
 import { createStreetFolk } from './streetfolk.js'; // passers-by as archetypes: props, poses, habits, their own [E]
 import { createBalloons } from './balloons.js';
 import { createPortraits } from './portrait.js'; // Freddy Sr. and Eddy Jr. photos that talk and blink // Frutiger Aero speech balloons, kept on screen
-import { fitFov, createAutoQuality, shadowSize, IS_PHONE } from './mobile.js'; // phones and tablets: auto graphics, upright camera
+import { fitFov, createAutoQuality, shadowSize, IS_PHONE } from './mobile.js';
+import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
 import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schiptagat and rides along
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
 let mission = null; // Mission 1: Spekbuurt (js/mission.js)
@@ -3501,6 +3502,7 @@ mission = initMission({ tod: () => (klok ? klok.tod() : null), onEvent: (t, x) =
   arrived: (i) => razimArrived(i), left: () => razimLeft(), // Razim sometimes waits by the van (above)
   makeVan: () => oof.clone(true), brand: () => liveryNow(), save: () => writeSave(), kitChanged: () => kitText(), shop: SHOP, streetTargets, streetHit: hitStreetPerson, setBounds: (b) => { BOUNDS.cur = b; }, updateObjective, setArea: (t) => { $('area').textContent = t; } });
 initInput({ state, getMission: () => mission, canvas, beep, toast, gfx: post, fonts });
+initMobileUI({ state });
 // the drive to the next district (js/rit.js): from the van map once Kipkruidenkwartier is yours
 { const enter0 = mission.enter; mission.enter = (id, o) => { const r = enter0(id, o); if (r !== null && regulars) regulars.raidStart(); if (r !== null && freddy) freddy.onMission('enter', o || {}); const tip = () => { if (mission.arriving && mission.arriving()) { setTimeout(tip, 500); return; } tips.show(o && o.heist ? 'heist' : o && o.defend ? 'siege' : o && o.remix ? 'remix' : 'mission'); }; setTimeout(tip, 1600); return r; }; } // Shooki's first-time tips (after the joint intro and the van arrival)
 // the snelweg politie (js/snelpolitie.js): stats, the fine, and Garage Mo hearing about it (the turbo unlocks in js/garage.js)

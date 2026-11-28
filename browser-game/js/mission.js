@@ -1255,7 +1255,7 @@ export function initMission(ctx) {
     for (const dc of HS.docs || []) if (!dc.taken) dc.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006 + dc.g.position.x) * 0.3;
     heistHud();
   }
-  const heistEl = document.createElement('div');
+  const heistEl = document.createElement('div'); heistEl.id = 'nvHeist';
   heistEl.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;display:none;font-family:"Press Start 2P",monospace;font-size:11px;color:#fff;text-shadow:2px 2px 0 #000;text-align:center;pointer-events:none';
   document.body.appendChild(heistEl);
   function heistHud() {
