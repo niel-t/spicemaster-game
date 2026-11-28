@@ -237,7 +237,7 @@ export function createEconomy(deps) {
     if (fresh && deps.onPlan) deps.onPlan(); if (deps.save) deps.save(); return true;
   }
   function endDay(why) { return advance(why || 'asleep'); }
-  const DID = { loods: 'warehouse work', rit: 'delivery run', levering: 'Klusbord delivery', politie: 'police search' };
+  const DID = { loods: 'warehouse work', rit: 'delivery run', levering: 'Klusbord delivery', politie: 'police search', deal: 'Klusbord deal' };
   function planLine() { // one line for the HUD
     const t = today();
     if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day`;
@@ -635,7 +635,7 @@ export function createEconomy(deps) {
       const cost = Math.round(price(j.ing, 'std') * (1 - j.off)) * j.kg;
       if (space() < j.kg) return 'Not enough room in the warehouse.';
       if (state.money < cost) return `Not enough Wilders (${fmt(cost)}).`;
-      e.stock[key(j.ing, 'std')] = stockOf(j.ing, 'std') + j.kg; deps.addMoney(-cost, el); j.done = true; if (deps.save) deps.save(); return null;
+      e.stock[key(j.ing, 'std')] = stockOf(j.ing, 'std') + j.kg; deps.addMoney(-cost, el); j.done = true; work('deal'); if (deps.save) deps.save(); return null; // fetching the driver's kilos is a Klusbord job too: it counts as the day's work (playtest 2026-11-28: Shooki and the rest-day toast both promise that)
     }
     return null;
   }

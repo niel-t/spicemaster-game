@@ -190,7 +190,7 @@ export function lessons(c) {
       { pc: true, at: () => document.querySelector('#winbody [data-sell]'), wait: () => state.step !== 'sell', doing: () => `Sell all (${state.sold.size}/6)`, say: 'Click <b>Sell</b>. All six, bro. Watch your Wilders go up.' },
     ],
     'c0:hire': [
-      { pc: true, say: () => `${W()}. Look at you. Now we make money <i>work</i>: a mixing table and a Naknik to mix spice on it.` },
+      { pc: true, skip: () => state.table, say: () => `${W()}. Look at you. Now we make money <i>work</i>: a mixing table and a Naknik to mix spice on it.` }, // (skip once the table is bought: after a reload Shooki sent Eddy back to the PC instead of to Dad)
       { pc: true, at: () => c.icon('mixing table'), wait: () => state.table || c.tab('shop'), doing: 'Open it', say: 'First a <b>mixing table</b>. No table, no spice. Click <b>Buy mixing table</b> on the desktop.' },
       { pc: true, at: '#tableBtn', wait: () => state.table, doing: 'Buy the table', say: 'Steel table, bowls, sacks. W 600. Buy it.' },
       { pc: true, at: () => c.icon('Naknik'), wait: () => state.naknik > 0 || c.tab('hire'), doing: 'Open it', say: 'Now somebody to mix. Open the <b>Naknik Uitzendbureau</b>.' },
@@ -221,7 +221,7 @@ export function lessons(c) {
     ],
     'tour:raid': [
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'Enough reading. Time for work. Log off.' },
-      { world: c.pos.oof, wait: () => state.inPC || !tut.at('raid'), doing: 'Get in the van', say: 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). <b>Spekbuurt</b> is a Lampas joint around the corner. Three guys. Take it, and they buy your spice.' },
+      { world: c.pos.oof, wait: () => state.inPC || !tut.at('raid'), doing: 'Get in the van', say: 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). <b>Spekbuurt</b> is a Lampas butcher around the corner, full of Lampas. Don\'t run in swinging: stay out of their yellow cones, creep up behind one and press <b>E</b> for a quiet takedown. Take it, and they buy your spice.' },
       { wait: () => !tut.at('raid'), doing: 'Take Spekbuurt', say: 'Pick <b>Spekbuurt</b> and drive. A raid takes the whole day: when you get back, the market day turns.' },
     ],
     'tour:rapport': [

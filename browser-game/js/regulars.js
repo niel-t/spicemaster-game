@@ -32,7 +32,7 @@ const CAST = [
   { key: 'sjonnie', name: 'Sjonnie', at: [37, -4.7], face: 0,
     look: mk({ skin: 0xdcae90, hair: 0x6a5a4a, hs: 'curly', stubble: 1, body: 'slim', shirt: 0x6a6a62, jacket: 0x1e2e6a, pants: 0x1a1a22, sleeves: 'long', calm: 0.2 }),
     hi: ['Fifteen cents a bottle, Eddy. Fifteen. I am a millionaire in bottles.', 'People throw away money every day. I just bend down.', 'I hear things. Bottles hear things. Under the tables, in the bins.'] },
-  { key: 'visser', name: 'Mevrouw Visser', at: [3.4, -5.5], face: 0,
+  { key: 'visser', name: 'Mevrouw Visser', at: [-9.6, -5.4], face: Math.PI * 0.9, // west end of the warehouse front, staring at it (she stood on Shooki's spot by the door and stole his E)
     look: mk({ fem: 1, skin: 0xf0c8aa, hair: 0xcbb98e, hs: 'normal', glasses: 1, body: 'slim', shirt: 0x6a4a3a, jacket: 0xc8b48a, pants: 0x3a3a3a, skirt: 0x3a3a3a, sleeves: 'long', calm: 1, smile: 0 }),
     hi: ['Meneer. The VvE has received complaints. From me.', 'Forklift beeps at six in the morning. SIX.', 'I have a folder on you. It is a thick folder.'] },
   { key: 'lotte', name: 'Lotte de Vlogger', at: [27.4, 11.6], face: Math.PI,

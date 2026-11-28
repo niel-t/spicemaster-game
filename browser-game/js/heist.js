@@ -142,7 +142,7 @@ export function createHeists(deps) {
     let out = `<div class="well"><b>Plannenbord</b> · tonight's Nachtklussen · bag: <b>${cap()} slots</b> per trip to the van · clean nights: <b>${h.clean}</b> of ${h.runs}${h.freePlans ? ` · free floor plans: <b>${h.freePlans}</b> (from a spy module or a Naknik scout)` : ''}<br><small>Sneak in at night, fill the bag, carry it out to the Oofmobiel, drive home. Being seen fills the alarm; a full alarm turns it into a loud raid (heat). A floor plan shows the guards' sight cones. Every hit on a faction makes them more careful next time.</small></div>`;
     out += '<table class="list" style="margin-top:8px"><tr><th>Target</th><th>What\'s there</th><th>Guards</th><th></th></tr>';
     for (const [n, t] of h.targets.entries()) {
-      const planned = h.plans[t.id] === day() || t.tutorial, s = h.susp[t.faction] || 0;
+      const planned = h.plans[t.id] === day() || t.tutorial || t.ext, s = h.susp[t.faction] || 0;
       const lock = lockOf(t), J = JOBS[t.kind];
       out += `<tr${lock ? ' style="opacity:.6"' : ''}><td><b>${t.title}</b><br><small>${FNAME[t.faction] || ''}${t.tutorial ? ' · tutorial' : J && t.kind !== 'kratten' ? ` · <b>${J.name}</b>` : ''}</small></td><td><small>${t.note}</small></td><td><small>${t.guards || (t.kind === 'stroom' ? 'torches' : s ? `on edge (+${Math.min(4, s)})` : 'skeleton crew')}</small></td><td>${lock ? `<small style="color:#888">🔒 ${lock}</small>` : `${planned ? '<small style="color:#070">floor plan ✓</small><br>' : `<button class="b95" data-hplan="${n}">${h.freePlans ? `Free floor plan (${h.freePlans} left)` : `Floor plan ${fmt(PLAN_COST)}`}</button><br>`}<button class="b95" data-hgo="${n}" style="margin-top:4px">Go tonight</button>`}</td></tr>`;
     }
