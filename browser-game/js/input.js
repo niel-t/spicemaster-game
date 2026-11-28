@@ -117,7 +117,7 @@ export function controlsTable() {
     ['Map', 'M', 'RB', 'KAART'], ['Inventory', 'I', '—', 'INV'], ['Back / close', 'Esc', 'B', '✕'], ['Grenade (hold, let go)', 'G · Q type', '—', 'GRANAAT · ▸'], ['Spare plate', 'H', '—', 'PLAAT'], ['Phone', 'T', '—', 'SHMOKIA'], ['Restart mission', 'Backspace', 'Back', 'OPNIEUW'], ['Pause', 'P', 'Start', 'II']];
   return `<table><tr><th></th><th>Keyboard</th><th>Controller</th><th>Touch</th></tr>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join('')}</tr>`).join('')}</table>`;
 }
-function canPause() { return ctx && ctx.state.step !== 'title' && !ctx.state.inDialogue && !overlay(); }
+function canPause() { return ctx && ctx.state.step !== 'title' && !ctx.state.inDialogue && !overlay() && !(ctx.getMission() && ctx.getMission().arriving && ctx.getMission().arriving()); } // a raid's intro owns Esc (its OVERSLAAN skip), not the pause menu
 export function setPaused(on) {
   if (on && !canPause()) return; if (!on && !paused) return;
   paused = on; pausedAt = performance.now(); releaseAll();
@@ -334,9 +334,10 @@ function stackLeft(inM) {
   const put = (el, y) => { const t = Math.round(y) + 'px'; if (el.style.top !== t) el.style.top = t; };
   const land = innerWidth > innerHeight && innerHeight <= 500; // a phone on its side: the mission buttons take the right side's middle
   let y0 = Math.max(bot($('area')), bot($('money')), 8) + 6;
+  const yNight = Math.max(y0, bot($('income')) + 4, bot($('kit')) + 4); // the night-job strip also clears the line and kit under the money (playtest 2026-11-28)
   const hs = $('nvHeist'), heist = vis(hs);
   document.body.classList.toggle('in-heist', heist);
-  if (heist) { if (land) put(hs, 8); else { put(hs, y0); y0 = hs.getBoundingClientRect().bottom + 6; } }
+  if (heist) { if (land) put(hs, 8); else { put(hs, yNight); y0 = hs.getBoundingClientRect().bottom + 6; } }
   if (map) { const l = land ? 'calc(12px + env(safe-area-inset-left))' : ''; if (map.style.left !== l) { map.style.left = l; map.style.right = land ? 'auto' : ''; map.style.transformOrigin = land ? 'left top' : ''; } }
   let y = y0;
   for (const id of land ? ['objective', 'nvHud', 'nvPark', 'nvMap'] : ['objective', 'nvHud', 'nvPark']) { const el = $(id); if (!vis(el)) continue; put(el, y); y = el.getBoundingClientRect().bottom + 8; }

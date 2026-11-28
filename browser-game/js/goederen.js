@@ -134,6 +134,7 @@ export function createGoederen(deps) {
   function timeout(k) {
     const j = G()[k], K = KIND[k];
     if (j.night) { j.night = false; j.st = 'due'; j.prog = 0; show(k, false); deps.addMoney(-WACHTGELD); deps.toast('TE LAAT', `${K.who} has gone. He is back at ${deps.fmt(SLOTS[k][0])}, and he charges the second trip: −W ${WACHTGELD}.`, 5); deps.save(); return; }
+    if (deps.naknik() > 0) { finish(k, false); return; } // the crew was there all slot: a clock that jumped past it (waiting for dark, a raid) is no reason for wachtgeld (playtest 2026-11-28)
     j.st = 'done'; show(k, false); deps.addMoney(-WACHTGELD);
     if (k === 'in') { const got = econ.receive ? econ.receive() : 0; deps.toast('WACHTGELD', `Nobody came out. The driver stacked ${Math.round(got || j.kg)} kg on the pavement himself and wrote a bill: −W ${WACHTGELD}.`, 5); }
     else deps.toast('WACHTGELD', `The koerier waited until ${deps.fmt(SLOTS.out[1])} and left empty. The joints get their blend late tonight: −W ${WACHTGELD}.`, 5);

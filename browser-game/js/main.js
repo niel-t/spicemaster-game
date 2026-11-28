@@ -1565,7 +1565,15 @@ const state = { step: 'title', money: 0, shown: 0, listed: new Set(), sold: new 
   raids: 0, loan: { amount: 1000, out: false, at: 0 }, metNabil: false, metSchmatzel: false, armed: false };
 function setObjective(t) { ui.obj.innerHTML = t; }
 let toastT = 0;
-function toast(big, small = '', t = 2.6) { if (hub) hub.noteToast(big); ui.toast.innerHTML = big + (small ? `<small>${small}</small>` : ''); ui.toast.style.display = 'block'; toastT = t; }
+// a burst of long toasts (the morning: market day, Maandag bills, a strike) queues up instead of wiping each other out;
+// short ones still replace each other as before (playtest 2026-11-28: Pa's first-bills note was never seen)
+const toastQ = []; let toastAt = 0, toastLong = false;
+function toast(big, small = '', t = 2.6) {
+  const now = performance.now();
+  if (toastT > 0 && toastLong && t >= 4 && now - toastAt < 1500 && toastQ.length < 3) { toastQ.push([big, small, t]); return; }
+  showToast(big, small, t);
+}
+function showToast(big, small, t) { if (hub) hub.noteToast(big); ui.toast.innerHTML = big + (small ? `<small>${small}</small>` : ''); ui.toast.style.display = 'block'; toastT = t; toastAt = performance.now(); toastLong = t >= 4; }
 function addMoney(n, fromEl) {
   if (stats) stats.money(n);
   if (hub) hub.noteMoney(n, fromEl && fromEl.textContent ? fromEl.textContent.replace(/\s+/g, ' ').replace(/\(.*$/, '').trim().slice(0, 40) : (state.inPC && pcTab && $('pc').style.display === 'block' ? (icons.find(([id]) => id === pcTab) || [, , ''])[2] : ''));
@@ -2049,7 +2057,7 @@ addInteract({ obj: shopDoor, pos: () => new THREE.Vector3((PS.doorX0 + PS.doorX1
   label: () => ['russian', 'free'].includes(state.step) ? 'Open the door · Pandjeshuis Spasibo' : 'Pandjeshuis Spasibo · locked',
   act: () => { if (['russian', 'free'].includes(state.step)) openShopDoor(); else toast('LOCKED', 'A note on the door: "Back in 5 minutes. Or 5 days." · R.', 2.2); } });
 junkDefs.forEach((d) => addInteract({
-  obj: d.group, pos: () => d.group.position, r: 1.9,
+  obj: d.group, pos: () => d.group.position, r: 1.9, low: () => state.listed.has(d.id), // a listed machine never hides the unlisted one beside it (playtest 2026-11-28)
   enabled: () => state.step !== 'talk' && !state.sold.has(d.id) && d.group.visible,
   label: () => state.listed.has(d.id) ? `${d.name} · listed (sell it on the PC)` : `List for sale: ${d.name}`,
   act: () => {
@@ -2170,7 +2178,7 @@ function updateObjective() {
     talk: 'Talk to <b>Freddy Sr.</b> He\'s waiting for you in the warehouse.',
     list: `List the old shoarma junk for sale: walk up to each machine and press <b>E</b> (${n}/${N}).`,
     sell: `Sell everything on <b>Kaasplaats</b> using the Kaasdows XL PC at the back (${s}/${N} sold).`,
-    hire: !state.table ? `Buy a <b>mixing table</b> on the PC (W ${TABLE_COST}).` : state.naknik === 0 ? `Hire your first <b>Naknik</b> on the PC (W ${NAKNIK_COST}).` : 'Talk to <b>Freddy Sr.</b> one last time.',
+    hire: !state.table ? `Buy a <b>mixing table</b> on the PC (W ${TABLE_COST}).` : state.naknik === 0 ? `Hire your first <b>Naknik</b> at the <b>Naknik Uitzendbureau</b> on the PC.` : 'Talk to <b>Freddy Sr.</b> one last time.',
     map: 'Check the <b>map of Kaasland</b> on the PC or in the Oofmobiel.',
     dad2: 'Talk to <b>Freddy Sr.</b> one last time.',
     russian: 'Visit <b>The Russian</b>: go inside <b>Pandjeshuis Spasibo</b>, east end of the street.',
@@ -2254,6 +2262,7 @@ function applySave(d) {
   tips.migrate(s.tips);
   state.guide = s.guide && typeof s.guide === 'object' ? { done: { ...(s.guide.done || {}) }, off: !!s.guide.off } : { done: {}, off: false }; // Shooki's guided cards pick up wherever the save is
   state.kit = Array.isArray(s.kit) ? s.kit.slice() : []; state.ammo = { ...(s.ammo || {}) }; if (s.pool) state.pool = { ...s.pool };
+  if (state.step === 'russian' && state.metRussian && state.kit.includes('maboota')) state.step = 'free'; // saved inside the Russian's shop: Chapter 0 was done (playtest 2026-11-28: it reloaded into a 'press Esc' card with no shop)
   state.loan = { amount: 1000, out: false, at: 0, ...(s.loan || {}) };
   state.listed = new Set(s.listed || []); state.sold = new Set(s.sold || []); state.shown = state.money = +s.money || 0;
   for (const j of junkDefs) { if (state.sold.has(j.id)) { j.solid.off = true; j.group.visible = false; } else if (state.listed.has(j.id)) j.tag.visible = true; }
@@ -3434,12 +3443,12 @@ function tick() {
     if (it.enabled && !it.enabled()) continue;
     const p = it.pos(), dx = p.x - player.position.x, dz = p.z - player.position.z, d = Math.hypot(dx, dz);
     if (d >= it.r) continue;
-    const score = d - (d > 0.05 ? (dx * fx + dz * fz) / d : 1) * 0.6; // two things in reach: the one Eddy faces wins
+    const score = d - (d > 0.05 ? (dx * fx + dz * fz) / d : 1) * 0.6 + (it.low && it.low() ? 1.2 : 0); // two things in reach: the one Eddy faces wins (a thing already dealt with gives way)
     if (score < best) { best = score; current = it; }
   }
   if (current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding())) { showPrompt(current); }
   else { ui.prompt.style.display = 'none'; promptFor = null; }
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toast.style.display = 'none'; }
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
   // camera: Neon Vice-style high top-down, eased
   const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * Math.min(1, dt * 2); // a car pulls the camera back, more at speed
   const off = new THREE.Vector3(0, 12.5 * zoom * driveZoom, 6 * zoom * driveZoom);
