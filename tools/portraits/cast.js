@@ -236,6 +236,17 @@ Object.assign(EXTRA, {
   rosy: `<ellipse cx="80" cy="192" rx="22" ry="13" fill="#e8605a" opacity=".32"/><ellipse cx="178" cy="194" rx="22" ry="13" fill="#e8605a" opacity=".32"/>`,
   chain: `<path d="M92 246 q36 46 72 0" fill="none" stroke="#c8ccd2" stroke-width="6"/><path d="M92 246 q36 46 72 0" fill="none" stroke="#7a7e84" stroke-width="2.5" stroke-dasharray="4 4"/>`,
 });
+// ---- McWey (2026-11-29): Eddy's mate who only lives on the phone (js/mcwey.js). From his Neon Vice photo: shaved head,
+// full ginger-brown beard, blue-grey smiling eyes, teal-and-pink patterned open-collar shirt, gold chain. Blue Kaasplaats backdrop.
+Object.assign(CLOTHES, {
+  mcweyShirt: (o) => `<defs><pattern id="mcw${o.id}" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><rect width="26" height="26" fill="#1f6f6a"/><path d="M3 8 q6 -7 12 0 q-6 6 -12 0z" fill="#e88aa0"/><path d="M15 20 q5 -6 10 0 q-5 5 -10 0z" fill="#f2e6d0"/><path d="M2 21 l6 -3 M17 5 l5 3" stroke="#0e3e3a" stroke-width="2"/></pattern></defs>
+<path d="${BODY}" fill="url(#mcw${o.id})" ${ST} stroke-width="4"/><path d="M98 244 l30 40 l30 -40 q-30 12 -60 0z" fill="${o.shade}" ${ST} stroke-width="3"/>
+<path d="M98 244 l-22 30 l22 12 l30 -2z M158 244 l22 30 l-22 12 l-30 -2z" fill="url(#mcw${o.id})" ${ST} stroke-width="3.5" stroke-linejoin="round"/>`,
+});
+Object.assign(EXTRA, {
+  goldChain: `<path d="M100 250 q28 40 56 0" fill="none" stroke="#e2b84a" stroke-width="5.5"/><path d="M100 250 q28 40 56 0" fill="none" stroke="#8a6a1e" stroke-width="2" stroke-dasharray="3 4"/>`,
+});
+CAST.mcwey = { skin: '#eab496', shade: '#c88e72', w: 0.96, hair: 'bald', hc: '#c09070', brows: 'happy', bc: '#8a5a34', eyes: 'narrow', iris: '#5a7a8e', beard: 'short', brd: '#9a6034', mouth: 'smirk', clothes: 'mcweyShirt', extras: ['goldChain'], tint: ['#dce8f8', '#7a9ad8', '#1e2e5a'] };
 // ---- the rivals (2026-11-28): Hans & Conny Blokaas of Blokaas Specijeren, Almere (js/blokaas.js). Lilac backdrop, the rival colour on the map
 const RIVAL = ['#e6d8f4', '#a888d0', '#3a2458'];
 Object.assign(CAST, {
