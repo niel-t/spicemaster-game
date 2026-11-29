@@ -91,12 +91,14 @@ body.touch #vandaag{top:auto;bottom:auto;top:calc(150px + env(safe-area-inset-to
   document.head.appendChild(css); document.body.appendChild(el);
   let folded = null, popId = null;
   el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.vd-h')) { folded = !isFolded(); render(); } });
-  const isFolded = () => (folded === null ? !!(deps.isTouch && deps.isTouch()) : folded);
-  function flash(id, w) { popId = id; render(); setTimeout(() => { popId = null; }, 900); deps.toast('VANDAAG', `${GOALS[id].label(S().goals.find((g) => g.id === id).n)}: done. +${fmt(w)}`, 2.5); }
+  let peekUntil = 0, goalsKey = ''; // folded to a pill by default (UI pass 2026-11-29); it opens for a few seconds when a goal ticks or new goals arrive
+  const isFolded = () => (performance.now() < peekUntil ? false : folded === null ? true : folded);
+  function flash(id, w) { popId = id; peekUntil = performance.now() + 5000; render(); setTimeout(() => { popId = null; }, 900); deps.toast('VANDAAG', `${GOALS[id].label(S().goals.find((g) => g.id === id).n)}: done. +${fmt(w)}`, 2.5); }
   let last = '';
   function render(force) {
     const v = S(), show = live() && v.goals.length && !deps.hidden();
     if (!show) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
+    const gk = v.goals.map((g) => g.id).join(','); if (gk !== goalsKey) { if (goalsKey) peekUntil = performance.now() + 7000; goalsKey = gk; }
     const done = v.goals.filter((g) => g.done).length, w = RANK_PAY[rank()];
     const html = `<div class="vd-h"><img src="./assets/face_shooki_sq.jpg" alt=""><div class="vd-t">Shooki · vandaag<b>${done === v.goals.length ? 'Klaar voor vandaag!' : 'Three things for today'}</b></div><div class="vd-n">${done}/${v.goals.length}</div></div>
       <ul>${v.goals.map((g) => { const G = GOALS[g.id], cnt = g.n > 1 && !g.done && !G.money ? ` <em>${G.abs ? Math.min(g.n, Math.max(0, valOf(G))) : g.prog}/${g.n}</em>` : ''; return `<li class="${g.done ? 'ok' : ''}${popId === g.id ? ' pop' : ''}"><i></i><span>${G.label(g.n)}${cnt}</span><small>${g.done ? '' : '+' + fmt(w)}</small></li>`; }).join('')}</ul>
