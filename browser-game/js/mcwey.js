@@ -2,7 +2,8 @@
 // - He sends Kaasplaats links to expensive cars with absurd kilometres (geld verbranden) and to Kaaslex watches, and
 //   wants Eddy's opinion. Click the text (or open it under McWey in the Shmokia) and the ad opens. The player picks how
 //   Eddy answers: go for it, sensible, or blunt. Blunt answers make him sulk in texts. He almost never actually buys.
-// - He moans about his job at Kaapra: the planning, his manager Ruud, the scanner, the night shift, the coffee machine.
+// - He moans about his job as an account manager at Kaapra (logistics): targets, clients, Teams, the forecast, Ruud,
+//   his Opal lease car. Every pool is drawn from a shuffled bag, so a text does not come back until the pool ran out.
 // - He never visits Eddy. He only asks Eddy to come to HIM (gamen, a toertje that starts at his place). Go and two hours
 //   pass (klok.pass) and he leaves Eddy alone for a few days; ask him to come over instead and he always has an excuse.
 // Texts and calls wait while Eddy is in a fight, a menu or a conversation (phone.js ring() queues the call, the SMS card
@@ -50,9 +51,9 @@ const WATCH_BLURBS = [
 ];
 // McWey's own lists: he sums every ad up in bullets, lots of pluses and a minus he waves away (Tristan, 2026-11-29)
 const PROS = {
-  car: ['goed geluid', 'veel ruimte', 'investering in de toekomst', 'leren bekleding', 'stoelverwarming', 'iedereen kijkt', 'sneller dan Ruud', 'kan ik in slapen na een nachtdienst',
+  car: ['goed geluid', 'veel ruimte', 'investering in de toekomst', 'leren bekleding', 'stoelverwarming', 'iedereen kijkt', 'sneller dan Ruud', 'beter dan mijn leaseauto',
     'trekhaak (weet niet waarvoor)', 'klassieker over 10 jaar', 'past mijn hele leven in de kofferbak', 'V8 = rust in je hoofd', 'mooie kleur', 'xenon'],
-  watch: ['gaat nooit omlaag in waarde', 'Ruud heeft er ook een', 'ik zie hoe laat het is', 'investering in de toekomst', 'zwaar = kwaliteit', 'past bij mijn Kaapra-hesje',
+  watch: ['gaat nooit omlaag in waarde', 'Ruud heeft er ook een', 'ik zie hoe laat het is', 'investering in de toekomst', 'zwaar = kwaliteit', 'klanten zien dat je succesvol bent',
     'krijg je respect van', 'tikt', 'kan ik doorgeven aan mijn kinderen (als ik die krijg)', 'glimt'],
 };
 const CONS = {
@@ -64,6 +65,9 @@ const PLACES = ['Purmerend', 'Zaandam', 'Almere-Buiten', 'Hoofddorp', 'Lelystad'
 
 // what McWey texts before a link
 const LINK_INTRO = [
+  ['klant had er eentje voor de deur', 'ik wil die ook', 'voor de uitstraling'],
+  ['als account manager moet je representatief zijn', 'dus eigenlijk is dit werk'],
+  ['Ruud gaat dit zien op de parkeerplaats', 'en dan gaat hij huilen'],
   ['yo eddy', 'kijk deze even', 'serieus kijk'],
   ['eddy', 'ik ben weer op Kaasplaats', 'niet boos worden'],
   ['deze is het. echt nu', 'deze is HET'],
@@ -75,26 +79,45 @@ const LINK_INTRO = [
   ['met mijn vakantiegeld erbij', 'en een beetje lenen', 'dan kan het'],
 ];
 const LINK_WATCH = [
+  ['bij klantbezoek kijkt iedereen naar je pols', 'echt', 'het is psychologie'],
+  ['ik heb een deal gesloten', 'dus ik verdien deze', 'zeg ik zelf'],
   ['eddy wat vind je van deze', 'voor op mijn werk'],
   ['bij Kaapra heeft niemand een Kaaslex', 'ik zou de eerste zijn'],
   ['Ruud heeft een Kaaslex', 'ik moet er ook een', 'principe'],
   ['zo\'n ding verliest nooit waarde', 'het is eigenlijk sparen eddy'],
 ];
 // the Kaapra moans
-const KAAPRA = [
+const KAAPRA = [ // he is an account manager at Kaapra (logistics): clients, targets, Ruud, the lease car, Teams
   ['kaapra man', 'weer 3 uur over', 'niemand zegt dankje', 'NIEMAND'],
-  ['Ruud heeft de planning weer gedaan', 'ik sta zaterdag én zondag', 'ik heb hem gevraagd waarom', 'hij zei "omdat het kan"'],
-  ['scanner doet het weer niet', 'ik scan nu met mijn hoofd', 'pakket 4000 van de dag'],
-  ['koffieautomaat bij Kaapra is kapot', 'al 3 weken', 'ze hebben er een bordje op geplakt', '"tijdelijk"'],
-  ['nachtdienst weer', 'mijn lichaam weet niet meer wat dag is', 'mijn lichaam weet niet meer wat ik ben'],
-  ['team-uitje van Kaapra', 'we gaan... naar het magazijn', 'om te "verbinden"', 'ik ben er klaar mee eddy'],
-  ['ik ga ontslag nemen', 'morgen', 'of overmorgen', 'na mijn vakantiegeld'],
-  ['ze hebben een nieuwe KPI bij Kaapra', 'glimlachen per uur', 'ik zit op 0,4'],
+  ['Ruud wil mijn forecast "realistischer"', 'ik had 1,2 miljoen staan', 'hij zei: maak er 1,4 van', 'dat is toch niet realistischer'],
+  ['klant belt om 17:58', 'ALTIJD om 17:58', 'zending staat al 3 dagen in Venlo', 'en dat is mijn schuld blijkbaar'],
+  ['QBR met Hendriks Hout vandaag', 'ze willen 12% korting', 'ik mag 2% geven', 'ik heb 7 gezegd', 'niet aan Ruud vertellen'],
+  ['ik moet mijn CRM bijwerken', '214 open taken', 'ik heb er 3 afgevinkt', 'en 9 bijgekregen'],
+  ['team-uitje van Kaapra', 'we gaan... naar het distributiecentrum', 'om te "voelen wat de klant voelt"', 'ik ben er klaar mee eddy'],
+  ['ik ga ontslag nemen', 'morgen', 'of na de jaarbonus', 'als die er komt. komt die nooit'],
+  ['nieuwe KPI bij Kaapra', 'klanttevredenheid per account manager', 'ik zit op 6,1', 'Ruud op 9,8. hij heeft geen klanten'],
   ['Ruud zei "wij zijn een familie"', 'mijn familie betaalt me niet zo slecht'],
-  ['er werkt een nieuwe bij Kaapra', 'hij is 19 en heet ook Ruud', 'het zijn er nu twee eddy'],
+  ['er is een nieuwe account manager', 'hij is 24 en heet ook Ruud', 'hij heeft mijn grootste klant gekregen', 'het zijn er nu twee eddy'],
+  ['ik zit al 4 uur in Teams', 'mijn camera staat uit', 'ik zit eigenlijk op Kaasplaats', 'niemand merkt het'],
+  ['klant vroeg of het "even sneller" kon', 'het is een container uit Shanghai', 'eddy het is een BOOT'],
+  ['mijn leaseauto is een Opal', 'een OPAL eddy', 'Ruud rijdt Audie', 'daarom kijk ik op Kaasplaats ok'],
+  ['vandaag een deal gesloten', 'grootste van het kwartaal', 'Ruud zei "lekker bezig"', 'en ging naar huis', 'ik heb nog 40 mails'],
+  ['klantbezoek in Tilburg', '2 uur rijden', 'kop koffie, 15 minuten', '2 uur terug', 'ze hadden ook kunnen mailen'],
+  ['salesmeeting om 8:00', 'Ruud heeft een nieuwe slide', '"WIN WIN WIN"', 'dat was de hele slide'],
+  ['iemand van marketing noemde mij "de klantenfluisteraar"', 'ik weet niet of dat goed is'],
+  ['de klant zegt dat de concurrent goedkoper is', 'de concurrent is Kaapra', 'een andere afdeling van Kaapra', 'ik ben tegen mezelf aan het onderhandelen'],
+  ['ik heb een LinkedIn post gemaakt', '"trots op mijn team"', '3 likes', '2 waren Ruud'],
+  ['beoordelingsgesprek volgende week', 'Ruud heeft een formulier', 'er staat "verwachtingen" op', 'en daaronder niks'],
+  ['eindejaarsdeadline', 'iedereen wil nu alles nog verzenden', 'ik slaap niet', 'ik kijk naar Bentlees'],
+  ['klant heeft me "schat" genoemd in een mail', 'ik heb "ok lieverd" teruggestuurd', 'per ongeluk', 'ik wacht op HR'],
+  ['mijn target is weer omhoog', '15%', 'mijn salaris 1,8%', 'is dat ook een kpi'],
+  ['offerte voor 300 pallets naar Polen', 'ik heb het 6 keer herberekend', 'Ruud heeft er zijn naam op gezet'],
 ];
 // he never comes to Eddy: Eddy has to come to him
 const NOTIME = [
+  ['ik heb een nieuwe bank', 'kom erop zitten', 'bij mij', 'niet bij jou'],
+  ['zondag barbecue bij mij', 'jij neemt het vlees mee', 'en de kruiden', 'en jezelf'],
+  ['ik heb Kaapra-gadgets over', 'een powerbank met logo', 'kom hem halen'],
   ['wanneer kom je nou eens langs', 'jij hebt nooit tijd', 'nooit'],
   ['kom vanavond naar mij', 'ik heb de PlayStation al aan', 'controller ligt klaar'],
   ['eddy ik heb je in 3 weken niet gezien', 'ben je dood', 'als je dood bent stuur een duimpje'],
@@ -105,6 +128,10 @@ const NOTIME = [
 ];
 // 2026-11-29 Tristan: he texts at any hour, asks questions and answers them himself (self-fulfilling prophecy)
 const PROPHECY = [
+  ['krijg ik ooit die promotie', 'nee', 'want Ruud blijft', 'zie je, ik weet het al'],
+  ['ga jij ooit naar mij toe komen', 'nee', 'ok dan weet ik dat ook weer'],
+  ['ga ik deze klant behouden', 'nee', 'ze zeggen nu al "we gaan het intern bespreken"', 'dat is het einde eddy'],
+  ['denk je dat de Porsjee kapot gaat', 'ja', 'dus ik moet hem nu kopen voordat hij kapot is'],
   ['eddy heb je tijd vanavond', 'nee he', 'dacht ik al', 'laat maar'],
   ['ga je deze link weer negeren', 'ja', 'zie je, ik ken je'],
   ['zal ik je bellen', 'je neemt toch niet op', 'ik bel niet'],
@@ -116,16 +143,19 @@ const PROPHECY = [
   ['ik ga solliciteren bij een ander bedrijf', 'ze nemen me toch niet aan', 'dus ik doe het niet', 'zie je, Kaapra voor altijd'],
 ];
 const NIGHT = [
+  ['eddy', 'het is 02:40', 'ik heb net een offerte gestuurd', 'naar de verkeerde klant'],
+  ['ik droomde dat Ruud mijn leaseauto kwam halen', 'en dat ik blij was'],
+  ['wakker?', 'ik heb 3 Kaaslexen in mijn favorieten', 'en 0 in mijn spaarrekening', 'welterusten'],
   ['ben je wakker', 'ik ook niet', 'kaasplaats is nu het beste trouwens', 'minder concurrentie'],
   ['03:00 en ik denk aan V8\'s', 'is dat normaal'],
-  ['kan niet slapen', 'nachtdienst ritme', 'wat vind jij van een Bentlee', 'eerlijk zijn'],
+  ['kan niet slapen', 'morgen 8:00 salesmeeting', 'wat vind jij van een Bentlee', 'eerlijk zijn'],
   ['eddy', 'eddy', 'slaap je', 'ok dan morgen', 'of nu'],
   ['ik lig in bed met een spreadsheet', 'als ik 84 maanden financier', 'dan kan het', 'denk ik', 'reageer niet nu, slaap maar', 'maar wat vind je'],
 ];
 const NO_PICKUP = [ // Eddy calls him: he never picks up, then texts
   ['je belde?', 'wat is er', 'ik neem nooit op, dat weet je', 'stuur gewoon een berichtje'],
   ['gemiste oproep van Eddy??', 'wie belt er nou nog', 'ben je ok', 'typ het maar'],
-  ['sorry zat in de pauze', 'telefoon lag in mijn kluisje', 'mijn kluisje bij Kaapra heeft geen bereik', 'wat wilde je'],
+  ['sorry zat in een Teams call', 'nee ik zat in drie Teams calls', 'tegelijk', 'wat wilde je'],
   ['ik zag je bellen', 'ik dacht: dat zal wel over die link gaan', 'dus. wat vond je ervan'],
 ];
 const VOICEMAIL = [
@@ -148,6 +178,8 @@ const EXCUSE = [
 ];
 
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+const bags = new Map(); // a texted list does not come back until the whole pool has been sent
+const draw = (pool) => { let b = bags.get(pool); if (!b || !b.length) { b = pool.slice().sort(() => Math.random() - 0.5); bags.set(pool, b); } return b.pop(); };
 const pick = (a, n) => a.slice().sort(() => Math.random() - 0.5).slice(0, n);
 const fmtW = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
@@ -227,7 +259,7 @@ export function initMcwey(d) {
       ['update', 'verkoper reageert niet meer', 'hij heeft me geblokkeerd', 'ik had alleen "laatste prijs?" gevraagd. 9 keer'],
       ['update', 'iemand anders was sneller', 'ZIE JE', 'jij antwoordt te laat eddy'],
       ['update', 'ik heb hem gezien', 'de "kleine lekkage" is de hele motor'],
-      ['update', 'verzekering kost W 780 per maand', 'voor mij', 'omdat ik 31 ben en bij Kaapra werk'],
+      ['update', 'verzekering kost W 780 per maand', 'voor mij', 'omdat het geen leaseauto is'],
       ['update', 'vrouw heeft hem gezien', 'nee dus'],
     ],
     watch: [
@@ -246,7 +278,7 @@ export function initMcwey(d) {
       dialogue([['Eddy Jr.', opts[i]], [MCW_NAME, rnd(REPLY[k][i])], ...(buys ? [[MCW_NAME, 'Weet je wat. Ik doe het. IK DOE HET. Ik koop hem.']] : [])], () => {
         if (buys) { s.bought++; if (k === 'car') s.car = a.m; else s.watch = a.m; queue(BOUGHT[k](a)); }
         else if (i === 0) laterTexts.push({ t: 50 + Math.random() * 60, lines: rnd(FOLLOW[k]) });
-        else if (i === 2) laterTexts.push({ t: 20 + Math.random() * 30, lines: rnd(SULK) });
+        else if (i === 2) laterTexts.push({ t: 20 + Math.random() * 30, lines: draw(SULK) });
         else if (Math.random() < 0.5) queue([rnd(['ok je hebt gelijk', 'hmm', 'ik zoek verder', 'maar hij is wel mooi'])]);
         d.save(); if (after) after();
       });
@@ -285,17 +317,17 @@ export function initMcwey(d) {
   const othersShowing = () => ['razsms', 'blksms', 'henksms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
 
   function sendLink(kind) {
-    const a = newAd(kind), intro = rnd(isWatch(a) ? LINK_WATCH : LINK_INTRO);
+    const a = newAd(kind), intro = draw(isWatch(a) ? LINK_WATCH : LINK_INTRO);
     queue([...intro, 'pluspunten:\n' + bullets(a.pros), ...(Math.random() < 0.6 ? ['minpunten:\n' + bullets(a.cons)] : [])], a);
   }
   function burst() {
     const s = S(), r = Math.random(), calm = s.calmUntil > day();
     const h = d.hour ? d.hour() : 12;
-    if ((h >= 23 || h < 7) && Math.random() < 0.6) return queue(rnd(NIGHT)); // he texts at any hour
+    if ((h >= 23 || h < 7) && Math.random() < 0.6) return queue(draw(NIGHT)); // he texts at any hour
     if (r < 0.42) sendLink();
-    else if (r < 0.62) queue(rnd(PROPHECY));
-    else if (r < 0.82 || calm) queue(rnd(KAAPRA));
-    else queue(rnd(NOTIME));
+    else if (r < 0.62) queue(draw(PROPHECY));
+    else if (r < 0.82 || calm) queue(draw(KAAPRA));
+    else queue(draw(NOTIME));
   }
 
   // ---------- come over (always to his place) ----------
@@ -334,29 +366,30 @@ export function initMcwey(d) {
       return dialogue([[MCW_NAME, hi], [MCW_NAME, `Heb je die link gezien? Die ${short(lastAd.ad)}? Nee? Ik open hem voor je. Kijk dan.`]], () => openAd(lastAd.ad));
     }
     if (r < 0.65 && s.calmUntil <= day()) {
-      return dialogue([[MCW_NAME, hi], [MCW_NAME, rnd(['Wanneer kom je nou eens langs? Echt, ik zie mijn Kaapra-scanner vaker dan jou.', 'Ik heb vanavond vrij. Ik heb NOOIT vrij. Kom je?', 'Ik heb pizza besteld. Voor twee. Raad eens wie de tweede is.'])]], () => visitChoice());
+      return dialogue([[MCW_NAME, hi], [MCW_NAME, rnd(['Wanneer kom je nou eens langs? Echt, ik zie Ruud vaker dan jou. RUUD, Eddy.', 'Ik heb vanavond vrij. Ik heb NOOIT vrij. Kom je?', 'Ik heb pizza besteld. Voor twee. Raad eens wie de tweede is.'])]], () => visitChoice());
     }
     const k = rnd([
-      ['Kaapra, Eddy. Kaapra. Ruud heeft me op de retourafdeling gezet. Weet je wat retouren zijn? Dingen die niemand wil. Net als ik daar.', 'En weet je wat het ergste is? Ik ben er goed in.'],
-      ['Ik heb vandaag 2.000 pakketten gescand. Twee duizend. Weet je hoeveel daarvan van mij waren? Nul.', 'Ik bestel nooit iets. Ik weet hoe ze behandeld worden.'],
-      ['De nieuwe koffieautomaat bij Kaapra werkt alleen met de app. De app werkt alleen op het wifi. Er is geen wifi.', 'Dus ik drink nu kraanwater uit een pakketdoosje.'],
-      ['Ruud wil dat we "eigenaarschap" nemen. Van wat? Ik heb niks. Ik heb een hesje.'],
+      ['Kaapra, Eddy. Kaapra. Ruud heeft mijn drie beste accounts aan de nieuwe Ruud gegeven. Ik heb nu een kringloopwinkel in Emmen.', 'Ze versturen twee pallets per jaar. Met kerst.'],
+      ['Ik heb vandaag zeven klanten gebeld. Zeven. Allemaal boos. Weet je waarom? Er staat een vrachtwagen stil bij Duisburg.', 'Ik ben geen vrachtwagen, Eddy. Ik ben een account manager.'],
+      ['Ruud wil dat we "eigenaarschap" nemen over onze accounts. Ik heb eigenaarschap. Ik heb ook een Opal als leaseauto.'],
+      ['Mijn bonus hangt af van een target dat in maart is verzonnen. Door Ruud. In de kroeg.', 'Op een bierviltje, Eddy. Ik heb het viltje gezien.'],
+      ['Ik moest vandaag een klant "ontzorgen". Ik heb hun probleem nu. Ik ben zorgen.'],
       ['Ruud kwam vandaag binnen met een nieuwe Kaaslex. Een NIEUWE, Eddy.', 'Dus ik moet er ook een. Dat snap je toch?'],
     ]);
     dialogue([[MCW_NAME, hi], ...k.map((l) => [MCW_NAME, l])], () => choice(MCW_NAME, '<i>McWey is moaning about Kaapra. Again.</i>', ['Neem gewoon ontslag, man.', 'Ruud klinkt als een probleem.', 'McWey, je zeurt elke dag over hetzelfde.'], (i) => {
       if (i === 2) s.blunt = (s.blunt || 0) + 1;
       const back = [
-        ['Ontslag. Ja. Morgen. Of na de vakantiegeld-uitbetaling. Of na de kerstpakketten.', 'Ontslag? Dan kan ik die Porsjee niet financieren, Eddy.'],
+        ['Ontslag. Ja. Morgen. Of na de vakantiegeld-uitbetaling. Of na de kerstpakketten.', 'Ontslag? Dan ben ik mijn leaseauto kwijt. Ok, dat is een Opal. Maar toch.'],
         ['Ruud IS het probleem. Ruud is alle problemen.', 'Eindelijk iemand die het snapt.'],
         ['...Ok. Wauw. Ik bel je nooit meer. Tot morgen.', 'Ik zeur niet. Ik deel. Dat is verschil.', 'Jij bent net Ruud. Hij zegt dat ook.'],
       ][i];
-      dialogue([['Eddy Jr.', ['Neem gewoon ontslag, man.', 'Ruud klinkt als een probleem.', 'McWey, je zeurt elke dag over hetzelfde.'][i]], [MCW_NAME, rnd(back)]], () => { if (i === 2) laterTexts.push({ t: 25, lines: rnd(SULK) }); d.save(); });
+      dialogue([['Eddy Jr.', ['Neem gewoon ontslag, man.', 'Ruud klinkt als een probleem.', 'McWey, je zeurt elke dag over hetzelfde.'][i]], [MCW_NAME, rnd(back)]], () => { if (i === 2) laterTexts.push({ t: 25, lines: draw(SULK) }); d.save(); });
     }, 1));
   }
   function callHim(ctx) {
     const s = S(); s.tried = (s.tried || 0) + 1;
     ctx.say(rnd(VOICEMAIL)); beep(425, 0.4, 'sine', 0.03);
-    laterTexts.push({ t: 12 + Math.random() * 20, lines: rnd(NO_PICKUP) });
+    laterTexts.push({ t: 12 + Math.random() * 20, lines: draw(NO_PICKUP) });
     d.save();
   }
   const missed = () => { toast('GEMISTE OPROEP', 'McWey. He\'ll text. Several times.', 2.4); queue(MISSED); };
@@ -372,7 +405,7 @@ export function initMcwey(d) {
         { l: 'Kom jij langs?', act: () => ctx.say(`McWey: "${rnd(EXCUSE)}"`) },
         { l: 'Bij hem langs', act: () => { ctx.close(); dialogue([['Eddy Jr.', 'McWey. Zal ik vandaag langskomen?'], [MCW_NAME, rnd(['WIE IS DIT. Eddy?! Jij wil naar MIJ komen? Ik moet even zitten.', 'Is dit een grap? Is Razim bij je? Ok, ok, serieus?'])]], () => visitChoice()); } },
         { l: 'Kaasplaats', act: () => { const a = s.sms.slice().reverse().find((m) => m.ad); if (!a) return ctx.say('"Nog niks gestuurd? Wacht maar." - McWey'); ctx.close(); openAd(a.ad); } },
-      ], foot: s.car ? `Rijdt in: ${s.car.split(' ').slice(0, 2).join(' ')} (start niet)` : s.watch ? `Draagt: ${s.watch.split(' ').slice(0, 2).join(' ')}` : 'Werkt bij Kaapra. Helaas.' };
+      ], foot: s.car ? `Rijdt in: ${s.car.split(' ').slice(0, 2).join(' ')} (start niet)` : s.watch ? `Draagt: ${s.watch.split(' ').slice(0, 2).join(' ')}` : 'Accountmanager, Kaapra. Helaas.' };
     },
     mcweySms: () => {
       const s = S(); s.unread = 0;
@@ -396,7 +429,7 @@ export function initMcwey(d) {
     if (s.day !== day()) { s.day = day(); s.bursts = 0; }
     if (s.bursts < 3 && (wait -= dt) <= 0) { wait = 110 + Math.random() * 150; s.bursts++; burst(); gap = 0; }
     const hr = d.hour ? d.hour() : 12;
-    if ((hr >= 23 || hr < 7) && s.nightDay !== day() && Math.random() < dt / 40) { s.nightDay = day(); queue(rnd(NIGHT)); }
+    if ((hr >= 23 || hr < 7) && s.nightDay !== day() && Math.random() < dt / 40) { s.nightDay = day(); queue(draw(NIGHT)); }
     if (s.called !== day() && !phBusy && (callWait -= dt) <= 0) {
       callWait = 200 + Math.random() * 200; s.called = day();
       if (Math.random() < 0.45) ph.ringWith('mcwey', { name: 'McWey', img: hasImg ? IMG : null, talk, missed });
