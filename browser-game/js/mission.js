@@ -1671,6 +1671,8 @@ export function initMission(ctx) {
       fade.style.opacity = '0';
     }, 480);
   }
+  // a floored Lampas: ACTIE finishes him (the [E] label / the ACTIE chip says so)
+  addInteract({ get obj() { return nearestDowned(); }, lift: 0.9, pos: () => (nearestDowned() || player).position, r: 1.2, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearestDowned(), label: () => 'Afmaken · executie', act: () => { const d = nearestDowned(); if (d) execute(d); } });
   addInteract({ get obj() { const t = nearTask(); return t ? t.obj : van; }, pos: () => (nearTask() || { pos: van.position }).pos, r: 2.5, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearTask(), label: () => nearTask().label, act: () => doTask(nearTask()) });
   addInteract({ get obj() { return van; }, pos: () => van.position, r: 4.2, enabled: () => M.active && !P.dead && !R.results && !ARR, label: () => DEF ? 'Oofmobiel · give up the warehouse' : HEIST ? (HS.bag.filter((x) => x !== '-').length ? 'Oofmobiel · stash the bag' : HS.banked.length || HS.cash ? 'Oofmobiel · drive home with the haul' : 'Oofmobiel · give up, drive home') : ownsLevel(LV.id) ? 'Oofmobiel · drive home' : 'Oofmobiel · retreat to Kipkruidenkwartier', act: () => (DEF ? defendEnd(false) : HEIST ? heistVan() : PK.clamped && ctx.clampChoice ? ctx.clampChoice((ok) => { if (ok) { PK.clamped = false; if (PK.clampM) PK.clampM.visible = false; exit(); } }) : exit()) });
 
@@ -1926,11 +1928,11 @@ export function initMission(ctx) {
     f.down = 3.0; f.vx = dir[0] * 4; f.vz = dir[1] * 4; f.wind = 0; f.laser.visible = false;
     if (f.shield) dropShield(e, dir); // kick a tray bearer over and the tray goes flying
     if (f.weapon) { dropItem(f.weapon, e.position, dir[0] * 3, dir[1] * 3); setFoeWeapon(e, null); }
-    e.rotation.y = Math.atan2(-dir[0], -dir[1]); f.state = 'chase'; sfx('hit'); bloodBurst(e.position, dir, 6, 2); bloody(e, 1);
+    e.rotation.y = Math.atan2(-dir[0], -dir[1]); f.state = 'chase'; sfx('hit'); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); rag.start(e, 5.5, dir, { down: true }); // floored, limbs and all: AFMAKEN with ACTIE (or SLAAN) before he gets up
     say(e.userData.bubble, ['AU!', 'Mijn hoofd!', 'Ooompf!', 'Vuile...'][Math.floor(Math.random() * 4)], '#ff7a1a');
   }
   function stagger(e, dir) { const f = e.userData.foe; f.vx += dir[0] * 3; f.vz += dir[1] * 3; f.cd = Math.max(f.cd, 0.5); f.wind = 0; sfx('hit'); flinch(e, dir, 0); if (f.state !== 'chase') { f.state = 'chase'; f.react = 0.4; } }
-  function flinch(e, dir, dmg) { const f = e.userData.foe; f.flinch = 0.24; f.vx += dir[0] * 2.4 * (dmg || 1) / f.mass; f.vz += dir[1] * 2.4 * (dmg || 1) / f.mass; f.wind = 0; f.cd = Math.max(f.cd, 0.35); }
+  function flinch(e, dir, dmg) { const f = e.userData.foe; rag.jolt(e, 3 + 2 * (dmg || 1), dir); f.flinch = 0.24; f.vx += dir[0] * 2.4 * (dmg || 1) / f.mass; f.vz += dir[1] * 2.4 * (dmg || 1) / f.mass; f.wind = 0; f.cd = Math.max(f.cd, 0.35); }
   // hit marker: at the crosshair with the mouse, over the man who was hit on touch / controller
   const scr = new THREE.Vector3();
   function markHit(e, kill) { if (inputMode() === 'mouse' && mouseSeen) { feel.hit(kill, (mouseN.x + 1) / 2 * innerWidth, (1 - mouseN.y) / 2 * innerHeight); return; }
@@ -1977,7 +1979,7 @@ export function initMission(ctx) {
     P.exec = 0.35; player.rotation.y = Math.atan2(dir[0], dir[1]);
     const gun = gunOut() && P.held.ammo > 0;
     if (gun) { P.held.ammo--; sfx(sndOf(P.held.id)); const hg = player.userData.hold && player.userData.hold.gun; if (hg && fireFlash(hg, flashAt)) { flashing.add(hg); muzzle(flashAt, 4, true); holdRecoil(player, 0.8); } else muzzle(e.position); alertNoise(player.position, loudOf(P.held.id), true); } else { sfx('hit'); setTimeout(() => sfx('hit'), 120); }
-    popup(e.position, 'EXECUTION', '#ff3a4a'); bloodBurst(e.position, dir, 30, 3); shake(0.45);
+    popup(e.position, 'EXECUTIE', '#ff3a4a'); bloodBurst(e.position, dir, 30, 3); shake(0.45); slowmo(0.45, 0.3); punch(0.16);
     killEnemy(e, 'exec', dir); if (gun && (SHOT_GUN(P.held.id) || ['revolver', 'golddeagle'].includes(P.held.id))) headPop(e, dir);
   }
 
@@ -2064,6 +2066,7 @@ export function initMission(ctx) {
   function grab() {
     if (P.dead || !M.active) return false;
     if (R.results) { hideScreen(); R.results = false; fleeStart(); banner(LV.text.ownedBanner[0], R.flee ? `Politie on its way: Oofmobiel within ${Math.round(R.flee.t)} s for +W ${R.flee.bonus}. Crates first, if you dare.` : LV.text.ownedBanner[1], 3.5); return true; }
+    { const dn = nearestDowned(); if (dn && !P.rl) { execute(dn); return true; } } // ACTIE on a floored Lampas: the execution (SLAAN does it too)
     if (HEIST && heistGrab()) return true;
     for (const [i, l] of lootCrates.entries()) if (!l.taken && Math.hypot(l.c.position.x - player.position.x, l.c.position.z - player.position.z) < 1.2) {
       l.taken = true; l.c.visible = l.glow.visible = false; state.loot = (state.loot || 0) + 1;
@@ -2459,7 +2462,8 @@ export function initMission(ctx) {
     if (f.fountain > 0) { f.fountain -= dt; if (Math.random() < dt * 40) bloodBurst(e.position, [-Math.sin(e.rotation.y), -Math.cos(e.rotation.y)], 2, 2.5, 0.3); }
     if (!f.alive) { if (f.body) slide(e, f, dt, 0.34); rag.update(e, f, dt); return; }
     if (f.down > 0) {
-      f.down -= dt; poseDown(e, f.down > 0.4 ? 1 : f.down / 0.4); slide(e, f, dt, 0.34);
+      f.down -= dt; slide(e, f, dt, 0.34);
+      if (rag.active(e) && f.down > 0.4) { u.body.position.y = 0.12; rag.update(e, f, dt); } else { if (rag.active(e)) rag.clear(e); poseDown(e, f.down > 0.4 ? 1 : f.down / 0.4); }
       if (f.down <= 0) { poseDown(e, 0); f.state = 'chase'; f.react = 0.6 * EASY.react; f.seeT = 0; e.rotation.y += Math.PI; say(u.bubble, 'Nu ben je echt dood!', '#ff7a1a'); }
       return;
     }
@@ -2467,6 +2471,7 @@ export function initMission(ctx) {
     const FT = f.type && FOE_TYPES[f.type];
     if (f.dodgeT > 0) f.dodgeT -= dt;
     if (f.leanT > 0) { f.leanT -= dt; u.body.rotation.z = Math.sin(Math.min(1, f.leanT / 0.45) * Math.PI) * 0.45 * f.leanS; } else if (FT) u.body.rotation.z = 0;
+    rag.joltTick(e, dt);
     if (f.flinch > 0) { f.flinch -= dt; u.body.rotation.x = f.flinch > 0 ? -Math.sin(f.flinch / 0.24 * Math.PI) * 0.32 : 0; } // rocks back from the hit
     f.cd -= dt; f.laser.visible = false;
     const wid = f.weapon || 'fists', W2 = WD[wid];
@@ -2848,7 +2853,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   Object.defineProperty(M, 'van', { get: () => van, enumerable: true });
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
   M.attackLabel = () => (!M.active || P.dead ? '' : nearestDowned() && !(gunOut() && P.held.ammo <= 0) ? 'AFMAKEN' : gunOut() ? (P.held.ammo > 0 ? 'SCHIET' : 'GOOI') : 'SLAAN'); // the touch SLAAN button says what it does (js/main.js touchLabels)
-  M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
+  M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
   M.debugFoes = () => enemies.map((e) => ({ alive: e.userData.foe.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: e.userData.foe.weapon }));
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
