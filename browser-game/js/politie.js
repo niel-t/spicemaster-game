@@ -17,7 +17,8 @@ export function createPolitie(deps) {
   const css = document.createElement('style');
   css.textContent = `#wanted{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:13;display:none;padding:4px 14px;border-radius:14px;font:800 14px Rubik,"Segoe UI",Arial,sans-serif;color:#fff;letter-spacing:.06em;text-shadow:0 1px 2px #000;background:linear-gradient(90deg,rgba(30,70,200,.85),rgba(200,30,40,.85));border:1px solid rgba(255,255,255,.7);box-shadow:0 4px 14px rgba(0,0,0,.4);animation:wtd .7s steps(2) infinite}
 #wanted b{color:#ffe14a;letter-spacing:.12em}@keyframes wtd{0%{background:linear-gradient(90deg,rgba(30,70,200,.9),rgba(200,30,40,.9))}100%{background:linear-gradient(90deg,rgba(200,30,40,.9),rgba(30,70,200,.9))}}
-@media (max-width:600px){#wanted{top:auto;bottom:calc(64px + env(safe-area-inset-bottom));font-size:12px}}`;
+@media (max-width:600px){#wanted{top:auto;bottom:calc(64px + env(safe-area-inset-bottom));font-size:12px}}
+body.riding #wanted{top:98px}@media (max-height:500px){body.riding #wanted{top:96px;font-size:12px;padding:3px 12px}}`;
   document.head.appendChild(css); document.body.appendChild(el);
   function ensureCar() {
     if (car) return car;
@@ -35,13 +36,13 @@ export function createPolitie(deps) {
     dir = from < px ? 1 : -1; c.position.set(from, 0, deps.RC + (dir > 0 ? 1.5 : -1.5)); c.rotation.y = dir > 0 ? 0 : Math.PI; c.visible = true; v = 6; lost = 0; hold = 0; on = true; leaving = false;
     deps.toast('POLITIE!', 'Somebody called it in. A patrol car is coming down the street: get off the road. A bridge, a door, or just be faster.', 4); if (deps.onChase) deps.onChase();
   }
-  // something happened in public: 'theft' (a borrowed car), 'hit' (ran somebody over), 'maboota' (the third report today)
+  // something happened in public: 'theft' (a borrowed car), 'alarm' (a car alarm: always heard, js/autobestel.js), 'hit' (ran somebody over), 'maboota' (the third report today)
   function witness(kind, x, z) {
     if (state.step !== 'free' || deps.busy()) return false;
     if (kind === 'theft' && !deps.near(x, z, 15) && Math.random() > 0.3) return false; // nobody saw it
-    if (coolT > 0 && kind !== 'hit') return false;
+    if (coolT > 0 && kind !== 'hit' && kind !== 'alarm') return false;
     W = Math.min(3, W + 1); lost = 0;
-    if (!on) start(); else deps.toast('POLITIE ' + '★'.repeat(W), kind === 'hit' ? 'You hit somebody. They are not letting this one go.' : 'More calls coming in.', 2.5);
+    if (!on) start(); else deps.toast('POLITIE ' + '★'.repeat(W), kind === 'hit' ? 'You hit somebody. They are not letting this one go.' : kind === 'alarm' ? 'That alarm is still going. More calls coming in.' : 'More calls coming in.', 2.5);
     hud(); return true;
   }
   function end(how) {
