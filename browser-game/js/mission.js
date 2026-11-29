@@ -27,6 +27,7 @@ import { INTROS, CREWS, INTRO_CSS } from './levels/intros.js'; // who runs each 
 import { enrichFloor, normalOf, macro, blobGeo, mergeStatic } from './richtex.js'; // crisp, weathered floors with a bump, walls with grime
 import { DRESS_FURN, dress, spits, dressGroup, stash } from './dressing.js'; // spice sacks, big bags, meat racks, shoarma spits on every level
 import { createRaidSteps } from './raidsteps.js'; // the live step list in the objective box
+import { createRagdolls } from './ragdoll.js'; // limbs that flop, bodies that tumble (heavier guns throw them harder)
 import { buildStory } from './levels/story.js'; // story props, readable notes and quiet side entrances (Act 1 and Act 2)
 import spekbuurt from './levels/spekbuurt.js';
 import kroketkade from './levels/kroketkade.js';
@@ -537,7 +538,11 @@ export function initMission(ctx) {
   }
 
   // ================================================================== FX: popups, shake, flash, hitstop, blood, gibs, pools, casings, muzzle flash
-  const FX = { shake: 0, freeze: 0, flash: 0, flashC: '255,0,30', kick: new THREE.Vector3(), hurtT: 0 };
+  const FX = { shake: 0, freeze: 0, flash: 0, flashC: '255,0,30', kick: new THREE.Vector3(), hurtT: 0, slow: 0, slowK: 1, slowCd: 0, zoom: 0 };
+  const rag = createRagdolls();
+  // spectacle (Tristan 2026-11-29: "raids should be spectacular, not a chore"): slow motion on the big moments, a camera punch, letterbox bars
+  function slowmo(t, k = 0.25, force = false) { if (!force && FX.slowCd > 0) return false; FX.slow = Math.max(FX.slow, t); FX.slowK = Math.min(FX.slow > 0 ? FX.slowK : 1, k); FX.slowCd = t + 2.2; return true; }
+  function punch(z = 0.14) { FX.zoom = Math.max(FX.zoom, z); }
   const shake = (v) => { FX.shake = Math.max(FX.shake, v); };
   const popLayer = document.createElement('div'); popLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden'; document.body.appendChild(popLayer);
   const pops = [];
@@ -1546,7 +1551,7 @@ export function initMission(ctx) {
       if (f.type && FOE_TYPES[f.type].phase2) f.dodge = FOE_TYPES[f.type].dodge;
       f.hp0 = f.hp; // the boss bar's length
       setFoeWeapon(e, off || pend ? null : w);
-      e.position.set(OX + x, 0, Z0 + z); e.rotation.y = r; e.visible = !off && !pend; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = false; f.grazed = 0; f.blind = 0;
+      e.position.set(OX + x, 0, Z0 + z); e.rotation.y = r; e.visible = !off && !pend; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = false; f.grazed = 0; f.blind = 0;
     }
     for (const it of items) root.remove(it.g, it.ring); items.length = 0;
     for (const t of tableGuns) { dropItem(t.id, new THREE.Vector3(t.x, 0, t.z)); const it = items[items.length - 1]; if (!it) continue; it.rest = t.y; it.g.position.y = t.y; it.g.rotation.y = t.ry; it.age = 2; } // the guns lying on the tables
@@ -1886,7 +1891,7 @@ export function initMission(ctx) {
     if (LV.paravim) wraak(e);
     if (f.weapon) { dropItem(f.weapon, e.position, dir[0] * 3, dir[1] * 3); setFoeWeapon(e, null); }
     launch(e, type, dir);
-    e.rotation.y = Math.atan2(-dir[0], -dir[1]); poseDown(e, 1);
+    e.rotation.y = Math.atan2(-dir[0], -dir[1]); poseDown(e, 1); rag.start(e, type === 'boom' ? 10 : FORCE[type] || 4, dir);
     const sg = SHOT_GUN(type);
     bloody(e, type === 'exec' || sg || type === 'boom' ? 3 : 2);
     bloodBurst(e.position, dir, sg || type === 'exec' || type === 'boom' ? 40 : 22, sg ? 6 : 4);
@@ -1899,13 +1904,19 @@ export function initMission(ctx) {
     else if ((['machete', 'katana'].includes(type) && Math.random() < 0.45) || (type === 'bat' && Math.random() < 0.2) || (isGun(type) && Math.random() < 0.08)) limbOff(e, dir);
     sfx('splat'); FX.freeze = type === 'exec' ? 0.14 : 0.045; shake(sg ? 0.4 : 0.25);
     R.kills++; if (type === 'exec') R.execs++; addKillScore(e, type);
-    if (f.type) { const FT = FOE_TYPES[f.type]; banner(FT.down[0], FT.down[1], 2.5); shake(0.6); FX.freeze = 0.3; R.score += FT.score; }
-    else if (f.boss) { banner(LV.text.bossDown[0], LV.text.bossDown[1], 2.5); shake(0.6); FX.freeze = 0.3; }
+    // multi-kills, first blood and heavy kills get their moment
+    const mk = R.mk || (R.mk = { n: 0, t: -9 }); mk.n = R.time - mk.t < 1.3 ? mk.n + 1 : 1; mk.t = R.time;
+    const heavyK = (FORCE[type] || 0) >= 8 || type === 'boom';
+    if (mk.n >= 2) { const MK = ['', '', 'DUBBEL!', 'TRIPLE!', 'QUADRUPLE!']; const lab = MK[mk.n] || 'SLACHTPARTIJ!'; R.score += mk.n * 250; popup(e.position, `${lab}  +W ${mk.n * 250}`, '#ff5a2a', true); punch(0.1 + 0.03 * Math.min(mk.n, 5)); if (mk.n >= 3) slowmo(0.45, 0.3, true); beep(520 + mk.n * 110, 0.12, 'square', 0.04); }
+    else if (R.kills === 1 && !HEIST) { popup(e.position, 'EERSTE BLOED', '#ff5a2a', true); slowmo(0.4, 0.3); punch(0.1); }
+    else if (heavyK && e.position.distanceTo(player.position) < 4.5) { slowmo(0.3, 0.35); punch(0.12); }
+    if (f.type) { const FT = FOE_TYPES[f.type]; banner(FT.down[0], FT.down[1], 2.5); shake(0.6); FX.freeze = 0.15; slowmo(0.9, 0.2, true); punch(0.2); R.score += FT.score; }
+    else if (f.boss) { banner(LV.text.bossDown[0], LV.text.bossDown[1], 2.5); shake(0.6); FX.freeze = 0.15; slowmo(0.9, 0.2, true); punch(0.2); }
     const left = alive().length, pend = wavePending();
     if (pend && left <= (LV.waveAt ?? 2)) callBackup(true);
     if (left === 1 && !pend && !R.lastOneShown) { R.lastOneShown = true; popup(alive()[0].position, 'LAST ONE', '#e8a33d', true); }
     if (left === 0 && pend) popup(e.position, 'BACKUP INCOMING', '#ff7a1a', true);
-    else if (left === 0 && !tasksLeft() && !R.cleared) { R.cleared = true; popup(e.position, 'FLOOR CLEAR', '#e8a33d', true); shake(0.7); FX.freeze = 0.45; FX.flash = 0.35; FX.flashC = '255,210,120'; setTimeout(results, 1700); }
+    else if (left === 0 && !tasksLeft() && !R.cleared) { R.cleared = true; popup(e.position, 'FLOOR CLEAR', '#e8a33d', true); shake(0.7); FX.freeze = 0.12; slowmo(1.3, 0.18, true); punch(0.24); bars(1.8); FX.flash = 0.35; FX.flashC = '255,210,120'; setTimeout(results, 2100); }
     else if (left === 0 && tasksLeft()) popup(e.position, `${tasksLeft()} ${LV.taskName || 'TARGET'}${tasksLeft() > 1 ? 'S' : ''} LEFT`, '#e8a33d', true);
     hud();
   }
@@ -2185,7 +2196,7 @@ export function initMission(ctx) {
       if (Math.abs(dx * ca - dz * sa) < 0.42 + along * Math.tan(Math.min(0.3, spr)) && los(pp, e.position)) { hot = true; break; } }
     feel.update({ on, el: ctx.canvas, x: (mouseN.x + 1) / 2 * innerWidth, y: (1 - mouseN.y) / 2 * innerHeight, spread: px, hot, dry: P.held.ammo <= 0 || !!P.rl });
   }
-  function hitstop(dt) { if (FX.freeze > 0) { FX.freeze -= dt; return 0; } return dt; }
+  function hitstop(dt) { if (FX.slowCd > 0) FX.slowCd -= dt; if (FX.freeze > 0) { FX.freeze -= dt; return 0; } if (FX.slow > 0) { FX.slow -= dt; const k = FX.slow > 0.15 ? FX.slowK : 1 - (1 - FX.slowK) * FX.slow / 0.15; if (FX.slow <= 0) FX.slowK = 1; return dt * k; } return dt; } // slow motion runs on wall time and eases out
   // ================================================================== ADAPTIVE MUSIC + its screen (js/combatmusic.js)
   // Every frame: how many are hunting Eddy, is a boss on him, is he on his last heart. The score fades its layers to match,
   // the threat pips at the top show the same thing, a boss gets a health bar, and the screen edge throbs on the beat.
@@ -2285,6 +2296,9 @@ export function initMission(ctx) {
     if (fl.t > 0) { addMoney(fl.bonus); R.score += fl.bonus; setTimeout(() => toast('SCHONE AFTOCHT', `Gone before the politie turned the corner. +W ${fl.bonus.toLocaleString('nl-NL')}`, 2.6), 700); }
   }
   const sirenEl = mk('nvSiren');
+  const barsEl = mk('nvBars'); barsEl.innerHTML = '<i></i><i></i>'; let barsT = 0;
+  function bars(t) { barsT = Math.max(barsT, t); barsEl.classList.add('on'); clearTimeout(bars.h); bars.h = setTimeout(() => { barsEl.classList.remove('on'); barsT = 0; }, t * 1000); }
+  css.textContent += `#nvBars{position:fixed;inset:0;pointer-events:none;z-index:5}#nvBars i{position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .35s ease}#nvBars i:first-child{top:0;transform:translateY(-100%)}#nvBars i:last-child{bottom:0;transform:translateY(100%)}#nvBars.on i{transform:none}`;
   css.textContent += `body.inraid #money,body.inraid #income,body.inraid #help,body.inraid #kit,body.inraid #area,body.inraid #dstrip{display:none!important}
     #nvSiren{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;animation:nvSiren .5s steps(1) infinite}
     @keyframes nvSiren{0%{box-shadow:inset 0 0 90px 10px rgba(40,90,255,.55)}50%{box-shadow:inset 0 0 90px 10px rgba(255,40,40,.5)}}`;
@@ -2315,7 +2329,7 @@ export function initMission(ctx) {
     updateBullets(dt); updateItems(dt); updateParts(dt); updateNades(dt); plateTick(dt);
     if (flashT > 0) { flashT -= dt; if (flashT <= 0) { flashL.intensity = 0; flashSp.visible = false; } }
     for (const g of flashing) { tickFlash(g, dt); if (!g.userData.flash.visible) flashing.delete(g); } updatePuffs(dt);
-    FX.shake *= Math.exp(-dt * 8); FX.flash = Math.max(0, FX.flash - dt * 1.5); FX.kick.multiplyScalar(Math.exp(-dt * 12));
+    FX.zoom *= Math.exp(-dt * 5); FX.shake *= Math.exp(-dt * 8); FX.flash = Math.max(0, FX.flash - dt * 1.5); FX.kick.multiplyScalar(Math.exp(-dt * 12));
     flashEl.style.background = `rgba(${FX.flashC},1)`; flashEl.style.opacity = FX.flash * 0.6;
     const vig = FX.hurtT > 0 ? FX.hurtT / 0.7 * 0.55 : (!P.dead && P.hp === 1 ? (ctx.score && ctx.score.on ? 0.14 + ctx.score.pulse * 0.16 : 0.18 + Math.sin(R.time * 6) * 0.08) : 0);
     vigEl.style.background = `radial-gradient(ellipse at center, rgba(255,0,30,0) 45%, rgba(255,0,30,${vig.toFixed(3)}) 100%)`; vigEl.style.opacity = 1;
@@ -2396,7 +2410,7 @@ export function initMission(ctx) {
         if (b.byPlayer) {
           for (const e of enemies) { const f = e.userData.foe; if (!e.visible || b.hit.has(e)) continue;
             if (f.alive) { const r = f.down > 0 ? 0.5 : 0.42; if (Math.hypot(e.position.x - nx, e.position.z - nz) < r) { if (shieldBlocks(e, b)) { sparks(nx, 1.1, nz, undefined, 8); popup(e.position, 'TING!', '#e8a33d'); sfx('thud'); gone = true; break; } if (tryDodge(e, b)) continue; R.hits++; b.hit.add(e); if (WD[b.id] && WD[b.id].weak && !f.boss && f.down <= 0 && !f.grazed) { f.grazed = 1; stagger(e, dir); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); popup(e.position, 'WINGED!', '#ffd36b'); } else f.down > 0 ? killEnemy(e, b.id, dir) : hitEnemy(e, b.id, dir, 1); markHit(e, !f.alive); if (--b.pierce <= 0) { gone = true; break; } } }
-            else if (Math.hypot(e.position.x - nx, e.position.z - nz) < 0.45) { b.hit.add(e); const kk = (FORCE[b.id] || 4) * 0.45 / f.mass; f.vx += b.dx * kk; f.vz += b.dz * kk; f.spin = (f.spin || 0) + rnd(-2, 2); bloodBurst(e.position, dir, 8, 2.5, 0.3); floorDecal(nx + b.dx * 0.4, nz + b.dz * 0.4, rnd(0.3, 0.5), Math.random() * 6); } }
+            else if (Math.hypot(e.position.x - nx, e.position.z - nz) < 0.45) { b.hit.add(e); rag.poke(e, FORCE[b.id] || 4, dir); const kk = (FORCE[b.id] || 4) * 0.45 / f.mass; f.vx += b.dx * kk; f.vz += b.dz * kk; f.spin = (f.spin || 0) + rnd(-2, 2); bloodBurst(e.position, dir, 8, 2.5, 0.3); floorDecal(nx + b.dx * 0.4, nz + b.dz * 0.4, rnd(0.3, 0.5), Math.random() * 6); } }
         } else if (!P.dead && Math.hypot(player.position.x - nx, player.position.z - nz) < 0.38) { hurtPlayer(dir, b.id); gone = true; }
       }
       if (gone) { root.remove(b.m); bullets.splice(i, 1); }
@@ -2443,7 +2457,7 @@ export function initMission(ctx) {
     const f = e.userData.foe, u = e.userData;
     if (u.bubble.userData.life > 0 && (u.bubble.userData.life -= dt) <= 0) u.bubble.visible = false;
     if (f.fountain > 0) { f.fountain -= dt; if (Math.random() < dt * 40) bloodBurst(e.position, [-Math.sin(e.rotation.y), -Math.cos(e.rotation.y)], 2, 2.5, 0.3); }
-    if (!f.alive) { if (f.body) slide(e, f, dt, 0.34); return; }
+    if (!f.alive) { if (f.body) slide(e, f, dt, 0.34); rag.update(e, f, dt); return; }
     if (f.down > 0) {
       f.down -= dt; poseDown(e, f.down > 0.4 ? 1 : f.down / 0.4); slide(e, f, dt, 0.34);
       if (f.down <= 0) { poseDown(e, 0); f.state = 'chase'; f.react = 0.6 * EASY.react; f.seeT = 0; e.rotation.y += Math.PI; say(u.bubble, 'Nu ben je echt dood!', '#ff7a1a'); }
@@ -2469,7 +2483,8 @@ export function initMission(ctx) {
     if (!see && f.state === 'idle') for (const o of enemies) { const of = o.userData.foe; if (of.alive || of.found || o === e || !o.visible) continue;
       const bd = o.position.distanceTo(e.position); if (bd < EASY.vision * 0.8 && Math.abs(angDiff(e.rotation.y, Math.atan2(o.position.x - e.position.x, o.position.z - e.position.z))) < EASY.cone && los(e.position, o.position)) {
         of.found = true; f.wary = true; f.state = 'search'; f.sx = o.position.x; f.sz = o.position.z; f.searchT = 0; f.path = null; popup(e.position, 'BODY!', '#ffd36b'); sfx('alert'); say(u.bubble, 'Hé! Ze hebben Kees vermoord!', '#ff7a1a'); break; } }
-    if (see) { if (f.state !== 'chase') { spot(e); f.state = 'chase'; f.react = (W2.melee ? 0.2 : 0.5 + Math.random() * 0.25) * EASY.react * (1 + 0.15 * pk('sense')) * (LV.paravim ? PARA.react : 1); f.seen = true; f.argue = null; say(u.bubble, FT ? pickLine(FT, 'alert') : (LV.alertLines || ALERT_LINES)[Math.floor(Math.random() * (LV.alertLines || ALERT_LINES).length)], FT ? '#ffd36b' : '#ff7a1a'); if (FT && !f.named && !FT.harmless) { f.named = true; banner(FT.name, (FT.title || 'Mini-boss') + ' · ' + pickLine(FT, 'alert'), 2.2); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; }
+    if (see) { if (f.state !== 'chase') { spot(e); f.state = 'chase'; f.react = (W2.melee ? 0.2 : 0.5 + Math.random() * 0.25) * EASY.react * (1 + 0.15 * pk('sense')) * (LV.paravim ? PARA.react : 1); f.seen = true; f.argue = null; say(u.bubble, FT ? pickLine(FT, 'alert') : (LV.alertLines || ALERT_LINES)[Math.floor(Math.random() * (LV.alertLines || ALERT_LINES).length)], FT ? '#ffd36b' : '#ff7a1a'); if (FT && !f.named && !FT.harmless) { f.named = true; banner(FT.name, (FT.title || 'Mini-boss') + ' · ' + pickLine(FT, 'alert'), 2.2); bars(1.6); slowmo(0.5, 0.35, true); }
+      if (f.boss && !FT && !f.named) { f.named = true; banner(bossName().toUpperCase(), 'De baas van de zaak. ' + (LV.text.bossTitle || ''), 2.2); bars(1.6); slowmo(0.5, 0.35, true); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; }
     else f.seeT += dt;
     if (P.dead && f.state === 'chase') f.state = 'idle';
     let tvx = 0, tvz = 0, face = null;
@@ -2549,7 +2564,7 @@ export function initMission(ctx) {
     const lean = P.dead ? new THREE.Vector3() : aim.clone().sub(player.position).setY(0).clampLength(0, sc ? 14 : 6).multiplyScalar(sc ? 0.62 : 0.3);
     const look = player.position.clone().add(lean).add(FX.kick).setY(0.8);
     const sh = FX.shake; if (sh > 0.01) look.add(new THREE.Vector3((Math.random() - 0.5) * sh, 0, (Math.random() - 0.5) * sh));
-    return { pos: look.clone().add(new THREE.Vector3(0, 17 * zoom, 3.6 * zoom)), look };
+    const zk = zoom * (1 - FX.zoom); return { pos: look.clone().add(new THREE.Vector3(0, 17 * zk, 3.6 * zk)), look };
   }
   // ================================================================== GRENADES (G throws toward the aim, Q picks the type), PLATES (H), NIGHT VISION (V)
   const nades = [], NADE_ORDER = ['he', 'flash', 'smoke'], NADE_COL = { he: 0x3a4a2a, flash: 0xc8ccd0, smoke: 0x6a6e74 };
@@ -2833,7 +2848,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   Object.defineProperty(M, 'van', { get: () => van, enumerable: true });
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
   M.attackLabel = () => (!M.active || P.dead ? '' : nearestDowned() && !(gunOut() && P.held.ammo <= 0) ? 'AFMAKEN' : gunOut() ? (P.held.ammo > 0 ? 'SCHIET' : 'GOOI') : 'SLAAN'); // the touch SLAAN button says what it does (js/main.js touchLabels)
-  M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
+  M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
   M.debugFoes = () => enemies.map((e) => ({ alive: e.userData.foe.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: e.userData.foe.weapon }));
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
