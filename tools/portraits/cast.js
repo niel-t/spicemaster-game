@@ -243,10 +243,20 @@ Object.assign(CLOTHES, {
 <path d="${BODY}" fill="url(#mcw${o.id})" ${ST} stroke-width="4"/><path d="M98 244 l30 40 l30 -40 q-30 12 -60 0z" fill="${o.shade}" ${ST} stroke-width="3"/>
 <path d="M98 244 l-22 30 l22 12 l30 -2z M158 244 l22 30 l-22 12 l-30 -2z" fill="url(#mcw${o.id})" ${ST} stroke-width="3.5" stroke-linejoin="round"/>`,
 });
+Object.assign(CLOTHES, { // 2026-11-29 Tristan: McWey wears a suit. Charcoal two-piece, peak lapels, his teal shirt open at the collar, pocket square
+  mcweySuit: (o) => `<defs><pattern id="mcw${o.id}" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><rect width="26" height="26" fill="#1f6f6a"/><path d="M3 8 q6 -7 12 0 q-6 6 -12 0z" fill="#e88aa0"/><path d="M15 20 q5 -6 10 0 q-5 5 -10 0z" fill="#f2e6d0"/></pattern></defs>
+<path d="${BODY}" fill="#26262a" ${ST} stroke-width="4"/>
+<path d="M96 244 l32 76 l32 -76 q-32 12 -64 0z" fill="url(#mcw${o.id})" ${ST} stroke-width="3"/>
+<path d="M98 244 l-14 26 l26 4z M158 244 l14 26 l-26 4z" fill="url(#mcw${o.id})" ${ST} stroke-width="3" stroke-linejoin="round"/>
+<path d="M80 248 l18 -4 l30 76 l-20 0 l-20 -36 l10 -10 l-16 -6z" fill="#3e3e46" ${ST} stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M176 248 l-18 -4 l-30 76 l20 0 l20 -36 l-10 -10 l16 -6z" fill="#3e3e46" ${ST} stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M40 286 q10 -20 30 -30 M216 286 q-10 -20 -30 -30" stroke="#55555e" stroke-width="3" fill="none" opacity=".8"/>
+<path d="M180 292 l22 -4 l2 8 l-22 4z" fill="#e2b84a" ${ST} stroke-width="2"/><path d="M184 290 l4 -6 l4 5 l4 -6 l3 6" fill="#f2e6d0" ${ST} stroke-width="1.5"/>`,
+});
 Object.assign(EXTRA, {
   goldChain: `<path d="M100 250 q28 40 56 0" fill="none" stroke="#e2b84a" stroke-width="5.5"/><path d="M100 250 q28 40 56 0" fill="none" stroke="#8a6a1e" stroke-width="2" stroke-dasharray="3 4"/>`,
 });
-CAST.mcwey = { skin: '#eab496', shade: '#c88e72', w: 0.96, hair: 'bald', hc: '#c09070', brows: 'happy', bc: '#8a5a34', eyes: 'narrow', iris: '#5a7a8e', beard: 'short', brd: '#9a6034', mouth: 'smirk', clothes: 'mcweyShirt', extras: ['goldChain'], tint: ['#dce8f8', '#7a9ad8', '#1e2e5a'] };
+CAST.mcwey = { skin: '#eab496', shade: '#c88e72', w: 0.96, hair: 'bald', hc: '#c09070', brows: 'happy', bc: '#8a5a34', eyes: 'narrow', iris: '#5a7a8e', beard: 'short', brd: '#9a6034', mouth: 'smirk', clothes: 'mcweySuit', extras: ['goldChain'], tint: ['#dce8f8', '#7a9ad8', '#1e2e5a'] };
 // ---- the rivals (2026-11-28): Hans & Conny Blokaas of Blokaas Specijeren, Almere (js/blokaas.js). Lilac backdrop, the rival colour on the map
 const RIVAL = ['#e6d8f4', '#a888d0', '#3a2458'];
 Object.assign(CAST, {
