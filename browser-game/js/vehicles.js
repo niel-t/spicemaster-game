@@ -155,7 +155,7 @@ function vanDeform(S) {
 }
 // split triangles until no edge spans more than L in the side plane (y, z), so the beltline kink of the deformation
 // lands on real vertices and decals follow the body exactly
-function tessellate(THREE, geo, L, ax = [1, 2]) {
+export function tessellate(THREE, geo, L, ax = [1, 2]) {
   const g0 = geo.index ? geo.toNonIndexed() : geo, names = ['position', 'normal', 'uv'].filter((n) => g0.attributes[n]);
   const A = names.map((n) => ({ n, s: g0.attributes[n].itemSize, a: g0.attributes[n].array }));
   let tri = [];
