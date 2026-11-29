@@ -143,11 +143,9 @@ export function initPhone(d) {
   ];
   const SPAM_BACK = ['you back in Nederland yet?', 'how about now', 'and now?', 'i\'ll wait. at Schmatzel. eating.'];
   const SPAM_MISSED = ['why u no pick up', 'i called', 'it was about shoarma'];
-  const smsEl = document.createElement('div');
-  smsEl.id = 'razsms';
-  smsEl.style.cssText = 'position:fixed;right:18px;bottom:180px;display:none;align-items:center;gap:10px;max-width:280px;padding:8px 12px 8px 8px;background:rgba(30,20,12,.94);border:2px solid #9bbf5a;border-radius:12px;color:#f3e6c8;font:400 14px Rubik,Arial,sans-serif;z-index:30;box-shadow:0 0 14px rgba(155,191,90,.4);cursor:pointer';
-  smsEl.innerHTML = `<img src="${RAZ_IMG}" alt="Razim" style="width:40px;height:50px;object-fit:cover;border:2px solid #f2c14e;border-radius:6px;flex:none"><div><b style="display:block;color:#b4cc7a;font-weight:700;font-size:12px;letter-spacing:1px">SMS · RAZIM <span class="rz-n"></span></b><span class="rz-t"></span></div>`;
-  document.body.appendChild(smsEl);
+  // his texts land in WhatsKaas (js/whatskaas.js): bubbles under each other; the whole chat under Razim > WhatsKaas
+  const rzS = d.wk.stack('razsms', 'Razim', 'RZ'); rzS.setImg(RAZ_IMG);
+  const smsEl = rzS.el;
   const raz = () => { const e = econ.ensure(); if (!Array.isArray(e.razimSms)) e.razimSms = []; return e; };
   let smsQueue = [], smsGap = 0, smsShow = 0, smsBurst = 0;
   function razimText(lines) { smsQueue.push(...lines); }
@@ -155,13 +153,17 @@ export function initPhone(d) {
     const t = smsQueue.shift(), e = raz();
     e.razimSms.push({ t, d: e.day }); if (e.razimSms.length > 40) e.razimSms.splice(0, e.razimSms.length - 40);
     e.razimUnread = (e.razimUnread || 0) + 1;
-    smsEl.querySelector('.rz-t').textContent = t;
-    smsEl.querySelector('.rz-n').textContent = e.razimUnread > 1 ? `(${e.razimUnread})` : '';
-    smsEl.style.display = 'flex'; smsShow = 3.2; smsGap = 1.4 + Math.random() * 1.6;
+    const at = d.clock ? d.clock() : ''; e.razimSms[e.razimSms.length - 1].at = at;
+    rzS.push(t, { at, unread: e.razimUnread });
+    smsEl.style.display = 'flex'; smsShow = 4.2; smsGap = 1.4 + Math.random() * 1.6;
     beep(1760, 0.07, 'square', 0.03); setTimeout(() => beep(1760, 0.07, 'square', 0.03), 120);
     if (d.tip) d.tip('razim');
   }
-  smsEl.addEventListener('click', (ev) => { ev.stopPropagation(); smsEl.style.display = 'none'; smsShow = 0; });
+  smsEl.addEventListener('click', (ev) => { ev.stopPropagation(); smsEl.style.display = 'none'; smsShow = 0; rzS.clear(); if (!busy()) razimChat(); });
+  function razimChat() {
+    const e = raz(); e.razimUnread = 0; smsEl.style.display = 'none'; smsShow = 0; smsHeld = 0; rzS.clear();
+    d.wk.openChat({ name: 'Razim', img: RAZ_IMG, ini: 'RZ', sub: rnd(['online', 'typt...', 'typt nog steeds...', 'shoarma?']), msgs: e.razimSms });
+  }
   smsEl.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   function talkRazim(eddyCalls) {
     const e = raz(), n = e.razimSms.length;
@@ -284,7 +286,7 @@ export function initPhone(d) {
     razim() {
       const e = raz(); e.razimUnread = 0;
       return { t: 'Razim', items: [
-        { l: 'Berichten', r: `${e.razimSms.length}`, go: 'razimsms' },
+        { l: 'WhatsKaas', r: `${e.razimSms.length}`, act: () => { close(); razimChat(); } },
         { l: 'Bellen', act: () => { close(); talkRazim(true); } },
         { l: 'Blokkeren', act: () => say(rnd(['Razim: "did you just try to block me? lol. shoarma?"', 'Nummer geblokkeerd. ...Razim belt via Shooki.', 'Weet u het zeker? Razim weet het niet.'])) },
       ] };
@@ -392,7 +394,7 @@ export function initPhone(d) {
 
   // Razim's texts run alongside everything else in the hub: bursts every few minutes, at most three a market day
   function updateSms(dt) {
-    if (smsShow > 0 && (smsShow -= dt) <= 0) smsEl.style.display = 'none';
+    if (smsShow > 0 && (smsShow -= dt) <= 0) { smsEl.style.display = 'none'; rzS.clear(); }
     if (busy()) { if (smsEl.style.display !== 'none') { smsEl.style.display = 'none'; smsHeld = Math.max(smsShow, 2.5); } smsShow = 0; return; } // a text that came in mid-fight shows again afterwards
     if (smsHeld > 0) { smsShow = smsHeld; smsHeld = 0; smsEl.style.display = 'flex'; }
     if (ringing || isOpen || !usable()) return;

@@ -6,6 +6,7 @@
 //   his Opal lease car. Every pool is drawn from a shuffled bag, so a text does not come back until the pool ran out.
 // - He never visits Eddy. He only asks Eddy to come to HIM (gamen, a toertje that starts at his place). Go and two hours
 //   pass (klok.pass) and he leaves Eddy alone for a few days; ask him to come over instead and he always has an excuse.
+// Texts arrive in WhatsKaas (js/whatskaas.js), bubbles under each other; Eddy's answers show as his own bubbles.
 // Texts and calls wait while Eddy is in a fight, a menu or a conversation (phone.js ring() queues the call, the SMS card
 // waits here) and never cover Razim's or Blokaas's texts. At most one McWey call a market day, three text bursts plus
 // one at night (he texts at any hour, each text shows the clock). Questions he answers himself: PROPHECY.
@@ -275,6 +276,7 @@ export function initMcwey(d) {
     choice(MCW_NAME, `<i>McWey wants your opinion. ${isWatch(a) ? 'Again a Kaaslex.' : 'Again a car that burns money.'}</i>${adHtml(a)}${listHtml(a)}`, opts, (i) => {
       const buys = i === 0 && s.ads >= 5 && Math.random() < (s.bought ? 0.12 : 0.5);
       if (i === 2) s.blunt = (s.blunt || 0) + 1;
+      meSay(opts[i]);
       dialogue([['Eddy Jr.', opts[i]], [MCW_NAME, rnd(REPLY[k][i])], ...(buys ? [[MCW_NAME, 'Weet je wat. Ik doe het. IK DOE HET. Ik koop hem.']] : [])], () => {
         if (buys) { s.bought++; if (k === 'car') s.car = a.m; else s.watch = a.m; queue(BOUGHT[k](a)); }
         else if (i === 0) laterTexts.push({ t: 50 + Math.random() * 60, lines: rnd(FOLLOW[k]) });
@@ -286,34 +288,36 @@ export function initMcwey(d) {
   }
 
   // ---------- his texts: a card like Razim's, his inbox in the Shmokia ----------
-  const card = document.createElement('div');
-  card.id = 'mcwsms';
-  card.style.cssText = 'position:fixed;right:18px;bottom:180px;display:none;align-items:center;gap:10px;max-width:290px;padding:8px 12px 8px 8px;background:rgba(14,22,40,.95);border:2px solid #6f9be0;border-radius:12px;color:#e8eef8;font:400 14px Rubik,Arial,sans-serif;z-index:30;box-shadow:0 0 14px rgba(111,155,224,.4);cursor:pointer';
-  card.innerHTML = '<div class="mw-av" style="width:40px;height:50px;flex:none;border:2px solid #9fc0f0;border-radius:6px;background:#2f4f9e;color:#fff;font:900 16px Rubik,Arial;display:flex;align-items:center;justify-content:center;overflow:hidden">MW</div>'
-    + '<div><b style="display:block;color:#9fc0f0;font-weight:700;font-size:12px;letter-spacing:1px">SMS · MCWEY <span class="mw-n"></span> <span class="mw-at" style="float:right;opacity:.7;font-weight:400"></span></b><span class="mw-t" style="white-space:pre-line;display:block"></span><small class="mw-l" style="display:none;color:#f2c14e;font-size:11px;margin-top:2px">tik om de advertentie te openen</small></div>';
-  document.body.appendChild(card);
-  function avatar() { const av = card.querySelector('.mw-av'); if (hasImg) av.innerHTML = `<img src="${IMG}" alt="McWey" style="width:100%;height:100%;object-fit:cover">`; }
+  // his texts land in WhatsKaas (js/whatskaas.js): bubbles under each other, the whole chat under McWey > Berichten
+  const wkS = d.wk.stack('mcwsms', 'McWey', 'MW');
+  const card = wkS.el;
+  function avatar() { if (hasImg) wkS.setImg(IMG); }
   let q = [], gap = 0, show = 0, held = 0, cardAd = null, wait = 60 + Math.random() * 90, callWait = 150 + Math.random() * 200;
   const laterTexts = [];
   function queue(lines, ad) { for (const t of lines) q.push({ t }); if (ad) q.push({ t: `kaasplaats.kl/a/${ad.id}`, ad }); }
   function pop() {
     const m = q.shift(), s = S();
-    const at = d.clock ? d.clock() : ''; s.sms.push({ t: m.t, d: day(), at, ad: m.ad || null }); if (s.sms.length > 40) s.sms.splice(0, s.sms.length - 40);
+    const at = d.clock ? d.clock() : ''; s.sms.push({ t: m.t, d: day(), at, ad: m.ad || null }); if (s.sms.length > 60) s.sms.splice(0, s.sms.length - 60);
     s.unread++;
     cardAd = m.ad || null;
-    card.querySelector('.mw-t').textContent = m.ad ? `🔗 ${m.ad.m} · ${fmtW(m.ad.price)}` : m.t;
-    card.querySelector('.mw-l').style.display = m.ad ? 'block' : 'none';
-    card.querySelector('.mw-n').textContent = s.unread > 1 ? `(${s.unread})` : '';
-    card.querySelector('.mw-at').textContent = at;
-    card.style.display = 'flex'; show = m.ad ? 6 : 3.2; gap = 1.3 + Math.random() * 1.5;
+    wkS.push(m.t, { at, unread: s.unread, link: m.ad ? { title: `🔗 Kaasplaats · ${m.ad.m}`, sub: fmtW(m.ad.price) } : null });
+    card.style.display = 'flex'; show = m.ad ? 7 : 4.5; gap = 1.3 + Math.random() * 1.5;
     beep(1568, 0.06, 'square', 0.03); setTimeout(() => beep(2093, 0.08, 'square', 0.03), 110);
     if (d.tip) d.tip('mcwey');
   }
   card.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   card.addEventListener('click', (ev) => {
     ev.stopPropagation(); card.style.display = 'none'; show = 0;
-    if (cardAd && !busy()) { const c = cardAd, a = S().sms.find((m) => m.ad && m.ad.id === c.id); cardAd = null; openAd(a ? a.ad : c); }
+    wkS.clear();
+    if (busy()) return;
+    if (cardAd) { const c = cardAd, a = S().sms.find((m) => m.ad && m.ad.id === c.id); cardAd = null; openAd(a ? a.ad : c); } else chat();
   });
+  function chat() {
+    const s = S(); s.unread = 0;
+    card.style.display = 'none'; show = 0; held = 0; wkS.clear();
+    d.wk.openChat({ name: 'McWey', img: hasImg ? IMG : null, ini: 'MW', sub: rnd(['online', 'typt...', 'laatst gezien vandaag om ' + (d.clock ? d.clock() : '03:12'), 'neemt niet op']), msgs: s.sms, onLink: (a) => openAd(a) });
+  }
+  const meSay = (t) => { const s = S(); s.sms.push({ t, d: day(), at: d.clock ? d.clock() : '', me: true }); if (s.sms.length > 60) s.sms.splice(0, s.sms.length - 60); };
   const othersShowing = () => ['razsms', 'blksms', 'henksms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
 
   function sendLink(kind) {
@@ -387,7 +391,7 @@ export function initMcwey(d) {
     }, 1));
   }
   function callHim(ctx) {
-    const s = S(); s.tried = (s.tried || 0) + 1;
+    const s = S(); s.tried = (s.tried || 0) + 1; meSay('📞 Gemiste oproep');
     ctx.say(rnd(VOICEMAIL)); beep(425, 0.4, 'sine', 0.03);
     laterTexts.push({ t: 12 + Math.random() * 20, lines: draw(NO_PICKUP) });
     d.save();
@@ -400,7 +404,7 @@ export function initMcwey(d) {
     mcwey: () => {
       const s = S();
       return { t: 'McWey', items: [
-        { l: 'Berichten', r: `${s.sms.length}`, go: 'mcweySms' },
+        { l: 'WhatsKaas', r: s.unread ? `${s.unread} new` : `${s.sms.length}`, act: () => { ctx.close(); chat(); } },
         { l: 'Bellen', act: () => callHim(ctx) },
         { l: 'Kom jij langs?', act: () => ctx.say(`McWey: "${rnd(EXCUSE)}"`) },
         { l: 'Bij hem langs', act: () => { ctx.close(); dialogue([['Eddy Jr.', 'McWey. Zal ik vandaag langskomen?'], [MCW_NAME, rnd(['WIE IS DIT. Eddy?! Jij wil naar MIJ komen? Ik moet even zitten.', 'Is dit een grap? Is Razim bij je? Ok, ok, serieus?'])]], () => visitChoice()); } },
@@ -418,7 +422,7 @@ export function initMcwey(d) {
 
   // ---------- the clock ----------
   function update(dt) {
-    if (show > 0 && (show -= dt) <= 0) card.style.display = 'none';
+    if (show > 0 && (show -= dt) <= 0) { card.style.display = 'none'; wkS.clear(); }
     if (busy()) { if (card.style.display !== 'none') { card.style.display = 'none'; held = Math.max(show, 3); } show = 0; return; }
     if (held > 0) { show = held; held = 0; card.style.display = 'flex'; }
     for (let i = laterTexts.length - 1; i >= 0; i--) if ((laterTexts[i].t -= dt) <= 0) { queue(laterTexts[i].lines); laterTexts.splice(i, 1); }
