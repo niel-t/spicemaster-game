@@ -115,7 +115,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 // Ideas Eddy picks up from the people of Kipkruidenkwartier (js/npcs.js); each one unlocks or improves a system.
 export const IDEAS = [
   { id: 'koerier', who: 'Shooki', name: 'Koerier', text: 'Cousin Shooki runs errands: one extra job on the Klusbord every day.', hint: 'Family turns up when you start winning.' },
-  { id: 'prognose', who: 'Henk Cijfer', name: 'Prijsprognose', text: "Henk's spreadsheet: the Kruidenbeurs shows which way each price goes tomorrow.", hint: 'Someone who loves numbers hangs around when the bank account looks healthy.' },
+  { id: 'prognose', who: 'Henk Cijfer', name: 'Prijsprognose', text: "Henk's spreadsheet: the Kruidenbeurs shows which way each price goes tomorrow.", hint: 'A bookkeeper on the kade calls when the bank account looks healthy (W 5.000).' },
   { id: 'vasteklant', who: 'Slager Bram', name: 'Vaste klant', text: 'Slagerij Bram buys 10 kg a day (Slagerskruiden, or Lams Shoarma until you have it), and at trust 70+ his supplier sells you Bio 25% cheaper.', hint: 'A butcher on the street wants proof that you know lamb.' },
   { id: 'recept1', who: 'Ome Joop', name: 'Notitieboek, pagina 1', text: 'Slagerskruiden: knoflook, koriander, paprika, komijn. W 45 a kilo.', hint: "Dad's old grinder sits by the canal. Earn a name first." },
   { id: 'recept2', who: 'Ome Joop', name: 'Notitieboek, pagina 2', text: 'Shoarma Speciaal: with kurkuma and kardemom. W 80 a kilo.', hint: 'Ome Joop has more pages for a Kruidenhandelaar.' },

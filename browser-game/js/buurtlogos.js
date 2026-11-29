@@ -97,6 +97,13 @@ const L = { // k: a unique id prefix for gradients, filters and clip paths
   makelaar: () => `<path d="M50 4 L94 38 L94 96 L6 96 L6 38 Z" fill="#121212" ${W}/><path d="M50 12.5 L88 41.5 L88 90 L12 90 L12 41.5 Z" fill="none" stroke="#d8b040" stroke-width="1.2"/>
 <text x="50" y="68" text-anchor="middle" font-family="Georgia,Times New Roman,serif" fill="#d8b040"><tspan font-weight="700" font-size="30">D</tspan><tspan font-style="italic" font-size="19" dy="-3">&amp;</tspan><tspan font-weight="700" font-size="30" dy="3">Z</tspan></text>
 <path d="M30 74 L70 74" stroke="#d8b040" stroke-width="0.8"/><text x="50" y="83.5" text-anchor="middle" ${AR} font-size="5.2" letter-spacing="2.6" fill="#d8b040">MAKELAARDIJ</text>`,
+  // Administratiekantoor Cijfer & Co: a ledger page. Navy cover, gold columns of figures, a red line under the total.
+  henk: () => `<rect x="6" y="6" width="88" height="88" rx="10" fill="#13213d" ${W}/><rect x="16" y="15" width="68" height="44" rx="2" fill="#f6efd8"/>
+<g stroke="#9ab0c8" stroke-width=".8"><path d="M16 24 H84 M16 31 H84 M16 38 H84 M16 45 H84"/></g><path d="M58 15 V52" stroke="#c8102e" stroke-width=".8"/>
+<g ${AR} font-size="5.6" fill="#13213d" text-anchor="end"><text x="80" y="22.5">1.979</text><text x="80" y="29.5">2.250</text><text x="80" y="36.5">715</text><text x="80" y="43.5">4.944</text></g>
+<path d="M60 47 H82 M60 49.2 H82" stroke="#c8102e" stroke-width="1"/><text x="80" y="56" text-anchor="end" ${AB} font-size="6" fill="#13213d">9.888</text>
+<text x="50" y="77" text-anchor="middle" font-family="Georgia,Times New Roman,serif" font-weight="700" font-size="17" fill="#e8c46a">Cijfer &amp; Co</text>
+<text x="50" y="87" text-anchor="middle" ${AR} font-size="5" letter-spacing="2" fill="#e8c46a">ADMINISTRATIE</text>`,
 };
 export const LOGO_IDS = Object.keys(L);
 let uid = 0;

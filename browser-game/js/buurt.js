@@ -40,6 +40,8 @@ export const BIZ = [
   // new shopfronts (north side, then across the canal); n is the house index in main.js
   { id: 'kapsalon', short: 'Knip & Kaas', name: 'Kapsalon Knip & Kaas', kind: 'dienst', side: 'n', row: 'nw', n: 3, sign: 'KNIP & KAAS', owner: 'Fatima', open: [1, 2, 3, 4, 5], hours: 'Di–Za 09:00–18:00',
     blurb: 'A barber with opinions. Knows everything that happens on the street before it happens.', ad: { head: 'KNIPPEN', big: 'W 15', line: 'Baard erbij? W 5', foot: 'Kapsalon Knip & Kaas', bg: '#1d2a4a', fg: '#f2e6c8' } },
+  { id: 'henk', short: 'Cijfer & Co', name: 'Administratiekantoor Cijfer & Co', kind: 'dienst', side: 'n', row: 'ne', n: 11, sign: 'CIJFER & CO', owner: 'Henk Cijfer', open: ALL, hours: 'always. Henk does not go home.',
+    blurb: "Henk Cijfer's office: bookkeeping, belastingaangifte and tomorrow's spice prices. The blue Porsjee in front is a company car. Fully deductible.", ad: { head: 'BELASTING?', big: 'CIJFER & CO', line: 'Uw boeken, onze zorg', foot: 'Administratie · sinds 1979', bg: '#13213d', fg: '#e8c46a' } },
   { id: 'avond', short: 'Altijd Open', name: 'Avondwinkel Altijd Open', kind: 'winkel', side: 'n', row: 'ne', n: 5, sign: 'ALTIJD OPEN', owner: 'Ravi', open: ALL, hours: '16:00–01:00*',
     blurb: 'Crisps, cola, batteries, a single onion. *Always open, except when Ravi is asleep.', ad: { head: 'ALTIJD', big: 'OPEN*', line: 'Chips · cola · één ui', foot: '*behalve als ik slaap', bg: '#e8202a', fg: '#ffffff' } },
   { id: 'fiets', short: 'De Lekke Band', name: 'Rijwielherstel De Lekke Band', kind: 'dienst', side: 'n', row: 'ne', n: 8, sign: 'DE LEKKE BAND', owner: 'Wim', open: [0, 1, 2, 3, 4, 5], hours: 'Ma–Za 08:30–17:30',
