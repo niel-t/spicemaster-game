@@ -46,7 +46,7 @@ export const REGIONS = {
 // where each territory sits
 export const PLACES = {
   Spekbuurt: [440, 700], Kroketkade: [90, 640], Uitjesbuurt: [200, 712],
-  Mayonaisemarkt: [600, 352], Knoflooksteeg: [656, 398], Frietwijk: [520, 432], Sauzenbuurt: [420, 420], 'Halve Kip Plein': [690, 505], Bitterbalbuurt: [790, 402], Pindasausplein: [360, 330],
+  Mayonaisemarkt: [600, 352], Knoflooksteeg: [656, 398], Frietwijk: [520, 432], Sauzenbuurt: [420, 420], 'Halve Kip Plein': [690, 505], Loempialaan: [590, 480], Bitterbalbuurt: [790, 402], Pindasausplein: [360, 330],
   Joppiehaven: [118, 206], Frikandelhaven: [232, 214], Havermelkhaven: [360, 192], 'Kombucha-kwartier': [500, 176], Gembergracht: [640, 206], 'Avocado-akkers': [560, 78], 'Glutenvrije Gaarde': [760, 165], Quinoaplantage: [945, 95], 'Oat-oase': [1060, 120], Speltpolder: [1145, 48],
   Komijnkade: [892, 345], "Kaneelsilo's": [1160, 365], Paprikapakhuis: [965, 420], Kruidnagelkade: [1058, 380], Peperhaven: [1100, 462], Kurkumaloods: [880, 485], Saffraanpier: [1160, 600], Nootmuskade: [1000, 600], Smokkelsloot: [830, 636], Containerchaos: [935, 705], Kardemomdok: [1110, 720],
   'De Gouden Molen': [ISLAND.cx, ISLAND.cy],

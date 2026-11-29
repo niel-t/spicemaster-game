@@ -74,7 +74,7 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
     if (r() < 0.4 && state.owned && Object.keys(state.owned).length >= 3) list[Math.floor(r() * 3)] = EXCL[Math.floor(r() * EXCL.length)];
     state.ruStock = { day, list }; return list;
   }
-  const UNLOCK_TXT = { district1: 'AFTER KIPKRUIDENKWARTIER', act1: 'AFTER ACT 1', act2: 'AFTER ACT 2', act3: 'AFTER ACT 3' };
+  const UNLOCK_TXT = { shookiWires: 'AFTER SHOOKI CALLS', district1: 'AFTER KIPKRUIDENKWARTIER', act1: 'AFTER ACT 1', act2: 'AFTER ACT 2', act3: 'AFTER ACT 3' };
   const unlocked = (o) => !o.unlock || !!state[o.unlock]; // the Jackhammer, Dual Uzis, AWP and goggles stay locked until that act is done
   const avail = (t) => (WD[t].unlock ? unlocked(WD[t]) : !WD[t].excl || stock().includes(t));
   const deal = (t) => !WD[t].excl && stock().includes(t) && !!SHOP_PRICE[t];
@@ -142,7 +142,7 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
       const mods = Object.keys(MODS).filter((m) => !w.melee && !w.toss && (MODS[m].gun === t || !MODS[m].gun || (MODS[m].also || []).includes(t))).map((m) => `<button data-x="mod" data-c="${m}"${mission.hasMod(m) ? ' class="on"' : ''}>${MODS[m].name}${mission.hasMod(m) ? ' · FITTED' : ' ' + fmt(MODS[m].price)}</button>`).join('');
       const ammo = w.cal && mission.ownCals().includes(w.cal) ? `<button data-x="ammo" data-c="${w.cal}">AMMO +${CAL[w.cal].box} ${fmt(CAL[w.cal].price)} (${state.pool[w.cal] | 0}/${mission.capOf(w.cal)})</button>` : '';
       return `<div class="gsDT">${w.name}</div><div class="gsDS">${sub}</div><div class="gsQ">"${WDESC[t] || ''}"</div>${bars(t)}${mods || ammo ? `<div class="gsXtra">${mods}${ammo}</div>` : ''}`
-        + (w.unlock && !av ? `<div class="gsQ">"This one I keep in the back. Prove yourself first: finish ${UNLOCK_TXT[w.unlock].slice(6).toLowerCase().replace('act', 'Act')}."</div>` : '')
+        + (w.unlock && !av ? `<div class="gsQ">"${w.unlock === 'shookiWires' ? 'Quiet gun for quiet job. Your cousin will tell you when you need it.' : `This one I keep in the back. Prove yourself first: finish ${UNLOCK_TXT[w.unlock].slice(6).toLowerCase().replace('act', 'Act')}.`}"</div>` : '')
         + btn(own ? 'OWNED' : !av ? (w.unlock ? 'LOCKED · ' + UNLOCK_TXT[w.unlock] : 'NEXT SHIPMENT') : `BUY ${fmt(price(t))}${deal(t) ? `<s>${fmt(SHOP_PRICE[t])}</s>` : ''}`, 'buy', own || !av);
     }
     if (q.k === 'nade') { const N = NADES[q.n], n = state.nades[q.n] | 0; return `<div class="gsDT">${N.name}</div><div class="gsDS">GRENADE · YOU CARRY ${n}/${N.max} · MISSIONS ONLY</div><div class="gsQ">${N.info}</div><div class="gsQ">Hold G to aim (a ring shows where it lands), let go to throw. Q picks the type.</div>` + btn(n >= N.max ? 'BELT FULL' : 'BUY ' + fmt(N.price), 'x:nade:' + q.n, n >= N.max); }
