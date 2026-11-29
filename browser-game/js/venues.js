@@ -545,9 +545,10 @@ export function createVenues(deps) {
   addInteract({
     pos: () => (inShow(player.position) || player.position.distanceTo(tryshtahn.position) < 2.5 ? tryshtahn.position : far), r: 2.0,
     enabled: () => inShow(player.position) || player.position.distanceTo(tryshtahn.position) < 2.5,
-    label: () => (D().seen ? 'Talk to Tryshtahn' : 'Listen in'),
+    label: () => (!D().seen ? 'Listen in' : deps.orders && deps.orders() && deps.orders().O().cur ? 'Tryshtahn · bestelling' : 'Talk to Tryshtahn'),
     act: () => {
       if (!D().seen) { firstVisit(); return; }
+      if (deps.orders && deps.orders() && deps.orders().talk()) return; // the side business (js/autobestel.js)
       dialogue([
         ['Tryshtahn', pick(['Eddy! My favourite immigrant! What can I overcharge you for today?', 'Welcome back! Prices went up since this morning. For you. Only for you.', 'My brother! You look like a man with a car-shaped hole in his heart. And a wallet-shaped hole I can make.'])],
         ['Tryshtahn', `Today: the Kombi ${fmt(myPrice(cars[0]))}, the Zuidwester ${fmt(myPrice(cars[1]))}, the golden Phantom ${fmt(myPrice(cars[2]))}. Locals pay half. You are not a local.`],

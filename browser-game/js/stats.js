@@ -11,7 +11,7 @@ const ROWS = [ // [key, label, format]
   ['raids', 'Raids won', num], ['sGrades', 'S grades', num], ['kos', 'Fights won (knock-outs)', num], ['heists', 'Nachtklussen pulled off', num],
   ['klusjes', 'Klusjes for shopkeepers', num], ['vaste', 'Vaste-klant orders served', num], ['stam', 'Stamklanten served', num], ['haggles', 'Deals haggled', num], ['goals', "Shooki's goals done", num], ['streak', 'Longest goal streak (days)', num],
   ['walked', 'Walked', (n) => (n / 1000).toFixed(1) + ' km'], ['biked', 'Cycled', (n) => (n / 1000).toFixed(1) + ' km'], ['driven', 'Driven in borrowed cars', (n) => (n / 1000).toFixed(1) + ' km'],
-  ['flitsers', 'Flitsers given the claxon', num], ['borrowed', 'Cars borrowed', num], ['chases', 'Police chases', num], ['escapes', 'Times you shook them off', num], ['arrests', 'Times arrested', num], ['fines', 'Fines paid', fmt], ['billsPaid', 'Weeks of bills paid', num],
+  ['flitsers', 'Flitsers given the claxon', num], ['borrowed', 'Cars borrowed', num], ['carOrders', 'Cars delivered to Tryshtahn', num], ['chases', 'Police chases', num], ['escapes', 'Times you shook them off', num], ['arrests', 'Times arrested', num], ['fines', 'Fines paid', fmt], ['billsPaid', 'Weeks of bills paid', num],
 ];
 export const ACH = [
   { id: 'eerste', name: 'Eerste klant', desc: 'Deliver your first order.', w: 50, t: (n) => n.deliveries >= 1 },
