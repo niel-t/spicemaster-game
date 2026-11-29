@@ -75,7 +75,7 @@ const OUTSIDE = /^(street|terrace|garden|jetty|deck|quay|quayeast|alley|steeg|st
 // per level: spice density (sack runs per 40 floor cells), shoarma spits on the counter, meat racks in the cold rooms
 const SPICY = new Set(['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok',
   'couscouskade', 'zaatarmarkt', 'sumaksteeg', 'harissahof', 'dadelplein', 'kasbahalgara', 'goudenmolen']);
-const SHOARMA = new Set(['spekbuurt', 'bitterbalbuurt', 'sauzenbuurt', 'mayonaisemarkt', 'knoflooksteeg', 'halvekipplein', 'frietwijk', 'uitjesbuurt']);
+const SHOARMA = new Set(['loempialaan', 'spekbuurt', 'bitterbalbuurt', 'sauzenbuurt', 'mayonaisemarkt', 'knoflooksteeg', 'halvekipplein', 'frietwijk', 'uitjesbuurt']);
 const SKIP = new Set(['warehouse']); // the siege map keeps its own barricade lanes clear
 
 function rng(seed) { let s = 0; for (const c of seed) s = (s * 31 + c.charCodeAt(0)) | 0; return () => { s = (s * 1103515245 + 12345) | 0; return ((s >>> 8) & 0xffff) / 0x10000; }; }

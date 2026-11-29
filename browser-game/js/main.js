@@ -79,7 +79,7 @@ import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schipta
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
 let mission = null; // Mission 1: Spekbuurt (js/mission.js)
 let loods = null; // js/loods.js, set up after the economy
-let stations = null, progT = 0; // js/stations.js, set up after De Loods; progT: the next check for story unlocks
+let stations = null, progT = 0; // js/stations.js, set up after De Loods; progT: when the next check for story unlocks runs (ms)
 let johan = null; // js/johan.js, set up after De Loods
 let venues = null; // js/venues.js: Club Monique and Tryshtahn Auto
 let autobestel = null; // js/autobestel.js
@@ -1837,9 +1837,10 @@ const D1 = [['Spekbuurt', 'spekbuurt', 1], ['Kroketkade', 'kroketkade', 2], ['Ui
 // Act 1: Oud-Vettenburg, the Lampas heartland. One mission per territory (plan: Frietwijk first, then the rest, Pindasausplein last).
 // [name, level id, mission number, unlocked(), drive target]; reached by the Oofmobiel drive (js/rit.js), which starts the mission on arrival.
 const LAMPAS = [['Frietwijk', 'frietwijk', 1, () => !!state.district1], ['Sauzenbuurt', 'sauzenbuurt', 2, () => owns('frietwijk'), [0, 6]], ['Knoflooksteeg', 'knoflooksteeg', 3, () => owns('frietwijk'), [2, 7]],
-  ['Mayonaisemarkt', 'mayonaisemarkt', 4, () => owns('frietwijk'), [3, 9]], ['Halve Kip Plein', 'halvekipplein', 5, () => ['sauzenbuurt', 'knoflooksteeg', 'mayonaisemarkt'].filter(owns).length >= 2, [3, 6]],
-  ['Bitterbalbuurt', 'bitterbalbuurt', 6, () => ['sauzenbuurt', 'knoflooksteeg', 'mayonaisemarkt'].filter(owns).length >= 2, [5, 7]],
-  ['Pindasausplein', 'pindasausplein', 7, () => LAMPAS.filter(([, id]) => id !== 'pindasausplein' && owns(id)).length >= 6, [0, 8]]]; // the act finale: Jan van Kaas // 5th: the drive's parking crossing (default: the Frietwijk plaza)
+  ['Mayonaisemarkt', 'mayonaisemarkt', 4, () => owns('frietwijk'), [3, 9]], ['Loempialaan', 'loempialaan', 5, () => ['sauzenbuurt', 'knoflooksteeg', 'mayonaisemarkt'].filter(owns).length >= 2, [4, 6]], // the night raid (2026-11-29): Shooki cut the power
+  ['Halve Kip Plein', 'halvekipplein', 6, () => ['sauzenbuurt', 'knoflooksteeg', 'mayonaisemarkt'].filter(owns).length >= 2, [3, 6]],
+  ['Bitterbalbuurt', 'bitterbalbuurt', 7, () => ['sauzenbuurt', 'knoflooksteeg', 'mayonaisemarkt'].filter(owns).length >= 2, [5, 7]],
+  ['Pindasausplein', 'pindasausplein', 8, () => LAMPAS.filter(([, id]) => id !== 'pindasausplein' && owns(id)).length >= 6, [0, 8]]]; // the act finale: Jan van Kaas // 5th: the drive's parking crossing (default: the Frietwijk plaza)
 // Act 2: Hipsterheuvel, the Noshgey Kariot (plan: Joppiehaven first, Speltpolder last). Opens once the Lampas are finished.
 const NOSH = [['Joppiehaven', 'joppiehaven', 1, () => !!state.act1, [1, 9]], ['Frikandelhaven', 'frikandelhaven', 2, () => owns('joppiehaven'), [0, 9]],
   ['Havermelkhaven', 'havermelkhaven', 3, () => owns('joppiehaven'), [2, 9]], ['Kombucha-kwartier', 'kombuchakwartier', 4, () => owns('joppiehaven'), [3, 9]],
@@ -1906,6 +1907,18 @@ function checkAct2() { // the Commune has fallen: the Noshgey Kariot are finishe
   toast('THE NOSHGEY KARIOT ARE FINISHED', `Hipsterheuvel is yours. Bonus: W ${ACT2_BONUS.toLocaleString('nl-NL')}. In the chest: a page from Dad's notebook. "De Gouden Mix begint waar de schepen aanleggen." Next: the Abdavissies in De Duistere Dokken.`, 10);
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
+}
+function checkShookiWires() { // Loempialaan opens: Shooki has cut the tower's power, brings night-vision goggles, and the Russian gets the MP5SD in
+  if (state.shookiWires || !LAMPAS.find(([, id]) => id === 'loempialaan')[3]() || owns('loempialaan') || choiceOpen || state.inPC) return;
+  state.shookiWires = true; state.gear = state.gear || {}; const had = !!state.gear.nvg; state.gear.nvg = 1; writeSave();
+  dialogue([
+    ['Shooki', 'Bro. Loempialaan. Lowie Loempia\'s tower: a shoarma joint downstairs and four floors of Lampas on top of it. A bar, a disco, and he keeps TIGERS, bro.'],
+    ['Shooki', 'I went in through the basement last night and cut every wire in the building. The whole tower is dark. Pitch dark.'],
+    ['Eddy Jr.', 'And how am I supposed to see in there?'],
+    ['Shooki', had ? 'You have goggles already. Press N inside and the dark turns green.' : 'Here. Night-vision goggles. Borrowed them. Do not ask from who. Press N inside and the dark turns green.'],
+    ['Shooki', 'They walk around with torches now. They only see you in the beam. Stay out of it and they never know you were there.'],
+    ['Shooki', 'And go see the Russian. I told him you need something quiet. He has a silenced MP5 for you.'],
+  ], () => toast('NIGHT-VISION GOGGLES', 'From Shooki. Press N on the Loempialaan raid. The Russian now sells the MP5SD (silenced).', 6));
 }
 function onUnlock(o) { // js/economy.js checkUnlocks (Tristan 2026-11-29): a new recipe and its spices, new things on the PC
   const nm = (a) => a.map((x) => x.name).join(', ');
@@ -2292,7 +2305,7 @@ function skipHiddenMatrices() {
 // Everything worth keeping lives in `state`; the world (sold junk, shutter, table, Naknikim, Freddy Sr. gone) is rebuilt from it on load.
 // Unknown fields in a save (from a newer build) are kept and written back untouched.
 const SAVE_KEY = 'spiceMasterEddy.save', SAVE_VER = 1;
-const SAVE_FIELDS = ['stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
+const SAVE_FIELDS = ['shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
   // never saved before 2026-11-26 although their modules said so: gun shop buys, the weather and paper, Johan, the club, the buurt
   'mods', 'upg', 'nades', 'nadeSel', 'spares', 'gear', 'ruStock', 'weer', 'johan', 'club', 'dealer', 'buurt'];
 let saveExtra = {}, loadingSave = false, titleConfirm = false;
@@ -2403,7 +2416,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && state.inDialogue && !choiceOpen) { nextLine(); return; } // Esc never leaves a line hanging: it moves on like E
   if (e.code === 'Escape' && choiceOpen) { if (choiceCancel !== null) closeChoice(choiceCancel); return; }
   if (e.code === 'Escape' && state.inPC) { if ($('shop').style.display === 'block') closeShop(); else if (!($('pc').style.display === 'block' && kd.escape())) closePC(); }
-  if (e.code === 'KeyN') { const on = music.toggle(); toast(on ? 'MUSIC ON' : 'MUSIC OFF', '', 1); writeSave(); }
+  if (e.code === 'KeyN' && !e.defaultPrevented) { const on = music.toggle(); /* (on a night raid N is the goggles: js/mission.js takes it first) */ toast(on ? 'MUSIC ON' : 'MUSIC OFF', '', 1); writeSave(); }
   if (e.code === 'KeyM' && !state.inDialogue && !choiceOpen) state.inPC ? closePC() : openPC('map', 'pc');
   if ((e.code === 'Digit1' || e.code === 'Numpad1') && !state.inPC && !state.inDialogue) { if (state.kit.includes('maboota')) equip(!state.armed); else toast('NO WEAPON', 'You have nothing to hold yet.', 1.4); }
   if (e.code === 'KeyF' && !state.inPC && !state.inDialogue) swing();
@@ -3460,7 +3473,7 @@ function tick() {
   // a finished mission ends the market day (checked back in the hub, so the toast doesn't cover the results screen)
   if (!mission.active && !state.inDialogue && econ.update()) garage.afterMission(); // a mission ended: maybe a wheel clamp
   if (stations) stations.update(dt);
-  progT -= dt; if (progT <= 0) { progT = 1; if (state.step === 'free' && !mission.active && !tripOn() && !state.inDialogue) { econ.checkUnlocks(); if (stations) { stations.apply(); const a = !toastQ.length && toastT <= 0 ? stations.announce() : null; if (a) toast(a.title, a.text, 7); } } } // recipes, spices and stations open with the story
+  if (performance.now() >= progT) { progT = performance.now() + 1000; if (state.step === 'free' && !mission.active && !tripOn() && !state.inDialogue) { econ.checkUnlocks(); if (stations) { stations.apply(); const a = !toastQ.length && toastT <= 0 ? stations.announce() : null; if (a) toast(a.title, a.text, 7); } checkShookiWires(); } } // recipes, spices and stations open with the story
   if (state.step === 'free' && !mission.active) { const dp = document.getElementById('dayplan'), l = econ.planLine(); if (dp && dp.dataset.l !== l) { dp.dataset.l = l; dp.innerHTML = l; } } // keep today's plan line current
   if (!mission.active) { garage.dayCheck(); const oops = crew.dayCheck(); if (oops) { const here = naknikim.filter((x, k) => x.visible && !crew.napping(k)); const who = here[Math.floor(Math.random() * here.length)]; if (who) { personBubble(who, oops, '#f2c14e'); spiceCloud(who.position); } } }
   if (npcs) npcs.update(dt);

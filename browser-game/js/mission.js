@@ -40,6 +40,7 @@ import blokaashal from './levels/blokaashal.js';
 import mayonaisemarkt from './levels/mayonaisemarkt.js';
 import halvekipplein from './levels/halvekipplein.js';
 import bitterbalbuurt from './levels/bitterbalbuurt.js';
+import loempialaan from './levels/loempialaan.js'; // the night raid (2026-11-29)
 import pindasausplein from './levels/pindasausplein.js';
 import joppiehaven from './levels/joppiehaven.js';
 import frikandelhaven from './levels/frikandelhaven.js';
@@ -74,7 +75,7 @@ import { NOSHGEY } from './levels/noshgey.js';
 import { ABDAVISSIES } from './levels/docks.js';
 const SIEGE_LOOKS = { noshgey: NOSHGEY, abdavissies: ABDAVISSIES }; // a rival siege dresses the attackers in that faction's colours
 
-export const LEVELS = { blokaashal, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara };
+export const LEVELS = { blokaashal, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara };
 
 export function initMission(ctx) {
   const { THREE, scene, camera, player, state, box, cyl, lam, makePerson, animate, toast, beep, addMoney,
@@ -186,7 +187,7 @@ export function initMission(ctx) {
       let x1 = x; while (x1 + 1 < W && G[z][x1 + 1] === ch) x1++;
       if (ch === 'A') { solidRun(x, x1 + 1, z, z + 1); x = x1; continue; } // cars and boats: the level places the model
       const n = x1 - x + 1, [h, col, own] = FM[ch], cx = OX + x + n / 2, cz = Z0 + z + 0.5;
-      if (own && own.draw) own.draw({ THREE, root, box, cyl, lam, x, x1, z, n, h, col, cx, cz, OX, Z0, G });
+      if (own && own.draw) own.draw({ THREE, root, box, cyl, lam, x, x1, z, n, h, col, cx, cz, OX, Z0, G, signTex, canvasTex });
       else if (ch === 'p') { for (let k = 0; k < n; k++) { const px = OX + x + k + 0.5; cyl(0.22, 0.18, 0.4, lam({ color: 0x8a4a2a }), px, 0.2, cz, root, 10); cyl(0.235, 0.235, 0.05, lam({ color: 0x6a3a1e }), px, 0.39, cz, root, 10); const pm = lam({ color: col, flatShading: true }); for (let q = 0; q < 4; q++) { const b = new THREE.Mesh(blobGeo(1 + q, 1), pm); const a = q * 2.1 + k; b.position.set(px + (q ? Math.cos(a) * 0.16 : 0), q ? 0.72 : 0.92, cz + (q ? Math.sin(a) * 0.16 : 0)); b.scale.setScalar(q ? 0.26 : 0.32); b.castShadow = true; root.add(b); } } } // a potted shrub: a few lumpy leaf blobs
       else if (ch === 'c') { /* card tables: the level draws the round tops */ }
       else if (ch === 'T') { box(n - 0.08, 0.06, 0.92, lam({ color: col }), cx, h, cz, root); for (const ox of [-n / 2 + 0.2, n / 2 - 0.2]) box(0.08, h, 0.08, lam({ color: 0x3a2212 }), cx + ox, h / 2, cz, root, false); }
@@ -206,8 +207,8 @@ export function initMission(ctx) {
     }
     // the level's own props (street, signs, vehicles, ...)
     const carIn = (...a) => { const g = ctx.car(...a); root.add(g); return g; };
-    const deco = def.decorate({ THREE, root, OX, Z0, W, H, G, L, box, cyl, lam, solid, solidRun, floorW, T: floorT, WALL_H, neonTube, neonRect, signTex, canvasTex, brand: ctx.brand ? ctx.brand() : 'zn', car: carIn, wallM, capM, makePerson, animate, player, path, run: () => R, LOOKS, alarm: alertNoise, popup, spill, smokeAt, sight: (m) => { sightCap = m; }, banner, shake, reinforce, reserves: () => enemies.filter((e) => e.userData.foe.res).length, alive: () => alive().length, foes: () => enemies, paraAlarm: (at) => paraAlarm(at), checkClear: () => { if (!alive().length && !tasksLeft() && !wavePending() && !R.cleared && !R.results) { R.cleared = true; banner('FLOOR CLEAR', '', 1.5); setTimeout(results, 1500); hud(); } } }) || {};
-    levelShot = deco.onShot || null; levelReset = deco.reset || null;
+    const deco = def.decorate({ THREE, root, OX, Z0, W, H, G, L, box, cyl, lam, solid, solidRun, floorW, T: floorT, WALL_H, neonTube, neonRect, signTex, canvasTex, brand: ctx.brand ? ctx.brand() : 'zn', car: carIn, wallM, capM, makePerson, animate, player, path, run: () => R, LOOKS, alarm: alertNoise, popup, spill, smokeAt, sight: (m) => { sightCap = m; }, banner, shake, reinforce, reserves: () => enemies.filter((e) => e.userData.foe.res).length, alive: () => alive().length, foes: () => enemies, paraAlarm: (at) => paraAlarm(at), beep, bank: (n, at) => { addMoney(n); R.bank = (R.bank || 0) + n; popup(at || player.position, `+W ${n.toLocaleString('nl-NL')}`, '#6ed36e', true); sfx('pick'); hud(); }, keep: () => { const k = state.lvlKeep || (state.lvlKeep = {}); return k[def.id] || (k[def.id] = {}); }, checkClear: () => { if (!alive().length && !tasksLeft() && !wavePending() && !R.cleared && !R.results) { R.cleared = true; banner('FLOOR CLEAR', '', 1.5); setTimeout(results, 1500); hud(); } } }) || {};
+    levelShot = deco.onShot || null; levelReset = deco.reset || null; levelLit = deco.lit || null;
     tasks = deco.tasks || []; for (const t of tasks) t.done = false; // objective props: sabotage these as well as clearing the floor
     const rolls = spits(def, G, THREE, root, lam, OX, Z0, dressed); mergeStatic(dg);
     tableGuns = stash(def, G, THREE, root, lam, OX, Z0, (c) => FM[c][0]); // covert ops: guns on the tables (picked up with E, dropped in by resetFloor) // shoarma spits turning on the counters
@@ -632,7 +633,7 @@ export function initMission(ctx) {
   }
   const shardDecalM = new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.55, depthWrite: false });
   // a level prop bursting (decorate's onShot calls spill): knocks down (or kills) everyone near it, Eddy included
-  let levelShot = null, sightCap = Infinity; // sightCap: a level can cut how far guards see (Dadelplein's sandstorm)
+  let levelShot = null, levelLit = null, sightCap = Infinity; // sightCap: a level can cut how far guards see (Dadelplein's sandstorm)
   const spillMs = {};
   function spill(at, r, { text = 'SPLASH!', color = 0xf3ecdc, kill = false, scorch = false, quiet = false } = {}) {
     const m = spillMs[color] || (spillMs[color] = new THREE.MeshBasicMaterial({ color }));
@@ -726,6 +727,17 @@ export function initMission(ctx) {
       disarm: ['Niemand pakt mijn geweer.'],
       down: ['JAN VAN KAAS IS DOWN', 'The Lampas are finished.'],
     },
+    //   lowie: LOWIE LOEMPIA, Jan van Kaas's nephew, runs the Lampas tower on Loempialaan (Act 1, the night raid). Leopard shirt,
+    //   gold chains, sunglasses at night; keeps tigers. Takes 10 hits and keeps his shotgun.
+    lowie: {
+      name: 'LOWIE LOEMPIA', hp: 10, speed: 0.8, dodge: 0.2, mass: 2.6, score: 6000,
+      look: { head: { skin: 0xeec4a0, hair: '#1a1410', brow: '#14100c', hairLine: 60, mouth: 'smile', iris: '#2a1a10', glasses: true, tint: 'rgba(20,20,20,.8)', slick: true, goatee: '#1a1410' }, front: '#d8a040', shirt: 0xd8a040, pants: 0x1a1a1a, shoes: 0xf2efe6, belt: 0xe8c040, belly: 1.2, scale: 1.1 },
+      alert: ['Wie heeft het licht uitgedaan?! JIJ?!', 'Eddy junior. In MIJN toren.', 'Tijgers! Etenstijd!', 'Ome Jan gaat dit horen!'],
+      hurt: ['Mijn overhemd! Dat is zijde!', 'Au! Mijn kettingen!', 'Dat ga je betalen, kaaskop!', 'Beveiliging!'],
+      dodgeSay: ['Mis, schatje.', 'Te traag voor de Loempia.'],
+      disarm: ['Niemand pakt mijn geweer.'],
+      down: ['LOWIE LOEMPIA IS DOWN', 'The tower is dark, and yours.'],
+    },
     zeegaal: {
       name: 'STEVEN ZEEGAAL', ps2: 'zeegaal', hp: 4, speed: 0.62, dodge: 0.4, grab: true, noWeapons: true, mass: 2.4, score: 2500,
       look: { head: { skin: 0xe9c2a2, hair: '#0d0b0a', brow: '#14100c', browW: 5, hairLine: 70, sideLine: 112, backLine: 150, mouth: 'smile', squint: true, glasses: true, tint: 'rgba(70,40,30,.62)', goatee: '#17120e', iris: '#2a1c14', slick: true, ponytail: true },
@@ -762,7 +774,7 @@ export function initMission(ctx) {
     let d = 0.3; while (d < max) { const nx = x + sa * d, nz = z + ca * d; if (SIGHT.has(cellAt(nx, nz)) || doorBlocks(x, z, nx, nz) || (smoke.size && smoke.has(Math.floor(nx - OX) + ',' + Math.floor(nz - Z0)))) return d; d += 0.25; } return max;
   }
   function updateCones() {
-    const on = SHOW_CONES && M.active && !HEIST && !P.dead && !R.results;
+    const on = SHOW_CONES && M.active && !HEIST && !NIGHT() && !P.dead && !R.results; // a night raid shows only the torch beams
     for (const e of enemies) {
       const f = e.userData.foe;
       const show = on && e.visible && f.alive && f.down <= 0 && f.state !== 'chase' && !(f.argue && f.state === 'idle') /* bickering Paravim see nothing */ && e.position.distanceTo(player.position) < 26;
@@ -802,6 +814,7 @@ export function initMission(ctx) {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 6, 22), shieldRimM); sh.add(rim); sh.position.set(0.05, 1.12, 0.42); p.add(sh); p.userData.foe.shieldM = sh; p.userData.foe.shieldK = true; }
     if (opt && opt.argue) p.userData.foe.argueK = opt.argue;
     if (opt && opt.paraSkip) p.userData.foe.paraSkip = true; // De Gouden Molen: with the Paravim settled, Ras's men keep these away
+    if (opt && opt.route) p.userData.foe.route = opt.route.map(([rx, rz, wait, fa]) => ({ x: OX + rx, z: Z0 + rz, wait: wait || 0, face: fa })); // a patrol round ({ route: [[x, z, wait, face], ...] }), torch sweeping the room
     if (type && def.routes && def.routes[type]) p.userData.foe.route = def.routes[type].map(([rx, rz, wait, fa, lines]) => ({ x: OX + rx, z: Z0 + rz, wait: wait || 0, face: fa, say: lines })); // a round to walk while idle (js/levels/blokaashal.js)
     if (opt && opt.reserve) p.userData.foe.reserve = true; // held off-map until the level calls reinforce() (Couscouskade's boats)
     p.position.set(OX + x, 0, Z0 + z); p.rotation.y = rot;
@@ -1179,13 +1192,44 @@ export function initMission(ctx) {
   const HS = { bag: [], banked: [], cash: 0, alarm: 0, loud: false, safe: null, special: null, cones: [], pick: 0, fuse: null, bugs: [], torches: [], dark: false, kos: 0, lit: 1, fixT: 0, failed: false };
   const coneM = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
   const CONE_C = { idle: 0xf2c14e, search: 0xe8862c, chase: 0xff2a3a };
+  // ================================================================== NIGHT RAIDS (2026-11-29): a level with def.night is a normal raid in the dark.
+  // Cousin Shooki cut the wires: no power all night, every Lampas carries a torch, and a torch is how they see. Outside the
+  // beam they only notice Eddy when he bumps into them (or stands on something lit); N switches the night-vision goggles on.
+  const NIGHT = () => !!(M.active && LV && LV.night && !HEIST);
+  // STOREYS (2026-11-29): a level with def.storeys is a building of several storeys laid out north of each other on the one grid,
+  // joined by stairwells (walkable, so the Lampas can follow). Only the storey Eddy is on is drawn: two clipping planes across
+  // the world at the stairwells' middle hide the rest (renderer clipping, set around the scene's own render only, so the
+  // post-processing passes are untouched). def.storeys: [{ name, sub, from, to }] in grid rows, top floor first.
+  const clipLo = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), clipHi = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), CLIP = [clipLo, clipHi];
+  let storey = -1;
+  { const pb = scene.onBeforeRender, pa = scene.onAfterRender;
+    scene.onBeforeRender = function (r, ...a) { if (pb) pb.call(this, r, ...a); r.clippingPlanes = storey >= 0 && M.active ? CLIP : []; };
+    scene.onAfterRender = function (r, ...a) { if (pa) pa.call(this, r, ...a); r.clippingPlanes = []; }; }
+  function storeyTick() {
+    if (!M.active || !LV.storeys) { storey = -1; return; }
+    const row = player.position.z - Z0, F = LV.storeys, cur = F[storey];
+    if (cur && row >= cur.from - 0.35 && row <= cur.to + 0.35) return; // a little give at the stairwell's middle
+    const k = F.findIndex((f) => row >= f.from && row < f.to); if (k < 0) return;
+    const first = storey < 0; storey = k; const f = F[k];
+    clipLo.constant = -(Z0 + f.from); clipHi.constant = Number.isFinite(f.to) ? Z0 + f.to : 1e6;
+    if (!first) { banner(f.name, f.sub || '', 1.6); beep(392, 0.07, 'triangle', 0.04); setTimeout(() => beep(523, 0.09, 'triangle', 0.04), 90); }
+  }
+  function nightSetup() {
+    kMax = Math.max(0.01, ...lights.map(([, k]) => k));
+    makeTorches();
+    setTimeout(() => { if (NIGHT() && !HS.dark) { HS.dark = true; setPower(true); } }, 0);
+  }
+  function nightSight(e, f, ang) { // how far a Lampas sees Eddy in the dark: down his torch beam, or Eddy lit up, or a bump
+    if (f.torch && Math.abs(angDiff(e.rotation.y, ang)) < TORCH_A) return TORCH_R;
+    return HS.lit > 0.9 ? EASY.vision : 1.4;
+  }
   function heistSetup() {
     for (const c of HS.cones) root.remove(c); HS.cones.length = 0;
     if (HS.safe) root.remove(HS.safe.g); if (HS.special) root.remove(HS.special.g); for (const dc of HS.docs || []) root.remove(dc.g);
     stealthClear();
     Object.assign(HS, { bag: [], banked: [], cash: 0, alarm: 0, loud: false, safe: null, special: null, pick: 0, quietShots: 0, kos: 0, lit: 1, fixT: 0, failed: false });
-    nightVision(false); spySuit(!!HEIST);
-    if (!HEIST) return;
+    nightVision(false); spySuit(!!HEIST); storey = -1;
+    if (!HEIST) { if (NIGHT()) nightSetup(); return; }
     stealthSetup();
     if (HEIST.cased) for (const e of enemies) {
       const geo = new THREE.CircleGeometry(EASY.vision, 20, -Math.PI / 2 - EASY.cone, EASY.cone * 2); geo.rotateX(-Math.PI / 2);
@@ -1246,7 +1290,10 @@ export function initMission(ctx) {
     if (on) { nvSave = { hemi: hemi.intensity, sun: sun.intensity, hc: hemi.color.clone(), gc: hemi.groundColor.clone() }; hemi.intensity = Math.max(1.4, hemi.intensity * 4); sun.intensity = Math.max(0.6, sun.intensity * 2); hemi.color.set(0x9aff9a); hemi.groundColor.set(0x1a4a1a); beep(1800, 0.05, 'sine', 0.03); beep(2400, 0.08, 'sine', 0.02); }
     else if (nvSave) { hemi.intensity = nvSave.hemi; sun.intensity = nvSave.sun; hemi.color.copy(nvSave.hc); hemi.groundColor.copy(nvSave.gc); nvSave = null; }
   }
-  addEventListener('keydown', (ev) => { if (ev.code === 'KeyN' && !ev.repeat && M.active && HEIST && HEIST.nv && !state.inPC && !state.inDialogue) { nightVision(!nvOn); popup(player.position, nvOn ? 'NIGHT VISION ON' : 'NIGHT VISION OFF', '#6eff7a'); } });
+  const nvKit = () => M.active && ((HEIST && HEIST.nv) || (NIGHT() && state.gear.nvg));
+  addEventListener('keydown', (ev) => { // N: the goggles (capture phase, so main.js doesn't toggle the music as well)
+    if (ev.code !== 'KeyN' || !nvKit() || state.inPC || state.inDialogue) return; ev.stopImmediatePropagation(); ev.preventDefault(); if (ev.repeat) return;
+    nightVision(!nvOn); popup(player.position, nvOn ? 'NIGHT VISION ON' : 'NIGHT VISION OFF', '#6eff7a'); hud(); }, true);
   let suit = null;
   function spySuit(on) { // Eddy's Nachtklus outfit: everything goes tactical charcoal, with green goggle lenses on his head
     const u = player.userData;
@@ -1277,7 +1324,7 @@ export function initMission(ctx) {
     } else if (why) popup(player.position, why, '#ff7a1a');
   }
   function heistTick(dt) {
-    if (!HEIST) return;
+    if (!HEIST) { if (NIGHT()) stealthTick(dt); return; }
     let chased = false;
     for (const c of HS.cones) {
       const e = c.userData.e, f = e.userData.foe; c.visible = e.visible && f.alive && f.down <= 0; if (!c.visible) continue;
@@ -1380,14 +1427,17 @@ export function initMission(ctx) {
     if (HS.fuse) root.remove(HS.fuse.g); for (const b of HS.bugs) root.remove(b.g); for (const t of HS.torches) { root.remove(t, t.userData.bulb); t.geometry.dispose(); }
     HS.fuse = null; HS.bugs = []; HS.torches = []; HS.dark = false; HS.fixer = null; lightSave = null;
   }
-  function stealthSetup() {
-    kMax = Math.max(0.01, ...lights.map(([, k]) => k));
+  function makeTorches() {
     for (const e of enemies) { // a torch per guard: a warm beam on the floor, only while the power is off
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TORCH_N * 9), 3)); // world-space fan, cut off by walls like the sight cones
       const m = new THREE.Mesh(geo, torchM()); m.frustumCulled = false; m.renderOrder = 2; m.visible = false; m.userData.e = e;
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff2c8 })); bulb.visible = false; root.add(bulb); m.userData.bulb = bulb;
       root.add(m); HS.torches.push(m);
     }
+  }
+  function stealthSetup() {
+    kMax = Math.max(0.01, ...lights.map(([, k]) => k));
+    makeTorches();
     if (!HEIST.blackout) { // the fuse box: a grey cabinet on a wall near the way in, with a yellow lightning sticker
       const s = wallSpot(`${LV.id}#fuse#${HEIST.day || 0}`, 4, 16);
       if (s) {
@@ -1444,6 +1494,7 @@ export function initMission(ctx) {
   }
   const torchesOn = () => HS.dark || (HEIST && HEIST.faction === 'abdavissies'); // dock guards carry torches all night (per-act extras)
   function litAt(p) { // 0 (pitch dark) .. 1 (under a lamp or in a torch beam)
+    if (levelLit && levelLit(p)) return 1; // a level's own light (Loempialaan's dance floor)
     for (const t of HS.torches) { if (!t.visible) continue; const e = t.userData.e, dx = p.x - e.position.x, dz = p.z - e.position.z, d = Math.hypot(dx, dz);
       if (d < TORCH_R && Math.abs(angDiff(e.rotation.y, Math.atan2(dx, dz))) < TORCH_A && los(e.position, p)) return 1; }
     if (HS.dark) return 0.08;
@@ -1485,7 +1536,7 @@ export function initMission(ctx) {
       const x = e.position.x, z = e.position.z, a0 = e.rotation.y, arr = t.geometry.attributes.position.array, y = 0.06; let px = 0, pz = 0;
       for (let i = 0; i <= TORCH_N; i++) { const a = a0 - TORCH_A + 2 * TORCH_A * i / TORCH_N, sa = Math.sin(a), ca = Math.cos(a), L = rayLen(x, z, sa, ca, TORCH_R), qx = x + sa * L, qz = z + ca * L; if (i) arr.set([x, y, z, px, y, pz, qx, y, qz], (i - 1) * 9); px = qx; pz = qz; }
       t.geometry.attributes.position.needsUpdate = true; bulb.position.set(x + Math.sin(a0) * 0.38, 1.05, z + Math.cos(a0) * 0.38);
-      t.material.opacity = (0.17 + Math.sin(performance.now() * 0.011 + t.id) * 0.02) * (nvOn ? 0.35 : 1); } // night vision would flare the beams white
+      t.material.opacity = (0.17 + Math.sin(performance.now() * 0.011 + t.id) * 0.02) * (nvOn ? (NIGHT() ? 0.6 : 0.35) : 1); } // night vision would flare the beams white (a night raid keeps them bright: they are what you dodge) // night vision would flare the beams white
     if (HS.fuse) HS.fuse.ring.visible = !HS.fuse.cut;
     for (const b of HS.bugs) b.ring.material.opacity = b.done ? 0 : 0.35 + Math.sin(performance.now() * 0.005) * 0.25;
     if (HS.dark && HS.fuse && HS.fuse.cut && !HEIST.blackout && !HS.loud) { // the fixer at the box
@@ -2109,7 +2160,7 @@ export function initMission(ctx) {
     for (const it of items) { if (it.flying) continue; const k = Math.hypot(it.g.position.x - player.position.x, it.g.position.z - player.position.z); if (k < bd) { bd = k; best = it; } }
     if (!best) return P.held && !(ctx.interacting && ctx.interacting()) ? throwHeld() : false; // nothing to grab: throw what you hold (Neon Vice), unless an [E] prompt (the van, a task) is showing: E is for that
     // a gun of a calibre you carry: strip its rounds, unless it's a new gun and a slot is free (then take it)
-    const fits = isGun(best.id) && (!P.guns[0] || !P.guns[1]) && !P.guns.some((g) => g && g.id === best.id);
+    const fits = isGun(best.id) && !P.guns[slotOf(best.id)] && !P.guns.some((g) => g && g.id === best.id); // its own slot is free (one pistol, one main gun)
     if (!fits && stripAmmo(best)) return true;
     pickUp(best); return true;
   }
@@ -2139,7 +2190,7 @@ export function initMission(ctx) {
     if (e.code === 'KeyG') { stop(); if (!e.repeat) { if (NADE_ORDER.some((k) => state.nades[k] > 0)) held.nade = true; else popup(player.position, 'NO GRENADES', '#e46a4c'); } return; }
     if (e.code === 'KeyQ') { stop(); if (!e.repeat) { const have = NADE_ORDER.filter((k) => state.nades[k] > 0); if (have.length) { state.nadeSel = have[(have.indexOf(nadeSel()) + 1) % have.length]; popup(player.position, NADES[state.nadeSel].name, '#e9d8b8'); hud(); } } return; }
     if (e.code === 'KeyH') { const tip = document.getElementById('shookitip'); if (tip && tip.offsetParent !== null && getComputedStyle(tip).display !== 'none') return; stop(); if (!e.repeat) startPlate(); return; } // a Shooki tip on screen takes H first
-    if (e.code === 'KeyV') { stop(); if (!e.repeat) { if (HEIST && HEIST.nv) { nightVision(!nvOn); popup(player.position, nvOn ? 'NIGHT VISION ON' : 'NIGHT VISION OFF', '#6eff7a'); } else if (state.gear.nvg) setNV(!NV.on); else popup(player.position, 'NO NIGHT-VISION GOGGLES', '#e46a4c'); } return; }
+    if (e.code === 'KeyV') { stop(); if (!e.repeat) { if (nvKit()) { nightVision(!nvOn); popup(player.position, nvOn ? 'NIGHT VISION ON' : 'NIGHT VISION OFF', '#6eff7a'); } else if (state.gear.nvg) setNV(!NV.on); else popup(player.position, 'NO NIGHT-VISION GOGGLES', '#e46a4c'); } return; }
     if (e.code === 'KeyB' && PK.on && !PK.paid) { stop(); payParking('app'); return; }
     if (e.code === 'Digit1' || e.code === 'Numpad1') { stop(); selectSlot(1); }
     else if (e.code === 'Digit2' || e.code === 'Numpad2') { stop(); selectSlot(2); }
@@ -2370,7 +2421,7 @@ export function initMission(ctx) {
     vigEl.style.background = `radial-gradient(ellipse at center, rgba(255,0,30,0) 45%, rgba(255,0,30,${vig.toFixed(3)}) 100%)`; vigEl.style.opacity = 1;
     for (const l of lootCrates) if (!l.taken) l.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006) * 0.3;
     if (levelTick) levelTick(dt);
-    heistTick(dt); defendTick(dt); waveTick(dt); parkTick(dt); navTick(dt); storyTick();
+    heistTick(dt); storeyTick(); defendTick(dt); waveTick(dt); parkTick(dt); navTick(dt); storyTick();
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i]; p.t += dt; p.p.y += dt * 0.8;
       const v = p.p.clone().project(camera); p.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; p.el.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; p.el.style.opacity = Math.min(1, 2.2 - p.t * 1.6);
@@ -2512,8 +2563,8 @@ export function initMission(ctx) {
     const mate = f.argue && f.state === 'idle' ? arguePartner(e) : null; if (f.argue && !mate && f.state === 'idle') f.argue = null; // partner gone: no more bickering
     const rage = f.rage > 0; if (rage) { f.rage -= dt; f.react -= dt; f.cd -= dt * 0.6; }
     if (mate && dist > 1.2) { /* arguing: blind and deaf past arm's length */ }
-    else if (!P.dead && dist < Math.min(f.state === 'chase' ? 13 : HEIST && !HS.loud ? heistSight(e, f, ang) : EASY.vision, sightCap)) {
-      const cone = f.state === 'chase' || dist < (HEIST && !HS.loud ? 0.7 : 1.6) || Math.abs(angDiff(e.rotation.y, ang)) < (f.state === 'search' ? 1.3 : EASY.cone + (f.wary ? 0.35 : 0));
+    else if (!P.dead && dist < Math.min(f.state === 'chase' ? 13 : HEIST && !HS.loud ? heistSight(e, f, ang) : NIGHT() ? nightSight(e, f, ang) : EASY.vision, sightCap)) {
+      const cone = f.state === 'chase' || dist < ((HEIST && !HS.loud) || NIGHT() ? 0.7 : 1.6) || Math.abs(angDiff(e.rotation.y, ang)) < (f.state === 'search' ? 1.3 : EASY.cone + (f.wary ? 0.35 : 0));
       if (cone && los(e.position, pp)) see = true;
     }
     if (!see && !mate && !P.dead && f.state !== 'chase') { const spd = Math.hypot(pv[0], pv[1]); const hear = (spd > 5 ? 3.2 : 1.4) * (spd > 0.6 ? 1 : 0) * (HEIST && HEIST.shoes ? 0.5 : 1) * (HEIST && HEIST.faction === 'noshgey' ? 1.5 : 1) /* Noshgey back rooms are silent: footsteps carry */; if (dist < hear && los(e.position, pp)) { f.state = 'search'; f.sx = pp.x; f.sz = pp.z; f.searchT = 0; f.path = null; } }
