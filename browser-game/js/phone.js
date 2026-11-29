@@ -454,5 +454,5 @@ export function initPhone(d) {
     const r = Math.random();
     ring(hakanOk && r < 0.5 ? 'hakan' : r < 0.75 ? 'razim' : 'shooki');
   }
-  return { update, ring, ringWith, answer, warnHenk, callRas, razimText, open, openAt, close, get isOpen() { return isOpen; }, get ringing() { return ringing > 0; }, get caller() { return ringing > 0 ? who : null; } };
+  return { update, ring, ringWith, answer, warnHenk, callRas, razimText, open, openAt, close, refresh: (end) => { if (!isOpen) return; if (end && cur && sel >= cur.items.length - 2) sel = -1; render(); }, get screen() { return isOpen ? stack.at(-1) : null; }, get isOpen() { return isOpen; }, get ringing() { return ringing > 0; }, get caller() { return ringing > 0 ? who : null; } };
 }
