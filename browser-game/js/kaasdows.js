@@ -9,6 +9,7 @@ const S = (inner) => `<svg class="ki" viewBox="0 0 48 48" aria-hidden="true">${i
 const gloss = (d) => `<path d="${d}" fill="#fff" opacity=".35"/>`;
 export const ICONS = {
   logo: S('<path d="M6 34 L40 14 L42 34 Z" fill="#f6c12a" stroke="#a8740a" stroke-width="2" stroke-linejoin="round"/><path d="M6 34 L42 34 L42 40 L6 40 Z" fill="#e7a91a" stroke="#a8740a" stroke-width="2" stroke-linejoin="round"/><circle cx="30" cy="26" r="3" fill="#d9960f"/><circle cx="22" cy="30" r="2" fill="#d9960f"/><circle cx="36" cy="22" r="2" fill="#d9960f"/><ellipse cx="17" cy="37" rx="2.4" ry="1.4" fill="#c88a0c"/><path d="M10 32 L38 16" stroke="#fff6c8" stroke-width="2" opacity=".7"/>'),
+  wijzer: S('<path d="M22 6 L26 6 L26 44 L22 44 Z" fill="#8a5a2a" stroke="#5a3610" stroke-width="1.5"/><path d="M8 10 L34 10 L41 15 L34 20 L8 20 Z" fill="#3fa04a" stroke="#1f6a28" stroke-width="2" stroke-linejoin="round"/><path d="M40 23 L14 23 L7 28 L14 33 L40 33 Z" fill="#2f7fd8" stroke="#174f9a" stroke-width="2" stroke-linejoin="round"/><path d="M13 15 H30 M19 28 H35" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".85"/>'),
   sell: S('<path d="M8 22 L22 8 L40 8 L40 26 L26 40 Z" fill="#ff9a2e" stroke="#b55d06" stroke-width="2" stroke-linejoin="round"/><circle cx="33" cy="15" r="3.4" fill="#fff" stroke="#b55d06" stroke-width="1.6"/>' + gloss('M11 22 L23 10 L37 10 L24 23 Z') + '<text x="23" y="31" font-family="Arial" font-weight="900" font-size="11" fill="#fff" text-anchor="middle" transform="rotate(-45 23 28)">W</text>'),
   hire: S('<circle cx="17" cy="15" r="7" fill="#f2c79a" stroke="#9a6a3a" stroke-width="1.6"/><path d="M5 40 C5 28 29 28 29 40 Z" fill="#3b8de0" stroke="#1d5a9e" stroke-width="1.8"/><circle cx="32" cy="18" r="6" fill="#e8b98a" stroke="#9a6a3a" stroke-width="1.6"/><path d="M22 41 C22 30 43 30 43 41 Z" fill="#4cb648" stroke="#2a7a28" stroke-width="1.8"/>' + gloss('M8 37 C9 31 16 30 20 31 C14 33 11 35 10 38 Z')),
   shop: S('<rect x="6" y="26" width="36" height="5" rx="1.5" fill="#b8c2cc" stroke="#5d6a76" stroke-width="1.6"/><path d="M10 31 L10 42 M38 31 L38 42" stroke="#5d6a76" stroke-width="3" stroke-linecap="round"/><path d="M14 26 C14 14 34 14 34 26 Z" fill="#e3e8ee" stroke="#5d6a76" stroke-width="1.8"/><path d="M30 6 L24 22" stroke="#8a5a2a" stroke-width="3" stroke-linecap="round"/><ellipse cx="24" cy="22" rx="8" ry="2.4" fill="#d8552a"/>' + gloss('M17 24 C17 18 22 16 26 16 C21 18 19 21 19 24 Z')),
@@ -249,6 +250,7 @@ export function createKaasdows(deps) {
         d.onclick = () => api.open(p.id); d.onkeydown = (e) => { if (e.key === 'Enter') api.open(p.id); };
         icons.appendChild(d);
       }
+      if (deps.afterIcons) deps.afterIcons(icons, progs); // hover cards and badges (js/pchelp.js)
       $('winicon').innerHTML = ICONS[iconId] || ICONS.logo;
       tasks.innerHTML = winState === 'closed' ? '' : `<button class="task${winState === 'open' ? ' on' : ''}" id="pctask">${ICONS[iconId] || ICONS.logo}<span>${title}</span></button>`;
       const t = $('pctask'); if (t) t.onclick = (e) => { e.stopPropagation(); winState === 'open' ? (winState = 'min', applyWin(), deps.refresh()) : api.restore(); };
