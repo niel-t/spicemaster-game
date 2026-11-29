@@ -3,7 +3,7 @@
 // Every regular piece is always on the shelf; each market day The Russian rolls three pieces: the regular ones are 20% off
 // (DEAL) and an exclusive among them (Golden AK, Golden Deagles, Katana) is the one he can actually sell you that day.
 // Spice Master colours and fonts. Keyboard: ↑ ↓ rows, ← → sections, Enter buy, Esc close. Mouse and touch: tap.
-import { WD, CAL, MODS, ARMOUR, PLATE, NADES, GEAR_X, SHOP_PRICE, SHOP_SECS, EXCL, SELL_FRAC, DEAL_OFF, WDESC, gunStats, isGunId } from './arsenal.js';
+import { HELMET, WD, CAL, MODS, ARMOUR, PLATE, NADES, GEAR_X, SHOP_PRICE, SHOP_SECS, EXCL, SELL_FRAC, DEAL_OFF, WDESC, gunStats, isGunId } from './arsenal.js';
 
 const RU_HI = ['Everything is quality. Everything is cash.', 'No receipts, no questions, no refunds.', 'Your father bought his first knife here. He still owes me for the sharpening.', 'Dolphins are smartest animal. After me.', 'Is not a gun. Is a statement, written in lead.'];
 const RU_BUY = ['Good choice. Very ballistic.', 'Da! Treat her well, she is temperamental.', 'You have taste. Dangerous taste.', 'Pleasure doing business. Mostly the pleasure is mine.'];
@@ -81,7 +81,7 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
   const price = (t) => (deal(t) ? Math.round(SHOP_PRICE[t] * (1 - DEAL_OFF) / 10) * 10 : SHOP_PRICE[t]);
   const owns = (t) => mission.owns(t);
   const upgPrice = (c) => CAL[c].price * 3 * (1 + (state.upg[c] | 0));
-  const sellPrice = (it) => { const base = Math.round((SHOP_PRICE[it.id] || (ARMOUR[it.id] && ARMOUR[it.id].price) || 0) * SELL_FRAC); if (it.id === 'carrier') return base + Math.round((it.plates | 0) * PLATE.price * SELL_FRAC); return ARMOUR[it.id] && it.plates < ARMOUR[it.id].plates ? Math.round(base / 2) : base; };
+  const sellPrice = (it) => { const base = Math.round((SHOP_PRICE[it.id] || (ARMOUR[it.id] && ARMOUR[it.id].price) || (it.id === 'helmet' ? HELMET.price : 0)) * SELL_FRAC); if (it.id === 'carrier') return base + Math.round((it.plates | 0) * PLATE.price * SELL_FRAC); return ARMOUR[it.id] && it.plates < ARMOUR[it.id].plates ? Math.round(base / 2) : base; };
   function build() {
     const R = [], ar = mission.armour();
     for (const s of SHOP_SECS) {
@@ -92,8 +92,8 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
       else if (s.id === 'xgear') for (const x in GEAR_X) it.push({ k: 'xg', x });
       else if (s.id === 'gear') {
         const cs = mission.ownCals(); if (!cs.length) it.push({ k: 'ammo', c: null }); for (const c of cs) it.push({ k: 'ammo', c });
-        if (ar.type !== 'carrier') it.push({ k: 'vest' }); if (ar.type !== 'carrier') it.push({ k: 'carrier' }); it.push({ k: 'plate' });
-        for (const c of cs) it.push({ k: 'stash', c }); if (L().guns[0] && L().guns[1]) it.push({ k: 'swap' });
+        it.push({ k: 'helmet' }); if (ar.type !== 'carrier') it.push({ k: 'vest' }); if (ar.type !== 'carrier') it.push({ k: 'carrier' }); it.push({ k: 'plate' });
+        for (const c of cs) it.push({ k: 'stash', c }); // (no slot swap any more: a pistol and a main gun each have their own slot)
       } else { for (const o of mission.sellables()) it.push({ k: 'sell', o }); if (!it.length) it.push({ k: 'none' }); }
       R.push({ h: 1, sec: s.id, name: s.name }); for (const q of it) { q.sec = s.id; R.push(q); }
     }
@@ -113,7 +113,8 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
     if (q.k === 'carrier') { const A = ar.type && ARMOUR[ar.type]; return { n: (A ? 'TRADE UP: ' : '') + ARMOUR.carrier.name, p: fmt(ARMOUR.carrier.price - (A ? sellPrice({ id: ar.type, plates: ar.plates }) : 0)) }; }
     if (q.k === 'none') return { n: 'NOTHING TO SELL', p: '' };
     if (q.k === 'swap') return { n: 'SWAP GUN SLOTS', p: 'FREE' };
-    if (q.k === 'sell') return { n: WD[q.o.id] ? WD[q.o.id].name : ARMOUR[q.o.id].name, p: '+' + fmt(sellPrice(q.o)) + (q.o.where === 'kluis' ? ' · KLUIS' : '') };
+    if (q.k === 'helmet') return { n: HELMET.name, p: owns('helmet') ? 'OWNED' : fmt(HELMET.price), tag: 'NEW' };
+    if (q.k === 'sell') return { n: q.o.id === 'helmet' ? HELMET.name : WD[q.o.id] ? WD[q.o.id].name : ARMOUR[q.o.id].name, p: '+' + fmt(sellPrice(q.o)) + (q.o.where === 'kluis' ? ' · RUGZAK' : '') };
     return { n: 'NOTHING TO SELL', p: '' };
   }
   function render(keep) {
@@ -125,11 +126,11 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
     $('gsList').innerHTML = rows.map((q, j) => { if (q.h) return `<div class="gsH">${q.name}</div>`; const l = label(q), lock = q.k === 'w' && !avail(q.t);
       return `<button class="gsR${lock ? ' lock' : ''}" data-i="${j}"><span class="gsN">${l.n}${l.tag ? ` <b class="gsTag${l.tag === 'EXCLUSIVE' ? ' ex' : ''}">${l.tag}</b>` : ''}</span><span class="gsP">${l.p}</span></button>`; }).join('');
     const ar = mission.armour(), g = L().guns;
-    $('gsLoad').innerHTML = `KIT: ${L().melee ? WD[L().melee].name + ' · ' : ''}${g.map((x) => (x ? WD[x.id].name : '—')).join(' · ')}${ar.type ? ' · ' + ARMOUR[ar.type].name + ' ' + ar.plates + '/' + ARMOUR[ar.type].plates : ''} · KLUIS ${state.stash.length}/${mission.STASH_CAP}`;
+    $('gsLoad').innerHTML = `PISTOL ${g[0] ? WD[g[0].id].name : '—'} · MAIN ${g[1] ? WD[g[1].id].name : '—'}${L().melee ? ' · ' + WD[L().melee].name : ''}${L().helmet ? ' · ' + HELMET.name : ''}${ar.type ? ' · ' + ARMOUR[ar.type].name + ' ' + ar.plates + '/' + ARMOUR[ar.type].plates : ' · NO ARMOUR'} · RUGZAK ${state.stash.length}/${mission.STASH_CAP}`;
     select(sel, keep);
   }
   function bars(t) {
-    const cur = L().guns.find((x) => x && x.id !== t), cs = cur && !WD[t].melee ? gunStats(cur.id) : null;
+    const cur = WD[t].melee ? null : [L().guns[mission.slotOf(t)]].find((x) => x && x.id !== t), /* compared with the gun in the same slot */ cs = cur && !WD[t].melee ? gunStats(cur.id) : null;
     return gunStats(t).map(([n, v], i) => { const c = cs && cs[i] && cs[i][0] === n ? cs[i][1] : null; return `<div class="gsBar"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b>${c !== null ? `<u style="left:${Math.round(c * 100)}%"></u>` : ''}</i></div>`; }).join('') + (cs ? `<div class="gsCmp">| = YOUR ${WD[cur.id].name}</div>` : '');
   }
   const btn = (txt, act, dis, arm) => `<div class="gsAct"><button data-act="${act}"${dis ? ' disabled' : ''}${arm ? ' class="arm"' : ''}>${txt}</button></div>`;
@@ -151,8 +152,9 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
     if (q.k === 'ammo') { if (!q.c) return `<div class="gsDT">AMMO</div><div class="gsQ">Bullets need a gun, my friend. Buy one first.</div>`; const C = CAL[q.c]; return `<div class="gsDT">${C.name} AMMO</div><div class="gsDS">+${C.box} ROUNDS A BOX · YOU CARRY ${state.pool[q.c] | 0}/${mission.capOf(q.c)}</div><div class="gsQ">Fresh rounds. Still warm from the factory. Which factory, I do not say.</div>` + btn('BUY ' + fmt(C.price), 'x:ammo:' + q.c); }
     if (q.k === 'stash') { const C = CAL[q.c]; return `<div class="gsDT">BIGGER ${C.name} STASH</div><div class="gsDS">CARRY +${C.up} MORE ${C.name} · NOW ${mission.capOf(q.c)}</div><div class="gsQ">More pouches. You rattle with confidence.</div>` + btn('BUY ' + fmt(upgPrice(q.c)), 'x:upg:' + q.c); }
     if (q.k === 'vest' || q.k === 'carrier') { const A = ARMOUR[q.k === 'vest' ? 'vest' : 'carrier'], l = label(q); return `<div class="gsDT">${l.n}</div><div class="gsDS">ARMOUR · ${q.k === 'vest' ? 'SOFT · STOPS 1 HIT' : 'COMES EMPTY · HOLDS ' + A.plates + ' CERAMIC PLATES'}${A.spd ? ' · A LITTLE SLOWER' : ''}</div><div class="gsQ">${q.k === 'vest' ? 'Kevlar. It stops one bullet. After that, it is just a nice shirt.' : 'Room for four ceramic plates, front and back. Plates you buy separately: each one stops a bullet.'}</div>` + btn(l.p === 'READY' ? 'READY' : (q.k === 'vest' ? 'BUY ' : 'TRADE UP ') + l.p, 'x:' + q.k, l.p === 'READY'); }
+    if (q.k === 'helmet') { const own = owns('helmet'); return `<div class="gsDT">${HELMET.name}</div><div class="gsDS">HELMET · ITS OWN SLOT, ON TOP OF YOUR BODY ARMOUR · +1 ARMOUR</div><div class="gsQ">Stops the first bullet of every mission. Between missions my boy swaps the liner: free.</div><div class="gsQ">"Soviet steel, Kevlar inside. Your head will thank you. Your hair, not."</div>` + btn(own ? 'OWNED' : `BUY ${fmt(HELMET.price)}`, 'x:helmet', own); }
     if (q.k === 'swap') return `<div class="gsDT">SWAP GUN SLOTS</div><div class="gsQ">Your other gun goes in slot 2.</div>` + btn('SWAP', 'x:swap');
-    if (q.k === 'sell') { const l = label(q); return `<div class="gsDT">SELL ${l.n}</div><div class="gsDS">${q.o.where === 'kluis' ? 'FROM DE KLUIS' : 'FROM YOUR KIT'} · ${Math.round(SELL_FRAC * 100)}% OF ITS PRICE</div><div class="gsQ">Is good piece. I give you fair price. Fair for me.</div>` + btn((sellArm === q.o.key ? 'SURE? SELL FOR +' : 'SELL FOR +') + fmt(sellPrice(q.o)), 'sell:' + q.o.key, false, sellArm === q.o.key); }
+    if (q.k === 'sell') { const l = label(q); return `<div class="gsDT">SELL ${l.n}</div><div class="gsDS">${q.o.where === 'kluis' ? 'FROM YOUR RUGZAK' : 'FROM YOUR KIT'} · ${Math.round(SELL_FRAC * 100)}% OF ITS PRICE</div><div class="gsQ">Is good piece. I give you fair price. Fair for me.</div>` + btn((sellArm === q.o.key ? 'SURE? SELL FOR +' : 'SELL FOR +') + fmt(sellPrice(q.o)), 'sell:' + q.o.key, false, sellArm === q.o.key); }
     return `<div class="gsDT">NOTHING TO SELL</div><div class="gsQ">Empty pockets, my friend. Is very relaxing.</div>`;
   }
   function select(i, keep) {
@@ -166,10 +168,10 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
   const done = (t) => { sfx('buy'); save(); kitText(); render(true); if (t) say(t); };
   function buy(t, el) {
     if (owns(t) || !avail(t)) return;
-    if (!mission.canBuy(t)) { sfx('no'); say('Your hands are full and your kluis is full. Sell something. Or carry less.'); return; }
+    if (!mission.canBuy(t)) { sfx('no'); say('Your slot is taken and your rugzak is full. Sell something. Or carry less.'); return; }
     if (!pay(price(t), el)) return;
     const where = mission.receive(t); if (!state.kit.includes(t)) state.kit.push(t);
-    done(where === 'kluis' ? 'Your hands are full, so my boy drives her to your place. She waits in the kluis.' : WD[t].excl ? RU_EXCL : pick(RU_BUY));
+    done(where === 'kluis' ? `That slot is taken, so she goes in your rugzak. Swap her in on your inventory (I).` : WD[t].excl ? RU_EXCL : pick(RU_BUY));
   }
   function extra(k, c, el) {
     const ar = mission.armour();
@@ -182,6 +184,7 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
     }
     if (k === 'carrier') { const cost = ARMOUR.carrier.price - (ar.type ? sellPrice({ id: ar.type, plates: ar.plates }) : 0); if (!pay(cost, el)) return; mission.setArmour('carrier', 0); return done('Is empty. Buy plates, or it is just a very expensive waistcoat.'); }
     if (k === 'swap') { mission.swapGuns(); return done(); }
+    if (k === 'helmet') { if (owns('helmet')) return; if (!mission.canBuy('helmet')) { sfx('no'); say('Your rugzak is full. Sell something first.'); return; } if (!pay(HELMET.price, el)) return; const where = mission.receive('helmet'); return done(where === 'kluis' ? 'You already wear one? Then this one goes in your rugzak.' : 'Put it on. Click the strap. Now you are a tank. A small tank.'); }
     if (k === 'nade') { const N = NADES[c]; if ((state.nades[c] | 0) >= N.max || !pay(N.price, el)) return; state.nades[c] = (state.nades[c] | 0) + 1; return done(c === 'he' ? 'Pull pin, count to three, do not count to four.' : c === 'flash' ? 'Very bright. Do not look at it. I am serious.' : 'For making an exit. Or an entrance. Very theatrical.'); }
     if (k === 'xg') { const X = GEAR_X[c]; if (state.gear[c] || !unlocked(X) || !pay(X.price, el)) return; state.gear[c] = 1; return done('Now you see in the dark. Like a cat. A Soviet cat.'); }
     if (k === 'plate') {
