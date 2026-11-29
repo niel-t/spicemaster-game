@@ -66,6 +66,9 @@ export const ARMOUR = {
   vest: { name: 'KEVLAR VEST', plates: 1, price: 500, repair: 180, soft: true }, // soft armour: stops one hit, repaired at The Russian's
   carrier: { name: 'PLATE CARRIER', plates: 4, price: 900, spd: 0.96, empty: true }, // comes empty: holds up to 4 ceramic plates, bought one by one
 };
+// the ballistic helmet (Tristan 2026-11-29): its own slot, on top of any body armour. Stops the first hit of every mission; between
+// missions The Russian's boy swaps the liner, so it is whole again for the next one
+export const HELMET = { name: 'BALLISTIC HELMET', price: 1200, hits: 1 };
 export const PLATE = { name: 'CERAMIC PLATE', price: 250, spare: 2 }; // each plate stops one hit; carry up to 2 spares, H slots one in on a mission
 // grenades (G throws toward your aim, Q picks the type); carried up to 3 of each, missions only
 export const NADES = {
