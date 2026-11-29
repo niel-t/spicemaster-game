@@ -488,7 +488,7 @@ export function initMcwey(d) {
   function update(dt) {
     if (show > 0 && (show -= dt) <= 0) { card.style.display = 'none'; wkS.clear(); }
     if (busy()) { if (card.style.display !== 'none') { card.style.display = 'none'; held = Math.max(show, 3); } show = 0; return; }
-    if (held > 0) { show = held; held = 0; card.style.display = 'flex'; }
+    if (held > 0) { show = held; held = 0; if (card.querySelector('.wk-body').children.length) card.style.display = 'flex'; } // never an empty pop-up
     for (let i = laterTexts.length - 1; i >= 0; i--) if ((laterTexts[i].t -= dt) <= 0) { queue(laterTexts[i].lines, null, laterTexts[i].k); laterTexts.splice(i, 1); }
     const ph = d.phone(), chatOpen = !!(ph && ph.isOpen && ph.screen === 'mcweySms'), phBusy = !ph || (ph.isOpen && !chatOpen) || ph.ringing;
     if (typing > 0) typing -= dt;

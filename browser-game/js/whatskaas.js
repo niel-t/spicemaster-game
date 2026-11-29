@@ -35,7 +35,7 @@ export function createWhatsKaas({ state, beep }) {
       setImg(img) { el.querySelector('.wk-av').innerHTML = avatarHtml(img, ini); },
       push(text, { at = '', link = null, unread = 0 } = {}) {
         const b = document.createElement('div'); b.className = 'wk-b wk-new' + (link ? ' lnk' : '');
-        b.innerHTML = link ? `<b>${esc(link.title)}</b><br>${esc(link.sub || '')}<br><u>tik om te openen</u><i class="t">${esc(at)}</i>` : `${esc(text)}<i class="t">${esc(at)}</i>`;
+        b.innerHTML = link ? `<b>${esc(link.title)}</b><br>${esc(link.sub || '')}<br><u>tik om te openen</u><i class="t">${esc(at)}</i>` : `${esc(text).split('\n').map((l) => `<span dir="auto" style="display:block">${l}</span>`).join('')}<i class="t">${esc(at)}</i>`;
         body.appendChild(b); while (body.children.length > keep) body.firstChild.remove();
         const n = el.querySelector('.wk-n'); n.style.display = unread > 1 ? '' : 'none'; n.textContent = unread;
       },
