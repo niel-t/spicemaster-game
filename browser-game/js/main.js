@@ -2239,6 +2239,21 @@ function showPrompt(it) {
   if (ok) { const w = ui.prompt.offsetWidth, cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, x)); ui.prompt.style.left = cx + 'px'; ui.prompt.style.top = y + 'px'; ui.prompt.style.setProperty('--tail', (x - cx) + 'px'); }
   else { ui.prompt.style.left = ui.prompt.style.top = ''; }
 }
+// touch (Tristan 2026-11-29: the action showed twice): no floating [E] label; the ACTIE button carries the action's name
+// and glows while there is something to do, and SLAAN says what it does right now (SLAAN, SCHIET, AFMAKEN, GOOI)
+let tbCap = null, tbKey = '', tfKey = '';
+const isTouchUI = () => document.body.classList.contains('touch');
+function touchLabels(it) {
+  const e = $('tbE'), f = $('tbF'); if (!e) return;
+  if (!tbCap) { tbCap = document.createElement('span'); tbCap.className = 'tbcap'; e.appendChild(tbCap); }
+  const lab = it ? String(it.label()).replace(/<[^>]+>/g, '').replace(/\s*\(.*?\)\s*/g, ' ').trim() : '';
+  if (lab !== tbKey) { tbKey = lab; tbCap.textContent = lab; e.classList.toggle('has', !!lab); }
+  if (f) { const fl = mission.active && mission.attackLabel ? mission.attackLabel() || 'SLAAN' : 'SLAAN'; if (fl !== tfKey) { tfKey = fl; f.firstChild ? (f.firstChild.nodeValue = fl) : (f.textContent = fl); f.classList.toggle('hot', fl === 'AFMAKEN'); } }
+}
+{ const st = document.createElement('style'); st.textContent = `body.touch #prompt{display:none!important}
+#tbE{position:relative;overflow:visible}#tbE .tbcap{position:absolute;bottom:100%;right:0;margin-bottom:8px;max-width:min(62vw,300px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 13px/1.2 Rubik,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#fff;padding:5px 11px 6px;border-radius:999px;background:linear-gradient(180deg,rgba(120,80,48,.85),rgba(46,28,14,.92));border:1px solid rgba(255,211,107,.6);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:auto;display:none}
+#tbE.has .tbcap{display:block}#tbE.has{box-shadow:0 0 0 3px rgba(255,211,107,.85),0 0 18px rgba(255,190,80,.7)!important;animation:tbGlow 1.4s ease-in-out infinite}
+@keyframes tbGlow{50%{box-shadow:0 0 0 5px rgba(255,211,107,.5),0 0 26px rgba(255,190,80,.9)}}#tbF.hot{box-shadow:0 0 0 3px rgba(255,80,60,.9),0 0 18px rgba(255,60,40,.7)!important}`; document.head.appendChild(st); }
 ui.prompt.addEventListener('click', (e) => { e.stopPropagation(); if (current && !state.inDialogue && !state.inPC && !choiceOpen && !(fiets && fiets.riding())) current.act(); });
 // in a car the camera looks where it is going: up to 9 m ahead at speed
 let driveZoom = 1, chaseH = Math.PI, chaseLow = 0, polderCam = false;
@@ -3468,6 +3483,7 @@ function tick() {
   }
   if (current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding())) { showPrompt(current); }
   else { ui.prompt.style.display = 'none'; promptFor = null; }
+  if (isTouchUI()) touchLabels(current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding()) ? current : null);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
   // camera: Neon Vice-style high top-down, eased
   const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * Math.min(1, dt * 2); // a car pulls the camera back, more at speed
