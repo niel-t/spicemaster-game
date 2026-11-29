@@ -224,8 +224,8 @@ export function lessons(c) {
     'tour:beurs': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'My sack is on your shelves. Back to the PC, I show you the <b>Kruidenbeurs</b>: the spice market.' },
       { pc: true, at: () => c.icon('Kruidenbeurs'), wait: () => c.tab('beurs'), doing: 'Open it', say: 'There. The new icon with the % sign. Open the <b>Kruidenbeurs</b>.' },
-      { pc: true, at: () => c.row('beurs'), say: 'Every spice in three grades. <b>Lampas</b> is cheap and smells of flour, <b>Standaard</b> is honest, <b>Bio</b> is five stars. The Noshgey only sell Bio to a <b>Kruidenhandelaar</b>, so that comes later.' },
-      { pc: true, at: () => c.q('#winbody [data-exp="0"]', 1), say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Express is tomorrow, 25% extra. Order before the shelves run empty.' },
+      { pc: true, at: () => c.row('beurs'), say: 'Just three spices for now: what <b>Kip Shoarma</b> needs, in <b>Standaard</b> grade. Every new recipe brings its own spices, and cheap Lampas grade and five-star Bio come later.' },
+      { pc: true, at: () => c.q('#winbody [data-buy]', 1), say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Order before the shelves run empty.' },
       { pc: true, at: () => c.q('#winbody [data-endday]', 1), say: 'Your <b>day</b>. One plan a day: a <b>raid</b> takes the whole day, or <b>work and deliveries</b> together. Then you sleep. Lying in bed all day? Once in three days, bro. The rest you hustle.' },
       { pc: true, at: () => c.stockCell(), say: 'Thirty kilo already in stock: my sack. Enough for three nights of Kip Shoarma. Buy nothing yet.', end: () => tut.next() },
     ],

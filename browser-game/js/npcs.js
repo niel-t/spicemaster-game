@@ -105,7 +105,7 @@ export function initNpcs(d) {
       look: { front: '#6a5040', shirt: 0x6a5040, pants: 0x4a4038, ballcap: 0x5a4a3a, head: { skin: 0xf0c8a8, hair: '#d8d4cc', brow: '#c8c4bc', hairLine: 80, mouth: 'smile', glasses: true, iris: '#4a6a8a' }, belly: 0.6, skin: 0xf0c8a8 },
       pos: () => [-6, 11.9, Math.PI],
       show: () => ['russian', 'free'].includes(state.step),
-      page() { if (!econ.has('recept1')) return (state.district1 || rank() >= 1) ? 'recept1' : null; if (!econ.has('recept2')) return rank() >= 2 ? 'recept2' : null; if (!econ.has('gouden1')) return rank() >= 3 ? 'gouden1' : null; return null; },
+      page() { const u = econ.ensure().unl || {}; if (!econ.has('recept1')) return u.a1half ? 'recept1' : null; if (!econ.has('recept2')) return u.a3half ? 'recept2' : null; /* the recipe pages come with the story milestones (economy.js MILESTONES) */ if (!econ.has('gouden1')) return rank() >= 3 ? 'gouden1' : null; return null; },
       news() { return !met('joop') || !!this.page(); },
       talk() {
         if (!met('joop')) {
@@ -125,7 +125,7 @@ export function initNpcs(d) {
           gouden1: [['Ome Joop', 'Kruidenbaron. Then it is time.'], ['Ome Joop', 'The last page. De Gouden Mix. Your father never finished it. Read it slowly. Then go to the docks.']],
         };
         if (pg) return dialogue(T[pg], () => { econ.learn(pg); d.save(); });
-        const need = !econ.has('recept1') ? 'the Kipkruidenkwartier is yours, or you are a Mengmeester' : !econ.has('recept2') ? 'you are a Kruidenhandelaar' : !econ.has('gouden1') ? 'you are a Kruidenbaron' : null;
+        const need = !econ.has('recept1') ? 'you are halfway through the Lampas' : !econ.has('recept2') ? 'you are halfway through the docks' : !econ.has('gouden1') ? 'you are a Kruidenbaron' : null;
         dialogue([['Ome Joop', need ? `Not yet, jongen. Come back when ${need}. The ducks and I are not going anywhere.` : rnd(['The ducks like your father\'s paprika. Don\'t tell anyone.', 'In my day a kilo of saffraan cost a bicycle. Now it costs a car.', 'Go to the docks, boy. That is where the Gouden Mix comes from.'])]]);
       },
     },
@@ -133,14 +133,15 @@ export function initNpcs(d) {
       id: 'mo', who: 'Monteur Mo', label: 'Talk to Monteur Mo',
       look: { front: '#2a4a6a', shirt: 0x2a4a6a, pants: 0x2a4a6a, rolled: true, head: { skin: 0xc89070, hair: '#1a1410', brow: '#14100c', hairLine: 70, mouth: 'smile', iris: '#3a2a1a', beard: '#241c16' }, belly: 0.9, skin: 0xc89070 },
       pos: () => [31.5, -5.6, 0],
-      show: () => met('mo') || Object.values(econ.ensure().installed || {}).some((a) => a.length),
+      show: () => met('mo') || (econ.feat('werk') && Object.values(econ.ensure().installed || {}).some((a) => a.length)), // 2026-11-29: Mo and his Werkplaats come in Act 3 (Henk's repair table is Act 2)
       news: () => !met('mo'),
       talk() {
         if (!met('mo')) {
           meet('mo');
           return dialogue([
             ['Monteur Mo', 'You sold a grill to that joint? I can smell it from here. Good grill. Your father\'s kind of grill.'],
-            ['Monteur Mo', 'People throw away broken machines all the time. Buy them for scrap on Kaasplaats, I fix them overnight. Then you sell them like new.'],
+            ['Monteur Mo', 'Henk patches up broken ones, I hear. Good. But a real man builds his own. Parts from Kaasplaats, a bench, a draaitest. I show you.'],
+            ['Monteur Mo', 'Open the Werkplaats on your computer. Build to the spec on the board, and the joints pay double.'],
             ['Monteur Mo', 'No phone. You want me, you come here.'],
           ], () => { econ.learn('opknappen'); d.save(); });
         }

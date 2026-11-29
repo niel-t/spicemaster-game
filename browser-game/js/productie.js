@@ -14,7 +14,7 @@ let PX = 0.3, PZ = -8.3; // the packing table / Inpakmachine, against the east w
 const SHED_SPOTS = [-15.0, -13.7, -12.4, -11.1, -9.8].map((z) => ({ x: 0.3, z, ry: Math.PI / 2, levels: 2, sx: -0.95, sz: 0 })); // east wall, stacked two high
 const LID_TURN = Math.PI / 2; // turns the lid label to read from the door side
 const VAT_KG = 5, BAG_KG = 2.5, HELP_KG = 5, HELP_MAX = 10, PEP_MAX = 5;
-const ING_COL = { paprika: 0xc2412d, komijn: 0x8a5a2a, knoflook: 0xe8e0c8, koriander: 0x9aa04a, kurkuma: 0xe2a21a, kaneel: 0xa0562a, kardemom: 0x7a9a4a, saffraan: 0xe86a1a, raselhanout: 0xb0622a, sumak: 0x8a2a3a, zaatar: 0x6a7a3a, harissa: 0xd0301a };
+const ING_COL = { paprika: 0xc2412d, komijn: 0x8a5a2a, knoflook: 0xe8e0c8, koriander: 0x9aa04a, kurkuma: 0xe2a21a, kaneel: 0xa0562a, kardemom: 0x7a9a4a, saffraan: 0xe86a1a, raselhanout: 0xb0622a, sumak: 0x8a2a3a, zaatar: 0x6a7a3a, harissa: 0xd0301a, peper: 0x3a3430, uienpoeder: 0xe8d8a8, fenegriek: 0xc8a040 };
 const BLEND_COL = { kip: '#e8a01a', lams: '#9a6a2a', kebab: '#c2412d', slager: '#7a9a4a', speciaal: '#e86a1a', woestijn: '#b0622a', gouden: '#f2c21a' };
 const TIER = [ // footprint half sizes, pour height, name
   { rx: 0.75, rz: 1.05, ty: 1.1, name: 'De kuipmenger' }, { rx: 1.05, rz: 1.0, ty: 1.15, name: 'De Mengmachine' },
