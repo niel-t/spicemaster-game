@@ -77,5 +77,5 @@ body.riding #wanted{top:98px}@media (max-height:500px){body.riding #wanted{top:9
     if (reach && adx < 5.5 && Math.abs(player.position.z - car.position.z) < 8 && deps.speedOf() < 4.5) { if ((hold += dt) > 1.0) arrest(); } else hold = Math.max(0, hold - dt * 2);
     hud();
   }
-  return { witness, update, wanted: () => (on ? W : 0), chasing: () => on, get car() { return car; } };
+  return { witness, update, wanted: () => (on ? W : 0), chasing: () => on, arrestNow: () => { if (!on || !W) return false; arrest(); return true; }, get car() { return car; } }; // arrestNow: the agent te voet caught Eddy (js/ramming.js)
 }
