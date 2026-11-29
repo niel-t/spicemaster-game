@@ -248,7 +248,7 @@ export function initMcwey(d) {
     ev.stopPropagation(); card.style.display = 'none'; show = 0;
     if (cardAd && !busy()) { const c = cardAd, a = S().sms.find((m) => m.ad && m.ad.id === c.id); cardAd = null; openAd(a ? a.ad : c); }
   });
-  const othersShowing = () => ['razsms', 'blksms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
+  const othersShowing = () => ['razsms', 'blksms', 'henksms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
 
   function sendLink(kind) {
     const a = newAd(kind), intro = rnd(isWatch(a) ? LINK_WATCH : LINK_INTRO);

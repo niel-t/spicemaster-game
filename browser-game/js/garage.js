@@ -135,10 +135,12 @@ export function createGarage(deps) {
   function dayCheck() { const v = ensure(), d = econ.ensure().day; if ((state.ngp || 0) !== (v.ngpSeen || 0)) { v.ngpSeen = state.ngp || 0; v.clamp = false; v.inspector = null; v.tickets = []; } /* New Game+: a clean slate on the street */ if (v.seenDay === undefined) { v.seenDay = d; return; } if (v.seenDay !== d) { v.seenDay = d; onMarketDay(); } }
   const inspectorDue = () => !!ensure().inspector;
   const ticketsDue = () => Math.round(ticketSum() * COLLECT / 10) * 10; // open parking tickets, plus collection costs
-  function inspectorFine() { const s = stats(); return Math.min(2500, Math.round(Math.max(0, state.money - s.hidden) * 0.1 / 10) * 10) + ticketsDue(); }
+  const booksDone = () => { const h = deps.books && deps.books(); return !!(h && h.covered()); }; // js/henk.js: Henk did the books, the cash is accounted for
+  function inspectorFine() { const s = stats(); return Math.min(2500, Math.round(Math.max(0, state.money - s.hidden) * 0.1 * (booksDone() ? 0.2 : 1) / 10) * 10) + ticketsDue(); }
   function settleInspector(how) { // how: 'pay' | 'bribe' | 'saus'; returns the line he says
     const v = ensure(); if (!v.inspector) return '';
-    const fine = inspectorFine(), hadTix = v.tickets.length; v.inspector = null; v.lastInspector = econ.ensure().day;
+    const books = booksDone(), fine = inspectorFine(), hadTix = v.tickets.length; v.inspector = null; v.lastInspector = econ.ensure().day;
+    if (books) deps.books().useCover(); // one visit per time Henk does the books
     let line;
     if (how === 'bribe') {
       if (state.money >= 500 && Math.random() < 0.6) { deps.addMoney(-500); line = '(pockets the envelope) I see nothing. I was never here. Lovely weather.'; }
@@ -146,7 +148,7 @@ export function createGarage(deps) {
     } else if (how === 'saus') {
       if (Math.random() < 0.35) line = '(eats it, closes his eyes) ...Garlic. Real garlic. I will report that everything here is in order.';
       else { deps.addMoney(-fine); line = `Delicious. Also: ${fmt(fine)}. Sauce is not a currency in Kaasland.`; }
-    } else { deps.addMoney(-fine); line = fine ? `${fmt(fine)}, thank you. Your paperwork is a disgrace, but your cash is real.` : 'Hm. Nothing to find. Suspicious, but nothing to find.'; }
+    } else { deps.addMoney(-fine); line = books ? `Annoyingly tidy books. Henk Cijfer, I presume. ${fine ? `${fmt(fine)}, and that is all I can touch.` : 'Nothing for me here.'}` : fine ? `${fmt(fine)}, thank you. Your paperwork is a disgrace, but your cash is real.` : 'Hm. Nothing to find. Suspicious, but nothing to find.'; }
     if (hadTix && !/I see nothing|in order/.test(line)) { v.fines += v.tickets.length; v.tickets = []; line += ` (${hadTix} parking ticket${hadTix > 1 ? 's' : ''} settled, with collection costs.)`; }
     if (deps.save) deps.save();
     return line;

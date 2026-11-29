@@ -39,6 +39,7 @@ export const TIPS = {
   order: ['Ordered', 'Nothing arrives the same day, bro. Spice comes on the morning <b>two days</b> later. In a hurry? <b>Express</b> brings it tomorrow for 25% extra. Plan ahead: order before the shelves run empty.'],
   phone: ['Phone', 'Your phone is ringing, bro. Press <b>T</b> to answer. Hakan wants kipkraud: say yes and I bring it tomorrow, if there\'s Kip Shoarma in stock.'],
   razim: ['Razim', 'That\'s Razim, bro. He wants shoarma. He always wants shoarma. His texts are under <b>Razim</b> in the Shmokia (<b>T</b>). Reply or don\'t, he texts again anyway.'],
+  henk: ['Henk Cijfer', 'Henk, bro. Your bookkeeper, with a Porsjee. He is in the Shmokia now: call him for tomorrow&#39;s prices. Before the tax inspector comes, go to his office on the kade and let him <b>do your books</b>: the fine on cash drops to a fifth.'],
   mcwey: ['McWey', 'McWey, bro. Works at Kaapra, hates it, and scrolls Kaasplaats for cars and Kaaslex watches he cannot afford. Tap a <b>link</b> and tell him what you think: nice, sensible or blunt, your call. And no, he never comes to you. You go to him.'],
   razimVisit: ['Razim, in person', 'Bro, he just shows up. Buy him a broodje and he goes home happy. Say you\'re working and he follows you around all day. I\'m only telling you.'],
   maboota: ['Put it away, bro', 'Somebody saw your stick and called the cops. On the street the <b>Maboota</b> stays holstered (<b>1</b>). Take it out on a mission, not in front of tourists. Hit somebody out here and they call for sure.'],

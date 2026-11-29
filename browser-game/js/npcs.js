@@ -75,26 +75,7 @@ export function initNpcs(d) {
         dialogue([['Shooki', rnd(['Bro, check the Klusbord. I found you something.', 'My second phone is for business. The first one is also for business.', 'Tante Gerda says hi. She says eat something.', 'I told the Lampas I am your cousin. They laughed. Then they stopped laughing.'])]]);
       },
     },
-    { // Henk Cijfer: the accountant (Drive 03_Accountant)
-      id: 'henk', who: 'Henk Cijfer', label: 'Talk to Henk Cijfer, bookkeeper',
-      look: { front: '#1e2a46', shirt: 0x1e2a46, pants: 0x4a4a52, head: { skin: 0xeec4a4, hair: '#8a7658', brow: '#6a5a40', hairLine: 52, mouth: 'flat', glasses: true, iris: '#5a7a8a' }, belly: 0.3, skin: 0xeec4a4 }, // navy sweater, thin glasses (assets/face_henk.jpg)
-      pos: () => [-13.6, -5.8, 0],
-      show: () => met('henk') || state.money >= 5000,
-      news: () => !met('henk'),
-      talk() {
-        if (!met('henk')) {
-          meet('henk');
-          return dialogue([
-            ['Henk Cijfer', 'Excuse me. Eddy & Zn? Henk Cijfer, bookkeeper. I did your father\'s books for twenty-two years.'],
-            ['Henk Cijfer', 'Your cash flow is... exciting. Too exciting. Let me help.'],
-            ['Henk Cijfer', 'Spice prices aren\'t random. They only look random. I have a spreadsheet. From now on the Kruidenbeurs shows an arrow for every spice: up or down, tomorrow.'],
-          ], () => { econ.learn('prognose'); d.save(); });
-        }
-        const ids = econ.INGREDIENTS.filter((g) => econ.ingOpen(g)).map((g) => g.id).sort((a, b) => Math.abs(econ.forecast(b)) - Math.abs(econ.forecast(a)));
-        const id = ids[0], up = econ.forecast(id) > 0;
-        dialogue([['Henk Cijfer', `${name(id)} goes ${up ? 'up' : 'down'} tomorrow. ${up ? 'Buy today.' : 'Wait a day.'} My spreadsheet is never wrong. Except in 1998.`]]);
-      },
-    },
+    // Henk Cijfer (Drive 03_Accountant) moved off the street into his own office on the kade: js/henk.js
     { // Slager Bram: the loyal butcher (Game Bible: loyal butcher perks)
       id: 'bram', who: 'Slager Bram', label: 'Talk to Slager Bram',
       look: { front: '#f2efe6a', shirt: 0xf2efe6, pants: 0x3a3a40, rolled: true, stache: true, head: { skin: 0xf0b898, bald: true, brow: '#8a5a3a', mouth: 'smile', iris: '#3a2a1a' }, belly: 1.4, scale: 1.12, skin: 0xf0b898 },

@@ -227,7 +227,7 @@ export function initPhone(d) {
       if (met('shooki')) list.push({ l: 'Hakan Et&Döner', go: 'hakan' }, { l: 'Shooki', go: 'shooki' });
       if (met('shooki') || raz().razimSms.length) list.push({ l: 'Razim', r: raz().razimUnread ? `${raz().razimUnread} sms` : '', go: 'razim' });
       if (state.table) list.push({ l: 'Kruidenbeurs', go: 'beurs' });
-      if (econ.has('prognose')) list.push({ l: 'Henk Cijfer', go: 'henk' });
+      { const hc = d.henkContact ? d.henkContact() : econ.has('prognose') ? { l: 'Henk Cijfer', go: 'henk' } : null; if (hc) list.push(hc); } // js/henk.js: calls, texts, an appointment
       if (econ.has('geruchten')) list.push({ l: 'De Fluisteraar', go: 'fluist' });
       if (d.freddyBack && d.freddyBack()) list.push({ l: 'Pa', act: () => { close(); if (d.freddyChat) d.freddyChat(); } }); // Freddy Sr., back from Costa del Kaas (js/freddy.js)
       if (d.extraContacts) list.push(...d.extraContacts()); // js/blokaas.js: the rivals, once Eddy knows them
@@ -297,9 +297,11 @@ export function initPhone(d) {
       return { t: 'Tante Gerda', items: [{ l: 'Bellen', act: () => say(rnd(['"Eddy! Eet je wel?"', '"Shooki zegt dat je in het buitenland bent. Ik zie je busje, jongen."', '"Kom zondag eten. Neem kipkraud mee."'])) }] };
     },
   };
-  if (d.extraScreens) Object.assign(SCREENS, d.extraScreens({ say: (t) => say(t), close: () => close() }));
+  // screens from other modules are looked up when opened: js/mcwey.js and js/henk.js are created after the phone
+  const extraCtx = { say: (t) => say(t), close: () => close() };
+  const screenOf = (k) => (d.extraScreens && d.extraScreens(extraCtx)[k]) || SCREENS[k];
   function render() {
-    const s = cur = SCREENS[stack.at(-1)]();
+    const s = cur = screenOf(stack.at(-1))();
     sel = Math.max(0, Math.min(sel, s.items.length - 1));
     shm.querySelector('.sm-day').textContent = `dag ${econ.ensure().day}`;
     shm.querySelector('.sm-title').textContent = s.t;
