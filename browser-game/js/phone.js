@@ -327,11 +327,12 @@ export function initPhone(d) {
   // Eddy's right (inverted), a line per day, the time under each. Up/down walks through the messages (no wrap),
   // Kies on a Kaasplaats link opens the ad. A screen opts in with { chat: true, items: [{ l, me, at, d, ad, act }] }.
   const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const lines = (t) => esc(t).split('\n').map((l) => `<span dir="auto" style="display:block">${l}</span>`).join(''); // each line finds its own direction (Hebrew + translation)
   function renderChat(s) {
     const listEl = shm.querySelector('.sm-list'); let h = '', day = null;
     s.items.forEach((it, i) => {
       if (it.d != null && it.d !== day) { day = it.d; h += `<div class="sm-dsep">- dag ${it.d} -</div>`; }
-      h += `<div class="sm-bub${it.me ? ' me' : ''}${it.ad ? ' lnk' : ''}${i === sel ? ' sel' : ''}" data-i="${i}">${esc(it.l)}${it.at ? `<i>${esc(it.at)}</i>` : ''}</div>`;
+      h += `<div class="sm-bub${it.me ? ' me' : ''}${it.ad ? ' lnk' : ''}${i === sel ? ' sel' : ''}" data-i="${i}">${lines(it.l)}${it.at ? `<i>${esc(it.at)}</i>` : ''}</div>`;
     });
     listEl.innerHTML = h || '<div class="sm-dsep">nog geen berichten</div>';
     const el = listEl.querySelector('.sm-bub.sel');
@@ -417,7 +418,7 @@ export function initPhone(d) {
   function updateSms(dt) {
     if (smsShow > 0 && (smsShow -= dt) <= 0) { smsEl.style.display = 'none'; rzS.clear(); }
     if (busy()) { if (smsEl.style.display !== 'none') { smsEl.style.display = 'none'; smsHeld = Math.max(smsShow, 2.5); } smsShow = 0; return; } // a text that came in mid-fight shows again afterwards
-    if (smsHeld > 0) { smsShow = smsHeld; smsHeld = 0; smsEl.style.display = 'flex'; }
+    if (smsHeld > 0) { smsShow = smsHeld; smsHeld = 0; if (smsEl.querySelector('.wk-body').children.length) smsEl.style.display = 'flex'; }
     if (isOpen && smsEl.style.display === 'flex') { smsEl.style.display = 'none'; smsShow = 0; rzS.clear(); } // the Shmokia itself is open: read it there
     if (isOpen && stack.at(-1) === 'wk_razim' && smsQueue.length) { if ((smsGap -= dt) <= 0) { popSms(); smsEl.style.display = 'none'; smsShow = 0; rzS.clear(); raz().razimUnread = 0; sel = -1; render(); } return; } // his answer, live in the open chat
     if (ringing || isOpen || !usable()) return;

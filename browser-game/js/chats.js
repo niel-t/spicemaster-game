@@ -172,6 +172,15 @@ const CONTACTS = {
     },
   },
 };
+// Pa's Hebrew comes with the translation underneath (Tristan 2026-11-29: "have the translation next to it")
+const HE = {
+  'בני, מה נשמע?': 'Jongen, hoe gaat het?', 'תאכל משהו': 'Eet wat', 'אבא': 'Pa', 'אל תשכח את הקבלות!!': 'Vergeet de bonnetjes niet!!',
+  'יאללה, תתקשר אליי': 'Kom op, bel me', 'שבת שלום, בני': 'Shabbat shalom, jongen', 'אני גאה בך': 'Ik ben trots op je',
+  'מה עם הכסף?': 'Hoe zit het met het geld?', 'חם פה מאוד': 'Het is hier erg warm', 'הים יפה': 'De zee is mooi', 'בני': 'Jongen',
+  'אל תעבוד יותר מדי': 'Werk niet te hard', 'תודה, אבא.': 'Dank je, Pa.', 'כל הכבוד, בני!': 'Goed zo, jongen!', 'יופי': 'Mooi',
+  'אוי ואבוי': 'Oei oei', 'שבת שלום!': 'Shabbat shalom!', 'טוב טוב': 'Goed, goed',
+};
+const tr = (t) => (/[\u0590-\u05FF]/.test(t) && HE[t] ? `${t}\n(${HE[t]})` : t);
 const NUDGE = { hakan: [['abi?'], ['alo? abi?']], shooki: [['bro?'], ['bro', 'bro', 'bro']], freddy: [['JONGEN?', 'PA'], ['HALLO? WERKT DIT DING?', 'PA']], tryshtahn: [['?'], ['Eddy mijn vriend?', 'aanbieding vervalt vandaag']], razim: [['??'], ['eddy', 'shoarma?']] };
 
 export function createChats(d) {
@@ -189,7 +198,7 @@ export function createChats(d) {
   const stackOf = (id) => { if (!stacks[id]) { const c = CONTACTS[id]; stacks[id] = wk.stack('wk_' + id, c.name, c.ini); if (c.img) stacks[id].setImg(c.img); stacks[id].el.addEventListener('pointerdown', (ev) => ev.stopPropagation()); stacks[id].el.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); if (!d.busy()) openChat(id); }); } return stacks[id]; };
   const anyStackShown = () => [...document.querySelectorAll('.wk-stack')].some((el) => el.style.display === 'flex');
   function hide() { if (showing) { stacks[showing].el.style.display = 'none'; stacks[showing].clear(); } showing = null; show = 0; }
-  function queue(id, lines, k) { (Q[id] = Q[id] || []).push(...lines.map((t) => ({ t, k }))); }
+  function queue(id, lines, k) { (Q[id] = Q[id] || []).push(...lines.map((t) => ({ t: tr(t), k }))); }
   function pop(id, live) {
     const m = Q[id].shift(), b = box(id), at = clock();
     b.sms.push({ t: m.t, d: day(), at }); if (b.sms.length > 60) b.sms.splice(0, b.sms.length - 60);
@@ -201,7 +210,7 @@ export function createChats(d) {
     const st = stackOf(id); st.push(m.t, { at, unread: b.unread }); st.el.style.display = 'flex'; showing = id; show = 4.5;
     if (d.beep) { d.beep(1480, 0.05, 'square', 0.03); setTimeout(() => d.beep(1980, 0.07, 'square', 0.03), 100); }
   }
-  function meSay(id, t) { const b = box(id); b.sms.push({ t, d: day(), at: clock(), me: true }); }
+  function meSay(id, t) { const b = box(id); b.sms.push({ t: tr(t), d: day(), at: clock(), me: true }); }
   function canReply(id) { const b = box(id), last = b.sms[b.sms.length - 1]; return !!(last && !last.me && !b.replied && !(Q[id] && Q[id].length) && CONTACTS[id].topics[b.topic]); }
   const later = [];
   function reply(id, o) {
@@ -231,7 +240,7 @@ export function createChats(d) {
       };
       out['wkr_' + id] = () => {
         const b = box(id), opts = (c.topics[b.topic] || {}).replies || [];
-        return { t: `Antwoord aan ${c.name.split(' ')[0]}`, items: opts.map((o) => ({ l: o.t, act: () => reply(id, o) })), foot: 'Kies een antwoord' };
+        return { t: `Antwoord aan ${c.name.split(' ')[0]}`, items: opts.map((o) => ({ l: HE[o.t] ? `${o.t} (${HE[o.t]})` : o.t, act: () => reply(id, o) })), foot: 'Kies een antwoord' };
       };
     }
     out.wkc_tryshtahn = () => ({ t: 'Tryshtahn Auto', items: [
@@ -257,7 +266,7 @@ export function createChats(d) {
     for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { const f = later[i].fn; later.splice(i, 1); f(); }
     if (show > 0 && (show -= dt) <= 0) hide();
     if (d.busy()) { if (showing) { held = showing; stacks[showing].el.style.display = 'none'; } return; }
-    if (held) { if (stacks[held]) { stacks[held].el.style.display = 'flex'; show = Math.max(show, 3); showing = held; } held = null; }
+    if (held) { if (stacks[held] && stacks[held].el.querySelector('.wk-body').children.length) { stacks[held].el.style.display = 'flex'; show = Math.max(show, 3); showing = held; } held = null; }
     const ph = d.phone(), open = ph && ph.isOpen ? ph.screen : null;
     if (open && showing) hide();
     for (const id in typing) if (typing[id] > 0) typing[id] -= dt;
