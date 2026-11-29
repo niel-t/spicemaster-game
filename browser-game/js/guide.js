@@ -8,7 +8,7 @@ import { cardBottom, touchWords } from './mobile.js';
 export function createGuide(d) {
   const { state, beep } = d;
   const G = () => (state.guide && typeof state.guide === 'object' ? state.guide : (state.guide = { done: {}, off: false }));
-  let card = null, ring = null, arrow = null, av = null, avG = null, face = null;
+  let card = null, ring = null, dim = null, arrow = null, av = null, avG = null, face = null;
   let cur = null, steps = [], i = 0, shown = null, talkUntil = 0, confirm = false, visible = false;
 
   function build() {
@@ -31,11 +31,11 @@ export function createGuide(d) {
 #guide .g-skip{margin-left:auto;background:none!important;border:none!important;box-shadow:none!important;padding:2px 0!important;font:400 12px "Segoe UI",Tahoma,Arial!important;color:#3a6a8a!important;text-decoration:underline}
 #guide .g-confirm{display:none;margin-top:9px;padding-top:8px;border-top:1px solid rgba(80,150,200,.35);font-size:13px}#guide .g-confirm button{margin:6px 8px 0 0;font-size:13px;padding:4px 11px}
 #guide.ask .g-confirm{display:block}#guide.ask .g-btns{display:none}
-#guidering{position:fixed;z-index:35;display:none;pointer-events:none;border-radius:12px;box-shadow:0 0 0 3px #fff,0 0 0 6px #2fb4f0,0 0 22px 8px rgba(80,210,255,.85),0 0 0 9999px rgba(4,24,44,.42);animation:gRing 1.3s ease-in-out infinite;transition:left .18s,top .18s,width .18s,height .18s}
-#guidering.nodim{box-shadow:0 0 0 3px #fff,0 0 0 6px #2fb4f0,0 0 22px 8px rgba(80,210,255,.85)}
+#guidering{position:fixed;z-index:35;display:none;pointer-events:none;border-radius:12px;box-shadow:0 0 0 3px #fff,0 0 0 6px #2fb4f0,0 0 22px 8px rgba(80,210,255,.85);animation:gRing 1.3s ease-in-out infinite}
+#guidedim{position:fixed;inset:0;z-index:34;display:none;pointer-events:none;background:rgba(4,24,44,.42);opacity:0;transition:opacity .2s}#guidedim.on{opacity:1}
 #guidearrow{position:fixed;z-index:35;display:none;pointer-events:none;width:46px;height:58px;margin:-58px 0 0 -23px;transform-origin:23px 58px}
 #guidearrow svg{display:block;animation:gBob .8s ease-in-out infinite alternate;filter:drop-shadow(0 4px 6px rgba(0,30,60,.45))}
-@keyframes gRing{0%,100%{outline:0 solid transparent}50%{box-shadow:0 0 0 3px #fff,0 0 0 8px #6fdcff,0 0 30px 12px rgba(80,210,255,.95),0 0 0 9999px rgba(4,24,44,.42)}}
+@keyframes gRing{50%{box-shadow:0 0 0 3px #fff,0 0 0 8px #6fdcff,0 0 30px 12px rgba(80,210,255,.95)}}
 @keyframes gPulse{0%,100%{opacity:1}50%{opacity:.6}}
 @keyframes gBob{from{transform:translateY(-10px)}to{transform:translateY(0)}}
 @keyframes gIn{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
@@ -46,9 +46,10 @@ export function createGuide(d) {
       + '<div class="g-btns"><button class="g-next">Next ▸ <small>Enter</small></button><span class="g-wait">Your move, bro</span><button class="g-skip">Skip tutorial</button></div>'
       + '<div class="g-confirm">Skip all of Shooki\'s lessons? The objective top left still tells you what\'s next, and the PC\'s Help menu has his tips.<br><button class="g-yes">Yes, skip</button><button class="g-no">Keep going</button></div></div>';
     ring = document.createElement('div'); ring.id = 'guidering';
+    dim = document.createElement('div'); dim.id = 'guidedim'; // the dimmed screen around the ring: its own layer with a hole cut out (a 9999px box-shadow on the ring flickered, see dimAround)
     arrow = document.createElement('div'); arrow.id = 'guidearrow';
     arrow.innerHTML = '<svg width="46" height="58" viewBox="0 0 46 58"><defs><linearGradient id="gaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6fbff"/><stop offset=".45" stop-color="#8fe0ff"/><stop offset=".55" stop-color="#2fb4f0"/><stop offset="1" stop-color="#0a6ab0"/></linearGradient></defs><path d="M14 2h18v26h12L23 56 2 28h12z" fill="url(#gaG)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M17 5h6v20h-6z" fill="#fff" opacity=".55"/></svg>';
-    document.body.append(ring, arrow, card);
+    document.body.append(dim, ring, arrow, card);
     av = card.querySelector('canvas'); avG = av.getContext('2d');
     face = new Image(); face.src = './assets/face_shooki_sq.jpg';
     card.addEventListener('click', (e) => e.stopPropagation());
@@ -75,7 +76,7 @@ export function createGuide(d) {
   function finish() { if (cur) G().done[cur] = true; const last = steps[steps.length - 1]; cur = null; steps = []; i = 0; hide(); if (d.save) d.save(); if (last && last.after) last.after(); }
   function skip() { const g = G(); g.off = true; confirm = false; card.classList.remove('ask'); cur = null; steps = []; hide(); if (d.onSkip) d.onSkip(); if (d.save) d.save(); }
 
-  const hide = () => { visible = false; if (card) { card.style.display = 'none'; ring.style.display = 'none'; arrow.style.display = 'none'; } };
+  const hide = () => { visible = false; if (card) { card.style.display = 'none'; ring.style.display = 'none'; arrow.style.display = 'none'; dimAround(null); } };
   const txt = (v) => touchWords(typeof v === 'function' ? v() : v); // touch screens name the touch buttons (js/mobile.js)
   function frame(now) {
     requestAnimationFrame(frame);
@@ -111,15 +112,29 @@ export function createGuide(d) {
     if (r && r.width > 0 && r.height > 0) {
       const p = st.pad ?? 6;
       Object.assign(ring.style, { display: 'block', left: r.left - p + 'px', top: r.top - p + 'px', width: r.width + p * 2 + 'px', height: r.height + p * 2 + 'px' });
-      ring.classList.toggle('nodim', !!st.wait || st.dim === false);
+      dimAround(st.wait || st.dim === false ? null : [r.left - p, r.top - p, r.width + p * 2, r.height + p * 2]);
       arrow.style.display = 'none';
       place(r);
     } else {
-      ring.style.display = 'none';
+      ring.style.display = 'none'; dimAround(null);
       const w = st.world ? st.world() : null, sp = w && d.project ? d.project(w) : null;
       if (sp) pointAt(sp); else arrow.style.display = 'none';
       place(null);
     }
+  }
+  // Dim everything but the ring's box: a full-screen layer clipped with an even-odd path (screen minus a rounded hole).
+  // The old way, a 0 0 0 9999px box-shadow on the pulsing ring, repainted the whole screen every frame and Chrome drew it
+  // only some of the time, so Eddy's PC screen flashed dark and light during the PC lessons. Only rewrites the clip when the box moves.
+  let dimKey = '';
+  function dimAround(b) {
+    if (!dim) return;
+    if (!b) { if (dimKey) { dimKey = ''; dim.classList.remove('on'); setTimeout(() => { if (!dimKey) dim.style.display = 'none'; }, 220); } return; }
+    const [x, y, w, h] = b.map((v) => Math.round(v)), W = innerWidth, H = innerHeight, k = [x, y, w, h, W, H].join();
+    if (k === dimKey) return;
+    const r = Math.min(12, w / 2, h / 2);
+    dim.style.clipPath = `path(evenodd, 'M0 0H${W}V${H}H0Z M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z')`;
+    if (!dimKey) { dim.style.display = 'block'; void dim.offsetWidth; dim.classList.add('on'); }
+    dimKey = k;
   }
   // the card goes next to what it talks about, never on top of it
   function place(r) {

@@ -3694,7 +3694,10 @@ blokaas = createBlokaas({ scene, lam, box, passerBy, personBubble, animate, play
   const L = lessons({ state, tutorial, money: () => state.money,
     near: (v, r) => !!v && Math.hypot(v.x - player.position.x, v.z - player.position.z) < r,
     pcReady, tab: (id) => pcReady() && pcTab === id && kd.winOpen,
-    icon: (label) => [...document.querySelectorAll('#pcicons .icon')].find((e) => e.textContent.toLowerCase().includes(label.toLowerCase())) || null,
+    icon: (label) => { const e = [...document.querySelectorAll('#pcicons .icon')].find((e) => e.textContent.toLowerCase().includes(label.toLowerCase())) || null;
+      // phones open every window maximised, right over the desktop: show the desktop so the ring is on the icon, not on the window's title bar
+      if (e && pcReady() && kd.winOpen) { const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (hit && $('pcwin').contains(hit)) kd.showDesktop(); }
+      return e; },
     q: (sel, up = 0) => { let e = document.querySelector(sel); for (let k = 0; e && k < up; k++) e = e.parentElement; return e; },
     row: () => { const b = document.querySelector('#winbody [data-buy]'); return b ? b.closest('tr') : null; },
     stockCell: () => { const b = document.querySelector('#winbody [data-sellst]'); return b ? b.closest('td') : null; },
