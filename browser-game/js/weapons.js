@@ -328,7 +328,7 @@ const FORE = { smg: [0, -0.01, 0.13], mp5sd: [0, 0.03, 0.16], pump: [0, 0.03, 0.
 const FLASH_SIZE = { makarov: 0.12, cz: 0.15, revolver: 0.22, dual: 0.15, golddeagle: 0.24, smg: 0.16, dualuzi: 0.14, pump: 0.3, shotgun: 0.34, autosg: 0.3, jackhammer: 0.3, awp: 0.3, m16: 0.22, goldak: 0.24 };
 
 const BORE = { shotgun: 0.0001, revolver: 0.0055, golddeagle: 0.0065, pump: 0.0095, autosg: 0.0095, jackhammer: 0.0095, awp: 0.0055, m16: 0.004, goldak: 0.0055, mp5sd: 0.006 };
-const protos = new Map(), GUN_SCALE = 1.06;
+const protos = new Map(), GUN_SCALE = 1.3, MELEE_SCALE = 1.2; // chunky enough to tell a pump from a pistol from above (2026-11-29: was 1.06)
 // opts: { quiet: suppressor fitted (Makarov / CZ mods), xmag: extended Uzi mag }
 export function weaponMesh(id, opts = {}) {
   const key = `${id}|${opts.quiet ? 'q' : ''}${opts.xmag ? 'x' : ''}`;
@@ -337,7 +337,7 @@ export function weaponMesh(id, opts = {}) {
     p = new THREE.Group(); const f = BUILD[id];
     const inner = new THREE.Group(); p.add(inner); const k = kit(inner);
     const muz = f ? f(k, opts) : null;
-    if (KIND[id] && KIND[id] !== 'toss') inner.scale.setScalar(GUN_SCALE); // a touch oversized so they read from the top-down camera
+    if (KIND[id] && KIND[id] !== 'toss') inner.scale.setScalar(GUN_SCALE); else if (!KIND[id] && f) inner.scale.setScalar(MELEE_SCALE); // oversized so they read from the top-down camera
     p.userData.kind = KIND[id] || (f ? 'melee' : 'none');
     if (Array.isArray(muz)) {
       const m = new THREE.Object3D(); m.position.fromArray(muz); m.name = 'muzzle'; inner.add(m);

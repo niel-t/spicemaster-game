@@ -797,10 +797,16 @@ export function initMission(ctx) {
 
   // ================================================================== ITEMS (weapons on the floor, flying thrown weapons, loot crates)
   const items = [];
+  // weapon classes on the floor: the ring's colour says what lies there before you read the name
+  const CLASS_COL = { melee: 0x9fd3ff, pistol: 0xffd23a, smg: 0xffa040, rifle: 0xff7a2a, shotgun: 0xff3a3a, toss: 0xffffff };
+  const CLASS_NL = { melee: 'slagwapen', pistol: 'pistool', smg: 'machinepistool', rifle: 'geweer', shotgun: 'shotgun', toss: 'werpmes' };
+  const classOf = (id) => (SHOT_GUN(id) ? 'shotgun' : weaponKind(id) === 'toss' ? 'toss' : isGun(id) ? (weaponKind(id) || 'pistol') : 'melee');
+  const nearItem = () => { let best = null, bd = 1.3; if (!M.active) return null; for (const it of items) { if (it.flying) continue; const k = Math.hypot(it.g.position.x - player.position.x, it.g.position.z - player.position.z); if (k < bd) { bd = k; best = it; } } return best; };
   function dropItem(id, at, vx = 0, vz = 0, ammo, flying = false, own = false) {
     if (!id || id === 'maboota' || id === 'fists') return;
     const g = weaponMesh(id); if (isHeldGun(id)) g.rotation.set(0, Math.random() * 6, Math.PI / 2); else g.rotation.set(Math.PI / 2, 0, Math.random() * 6); g.position.set(at.x, 0.08, at.z); // guns lie on their side
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.42, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 })); ring.rotation.x = -Math.PI / 2;
+    g.scale.multiplyScalar(1.25); // on the floor a bit bigger again: it has to read as 'a pump' from up there
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.46, 24), new THREE.MeshBasicMaterial({ color: CLASS_COL[classOf(id)], transparent: true, opacity: 0.6, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 2;
     root.add(g, ring); items.push({ id, g, ring, ammo: ammo ?? (WD[id].ammo || 0), spare: ammo === undefined && !own ? (WD[id].spare || 0) : 0, vx, vz, flying, own, age: 0 });
   }
   const lootCrates = [];
@@ -1671,6 +1677,8 @@ export function initMission(ctx) {
       fade.style.opacity = '0';
     }, 480);
   }
+  // the weapon at your feet: the [E] label / ACTIE chip names it, its class and its rounds
+  addInteract({ get obj() { const it = nearItem(); return it ? it.g : null; }, lift: 0.7, low: () => !!nearestDowned(), pos: () => (nearItem() || { g: player }).g.position, r: 1.3, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearItem(), label: () => { const it = nearItem(), W2 = WD[it.id]; const n = isGun(it.id) && !W2.toss ? ` · ${it.ammo} ${it.ammo === 1 ? 'kogel' : 'kogels'}` : ''; return `Pak: ${W2.name} (${CLASS_NL[classOf(it.id)]})${n}`; }, act: () => grab() });
   // a floored Lampas: ACTIE finishes him (the [E] label / the ACTIE chip says so)
   addInteract({ get obj() { return nearestDowned(); }, lift: 0.9, pos: () => (nearestDowned() || player).position, r: 1.2, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearestDowned(), label: () => 'Afmaken · executie', act: () => { const d = nearestDowned(); if (d) execute(d); } });
   addInteract({ get obj() { const t = nearTask(); return t ? t.obj : van; }, pos: () => (nearTask() || { pos: van.position }).pos, r: 2.5, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearTask(), label: () => nearTask().label, act: () => doTask(nearTask()) });
@@ -2437,7 +2445,7 @@ export function initMission(ctx) {
       }
       p.y += ((it.flying ? 1.0 : it.rest ?? 0.08) - p.y) * Math.min(1, dt * 10);
       if (it.flying || Math.abs(it.vx) + Math.abs(it.vz) > 0.05) it.rest = undefined; // knocked off the table: it falls to the floor
-      it.ring.position.set(p.x, it.rest ? it.rest - 0.05 : 0.04, p.z); it.ring.visible = !it.flying;
+      it.ring.position.set(p.x, it.rest ? it.rest - 0.05 : 0.04, p.z); it.ring.visible = !it.flying; it.ring.material.opacity = 0.45 + 0.25 * Math.sin(R.time * 4 + it.age);
     }
   }
 
@@ -2853,7 +2861,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   Object.defineProperty(M, 'van', { get: () => van, enumerable: true });
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
   M.attackLabel = () => (!M.active || P.dead ? '' : nearestDowned() && !(gunOut() && P.held.ammo <= 0) ? 'AFMAKEN' : gunOut() ? (P.held.ammo > 0 ? 'SCHIET' : 'GOOI') : 'SLAAN'); // the touch SLAAN button says what it does (js/main.js touchLabels)
-  M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
+  M.debugArm = (i, id) => { enemies[i].userData.foe.weapon = id; setFoeWeapon(enemies[i], id); }; M.debugDrop = (id, x, z) => dropItem(id, new THREE.Vector3(x, 0, z)); M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
   M.debugFoes = () => enemies.map((e) => ({ alive: e.userData.foe.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: e.userData.foe.weapon }));
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
