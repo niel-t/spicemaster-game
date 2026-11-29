@@ -6,7 +6,8 @@
 //   bottom left Shooki (tips, cards)          bottom right  the weapon pill
 // The controls bar only shows in the first market days; dialogue and the PC dim the corners.
 // This file only adds CSS and a few classes on <html>/<body>; the modules keep drawing their own boxes.
-export function createHudLayout({ state, day, busy }) {
+export function createHudLayout(deps) {
+  const { state, day, busy } = deps;
   document.documentElement.classList.add('hux');
   const css = document.createElement('style');
   css.textContent = `
@@ -29,7 +30,7 @@ html.hux #vandaag.fold>:not(.vd-h){display:none!important}
 html.hux #vandaag.fold{width:auto!important;min-width:200px;padding:6px 10px!important}
 html.hux #vandaag.fold .vd-h img{width:24px;height:24px}
 html.hux #vandaag.fold .vd-t{font-size:10px}html.hux #vandaag.fold .vd-t b{font-size:13px}
-html.hux #toast{top:156px!important;left:50%!important;transform:translateX(-50%)!important;width:auto!important;max-width:min(560px,86vw);font-size:20px!important;line-height:1.15;padding:8px 18px 9px;box-sizing:border-box;z-index:20!important;isolation:isolate}
+html.hux #toast{top:156px!important;left:50%!important;transform:translateX(-50%)!important;width:auto!important;max-width:min(470px,86vw);font-size:20px!important;line-height:1.15;padding:8px 18px 9px;box-sizing:border-box;z-index:20!important;isolation:isolate}
 html.hux #toast::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:14px;background:linear-gradient(180deg,rgba(110,72,42,.72),rgba(46,28,14,.86));border:1px solid rgba(255,226,170,.3);box-shadow:0 4px 18px rgba(0,0,0,.35)}
 html.hux #toast{background:none!important;-webkit-text-fill-color:#ffd36b!important;color:#ffd36b!important;filter:none!important;text-shadow:0 1px 2px rgba(0,0,0,.85)!important}
 html.hux #toast small{display:block;font:500 13.5px/1.35 Rubik,Arial,sans-serif!important;color:#f3e6c8!important;margin-top:3px;letter-spacing:0;text-transform:none}
@@ -40,13 +41,65 @@ html.hux body.hux-nohelp #help{display:none!important}
 html.hux body.hux-dim #vandaag,html.hux body.hux-dim #dstrip,html.hux body.hux-dim #income,html.hux body.hux-dim #weapon,html.hux body.hux-dim #objective,html.hux body.hux-dim #area{opacity:.3!important;transition:opacity .25s}
 html.hux #vandaag,html.hux #dstrip,html.hux #objective{transition:opacity .25s}`;
   document.head.appendChild(css);
+  // ------------------------------------------------------------------ the top-left card: three tabs (Tristan 2026-11-29: "have it interchangeable")
+  //   Nu       the most useful next steps (js/pchelp.js todo) + today's plan line. The default: it changes as the day goes.
+  //   Vandaag  Shooki's three goals for today (the separate Vandaag card is folded away while the tabs are up); tap one for a route
+  //   Verhaal  the story goal (what used to sit there all the time); a dot when it changed and you have not looked
+  // During Chapter 0 and Shooki's tour only the story goal shows (it is the tutorial's guide). A raid writes its own step list here.
+  css.textContent += `
+html.hux #objective .hx-tabs{display:flex;gap:4px;margin:-2px 0 6px}
+html.hux #objective .hx-tabs button{all:unset;cursor:pointer;font:700 10.5px/1 Rubik,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px 4px;border-radius:999px;color:#f3e6c8;opacity:.6;background:rgba(255,255,255,.06);border:1px solid rgba(255,226,170,.18);position:relative}
+html.hux #objective .hx-tabs button.on{opacity:1;color:#2a1608;background:linear-gradient(180deg,#ffe3a0,#e8a33d);border-color:#ffd36b}
+html.hux #objective .hx-tabs button i{position:absolute;right:-2px;top:-2px;width:7px;height:7px;border-radius:50%;background:#ff7a4a;box-shadow:0 0 0 1px #2a1608}
+html.hux #objective .hx-tabs button.pop{animation:hxPop .9s ease-out 2}@keyframes hxPop{50%{transform:scale(1.15);opacity:1}}
+html.hux #objective .hx-li{display:flex;gap:7px;align-items:flex-start;font-size:13.5px;font-weight:600;line-height:1.3;padding:2px 0;cursor:pointer}
+html.hux #objective .hx-li .d{flex:none;width:13px;height:13px;margin-top:2px;border-radius:50%;border:1.5px solid #ffd36b;box-sizing:border-box}
+html.hux #objective .hx-li.ok{opacity:.55;text-decoration:line-through}html.hux #objective .hx-li.ok .d{background:#7fd67f;border-color:#7fd67f}
+html.hux #objective .hx-li small{flex:none;margin-left:auto;color:#ffd36b;font-weight:700;padding-left:8px}
+html.hux #objective .hx-li b{color:#ffd36b}
+html.hux #objective .hx-note{font-size:11px;font-weight:400;opacity:.7;margin-top:3px}
+html.hux body.hux-tabs #vandaag{display:none!important}
+@media (max-width:600px) and (orientation:portrait){html.hux #objective .hx-li{font-size:12.5px}html.hux #objective .hx-tabs button{font-size:10px;padding:4px 7px}}`;
   const obj = document.getElementById('objective');
-  if (obj) obj.addEventListener('click', (e) => { if (!obj.querySelector('.ob-main')) return; e.stopPropagation(); obj.classList.toggle('ob-open'); });
-  // wraps the objective's text so it can be clamped to two lines (the day plan stays its own line)
+  const H = () => (state.hud && typeof state.hud === 'object' ? state.hud : (state.hud = { tab: 'nu', seen: '' }));
+  let story = '', lastHTML = '', popTab = '', goalsDone = -1;
+  const tabsOn = () => !!(deps.tabs && deps.tabs());
+  if (obj) obj.addEventListener('click', (e) => {
+    if (obj.querySelector('.rs')) return; // a raid's step list
+    const tb = e.target.closest('[data-hxt]'); if (tb) { e.stopPropagation(); H().tab = tb.dataset.hxt; if (H().tab === 'verhaal') H().seen = story; render(true); return; }
+    const g = e.target.closest('[data-hxg]'); if (g) { e.stopPropagation(); if (deps.goTo) deps.goTo(g.dataset.hxg); return; }
+    const n = e.target.closest('[data-hxn]'); if (n) { e.stopPropagation(); if (deps.toPC) deps.toPC(n.dataset.hxn); return; }
+    if (!obj.querySelector('.ob-main')) return; e.stopPropagation(); obj.classList.toggle('ob-open');
+  });
+  const more = () => `<div class="ob-more">${document.body.classList.contains('touch') ? 'tik' : 'klik'} voor alles</div>`;
+  // setObjective goes through here: the story text is kept, the card is drawn from the chosen tab
   function objective(html) {
     const i = html.indexOf('<div id="dayplan">'), main = i >= 0 ? html.slice(0, i) : html, rest = i >= 0 ? html.slice(i) : '';
-    if (!main.trim()) return rest;
-    return `<div class="ob-main">${main}</div><div class="ob-more">${document.body.classList.contains('touch') ? 'tik' : 'klik'} voor alles</div>${rest}`;
+    story = main; plan = rest;
+    if (!tabsOn()) return main.trim() ? `<div class="ob-main">${main}</div>${more()}${rest}` : rest;
+    return card();
+  }
+  let plan = '';
+  const plainStory = () => story.replace(/<[^>]+>/g, '').trim();
+  function card() {
+    const h = H(); let tab = ['nu', 'vandaag', 'verhaal'].includes(h.tab) ? h.tab : 'nu';
+    const V = deps.vandaag && deps.vandaag(), goals = V ? V.goals : [], done = goals.filter((g) => g.done).length;
+    if (tab === 'vandaag' && !goals.length) tab = 'nu';
+    const storyNew = story && plainStory() !== (h.seen || '').replace(/<[^>]+>/g, '').trim() && tab !== 'verhaal';
+    const T = (k, label, extra = '') => `<button data-hxt="${k}" class="${tab === k ? 'on' : ''}${popTab === k ? ' pop' : ''}">${label}${extra}</button>`;
+    let body = '';
+    if (tab === 'nu') {
+      const td = (deps.todo ? deps.todo() : []).slice(0, 2);
+      body = td.length ? td.map(([t, s]) => `<div class="hx-li" data-hxn="${t}"><span class="d"></span><span>${s}</span></div>`).join('') : `<div class="ob-main">${story || 'Nothing urgent. Take a joint, or let the Naknikim work.'}</div>`;
+      body += plan;
+    } else if (tab === 'vandaag') {
+      body = goals.map((g) => `<div class="hx-li${g.done ? ' ok' : ''}" data-hxg="${g.id}"><span class="d"></span><span>${g.label}</span>${g.pay && !g.done ? `<small>+W ${g.pay}</small>` : ''}</div>`).join('') + `<div class="hx-note">${done === goals.length ? 'Klaar voor vandaag. New ones tomorrow.' : `All three: a bonus. ${document.body.classList.contains('touch') ? 'Tap' : 'Click'} one for a route.`}</div>`;
+    } else { h.seen = story; body = `<div class="ob-main">${story}</div>${more()}`; }
+    return `<div class="hx-tabs">${T('nu', 'Nu')}${goals.length ? T('vandaag', `Vandaag ${done}/${goals.length}`) : ''}${T('verhaal', 'Verhaal', storyNew ? '<i></i>' : '')}</div>${body}`;
+  }
+  function render(force) {
+    if (!obj || !tabsOn() || obj.querySelector('.rs')) return;
+    const h = card(); if (h === lastHTML && !force) return; lastHTML = h; obj.innerHTML = h;
   }
   let t = 0, lastObj = '';
   function update(dt) {
@@ -55,7 +108,13 @@ html.hux #vandaag,html.hux #dstrip,html.hux #objective{transition:opacity .25s}`
     if (a) { const r = a.getBoundingClientRect(); if (r.width) { document.documentElement.style.setProperty('--hux-areaR', Math.round(r.right + 10) + 'px'); document.documentElement.style.setProperty('--hux-areaT', Math.round(r.top) + 'px'); } }
     b.classList.toggle('hux-nohelp', (day() || 1) > 2 && state.step === 'free');
     b.classList.toggle('hux-dim', !!busy());
+    const on = tabsOn(); b.classList.toggle('hux-tabs', on);
+    if (on) { // a goal ticked: the Vandaag tab pulses
+      const V = deps.vandaag && deps.vandaag(), d = V ? V.goals.filter((g) => g.done).length : 0;
+      if (goalsDone >= 0 && d > goalsDone) { popTab = 'vandaag'; setTimeout(() => { popTab = ''; }, 2000); }
+      goalsDone = d; render();
+    } else if (lastHTML && obj && obj.querySelector('.hx-tabs')) { lastHTML = ''; obj.innerHTML = story.trim() ? `<div class="ob-main">${story}</div>${more()}${plan}` : plan; }
     if (obj) { const m = obj.querySelector('.ob-main'); const k = m ? m.innerHTML : ''; if (k !== lastObj) { lastObj = k; obj.classList.remove('ob-open'); } obj.classList.toggle('ob-long', !!(m && m.scrollHeight > m.clientHeight + 2)); }
   }
-  return { update, objective };
+  return { update, objective, render };
 }

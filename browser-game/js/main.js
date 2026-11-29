@@ -3725,7 +3725,10 @@ function goalSpot(id) { // where a Vandaag goal happens on the street
   if (id === 'talk' && open.length) { const k = open.slice().sort((a, b) => a.p.position.distanceTo(player.position) - b.p.position.distanceTo(player.position))[0]; return { biz: k.biz }; }
   return null;
 }
-hux = createHudLayout({ state, day: () => econ.ensure().day, busy: () => !!(state.inDialogue || choiceOpen) });
+hux = createHudLayout({ state, day: () => econ.ensure().day, busy: () => !!(state.inDialogue || choiceOpen),
+  tabs: () => state.step === "free" && !tutorial.active() && !mission.active && !tripOn(), todo: () => (pcHelp ? pcHelp.todo() : []),
+  vandaag: () => { if (!vandaag) return null; const v = vandaag.ensure(); return { goals: (v.goals || []).map((g) => ({ id: g.id, done: !!g.done, label: vandaag.GOALS[g.id] ? vandaag.GOALS[g.id].label(g.n) : g.id })) }; },
+  goTo: (id) => hub && hub.goTo(id), toPC: () => hub && hub.goTo("order") });
 hub = createHub({ THREE, state, econ, world: () => world, bills: () => bills, brep: () => brep, vandaag: () => vandaag, winkels: () => winkels, buurt: () => buurt, openPC: (t) => { if (pcHelp && TAB_NEW[t]) pcHelp.pulseNext(t); openPC(t); }, camera, player, toast, beep, save: () => writeSave(),
   blocked: () => state.step === 'title' || state.inDialogue || choiceOpen || mission.active || tripOn() || isPaused() || (state.inPC && !hub.isOpen()),
   busy: () => state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen),
