@@ -87,8 +87,15 @@ html.hux body.hux-tabs #vandaag{display:none!important}
   const H = () => (state.hud && typeof state.hud === 'object' ? state.hud : (state.hud = { tab: 'nu', seen: '' }));
   let story = '', lastHTML = '', popTab = '', goalsDone = -1;
   const tabsOn = () => !!(deps.tabs && deps.tabs());
+  // compact (a phone on its side, Tristan 2026-11-29: "still too much going on"): the card is one line until tapped
+  let openT = 0;
+  const compact = () => document.body.classList.contains('hux-compact');
+  function setOpen(on) { if (!obj) return; obj.classList.toggle('hx-open', on); openT = on ? 7 : 0; }
   if (obj) obj.addEventListener('click', (e) => {
-    if (obj.querySelector('.rs')) return; // a raid's step list
+    if (compact() && !obj.classList.contains('hx-open')) { e.stopPropagation(); setOpen(true); return; } // first tap opens, the next ones act
+    if (compact() && !e.target.closest('[data-hxt],[data-hxg],[data-hxn]')) { e.stopPropagation(); setOpen(false); return; } // a tap on the open card (not a tab or a line) folds it
+    if (compact()) openT = 7;
+    if (obj.querySelector('.rs')) { if (compact()) { e.stopPropagation(); setOpen(false); } return; } // a raid's step list
     const tb = e.target.closest('[data-hxt]'); if (tb) { e.stopPropagation(); H().tab = tb.dataset.hxt; if (H().tab === 'verhaal') H().seen = story; render(true); return; }
     const g = e.target.closest('[data-hxg]'); if (g) { e.stopPropagation(); if (deps.goTo) deps.goTo(g.dataset.hxg); return; }
     const n = e.target.closest('[data-hxn]'); if (n) { e.stopPropagation(); if (deps.toPC) deps.toPC(n.dataset.hxn); return; }
@@ -118,7 +125,8 @@ html.hux body.hux-tabs #vandaag{display:none!important}
     } else if (tab === 'vandaag') {
       body = goals.map((g) => `<div class="hx-li${g.done ? ' ok' : ''}" data-hxg="${g.id}"><span class="d"></span><span>${g.label}</span>${g.pay && !g.done ? `<small>+W ${g.pay}</small>` : ''}</div>`).join('') + `<div class="hx-note">${done === goals.length ? 'Klaar voor vandaag. New ones tomorrow.' : `All three: a bonus. ${document.body.classList.contains('touch') ? 'Tap' : 'Click'} one for a route.`}</div>`;
     } else { h.seen = story; body = `<div class="ob-main">${story}</div>${more()}`; }
-    return `<div class="hx-tabs">${T('nu', 'Nu')}${goals.length ? T('vandaag', `Vandaag ${done}/${goals.length}`) : ''}${T('verhaal', 'Verhaal', storyNew ? '<i></i>' : '')}</div>${body}`;
+    const ar = document.getElementById('area'), ds = document.querySelector('#dstrip .d1'), where = `${ar ? ar.textContent : ''}${ds ? ' · ' + ds.textContent : ''}`;
+    return `<div class="hx-where">${where}</div><div class="hx-tabs">${T('nu', 'Nu')}${goals.length ? T('vandaag', `Vandaag ${done}/${goals.length}`) : ''}${T('verhaal', 'Verhaal', storyNew ? '<i></i>' : '')}</div>${body}`;
   }
   function render(force) {
     if (!obj || !tabsOn() || obj.querySelector('.rs')) return;
@@ -131,6 +139,9 @@ html.hux body.hux-tabs #vandaag{display:none!important}
     if (a) { const r = a.getBoundingClientRect(); if (r.width) { document.documentElement.style.setProperty('--hux-areaR', Math.round(r.right + 10) + 'px'); document.documentElement.style.setProperty('--hux-areaT', Math.round(r.top) + 'px'); } }
     b.classList.toggle('hux-nohelp', (day() || 1) > 2 && state.step === 'free');
     b.classList.toggle('hux-dim', !!busy());
+    const cp = innerWidth > innerHeight && innerHeight <= 500; if (cp !== b.classList.contains('hux-compact')) { b.classList.toggle('hux-compact', cp); setOpen(false); }
+    if (openT > 0 && (openT -= 0.25) <= 0) setOpen(false); // an opened card folds back by itself
+    tipTick();
     const on = tabsOn(); b.classList.toggle('hux-tabs', on);
     if (on) { // a goal ticked: the Vandaag tab pulses
       const V = deps.vandaag && deps.vandaag(), d = V ? V.goals.filter((g) => g.done).length : 0;
@@ -139,5 +150,42 @@ html.hux body.hux-tabs #vandaag{display:none!important}
     } else if (lastHTML && obj && obj.querySelector('.hx-tabs')) { lastHTML = ''; obj.innerHTML = story.trim() ? `<div class="ob-main">${story}</div>${more()}${plan}` : plan; }
     if (obj) { const m = obj.querySelector('.ob-main'); const k = m ? m.innerHTML : ''; if (k !== lastObj) { lastObj = k; obj.classList.remove('ob-open'); } obj.classList.toggle('ob-long', !!(m && m.scrollHeight > m.clientHeight + 2)); }
   }
+  // Shooki's tip in compact: a one-line bubble (who + title); tap it to read, then Tamam closes it as before
+  let tipK = '';
+  function tipTick() {
+    const el = document.getElementById('shookitip'); if (!el) return;
+    if (!el.dataset.hux) { el.dataset.hux = '1'; el.addEventListener('click', (e) => { if (!compact() || el.classList.contains('st-open') || e.target.closest('button')) return; e.stopPropagation(); el.classList.add('st-open'); }, true); }
+    const k = (el.querySelector('.st-title') || {}).textContent || ''; if (k !== tipK) { tipK = k; el.classList.remove('st-open'); }
+  }
+  css.textContent += `
+html.hux #objective .hx-where{display:none}
+html.hux body.hux-compact #area,html.hux body.hux-compact #dstrip,html.hux body.hux-compact #income{display:none!important}
+html.hux body.hux-compact #objective{top:calc(8px + env(safe-area-inset-top))!important;max-width:min(46vw,380px)!important;padding:5px 12px 6px!important;margin-left:0!important;border-radius:999px!important;font-size:12.5px!important}
+html.hux body.hux-compact #objective:not(.hx-open) .hx-tabs,html.hux body.hux-compact #objective:not(.hx-open) #dayplan,html.hux body.hux-compact #objective:not(.hx-open) .hx-note,html.hux body.hux-compact #objective:not(.hx-open) .ob-more{display:none!important}
+html.hux body.hux-compact #objective:not(.hx-open) .hx-li+.hx-li{display:none!important}
+html.hux body.hux-compact #objective:not(.hx-open) .hx-li span:not(.d),html.hux body.hux-compact #objective:not(.hx-open) .ob-main{display:block!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset!important}
+html.hux body.hux-compact #objective:not(.hx-open) .hx-li{font-size:12.5px;padding:0;min-width:0}html.hux body.hux-compact #objective:not(.hx-open) .hx-li span:not(.d){min-width:0;flex:1}
+html.hux body.hux-compact #objective:not(.hx-open):after{content:'▾';position:absolute;right:8px;top:5px;font-size:10px;opacity:.6}
+html.hux body.hux-compact #objective.hx-open{border-radius:14px!important;max-width:min(52vw,420px)!important;max-height:calc(100vh - 90px);overflow:auto}
+html.hux body.hux-compact #objective.hx-open .hx-where{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#ffd36b;opacity:.85;margin-bottom:5px}
+html.hux body.hux-compact #objective.hx-open .hx-li{display:flex!important}
+html.hux body.hux-compact #objective:not(.hx-open) .rs-h,html.hux body.hux-compact #objective:not(.hx-open) .rs small,html.hux body.hux-compact #objective:not(.hx-open) .rs .then{display:none!important}
+html.hux body.hux-compact #objective:not(.hx-open) .rs li{padding:0!important;background:none!important;box-shadow:none!important;font-size:12.5px!important}
+html.hux body.hux-compact #objective .rs{min-width:0}
+html.hux body.hux-compact #money{font-size:17px!important;top:calc(6px + env(safe-area-inset-top))!important}
+html.hux body.hux-compact #toast{font-size:13px!important;padding:5px 14px 6px!important;max-width:min(48vw,400px)!important;bottom:calc(58px + env(safe-area-inset-bottom))!important}
+html.hux body.hux-compact #toast small{font-size:11.5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px!important}
+html.hux body.hux-compact.touch #shookitip:not(.st-open){top:calc(6px + env(safe-area-inset-top))!important;bottom:auto!important;left:calc(min(46vw,380px) + 22px)!important;transform:none!important;max-width:calc(100vw - min(46vw,380px) - 190px)!important;width:auto!important;padding:4px 12px 4px 4px!important;border-radius:999px!important;align-items:center!important;cursor:pointer;gap:7px!important}
+html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-text,html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-btns{display:none!important}
+html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-av img{width:28px!important;height:28px!important}
+html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-title{font-size:12.5px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-from{font-size:9.5px!important}
+html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-from span:after{content:' · tik om te lezen'}
+html.hux body.hux-compact.touch #shookitip.st-open .st-text{-webkit-line-clamp:unset!important;display:block!important;max-height:42vh;overflow:auto}
+html.hux body.hux-compact #nvHud{transform:scale(.78);transform-origin:left bottom}
+html.hux body.hux-compact.in-mission #nvHud .w:last-child{display:none}
+html.hux body.hux-compact #nvPark{transform:scale(.8);transform-origin:left top}
+html.hux body.hux-compact .tpills .tp{padding-top:5px!important;padding-bottom:5px!important;font-size:11px!important}
+html.hux body.hux-compact #nvBanner .b2{display:none}`;
   return { update, objective, render };
 }
