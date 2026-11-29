@@ -18,23 +18,49 @@ const J = [
 const LIMB = new Set(['uarmL', 'farmL', 'uarmR', 'farmR', 'thighL', 'shinL', 'thighR', 'shinR']);
 export function createRagdolls() {
   function state(e) { return e.userData.rag; }
-  function install(e, r) {
-    const q = e.userData.ps2; if (!q) return;
-    if (r.prevExtra === undefined) r.prevExtra = q.extra || null;
-    q.extra = (R, rot) => { for (const j of r.j) { if (j.x) rot(j.b, X, j.x); if (j.z) rot(j.b, Z, j.z); } };
+  // one pose hook per character: the ragdoll joints (dead or floored) and the hit jolt (alive) both add their angles
+  function install(e) {
+    const u = e.userData, q = u.ps2; if (!q || q.extra === u.ragExtra && u.ragExtra) return;
+    if (u.ragPrev === undefined) u.ragPrev = q.extra || null;
+    u.ragExtra = q.extra = (R, rot, ...a) => {
+      if (u.ragPrev) u.ragPrev(R, rot, ...a);
+      if (u.rag) for (const j of u.rag.j) { if (j.x) rot(j.b, X, j.x); if (j.z) rot(j.b, Z, j.z); }
+      if (u.jolt) for (const j of u.jolt.j) { if (j.x) rot(j.b, X, j.x); if (j.z) rot(j.b, Z, j.z); }
+    };
   }
-  function start(e, power = 5, dir = [0, 1]) {
+  // a living Lampas hit by a shot or a smack: head, spine and limbs whip away from the hit and spring back (a fraction of a second)
+  const JOLT = [['spine', 0.5], ['chest', 0.6], ['neck', 0.8], ['head', 1], ['uarmL', 1.2], ['farmL', 0.9], ['uarmR', 1.2], ['farmR', 0.9], ['thighL', 0.35], ['thighR', 0.35]];
+  function jolt(e, power = 4, dir = [0, 1]) {
+    const u = e.userData; if (!u.ps2 || u.rag) return;
+    const fy = e.rotation.y, lx = dir[0] * Math.cos(fy) - dir[1] * Math.sin(fy), lz = dir[0] * Math.sin(fy) + dir[1] * Math.cos(fy), p = Math.min(1.5, power / 5);
+    const J2 = u.jolt || (u.jolt = { j: JOLT.map(([b, k]) => ({ b, k, x: 0, z: 0, vx: 0, vz: 0 })), t: 0 });
+    for (const j of J2.j) { j.vx += (-lz * 9 + rnd(-3, 3)) * j.k * p; j.vz += (lx * 7 + rnd(-3, 3)) * j.k * p; }
+    J2.t = 0.9; install(e);
+  }
+  function joltTick(e, dt) {
+    const J2 = e.userData.jolt; if (!J2) return;
+    dt = Math.min(dt, 1 / 30); J2.t -= dt;
+    for (const j of J2.j) { j.vx += (-160 * j.x - 13 * j.vx) * dt; j.vz += (-160 * j.z - 13 * j.vz) * dt; j.x += j.vx * dt; j.z += j.vz * dt; j.x = Math.max(-1.2, Math.min(1.2, j.x)); j.z = Math.max(-1, Math.min(1, j.z)); }
+    if (J2.t <= 0) e.userData.jolt = null;
+  }
+  function start(e, power = 5, dir = [0, 1], opts = {}) {
     const u = e.userData, heavy = power >= 7, p = Math.min(1.6, power / 6);
+    u.jolt = null;
+    if (u.rag && !u.rag.dead) { // already on the floor (knocked down): no new fall, the limbs take the blow where he lies
+      const r = u.rag; r.dead = !opts.down; r.settled = false; r.rest = 0;
+      for (const j of r.j) { const k = LIMB.has(j.b) ? 1 : 0.5; j.vx += rnd(-11, 11) * p * k; j.vz += rnd(-9, 9) * p * k; }
+      r.pv -= 2 * p; r.prv += rnd(-1, 1) * p; return;
+    }
     const fy = e.rotation.y, lx = dir[0] * Math.cos(fy) - dir[1] * Math.sin(fy), lz = dir[0] * Math.sin(fy) + dir[1] * Math.cos(fy); // the hit in the body's own frame
     const r = u.rag = {
-      t: 0, power, heavy, rest: 0, settled: false,
+      t: 0, power, heavy, rest: 0, settled: false, dead: !opts.down,
       j: J.map(([b, s, rx, rz]) => ({ b, s, x: 0, z: 0, tx: rnd(rx[0], rx[1]), tz: rnd(rz[0], rz[1]),
         vx: (LIMB.has(b) ? rnd(-9, 9) - lz * 7 : rnd(-3, 3) - lz * 4) * p, vz: (LIMB.has(b) ? rnd(-7, 7) + s * 5 + lx * 4 : rnd(-3, 3) + lx * 3) * p })),
       // the tumble: pitch goes to lying on the back (-1.5), a heavy hit starts it upright so the body flips over in the air
       px: heavy ? -0.15 : -0.7, pv: -(heavy ? 5 + power * 0.7 : 4), pr: 0, prv: rnd(-1, 1) * (heavy ? power * 0.8 : 2), rollT: rnd(-0.3, 0.3),
     };
     u.body.rotation.x = r.px; u.body.rotation.z = 0;
-    install(e, r);
+    install(e);
   }
   function poke(e, power = 4, dir = [0, 1]) {
     const r = state(e); if (!r) return;
@@ -43,7 +69,9 @@ export function createRagdolls() {
     r.prv += rnd(-1, 1) * p * 0.6;
   }
   function update(e, f, dt) {
-    const r = state(e); if (!r || r.settled) return;
+    const r = state(e); if (!r) return;
+    if (!r.dead && r.settled && (r.groan = (r.groan || 0) - dt) <= 0) { r.groan = rnd(0.6, 1.3); r.settled = false; for (const j of r.j) if (LIMB.has(j.b) || j.b === 'head') { j.vx += rnd(-2.5, 2.5); j.vz += rnd(-2, 2); } } // floored, not dead: he writhes
+    if (r.settled) return;
     dt = Math.min(dt, 1 / 30); r.t += dt;
     const air = (f.y || 0) > 0.02, u = e.userData;
     // landing: every joint bounces once more
@@ -66,10 +94,11 @@ export function createRagdolls() {
     u.body.rotation.x = r.px; u.body.rotation.z = r.pr;
     if (!air && e2 < 0.02 && Math.abs(r.pv) < 0.05 && r.t > 0.6) { if ((r.rest += dt) > 0.5) r.settled = true; } else r.rest = 0;
   }
-  function clear(e) {
-    const u = e.userData, r = u.rag; if (!r) return;
-    if (u.ps2) u.ps2.extra = r.prevExtra || null;
-    u.body.rotation.z = 0; u.rag = null;
+  function clear(e) { // a restart, or a floored Lampas getting up
+    const u = e.userData; if (!u.rag && !u.jolt) return;
+    u.rag = null; u.jolt = null; u.body.rotation.z = 0;
+    if (u.ps2 && u.ps2.extra === u.ragExtra) u.ps2.extra = u.ragPrev || null;
+    u.ragExtra = null; u.ragPrev = undefined;
   }
-  return { start, poke, update, clear, active: (e) => !!state(e) };
+  return { start, poke, jolt, joltTick, update, clear, active: (e) => !!state(e) };
 }
