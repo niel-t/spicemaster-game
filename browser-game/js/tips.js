@@ -88,7 +88,8 @@ export function createTips(d) {
   }
   function next() {
     if (cur || !queue.length || (d.busy && d.busy()) || (d.away && d.away())) return; // Shooki's guide card is up: wait for it
-    const k = queue.shift(), t = TIPS[k]; if (!t || stale(k)) return next(); // a Chapter 0 step the player already left
+    const qi = d.hold ? queue.findIndex((x) => !d.hold(x)) : 0; if (qi < 0) return; // a raid is on: only its own tips now, the rest wait
+    const k = queue.splice(qi, 1)[0], t = TIPS[k]; if (!t || stale(k)) return next(); // a Chapter 0 step the player already left
     if (!el) build();
     cur = k; life = 9 + t[1].replace(/<[^>]+>/g, '').length / 14; // reading time
     el.querySelector('.st-title').textContent = t[0]; el.querySelector('.st-text').innerHTML = touchWords((isTouchUI() && TOUCH_TIPS[k]) || t[1]);
@@ -112,7 +113,7 @@ export function createTips(d) {
   // behind the dialogue box, so a tip that popped up mid-conversation was gone before anyone could read it)
   let away = false;
   function update(dt) {
-    if (cur && d.away && d.away()) { if (!away) { away = true; el.style.display = 'none'; } return; }
+    if (cur && d.away && (d.away() || (d.hold && d.hold(cur)))) { if (!away) { away = true; el.style.display = 'none'; } return; }
     if (away) { away = false; if (cur) { el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } }
     if (cur && (life -= dt) <= 0) close(); else if (!cur && queue.length) next();
   }

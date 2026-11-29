@@ -26,6 +26,7 @@ import { createAimFeel } from './aimfeel.js';
 import { INTROS, CREWS, INTRO_CSS } from './levels/intros.js'; // who runs each joint (the dossier before a first raid) // crosshair + hit markers (feel pass 2026-11-27)
 import { enrichFloor, normalOf, macro, blobGeo, mergeStatic } from './richtex.js'; // crisp, weathered floors with a bump, walls with grime
 import { DRESS_FURN, dress, spits, dressGroup, stash } from './dressing.js'; // spice sacks, big bags, meat racks, shoarma spits on every level
+import { createRaidSteps } from './raidsteps.js'; // the live step list in the objective box
 import { buildStory } from './levels/story.js'; // story props, readable notes and quiet side entrances (Act 1 and Act 2)
 import spekbuurt from './levels/spekbuurt.js';
 import kroketkade from './levels/kroketkade.js';
@@ -995,7 +996,7 @@ export function initMission(ctx) {
     const wbox = $('weapon');
     if (wbox) wbox.style.visibility = M.active ? 'hidden' : 'visible';
     if (wbox && state.kit.includes('maboota')) wbox.innerHTML = `<span style="color:${state.armed ? '#e8a33d' : '#888'}">[1] MABOOTA</span><br><span style="color:#888;font-size:.8em">[I] INVENTORY</span>`;
-    const on = M.active; hudEl.style.display = scoreEl.style.display = grainEl.style.display = scanEl.style.display = on ? 'block' : 'none';
+    const on = M.active; document.body.classList.toggle('inraid', !!on); hudEl.style.display = scoreEl.style.display = grainEl.style.display = scanEl.style.display = on ? 'block' : 'none';
     mapEl.style.display = on && LV && LV.minimap && !ARR ? 'block' : 'none'; parkUi();
     if (!on) return;
     let hp = ''; for (let i = 0; i < P.maxhp; i++) hp += i < P.hp ? '♥' : '<i>♥</i>';
@@ -1559,7 +1560,7 @@ export function initMission(ctx) {
     Object.assign(state.ammo, R.ammoAtStart); Object.assign(state.pool, R.poolAtStart);
     for (const t of tasks) { t.done = !!done; if (t.reset) t.reset(t.done); }
     smoke.clear(); for (const n of nades) root.remove(n.g); nades.length = 0; for (const c of clouds) root.remove(c.m); clouds.length = 0; sightCap = Infinity; if (levelReset) levelReset(); waveReset();
-    Object.assign(R, { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, taken: 0, time: 0, cleared: done, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, foes: Math.max(1, alive().length + pendingN()) });
+    Object.assign(R, { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, foes: Math.max(1, alive().length + pendingN()) });
     if (R.loadoutAtStart) state.loadout = JSON.parse(JSON.stringify(R.loadoutAtStart)); // a restart puts back the kit you came in with
     loadKit(); P.rl = null;
     Object.assign(P, { hp: EASY.hp + Math.min(3, pk('tough')), maxhp: EASY.hp + Math.min(3, pk('tough')), armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
@@ -1633,8 +1634,8 @@ export function initMission(ctx) {
       R.lootAtStart = state.loot || 0; saveOwnAmmo(); R.ammoAtStart = { ...state.ammo }; R.poolAtStart = { ...state.pool }; R.loadoutAtStart = JSON.parse(JSON.stringify(state.loadout));
       resetFloor(); placeTin(); parkSetup();
       setArea(LV.text.area);
-      $('objective').innerHTML = DEF ? '<b>SPICE WAR</b>: hold the warehouse against three waves. Keep them away from the Naknikim under the mixing tables.' : HEIST ? `<b>NACHTKLUS</b>: take the loot${HEIST.safe ? ', crack the safe (E, several times)' : ''} and carry it to the Oofmobiel. Being seen fills the alarm.` : REMIX ? (REMIX.daily ? `<b>DAILY CHALLENGE ${REMIX.daily} · ${REMIX.m.name}</b>: the same raid for everyone today. Beat your best score. ${REMIX.m.line}` : REMIX.retake ? `<b>RETAKE · ${REMIX.m.name}</b>: the Lampas took this joint back. Clear them out and it's yours again. ${REMIX.m.line}` : `<b>Remix raid · ${REMIX.m.name}</b>: the Lampas moved back in. Clear the joint again. ${REMIX.m.line}`) : ownsLevel(LV.id) ? LV.text.objectiveOwned : LV.text.objective;
-      fade.style.opacity = '0'; if (CROWD && CROWD.note) $('objective').innerHTML += ' ' + CROWD.note;
+      raidSteps.reset(); stepT = 0; // the objective box becomes the live step list (stepsTick)
+      fade.style.opacity = '0';
       startArrive(() => { if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, REMIX.m.line, 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1] + ' ' + controlsLine(), 4.5); });
     }, inStreet ? 260 : 480);
   }
@@ -1647,7 +1648,7 @@ export function initMission(ctx) {
     else { for (const o of hubOff) o.visible = true; hubOff = []; }
   }
   function exit() {
-    fade.style.opacity = '1'; closeInv();
+    fleePay(); fade.style.opacity = '1'; closeInv();
     setTimeout(() => {
       if (ctx.parkDone && PK.on) ctx.parkDone({ paid: PK.paid, how: PK.how, level: LV.id }); PK.on = false; parkUi();
       if (ctx.left) ctx.left(); setNV(false); saveOwnAmmo(); M.active = false; feel.update({ on: false, el: ctx.canvas }); root.visible = false; hubLights(false); REMIX = null; HEIST = null; heistSetup(); heistHud(); DEF = null; defendSetup(); clearPlayerSplats(); P.rl = null; reloadEl.style.display = 'none';
@@ -1694,7 +1695,7 @@ export function initMission(ctx) {
     if (u < 1) return;
     WV.arrived = true; if (WV.solid) WV.solid.off = false;
     beep(1900, 0.25, 'triangle', 0.02); sfx('door'); shake(0.2);
-    const T2 = LV.text.waveBanner || ['BACKUP', 'More of them, out on the street.']; banner(T2[0], T2[1], 2.4);
+    const T2 = LV.text.waveBanner || ['BACKUP', 'More of them, out on the street.']; if (!P.dead) banner(T2[0], T2[1], 2.4);
     for (const e of enemies) {
       const f = e.userData.foe; if (!f.pend) continue;
       f.pend = false; f.alive = true; e.visible = true; setFoeWeapon(e, f.waveW);
@@ -1742,8 +1743,8 @@ export function initMission(ctx) {
   function parkTick(dt) {
     if (!PK.on) return;
     PK.t += dt;
-    if (!PK.hinted && PK.t > 5.5) { PK.hinted = true; if (!PK.paid) banner('BETAALD PARKEREN', `The meter by the shop window: W ${LV.parking.cost} (E). Or the app: W ${LV.parking.app} (${glyph('B')}). The scan car comes by.`, 4); }
-    if (!PK.scanned && !PK.paid && !PK.warned && PK.t > PK.scanAt - 9) { PK.warned = true; banner('SCANAUTO', `The gemeente scan car is turning into the street. Pay now: app (${glyph('B')}) or the meter.`, 3); beep(660, 0.12, 'square', 0.03); }
+    if (!PK.hinted && PK.t > 5.5) PK.hinted = true; // the step list shows the parking (with the scan car's countdown) and Shooki's tip explains it: no banner on top
+    if (!PK.scanned && !PK.paid && !PK.warned && PK.t > PK.scanAt - 9) { PK.warned = true; if (threatK < 2) banner('SCANAUTO', `The gemeente scan car is turning into the street. Pay now: app (${glyph('B')}) or the meter.`, 3); beep(660, 0.12, 'square', 0.03); }
     if (PK.car && PK.t >= PK.scanAt && PK.car.position.x > OX - 30) { // the scan car drives east → west along the far lane
       const was = PK.car.position.x; PK.car.visible = true; PK.car.position.x -= 7 * dt;
       if (PK.cam) PK.cam.rotation.y += dt * 4;
@@ -1904,7 +1905,7 @@ export function initMission(ctx) {
     if (pend && left <= (LV.waveAt ?? 2)) callBackup(true);
     if (left === 1 && !pend && !R.lastOneShown) { R.lastOneShown = true; popup(alive()[0].position, 'LAST ONE', '#e8a33d', true); }
     if (left === 0 && pend) popup(e.position, 'BACKUP INCOMING', '#ff7a1a', true);
-    else if (left === 0 && !tasksLeft() && !R.cleared) { R.cleared = true; popup(e.position, 'FLOOR CLEAR', '#e8a33d', true); shake(0.5); setTimeout(results, 1500); }
+    else if (left === 0 && !tasksLeft() && !R.cleared) { R.cleared = true; popup(e.position, 'FLOOR CLEAR', '#e8a33d', true); shake(0.7); FX.freeze = 0.45; FX.flash = 0.35; FX.flashC = '255,210,120'; setTimeout(results, 1700); }
     else if (left === 0 && tasksLeft()) popup(e.position, `${tasksLeft()} ${LV.taskName || 'TARGET'}${tasksLeft() > 1 ? 'S' : ''} LEFT`, '#e8a33d', true);
     hud();
   }
@@ -2012,7 +2013,6 @@ export function initMission(ctx) {
     showScreen(`<div class="logo2">${REMIX ? (REMIX.daily ? 'DAILY CHALLENGE DONE' : REMIX.retake ? `${LV.text.area.split('·').pop().trim()} IS YOURS AGAIN` : 'REMIX CLEARED') : LV.text.resultsTitle}</div><div class="stats">KILLS<b>${R.kills}</b><br>EXECUTIONS<b>${R.execs}</b><br>HEADSHOTS<b>${R.heads}</b><br>BEST COMBO<b>${R.maxCombo}×</b><br>ACCURACY<b>${acc}</b><br>WINDOWS BROKEN<b>${R.glass}</b><br>HITS TAKEN<b>${R.taken}</b><br>TIME<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b><br>SCORE<b>W ${R.score.toLocaleString('nl-NL')}${isBest ? ' <span style="color:#f08a3c">NEW BEST</span>' : ''}</b><br>${REMIX ? `${REMIX.daily ? 'DAILY' : 'REMIX'}<b>${REMIX.m.name} · x${REMIX.m.pay}</b><br>` : ''}WILDERS EARNED<b style="color:#ffd36b">+W ${pay.toLocaleString('nl-NL')}</b></div><div class="grade">${gr}</div><div class="hint" style="font-size:16px;letter-spacing:1px">${chLine}${newStar ? ' &nbsp; <span style="color:#f08a3c">NEW STAR</span>' : ''}</div><div class="hint">${LV.text.resultsHint}</div><div class="btn" data-act="continue">CONTINUE · ${glyph('E')}</div>`);
     sfx('cash'); addMoney(pay); commitKit();
     if (ctx.save) setTimeout(() => { const a = M.active; M.active = false; ctx.save(); M.active = a; }, 0); // mission end: autosave the win
-    $('objective').innerHTML = LV.text.objectiveCleared;
   }
 
   // ================================================================== PLAYER ACTIONS
@@ -2052,7 +2052,7 @@ export function initMission(ctx) {
   }
   function grab() {
     if (P.dead || !M.active) return false;
-    if (R.results) { hideScreen(); R.results = false; banner(LV.text.ownedBanner[0], LV.text.ownedBanner[1], 3); return true; }
+    if (R.results) { hideScreen(); R.results = false; fleeStart(); banner(LV.text.ownedBanner[0], R.flee ? `Politie on its way: Oofmobiel within ${Math.round(R.flee.t)} s for +W ${R.flee.bonus}. Crates first, if you dare.` : LV.text.ownedBanner[1], 3.5); return true; }
     if (HEIST && heistGrab()) return true;
     for (const [i, l] of lootCrates.entries()) if (!l.taken && Math.hypot(l.c.position.x - player.position.x, l.c.position.z - player.position.z) < 1.2) {
       l.taken = true; l.c.visible = l.glow.visible = false; state.loot = (state.loot || 0) + 1;
@@ -2209,7 +2209,7 @@ export function initMission(ctx) {
     // boss bar
     const bf = bossE && bossE.userData.foe, key = bf ? `${bf.id}:${bf.hp}:${bf.phase}` : '';
     if (key !== bossKey) { bossKey = key;
-      if (bf) { const FT = bf.type && FOE_TYPES[bf.type], name = FT ? FT.name : (LV.bossName || 'DE BAAS'), max = Math.max(bf.hp0 || bf.hp, bf.hp);
+      if (bf) { const FT = bf.type && FOE_TYPES[bf.type], name = FT ? FT.name : bossName().toUpperCase(), max = Math.max(bf.hp0 || bf.hp, bf.hp);
         bossEl.className = bf.phase === 2 ? 'p2' : ''; bossEl.innerHTML = `<div class="n">${name}</div><div class="bar">${Array.from({ length: max }, (_, i) => `<i class="${i < bf.hp ? '' : 'x'}"></i>`).join('')}</div>`; }
       bossEl.style.display = bf ? 'block' : 'none'; }
     // the beat on the screen edge: saffron in a fight, deep red-violet against a boss
@@ -2217,8 +2217,79 @@ export function initMission(ctx) {
     if (pk > 0.01) { pulseEl.style.display = 'block'; pulseEl.style.background = boss ? `radial-gradient(ellipse at center, rgba(120,0,60,0) 55%, rgba(${boss === 2 ? '255,20,50' : '200,30,110'},${pk.toFixed(3)}) 100%)` : `radial-gradient(ellipse at center, rgba(255,140,20,0) 60%, rgba(255,140,20,${pk.toFixed(3)}) 100%)`; pulseEl.style.opacity = 1; }
     else if (pulseEl.style.display !== 'none') pulseEl.style.display = 'none';
   }
+  // ================================================================== STEPS (js/raidsteps.js): what to do now, in order
+  // The objective box lists the raid's steps live (get in, clear the floor, the boss, targets, crates, back to the van) with
+  // the current one lit. A step change gets a short phase card when nothing else is on screen. After the results the
+  // politie is on its way: reach the Oofmobiel before the clock runs out for a clean-getaway bonus (FLEE_T).
+  const FLEE_T = 45;
+  const STEP_CARD = { clear: () => ['BINNEN', `${R.foes} ${LV.factionName || 'Lampas'} in the building. Leave nobody standing.`], tasks: () => [`${(LV.taskName || 'TARGET')}S`, LV.text.taskHint || 'Find them and press E.'], out: () => ['WEGWEZEN', R.flee ? `The politie is on its way. Oofmobiel within ${Math.ceil(R.flee.t)} s: +W ${R.flee.bonus}.` : 'Back to the Oofmobiel.'] };
+  const raidSteps = createRaidSteps({ $, beep, onStep: (s) => { if (bannerT > 0 || P.dead || R.results || ARR || HEIST || DEF) return; const c = STEP_CARD[s.k]; if (c) { const [a, b] = c(); banner(a, b, 2); } } });
+  const bossName = () => (INTROS[LV.id] && INTROS[LV.id].boss) || (LV.bossName ? LV.bossName : LV.text.bossDown ? LV.text.bossDown[0].replace(/\s+IS DOWN$/i, '') : 'De baas');
+  function stepList() {
+    const fac = LV.factionName || 'Lampas', area = String(LV.text.area || '').split('·').pop().trim();
+    if (DEF) { const n = DS.waves.length || 3, w = Math.max(0, DS.wave);
+      return { head: 'SPICE WAR · DE LOODS', S: [{ k: 'w', t: 'Hold the warehouse', n: `wave ${Math.min(n, w + 1)}/${n}`, st: DS.over ? 'done' : 'now', sub: DS.nextT > 0 ? `Next wave in ${Math.ceil(DS.nextT)} s` : 'Keep them off the Naknikim under the tables' },
+        { k: 'n', t: 'Naknikim safe', n: DS.lost ? `${DS.lost} taken` : 'all', st: DS.lost ? 'next' : 'opt', hot: !!DS.lost }] }; }
+    if (HEIST) { const bag = HS.bag.filter((x) => x !== '-').length, bank = HS.banked.length;
+      return { head: `NACHTKLUS · ${HEIST.title || area}`, note: HS.loud ? 'ALARM' : '', S: [
+        { k: 'grab', t: bank && !bag ? 'Go back for more (E grabs)' : HS.loud ? 'Grab what you can (E)' : 'Grab the loot, stay unseen (E)', n: bag ? `bag ${bag}` : '', st: bag ? 'done' : bank ? 'opt' : 'now', sub: HS.loud ? 'They know you are here' : 'Walk, stay out of the light and the cones', hot: HS.loud },
+        { k: 'van', t: 'Carry it to the Oofmobiel', n: bank ? `${bank} in the van` : '', st: bag ? 'now' : bank ? 'done' : 'next' },
+        { k: 'home', t: 'Drive home with the haul', st: bank && !bag ? 'now' : 'next' }] }; }
+    const S = [], total = R.foes || 1, left = alive().length + pendingN(), down = Math.max(0, total - left);
+    const head = REMIX ? (REMIX.daily ? `DAILY · ${REMIX.m.name}` : REMIX.retake ? `TAKE IT BACK · ${area}` : `REMIX · ${REMIX.m.name}`) : R.revisit ? `${area} · YOURS` : `RAID · ${area}`;
+    const note = CROWD && !R.revisit ? (CROWD.k < 0.8 ? 'rustig: part of the crew is out' : CROWD.k > 0.95 ? 'druk: the whole crew is in' : '') : '';
+    const crates = lootCrates.filter((l) => l.c.visible || l.taken), taken = crates.filter((l) => l.taken).length;
+    const fl = R.flee, out = { k: 'out', t: 'Back to the Oofmobiel (E)', st: R.cleared && !R.results ? 'now' : 'next', n: fl && fl.t > 0 ? `${Math.floor(fl.t / 60)}:${String(Math.ceil(fl.t) % 60).padStart(2, '0')}` : '', sub: fl ? (fl.t > 0 ? `Politie on its way: be gone in time for +W ${fl.bonus}` : 'The politie is here. Just drive.') : '', hot: !!(fl && fl.t > 0 && fl.t < 12) };
+    if (R.revisit) {
+      if (crates.length) S.push({ k: 'crates', t: 'Grab the spice crates (E)', n: `${taken}/${crates.length}`, st: taken < crates.length ? 'opt' : 'done' });
+      S.push({ ...out, st: 'now' }); return { head, S };
+    }
+    if (!R.inside && (R.kills || enemies.some((e) => e.userData.foe.seen) || (LV.rooms && roomOf(player.position.x, player.position.z)))) R.inside = true;
+    const bossE = enemies.find((e) => { const f = e.userData.foe; return (f.boss || (f.type && !FOE_TYPES[f.type].harmless)) && (f.alive || f.wasIn); });
+    const bf = bossE && bossE.userData.foe; if (bf && bf.alive) bf.wasIn = true;
+    const tl = tasks.filter((t) => !t.optional), tDone = tl.filter((t) => t.done).length;
+    const fighting = left > 0;
+    let now = !R.inside ? 'in' : bf && bf.alive && bf.seen ? 'boss' : fighting ? 'clear' : tDone < tl.length ? 'tasks' : R.cleared ? 'out' : 'clear';
+    S.push({ k: 'in', t: 'Get inside', st: R.inside ? 'done' : 'now', sub: R.inside ? '' : LV.side ? `Front door, or the ${LV.side.name.toLowerCase()} for a quiet way in` : 'In through the front door' });
+    let sub = '', hot = false;
+    if (WV.fired && !WV.arrived) { sub = WV.t < 0 ? `Backup car in ${Math.ceil(-WV.t) + 2} s` : 'Their backup is pulling up!'; hot = true; }
+    else if (pendingN() && !WV.fired) sub = 'Make noise and their backup drives over';
+    else if (fighting && left <= (LV.waveAt ?? 3)) sub = left === 1 ? 'Last one: blinking on the minimap' : `Last ${left}: blinking on the minimap`;
+    S.push({ k: 'clear', t: `Take down the ${fac}`, n: `${down}/${total}`, st: now === 'clear' ? 'now' : R.inside && !fighting ? 'done' : 'next', sub, hot });
+    if (bf) S.push({ k: 'boss', t: bossName(), n: bf.alive && bf.seen ? `${bf.hp} hp` : '', st: !bf.alive ? 'done' : now === 'boss' ? 'now' : 'next', sub: bf.alive && !bf.seen ? 'Somewhere inside' : '' });
+    if (tl.length) S.push({ k: 'tasks', t: `${(LV.taskName || 'Target').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}s`, n: `${tDone}/${tl.length}`, st: tDone >= tl.length ? 'done' : now === 'tasks' ? 'now' : 'next', sub: tDone < tl.length ? (LV.text.taskHint || 'Find them and press E') : '' });
+    if (crates.length && (R.cleared || taken)) S.push({ k: 'crates', t: 'Grab the spice crates (E)', n: `${taken}/${crates.length}`, st: taken < crates.length ? 'opt' : 'done', sub: taken < crates.length ? 'Yellow on the minimap · W 150 each on Kaasplaats' : '' });
+    if (PK.on && !PK.paid && !PK.scanned && !PK.clamped) { const s = Math.max(0, Math.ceil(PK.scanAt - PK.t)); S.push({ k: 'park', t: 'Pay the parking', n: `W ${LV.parking.cost}`, st: 'opt', sub: `Meter by the shop window (E) or the app (${glyph('B')}) · scan car in ${s} s`, hot: s < 12 }); }
+    S.push(out);
+    return { head, note, S };
+  }
+  let stepT = 0;
+  function stepsTick(dt) {
+    const fl = R.flee;
+    if (fl && fl.t > 0 && !P.dead && M.active) {
+      const t0 = fl.t; fl.t -= dt;
+      if (fl.t < 12 && Math.floor(t0 * 2) !== Math.floor(fl.t * 2)) beep(Math.floor(fl.t * 2) % 2 ? 760 : 560, 0.22, 'triangle', 0.025); // the siren comes closer
+      sirenEl.style.display = fl.t < 12 ? 'block' : 'none';
+      if (fl.t <= 0) { sirenEl.style.display = 'none'; banner('POLITIE!', 'Too slow for a clean getaway. They note the van down: no bonus this time.', 2.6); shake(0.2); }
+    } else if (sirenEl.style.display !== 'none') sirenEl.style.display = 'none';
+    if ((stepT -= dt) > 0) return; stepT = 0.2;
+    if (!M.active || ARR) return;
+    const L2 = stepList(); raidSteps.render(L2.head, L2.S, L2.note);
+  }
+  function fleeStart() { // the results are closed: the getaway clock starts (not on a revisit, a Nachtklus or a defence)
+    if (HEIST || DEF || R.revisit || R.flee) return;
+    const cr = lootCrates.filter((l) => l.c.visible && !l.taken).length; R.flee = { t: FLEE_T + 5 * cr, bonus: Math.min(400, Math.max(150, Math.round((R.pay || 0) * 0.12 / 10) * 10)) };
+  }
+  function fleePay() {
+    const fl = R.flee; if (!fl || fl.done) return; fl.done = true; sirenEl.style.display = 'none';
+    if (fl.t > 0) { addMoney(fl.bonus); R.score += fl.bonus; setTimeout(() => toast('SCHONE AFTOCHT', `Gone before the politie turned the corner. +W ${fl.bonus.toLocaleString('nl-NL')}`, 2.6), 700); }
+  }
+  const sirenEl = mk('nvSiren');
+  css.textContent += `body.inraid #money,body.inraid #income,body.inraid #help,body.inraid #kit,body.inraid #area,body.inraid #dstrip{display:none!important}
+    #nvSiren{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;animation:nvSiren .5s steps(1) infinite}
+    @keyframes nvSiren{0%{box-shadow:inset 0 0 90px 10px rgba(40,90,255,.55)}50%{box-shadow:inset 0 0 90px 10px rgba(255,40,40,.5)}}`;
   function update(dt) {
-    scoreTick(dt);
+    scoreTick(dt); stepsTick(dt);
     if (ARR) { updateArrive(dt); return; }
     R.time += dt; updateTin(dt); if (smoke.size) for (const [k, t] of smoke) if (t < R.time) smoke.delete(k);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) bannerEl.style.opacity = 0; }
@@ -2761,7 +2832,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
     _hit: (e) => killEnemy(e, 'maboota', [0, 1]), _hurt: (c) => hurtPlayer([0, 1], c || 'makarov'), _knock: (e) => knockdown(e, [0, 1]), _attack: attack, _grab: grab, _select: selectSlot, FOE_TYPES, _wristLock: wristLock, _tryDodge: tryDodge, endArrive, arriving: () => !!ARR, openStash, stashAct, migrateKit, owns, canBuy, kitSummary, commitKit, _cycle: cycleSlot, _putInHand: putInHand, _explode: explode, _breakGlass: breakGlass, _fire: (a, id) => fireGun(player.position, a, id || 'makarov', true, false), _reload: reloadInput, _strip: stripAmmo, shift, WD, _P: () => P, NV, setNV, receive, sellables, sellKey, armour, setArmour, swapGuns, ownCals, setMod, hasMod, capOf, armourOf, STASH_CAP });
   Object.defineProperty(M, 'van', { get: () => van, enumerable: true });
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
-  M.debugP = () => P; M.debugPath = (a, b) => path(a, b);
+  M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
   M.debugFoes = () => enemies.map((e) => ({ alive: e.userData.foe.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: e.userData.foe.weapon }));
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };

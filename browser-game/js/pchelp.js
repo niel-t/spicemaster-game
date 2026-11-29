@@ -1,0 +1,185 @@
+// Kaasdows wegwijs: every PC program says what it is for, what it needs and where it leads, and the Wegwijzer program
+// draws the whole trade as one chain with Eddy's live numbers and a short "Wat nu?" list.
+//   - decorate(body, tab): the "Wat kan ik hier?" bar on top of a program window (open for the first visits, then one line)
+//   - iconInfo(id): the hover card text and the badge on a desktop icon (3 jobs, an open bill, nothing to mix)
+//   - wijzerHTML() / bindWijzer(body): the Wegwijzer program
+//   - unlockHTML(id): the bullets on the "Nieuw op je pc" card
+// deps: state, econ, open(tab), label(tab), has(tab) is the program on the desktop, bills(), garage(), rank() {i, name, next, need}
+export function createPcHelp(deps) {
+  const { state, econ } = deps;
+  const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
+  const H = () => (state.pcHelp && typeof state.pcHelp === 'object' ? state.pcHelp : (state.pcHelp = { seen: {}, open: {} }));
+  // [what you do here, what you need, [[program, why you go there next], ...]]
+  const APP = {
+    wijzer: ['See how the whole trade fits together, with your own numbers, and what to do next.', 'Nothing. Open it whenever you lose the thread.', []],
+    sell: ['List Dad\'s junk and take the best bid. Later: buy grills, ovens and fryers and sell them to your joints.', 'Junk listed in the street (E), or Wilders to buy machines.', [['jobs', 'machine deliveries pay extra'], ['rapport', 'a joint with your machine orders more spice'], ['werk', 'fix up broken machines']]],
+    hire: ['Hire Naknikim. Every Naknik mixes about 10 kg of blend each night, from the spice on your shelves.', 'A mixing table, rank for more than one (Hulpje 1, Mengmeester 2), W 18 a day in wages.', [['meng', 'pick what they mix tonight'], ['bills', 'their wages are paid on Maandag']]],
+    shop: ['Buy the steel mixing table the Naknikim work at. No table, no blend.', 'W 600.', [['hire', 'hire your first Naknik']]],
+    beurs: ['Buy spice. Prices move every market day: buy low. Lampas grade is cheap and bad, Standaard honest, Bio five stars.', 'Wilders and room on the shelves in De Loods.', [['meng', 'it arrives in 2 days (express 1), then the Naknikim mix it'], ['loods', 'more room for more spice'], ['krant', 'the forecast says when orders get bigger']]],
+    meng: ['Pick the one blend the Naknikim mix tonight. Sell spare blend to the Groothandel.', 'Spice on the shelves (Kruidenbeurs) and Naknikim (Uitzendbureau).', [['rapport', 'clients take their orders from your blend stock'], ['beurs', 'order what a recipe is short of']]],
+    rapport: ['Who paid last night, who missed out, and how angry the gangs are. Missed orders cost trust and joints.', 'Blend in stock for every client\'s order.', [['meng', 'mix what they asked for'], ['beurs', 'order what ran out'], ['map', 'high heat: they come to take joints back']]],
+    jobs: ['Today\'s jobs: spoed deliveries, cheap deals, machine deliveries and stash jobs. New ones every market day.', 'Blend in stock or a machine in the warehouse, and the Oofmobiel.', [['sell', 'buy the machine a job asks for'], ['bank', 'jobs give reputation: rank up']]],
+    ideas: ['Every idea people in the street gave you, and what it opened up.', 'Talk to people with a (!) above their head.', [['meng', 'some ideas are recipes'], ['plan', 'one of them starts the Nachtklussen']]],
+    werk: ['Build shoarma machines from parts to a spec, run the draaitest, repair broken ones. Upgrade this pc too.', 'Parts (Wilders) and a first machine sold.', [['sell', 'sell what you built'], ['jobs', 'deliver to a joint that asked']]],
+    garage: ['Trade up the van, fit add-ons, fix the wear and pay parking tickets.', 'Wilders, and rank for the bigger vans.', [['bills', 'van insurance goes on the Maandag bills'], ['plan', 'cargo caps a Nachtklus haul']]],
+    plan: ['Night jobs on rival joints: sneak in, fill the bag, carry it to the van. Seen means alarm, alarm means heat.', 'The night. A floor plan (W 150) shows the sight cones; a silencer keeps shots quiet.', [['rapport', 'heat shows here'], ['sell', 'hot crates sell after 3 days']]],
+    map: ['Every district: who holds what and what is next. Raids start from here or at the joint\'s door.', 'The Oofmobiel out front, and a day you have not worked yet.', [['rapport', 'a joint you take becomes a client'], ['beurs', 'more turf, cheaper spice at home']]],
+    woning: ['Your homes and furniture. Most pieces give a small knack while you live there.', 'Wilders; the bigger homes need rank.', [['bank', 'rank opens the Bovenwoning']]],
+    loods: ['Build the warehouse out: racking for more spice, machines that mix faster.', 'Wilders, rank, and market days for the builders.', [['meng', 'more kg a night'], ['beurs', 'room for bigger orders']]],
+    bank: ['Your money, your rank and your property. Rank comes from reputation: clients paying, raids, jobs.', 'Nothing; it only counts.', [['loods', 'spend it on the warehouse'], ['hire', 'rank lets you hire more']]],
+    krant: ['The paper: yesterday in Kaasland, the weather and the forecast. Sun and weekends mean bigger orders.', 'A new day.', [['beurs', 'order early before a storm']]],
+    buurt: ['Every shop on the block: who runs it, which days it is open, and a route there.', 'Nothing.', [['rep', 'helping shopkeepers lifts your name']]],
+    bills: ['What Maandag costs you: erfpacht, wages, insurance. Paid from your Wilders that morning.', 'Enough Wilders on Maandag morning.', [['bank', 'keep a buffer'], ['garage', 'tickets end up here too']]],
+    rep: ['What each neighbourhood thinks of you, and what that changes in prices and orders.', 'Deliver on time, deal fair, keep the Maboota holstered.', [['rapport', 'missed orders cost standing']]],
+    media: ['Music for the warehouse.', 'Nothing.', []],
+  };
+  const name = (id) => (deps.label ? deps.label(id) : id);
+  // ------------------------------------------------------------------ live numbers
+  function blendNow() {
+    const e = econ.ensure(), b = econ.BLENDS.find((x) => x.id === e.order) || econ.BLENDS[0], day = econ.dayKg();
+    const have = (id) => econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0);
+    let can = day, short = null;
+    for (const [id, w] of Object.entries(b.mix)) { const k = Math.floor(have(id) * 10 / w); if (k < can) { can = k; short = id; } }
+    const ing = short ? (econ.INGREDIENTS.find((g) => g.id === short) || { name: short }).name : null;
+    return { b, day, can: Math.max(0, can), ing };
+  }
+  function demand() { // what the clients take tomorrow morning vs what there will be
+    const need = {}; for (const c of econ.activeClients()) need[c.blend] = (need[c.blend] || 0) + (c.kg || 0);
+    const m = blendNow(), out = [];
+    for (const [id, kg] of Object.entries(need)) { const b = econ.BLENDS.find((x) => x.id === id); if (!b) continue; const have = Math.floor(econ.blendOf(id).kg) + (id === m.b.id ? m.can : 0); out.push({ id, name: b.name, kg, have }); }
+    return out;
+  }
+  const rep = () => econ.ensure().report;
+  const jobsOpen = () => { const j = econ.ensure().jobs; return Array.isArray(j) ? j.filter((x) => x && !x.done && !x.taken).length : 0; };
+  function live(id) {
+    try {
+      const e = econ.ensure(), nk = state.naknik || 0;
+      if (id === 'beurs') return { t: `${econ.stockTotal()} / ${econ.cap()} kg on the shelves${econ.inboundKg() ? ` · ${econ.inboundKg()} kg on the way` : ''}` };
+      if (id === 'meng') { if (!nk) return { t: 'No Naknikim yet: nobody mixes tonight', warn: true }; const m = blendNow(); return { t: `Tonight: ${m.b.name}, ${m.can} of ${m.day} kg${m.ing && m.can < m.day ? ` (short of ${m.ing})` : ''}`, warn: m.can < m.day, badge: m.can < m.day ? '!' : '' }; }
+      if (id === 'rapport') { const r = rep(); if (!r || !r.rows || !r.rows.length) return { t: 'No clients yet: take a joint and it orders every market day' }; return { t: `Last night: ${fmt(r.paid || 0)} paid${r.missed ? `, ${r.missed} order(s) missed` : ', every order delivered'}`, warn: !!r.missed, badge: r.missed ? '!' : '' }; }
+      if (id === 'hire') return { t: `${nk} Naknik${nk === 1 ? '' : 'im'} on the payroll` };
+      if (id === 'jobs') { const n = jobsOpen(); return { t: n ? `${n} job${n > 1 ? 's' : ''} on the board today` : 'Nothing left on the board today', badge: n ? String(n) : '' }; }
+      if (id === 'bills') { const B = deps.bills && deps.bills(); if (!B) return null; const owe = B.owing ? B.owing() : 0; const wk = B.items ? B.items().reduce((a, x) => a + x.amt, 0) : 0; return { t: owe ? `${fmt(owe)} open: pay it before the inspector does` : `Next Maandag: about ${fmt(wk)}`, warn: !!owe, badge: owe ? '€' : '' }; }
+      if (id === 'garage') { const G = deps.garage && deps.garage(); if (!G) return null; const g = G.ensure(); const wr = Math.round(g.wear || 0); return { t: g.clamp ? 'Wheel clamp on the van' : `Van wear ${wr}%`, warn: !!g.clamp || wr >= 60, badge: g.clamp || wr >= 60 ? '!' : '' }; }
+      if (id === 'bank') { const r = deps.rank && deps.rank(); return { t: `${fmt(state.money || 0)}${r ? ` · ${r.name}${r.next ? `, ${r.need} rep to ${r.next}` : ''}` : ''}` }; }
+      if (id === 'sell') return { t: `Balance ${fmt(state.money || 0)}` };
+      if (id === 'loods') return { t: `${econ.placesUsed()} / ${econ.places()} pallet places used` };
+      if (id === 'map') { const o = Object.keys(state.owned || {}).length; return { t: `${o} joint${o === 1 ? '' : 's'} taken so far` }; }
+      if (id === 'ideas') { const n = Object.keys(e.ideas || {}).length; return { t: `${n} idea${n === 1 ? '' : 's'} so far` }; }
+    } catch (err) { return null; }
+    return null;
+  }
+  // ------------------------------------------------------------------ Wat nu? (the three most useful next steps)
+  function todo() {
+    const out = [], nk = state.naknik || 0, has = (t) => !deps.has || deps.has(t);
+    try {
+      if (!state.table && has('shop')) out.push(['shop', 'Buy a mixing table: without it nobody can mix.']);
+      else if (!nk && has('hire')) out.push(['hire', 'Hire a Naknik: they turn spice into blend every night.']);
+      if (nk) { const m = blendNow(); if (m.can < m.day) out.push(['beurs', m.ing ? `Order ${m.ing}: tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg.` : `Order spice: tonight only ${m.can} of ${m.day} kg gets mixed.`]); }
+      for (const d of demand()) if (d.have < d.kg) { out.push(['meng', `Clients want ${d.kg} kg ${d.name} tomorrow, you will have ${d.have} kg. Mix it, or they go back to the Lampas.`]); break; }
+      const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) out.push(['bills', `Pay the open bills (${fmt(B.owing())}) before Van der Belasting adds interest.`]);
+      const G = deps.garage && deps.garage(); if (G) { const g = G.ensure(); if (g.clamp) out.push(['garage', 'The van has a wheel clamp: pay at Garage Mo.']); else if ((g.wear || 0) >= 60) out.push(['garage', `The van is at ${Math.round(g.wear)}% wear: Mo can fix it.`]); }
+      if (jobsOpen() && has('jobs')) out.push(['jobs', `${jobsOpen()} job${jobsOpen() > 1 ? 's' : ''} on the Klusbord: extra Wilders and reputation.`]);
+      const nw = (deps.newTabs ? deps.newTabs() : []).filter((t) => APP[t])[0]; if (nw) out.push([nw, `New on your pc: ${name(nw)}. ${APP[nw][0]}`]);
+      if (out.length < 2 && has('map')) out.push(['map', 'Take the next joint (Map of Kaasland): more clients, cheaper spice.']);
+    } catch (err) { /* a fresh save without an economy yet */ }
+    return out.slice(0, 4);
+  }
+  // ------------------------------------------------------------------ the bar on top of each program
+  const css = document.createElement('style');
+  css.textContent = `
+.pch{margin:0 0 10px;border-radius:10px;border:1px solid rgba(47,95,168,.35);background:linear-gradient(180deg,#f4f9ff,#e2eefc);box-shadow:inset 0 1px 0 #fff;font-size:13px;color:#1d2f4a;overflow:hidden}
+.pch-top{display:flex;gap:10px;align-items:center;padding:7px 10px;cursor:pointer;user-select:none}
+.pch-top .i{flex:0 0 22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fd0ff,#2f7fd8);color:#fff;font:700 13px/22px Georgia,serif;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.pch-top .d{flex:1;min-width:0}.pch-top .d b{color:#163a7a}
+.pch-top .lv{flex:0 1 auto;font-size:12px;padding:2px 9px;border-radius:999px;background:#fff;border:1px solid #b9cde8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+.pch-top .lv.w{background:#fff1e6;border-color:#f0a46a;color:#8a3a00;font-weight:600}
+.pch-top .tg{font-size:11px;color:#2f5fa8;white-space:nowrap}
+.pch-body{display:none;grid-template-columns:1fr 1fr 1.3fr;gap:10px;padding:2px 10px 10px}
+.pch.open .pch-body{display:grid}
+.pch-body h4{margin:0 0 3px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#2f5fa8}
+.pch-body p{margin:0;line-height:1.35}
+.pch-go{display:flex;flex-direction:column;gap:4px}
+.pch-go button{all:unset;cursor:pointer;display:block;padding:4px 8px;border-radius:7px;background:#fff;border:1px solid #b9cde8;line-height:1.3}
+.pch-go button:hover{background:#eaf4ff;border-color:#5a95e0}.pch-go button b{color:#163a7a}.pch-go button:before{content:'→ ';color:#2f7fd8;font-weight:700}
+.pch.pulse{animation:pchPulse 1.2s ease-out 3}
+@keyframes pchPulse{0%{box-shadow:0 0 0 0 rgba(47,127,216,.7)}100%{box-shadow:0 0 0 12px rgba(47,127,216,0)}}
+@media (max-width:700px){.pch-body{grid-template-columns:1fr}.pch-top .lv{display:none}.pch-top .tg{display:none}}
+#kdtip{position:fixed;z-index:10050;display:none;max-width:260px;padding:8px 10px;border-radius:9px;background:linear-gradient(180deg,#fdfeff,#e6f0fc);border:1px solid #7fa6d8;box-shadow:0 6px 18px rgba(0,30,80,.3);font:13px/1.35 Selawik,'Segoe UI',Nunito,Arial,sans-serif;color:#1d2f4a;pointer-events:none}
+#kdtip b{color:#163a7a}#kdtip .l{margin-top:4px;font-size:12px;color:#2f5fa8}#kdtip .l.w{color:#a84400;font-weight:600}
+#pc .icon .g{position:relative}
+#pc .icon .bdg{position:absolute;left:-4px;top:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:radial-gradient(circle at 35% 30%,#ff9a6a,#d8401a);color:#fff;font:700 11px/18px Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.4);border:1px solid #fff;box-sizing:border-box}
+#nieuwcard .nc-l{margin:6px 0 0;padding-left:18px;font-size:12.5px;line-height:1.35}#nieuwcard .nc-l li{margin-bottom:3px}
+.wz{font-size:13px;color:#1d2f4a}
+.wz h3{margin:4px 0 6px;font-size:14px;color:#163a7a}
+.wz .now{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.wz .now button{all:unset;cursor:pointer;display:flex;gap:9px;align-items:flex-start;padding:7px 10px;border-radius:9px;background:linear-gradient(180deg,#fffaf0,#fdecc8);border:1px solid #e7b866;line-height:1.35}
+.wz .now button:hover{border-color:#c7861a}.wz .now button i{font-style:normal;flex:0 0 auto;font-weight:700;color:#a85e00;min-width:110px}
+.wz .chain{display:flex;flex-wrap:wrap;align-items:stretch;gap:4px;margin-bottom:12px}
+.wz .chain .ar{align-self:center;color:#2f7fd8;font-weight:700;font-size:18px;padding:0 2px}
+.wz .card{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 120px;min-width:118px;padding:8px 10px;border-radius:10px;background:linear-gradient(180deg,#fff,#e8f1fd);border:1px solid #9fbde6;box-shadow:inset 0 1px 0 #fff}
+.wz .card:hover{border-color:#2f7fd8}.wz .card b{display:block;color:#163a7a;margin-bottom:2px}.wz .card small{display:block;font-size:11.5px;line-height:1.3;color:#3a4f6e}
+.wz .card .v{display:block;margin-top:4px;font-size:12px;font-weight:600;color:#1d5a2a}.wz .card .v.w{color:#a84400}
+.wz .card.off{opacity:.45;cursor:default}
+.wz .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:12px}
+@media (max-width:700px){.wz .chain .ar{transform:rotate(90deg);width:100%;text-align:center;line-height:10px}.wz .card{flex-basis:100%}.wz .now button i{min-width:0}.wz .now button{flex-direction:column;gap:2px}}`;
+  document.head.appendChild(css);
+  function decorate(body, tab) {
+    if (!body || !APP[tab] || tab === 'wijzer' || tab === 'media') return;
+    if (body.firstElementChild && body.firstElementChild.classList.contains('pch') && body.firstElementChild.dataset.t === tab) { refreshBar(body.firstElementChild, tab); return; }
+    const h = H(), quiet = deps.quiet && deps.quiet(), seen = quiet ? (h.seen[tab] || 0) : (h.seen[tab] = (h.seen[tab] || 0) + 1), open = h.pulse === tab || (h.open[tab] !== undefined ? h.open[tab] : !quiet && seen <= 3); // open for the first three visits (Shooki's tour does the talking while it runs)
+    const [doe, nodig, go] = APP[tab];
+    const el = document.createElement('div'); el.className = 'pch' + (open ? ' open' : '') + (h.pulse === tab ? ' pulse' : ''); el.dataset.t = tab; if (h.pulse === tab) h.pulse = null;
+    el.innerHTML = `<div class="pch-top"><span class="i">i</span><span class="d"><b>Wat kan ik hier?</b> ${doe.split(/(?<=\.)\s/)[0]}</span><span class="lv"></span><span class="tg">${open ? 'minder ▴' : 'meer ▾'}</span></div>
+      <div class="pch-body"><div><h4>Hier doe je</h4><p>${doe}</p></div><div><h4>Je hebt nodig</h4><p>${nodig}</p></div><div><h4>En daarna</h4><div class="pch-go">${go.filter(([t]) => !deps.has || deps.has(t)).map(([t, why]) => `<button data-go="${t}"><b>${name(t)}</b>: ${why}</button>`).join('') || '<p>That\'s it.</p>'}</div></div></div>`;
+    el.querySelector('.pch-top').onclick = (ev) => { ev.stopPropagation(); const on = !el.classList.contains('open'); el.classList.toggle('open', on); h.open[tab] = on; el.querySelector('.tg').textContent = on ? 'minder ▴' : 'meer ▾'; };
+    el.querySelectorAll('[data-go]').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); deps.open(b.dataset.go); });
+    refreshBar(el, tab); body.insertBefore(el, body.firstChild);
+  }
+  function refreshBar(el, tab) { const l = live(tab), lv = el.querySelector('.lv'); if (!lv) return; lv.style.display = l ? '' : 'none'; if (l) { lv.textContent = l.t; lv.className = 'lv' + (l.warn ? ' w' : ''); } }
+  // ------------------------------------------------------------------ desktop icons
+  function iconInfo(id) { const a = APP[id], l = live(id); return { tip: a ? a[0] : '', live: l ? l.t : '', warn: !!(l && l.warn), badge: (l && l.badge) || '' }; }
+  let tipEl = null;
+  function hoverIcons(root, progs) { // a hover card on mouse, badges for everyone
+    if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'kdtip'; document.body.appendChild(tipEl); }
+    const els = root.querySelectorAll('.icon');
+    els.forEach((d, i) => {
+      const p = progs[i]; if (!p) return; const inf = iconInfo(p.id);
+      if (inf.badge) { const g = d.querySelector('.g'); if (g && !g.querySelector('.bdg')) g.insertAdjacentHTML('beforeend', `<b class="bdg">${inf.badge}</b>`); }
+      d.onmouseenter = () => { if (document.body.classList.contains('touch')) return; const f = iconInfo(p.id); if (!f.tip) return; tipEl.innerHTML = `<b>${p.label}</b><br>${f.tip}${f.live ? `<div class="l${f.warn ? ' w' : ''}">${f.live}</div>` : ''}`; const r = d.getBoundingClientRect(); tipEl.style.display = 'block'; const w = tipEl.offsetWidth; tipEl.style.left = Math.min(innerWidth - w - 8, r.right + 6) + 'px'; tipEl.style.top = Math.max(8, Math.min(innerHeight - tipEl.offsetHeight - 50, r.top)) + 'px'; };
+      d.onmouseleave = () => { tipEl.style.display = 'none'; };
+      d.addEventListener('click', () => { tipEl.style.display = 'none'; });
+    });
+  }
+  const hideTip = () => { if (tipEl) tipEl.style.display = 'none'; };
+  // ------------------------------------------------------------------ the Wegwijzer program
+  function card(t, sub, v, warn) { const on = !deps.has || deps.has(t); return `<button class="card${on ? '' : ' off'}" ${on ? `data-go="${t}"` : ''}><b>${name(t)}</b><small>${sub}</small>${v ? `<span class="v${warn ? ' w' : ''}">${on ? v : 'not open yet'}</span>` : on ? '' : '<span class="v">not open yet</span>'}</button>`; }
+  const lv = (id) => live(id) || { t: '' };
+  function wijzerHTML() {
+    const td = todo(), ar = '<span class="ar">→</span>';
+    const L = (id) => lv(id).t, W = (id) => !!lv(id).warn;
+    let h = '<div class="wz">';
+    h += `<h3>Wat nu?</h3><div class="now">${td.length ? td.map(([t, s]) => `<button data-go="${t}"><i>${name(t)}</i><span>${s}</span></button>`).join('') : '<p>Nothing urgent. Go take a joint, or sleep and let the Naknikim work.</p>'}</div>`;
+    h += '<h3>Zo verdien je je geld · the spice chain</h3><div class="chain">' + [
+      card('beurs', 'Buy spice. It arrives in 2 days.', L('beurs')),
+      card('loods', 'The shelves where it waits.', L('loods')),
+      card('meng', 'The Naknikim mix one blend a night.', L('meng'), W('meng')),
+      card('rapport', 'Clients take their order and pay.', L('rapport'), W('rapport')),
+      card('bank', 'Wilders and reputation: rank up.', L('bank')),
+    ].join(ar) + '</div>';
+    h += '<h3>Extra geld</h3><div class="row">' + card('sell', 'Sell junk, trade machines to your joints.', '') + card('jobs', 'Daily deliveries and deals.', L('jobs')) + card('werk', 'Build and repair machines.', '') + card('plan', 'Rob rival joints at night.', '') + '</div>';
+    h += '<h3>Groeien</h3><div class="row">' + card('map', 'Take joints: more clients, cheaper spice.', L('map')) + card('hire', 'More Naknikim, more kg.', L('hire')) + card('loods', 'Racking and faster machines.', '') + card('ideas', 'Tips from the street open new things.', L('ideas')) + '</div>';
+    h += '<h3>Kosten en risico</h3><div class="row">' + card('bills', 'Paid every Maandag.', L('bills'), W('bills')) + card('garage', 'Van wear, tickets, upgrades.', L('garage'), W('garage')) + card('rep', 'What the buurt thinks of you.', '') + card('krant', 'Weather and demand.', '') + '</div>';
+    return h + '</div>';
+  }
+  function bindWijzer(body) { body.querySelectorAll('[data-go]').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); deps.open(b.dataset.go); }); }
+  // ------------------------------------------------------------------ the "Nieuw op je pc" card
+  function unlockHTML(id, line) {
+    const a = APP[id]; if (!a) return line;
+    if (id === 'wijzer') return `${line}<ul class="nc-l"><li>It opens with <b>Wat nu?</b>: the next useful things to do, from your own stock and bills.</li><li>Every program now has a <b>Wat kan ik hier?</b> bar on top, and the desktop icons explain themselves when you point at them.</li></ul>`;
+    const go = a[2].filter(([t]) => !deps.has || deps.has(t)).slice(0, 2);
+    return `${line}<ul class="nc-l"><li><b>Hier doe je:</b> ${a[0]}</li><li><b>Je hebt nodig:</b> ${a[1]}</li>${go.length ? `<li><b>En daarna:</b> ${go.map(([t, w]) => `${name(t)} (${w})`).join('; ')}</li>` : ''}</ul>`;
+  }
+  const pulseNext = (tab) => { H().pulse = tab; H().open[tab] = true; };
+  return { APP, decorate, iconInfo, hoverIcons, hideTip, wijzerHTML, bindWijzer, unlockHTML, todo, pulseNext, live };
+}

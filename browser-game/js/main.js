@@ -60,6 +60,7 @@ import { createKaasweer } from './kaasweer.js';
 import { createBuurtFolk } from './buurtfolk.js'; // the shopkeepers of the block
 import { createRegulars, REG_FACES } from './regulars.js'; // de vaste gezichten: eight street regulars with portraits (2026-11-27)
 import { createBuurt, bizSign, bizBySign, place as placeBiz, BIZ } from './buurt.js'; // every business on the block, their ads and the buurtkaart // the week, the seasons, the weather and Krant voor het Kaasvolk
+import { createPcHelp } from './pchelp.js'; // "Wat kan ik hier?" on every program, icon cards and badges, the Wegwijzer
 import { createKaasdows, ICONS as KD_ICONS } from './kaasdows.js'; // the PC's desktop shell: icons, start menu, window frame, boot screen, startup chime
 import { createBlokaas, BLK_FACES } from './blokaas.js'; // the rivals from Almere: Hans & Conny Blokaas, binoculars across the street (2026-11-28)
 import { createActivists } from './activists.js'; // the protesters' picket on the pavement, and what Pa, Shooki and Razim think of it
@@ -1633,8 +1634,9 @@ const NAK_BY_RANK = [1, 2];
 const nakCap = () => Math.min(loods.naknikCap(), rankNow() < NAK_BY_RANK.length ? NAK_BY_RANK[rankNow()] : Infinity); // balance 2026-11-15: no passive timer, Naknikim earn by mixing
 let pcTab = 'sell', pcMode = 'pc';
 const LOOT_PRICE = 150;
-const icons = [['sell', 'K', 'Kaasplaats'], ['hire', 'N', 'Naknik Uitzendbureau'], ['shop', 'M', 'Buy mixing table'], ['beurs', '%', 'Kruidenbeurs'], ['meng', 'B', 'Mengkamer'], ['rapport', 'D', 'Dagrapport'], ['jobs', 'J', 'Klusbord'], ['ideas', 'I', 'Ideeënboek'], ['werk', '⚙', 'Werkplaats'], ['garage', 'G', 'Garage Mo'], ['plan', 'P', 'Plannenbord'], ['map', '⌖', 'Map of Kaasland'], ['woning', 'H', 'Woning'], ['loods', '▦', 'De Loods'], ['bank', 'W', 'My Wilders'], ['krant', 'K', 'Krant voor het Kaasvolk'], ['buurt', 'B', 'Buurtkaart'], ['bills', '€', 'Rekeningen'], ['rep', '♥', 'Buurten'], ['media', '♪', 'Mediaspeler']];
+const icons = [['wijzer', '?', 'Wegwijzer'], ['beurs', '%', 'Kruidenbeurs'], ['meng', 'B', 'Mengkamer'], ['rapport', 'D', 'Dagrapport'], ['hire', 'N', 'Naknik Uitzendbureau'], ['shop', 'M', 'Buy mixing table'], ['loods', '▦', 'De Loods'], ['sell', 'K', 'Kaasplaats'], ['jobs', 'J', 'Klusbord'], ['werk', '⚙', 'Werkplaats'], ['plan', 'P', 'Plannenbord'], ['map', '⌖', 'Map of Kaasland'], ['bank', 'W', 'My Wilders'], ['bills', '€', 'Rekeningen'], ['garage', 'G', 'Garage Mo'], ['rep', '♥', 'Buurten'], ['krant', 'K', 'Krant voor het Kaasvolk'], ['buurt', 'B', 'Buurtkaart'], ['ideas', 'I', 'Ideeënboek'], ['woning', 'H', 'Woning'], ['media', '♪', 'Mediaspeler']]; // grouped: the spice chain first (Wegwijzer explains it), then extra money, then costs, then the rest
 // the spice economy (js/economy.js): market days, the Kruidenbeurs and warehouse stock. Owned territories make the home market cheaper.
+let pcHelp = null; // js/pchelp.js, set up with the Kaasdows shell
 let freddy = null; // js/freddy.js, set up once the phone exists
 let activists = null; // js/activists.js, set up after Freddy
 let blokaas = null; // js/blokaas.js, set up after the activists
@@ -1647,7 +1649,8 @@ const econ = createEconomy({ onKg: (kg) => { if (top10) top10.sold(kg); }, onBuy
 brep = createBuurtRep({ state, econ, toast, save: () => writeSave() });
 const haggle = createHaggle({ onDeal: (who, how) => (how === 'deal' && stats && stats.add('haggles'), how === 'deal' && vandaag && vandaag.note('haggle'), brep.add('kade', how === 'caught' ? -3 : 1, how === 'caught' ? `caught telling ${who} a story` : null)), state, day: () => econ.ensure().day, toast, beep, save: () => writeSave() });
 let guide = null; // js/guide.js, set up once the street, the van and the NPCs exist
-const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), away: () => { try { return !!(state.inDialogue || choiceOpen); } catch (e) { return false; } } }); // a dialogue or choice is up: the tip card waits (choiceOpen is declared further down)
+const RAID_TIPS = ['mission', 'remix', 'heist', 'siege', 'nv', 'nade', 'plate', 'park', 'parking', 'clamp']; // tips that belong in a raid; the rest wait until Eddy is back on the street
+const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(mission.active && !RAID_TIPS.includes(k)); } catch (e) { return false; } }, away: () => { try { return !!(state.inDialogue || choiceOpen); } catch (e) { return false; } } }); // a dialogue or choice is up: the tip card waits (choiceOpen is declared further down)
 const tutorial = createTutorial({ state, econ, toast, beep, save: () => writeSave(), dialogue, choice, objective: () => updateObjective(), guided: () => !!(guide && guide.on()), refresh: () => { if (state.inPC && pcMode === 'pc' && $('pc').style.display === 'block') renderPC(); } });
 const stall = createSpiceStall({ state, econ, haggle, addMoney, toast, save: () => writeSave() });
 const rankNow = () => rankOf(econ.ensure().rep).i;
@@ -1687,10 +1690,12 @@ function pcPrograms() {
   });
 }
 const media = createMedia({ $, duck: (k) => setDuck('media', k) });
-const kd = createKaasdows({ $, beep, programs: pcPrograms, refresh: () => renderPC(), money: () => 'W ' + state.money.toLocaleString('nl-NL'),
+const kd = createKaasdows({ $, beep, programs: pcPrograms, afterIcons: (el, progs) => { if (pcHelp) pcHelp.hoverIcons(el, progs); }, refresh: () => renderPC(), money: () => 'W ' + state.money.toLocaleString('nl-NL'),
   user: () => ({ name: 'Eddy Jr.', face: faces['Eddy Jr.'] }),
   onOpenTab: (id) => { pcTab = id; renderPC(); }, onLogoff: () => closePC(),
   help: (tab) => { if (!(tab && tips.again('tab:' + tab))) kd.msg('Kaasdows Help', 'Click (or tap) an icon on the desktop, or pick a program from the green <b>start</b> button. The <b>×</b> closes a window, <b>_</b> tucks it away on the taskbar. Log off with the red button bottom-right, or <b>Esc</b>.'); } });
+pcHelp = createPcHelp({ state, econ, open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
+  bills: () => bills, garage: () => garage, rank: () => { const r = rankOf(econ.ensure().rep); return { name: r.name, next: r.next ? r.next[1] : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
 $('pcmedia').innerHTML = KD_ICONS.media; $('pcmedia').onclick = (e) => { e.stopPropagation(); kd.open('media'); }; // the tray note while music plays
 function openPC(tab = 'sell', mode = 'pc') { kmap.warm(); // paint the aerial map while the desktop is open, so the map tab is instant
   pcTab = tab; pcMode = mode; state.inPC = true; $('pc').style.display = 'block'; kd.login(mode); renderPC();
@@ -1698,8 +1703,9 @@ function openPC(tab = 'sell', mode = 'pc') { kmap.warm(); // paint the aerial ma
 function closePC() { if (buurt && buurt.isOpen()) { buurt.close(); return; } media.stop(); if (!state.inPC || $('pc').style.display !== 'block') { state.inPC = false; $('pc').style.display = 'none'; return; } kd.logoff(); state.inPC = false; $('pc').style.display = 'none'; afterPC(); }
 // the window's ×: shuts the program and shows the desktop (the Oofmobiel planner has no desktop, so it logs off)
 $('pcclose').onclick = (e) => { e.stopPropagation(); if (pcMode === 'van') closePC(); else kd.closeWindow(); };
-const PC_TITLE = { buurt: 'Buurtkaart', krant: 'Krant voor het Kaasvolk', sell: 'Kaasplaats', hire: 'Naknik Uitzendbureau', shop: 'Mixing table', beurs: 'Kruidenbeurs', meng: 'Mengkamer', rapport: 'Dagrapport', jobs: 'Klusbord', ideas: 'Ideeënboek', werk: 'Werkplaats', garage: 'Garage Mo', plan: 'Plannenbord', map: 'Map of Kaasland', woning: 'Woning', loods: 'De Loods', bank: 'My Wilders', media: 'Kaasdows Mediaspeler' };
-function renderPC() {
+const PC_TITLE = { wijzer: 'Wegwijzer · how it all fits together', buurt: 'Buurtkaart', krant: 'Krant voor het Kaasvolk', sell: 'Kaasplaats', hire: 'Naknik Uitzendbureau', shop: 'Mixing table', beurs: 'Kruidenbeurs', meng: 'Mengkamer', rapport: 'Dagrapport', jobs: 'Klusbord', ideas: 'Ideeënboek', werk: 'Werkplaats', garage: 'Garage Mo', plan: 'Plannenbord', map: 'Map of Kaasland', woning: 'Woning', loods: 'De Loods', bank: 'My Wilders', media: 'Kaasdows Mediaspeler' };
+function renderPC() { renderPCInner(); if (pcMode === 'pc' && kd.winOpen && pcHelp) pcHelp.decorate($('winbody'), pcTab); }
+function renderPCInner() {
   kd.setTab(pcTab);
   kd.render(pcPrograms(), pcTab, pcMode === 'van' ? 'Oofmobiel' : PC_TITLE[pcTab] || 'Kaasdows', pcMode === 'van' ? 'van' : pcTab);
   refreshPCMoney();
@@ -1714,6 +1720,7 @@ function renderPC() {
     body.querySelectorAll('[data-home]').forEach((b) => b.onclick = () => { closePC(); woning.driveHome(+b.dataset.home); });
     return;
   }
+  if (pcTab === 'wijzer') { title.textContent = 'Wegwijzer · how it all fits together'; body.innerHTML = pcHelp.wijzerHTML(); body.scrollTop = 0; pcHelp.bindWijzer(body); return; }
   if (haggle.tab() === pcTab) tips.show('haggle');
   if (haggle.tab() === pcTab) { title.textContent = haggle.title(); body.innerHTML = haggle.html(); body.scrollTop = 0; haggle.bind(body, renderPC); return; } // a negotiation takes over its tab until it ends
   if (pcTab === 'sell') {
@@ -3682,17 +3689,19 @@ vandaag = createVandaag({ state, econ, rank: () => rankNow(), tutorial: () => tu
   rep: (id) => brep.get(id), wear: () => garage.ensure().wear, owing: () => bills.owing(), addMoney, addRep: (n) => { econ.ensure().rep += n; if (n === 5 && stats) stats.add('goals'); }, toast, beep, save: () => writeSave(),
   isTouch: () => document.body.classList.contains('touch'), extra: () => (top10 ? top10.vandaagHTML() : ''),
   hidden: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || (buurt && buurt.isOpen()) });
-const TAB_NEW = { garage: 'Garage Mo: trade up the Oofmobiel, fit add-ons, and get the wear fixed.', werk: 'The Werkplaats: buy broken machines, fix them up and sell them on.', krant: 'Krant voor het Kaasvolk: the weather, the market and the street, every morning.',
+const TAB_NEW = { wijzer: 'The Wegwijzer: how the whole trade fits together, with your own numbers, and what to do next.', garage: 'Garage Mo: trade up the Oofmobiel, fit add-ons, and get the wear fixed.', werk: 'The Werkplaats: buy broken machines, fix them up and sell them on.', krant: 'Krant voor het Kaasvolk: the weather, the market and the street, every morning.',
   plan: 'The Plannenbord: night jobs on rival joints, quiet ones and loud ones.', bills: 'Rekeningen: what Maandag will cost you, and any open bills.', rep: 'Buurten: what each neighbourhood thinks of you, and what that changes.',
   beurs: 'The Kruidenbeurs: buy spice for the Naknikim to mix. Prices move every day.', meng: 'The Mengkamer: which blend the Naknikim mix.', rapport: 'The Dagrapport: what the clients paid, and how the gangs feel about you.',
   jobs: 'The Klusbord: delivery jobs for a bit of extra cash.', ideas: 'The Ideeënboek: every trick you learn from the street.', woning: 'Your woning: furniture, outfits and knacks.', loods: 'De Loods: build the warehouse out, step by step.', buurt: 'The Buurtkaart: every shop on the block, and when it is open.' };
 const tabOpen = (id) => (!pcHidden.includes(id) || state.table) && tutorial.showTab(id) && !(UNLOCK[id] && !UNLOCK[id].ok());
 let unlockT = 0;
+let pchT = 0;
 function checkUnlocks(dt) { // a PC program that just opened up gets a card with "Laat zien" (js/hub.js)
+  if ((pchT += dt) > 0.6) { pchT = 0; if (state.inPC && pcMode === 'pc' && kd.winOpen && pcHelp && $('pc').style.display === 'block') pcHelp.decorate($('winbody'), pcTab); }
   if ((unlockT += dt) < 2 || state.step !== 'free' || tutorial.active()) return; unlockT = 0;
   const now = Object.keys(TAB_NEW).filter(tabOpen);
   if (!Array.isArray(state.seenTabs)) { state.seenTabs = now; return; } // an older save: what's open already is not news
-  for (const id of now) if (!state.seenTabs.includes(id)) { state.seenTabs.push(id); hub.unlocked(id, TAB_NEW[id], KD_ICONS[id] || ''); }
+  for (const id of now) if (!state.seenTabs.includes(id)) { state.seenTabs.push(id); hub.unlocked(id, pcHelp ? pcHelp.unlockHTML(id, TAB_NEW[id]) : TAB_NEW[id], KD_ICONS[id] || ''); }
 }
 function dueToday() { // what the day strip and Overzicht say is coming
   const out = [], e = econ.ensure(), d = e.day, c = world ? world.cal() : null;
@@ -3714,7 +3723,7 @@ function goalSpot(id) { // where a Vandaag goal happens on the street
   if (id === 'talk' && open.length) { const k = open.slice().sort((a, b) => a.p.position.distanceTo(player.position) - b.p.position.distanceTo(player.position))[0]; return { biz: k.biz }; }
   return null;
 }
-hub = createHub({ THREE, state, econ, world: () => world, bills: () => bills, brep: () => brep, vandaag: () => vandaag, winkels: () => winkels, buurt: () => buurt, openPC: (t) => openPC(t), camera, player, toast, beep, save: () => writeSave(),
+hub = createHub({ THREE, state, econ, world: () => world, bills: () => bills, brep: () => brep, vandaag: () => vandaag, winkels: () => winkels, buurt: () => buurt, openPC: (t) => { if (pcHelp && TAB_NEW[t]) pcHelp.pulseNext(t); openPC(t); }, camera, player, toast, beep, save: () => writeSave(),
   blocked: () => state.step === 'title' || state.inDialogue || choiceOpen || mission.active || tripOn() || isPaused() || (state.inPC && !hub.isOpen()),
   busy: () => state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen),
   indoors: () => isInside(player.position) || !!(winkels && winkels.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()),
