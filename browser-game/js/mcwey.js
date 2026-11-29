@@ -1,37 +1,50 @@
 // McWey: Eddy's mate who only exists on the Shmokia (2026-11-29, Tristan's real-life friend; no 3D model, only his face).
-// - He sends Kaasplaats links to second-hand cars and wants Eddy's opinion. Click the text (or open it under McWey in
-//   the Shmokia) and the ad opens with three answers. Whatever Eddy says, McWey never actually buys the car. Almost never.
+// - He sends Kaasplaats links to expensive cars with absurd kilometres (geld verbranden) and to Kaaslex watches, and
+//   wants Eddy's opinion. Click the text (or open it under McWey in the Shmokia) and the ad opens. The player picks how
+//   Eddy answers: go for it, sensible, or blunt. Blunt answers make him sulk in texts. He almost never actually buys.
 // - He moans about his job at Kaapra: the planning, his manager Ruud, the scanner, the night shift, the coffee machine.
-// - He nags that Eddy never has time: no meeting up, no toertje in his car. Say yes to a toertje and an hour and a half
-//   goes by (klok.pass) and he leaves Eddy alone for a couple of days. Say no and he texts about it. A lot.
+// - He never visits Eddy. He only asks Eddy to come to HIM (gamen, a toertje that starts at his place). Go and two hours
+//   pass (klok.pass) and he leaves Eddy alone for a few days; ask him to come over instead and he always has an excuse.
 // Texts and calls wait while Eddy is in a fight, a menu or a conversation (phone.js ring() queues the call, the SMS card
 // waits here) and never cover Razim's or Blokaas's texts. At most one McWey call a market day, two text bursts.
-// Portrait: ./assets/face_mcwey.jpg once Tristan's photo is in; until then the phone shows initials.
+// Portrait: ./assets/face_mcwey.jpg (tools/portraits/cast.js, from his Neon Vice photo); initials if it is missing.
 
 const IMG = './assets/face_mcwey.jpg';
 export const MCW_NAME = 'McWey (telefoon)';
 export const MCW_IMG = IMG;
 
-const CARS = [ // brand puns, base price in Wilders, a year range, and what the seller writes
-  { m: 'Opal Astra 1.6 stationwagen', p: 1450, y: [2004, 2009], c: '#9aa4ad' },
-  { m: 'Volkswaren Golf IV TDI', p: 2250, y: [2001, 2005], c: '#1f3c78' },
-  { m: 'Peugot 206 cabrio', p: 1150, y: [2002, 2006], c: '#c8352e' },
-  { m: 'BMV 320d Touring', p: 3950, y: [2007, 2011], c: '#222428' },
-  { m: 'Toyoda Corolla Verso', p: 2650, y: [2005, 2009], c: '#c9c3b2' },
-  { m: 'Mercedez C200 Kompressor', p: 4450, y: [2003, 2008], c: '#3c3f44' },
-  { m: 'Citroën Kaaxo VTS', p: 850, y: [1999, 2003], c: '#e9d13a' },
-  { m: 'Volvlo V70 D5', p: 3150, y: [2004, 2008], c: '#4a5a3b' },
-  { m: 'Audie A4 Avant S-line', p: 4950, y: [2008, 2012], c: '#e8e8ea' },
-  { m: 'Fjat Multipla', p: 650, y: [2000, 2004], c: '#6aa36a' },
-  { m: 'Seet Leon Cupra', p: 3650, y: [2006, 2010], c: '#d26a1e' },
-  { m: 'Hondaa Civic Type R', p: 6950, y: [2007, 2011], c: '#f2f2f2' },
+// expensive cars with far too many kilometres: brand puns, base price in Wilders, a year range, a km range (x1000)
+const CARS = [
+  { m: 'Porsjee Cayenne Turbo 4.8 V8', p: 11950, y: [2004, 2008], k: [310, 460], c: '#2a2c30' },
+  { m: 'BMV M5 V10 SMG', p: 16950, y: [2005, 2009], k: [280, 390], c: '#3a4a6a' },
+  { m: 'Mercedez S500 Lang', p: 9450, y: [2003, 2007], k: [380, 520], c: '#1c1c1e' },
+  { m: 'Range Rovver Sport Supercharged', p: 12450, y: [2006, 2010], k: [290, 410], c: '#e8e8ea' },
+  { m: 'Maseratti Quattroporte 4.2', p: 14950, y: [2005, 2009], k: [240, 330], c: '#1f3c78' },
+  { m: 'Audie RS6 Avant V10', p: 22950, y: [2008, 2010], k: [330, 440], c: '#8a8e94' },
+  { m: 'Bentlee Continental GT W12', p: 27950, y: [2004, 2007], k: [260, 350], c: '#4a5a3b' },
+  { m: 'Jaguaar XJR Supercharged', p: 7950, y: [2003, 2008], k: [350, 480], c: '#5a1e24' },
+  { m: 'Lamborgino Gallardo', p: 64950, y: [2004, 2006], k: [190, 260], c: '#e8b81e' },
+  { m: 'Mercedez CLS 63 AMG', p: 19950, y: [2007, 2010], k: [300, 420], c: '#f2f2f2' },
+  { m: 'BMV X6 M "full option"', p: 21950, y: [2009, 2012], k: [270, 380], c: '#c8352e' },
 ];
-const BLURBS = [
-  'APK tot gisteren.', 'Rijdt als een zonnetje. Start soms.', 'Geen proefritten, geen vragen.', 'Ruilen tegen kipkruiden mogelijk.',
-  'Kleine deuk, grote motor.', 'Altijd binnen gestaan (in een schuur zonder dak).', 'Lampje brandt, maar dat is gezellig.',
-  'Verkoop wegens emigratie naar Almere.', 'Bieden vanaf W 50. Serieuze bieders. Of niet.', 'Rookvrij sinds vorige week.',
-  'Nieuwe banden (2 van de 4).', 'Van een oud vrouwtje. Ik ben het oude vrouwtje.', 'Eerste eigenaar was een koerier, dus gewend aan stress.',
-  'Distributieriem net vervangen, denk ik.', 'Ruikt een beetje naar shoarma, prijs is ernaar.',
+const CAR_BLURBS = [
+  'Verbruik 1 op 4, maar wat een geluid.', 'Luchtvering doet het soms.', 'Motorlampje is decoratie.', 'Wegenbelasting W 410 per maand, kan geen kwaad.',
+  'Distributieketting rammelt een beetje, hoort zo.', 'Grote beurt nodig (W 6.000), verder nieuwstaat.', 'Import Polen, NL kenteken in aanvraag.',
+  'Km-stand onlogisch volgens de RDW, maar wat weten zij.', 'Versnellingsbak schakelt naar 3 als hij zin heeft.', 'Taxi geweest, dus goed onderhouden.',
+  'Velgen alleen al W 4.000 waard.', 'Inruil tegen Kaaslex mogelijk.', 'Alleen serieuze kopers. Geen proefrit (accu).', 'Uitlaat is aangepast. Buren weten het.',
+];
+const WATCHES = [
+  { m: 'Kaaslex Submariner Date', p: 13950, dial: '#121418', bezel: '#14301e' },
+  { m: 'Kaaslex Daytona "Panda"', p: 32950, dial: '#f2f2ee', bezel: '#141414' },
+  { m: 'Kaaslex GMT-Master II "Pepsi"', p: 21950, dial: '#121418', bezel: 'pepsi' },
+  { m: 'Kaaslex Datejust 41 Wimbledon', p: 11950, dial: '#5a6066', bezel: '#d8c46a' },
+  { m: 'Kaaslex Day-Date 40 goud', p: 39950, dial: '#d8b850', bezel: '#d8b850' },
+  { m: 'Kaaslex Sky-Dweller', p: 28950, dial: '#1e3c6a', bezel: '#c8ccd2' },
+];
+const WATCH_BLURBS = [
+  'Doos en papieren kwijt, horloge niet.', '100% echt, zegt mijn neef.', 'Loopt 4 minuten voor, dus je bent nooit te laat.',
+  'Ophalen op de parkeerplaats van de IKEA.', 'Gekocht in Dubai, op vakantie (lang verhaal).', 'Lichte gebruikssporen (hamer).',
+  'Bieden vanaf W 9.000. Geen ruilen tegen kipkruiden.', 'Kaaslex-garantie verlopen in 2011.', 'Tikt een beetje hard. Echte tikken.',
 ];
 const PLACES = ['Purmerend', 'Zaandam', 'Almere-Buiten', 'Hoofddorp', 'Lelystad', 'Diemen', 'Spijkenisse', 'Kipkruidenkwartier', 'Oud-Vettenburg'];
 
@@ -42,8 +55,16 @@ const LINK_INTRO = [
   ['deze is het. echt nu', 'deze is HET'],
   ['broer wat vind jij', 'ik twijfel'],
   ['in de pauze aan het scrollen', 'Ruud mag het niet weten', 'kijk dan'],
-  ['eddy ik heb een probleem', 'het probleem is deze auto', 'ik wil hem'],
+  ['eddy ik heb een probleem', 'het probleem is deze', 'ik wil hem'],
   ['vrouw zegt nee', 'jij zegt?'],
+  ['als ik nu 60 maanden financier', 'dan is het eigenlijk gratis', 'toch?'],
+  ['met mijn vakantiegeld erbij', 'en een beetje lenen', 'dan kan het'],
+];
+const LINK_WATCH = [
+  ['eddy wat vind je van deze', 'voor op mijn werk'],
+  ['bij Kaapra heeft niemand een Kaaslex', 'ik zou de eerste zijn'],
+  ['Ruud heeft een Kaaslex', 'ik moet er ook een', 'principe'],
+  ['zo\'n ding verliest nooit waarde', 'het is eigenlijk sparen eddy'],
 ];
 // the Kaapra moans
 const KAAPRA = [
@@ -58,37 +79,55 @@ const KAAPRA = [
   ['Ruud zei "wij zijn een familie"', 'mijn familie betaalt me niet zo slecht'],
   ['er werkt een nieuwe bij Kaapra', 'hij is 19 en heet ook Ruud', 'het zijn er nu twee eddy'],
 ];
-// he never sees Eddy
+// he never comes to Eddy: Eddy has to come to him
 const NOTIME = [
-  ['wanneer zien we elkaar nou', 'jij hebt nooit tijd', 'nooit'],
-  ['zin in een toertje vanavond?', 'ik rij', 'jij hoeft niks', 'alleen zitten'],
+  ['wanneer kom je nou eens langs', 'jij hebt nooit tijd', 'nooit'],
+  ['kom vanavond naar mij', 'ik heb de PlayStation al aan', 'controller ligt klaar'],
   ['eddy ik heb je in 3 weken niet gezien', 'ben je dood', 'als je dood bent stuur een duimpje'],
-  ['ik reed langs je loods', 'jij was druk', 'jij bent altijd druk', 'met wat eigenlijk'],
-  ['vroeger reden we elke avond rondjes', 'met de ramen open', 'nu ben je een zakenman', 'ik mis je man'],
-  ['ik heb de route al', 'IJdijk, Zeedijk, McDrive', 'jij hoeft alleen ja te zeggen', 'ja?'],
+  ['toertje?', 'kom eerst naar mij', 'dan rijden we vanaf hier', 'ik ga niet naar jouw kant, daar is het druk'],
+  ['vroeger kwam je elke avond', 'nu ben je een zakenman', 'ik mis je man'],
+  ['ik heb pizza besteld', 'voor twee', 'je hebt 20 minuten', 'kom dan'],
   ['Razim zegt dat hij je wél ziet', 'is dat waar', 'kies je Razim boven mij'],
 ];
 const AFTER_NO = ['ok', 'tuurlijk', 'volgende keer dan', 'dat zeg je altijd'];
+const SULK = [['ok', 'dat was hard eddy'], ['wauw', 'ik vroeg alleen je mening'], ['jij bent net Ruud'], ['ok meneer de zakenman', 'ik zoek wel iemand anders die meedenkt'], ['...', 'ik koop hem toch']];
 const MISSED = ['jij neemt ook nooit op', 'ik zie je wel online', 'Shmokia heeft geen online. toch zie ik het'];
-const AFTER_TOUR = ['dat was mooi man', 'net als vroeger', 'volgende week weer?', 'grapje. of niet'];
+const AFTER_VISIT = ['dat was mooi man', 'net als vroeger', 'volgende week weer? bij mij?', 'altijd bij mij eigenlijk'];
+const EXCUSE = [
+  'Naar jou? Nee man, bij jou is het altijd zo druk. Kom jij maar hier.',
+  'Ik kan niet rijden vandaag, ik heb net gegeten.',
+  'Mijn auto staat net zo mooi geparkeerd. Als ik weg ga is mijn plek weg.',
+  'Bij jou ruikt alles naar kruiden. Ik ruik dan een week naar kipkraud. Kom jij nou.',
+  'Ik moet morgen vroeg naar Kaapra. Jij niet. Dus jij komt.',
+  'Ik weet niet eens waar jij woont. Grapje. Maar ik kom niet.',
+];
 
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const fmtW = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
-// a little side-view hatchback in the car's colour, for the Kaasplaats ad
+// a long low saloon in the car's colour, for the Kaasplaats ad
 function carSvg(col, w = 150) {
   return `<svg viewBox="0 0 150 64" width="${w}" height="${Math.round(w * 64 / 150)}" style="display:block"><rect x="0" y="54" width="150" height="10" fill="#cfd6c2"/>`
-    + `<path d="M8 46 L12 34 Q16 28 30 27 L48 26 L64 12 Q68 9 76 9 L104 9 Q112 9 118 16 L128 27 Q140 29 142 36 L143 46 Z" fill="${col}" stroke="#1c1c1c" stroke-width="2"/>`
-    + '<path d="M54 26 L67 14 Q69 12 74 12 L88 12 L88 26 Z M92 12 L103 12 Q109 12 113 17 L121 26 L92 26 Z" fill="#a9c7d8" stroke="#1c1c1c" stroke-width="1.5"/>'
-    + '<rect x="93" y="30" width="9" height="2.5" rx="1" fill="#1c1c1c"/><rect x="64" y="30" width="9" height="2.5" rx="1" fill="#1c1c1c"/><rect x="136" y="35" width="6" height="4" fill="#ffe27a"/><rect x="9" y="36" width="5" height="4" fill="#d43a2a"/>'
-    + '<circle cx="36" cy="48" r="9" fill="#1c1c1c"/><circle cx="36" cy="48" r="4" fill="#9aa"/><circle cx="116" cy="48" r="9" fill="#1c1c1c"/><circle cx="116" cy="48" r="4" fill="#9aa"/></svg>';
+    + `<path d="M6 46 L8 36 Q12 30 28 28 L50 26 L66 14 Q70 11 78 11 L100 11 Q108 11 114 17 L124 26 Q142 28 144 36 L145 46 Z" fill="${col}" stroke="#1c1c1c" stroke-width="2"/>`
+    + '<path d="M56 26 L69 15 Q71 13 76 13 L88 13 L88 26 Z M92 13 L100 13 Q106 13 110 18 L117 26 L92 26 Z" fill="#a9c7d8" stroke="#1c1c1c" stroke-width="1.5"/>'
+    + '<path d="M10 38 L140 38" stroke="#fff" stroke-width="1" opacity=".35"/><rect x="93" y="30" width="9" height="2.5" rx="1" fill="#1c1c1c"/><rect x="64" y="30" width="9" height="2.5" rx="1" fill="#1c1c1c"/><rect x="137" y="34" width="6" height="4" fill="#ffe27a"/><rect x="7" y="36" width="5" height="4" fill="#d43a2a"/>'
+    + '<circle cx="34" cy="48" r="9.5" fill="#1c1c1c"/><circle cx="34" cy="48" r="5.5" fill="#c8ccd2"/><circle cx="118" cy="48" r="9.5" fill="#1c1c1c"/><circle cx="118" cy="48" r="5.5" fill="#c8ccd2"/>'
+    + '</svg>';
+}
+// a Kaaslex: crown logo dial, bezel, oyster bracelet
+function watchSvg(wt, w = 110) {
+  const bz = wt.bezel === 'pepsi' ? '<path d="M38 32 A26 26 0 0 1 90 32 L80 32 A16 16 0 0 0 48 32Z" fill="#c8202a"/><path d="M38 32 A26 26 0 0 0 90 32 L80 32 A16 16 0 0 1 48 32Z" fill="#1e3c8a"/>' : `<circle cx="64" cy="32" r="26" fill="${wt.bezel}"/>`;
+  return `<svg viewBox="0 0 128 64" width="${w}" height="${Math.round(w / 2)}" style="display:block"><rect x="0" y="27" width="128" height="10" rx="3" fill="#c8ccd2" stroke="#6a6e74"/>`
+    + '<path d="M8 27 v10 M20 27 v10 M32 27 v10 M96 27 v10 M108 27 v10 M120 27 v10" stroke="#8a8e94" stroke-width="1.5"/>'
+    + `<circle cx="64" cy="32" r="29" fill="#d8dce2" stroke="#4a4e54" stroke-width="2"/>${bz}<circle cx="64" cy="32" r="17" fill="${wt.dial}" stroke="#2a2a2a"/>`
+    + '<path d="M60 22 l1.5 -3 l1.2 2 l1.3 -2.5 l1.3 2.5 l1.2 -2 l1.5 3z" fill="#d8b850"/><path d="M64 32 L64 19 M64 32 L72 36" stroke="#e8e8e8" stroke-width="2" stroke-linecap="round"/><circle cx="64" cy="32" r="1.6" fill="#d8b850"/><rect x="93" y="29" width="5" height="6" rx="1" fill="#a8acb2"/></svg>';
 }
 
 export function initMcwey(d) {
   const { state, econ, dialogue, choice, toast, beep, busy, met } = d;
   const S = () => {
     const e = econ.ensure();
-    if (!e.mcw) e.mcw = { sms: [], unread: 0, ads: 0, bought: 0, tours: 0, noes: 0, calmUntil: 0, day: -1, bursts: 0, called: -1 };
+    if (!e.mcw) e.mcw = { sms: [], unread: 0, ads: 0, bought: 0, visits: 0, noes: 0, blunt: 0, calmUntil: 0, day: -1, bursts: 0, called: -1 };
     return e.mcw;
   };
   const day = () => econ.ensure().day;
@@ -98,44 +137,70 @@ export function initMcwey(d) {
   let hasImg = false;
   { const im = new Image(); im.onload = () => { hasImg = true; avatar(); }; im.src = IMG; }
 
-  // ---------- a car ad on Kaasplaats ----------
-  function newAd() {
+  // ---------- an ad on Kaasplaats: a car that burns money, or a Kaaslex ----------
+  function newAd(kind = Math.random() < 0.35 ? 'watch' : 'car') {
+    const id = 100000 + Math.floor(Math.random() * 899999), at = rnd(PLACES);
+    if (kind === 'watch') {
+      const w = rnd(WATCHES);
+      return { kind, m: w.m, dial: w.dial, bezel: w.bezel, yr: 2008 + Math.floor(Math.random() * 14), price: Math.round(w.p * (0.85 + Math.random() * 0.35) / 50) * 50, b: rnd(WATCH_BLURBS), at, id, seen: false };
+    }
     const c = rnd(CARS), yr = c.y[0] + Math.floor(Math.random() * (c.y[1] - c.y[0] + 1));
-    const km = Math.round((140 + Math.random() * 260) * (2026 - yr) / 18) * 1000 + Math.floor(Math.random() * 999);
-    const price = Math.round(c.p * (0.75 + Math.random() * 0.5) / 50) * 50;
-    return { m: c.m, c: c.c, yr, km, price, b: rnd(BLURBS), at: rnd(PLACES), id: 100000 + Math.floor(Math.random() * 899999), seen: false };
+    const km = (c.k[0] + Math.floor(Math.random() * (c.k[1] - c.k[0]))) * 1000 + Math.floor(Math.random() * 999);
+    return { kind, m: c.m, c: c.c, yr, km, price: Math.round(c.p * (0.85 + Math.random() * 0.4) / 50) * 50, b: rnd(CAR_BLURBS), at, id, seen: false };
   }
-  const adHtml = (a) => '<div style="margin:6px 0 4px;max-width:420px;border:2px solid #2f4f9e;border-radius:8px;overflow:hidden;background:#fffbe8;color:#222;font:400 13px Arial,sans-serif">'
-    + '<div style="background:#f2c14e;color:#2f4f9e;font:900 14px Arial;padding:3px 8px;letter-spacing:.5px">KAASPLAATS<span style="font-weight:400;font-size:11px;color:#5a4a1a"> · Auto\'s · advertentie ' + a.id + '</span></div>'
-    + '<div style="display:flex;gap:10px;align-items:center;padding:6px 8px;flex-wrap:wrap">' + carSvg(a.c, 130)
+  const isWatch = (a) => a.kind === 'watch';
+  const short = (a) => a.m.split(' ').slice(0, 2).join(' ').replace(/"/g, '');
+  const adHtml = (a) => '<div style="margin:6px 0 4px;max-width:440px;border:2px solid #2f4f9e;border-radius:8px;overflow:hidden;background:#fffbe8;color:#222;font:400 13px Arial,sans-serif">'
+    + `<div style="background:#f2c14e;color:#2f4f9e;font:900 14px Arial;padding:3px 8px;letter-spacing:.5px">KAASPLAATS<span style="font-weight:400;font-size:11px;color:#5a4a1a"> · ${isWatch(a) ? 'Sieraden en horloges' : 'Auto\'s'} · advertentie ${a.id}</span></div>`
+    + '<div style="display:flex;gap:10px;align-items:center;padding:6px 8px;flex-wrap:wrap">' + (isWatch(a) ? watchSvg(a, 120) : carSvg(a.c, 130))
     + `<div style="flex:1;min-width:150px"><b style="font-size:14px;color:#2f4f9e">${a.m}</b><br><b style="font-size:16px;color:#b8360f">${fmtW(a.price)}</b> <small>vraagprijs</small><br>`
-    + `<small>${a.yr} · ${a.km.toLocaleString('nl-NL')} km · ${a.at}</small><br><i style="font-size:12px">"${a.b}"</i></div></div></div>`;
+    + `<small>${isWatch(a) ? `bouwjaar ${a.yr}` : `${a.yr} · <b style="color:#b8360f">${a.km.toLocaleString('nl-NL')} km</b>`} · ${a.at}</small><br><i style="font-size:12px">"${a.b}"</i></div></div></div>`;
 
-  const ANSWERS = ['Kopen, man. Nu meteen.', 'Dat is een oplichter, McWey.', 'Veel te veel km. Laat staan.'];
-  const REPLY = [
-    ['ECHT? ok ok ok ik stuur hem een bericht', 'Ik ga bellen! Nee, appen. Nee, bellen. Ik app.', 'Zie je, jij snapt het. Vrouw zegt nee, jij zegt ja. Jij wint.'],
-    ['Oplichter? Hij heeft een profielfoto met een hond erop. Oplichters hebben geen hond.', 'Hoe zie je dat nou weer? ...Hij vraagt wel om een voorschot in cadeaukaarten. Hmm.', 'Jij vertrouwt ook niemand. Daarom heb jij een loods en ik een Kaapra-pasje.'],
-    ['Km is maar een getal, Eddy. Net als mijn salaris.', 'Ok, ok. Maar kijk wel naar die velgen.', 'Dat zei Ruud ook over mij. "Te veel km." Op mijn functioneringsgesprek.'],
-  ];
-  const FOLLOW = [ // later that day, what happened after "kopen"
-    ['update', 'verkoper reageert niet meer', 'hij heeft me geblokkeerd', 'ik had alleen "laatste prijs?" gevraagd. 9 keer'],
-    ['update', 'iemand anders was sneller', 'ZIE JE', 'jij antwoordt te laat eddy'],
-    ['update', 'ik heb hem gezien', 'de "kleine deuk" is de hele zijkant'],
-    ['update', 'hij wilde W 50 aanbetaling via een link', 'ik heb niet geklikt', '...twee keer niet geklikt'],
-    ['update', 'vrouw heeft hem gezien', 'nee dus'],
-  ];
+  // how Eddy answers is up to the player: cheer him on, be sensible, or be blunt
+  const answers = (a) => isWatch(a)
+    ? ['Mooi ding. Doe het.', 'Is die wel echt? Laat hem eerst checken.', `McWey. Dat is ${Math.max(1, Math.round(a.price / 2600))} maanden Kaapra. Om je pols. Stop.`]
+    : ['Mooi ding, man. Ga ervoor.', `${Math.round(a.km / 1000)} duizend km? Die motor is op. Laat staan.`, 'Doe normaal. Dat is gewoon geld verbranden en dat weet je.'];
+  const REPLY = {
+    car: [
+      ['ECHT? ok ok ok ik stuur hem een bericht', 'Zie je, jij snapt het. Vrouw zegt nee, jij zegt ja. Jij wint.', 'Ik wist het. Leven is te kort voor een Opal, Eddy.'],
+      ['Km is maar een getal, Eddy. Net als mijn salaris.', 'Een V8 is pas ingereden na 300 duizend. Dat weet iedereen.', 'Ok ok. Maar kijk wel naar die velgen.'],
+      ['Geld verbranden? Het is een INVESTERING. Over 20 jaar is dit een klassieker.', 'Jij hebt makkelijk praten met je loods.', 'Wauw. Ok. Ik vroeg je mening, niet je eerlijke mening.'],
+    ],
+    watch: [
+      ['Ja toch?! Ik ga hem bij Kaapra onder mijn mouw dragen. Of erboven. Erboven.', 'Eddy, jij bent de enige die mij begrijpt.', 'Ruud gaat zo jaloers zijn.'],
+      ['Checken? Mijn neef zegt dat hij echt is. Mijn neef verkoopt ze.', 'Hij tikt, Eddy. Nep tikt niet. ...Toch?', 'Ok, ik vraag om een foto met een krant erbij.'],
+      ['Maanden Kaapra? Zo moet je dat niet rekenen. Reken het in geluk.', 'Jij bent net mijn moeder. Die zei dat ook. Over de vorige.', 'Ok. Maar als ik hem koop mag jij hem niet passen.'],
+    ],
+  };
+  const FOLLOW = {
+    car: [
+      ['update', 'verkoper reageert niet meer', 'hij heeft me geblokkeerd', 'ik had alleen "laatste prijs?" gevraagd. 9 keer'],
+      ['update', 'iemand anders was sneller', 'ZIE JE', 'jij antwoordt te laat eddy'],
+      ['update', 'ik heb hem gezien', 'de "kleine lekkage" is de hele motor'],
+      ['update', 'verzekering kost W 780 per maand', 'voor mij', 'omdat ik 31 ben en bij Kaapra werk'],
+      ['update', 'vrouw heeft hem gezien', 'nee dus'],
+    ],
+    watch: [
+      ['update', 'hij is nep', 'de kroon is een sticker'],
+      ['update', 'ik heb hem in mijn winkelmandje', 'hij ligt daar al 4 dagen', 'net als ik'],
+      ['update', 'verkoper wilde afspreken in een parkeergarage', 'om 2 uur s nachts', 'ik heb nee gezegd. bijna'],
+    ],
+  };
+  const BOUGHT = { car: (a) => ['IK HEB HEM', `${short(a)}!!`, 'hij start niet', 'maar hij is van mij eddy'], watch: (a) => ['ik heb hem gekocht', `${short(a)}`, 'hij loopt 6 minuten voor', 'niemand bij Kaapra heeft het gezien. niemand kijkt naar mij'] };
   function openAd(a, after) {
-    const s = S(); a.seen = true; s.ads++;
+    const s = S(), k = isWatch(a) ? 'watch' : 'car', opts = answers(a); a.seen = true; s.ads++;
     card.style.display = 'none'; show = 0; held = 0; cardAd = null;
-    choice(MCW_NAME, `<i>McWey wants your opinion on this:</i>${adHtml(a)}`, ANSWERS, (i) => {
-      const buys = i === 0 && s.ads >= 5 && !s.bought && Math.random() < 0.5;
-      dialogue([['Eddy Jr.', ANSWERS[i]], [MCW_NAME, rnd(REPLY[i])], ...(buys ? [[MCW_NAME, 'Weet je wat. Ik doe het. IK DOE HET. Ik koop hem.']] : [])], () => {
-        if (buys) { s.bought++; s.car = a.m; queue(['IK HEB HEM', `${a.m.split(' ').slice(0, 2).join(' ')}!!`, 'hij start niet', 'maar hij is van mij eddy']); }
-        else if (i === 0) laterTexts.push({ t: 50 + Math.random() * 60, lines: rnd(FOLLOW) });
+    choice(MCW_NAME, `<i>McWey wants your opinion. ${isWatch(a) ? 'Again a Kaaslex.' : 'Again a car that burns money.'}</i>${adHtml(a)}`, opts, (i) => {
+      const buys = i === 0 && s.ads >= 5 && Math.random() < (s.bought ? 0.12 : 0.5);
+      if (i === 2) s.blunt = (s.blunt || 0) + 1;
+      dialogue([['Eddy Jr.', opts[i]], [MCW_NAME, rnd(REPLY[k][i])], ...(buys ? [[MCW_NAME, 'Weet je wat. Ik doe het. IK DOE HET. Ik koop hem.']] : [])], () => {
+        if (buys) { s.bought++; if (k === 'car') s.car = a.m; else s.watch = a.m; queue(BOUGHT[k](a)); }
+        else if (i === 0) laterTexts.push({ t: 50 + Math.random() * 60, lines: rnd(FOLLOW[k]) });
+        else if (i === 2) laterTexts.push({ t: 20 + Math.random() * 30, lines: rnd(SULK) });
         else if (Math.random() < 0.5) queue([rnd(['ok je hebt gelijk', 'hmm', 'ik zoek verder', 'maar hij is wel mooi'])]);
         d.save(); if (after) after();
       });
-    }, 2);
+    }, 1);
   }
 
   // ---------- his texts: a card like Razim's, his inbox in the Shmokia ----------
@@ -168,54 +233,68 @@ export function initMcwey(d) {
   });
   const othersShowing = () => ['razsms', 'blksms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
 
+  function sendLink(kind) { const a = newAd(kind); queue(rnd(isWatch(a) ? LINK_WATCH : LINK_INTRO), a); }
   function burst() {
     const s = S(), r = Math.random(), calm = s.calmUntil > day();
-    if (r < 0.45) { const a = newAd(); queue(rnd(LINK_INTRO), a); }
+    if (r < 0.5) sendLink();
     else if (r < 0.75 || calm) queue(rnd(KAAPRA));
     else queue(rnd(NOTIME));
   }
 
-  // ---------- his calls ----------
-  function tourChoice(lead) {
+  // ---------- come over (always to his place) ----------
+  function visitChoice() {
     const s = S();
-    choice(MCW_NAME, '<i>McWey wants to go for a toertje in his car. It takes about an hour and a half.</i>', ['Ja man, kom me halen.', 'Kan niet, ik heb het druk.'], (i) => {
+    choice(MCW_NAME, '<i>McWey wants you to come to his place. He never comes to yours. It takes about two hours.</i>', ['Ok, ik kom naar je toe.', 'Kan niet, ik heb het druk.', 'Kom jij nou eens een keer naar mij.'], (i) => {
       if (i === 0) {
-        s.tours++; s.calmUntil = day() + 3;
-        dialogue([['Eddy Jr.', 'Ja man, kom me halen.'], [MCW_NAME, rnd(['WAT? Echt? Ik sta er over tien minuten! Vijf! Ik sta er al!', 'Eindelijk! Ik heb de playlist van vroeger nog. Hele cd. Ja, een cd.', 'Ok ok, ik kom. Niet weer afzeggen als ik voor de deur sta, he?'])],
-          ['Eddy Jr.', '(an hour and a half of IJdijk, Zeedijk, a McDrive and Kaapra stories)'],
-          [MCW_NAME, rnd(['Zie je, zo moeilijk is het niet. Even lucht. Even geen Ruud.', 'Dat was het. Je bent nog steeds de enige die mijn Kaapra-verhalen uithoudt.', 'Zelfde tijd volgende week? Grapje. ...Of niet.'])]], () => {
-          if (d.pass) d.pass(1.5);
-          toast('TOERTJE MET MCWEY', 'An hour and a half later. McWey is happy and leaves you alone for a few days.', 3.5);
-          laterTexts.push({ t: 25, lines: AFTER_TOUR }); d.save();
+        s.visits++; s.calmUntil = day() + 3;
+        dialogue([['Eddy Jr.', 'Ok, ik kom naar je toe.'], [MCW_NAME, rnd(['WAT? Echt? Ik zet de PlayStation aan! Neem jij wat te eten mee?', 'Eindelijk! Neem wat mee van de snackbar, ik heb niks in huis.', 'Ok ok. Niet weer afzeggen als je al in de auto zit, he?'])],
+          ['Eddy Jr.', rnd(['(two hours on his couch: FIFA, Kaasplaats on the TV, and every Kaapra story twice)', '(two hours: a toertje that starts and ends at his door, past a Porsjee dealer, twice)'])],
+          [MCW_NAME, rnd(['Zie je, zo moeilijk is het niet. Volgende keer weer bij mij?', 'Dat was het. Je bent nog steeds de enige die mijn Kaapra-verhalen uithoudt.', 'Volgende keer neem jij de controller mee. Mijn tweede is kapot.'])]], () => {
+          if (d.pass) d.pass(2);
+          toast('BIJ MCWEY', 'Two hours later. McWey is happy and leaves you alone for a few days.', 3.5);
+          laterTexts.push({ t: 25, lines: AFTER_VISIT }); d.save();
         });
-      } else {
+      } else if (i === 1) {
         s.noes++;
         dialogue([['Eddy Jr.', 'Kan niet, ik heb het druk.'], [MCW_NAME, rnd([
           'Druk. Jij bent altijd druk. Met wat eigenlijk? Kruiden? Kruiden lopen niet weg, Eddy.',
           s.noes > 2 ? `Dat is nummer ${s.noes}, Eddy. Ik hou het bij. In een Excel. Op Kaapra's computer.` : 'Ok. Ok. Volgende keer dan. Dat zeg jij altijd: volgende keer.',
           'Razim krijgt wel tijd, hoor ik. Razim! Die praat alleen over shoarma!',
         ])]], () => { laterTexts.push({ t: 30, lines: AFTER_NO.slice(0, 2 + Math.floor(Math.random() * 3)) }); d.save(); });
+      } else {
+        s.blunt = (s.blunt || 0) + 1;
+        dialogue([['Eddy Jr.', 'Kom jij nou eens een keer naar mij.'], [MCW_NAME, rnd(EXCUSE)], ['Eddy Jr.', rnd(['Je bent hier nog nooit geweest, McWey.', 'Elke keer hetzelfde.', 'Ik heb een loods vol stoelen.'])], [MCW_NAME, rnd(['Klopt. En dat blijft zo. Bij mij is het gezelliger.', 'Volgende keer. Echt. Kom jij nu maar.', 'Ik kom wel als jij een PlayStation hebt.'])]],
+          () => { laterTexts.push({ t: 30, lines: rnd([['jij kan ook gewoon hier komen hoor'], ['ik heb geen tijd om naar jou te rijden', 'ik werk bij Kaapra'], ['naar jou rijden kost benzine', 'ik spaar voor de Porsjee']]) }); d.save(); });
       }
     }, 1);
   }
+
+  // ---------- his calls ----------
   function talk() {
     const s = S(), lastAd = s.sms.slice().reverse().find((m) => m.ad && !m.ad.seen), r = Math.random();
     const hi = rnd(['Eddy! Je neemt op! Wacht, ik moet even gaan zitten.', 'Yo Eddy. Ik zit in de pauze. Twaalf minuten. Ik heb er nog negen.', 'Eddyyy. Met McWey. Ja, die McWey. De enige.']);
     if (lastAd && r < 0.4) {
-      return dialogue([[MCW_NAME, hi], [MCW_NAME, `Heb je die link gezien? Die ${lastAd.ad.m}? Nee? Ik open hem voor je. Kijk dan.`]], () => openAd(lastAd.ad));
+      return dialogue([[MCW_NAME, hi], [MCW_NAME, `Heb je die link gezien? Die ${short(lastAd.ad)}? Nee? Ik open hem voor je. Kijk dan.`]], () => openAd(lastAd.ad));
     }
-    if (r < 0.7 && s.calmUntil <= day()) {
-      return dialogue([[MCW_NAME, hi], [MCW_NAME, rnd(['Wanneer zien we elkaar nou eens? Echt, ik zie mijn Kaapra-scanner vaker dan jou.', 'Ik heb vanavond vrij. Ik heb NOOIT vrij. Toertje?', 'Ik heb de auto net gewassen. Voor jou. Nou ja, voor mij. Maar jij mag erin.'])]], () => tourChoice());
+    if (r < 0.65 && s.calmUntil <= day()) {
+      return dialogue([[MCW_NAME, hi], [MCW_NAME, rnd(['Wanneer kom je nou eens langs? Echt, ik zie mijn Kaapra-scanner vaker dan jou.', 'Ik heb vanavond vrij. Ik heb NOOIT vrij. Kom je?', 'Ik heb pizza besteld. Voor twee. Raad eens wie de tweede is.'])]], () => visitChoice());
     }
     const k = rnd([
       ['Kaapra, Eddy. Kaapra. Ruud heeft me op de retourafdeling gezet. Weet je wat retouren zijn? Dingen die niemand wil. Net als ik daar.', 'En weet je wat het ergste is? Ik ben er goed in.'],
       ['Ik heb vandaag 2.000 pakketten gescand. Twee duizend. Weet je hoeveel daarvan van mij waren? Nul.', 'Ik bestel nooit iets. Ik weet hoe ze behandeld worden.'],
       ['De nieuwe koffieautomaat bij Kaapra werkt alleen met de app. De app werkt alleen op het wifi. Er is geen wifi.', 'Dus ik drink nu kraanwater uit een pakketdoosje.'],
       ['Ruud wil dat we "eigenaarschap" nemen. Van wat? Ik heb niks. Ik heb een hesje.'],
+      ['Ruud kwam vandaag binnen met een nieuwe Kaaslex. Een NIEUWE, Eddy.', 'Dus ik moet er ook een. Dat snap je toch?'],
     ]);
-    dialogue([[MCW_NAME, hi], ...k.map((l) => [MCW_NAME, l]), ['Eddy Jr.', rnd(['Neem gewoon ontslag, man.', 'Kom bij mij werken dan.', 'Ruud klinkt als een probleem.'])],
-      [MCW_NAME, rnd(['Ontslag. Ja. Morgen. Of na de vakantiegeld-uitbetaling. Of na de kerstpakketten.', 'Bij jou? Tussen die Naknikim? Eddy, ik kan niet eens roeren in mijn thee.', 'Ruud IS het probleem. Ruud is alle problemen.']),
-      ]], () => d.save());
+    dialogue([[MCW_NAME, hi], ...k.map((l) => [MCW_NAME, l])], () => choice(MCW_NAME, '<i>McWey is moaning about Kaapra. Again.</i>', ['Neem gewoon ontslag, man.', 'Ruud klinkt als een probleem.', 'McWey, je zeurt elke dag over hetzelfde.'], (i) => {
+      if (i === 2) s.blunt = (s.blunt || 0) + 1;
+      const back = [
+        ['Ontslag. Ja. Morgen. Of na de vakantiegeld-uitbetaling. Of na de kerstpakketten.', 'Ontslag? Dan kan ik die Porsjee niet financieren, Eddy.'],
+        ['Ruud IS het probleem. Ruud is alle problemen.', 'Eindelijk iemand die het snapt.'],
+        ['...Ok. Wauw. Ik bel je nooit meer. Tot morgen.', 'Ik zeur niet. Ik deel. Dat is verschil.', 'Jij bent net Ruud. Hij zegt dat ook.'],
+      ][i];
+      dialogue([['Eddy Jr.', ['Neem gewoon ontslag, man.', 'Ruud klinkt als een probleem.', 'McWey, je zeurt elke dag over hetzelfde.'][i]], [MCW_NAME, rnd(back)]], () => { if (i === 2) laterTexts.push({ t: 25, lines: rnd(SULK) }); d.save(); });
+    }, 1));
   }
   const missed = () => { toast('GEMISTE OPROEP', 'McWey. He\'ll text. Several times.', 2.4); queue(MISSED); };
 
@@ -227,9 +306,10 @@ export function initMcwey(d) {
       return { t: 'McWey', items: [
         { l: 'Berichten', r: `${s.sms.length}`, go: 'mcweySms' },
         { l: 'Bellen', act: () => { ctx.close(); talk(); } },
-        { l: 'Toertje?', act: () => { ctx.close(); dialogue([['Eddy Jr.', 'McWey. Toertje vandaag?'], [MCW_NAME, rnd(['WIE IS DIT. Eddy?! Jij belt MIJ voor een toertje? Ik moet even zitten.', 'Is dit een grap? Is Razim bij je? Ok, ok, serieus?'])]], () => tourChoice()); } },
+        { l: 'Kom jij langs?', act: () => ctx.say(`McWey: "${rnd(EXCUSE)}"`) },
+        { l: 'Bij hem langs', act: () => { ctx.close(); dialogue([['Eddy Jr.', 'McWey. Zal ik vandaag langskomen?'], [MCW_NAME, rnd(['WIE IS DIT. Eddy?! Jij wil naar MIJ komen? Ik moet even zitten.', 'Is dit een grap? Is Razim bij je? Ok, ok, serieus?'])]], () => visitChoice()); } },
         { l: 'Kaasplaats', act: () => { const a = s.sms.slice().reverse().find((m) => m.ad); if (!a) return ctx.say('"Nog niks gestuurd? Wacht maar." - McWey'); ctx.close(); openAd(a.ad); } },
-      ], foot: s.car ? `Rijdt in: ${s.car.split(' ').slice(0, 2).join(' ')} (start niet)` : 'Werkt bij Kaapra. Helaas.' };
+      ], foot: s.car ? `Rijdt in: ${s.car.split(' ').slice(0, 2).join(' ')} (start niet)` : s.watch ? `Draagt: ${s.watch.split(' ').slice(0, 2).join(' ')}` : 'Werkt bij Kaapra. Helaas.' };
     },
     mcweySms: () => {
       const s = S(); s.unread = 0;
@@ -257,5 +337,5 @@ export function initMcwey(d) {
       if (Math.random() < 0.45) ph.ringWith('mcwey', { name: 'McWey', img: hasImg ? IMG : null, talk, missed });
     }
   }
-  return { update, extraContacts, screens, talk, openAd: (a) => openAd(a || newAd()), text: (lines) => queue(lines), link: () => queue(rnd(LINK_INTRO), newAd()), burst, state: S, card };
+  return { update, extraContacts, screens, talk, visit: visitChoice, openAd: (a) => openAd(typeof a === 'object' ? a : newAd(a)), text: (lines) => queue(lines), link: sendLink, burst, state: S, card };
 }
