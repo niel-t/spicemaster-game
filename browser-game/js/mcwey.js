@@ -280,7 +280,7 @@ export function initMcwey(d) {
       dialogue([['Eddy Jr.', opts[i]], [MCW_NAME, rnd(REPLY[k][i])], ...(buys ? [[MCW_NAME, 'Weet je wat. Ik doe het. IK DOE HET. Ik koop hem.']] : [])], () => {
         if (buys) { s.bought++; if (k === 'car') s.car = a.m; else s.watch = a.m; queue(BOUGHT[k](a)); }
         else if (i === 0) laterTexts.push({ t: 50 + Math.random() * 60, lines: rnd(FOLLOW[k]) });
-        else if (i === 2) laterTexts.push({ t: 20 + Math.random() * 30, lines: draw(SULK) });
+        else if (i === 2) laterTexts.push({ t: 20 + Math.random() * 30, lines: draw(SULK), k: 'sulk' });
         else if (Math.random() < 0.5) queue([rnd(['ok je hebt gelijk', 'hmm', 'ik zoek verder', 'maar hij is wel mooi'])]);
         d.save(); if (after) after();
       });
@@ -292,12 +292,12 @@ export function initMcwey(d) {
   const wkS = d.wk.stack('mcwsms', 'McWey', 'MW');
   const card = wkS.el;
   function avatar() { if (hasImg) wkS.setImg(IMG); }
-  let q = [], gap = 0, show = 0, held = 0, cardAd = null, wait = 60 + Math.random() * 90, callWait = 150 + Math.random() * 200;
+  let typing = 0, q = [], gap = 0, show = 0, held = 0, cardAd = null, wait = 60 + Math.random() * 90, callWait = 150 + Math.random() * 200;
   const laterTexts = [];
-  function queue(lines, ad) { for (const t of lines) q.push({ t }); if (ad) q.push({ t: `kaasplaats.kl/a/${ad.id}`, ad }); }
+  function queue(lines, ad, k = 'chat') { for (const t of lines) q.push({ t, k }); if (ad) q.push({ t: `kaasplaats.kl/a/${ad.id}`, ad, k: 'link' }); }
   function pop() {
     const m = q.shift(), s = S();
-    const at = d.clock ? d.clock() : ''; s.sms.push({ t: m.t, d: day(), at, ad: m.ad || null }); if (s.sms.length > 60) s.sms.splice(0, s.sms.length - 60);
+    const at = d.clock ? d.clock() : ''; s.sms.push({ t: m.t, d: day(), at, ad: m.ad || null }); s.topic = m.k || 'chat'; s.replied = false; if (!q.length) nudge = 70 + Math.random() * 60; if (s.sms.length > 60) s.sms.splice(0, s.sms.length - 60);
     s.unread++;
     cardAd = m.ad || null;
     wkS.push(m.t, { at, unread: s.unread, link: m.ad ? { title: `🔗 Kaasplaats · ${m.ad.m}`, sub: fmtW(m.ad.price) } : null });
@@ -321,32 +321,35 @@ export function initMcwey(d) {
 
   function sendLink(kind) {
     const a = newAd(kind), intro = draw(isWatch(a) ? LINK_WATCH : LINK_INTRO);
-    queue([...intro, 'pluspunten:\n' + bullets(a.pros), ...(Math.random() < 0.6 ? ['minpunten:\n' + bullets(a.cons)] : [])], a);
+    queue([...intro, 'pluspunten:\n' + bullets(a.pros), ...(Math.random() < 0.6 ? ['minpunten:\n' + bullets(a.cons)] : [])], a, 'link');
   }
   function burst() {
     const s = S(), r = Math.random(), calm = s.calmUntil > day();
     const h = d.hour ? d.hour() : 12;
-    if ((h >= 23 || h < 7) && Math.random() < 0.6) return queue(draw(NIGHT)); // he texts at any hour
+    if ((h >= 23 || h < 7) && Math.random() < 0.6) return queue(draw(NIGHT), null, 'night'); // he texts at any hour
     if (r < 0.42) sendLink();
-    else if (r < 0.62) queue(draw(PROPHECY));
-    else if (r < 0.82 || calm) queue(draw(KAAPRA));
-    else queue(draw(NOTIME));
+    else if (r < 0.62) queue(draw(PROPHECY), null, 'prophecy');
+    else if (r < 0.82 || calm) queue(draw(KAAPRA), null, 'kaapra');
+    else queue(draw(NOTIME), null, 'visit');
   }
 
   // ---------- come over (always to his place) ----------
+  function goVisit() {
+    const s = S();
+    s.visits++; s.calmUntil = day() + 3;
+    dialogue([['Eddy Jr.', 'Ok, ik kom naar je toe.'], [MCW_NAME, rnd(['WAT? Echt? Ik zet de PlayStation aan! Neem jij wat te eten mee?', 'Eindelijk! Neem wat mee van de snackbar, ik heb niks in huis.', 'Ok ok. Niet weer afzeggen als je al in de auto zit, he?'])],
+      ['Eddy Jr.', rnd(['(two hours on his couch: FIFA, Kaasplaats on the TV, and every Kaapra story twice)', '(two hours: a toertje that starts and ends at his door, past a Porsjee dealer, twice)'])],
+      [MCW_NAME, rnd(['Zie je, zo moeilijk is het niet. Volgende keer weer bij mij?', 'Dat was het. Je bent nog steeds de enige die mijn Kaapra-verhalen uithoudt.', 'Volgende keer neem jij de controller mee. Mijn tweede is kapot.'])]], () => {
+      if (d.pass) d.pass(2);
+      toast('BIJ MCWEY', 'Two hours later. McWey is happy and leaves you alone for a few days.', 3.5);
+      laterTexts.push({ t: 25, lines: AFTER_VISIT }); d.save();
+    });
+  }
   function visitChoice() {
     const s = S();
     choice(MCW_NAME, '<i>McWey wants you to come to his place. He never comes to yours. It takes about two hours.</i>', ['Ok, ik kom naar je toe.', 'Kan niet, ik heb het druk.', 'Kom jij nou eens een keer naar mij.'], (i) => {
-      if (i === 0) {
-        s.visits++; s.calmUntil = day() + 3;
-        dialogue([['Eddy Jr.', 'Ok, ik kom naar je toe.'], [MCW_NAME, rnd(['WAT? Echt? Ik zet de PlayStation aan! Neem jij wat te eten mee?', 'Eindelijk! Neem wat mee van de snackbar, ik heb niks in huis.', 'Ok ok. Niet weer afzeggen als je al in de auto zit, he?'])],
-          ['Eddy Jr.', rnd(['(two hours on his couch: FIFA, Kaasplaats on the TV, and every Kaapra story twice)', '(two hours: a toertje that starts and ends at his door, past a Porsjee dealer, twice)'])],
-          [MCW_NAME, rnd(['Zie je, zo moeilijk is het niet. Volgende keer weer bij mij?', 'Dat was het. Je bent nog steeds de enige die mijn Kaapra-verhalen uithoudt.', 'Volgende keer neem jij de controller mee. Mijn tweede is kapot.'])]], () => {
-          if (d.pass) d.pass(2);
-          toast('BIJ MCWEY', 'Two hours later. McWey is happy and leaves you alone for a few days.', 3.5);
-          laterTexts.push({ t: 25, lines: AFTER_VISIT }); d.save();
-        });
-      } else if (i === 1) {
+      if (i === 0) goVisit();
+      else if (i === 1) {
         s.noes++;
         dialogue([['Eddy Jr.', 'Kan niet, ik heb het druk.'], [MCW_NAME, rnd([
           'Druk. Jij bent altijd druk. Met wat eigenlijk? Kruiden? Kruiden lopen niet weg, Eddy.',
@@ -397,6 +400,65 @@ export function initMcwey(d) {
   }
   const missed = () => { toast('GEMISTE OPROEP', 'McWey. He\'ll text. Several times.', 2.4); queue(MISSED); };
 
+  // ---------- picked replies in the chat (2026-11-29, Tristan: "custom replies") ----------
+  // The chat ends with [ Antwoorden ] when his last text is unanswered. The options fit what he was on about; Eddy's
+  // pick lands as his bubble and McWey answers a few seconds later, live in the open chat. Blunt picks feed the sulk.
+  // A link answers through the ad itself. Leave him waiting and he sends "?" or answers himself.
+  const R = (t, a, x = {}) => ({ t, a, ...x });
+  const REPLIES = {
+    kaapra: [
+      R('Ruud weer?', [['ALTIJD Ruud'], ['Ruud is mijn hele leven geworden eddy'], ['ja. Ruud. wie anders', 'er zijn er nu twee he']]),
+      R('Neem gewoon ontslag.', [['en dan? mijn leaseauto inleveren?', 'ok het is een Opal maar toch'], ['na de bonus', 'beloofd', 'welke bonus eigenlijk'], ['jij hebt makkelijk praten met je eigen loods']]),
+      R('👍', [['een duim?', 'ik stort mijn hart uit en jij stuurt een duim'], ['ok 👍'], ['dankjewel voor je steun', 'echt', 'nee echt']]),
+      R('Je zeurt elke dag hetzelfde.', [['wauw', 'ok'], ['ik deel', 'dat is wat anders dan zeuren'], ['jij bent net Ruud']], { blunt: true, k: 'sulk' }),
+    ],
+    visit: [
+      R('Ik kom eraan.', null, { go: true }),
+      R('Kom jij maar hier.', [['naar jou?', 'haha', 'nee'], ['bij jou ruikt alles naar kipkraud', 'kom jij nou'], ['mijn auto staat net zo mooi geparkeerd']], { blunt: true }),
+      R('Kan nu niet.', [['tuurlijk', 'zoals altijd'], ['ok', 'volgende keer dan', 'dat zeg je altijd'], ['ik zet de controller wel terug']], { no: true }),
+    ],
+    prophecy: [
+      R('Ja.', [['zie je'], ['ik wist het', 'ik weet alles'], ['precies wat ik dacht']]),
+      R('Nee, juist niet.', [['echt?', '...dat had ik niet verwacht'], ['nu weet ik het niet meer eddy'], ['hm', 'dan heb ik me voor niks druk gemaakt', 'ik maak me wel ergens anders druk over']]),
+      R('Waarom vraag je het als je het antwoord al weet?', [['omdat jij nooit antwoordt', 'dus doe ik het zelf'], ['dat heet communicatie eddy', 'staat in mijn Kaapra-training']], { blunt: true }),
+    ],
+    night: [
+      R('Ga slapen, McWey.', [['kan niet', 'ben te wakker van die Bentlee'], ['jij bent toch ook wakker'], ['ok', 'welterusten', 'nog 1 vraagje']]),
+      R('Ik ben ook wakker.', [['EDDY', 'kom langs dan', 'grapje. of niet'], ['zie je, wij zijn hetzelfde'], ['wat doe jij wakker', 'kruiden tellen?']]),
+      R('(op gelezen laten)', [['gelezen om {at}', 'en niks?'], ['ik zie dat je het gelezen hebt'], ['blauwe vinkjes eddy', 'ik zie ze']], { read: true }),
+    ],
+    sulk: [
+      R('Sorry man, was niet zo bedoeld.', [['ok', 'het is goed'], ['koop je dan wel die Kaaslex voor me'], ['excuses aanvaard', 'deze keer']], { sorry: true }),
+      R('Kom op, je weet dat ik gelijk heb.', [['ja', 'daarom doet het pijn'], ['nee', 'ja', 'misschien']], { blunt: true }),
+      R('😂', [['lach maar'], ['blij dat iemand het grappig vindt']]),
+    ],
+    chat: [
+      R('Alles goed?', [['nee', 'Kaapra'], ['ja', 'nee', 'weet niet'], ['ja hoor', 'ik ben op Kaasplaats dus ja']]),
+      R('Hoe is het bij Kaapra?', [['vraag het niet'], ['Ruud heeft een nieuwe slide', 'er staat alleen "FOCUS" op'], ['klant belde om 17:58', 'zoals elke dag']], { k: 'kaapra' }),
+      R('👍', [['👍'], ['een duim. mooi.']]),
+    ],
+  };
+  let nudge = 0;
+  const NUDGE = [['?'], ['??'], ['eddy?'], ['laat maar', 'ik weet al wat je gaat zeggen'], ['gelezen en niks terug', 'typisch'], ['hallo', 'ben je dood', 'stuur een duimpje']];
+  function canReply() { const s = S(), last = s.sms[s.sms.length - 1]; return !!(last && !last.me && !s.replied && !q.length); }
+  function reply(o) {
+    const s = S(), at = d.clock ? d.clock() : '';
+    s.replied = true; nudge = 0;
+    if (o.blunt) s.blunt = (s.blunt || 0) + 1;
+    if (o.no) s.noes = (s.noes || 0) + 1;
+    if (o.go) { const ph = d.phone(); if (ph) ph.close(); meSay('Ik kom eraan.'); return goVisit(); }
+    if (!o.read) meSay(o.t);
+    laterTexts.push({ t: 2.5 + Math.random() * 4, lines: rnd(o.a).map((l) => l.replace('{at}', at)), k: o.k || 'chat' });
+    d.save();
+    const ph = d.phone(); if (ph && ph.openAt) ph.openAt(['contacts', 'mcwey', 'mcweySms']);
+  }
+  function replyItem(ctx) {
+    const s = S();
+    if (!canReply()) return [];
+    if (s.topic === 'link') { const a = s.sms.slice().reverse().find((m) => m.ad); if (a && !a.ad.seen) return [{ l: '[ Antwoorden ]', act: () => { ctx.close(); openAd(a.ad); } }]; }
+    return [{ l: '[ Antwoorden ]', go: 'mcweyReply' }];
+  }
+
   // ---------- Shmokia contact ----------
   const extraContacts = () => (unlocked() || S().sms.length ? [{ l: 'McWey', r: S().unread ? `${S().unread} sms` : '', go: 'mcwey' }] : []);
   const screens = (ctx) => ({
@@ -410,11 +472,15 @@ export function initMcwey(d) {
         { l: 'Kaasplaats', act: () => { const a = s.sms.slice().reverse().find((m) => m.ad); if (!a) return ctx.say('"Nog niks gestuurd? Wacht maar." - McWey'); ctx.close(); openAd(a.ad); } },
       ], foot: s.car ? `Rijdt in: ${s.car.split(' ').slice(0, 2).join(' ')} (start niet)` : s.watch ? `Draagt: ${s.watch.split(' ').slice(0, 2).join(' ')}` : 'Accountmanager, Kaapra. Helaas.' };
     },
+    mcweyReply: () => {
+      const s = S(), opts = REPLIES[s.topic] || REPLIES.chat;
+      return { t: 'Antwoord aan McWey', items: opts.map((o) => ({ l: o.t, act: () => reply(o) })), foot: 'Kies een antwoord' };
+    },
     mcweySms: () => {
       const s = S(); s.unread = 0;
       return { t: 'WhatsKaas: McWey', chat: true, items: s.sms.map((m) => m.ad
         ? { l: `>> Kaasplaats\n${m.ad.m}\nW ${Math.round(m.ad.price).toLocaleString('nl-NL')}${m.ad.seen ? '' : ' (nieuw)'}`, ad: m.ad, at: m.at, d: m.d, act: () => { ctx.close(); openAd(m.ad); } }
-        : { l: m.t, me: !!m.me, at: m.at, d: m.d }), foot: rnd(['typt...', 'online', 'neemt niet op', 'laatst gezien ' + (d.clock ? d.clock() : '03:12')]) };
+        : { l: m.t, me: !!m.me, at: m.at, d: m.d }).concat(replyItem(ctx)), foot: typing > 0 ? 'typt...' : rnd(['typt...', 'online', 'neemt niet op', 'laatst gezien ' + (d.clock ? d.clock() : '03:12')]) };
     },
   });
 
@@ -423,16 +489,21 @@ export function initMcwey(d) {
     if (show > 0 && (show -= dt) <= 0) { card.style.display = 'none'; wkS.clear(); }
     if (busy()) { if (card.style.display !== 'none') { card.style.display = 'none'; held = Math.max(show, 3); } show = 0; return; }
     if (held > 0) { show = held; held = 0; card.style.display = 'flex'; }
-    for (let i = laterTexts.length - 1; i >= 0; i--) if ((laterTexts[i].t -= dt) <= 0) { queue(laterTexts[i].lines); laterTexts.splice(i, 1); }
-    const ph = d.phone(), phBusy = !ph || ph.isOpen || ph.ringing;
+    for (let i = laterTexts.length - 1; i >= 0; i--) if ((laterTexts[i].t -= dt) <= 0) { queue(laterTexts[i].lines, null, laterTexts[i].k); laterTexts.splice(i, 1); }
+    const ph = d.phone(), chatOpen = !!(ph && ph.isOpen && ph.screen === 'mcweySms'), phBusy = !ph || (ph.isOpen && !chatOpen) || ph.ringing;
+    if (typing > 0) typing -= dt;
     if (ph && ph.isOpen && card.style.display === 'flex') { card.style.display = 'none'; show = 0; wkS.clear(); } // read it on the Shmokia
-    if (q.length) { if (!phBusy && !othersShowing() && (gap -= dt) <= 0) pop(); return; }
+    if (q.length) {
+      if (chatOpen) { typing = 1; if ((gap -= dt) <= 0) { pop(); card.style.display = 'none'; show = 0; wkS.clear(); S().unread = 0; ph.refresh(true); } return; }
+      if (!phBusy && !othersShowing() && (gap -= dt) <= 0) pop(); return;
+    }
+    if (nudge > 0 && !busy() && (nudge -= dt) <= 0 && canReply() && Math.random() < 0.5) queue(rnd(NUDGE), null, S().topic === 'link' ? 'chat' : S().topic);
     if (state.step !== 'free' || !unlocked()) return;
     const s = S();
     if (s.day !== day()) { s.day = day(); s.bursts = 0; }
     if (s.bursts < 3 && (wait -= dt) <= 0) { wait = 110 + Math.random() * 150; s.bursts++; burst(); gap = 0; }
     const hr = d.hour ? d.hour() : 12;
-    if ((hr >= 23 || hr < 7) && s.nightDay !== day() && Math.random() < dt / 40) { s.nightDay = day(); queue(draw(NIGHT)); }
+    if ((hr >= 23 || hr < 7) && s.nightDay !== day() && Math.random() < dt / 40) { s.nightDay = day(); queue(draw(NIGHT), null, 'night'); }
     if (s.called !== day() && !phBusy && (callWait -= dt) <= 0) {
       callWait = 200 + Math.random() * 200; s.called = day();
       if (Math.random() < 0.45) ph.ringWith('mcwey', { name: 'McWey', img: hasImg ? IMG : null, talk, missed });
