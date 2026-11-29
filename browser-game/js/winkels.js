@@ -87,6 +87,8 @@ export function createWinkels(deps) {
     const lapsed = j && j.done && j.miss >= 2;
     deps.choice(name, lapsed ? `You missed my order twice, so I went elsewhere. But I\'d rather buy from you. ${job.ask}` : job.ask, [have(job) >= job.kg ? `Give ${nm} (+${fmt(payOf(job))})` : `I'll bring ${nm}`, 'Even kletsen', 'Tot ziens'], (i) => {
       if (i === 1) return chat(); if (i !== 0) return;
+      const lockedB = job.blend && BLENDS.find((b) => b.id === job.blend), lockedI = job.ing && INGREDIENTS.find((g) => g.id === job.ing); // recipes and spices open step by step (economy.js MILESTONES)
+      if (have(job) < job.kg && ((lockedB && !econ.blendOpen(lockedB)) || (lockedI && !econ.ingOpen(lockedI)))) { deps.dialogue([[name, `${nm}. Come back when you can get it. I\'m here ${openWords(f.biz)}.`], ['Eddy Jr.', lockedB ? `(I don't have the ${lockedB.name} recipe yet. It comes as I take more of Kaasland.)` : `(${lockedI.name} isn't on my Kruidenbeurs yet. It comes with a new recipe.)`]]); return; }
       if (have(job) < job.kg) { deps.dialogue([[name, `${nm}. ${job.blend ? 'Mix it at the warehouse' : 'Buy it on the Kruidenbeurs'} and come back. I\'m here ${openWords(f.biz)}.`]]); return; }
       take(job); const pay = payOf(job); deps.addMoney(pay); deps.beep(660, 0.08, 'triangle', 0.05);
       S().jobs[f.biz] = { done: econ.ensure().day, miss: 0, served: ((j && j.served) | 0) + 1 };
