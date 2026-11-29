@@ -37,6 +37,29 @@ html.hux #toast small{display:block;font:500 13.5px/1.35 Rubik,Arial,sans-serif!
 html.hux body.inraid #toast{top:52px!important}
 @media (max-width:600px) and (orientation:portrait){html.hux #toast{top:auto!important;bottom:calc(250px + env(safe-area-inset-bottom))!important;font-size:16px!important;max-width:92vw}html.hux #toast small{font-size:12.5px!important}html.hux #objective{font-size:13px!important;max-width:58vw!important}html.hux #income{display:none!important}}
 @media (max-height:500px){html.hux #toast{top:10px!important;font-size:15px!important;max-width:50vw}html.hux #toast small{font-size:11.5px!important}html.hux #objective .ob-main{-webkit-line-clamp:2}}
+/* a phone on its side (Tristan 2026-11-29: "focus on that one more, this is how you play"): the top row is area + clock, the card
+   stays narrow, messages sit low in the middle above the pill bar, Shooki is compact, and in a raid the score shrinks to the
+   number so the minimap fits under it on the right, away from the left stick */
+@media (max-height:500px) and (orientation:landscape){
+  html.hux #dstrip{left:var(--hux-areaR,300px)!important;top:var(--hux-areaT,8px)!important;transform:none!important;max-width:calc(100vw - var(--hux-areaR,300px) - 190px)!important;padding:2px 10px 3px!important;font-size:11px!important;border-radius:999px!important;text-align:left!important;overflow:hidden;text-overflow:ellipsis}
+  html.hux #income{display:none!important}
+  html.hux #objective{max-width:min(40vw,330px)!important;font-size:12.5px!important;padding:6px 10px 7px!important}
+  html.hux #objective .hx-li{font-size:12px;line-height:1.25}html.hux #objective .hx-li[data-hxn]+.hx-li[data-hxn]{display:none}
+  html.hux #nvBanner{top:30%!important;padding:8px 0 10px!important}html.hux #nvBanner .b1{font-size:clamp(16px,3.4vw,26px)!important}html.hux #nvBanner .b2{font-size:14px!important;margin-top:4px!important;padding:0 18vw!important}
+  html.hux body.touch #shookitip .st-text{font-size:12.5px!important;line-height:1.35!important}html.hux body.touch #shookitip .st-from{font-size:10.5px!important}
+  html.hux body.touch.in-mission #shookitip .st-text{-webkit-line-clamp:2!important}
+  html.hux #objective .hx-tabs{margin-bottom:4px}html.hux #objective .hx-tabs button{font-size:9.5px;padding:3px 7px}
+  html.hux #objective #dayplan{font-size:11px!important}
+  html.hux #toast{top:auto!important;bottom:calc(64px + env(safe-area-inset-bottom))!important;max-width:min(52vw,440px);font-size:15px!important;padding:6px 14px 7px}
+  html.hux body.touch #shookitip{top:auto!important;bottom:calc(60px + env(safe-area-inset-bottom))!important;width:min(400px,calc(100vw - 340px))!important;padding:7px 10px!important;font-size:12.5px!important;gap:8px!important}
+  html.hux body.touch #shookitip .st-av img{width:38px!important;height:38px!important}
+  html.hux body.touch #shookitip .st-title{font-size:14px!important;margin:0 0 2px!important}
+  html.hux body.touch #shookitip .st-text{-webkit-line-clamp:3!important}
+  html.hux body.touch #shookitip .st-btns{margin-top:4px!important}html.hux body.touch #shookitip .st-ok{padding:5px 12px!important;font-size:13px!important}
+  html.hux body.touch.in-mission #nvScore{padding:4px 12px!important;min-width:0!important}
+  html.hux body.touch.in-mission #nvScore .l,html.hux body.touch.in-mission #nvScore .r{display:none!important}
+  html.hux body.touch #nvMap{top:calc(62px + env(safe-area-inset-top))!important;bottom:auto!important;left:auto!important;right:calc(10px + env(safe-area-inset-right))!important;transform:scale(.55)!important;transform-origin:right top!important}
+}
 html.hux body.hux-nohelp #help{display:none!important}
 html.hux body.hux-dim #vandaag,html.hux body.hux-dim #dstrip,html.hux body.hux-dim #income,html.hux body.hux-dim #weapon,html.hux body.hux-dim #objective,html.hux body.hux-dim #area{opacity:.3!important;transition:opacity .25s}
 html.hux #vandaag,html.hux #dstrip,html.hux #objective{transition:opacity .25s}`;
