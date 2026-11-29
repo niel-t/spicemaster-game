@@ -161,8 +161,8 @@ export function initPhone(d) {
   }
   smsEl.addEventListener('click', (ev) => { ev.stopPropagation(); smsEl.style.display = 'none'; smsShow = 0; rzS.clear(); if (!busy()) razimChat(); });
   function razimChat() {
-    const e = raz(); e.razimUnread = 0; smsEl.style.display = 'none'; smsShow = 0; smsHeld = 0; rzS.clear();
-    d.wk.openChat({ name: 'Razim', img: RAZ_IMG, ini: 'RZ', sub: rnd(['online', 'typt...', 'typt nog steeds...', 'shoarma?']), msgs: e.razimSms });
+    smsEl.style.display = 'none'; smsShow = 0; smsHeld = 0; rzS.clear();
+    openAt(['contacts', 'razim', 'razimsms']);
   }
   smsEl.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   function talkRazim(eddyCalls) {
@@ -209,6 +209,7 @@ export function initPhone(d) {
     + '#shmokia .sm-status{display:flex;justify-content:space-between;font-size:15px}'
     + '#shmokia .sm-title{text-align:center;border-bottom:2px solid #1e2a12;margin-bottom:2px;white-space:nowrap;overflow:hidden}'
     + '#shmokia .sm-list{flex:1;overflow:hidden}#shmokia .sm-it{display:flex;justify-content:space-between;gap:4px;padding:0 3px;cursor:pointer;white-space:nowrap}#shmokia .sm-it span:first-child{overflow:hidden;text-overflow:ellipsis}#shmokia .sm-it.sel{background:#1e2a12;color:#b4cc7a}'
+    + '#shmokia.chat .sm-screen{height:290px}#shmokia.chat .sm-list{overflow-y:hidden;position:relative;display:flex;flex-direction:column;gap:3px}#shmokia .sm-bub{align-self:flex-start;max-width:86%;border:2px solid #1e2a12;border-radius:2px 8px 8px 8px;padding:1px 5px;font-size:16px;line-height:15px;white-space:pre-line;cursor:pointer;flex:none}#shmokia .sm-bub.me{align-self:flex-end;background:#1e2a12;color:#b4cc7a;border-radius:8px 2px 8px 8px}#shmokia .sm-bub.lnk{border-style:dashed}#shmokia .sm-bub.sel{box-shadow:0 0 0 2px #b4cc7a,0 0 0 4px #1e2a12}#shmokia .sm-bub i{display:block;text-align:right;font-style:normal;font-size:12px;line-height:11px;opacity:.75}#shmokia .sm-dsep{align-self:center;font-size:13px;opacity:.8;flex:none}'
     + '#shmokia .sm-msg{min-height:36px;max-height:50px;overflow:hidden;border-top:2px solid #1e2a12;font-size:16px;line-height:16px;padding-top:2px}'
     + '#shmokia button{font:18px "Shmokia LCD",VT323,monospace;cursor:pointer;border:0;color:#e8eaee;background:linear-gradient(#4a4f57,#2b2f35);box-shadow:0 2px 0 #15171a}'
     + '#shmokia .sm-soft{display:flex;justify-content:space-between;margin:10px 4px 6px}#shmokia .sm-soft button{width:72px;height:22px;border-radius:11px}'
@@ -286,14 +287,14 @@ export function initPhone(d) {
     razim() {
       const e = raz(); e.razimUnread = 0;
       return { t: 'Razim', items: [
-        { l: 'WhatsKaas', r: `${e.razimSms.length}`, act: () => { close(); razimChat(); } },
+        { l: 'WhatsKaas', r: `${e.razimSms.length}`, go: 'razimsms', end: true },
         { l: 'Bellen', act: () => { close(); talkRazim(true); } },
         { l: 'Blokkeren', act: () => say(rnd(['Razim: "did you just try to block me? lol. shoarma?"', 'Nummer geblokkeerd. ...Razim belt via Shooki.', 'Weet u het zeker? Razim weet het niet.'])) },
       ] };
     },
     razimsms() {
-      const e = raz(), list = e.razimSms.slice().reverse();
-      return { t: 'Razim > Berichten', items: list.length ? list.map((m) => ({ l: m.t, act: () => say(`dag ${m.d}: "${m.t}"`) })) : [{ l: '(nog niks... wacht maar)' }], foot: 'Antwoorden? Dat helpt niet.' };
+      const e = raz(); e.razimUnread = 0;
+      return { t: 'WhatsKaas: Razim', chat: true, items: e.razimSms.map((m) => ({ l: m.t, at: m.at, d: m.d })), foot: rnd(['typt...', 'online', 'shoarma?']) };
     },
     gerda() {
       return { t: 'Tante Gerda', items: [{ l: 'Bellen', act: () => say(rnd(['"Eddy! Eet je wel?"', '"Shooki zegt dat je in het buitenland bent. Ik zie je busje, jongen."', '"Kom zondag eten. Neem kipkraud mee."'])) }] };
@@ -304,10 +305,13 @@ export function initPhone(d) {
   const screenOf = (k) => (d.extraScreens && d.extraScreens(extraCtx)[k]) || SCREENS[k];
   function render() {
     const s = cur = screenOf(stack.at(-1))();
+    if (sel < 0) sel = s.items.length - 1; // -1: open a chat at its newest message
     sel = Math.max(0, Math.min(sel, s.items.length - 1));
     shm.querySelector('.sm-day').textContent = `dag ${econ.ensure().day}`;
     shm.querySelector('.sm-title').textContent = s.t;
     shm.querySelector('.sm-msg').textContent = msg || s.foot || '';
+    if (shm.classList.contains('chat') !== !!s.chat) { shm.classList.toggle('chat', !!s.chat); fitShm(); }
+    if (s.chat) return renderChat(s);
     // a revolving list (2026-11-29, Tristan: McWey fell off the bottom): as many rows as really fit between the title and
     // the message, the cursor kept in the middle, and the list wraps round from the last contact to the first
     const row = (i) => { const it = s.items[i]; return `<div class="sm-it${i === sel ? ' sel' : ''}" data-i="${i}"><span>${i + 1} ${it.l}</span><span>${it.r || (it.go ? '&gt;' : '')}</span></div>`; };
@@ -318,13 +322,29 @@ export function initPhone(d) {
     const first = sel - Math.floor((fit - 1) / 2);
     listEl.innerHTML = Array.from({ length: fit }, (_, k) => row(((first + k) % n + n) % n)).join('');
   }
+  // WhatsKaas on the Shmokia (2026-11-29, Tristan): a chat screen is a list of bubbles on the LCD, theirs left and
+  // Eddy's right (inverted), a line per day, the time under each. Up/down walks through the messages (no wrap),
+  // Kies on a Kaasplaats link opens the ad. A screen opts in with { chat: true, items: [{ l, me, at, d, ad, act }] }.
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  function renderChat(s) {
+    const listEl = shm.querySelector('.sm-list'); let h = '', day = null;
+    s.items.forEach((it, i) => {
+      if (it.d != null && it.d !== day) { day = it.d; h += `<div class="sm-dsep">- dag ${it.d} -</div>`; }
+      h += `<div class="sm-bub${it.me ? ' me' : ''}${it.ad ? ' lnk' : ''}${i === sel ? ' sel' : ''}" data-i="${i}">${esc(it.l)}${it.at ? `<i>${esc(it.at)}</i>` : ''}</div>`;
+    });
+    listEl.innerHTML = h || '<div class="sm-dsep">nog geen berichten</div>';
+    const el = listEl.querySelector('.sm-bub.sel');
+    if (el) { const top = el.offsetTop, bot = top + el.offsetHeight; if (bot > listEl.scrollTop + listEl.clientHeight || sel === s.items.length - 1) listEl.scrollTop = bot - listEl.clientHeight + 2; if (top < listEl.scrollTop) listEl.scrollTop = top - 2; }
+  }
   function pick(i = sel) {
     const it = cur && cur.items[i]; if (!it) return;
     sel = i; beep(1400, 0.03, 'square', 0.03);
-    if (it.go) { stack.push(it.go); sel = 0; msg = ''; render(); } else if (it.act) it.act(); else render();
+    if (it.go) { stack.push(it.go); sel = it.end ? -1 : 0; msg = ''; render(); } else if (it.act) it.act(); else render();
   }
-  const move = (k) => { sel = (sel + k + cur.items.length) % cur.items.length; render(); };
+  const move = (k) => { const n = cur.items.length; sel = cur.chat ? Math.max(0, Math.min(n - 1, sel + k)) : (sel + k + n) % n; render(); };
   function back() { beep(900, 0.03, 'square', 0.03); if (stack.length > 1) { stack.pop(); sel = 0; msg = ''; render(); } else close(); }
+  // openAt(['contacts', 'mcwey', 'mcweySms']): the Shmokia straight on a screen, a chat at its newest message
+  function openAt(path) { if (ringing || busy() || !usable()) return false; if (!isOpen) open(); if (!isOpen) return false; stack = path.slice(); sel = -1; msg = ''; render(); return true; }
   function open() { if (isOpen || ringing || busy() || !usable()) return; isOpen = true; if (d.tip) d.tip('shmokia'); stack = ['contacts']; sel = 0; msg = ''; render(); shm.style.display = 'block'; fitShm(); render(); beep(1200, 0.05, 'square', 0.03); }
   // a phone on its side (or a small screen) can't fit the whole Shmokia: shrink it to fit, anchored bottom right
   function fitShm() { if (shm.style.display === 'none') return; shm.style.transform = ''; const r = shm.getBoundingClientRect(), k = Math.min(1, (innerHeight - 36) / r.height, (innerWidth - 36) / r.width); shm.style.transformOrigin = '100% 100%'; shm.style.transform = k < 1 ? `scale(${k.toFixed(3)})` : ''; }
@@ -332,7 +352,7 @@ export function initPhone(d) {
   function close() { if (!isOpen) return; isOpen = false; shm.style.display = 'none'; }
   shm.addEventListener('click', (ev) => {
     ev.stopPropagation();
-    const it = ev.target.closest('.sm-it'), b = ev.target.closest('button');
+    const it = ev.target.closest('.sm-it, .sm-bub'), b = ev.target.closest('button');
     if (it) return pick(+it.dataset.i);
     if (!b) return;
     if (b.dataset.k && /\d/.test(b.dataset.k)) return pick((+b.dataset.k || 10) - 1);
@@ -397,6 +417,7 @@ export function initPhone(d) {
     if (smsShow > 0 && (smsShow -= dt) <= 0) { smsEl.style.display = 'none'; rzS.clear(); }
     if (busy()) { if (smsEl.style.display !== 'none') { smsEl.style.display = 'none'; smsHeld = Math.max(smsShow, 2.5); } smsShow = 0; return; } // a text that came in mid-fight shows again afterwards
     if (smsHeld > 0) { smsShow = smsHeld; smsHeld = 0; smsEl.style.display = 'flex'; }
+    if (isOpen && smsEl.style.display === 'flex') { smsEl.style.display = 'none'; smsShow = 0; rzS.clear(); } // the Shmokia itself is open: read it there
     if (ringing || isOpen || !usable()) return;
     if (smsQueue.length) { if ((smsGap -= dt) <= 0) popSms(); return; }
     if (state.step !== 'free' || !met('shooki') || (state.tut && !state.tut.done)) return;
@@ -433,5 +454,5 @@ export function initPhone(d) {
     const r = Math.random();
     ring(hakanOk && r < 0.5 ? 'hakan' : r < 0.75 ? 'razim' : 'shooki');
   }
-  return { update, ring, ringWith, answer, warnHenk, callRas, razimText, open, close, get isOpen() { return isOpen; }, get ringing() { return ringing > 0; }, get caller() { return ringing > 0 ? who : null; } };
+  return { update, ring, ringWith, answer, warnHenk, callRas, razimText, open, openAt, close, get isOpen() { return isOpen; }, get ringing() { return ringing > 0; }, get caller() { return ringing > 0 ? who : null; } };
 }
