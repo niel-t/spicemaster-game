@@ -207,7 +207,7 @@ export function initPhone(d) {
     + '#shmokia .sm-status{display:flex;justify-content:space-between;font-size:15px}'
     + '#shmokia .sm-title{text-align:center;border-bottom:2px solid #1e2a12;margin-bottom:2px;white-space:nowrap;overflow:hidden}'
     + '#shmokia .sm-list{flex:1;overflow:hidden}#shmokia .sm-it{display:flex;justify-content:space-between;gap:4px;padding:0 3px;cursor:pointer;white-space:nowrap}#shmokia .sm-it span:first-child{overflow:hidden;text-overflow:ellipsis}#shmokia .sm-it.sel{background:#1e2a12;color:#b4cc7a}'
-    + '#shmokia .sm-msg{min-height:36px;border-top:2px solid #1e2a12;font-size:16px;line-height:16px;padding-top:2px}'
+    + '#shmokia .sm-msg{min-height:36px;max-height:50px;overflow:hidden;border-top:2px solid #1e2a12;font-size:16px;line-height:16px;padding-top:2px}'
     + '#shmokia button{font:18px "Shmokia LCD",VT323,monospace;cursor:pointer;border:0;color:#e8eaee;background:linear-gradient(#4a4f57,#2b2f35);box-shadow:0 2px 0 #15171a}'
     + '#shmokia .sm-soft{display:flex;justify-content:space-between;margin:10px 4px 6px}#shmokia .sm-soft button{width:72px;height:22px;border-radius:11px}'
     + '#shmokia .sm-nav{display:flex;justify-content:center;gap:4px;margin-bottom:8px}#shmokia .sm-nav button{width:56px;height:20px;border-radius:10px}'
@@ -305,9 +305,16 @@ export function initPhone(d) {
     sel = Math.max(0, Math.min(sel, s.items.length - 1));
     shm.querySelector('.sm-day').textContent = `dag ${econ.ensure().day}`;
     shm.querySelector('.sm-title').textContent = s.t;
-    const start = Math.max(0, Math.min(sel - 2, s.items.length - 6)); // a window of 6 rows that follows the cursor
-    shm.querySelector('.sm-list').innerHTML = s.items.slice(start, start + 6).map((it, k) => `<div class="sm-it${start + k === sel ? ' sel' : ''}" data-i="${start + k}"><span>${start + k + 1} ${it.l}</span><span>${it.r || (it.go ? '&gt;' : '')}</span></div>`).join('');
     shm.querySelector('.sm-msg').textContent = msg || s.foot || '';
+    // a revolving list (2026-11-29, Tristan: McWey fell off the bottom): as many rows as really fit between the title and
+    // the message, the cursor kept in the middle, and the list wraps round from the last contact to the first
+    const row = (i) => { const it = s.items[i]; return `<div class="sm-it${i === sel ? ' sel' : ''}" data-i="${i}"><span>${i + 1} ${it.l}</span><span>${it.r || (it.go ? '&gt;' : '')}</span></div>`; };
+    const listEl = shm.querySelector('.sm-list'), n = s.items.length;
+    listEl.innerHTML = n ? row(sel) : '';
+    const rh = (listEl.firstChild && listEl.firstChild.offsetHeight) || 18, fit = Math.max(2, Math.floor(listEl.clientHeight / rh) || 6);
+    if (n <= fit) { listEl.innerHTML = s.items.map((_, i) => row(i)).join(''); return; }
+    const first = sel - Math.floor((fit - 1) / 2);
+    listEl.innerHTML = Array.from({ length: fit }, (_, k) => row(((first + k) % n + n) % n)).join('');
   }
   function pick(i = sel) {
     const it = cur && cur.items[i]; if (!it) return;
@@ -316,7 +323,7 @@ export function initPhone(d) {
   }
   const move = (k) => { sel = (sel + k + cur.items.length) % cur.items.length; render(); };
   function back() { beep(900, 0.03, 'square', 0.03); if (stack.length > 1) { stack.pop(); sel = 0; msg = ''; render(); } else close(); }
-  function open() { if (isOpen || ringing || busy() || !usable()) return; isOpen = true; if (d.tip) d.tip('shmokia'); stack = ['contacts']; sel = 0; msg = ''; render(); shm.style.display = 'block'; fitShm(); beep(1200, 0.05, 'square', 0.03); }
+  function open() { if (isOpen || ringing || busy() || !usable()) return; isOpen = true; if (d.tip) d.tip('shmokia'); stack = ['contacts']; sel = 0; msg = ''; render(); shm.style.display = 'block'; fitShm(); render(); beep(1200, 0.05, 'square', 0.03); }
   // a phone on its side (or a small screen) can't fit the whole Shmokia: shrink it to fit, anchored bottom right
   function fitShm() { if (shm.style.display === 'none') return; shm.style.transform = ''; const r = shm.getBoundingClientRect(), k = Math.min(1, (innerHeight - 36) / r.height, (innerWidth - 36) / r.width); shm.style.transformOrigin = '100% 100%'; shm.style.transform = k < 1 ? `scale(${k.toFixed(3)})` : ''; }
   addEventListener('resize', fitShm);
