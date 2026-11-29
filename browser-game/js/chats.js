@@ -6,9 +6,10 @@
 // send "?". Some replies do something: Hakan's "Shooki brengt morgen" books a kipkraud order like the phone call does.
 //   · Hakan (Hakan Et & Döner): kipkraud, family, döner, football. Tamam abi.
 //   · Shooki: "bro", nothing, phones, Tante Gerda.
-//   · Pa (Freddy Sr.): types in CAPITALS, signs his texts, Costa del Kaas, advice from 1987.
+//   · Pa (Freddy Sr.): types in CAPITALS and in Hebrew, signs his texts PA or אבא, Costa del Kaas, advice from 1987.
 //   · Tryshtahn (Tryshtahn Auto): deals, the "immigrant rate", cars he is "looking for".
 //   · Razim: his shoarma spam stays in phone.js; this adds his chat replies (his answers go through his own SMS queue).
+// McWey and Razim spam (their own modules); these four text rarely: about once in three or four days each.
 // Texts wait while Eddy is busy and never show on top of another WhatsKaas pop-up. State: econ.ensure().chats[id].
 
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -16,7 +17,7 @@ const R = (t, a, x = {}) => ({ t, a, ...x });
 
 const CONTACTS = {
   hakan: {
-    name: 'Hakan', ini: 'HK', img: './assets/face_hakan.jpg', p: 0.5, unlock: (c) => c.met('shooki'),
+    name: 'Hakan', ini: 'HK', img: './assets/face_hakan.jpg', p: 0.3, unlock: (c) => c.met('shooki'),
     topics: {
       order: {
         texts: [['Eddy abi allesch goed?', 'kipkraud is bijna op', 'vandaag nodig abi'], ['abi', 'die kipkraud', 'mijn döner huilt'], ['selam abi', 'klanten vragen naar jouw kipkraud', 'heb je?'], ['Eddy!!', 'kipkraud', 'vandaag', 'tamam?']],
@@ -45,7 +46,7 @@ const CONTACTS = {
     },
   },
   shooki: {
-    name: 'Shooki', ini: 'SH', img: './assets/face_shooki.jpg', p: 0.6, unlock: (c) => c.met('shooki'),
+    name: 'Shooki', ini: 'SH', img: './assets/face_shooki.jpg', p: 0.3, unlock: (c) => c.met('shooki'),
     topics: {
       nothing: {
         texts: [['bro'], ['bro', 'you there'], ['bro', 'nothing', 'just checking'], ['bro i am bored', 'entertain me']],
@@ -82,12 +83,12 @@ const CONTACTS = {
     },
   },
   freddy: {
-    name: 'Pa', ini: 'PA', img: './assets/face_sr.jpg', p: 0.4, unlock: (c) => c.day() >= 2,
+    name: 'Pa', ini: 'PA', img: './assets/face_sr.jpg', p: 0.3, unlock: (c) => c.day() >= 2,
     topics: {
       advice: {
-        texts: [['JONGEN.', 'HOU JE BONNETJES BIJ.', 'PA'], ['EDDY. DE BELASTING LEEST MEE. ECHT WAAR.', 'GROET, PA'], ['NOOIT CONTANT IN DE BUS LATEN LIGGEN', 'IK SPREEK UIT ERVARING (1987)', 'PA'], ['JONGEN. KOMIJN NIET TE LANG ROOSTEREN.', 'DAN WORDT HET BITTER.', 'NET ALS JE MOEDER']],
+        texts: [['JONGEN.', 'HOU JE BONNETJES BIJ.', 'PA'], ['בני', 'DE BELASTING SLAAPT NOOIT', 'אבא'], ['EDDY. DE BELASTING LEEST MEE. ECHT WAAR.', 'GROET, PA'], ['NOOIT CONTANT IN DE BUS LATEN LIGGEN', 'IK SPREEK UIT ERVARING (1987)', 'PA'], ['JONGEN. KOMIJN NIET TE LANG ROOSTEREN.', 'DAN WORDT HET BITTER.', 'NET ALS JE MOEDER']],
         replies: [
-          R('Ja Pa.', [['GOED ZO.', 'PA'], ['DAT ZEG JE ALTIJD', 'PA']]),
+          R('Ja Pa.', [['GOED ZO.', 'PA'], ['DAT ZEG JE ALTIJD', 'PA'], ['יופי', 'אבא']]),
           R('Waarom typ je in hoofdletters?', [['DAT DOE IK NIET', 'PA'], ['DE TELEFOON DOET DAT', 'IK WEET NIET HOE HET UIT MOET', 'PA']]),
           R('Dat weet ik heus wel, Pa.', [['DAT ZEI IK OOK IN 1987', 'TOEN KWAM DE BELASTING', 'PA']], { blunt: true }),
         ],
@@ -98,6 +99,23 @@ const CONTACTS = {
           R('De zaak loopt goed, Pa.', [['GOED. NIET OVERMOEDIG WORDEN.', 'PA'], ['TROTS OP JE JONGEN', 'NIET TEGEN SHOOKI ZEGGEN', 'PA']]),
           R('Geniet ervan, Pa.', [['DAT DOE IK. MIJN KNIEËN NIET.', 'PA']]),
           R('Kom terug, ik heb hulp nodig.', [['JONGEN.', 'JIJ KAN DIT.', 'EN ANDERS BEL JE HENK', 'PA'], ['IK KOM WEL ALS DE ZON OP IS', 'PA']]),
+        ],
+      },
+      hebrew: {
+        texts: [
+          ['בני, מה נשמע?', 'תאכל משהו', 'אבא'],
+          ['אל תשכח את הקבלות!!', 'BONNETJES JONGEN', 'אבא'],
+          ['יאללה, תתקשר אליי', 'ALS JE TIJD HEBT', 'PA'],
+          ['שבת שלום, בני', 'אני גאה בך', 'אבא'],
+          ['מה עם הכסף?', 'IK VRAAG HET MAAR', 'אבא'],
+          ['חם פה מאוד', 'COSTA DEL KAAS', 'הים יפה', 'PA'],
+          ['בני', 'אל תעבוד יותר מדי', 'NIET TE LANG IN DE LOODS', 'אבא'],
+        ],
+        replies: [
+          R('תודה, אבא.', [['כל הכבוד, בני!', 'JE HEBT HET ONTHOUDEN', 'אבא'], ['יופי', 'אבא']]),
+          R('Pa, ik kan geen Hebreeuws lezen.', [['אוי ואבוי', 'DAT IS HEBREEUWS VOOR OEI', 'PA'], ['DAN LEER JE HET MAAR', 'אבא']]),
+          R('Shabbat shalom, Pa.', [['שבת שלום!', 'GOED ZO JONGEN', 'אבא']]),
+          R('Ik ben aan het werk, Pa.', [['טוב טוב', 'NIET TE HARD', 'אבא']]),
         ],
       },
       emoji: {
@@ -111,7 +129,7 @@ const CONTACTS = {
     },
   },
   tryshtahn: {
-    name: 'Tryshtahn Auto', ini: 'TA', img: './assets/face_tryshtahn.jpg', p: 0.35, unlock: (c) => c.day() >= 3, contact: true,
+    name: 'Tryshtahn Auto', ini: 'TA', img: './assets/face_tryshtahn.jpg', p: 0.2, unlock: (c) => c.day() >= 3, contact: true,
     topics: {
       deal: {
         texts: [['Eddy mijn vriend', 'nieuwe auto binnen', 'voor jou speciale prijs'], ['Eddy. ik heb iets moois', 'Volvo 240, 1 eigenaar', 'nou ja, 6 eigenaren'], ['vandaag 10% korting', 'op alles', 'behalve wat jij wil']],
@@ -253,7 +271,7 @@ export function createChats(d) {
     if (state.step !== 'free' || (state.tut && !state.tut.done)) return;
     for (const id of Object.keys(CONTACTS)) {
       const c = CONTACTS[id];
-      if (nudge[id] > 0 && (nudge[id] -= dt) <= 0 && canReply(id) && Math.random() < 0.45) { if (c.ext && d.razimText) d.razimText(rnd(NUDGE[id])); else queue(id, rnd(NUDGE[id]), box(id).topic); return; }
+      if (nudge[id] > 0 && (nudge[id] -= dt) <= 0 && canReply(id) && Math.random() < (c.ext ? 0.6 : 0.15)) { if (c.ext && d.razimText) d.razimText(rnd(NUDGE[id])); else queue(id, rnd(NUDGE[id]), box(id).topic); return; }
       if (!c.p || !c.unlock(ctxU)) continue;
       const b = box(id);
       if (b.day !== day()) { b.day = day(); due[id] = Math.random() < c.p ? 60 + Math.random() * 400 : 0; }

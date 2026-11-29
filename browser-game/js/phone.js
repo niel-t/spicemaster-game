@@ -210,7 +210,7 @@ export function initPhone(d) {
     + '#shmokia .sm-status{display:flex;justify-content:space-between;font-size:15px}'
     + '#shmokia .sm-title{text-align:center;border-bottom:2px solid #1e2a12;margin-bottom:2px;white-space:nowrap;overflow:hidden}'
     + '#shmokia .sm-list{flex:1;overflow:hidden}#shmokia .sm-it{display:flex;justify-content:space-between;gap:4px;padding:0 3px;cursor:pointer;white-space:nowrap}#shmokia .sm-it span:first-child{overflow:hidden;text-overflow:ellipsis}#shmokia .sm-it.sel{background:#1e2a12;color:#b4cc7a}'
-    + '#shmokia.chat .sm-screen{height:290px}#shmokia.chat .sm-list{overflow-y:hidden;position:relative;display:flex;flex-direction:column;gap:3px}#shmokia .sm-bub{align-self:flex-start;max-width:86%;border:2px solid #1e2a12;border-radius:2px 8px 8px 8px;padding:1px 5px;font-size:16px;line-height:15px;white-space:pre-line;cursor:pointer;flex:none}#shmokia .sm-bub.me{align-self:flex-end;background:#1e2a12;color:#b4cc7a;border-radius:8px 2px 8px 8px}#shmokia .sm-bub.lnk{border-style:dashed}#shmokia .sm-bub.sel{box-shadow:0 0 0 2px #b4cc7a,0 0 0 4px #1e2a12}#shmokia .sm-bub i{display:block;text-align:right;font-style:normal;font-size:12px;line-height:11px;opacity:.75}#shmokia .sm-dsep{align-self:center;font-size:13px;opacity:.8;flex:none}'
+    + '#shmokia.chat .sm-screen{height:290px}#shmokia.chat .sm-list{overflow-y:hidden;position:relative;display:flex;flex-direction:column;gap:3px}#shmokia .sm-bub{unicode-bidi:plaintext;align-self:flex-start;max-width:86%;border:2px solid #1e2a12;border-radius:2px 8px 8px 8px;padding:1px 5px;font-size:16px;line-height:15px;white-space:pre-line;cursor:pointer;flex:none}#shmokia .sm-bub.me{align-self:flex-end;background:#1e2a12;color:#b4cc7a;border-radius:8px 2px 8px 8px}#shmokia .sm-bub.lnk{border-style:dashed}#shmokia .sm-bub.sel{box-shadow:0 0 0 2px #b4cc7a,0 0 0 4px #1e2a12}#shmokia .sm-bub i{display:block;text-align:right;font-style:normal;font-size:12px;line-height:11px;opacity:.75}#shmokia .sm-dsep{align-self:center;font-size:13px;opacity:.8;flex:none}'
     + '#shmokia .sm-msg{min-height:36px;max-height:50px;overflow:hidden;border-top:2px solid #1e2a12;font-size:16px;line-height:16px;padding-top:2px}'
     + '#shmokia button{font:18px "Shmokia LCD",VT323,monospace;cursor:pointer;border:0;color:#e8eaee;background:linear-gradient(#4a4f57,#2b2f35);box-shadow:0 2px 0 #15171a}'
     + '#shmokia .sm-soft{display:flex;justify-content:space-between;margin:10px 4px 6px}#shmokia .sm-soft button{width:72px;height:22px;border-radius:11px}'
@@ -382,7 +382,7 @@ export function initPhone(d) {
     freddy: { name: 'Pa (Freddy Sr.)', img: './assets/face_sr.jpg', talk: () => d.freddyCall && d.freddyCall(), missed: () => d.freddyMissed && d.freddyMissed() },
     shooki: { name: 'Shooki', img: './assets/face_shooki.jpg', talk: talkShooki, missed: () => toast('GEMISTE OPROEP', 'Shooki. Probably nothing. It\'s always nothing.', 2.4) },
   };
-  let razWait = 40 + Math.random() * 60;
+  let razWait = 25 + Math.random() * 40;
   let ringing = 0, who = null, buzz = 0, wait = 60 + Math.random() * 90, henkDue = false, henkWait = 0, rasDue = false, rasWait = 0;
   const randomOk = () => state.step === 'free' && met('shooki') && !(state.tut && !state.tut.done) && econ.ensure().callDay !== econ.ensure().day;
 
@@ -425,8 +425,8 @@ export function initPhone(d) {
     if (state.step !== 'free' || !met('shooki') || (state.tut && !state.tut.done)) return;
     const e = raz();
     if (e.razimDay !== e.day) { e.razimDay = e.day; smsBurst = 0; }
-    if (smsBurst >= 3 || (razWait -= dt) > 0) return;
-    razWait = 120 + Math.random() * 150; smsBurst++;
+    if (smsBurst >= 6 || (razWait -= dt) > 0) return; // Razim spams (Tristan 2026-11-29: McWey and Razim spam, the others not so much)
+    razWait = 60 + Math.random() * 90; smsBurst++;
     razimText(rnd(SPAM)); smsGap = 0;
   }
 

@@ -11,7 +11,7 @@ const CSS = `
 .wk-hd b{display:block;font-size:13px}.wk-hd small{display:block;font-size:10.5px;opacity:.8;letter-spacing:.5px}
 .wk-hd .wk-n{margin-left:auto;background:#f2c14e;color:#2f6b3a;font-weight:900;border-radius:10px;padding:1px 7px;font-size:11px}
 .wk-body{display:flex;flex-direction:column;gap:4px;padding:8px;background:#efe6cf radial-gradient(#d9ccaa 1px,transparent 1.5px) 0 0/14px 14px}
-.wk-b{align-self:flex-start;max-width:86%;background:#fff;color:#1d1d1d;border-radius:2px 10px 10px 10px;padding:5px 8px 3px;box-shadow:0 1px 1px rgba(0,0,0,.18);white-space:pre-line;word-wrap:break-word;line-height:1.3}
+.wk-b{unicode-bidi:plaintext;align-self:flex-start;max-width:86%;background:#fff;color:#1d1d1d;border-radius:2px 10px 10px 10px;padding:5px 8px 3px;box-shadow:0 1px 1px rgba(0,0,0,.18);white-space:pre-line;word-wrap:break-word;line-height:1.3}
 .wk-b.me{align-self:flex-end;background:#fff1b0;border-radius:10px 2px 10px 10px}
 .wk-b i.t{display:block;text-align:right;font-style:normal;font-size:10px;color:#8a8270;margin-top:1px}
 .wk-b.me i.t:after{content:" \\2713\\2713";color:#4a9adf}

@@ -292,7 +292,7 @@ export function initMcwey(d) {
   const wkS = d.wk.stack('mcwsms', 'McWey', 'MW');
   const card = wkS.el;
   function avatar() { if (hasImg) wkS.setImg(IMG); }
-  let typing = 0, q = [], gap = 0, show = 0, held = 0, cardAd = null, wait = 60 + Math.random() * 90, callWait = 150 + Math.random() * 200;
+  let typing = 0, q = [], gap = 0, show = 0, held = 0, cardAd = null, wait = 30 + Math.random() * 50, callWait = 150 + Math.random() * 200;
   const laterTexts = [];
   function queue(lines, ad, k = 'chat') { for (const t of lines) q.push({ t, k }); if (ad) q.push({ t: `kaasplaats.kl/a/${ad.id}`, ad, k: 'link' }); }
   function pop() {
@@ -501,7 +501,7 @@ export function initMcwey(d) {
     if (state.step !== 'free' || !unlocked()) return;
     const s = S();
     if (s.day !== day()) { s.day = day(); s.bursts = 0; }
-    if (s.bursts < 3 && (wait -= dt) <= 0) { wait = 110 + Math.random() * 150; s.bursts++; burst(); gap = 0; }
+    if (s.bursts < 6 && (wait -= dt) <= 0) { wait = 55 + Math.random() * 85; s.bursts++; burst(); gap = 0; }
     const hr = d.hour ? d.hour() : 12;
     if ((hr >= 23 || hr < 7) && s.nightDay !== day() && Math.random() < dt / 40) { s.nightDay = day(); queue(draw(NIGHT), null, 'night'); }
     if (s.called !== day() && !phBusy && (callWait -= dt) <= 0) {
