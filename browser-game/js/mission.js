@@ -20,7 +20,8 @@
 import { virt, inputMode, glyph, controlsLine } from './input.js';
 import { LOOKS, bloody, cleanBlood, setHold, holdRecoil, holdPump } from './characters.js';
 import { weaponMesh as buildWeapon, fireFlash, tickFlash, weaponKind, isTwoGun } from './weapons.js';
-import { WD, CAL, MODS, ARMOUR, PLATE, NADES, GEAR_X, BASE_MAG, KILLPTS as KP, FORCE, isGunId, isMeleeId, SHOT_GUN } from './arsenal.js';
+import { WD, CAL, MODS, ARMOUR, PLATE, NADES, GEAR_X, BASE_MAG, KILLPTS as KP, FORCE, isGunId, isMeleeId, SHOT_GUN, HELMET, WDESC, gunStats } from './arsenal.js';
+import { createKitScreen } from './kitscreen.js'; // the S.T.A.L.K.E.R.-style inventory: equipment slots and the rugzak
 import { gunAudio } from './gunaudio.js';
 import { createAimFeel } from './aimfeel.js';
 import { INTROS, CREWS, INTRO_CSS } from './levels/intros.js'; // who runs each joint (the dossier before a first raid) // crosshair + hit markers (feel pass 2026-11-27)
@@ -408,9 +409,11 @@ export function initMission(ctx) {
     state.pool = {};
     for (const id of ['makarov', 'shotgun']) { const w = WD[id], n = state.ammo[id] || 0; if (n > w.mag) { state.pool[w.cal] += n - w.mag; state.ammo[id] = w.mag; } }
   }
-  // what you carry between missions (Neon Vice kit): two guns with their loaded rounds, a melee weapon, a vest. Pocket ammo is state.pool.
-  // Gear that doesn't fit goes to the kluis (stash) in the warehouse.
-  const STASH_CAP = 6;
+  // what you carry between missions: one pistol (guns[0]) and one main gun (guns[1]) with their loaded rounds, a melee weapon,
+  // body armour and a helmet (Tristan 2026-11-29: the S.T.A.L.K.E.R. inventory). Pocket ammo is state.pool.
+  // Everything else Eddy owns sits in his rugzak (state.stash), swapped in on the inventory screen (I) off a mission.
+  const STASH_CAP = 12;
+  const slotOf = (id) => (weaponKind(id) === 'pistol' || (WD[id] && WD[id].toss) ? 0 : 1); // pistols and throwing knives are the sidearm
   function migrateKit() { // before the persistent kit, guns came from the purchase list
     if (!state.loadout || !Array.isArray(state.loadout.guns)) {
       const g = ['makarov', 'shotgun'].filter((k) => (state.kit || []).includes(k));
@@ -421,6 +424,11 @@ export function initMission(ctx) {
     const L0 = state.loadout, swap = (g) => { if (g && g.id === 'silenced') { g.id = 'cz'; state.mods = state.mods || {}; state.mods.czsupp = 1; } };
     L0.guns.forEach(swap); state.stash.forEach(swap); if (state.kit) state.kit = state.kit.map((k) => (k === 'silenced' ? 'cz' : k));
     if (L0.vest > 0 && !L0.armour) L0.armour = 'vest';
+    { // one pistol, one main gun: an older kit with two of a kind keeps the first, the other goes into the rugzak
+      const gs = L0.guns.filter(Boolean); L0.guns = [null, null];
+      for (const g of gs) { const k = slotOf(g.id); if (!L0.guns[k]) L0.guns[k] = g; else state.stash.push(g); }
+    }
+    L0.helmet = !!L0.helmet;
     state.nades = Object.assign({ flash: 0, smoke: 0, he: 0 }, state.nades || {}); state.spares = state.spares | 0; state.gear = state.gear || {};
     migrateLevels();
   }
@@ -463,7 +471,7 @@ export function initMission(ctx) {
   function selectSlot(n, quiet) {
     if (!M.active) { if (n >= 2) toast('NOT ON THE STREET', 'Your guns stay in the Oofmobiel. Slots 2 and 3 work on missions only. Press I for your inventory.', 2); return; }
     if (n === 1) { if (P.slot === 1 && P.melee) P.useBat = !P.useBat; P.slot = 1; }
-    else { if (!P.guns[n - 2]) { if (!quiet) toast(`SLOT ${n} IS LEEG`, 'Grab a gun from a Lampas (E), or buy one from The Russian.', 1.4); return; } P.slot = n; P.lastGun = n; }
+    else { if (!P.guns[n - 2]) { if (!quiet) toast(n === 2 ? 'NO PISTOL' : 'NO MAIN GUN', `Slot ${n} is for ${n === 2 ? 'a pistol' : 'a main gun'}. Grab one from a Lampas (E), or buy one from The Russian.`, 1.4); return; } P.slot = n; P.lastGun = n; }
     $('weapon').className = 'hud on'; const was = P.held; syncHeld(); if (P.held !== was) { P.fireT = Math.max(P.fireT, hasMod('sling') ? 0.06 : 0.3); P.burstQ = 0; } beep(300, 0.05, 'square', 0.03);
   }
   function cycleSlot(dir) { // mouse wheel / Tab: 1 → 2 → 3 → 1, skipping empty gun slots
@@ -475,7 +483,7 @@ export function initMission(ctx) {
     const drop = (old) => { if (old) dropItem(old.id, player.position, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, old.ammo, false, old.own); };
     if (isMelee(it.id)) { drop(P.melee); P.melee = it; P.useBat = true; P.slot = 1; syncHeld(); return; }
     saveOwnAmmo();
-    const n = !P.guns[0] ? 2 : !P.guns[1] ? 3 : P.slot >= 2 ? P.slot : P.lastGun; // empty slot first, else swap with the gun in your hands
+    const n = 2 + slotOf(it.id); // a pistol goes in slot 2, anything bigger in slot 3: the one already there drops
     drop(P.guns[n - 2]); P.guns[n - 2] = it; P.slot = n; P.lastGun = n; syncHeld();
   }
   const copyGun = (g) => (g && WD[g.id] ? { id: g.id, ammo: Math.max(0, g.ammo | 0), own: true } : null);
@@ -484,15 +492,36 @@ export function initMission(ctx) {
     P.melee = L.melee ? { id: L.melee, ammo: 0, own: true } : null; P.useBat = false; P.lastGun = 2;
   }
   function commitKit() { // what you carry out of the mission is yours: Lampas guns included
-    state.loadout = { guns: P.guns.map((g) => (g ? { id: g.id, ammo: g.ammo } : null)), melee: P.melee ? P.melee.id : null, vest: Math.max(0, P.armor), armour: P.armourT || null };
+    state.loadout = { guns: P.guns.map((g) => (g ? { id: g.id, ammo: g.ammo } : null)), melee: P.melee ? P.melee.id : null, vest: Math.max(0, P.armor), armour: P.armourT || null, helmet: !!(state.loadout && state.loadout.helmet) }; // the helmet's liner is swapped between missions
   }
-  const gearName = (id) => (WD[id] ? WD[id].name : ARMOUR[id] ? ARMOUR[id].name : id.toUpperCase());
+  const gearName = (id) => (id === 'helmet' ? HELMET.name : WD[id] ? WD[id].name : ARMOUR[id] ? ARMOUR[id].name : id.toUpperCase());
   // armour in the loadout: L.armour = 'vest' | 'carrier' | null, L.vest = plates left (old saves: vest 1 = a kevlar vest)
   const armourOf = (L) => (ARMOUR[L.armour] ? L.armour : L.vest > 0 ? 'vest' : null); // a broken vest or an empty carrier is still worn
-  function fitsLoadout(id) { const L = state.loadout; return isGun(id) ? !L.guns[0] || !L.guns[1] : isMelee(id) ? !L.melee : ARMOUR[id] ? !armourOf(L) : false; }
-  function addToLoadout(it) { const L = state.loadout; if (isGun(it.id)) L.guns[L.guns[0] ? 1 : 0] = { id: it.id, ammo: it.ammo | 0 }; else if (isMelee(it.id)) L.melee = it.id; else if (ARMOUR[it.id]) { L.armour = it.id; L.vest = it.ammo | 0; } }
-  const GEAR = [...Object.keys(WD).filter((k) => isGun(k) || isMelee(k)), ...Object.keys(ARMOUR)];
-  const owns = (id) => { const L = state.loadout; return L.guns.some((g) => g && g.id === id) || L.melee === id || (ARMOUR[id] && armourOf(L) === id) || state.stash.some((s) => s.id === id); };
+  function fitsLoadout(id) { const L = state.loadout; return isGun(id) ? !L.guns[slotOf(id)] : isMelee(id) ? !L.melee : ARMOUR[id] ? !armourOf(L) : id === 'helmet' ? !L.helmet : false; }
+  function addToLoadout(it) { const L = state.loadout; if (isGun(it.id)) L.guns[slotOf(it.id)] = { id: it.id, ammo: it.ammo | 0 }; else if (isMelee(it.id)) L.melee = it.id; else if (ARMOUR[it.id]) { L.armour = it.id; L.vest = it.ammo | 0; } else if (it.id === 'helmet') L.helmet = true; }
+  const GEAR = [...Object.keys(WD).filter((k) => isGun(k) || isMelee(k)), ...Object.keys(ARMOUR), 'helmet'];
+  const owns = (id) => { const L = state.loadout; return L.guns.some((g) => g && g.id === id) || L.melee === id || (ARMOUR[id] && armourOf(L) === id) || (id === 'helmet' && !!L.helmet) || state.stash.some((s) => s.id === id); };
+  // the inventory screen's swaps (off a mission): a rugzak piece goes into its slot, what was there goes into the rugzak
+  function equipFromBag(i) {
+    const L = state.loadout, it = state.stash[i]; if (!it || M.active) return 'Not on a raid.';
+    const id = it.id; let old = null;
+    if (isGun(id)) { const k = slotOf(id); old = L.guns[k]; L.guns[k] = { id, ammo: it.ammo | 0 }; }
+    else if (isMelee(id)) { old = L.melee ? { id: L.melee, ammo: 0 } : null; L.melee = id; }
+    else if (ARMOUR[id]) { old = armourOf(L) ? { id: armourOf(L), ammo: L.vest | 0 } : null; L.armour = id; L.vest = it.ammo | 0; }
+    else if (id === 'helmet') { if (L.helmet) return 'You already wear a helmet.'; L.helmet = true; }
+    else return 'That does not go anywhere.';
+    if (old) state.stash[i] = old; else state.stash.splice(i, 1);
+    hud(); if (ctx.kitChanged) ctx.kitChanged(); if (ctx.save) ctx.save(); return null;
+  }
+  function unequip(k) {
+    const L = state.loadout; if (M.active) return 'Not on a raid.';
+    if (state.stash.length >= STASH_CAP) return 'The rugzak is full.';
+    if (k === 'pistol' || k === 'main') { const j = k === 'pistol' ? 0 : 1, g = L.guns[j]; if (!g) return 'Nothing there.'; state.stash.push({ id: g.id, ammo: g.ammo | 0 }); L.guns[j] = null; }
+    else if (k === 'melee') { if (!L.melee) return 'The Maboota stays with you.'; state.stash.push({ id: L.melee, ammo: 0 }); L.melee = null; }
+    else if (k === 'armour') { const a = armourOf(L); if (!a) return 'Nothing there.'; state.stash.push({ id: a, ammo: L.vest | 0 }); L.armour = null; L.vest = 0; }
+    else if (k === 'helmet') { if (!L.helmet) return 'Nothing there.'; state.stash.push({ id: 'helmet', ammo: 0 }); L.helmet = false; }
+    hud(); if (ctx.kitChanged) ctx.kitChanged(); if (ctx.save) ctx.save(); return null;
+  }
   const canBuy = (id) => !GEAR.includes(id) || fitsLoadout(id) || state.stash.length < STASH_CAP;
   function kitSummary() { const L = state.loadout, n = [...(state.kit.includes('maboota') ? ['Maboota'] : []), ...(L.melee ? [WD[L.melee].name] : []), ...L.guns.filter(Boolean).map((g) => WD[g.id].name), ...(armourOf(L) ? [ARMOUR[armourOf(L)].name] : [])]; return n.length ? 'Kit: ' + n.join(', ') + (state.stash.length ? ` · Kluis ${state.stash.length}/${STASH_CAP}` : '') : ''; }
   const gunOut = () => M.active && P.slot >= 2 && P.held && isGun(P.held.id);
@@ -1011,7 +1040,7 @@ export function initMission(ctx) {
     mapEl.style.display = on && LV && LV.minimap && !ARR ? 'block' : 'none'; parkUi();
     if (!on) return;
     let hp = ''; for (let i = 0; i < P.maxhp; i++) hp += i < P.hp ? '♥' : '<i>♥</i>';
-    hudEl.innerHTML = `<div class="hp">${hp}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN()}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
+    hudEl.innerHTML = `<div class="hp">${hp}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN()}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
     scoreEl.innerHTML = `W ${R.score.toLocaleString('nl-NL')}${R.combo > 1 ? `<div class="c">${R.combo}× COMBO</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
   }
   function showScreen(html) { screenEl.innerHTML = html; screenEl.style.display = 'flex'; bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
@@ -1026,28 +1055,22 @@ export function initMission(ctx) {
   // ================================================================== INVENTORY (I)
   const ICON = { letter: '✉️', cz: '🔫', mp5sd: '🔫', dualuzi: '🔫', awp: '🎯', autosg: '💥', jackhammer: '💥', plate: '🛡️', flash: '💥', smoke: '💨', he: '💣', nvg: '🥽', maboota: '🏏', makarov: '🔫', silenced: '🔫', revolver: '🔫', dual: '🔫', golddeagle: '🔫', smg: '🔫', m16: '🔫', goldak: '🔫', shotgun: '💥', pump: '💥', bat: '⚾', knife: '🔪', tknife: '🔪', machete: '🔪', katana: '🗡️', vest: '🦺', carrier: '🦺', ammo: '📦', shells: '🧨', loot: '🌶️', stash: '🗄️', money: '💶', shoarma: '🥙', mod: '🔧' };
   const INFO = { maboota: ['Maboota', 'A Russian police truncheon. Knocks people down; hit them again on the floor to finish them.', 'A gift from The Russian'] };
-  let invOpen = false, invMode = 'inv';
-  function openInv() {
-    const shop = ctx.shop || [], row = [];
-    const add = (id, name, desc, src, count, eq) => row.push(`<div class="it${eq ? ' eq' : ''}"><div class="ic">${ICON[id] || '▪'}</div><div><div class="nm">${name}${count > 1 ? ' ×' + count : ''}</div><div class="ds">${desc}</div><div class="tag">${src}${eq ? ' · EQUIPPED' : ''}</div></div></div>`);
-    if (state.kit.includes('maboota')) add('maboota', ...INFO.maboota, 1, P.slot === 1 && state.armed);
-    const L = state.loadout, gear = M.active ? { guns: P.guns, melee: P.melee && P.melee.id, arm: P.armor > 0 ? P.armourT : null, plates: P.armor } : { guns: L.guns, melee: L.melee, arm: armourOf(L), plates: L.vest };
-    if (gear.melee) add(gear.melee, WD[gear.melee].name, 'Kills in one swing. On a mission: press 1 again to switch from the Maboota.', 'Slot 1', 1, M.active && P.held && P.held.id === gear.melee);
-    gear.guns.forEach((g, i) => { if (g) add(g.id, WD[g.id].name, `Loaded ${g.ammo}/${WD[g.id].mag}. Comes along on every mission.`, `Slot ${i + 2}`, 1, M.active && P.held === g); });
-    if (gear.arm) add(gear.arm, ARMOUR[gear.arm].name, `${gear.plates}/${ARMOUR[gear.arm].plates} plate${ARMOUR[gear.arm].plates > 1 ? 's' : ''} left. Each one stops a bullet. The Russian repairs it.`, 'Worn', 1);
-    for (const m in MODS) if (hasMod(m)) add('mod', MODS[m].name, MODS[m].info, 'Attachment', 1);
-    if (state.spares) add('plate', 'Spare ceramic plates', `${inputMode() === 'touch' ? 'Tap' : 'Hold'} ${glyph('H')} on a mission to slot one into the plate carrier.`, 'Pocket', state.spares);
-    for (const k in NADES) if (state.nades[k]) add(k, NADES[k].name, NADES[k].info + ` ${glyph('G')} throws, ${glyph('Q')} picks the type.`, 'Belt', state.nades[k]);
-    for (const k in GEAR_X) if (state.gear[k]) add(k, GEAR_X[k].name, GEAR_X[k].info, 'Gear', 1);
-    if (state.johan && state.johan.met) add('letter', 'Johan\'s letter', state.johan.flipped ? 'Seven bullet points about everything wrong with you. Point 3, "You have no forklift", is crossed out in red. Johan\'s Miata knows why.' : 'Seven bullet points about everything wrong with you, from your oldest friend. Point 3: "You have no forklift. A real businessman has a forklift."', 'Glovebox', 1);
-    for (const c in CAL) if (state.pool[c]) add(c === '12ga' ? 'shells' : 'ammo', CAL[c].name + ' rounds', `In your pocket (${state.pool[c]}/${capOf(c)}). R reloads from here.`, 'Pocket', state.pool[c]);
-    if (state.stash.length) add('stash', 'De Kluis', state.stash.map((s) => gearName(s.id)).join(', ') + '. Store and swap gear at the kluis in your room.', `Home · ${state.stash.length}/${STASH_CAP}`, 1);
-    if (state.loot) add('loot', 'Lampas spice crate', 'Stolen from the Lampas warehouse. Sell it on Kaasplaats (PC) for W 150 each.', 'Loot', state.loot);
-    if (state.metSchmatzel) add('shoarma', 'Shoarma broodje', 'Schmatzel\'s, on the house. Your father\'s favourite.', 'From Schmatzel', 1);
-    invEl.innerHTML = `<div class="box"><h2>INVENTORY</h2><div class="sub">Eddy de Kruidenmeester Jr. · Wilders W ${(state.money || 0).toLocaleString('nl-NL')}${state.loan && state.loan.out ? ` · Nabil owes you W ${(state.loan.amount * 2).toLocaleString('nl-NL')}` : ''}</div><div class="grid">${row.join('') || '<div class="ds">Nothing yet. Talk to people. Visit The Russian.</div>'}</div><div class="foot"><span>Slot 1: melee. Slots 2 + 3: guns, on missions only. What you carry out of a mission stays with you.</span><span data-close style="cursor:pointer">${inputMode() === 'touch' ? '✕ tap here or outside to close' : '[I] / [Esc] close'}</span></div></div>`;
-    invEl.style.display = 'flex'; invOpen = true; invMode = 'inv';
+  let invOpen = false, invMode = 'inv', kitUI = null;
+  function kitScreen() { // made on first use: invEl exists by then
+    if (!kitUI) kitUI = createKitScreen({ el: invEl, state, WD, CAL, ARMOUR, HELMET, NADES, GEAR_X, MODS, PLATE, WDESC, gunStats, cap: STASH_CAP,
+      meshFor: (id) => weaponMesh(id), iconKey: (id) => `${id}|${quiet(id) ? 'q' : ''}${hasMod('xmag') ? 'x' : ''}`, hasMod, capOf, armourOf, slotOf,
+      live: () => (M.active ? { guns: P.guns, melee: P.melee && P.melee.id, armT: P.armourT, plates: P.armor, helm: P.helm, helmWorn: P.helmWorn } : null),
+      equip: equipFromBag, unequip, glyph, inputMode, beep, changed: () => { if (ctx.kitChanged) ctx.kitChanged(); },
+      extras: () => [
+        ...Object.keys(MODS).filter((m) => hasMod(m)).map((m) => ({ name: MODS[m].name, n: 1, desc: MODS[m].info })),
+        ...(state.johan && state.johan.met ? [{ icon: 'letter', name: "Johan's letter", n: 1, desc: state.johan.flipped ? 'Seven bullet points about everything wrong with you. Point 3, "You have no forklift", is crossed out in red.' : 'Point 3: "You have no forklift. A real businessman has a forklift."' }] : []),
+        ...(state.loot ? [{ icon: 'loot', name: 'Lampas crate', n: state.loot, desc: 'Sell it on Kaasplaats (PC) for W 150 each.' }] : []),
+        ...(state.metSchmatzel ? [{ icon: 'shoarma', name: 'Shoarma broodje', n: 1, desc: "Schmatzel's, on the house." }] : []),
+      ] });
+    return kitUI;
   }
-  function closeInv() { invEl.style.display = 'none'; invOpen = false; }
+  function openInv(mode = 'inv', note) { kitScreen().open(mode, note); invOpen = true; invMode = mode; }
+  function closeInv() { if (kitUI) kitUI.close(); else invEl.style.display = 'none'; invOpen = false; }
 
   // ================================================================== RUN STATE
   const M = { active: false };
@@ -1574,7 +1597,7 @@ export function initMission(ctx) {
     Object.assign(R, { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, foes: Math.max(1, alive().length + pendingN()) });
     if (R.loadoutAtStart) state.loadout = JSON.parse(JSON.stringify(R.loadoutAtStart)); // a restart puts back the kit you came in with
     loadKit(); P.rl = null;
-    Object.assign(P, { hp: EASY.hp + Math.min(3, pk('tough')), maxhp: EASY.hp + Math.min(3, pk('tough')), armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
+    Object.assign(P, { hp: EASY.hp + Math.min(3, pk('tough')), maxhp: EASY.hp + Math.min(3, pk('tough')), armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), helm: state.loadout.helmet ? HELMET.hits : 0, helmWorn: !!state.loadout.helmet, plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
     const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
     player.position.copy(START()); player.rotation.y = Math.PI; P.last.copy(player.position);
     heistSetup(); defendSetup();
@@ -1995,6 +2018,7 @@ export function initMission(ctx) {
   function hurtPlayer(dir, cause) {
     if (P.dead || P.invT > 0 || R.results) return;
     R.taken++;
+    if (P.helm > 0 && cause !== 'boom') { P.helm--; P.invT = 0.9; P.lastHurt = R.time; shake(0.4); FX.flash = 0.3; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, 'HELMET HIT!', '#c8e07a'); bloodBurst(player.position, dir, 4, 1); hud(); return; } // the ballistic helmet takes the first one
     if (P.armor > 0 && cause !== 'boom') { P.armor--; P.invT = 0.9; P.lastHurt = R.time; shake(0.45); FX.flash = 0.35; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, P.armourT === 'carrier' ? (P.armor > 0 ? 'PLATE HIT! ' + P.armor + ' LEFT' : 'LAST PLATE GONE!' + (state.spares ? ' H = NEW PLATE' : '')) : 'VEST HIT!', '#ffd36b'); bloodBurst(player.position, dir, 8, 2); hud(); return; }
     bloody(player, R.taken >= 2 ? 2 : 1);
     if (P.hp > 1 && cause !== 'boom') {
@@ -2644,7 +2668,7 @@ export function initMission(ctx) {
   // ================================================================== THE RUSSIAN'S COUNTER (js/gunshop.js calls these; Neon Vice kitReceive / kitSell)
   // a purchase goes into your kit when there is room, otherwise into the kluis: 'kit' | 'kluis' | false (both full)
   function receive(id) {
-    const it = { id, ammo: isGun(id) ? WD[id].mag : ARMOUR[id] ? (ARMOUR[id].empty ? 0 : ARMOUR[id].plates) : 0 };
+    const it = { id, ammo: isGun(id) ? WD[id].mag : ARMOUR[id] ? (ARMOUR[id].empty ? 0 : ARMOUR[id].plates) : 0 }; // (the helmet: ammo 0)
     if (isGun(id) && WD[id].cal) state.pool[WD[id].cal] = Math.min(capOf(WD[id].cal), (state.pool[WD[id].cal] | 0) + (WD[id].spare || 0)); // a box of rounds comes with the gun
     if (fitsLoadout(id)) { addToLoadout(it); hud(); return 'kit'; }
     if (state.stash.length >= STASH_CAP) return false;
@@ -2657,6 +2681,7 @@ export function initMission(ctx) {
     L.guns.forEach((g, i) => { if (g) out.push({ key: 'g' + i, id: g.id, where: 'kit' }); });
     if (L.melee) out.push({ key: 'melee', id: L.melee, where: 'kit' });
     if (armourOf(L)) out.push({ key: 'arm', id: armourOf(L), where: 'kit', plates: L.vest });
+    if (L.helmet) out.push({ key: 'helm', id: 'helmet', where: 'kit' });
     state.stash.forEach((it, i) => out.push({ key: 's' + i, id: it.id, where: 'kluis', plates: ARMOUR[it.id] ? it.ammo : 0 }));
     return out;
   }
@@ -2665,6 +2690,7 @@ export function initMission(ctx) {
     if (key[0] === 'g') { const i = +key[1], g = L.guns[i]; if (!g) return null; L.guns[i] = null; const c = WD[g.id].cal; if (c) state.pool[c] = Math.min(capOf(c), (state.pool[c] | 0) + (g.ammo | 0)); return g.id; }
     if (key === 'melee') { const id = L.melee; L.melee = null; return id; }
     if (key === 'arm') { const id = armourOf(L); L.vest = 0; L.armour = null; return id; }
+    if (key === 'helm') { if (!L.helmet) return null; L.helmet = false; return 'helmet'; }
     if (key[0] === 's') { const it = state.stash.splice(+key.slice(1), 1)[0]; return it ? it.id : null; }
     return null;
   }
@@ -2795,44 +2821,8 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
     sign.rotation.y = -Math.PI / 2; sign.position.set(-0.32, 2.15, 0); kluis.add(sign); }
   const kluisSol = solid(6.42, 7.12, -17.3, -16.0), kluisAt = new THREE.Vector3(5.9, 0, -16.65);
   M.placeKluis = (x, z) => { kluis.position.set(x, 0, z); Object.assign(kluisSol, { minx: x - 0.35, maxx: x + 0.35, minz: z - 0.65, maxz: z + 0.65 }); kluisAt.set(x - 0.85, 0, z); };
-  addInteract({ obj: kluis, pos: () => kluisAt, r: 1.5, enabled: () => !M.active && state.step !== 'talk', label: () => `Kluis · store / swap gear (${state.stash.length}/${STASH_CAP})`, act: () => openStash() });
-  let stashMsg = '';
-  function openStash(msg) {
-    stashMsg = msg || ''; const L = state.loadout;
-    const row = (ic, nm, ds, act, label, dis) => `<div class="it"><div class="ic">${ICON[ic] || '▪'}</div><div style="flex:1"><div class="nm">${nm}</div><div class="ds">${ds}</div>${act ? `<button data-k="${act}" ${dis ? 'disabled' : ''} style="margin-top:6px;font:9px 'Press Start 2P',monospace;background:${dis ? '#4a2c16' : '#c2412d'};color:#fff;border:0;padding:6px 8px;cursor:${dis ? 'default' : 'pointer'}">${label}</button>` : ''}</div></div>`;
-    const desc = (it) => (isGun(it.id) ? `Loaded ${it.ammo}/${WD[it.id].mag}.` : ARMOUR[it.id] ? `${it.ammo || ARMOUR[it.id].plates}/${ARMOUR[it.id].plates} plates.` : 'Kills in one swing.');
-    const full = state.stash.length >= STASH_CAP;
-    const kit = [
-      row('maboota', 'Slot 1 · MABOOTA', 'Always with you.', '', ''),
-      L.melee ? row(L.melee, 'Slot 1 · ' + WD[L.melee].name, 'Kills in one swing. Press 1 twice on a mission.', 'store:melee', 'IN DE KLUIS', full) : row('bat', 'Slot 1 · —', 'No second melee weapon.', '', ''),
-      ...[0, 1].map((i) => (L.guns[i] ? row(L.guns[i].id, `Slot ${i + 2} · ${WD[L.guns[i].id].name}`, desc(L.guns[i]), 'store:' + i, 'IN DE KLUIS', full) : row('ammo', `Slot ${i + 2} · —`, 'Empty gun slot.', '', ''))),
-      armourOf(L) ? row(armourOf(L), ARMOUR[armourOf(L)].name, `Worn. ${L.vest}/${ARMOUR[armourOf(L)].plates} plates.`, 'store:vest', 'IN DE KLUIS', full) : row('vest', 'No armour', 'Buy a vest or a plate carrier from The Russian.', '', ''),
-    ];
-    const st = state.stash.map((it, i) => row(it.id, gearName(it.id), desc(it), 'take:' + i, 'PAKKEN'));
-    for (let i = st.length; i < STASH_CAP; i++) st.push(`<div class="it" style="opacity:.35"><div class="ic"></div><div><div class="nm">—</div><div class="ds">Empty shelf.</div></div></div>`);
-    invEl.innerHTML = `<div class="box"><h2>DE KLUIS</h2><div class="sub">Eddy's stash in his room · ${state.stash.length}/${STASH_CAP} · Pockets: ${Object.keys(CAL).filter((c) => state.pool[c]).map((c) => CAL[c].name + ' ' + state.pool[c]).join(' · ') || 'empty'}${stashMsg ? ` · <span style="color:#ffd36b">${stashMsg}</span>` : ''}</div>
-      <div class="sub" style="color:#a9c46a;margin:8px 0 6px">WHAT YOU CARRY</div><div class="grid">${kit.join('')}</div>
-      <div class="sub" style="color:#a9c46a;margin:14px 0 6px">IN DE KLUIS</div><div class="grid">${st.join('')}</div>
-      <div class="foot"><span>Take a gun with a full kit and it swaps with slot 2. Everything you carry goes on the next mission.</span><span data-close style="cursor:pointer">${inputMode() === 'touch' ? '✕ tap here or outside to close' : '[Esc] / [I] close'}</span></div></div>`;
-    invEl.style.display = 'flex'; invOpen = true; invMode = 'stash';
-  }
-  function stashAct(k) {
-    const L = state.loadout, [act, arg] = k.split(':');
-    if (act === 'store') {
-      if (state.stash.length >= STASH_CAP) return openStash('The kluis is full.');
-      if (arg === 'melee') { state.stash.push({ id: L.melee, ammo: 0 }); L.melee = null; }
-      else if (arg === 'vest') { state.stash.push({ id: armourOf(L), ammo: L.vest }); L.vest = 0; L.armour = null; }
-      else { const i = +arg; state.stash.push({ id: L.guns[i].id, ammo: L.guns[i].ammo }); L.guns[i] = null; }
-    } else if (act === 'take') {
-      const i = +arg, it = state.stash[i]; if (!it) return;
-      if (fitsLoadout(it.id)) { state.stash.splice(i, 1); addToLoadout(it); }
-      else if (isGun(it.id)) { state.stash[i] = { id: L.guns[0].id, ammo: L.guns[0].ammo }; L.guns[0] = { id: it.id, ammo: it.ammo }; }
-      else if (isMelee(it.id)) { state.stash[i] = { id: L.melee, ammo: 0 }; L.melee = it.id; }
-      else if (ARMOUR[it.id]) { state.stash[i] = { id: armourOf(L), ammo: L.vest }; L.armour = it.id; L.vest = it.ammo || ARMOUR[it.id].plates; }
-    }
-    beep(520, 0.05, 'square', 0.03); ctx.kitChanged && ctx.kitChanged(); if (ctx.save) ctx.save(); openStash();
-  }
-  invEl.addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b && !b.disabled && invMode === 'stash') stashAct(b.dataset.k); });
+  addInteract({ obj: kluis, pos: () => kluisAt, r: 1.5, enabled: () => !M.active && state.step !== 'talk', label: () => `Kluis · inventory and rugzak (${state.stash.length}/${STASH_CAP})`, act: () => openStash() });
+  function openStash(msg) { openInv('kluis', msg); } // the kluis in Eddy's room: the same inventory screen (js/kitscreen.js)
   // level checks: every door has free floor on both sides, and every Lampas and crate can be reached from the front door
   function validate() {
     const issues = [];
@@ -2857,7 +2847,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   Object.assign(M, { enter, exit, update, street, melee, cameraFor, hitstop, onBuy, frozen: () => P.dead || R.results || !!ARR, arriving: () => !!ARR, aiming: () => M.active, invOpen: () => invOpen, openInv, closeInv,
     enemies, items, doors, glass, barrels, P, R, lootCrates, OX, L, G, resetFloor, hud, validate, LEVELS, buildLevel, ownsLevel, setOwned, migrateLevels,
     canRestart: () => M.active && !!LV && !ownsLevel(LV.id) && !DEF, levelName: () => (LV ? LV.name : ''),
-    _hit: (e) => killEnemy(e, 'maboota', [0, 1]), _hurt: (c) => hurtPlayer([0, 1], c || 'makarov'), _knock: (e) => knockdown(e, [0, 1]), _attack: attack, _grab: grab, _select: selectSlot, FOE_TYPES, _wristLock: wristLock, _tryDodge: tryDodge, endArrive, arriving: () => !!ARR, openStash, stashAct, migrateKit, owns, canBuy, kitSummary, commitKit, _cycle: cycleSlot, _putInHand: putInHand, _explode: explode, _breakGlass: breakGlass, _fire: (a, id) => fireGun(player.position, a, id || 'makarov', true, false), _reload: reloadInput, _strip: stripAmmo, shift, WD, _P: () => P, NV, setNV, receive, sellables, sellKey, armour, setArmour, swapGuns, ownCals, setMod, hasMod, capOf, armourOf, STASH_CAP });
+    _hit: (e) => killEnemy(e, 'maboota', [0, 1]), _hurt: (c) => hurtPlayer([0, 1], c || 'makarov'), _knock: (e) => knockdown(e, [0, 1]), _attack: attack, _grab: grab, _select: selectSlot, FOE_TYPES, _wristLock: wristLock, _tryDodge: tryDodge, endArrive, arriving: () => !!ARR, openStash, equipFromBag, unequip, slotOf, openInv, migrateKit, owns, canBuy, kitSummary, commitKit, _cycle: cycleSlot, _putInHand: putInHand, _explode: explode, _breakGlass: breakGlass, _fire: (a, id) => fireGun(player.position, a, id || 'makarov', true, false), _reload: reloadInput, _strip: stripAmmo, shift, WD, _P: () => P, NV, setNV, receive, sellables, sellKey, armour, setArmour, swapGuns, ownCals, setMod, hasMod, capOf, armourOf, STASH_CAP });
   Object.defineProperty(M, 'van', { get: () => van, enumerable: true });
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
   M.attackLabel = () => (!M.active || P.dead ? '' : nearestDowned() && !(gunOut() && P.held.ammo <= 0) ? 'AFMAKEN' : gunOut() ? (P.held.ammo > 0 ? 'SCHIET' : 'GOOI') : 'SLAAN'); // the touch SLAAN button says what it does (js/main.js touchLabels)
