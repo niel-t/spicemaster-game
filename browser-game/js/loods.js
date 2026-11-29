@@ -6,7 +6,7 @@
 // Everything lives in state.loods {built, racks, job, dock, deals}; economy.js reads boost() for capacity, mixing and the Groothandel.
 
 const C = { blue: 0x2a5aa8, orange: 0xe8742a, pallet: 0xc49a62, slat: 0x8a6438, steel: 0x3a3e44, cream: 0xf2ead8, saffron: 0xf2b21a, paprika: 0xc2412d, cumin: 0x7a4a22, cardamom: 0x8aa04a, turmeric: 0xe2a21a };
-const ING_COL = { paprika: 0xc2412d, komijn: 0x8a5a2a, knoflook: 0xe8e0c8, koriander: 0x9aa04a, kurkuma: 0xe2a21a, kaneel: 0xa0562a, kardemom: 0x7a9a4a, saffraan: 0xe86a1a };
+const ING_COL = { paprika: 0xc2412d, komijn: 0x8a5a2a, knoflook: 0xe8e0c8, koriander: 0x9aa04a, kurkuma: 0xe2a21a, kaneel: 0xa0562a, kardemom: 0x7a9a4a, saffraan: 0xe86a1a, peper: 0x3a3430, uienpoeder: 0xe8d8a8, zaatar: 0x6a7a3a, sumak: 0x8a2a3a, raselhanout: 0xb0622a, harissa: 0xd0301a, fenegriek: 0xc8a040 };
 const PALLET_KG = 50, RACK_KG = 120;
 const HX = 0, HZ = -28.4; // the hall stands on the plot behind the shed (Tristan 2026-11-15), reached through a doorway in the shed's back wall
 const SHED_BACK = -21; // the shed's back wall (js/main.js WH.z0)
@@ -524,7 +524,7 @@ export function createLoods(deps) {
   // ================================================================== pallet deals (seeded per market day)
   function rollDeals() {
     const L = ensure(), d = day(); if (L.deals && L.deals.day === d) return L.deals;
-    const n = has('dock') ? 3 : 2, pool = econ.INGREDIENTS.filter((g) => !g.supply || (g.id === 'kurkuma' || g.id === 'kaneel'));
+    const n = has('dock') ? 3 : 2, pool = econ.INGREDIENTS.filter((g) => (!g.supply || (g.id === 'kurkuma' || g.id === 'kaneel')) && econ.ingOpen(g)); // only spices Eddy's recipes use (2026-11-29)
     let s = d * 7919 + 13; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     const offers = []; for (let k = 0; k < n; k++) { const g = pool[Math.floor(r() * pool.length)]; const kg = g.supply ? 30 : PALLET_KG; offers.push({ id: g.id, name: g.name, kg, off: 0.25 + Math.round(r() * 2) * 0.05, sold: false, who: ['Van Kruidenburg', 'a closing Lampas depot', 'an Abdavissies smuggler', 'Groothandel Peper & Zn'][Math.floor(r() * 4)] }); }
     return (L.deals = { day: d, offers });

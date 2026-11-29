@@ -11,14 +11,17 @@ export const INGREDIENTS = [
   { id: 'komijn', name: 'Komijn', base: 9, supply: null, from: 'Open market' },
   { id: 'knoflook', name: 'Knoflook', base: 5, supply: null, from: 'Open market' },
   { id: 'koriander', name: 'Koriander', base: 8, supply: null, from: 'Open market' },
+  { id: 'peper', name: 'Zwarte peper', base: 10, supply: null, from: 'Open market' }, // Slagerskruiden (2026-11-29)
+  { id: 'uienpoeder', name: 'Uienpoeder', base: 4, supply: null, from: 'Open market' }, // Frietkruiden (2026-11-29)
   { id: 'kurkuma', name: 'Kurkuma', base: 11, supply: 40, from: 'Abdavissies (Kurkumaloods)' },
   { id: 'kaneel', name: 'Kaneel', base: 14, supply: 30, from: "Abdavissies (Kaneelsilo's)" },
   { id: 'kardemom', name: 'Kardemom', base: 28, supply: 15, from: 'Abdavissies (Kardemomdok)' },
   { id: 'saffraan', name: 'Saffraan', base: 90, supply: 3, from: 'Abdavissies (Saffraanpier)' },
   // the Woestijnkruiden: only the Paravim bring these, on their caravans, once Eddy has settled with Ras al Gara (gate: state.paravim)
   { id: 'raselhanout', name: 'Ras el hanout', base: 22, supply: 20, from: 'Paravim caravan (De Zandwijk)', gate: 'paravim' },
-  { id: 'sumak', name: 'Sumak', base: 16, supply: 25, from: 'Paravim caravan (De Zandwijk)', gate: 'paravim' },
-  { id: 'zaatar', name: "Za'atar", base: 14, supply: 25, from: 'Paravim caravan (De Zandwijk)', gate: 'paravim' },
+  // za'atar and sumak moved to the Noshgey's Bio "superfood" stall for the Groene Shoarma (2026-11-29), so the desert blend brings two new spices, not four
+  { id: 'sumak', name: 'Sumak', base: 16, supply: 25, from: 'Noshgey Kariot superfood stall (Hipsterheuvel)' },
+  { id: 'zaatar', name: "Za'atar", base: 14, supply: 25, from: 'Noshgey Kariot superfood stall (Hipsterheuvel)' },
   { id: 'harissa', name: 'Harissa', base: 12, supply: 30, from: 'Paravim caravan (De Zandwijk)', gate: 'paravim' },
   // fenegriek: the Blokaas' "smaakje". On the market once Eddy has worked out their recipe (js/blokaas.js, gate: state.blokaasRecept)
   { id: 'fenegriek', name: 'Fenegriek', base: 7, supply: 12, from: 'Blokaas Specijeren (Almere): small lots only', gate: 'blokaasRecept' }, // js/blokaas.js raises it once Eddy has their supplier list
@@ -29,16 +32,43 @@ export const GRADES = [
   { id: 'bio', name: 'Bio', mult: 1.8, stars: 5, note: 'Noshgey Kariot artisanal, overpriced, very good' },
 ];
 // Blends the Naknikim mix: kg of each ingredient per 10 kg of blend, and the blend's base value per kg.
+// Progressive unlocks (Tristan 2026-11-29): Eddy starts with Kip Shoarma only. Every recipe opens at a story milestone
+// (at: a MILESTONES id below) or a story gate (gate: a state flag), and a recipe that isn't open is simply not on the PC.
+// The spices follow the recipes: the Kruidenbeurs only lists what an open recipe uses (ingOpen), one or two new ones a step.
+// page: the notebook page Ome Joop has for it (js/npcs.js); reaching the milestone hands Eddy the page.
 export const BLENDS = [
   { id: 'kip', name: 'Kip Shoarma', mix: { paprika: 4, knoflook: 3, komijn: 3 }, value: 35, note: "Dad's classic. Every joint wants it." },
-  { id: 'lams', name: 'Lams Shoarma', mix: { komijn: 3, koriander: 3, knoflook: 2, paprika: 2 }, value: 40, note: 'Earthy, for the lamb spit. Old-school clients love it.' },
-  { id: 'kebab', name: 'Kebab Kruiden', mix: { paprika: 3, komijn: 2, koriander: 2, knoflook: 2, kaneel: 1 }, value: 60, note: 'Needs a pinch of Abdavissies kaneel.' },
-  { id: 'slager', name: 'Slagerskruiden', mix: { knoflook: 3, koriander: 3, paprika: 2, komijn: 2 }, value: 45, note: "Freddy Sr.'s butcher blend, from page 1 of his notebook.", page: 1 },
-  { id: 'speciaal', name: 'Shoarma Speciaal', mix: { paprika: 3, komijn: 2, knoflook: 2, kurkuma: 2, kardemom: 1 }, value: 80, note: 'Page 2 of the notebook. Kardemom makes it sing.', page: 2 },
-  { id: 'woestijn', name: 'Woestijn Shoarma', mix: { paprika: 3, komijn: 2, raselhanout: 2, sumak: 1, zaatar: 1, harissa: 1 }, value: 95, note: "Ras al Gara's caravan blend. The joints in De Zandwijk want nothing else.", gate: 'paravim' },
+  { id: 'lams', at: 'd1', name: 'Lams Shoarma', mix: { komijn: 3, koriander: 3, knoflook: 2, paprika: 2 }, value: 40, note: 'Earthy, for the lamb spit. Old-school clients love it.' },
+  { id: 'slager', at: 'a1half', name: 'Slagerskruiden', mix: { knoflook: 3, koriander: 2, paprika: 2, komijn: 1, peper: 2 }, value: 45, note: "Freddy Sr.'s butcher blend, from page 1 of his notebook. Heavy on the pepper.", page: 1 },
+  { id: 'friet', at: 'act1', name: 'Frietkruiden', mix: { paprika: 4, uienpoeder: 3, knoflook: 2, peper: 1 }, value: 50, note: 'The Lampas snack spice, done properly: every patat in Oud-Vettenburg wants it.' },
+  { id: 'groen', at: 'a2half', name: 'Groene Shoarma', mix: { zaatar: 3, sumak: 2, koriander: 2, knoflook: 2, komijn: 1 }, value: 70, note: 'Noshgey style: herbs, sumak and a story about a farm. Best with Bio.' },
+  { id: 'kebab', at: 'act2', name: 'Kebab Kruiden', mix: { paprika: 3, komijn: 2, koriander: 2, knoflook: 2, kaneel: 1 }, value: 60, note: 'Needs a pinch of Abdavissies kaneel.' },
+  { id: 'speciaal', at: 'a3half', name: 'Shoarma Speciaal', mix: { paprika: 3, komijn: 2, knoflook: 2, kurkuma: 2, kardemom: 1 }, value: 80, note: 'Page 2 of the notebook. Kardemom makes it sing.', page: 2 },
+  { id: 'woestijn', name: 'Woestijn Shoarma', mix: { paprika: 3, komijn: 2, raselhanout: 3, harissa: 2 }, value: 95, note: "Ras al Gara's caravan blend. The joints in De Zandwijk want nothing else.", gate: 'paravim' },
   { id: 'polder', name: 'Polder Shoarma', mix: { paprika: 3, komijn: 2, knoflook: 2, fenegriek: 2, koriander: 1 }, value: 55, note: 'The Blokaas recipe, done honestly: real fenegriek, no Ve-tsin. Smells of curry and Almere.', gate: 'blokaasRecept', hide: true },
-  { id: 'gouden', name: 'De Gouden Mix', mix: null, value: 0, note: "The legendary blend. Freddy Sr.'s notebook holds the clues." },
+  { id: 'gouden', name: 'De Gouden Mix', mix: { komijn: 3, paprika: 2, knoflook: 2, koriander: 2, saffraan: 1 }, value: 150, note: "The legendary blend that made Freddy Sr. king. Saffraan from the pier, cumin from the dock.", gate: 'finale' },
 ];
+// The milestones the recipes and the rest of the trade open at. Reached once, kept for good (state.econ.unl).
+// feat: what else appears on the PC at that point. Old saves get everything up to where they are, without banners.
+export const MILESTONES = [
+  { id: 'd1', name: 'the first 3 raids', feat: ['lampas', 'express'] },
+  { id: 'a1half', name: 'halfway through Act 1' },
+  { id: 'act1', name: 'the end of Act 1', feat: ['bio', 'trends', 'machines', 'repair'] },
+  { id: 'a2half', name: 'halfway through Act 2', feat: ['inkoop'] },
+  { id: 'act2', name: 'the end of Act 2', feat: ['werk'] },
+  { id: 'a3half', name: 'halfway through Act 3' },
+  { id: 'act3', name: 'the end of Act 3' },
+];
+export const FEAT_TEXT = {
+  lampas: 'Lampas grade spice on the Kruidenbeurs (cheap, 1 star)', express: 'Express delivery (tomorrow morning, +25%)',
+  bio: 'Bio grade spice (5 stars, the Noshgey\'s best)', trends: 'Price trends and the Kaasland spice news',
+  machines: 'Machinehandel on Kaasplaats: buy and sell shoarma machines', repair: 'The repair table: hire Werkplaats-chef Henk to fix broken machines',
+  inkoop: 'A second computer in De Hal: hire Willem de Inkoper to buy your spices for you', werk: 'De Werkplaats: build machines from parts (see Monteur Mo)',
+};
+const unlOf = (st) => (st && st.econ && st.econ.unl) || {};
+export const featOpen = (f, st) => MILESTONES.some((m) => (m.feat || []).includes(f) && unlOf(st)[m.id]);
+export const blendOpenSt = (b, st) => !!b.mix && (!b.at || !!unlOf(st)[b.at]) && (!b.gate || !!(st && st[b.gate]));
+
 // Acts 1-3: every joint Eddy owns there buys DISTRICT_KG of its district's blend a market day (balance 2026-11-15)
 const LAMPAS_JOINTS = ['frietwijk', 'sauzenbuurt', 'knoflooksteeg', 'mayonaisemarkt', 'halvekipplein', 'bitterbalbuurt', 'pindasausplein'];
 const NOSH_JOINTS = ['joppiehaven', 'frikandelhaven', 'havermelkhaven', 'kombuchakwartier', 'gembergracht', 'avocadoakkers', 'glutenvrijegaarde', 'quinoaplantage', 'oatoase', 'speltpolder'];
@@ -51,8 +81,8 @@ export const SPOED_KLANTEN = ['Grillroom Zuid', 'Restaurant De Lepel', 'Kapsalon
 export const ORDER_DAYS = 2, EXPRESS = 0.25;
 export const REST_EVERY = 3; // balance 2026-11-19: one lazy day in three, the others need an outing first
 const DISTRICT_SALES = [{ name: 'Joints in Oud-Vettenburg', ids: LAMPAS_JOINTS, blend: 'kip' }, { name: 'Joints on Hipsterheuvel', ids: NOSH_JOINTS, blend: 'lams' }, { name: 'Joints in De Duistere Dokken', ids: ABD_JOINTS, blend: 'kebab' }, { name: 'Joints in De Zandwijk', ids: PARA_JOINTS, blend: 'woestijn' }];
-// spices behind a story gate (the Woestijnkruiden) stay off the market until it opens
-export const ingOpen = (g, st) => !g.gate || !!(st && st[g.gate]);
+// a spice is on the market once a recipe Eddy can make uses it (and its story gate, if any, is open)
+export const ingOpen = (g, st) => (!g.gate || !!(st && st[g.gate])) && BLENDS.some((b) => blendOpenSt(b, st) && b.mix[g.id]);
 const PER_NAKNIK = 10; // kg of blend each Naknik mixes per market day
 const WHOLESALE_KG = 40;
 // Clients: the joints Eddy owns (plus Schmatzel, Dad's oldest friend). Each orders one blend a day.
@@ -60,8 +90,8 @@ const WHOLESALE_KG = 40;
 export const CLIENTS = [
   { id: 'schmatzel', name: 'Shoarma Schmatzel', blend: 'kip', kg: 8, minQ: 1, kind: 'loyal', who: 'Schmatzel' },
   { id: 'spekbuurt', name: 'Slager & Shoarma Spekbuurt', blend: 'kip', kg: 15, minQ: 2, kind: 'haggler', who: 'Manager Kees' },
-  { id: 'kroketkade', name: 'Snackbar Kroketkade', blend: 'lams', kg: 10, minQ: 3, kind: 'picky', who: 'Frituurbaas Ruud' },
-  { id: 'uitjesbuurt', name: 'Snackbar Uitjesbuurt', blend: 'kebab', kg: 8, minQ: 2, kind: 'late', who: 'Mevrouw Ui' },
+  { id: 'kroketkade', name: 'Snackbar Kroketkade', blend: 'lams', alt: 'kip', kg: 10, minQ: 3, kind: 'picky', who: 'Frituurbaas Ruud' },
+  { id: 'uitjesbuurt', name: 'Snackbar Uitjesbuurt', blend: 'kebab', alt: 'kip', kg: 8, minQ: 2, kind: 'late', who: 'Mevrouw Ui' },
   { id: 'bram', name: 'Slagerij Bram', blend: 'slager', alt: 'lams', kg: 10, minQ: 3, kind: 'picky', who: 'Slager Bram' }, // joins through Slager Bram (NPC)
 ];
 const HAGGLES = [
@@ -120,7 +150,7 @@ export const IDEAS = [
   { id: 'recept1', who: 'Ome Joop', name: 'Notitieboek, pagina 1', text: 'Slagerskruiden: knoflook, koriander, paprika, komijn. W 45 a kilo.', hint: "Dad's old grinder sits by the canal. Earn a name first." },
   { id: 'recept2', who: 'Ome Joop', name: 'Notitieboek, pagina 2', text: 'Shoarma Speciaal: with kurkuma and kardemom. W 80 a kilo.', hint: 'Ome Joop has more pages for a Kruidenhandelaar.' },
   { id: 'gouden1', who: 'Ome Joop', name: 'Notitieboek, pagina 3', text: '"Saffraan from the pier, cumin from the dock, and the one thing the Noshgey Kariot grow and never sell." The first clue to De Gouden Mix.', hint: 'The last page is for a Kruidenbaron.' },
-  { id: 'opknappen', who: 'Monteur Mo', name: 'Opknappen', text: 'Mo fixes broken machines overnight: buy them for scrap on Kaasplaats, sell them as good as new.', hint: "Dad's old machine man notices when you sell your first machine." },
+  { id: 'opknappen', who: 'Monteur Mo', name: 'Machines bouwen', text: 'Mo shows you how to build machines from parts in De Werkplaats (your PC). Werkplaats-chef Henk still does the quick repairs.', hint: "In Act 3, Dad's old machine man notices the machines in your joints." },
   { id: 'geruchten', who: 'De Fluisteraar', name: 'Geruchten', text: "For W 50 the Fluisteraar under the bridge tells you tomorrow's spice news before it happens.", hint: 'Someone under the bridge hears things, once the market has been running a few days.' },
   { id: 'werkplaats', who: 'Monteur Mo', name: 'De Werkplaats', text: "Build and repair shoarma machines yourself from Dad's junk and Kaasplaats parts, and upgrade the Kaasdows.", hint: "Dad's junk pile could be more than junk." },
   { id: 'nachtklus', who: 'De Fluisteraar', name: 'Nachtklussen', text: 'Rob a rival quietly at night: no war, no heat, if nobody sees you. The Russian buys the hot goods.', hint: 'Not every job needs a fight.' },
@@ -226,7 +256,9 @@ export function createEconomy(deps) {
   function rested() { ensure().restDay = ensure().day; }
   // progression gates (balance 2026-11-19): bulk orders and Bio grade come with rank
   const rankI = () => rankOf(ensure().rep).i;
-  const gradeLock = (gr) => (gr === 'bio' && rankI() < 2 ? 'The Noshgey only sell Bio to a Kruidenhandelaar. Earn the rank first.' : null);
+  // grades open with the story (2026-11-29): Standaard at the start, Lampas grade after the first 3 raids, Bio once Act 1 is done
+  const gradeLock = (gr) => (gr === 'lampas' && !featOpen('lampas', state) ? 'Lampas grade comes later: take the Kipkruidenkwartier first.' : gr === 'bio' && !featOpen('bio', state) ? 'The Noshgey only sell Bio once the Lampas are finished (Act 1).' : null);
+  const gradesOpen = () => GRADES.filter((g) => !gradeLock(g.id));
   const qtyLock = (q) => (q >= 25 && rankI() < 1 ? 'Bulk orders of 25 kg open at Mengmeester rank.' : null);
   const canRaid = () => !today().plan || today().plan === 'raid';
   const canDrive = () => today().plan !== 'raid' && !today().did.rit;
@@ -295,6 +327,27 @@ export function createEconomy(deps) {
     if (deps.toast) deps.toast('NIEUW IDEE', `${I.name}: ${I.text} <i>(Ideeënboek on the PC)</i>`, 5);
     if (deps.save) deps.save(); return true;
   }
+  // ---- progressive unlocks (Tristan 2026-11-29): milestones reached once and kept in e.unl; recipes and spices that
+  // just opened are announced (deps.onUnlock). A save from before this has everything up to where it is, quietly.
+  const ownedN = (ids) => (deps.joints ? deps.joints() : []).filter((id) => ids.includes(id)).length;
+  const MS_TEST = { d1: () => !!state.district1 || !!state.act1, a1half: () => ownedN(LAMPAS_JOINTS) >= 4 || !!state.act1, act1: () => !!state.act1,
+    a2half: () => ownedN(NOSH_JOINTS) >= 5 || !!state.act2, act2: () => !!state.act2, a3half: () => ownedN(ABD_JOINTS) >= 6 || !!state.act3, act3: () => !!state.act3 };
+  function checkUnlocks() {
+    const e = ensure(), quiet = !e.unl, u = e.unl || (e.unl = {});
+    u.blends = u.blends || {}; u.spices = u.spices || {};
+    const reached = [];
+    for (const m of MILESTONES) if (!u[m.id] && MS_TEST[m.id]()) { u[m.id] = e.day; reached.push(m); }
+    const blends = BLENDS.filter((b) => blendOpen(b) && !u.blends[b.id]), spices = INGREDIENTS.filter((g) => ingOpen(g, state) && !u.spices[g.id]);
+    if (!reached.length && !blends.length && !spices.length) return null;
+    for (const b of blends) u.blends[b.id] = e.day;
+    for (const g of spices) u.spices[g.id] = e.day;
+    for (const [ms, idea] of [['a1half', 'recept1'], ['a3half', 'recept2']]) if (u[ms] && !e.ideas[idea]) e.ideas[idea] = e.day; // Dad's notebook page comes with the recipe
+    if (deps.save) deps.save();
+    if (quiet) return null;
+    const out = { milestones: reached, blends, spices, feats: reached.flatMap((m) => m.feat || []) };
+    if (deps.onUnlock) deps.onUnlock(out);
+    return out;
+  }
   const rumour = () => { const n = tomorrow().news; return n ? `${n.text}. ${INGREDIENTS.find((g) => g.id === n.id).name} goes ${n.f > 1 ? 'up' : 'down'} ${Math.round(Math.abs(n.f - 1) * 100)}% tomorrow` : 'Nothing. Tomorrow is a quiet day on the market'; };
   const effMult = (id) => { const e = ensure(), n = e.news.find((x) => x.id === id); return e.mult[id] * (n ? n.f : 1) * (deps.priceBias ? deps.priceBias(id, e.day) : 1); }; // season, holidays, storms (js/kaasweer.js)
   function price(id, gradeId) {
@@ -312,7 +365,8 @@ export function createEconomy(deps) {
   // the Naknikim mix today's order: PER_NAKNIK kg each, as far as the stock reaches. Grades are used cheapest
   // or best first (the player's policy); quality = the average stars of what went in. Now and then one messes up.
   function mix() {
-    const e = ensure(), n = mixers(), b = BLENDS.find((x) => x.id === e.order), help = helpKg();
+    const e0 = ensure(); { const cur = BLENDS.find((x) => x.id === e0.order); if (cur && !blendOpen(cur)) e0.order = 'kip'; } // a recipe that isn't open (an old save): back to Kip
+    const e = e0, n = mixers(), b = BLENDS.find((x) => x.id === e.order), help = helpKg();
     if ((!n && !help) || !b || !blendOpen(b)) return null;
     const B = boost(); let kg = dayKg();
     for (const [id, w] of Object.entries(b.mix)) kg = Math.min(kg, Math.floor(have(id) * 10 / w));
@@ -518,8 +572,9 @@ export function createEconomy(deps) {
     return h;
   }
   const machineVol = (cid) => 1 + (ensure().installed[cid] || []).reduce((a, id) => a + MACHINES.find((m) => m.id === id).vol, 0);
-  const blendFor = (c) => (c.alt && !blendOpen(BLENDS.find((b) => b.id === c.blend)) ? c.alt : c.blend);
-  const blendOpen = (b) => !!b.mix && (!b.page || has(b.page === 1 ? 'recept1' : 'recept2')) && (!b.gate || !!state[b.gate]);
+  const blendFor = (c) => { for (const id of [c.blend, c.alt, 'kip']) { const b = id && BLENDS.find((x) => x.id === id); if (b && blendOpen(b)) return id; } return 'kip'; }; // a recipe that isn't open yet: their second choice, or Kip
+  const blendOpen = (b) => blendOpenSt(b, state);
+  const feat = (f) => featOpen(f, state);
   const orderKg = (c) => { const ev = ensure().event; return Math.round(c.kg * machineVol(c.id) * (ev && ev.vol && (!ev.only || ev.only === c.id) ? ev.vol : 1) * (deps.demand ? deps.demand(ensure().day) : 1)); }; // weekday, weather, holidays (js/kaasweer.js)
   // ---- machine trade
   const machineCount = () => Object.values(ensure().machines).reduce((a, b) => a + b, 0);
@@ -552,15 +607,25 @@ export function createEconomy(deps) {
     e.installed[cid] = [...inst, id]; deps.addMoney(m.sell, el); addTrust(cid, 10); addControl(cid, 10);
     if (deps.save) deps.save(); return null;
   }
+  // the machine trade opens with Act 2 (2026-11-29); a save that already traded keeps it
+  const machinesOpen = () => featOpen('machines', state) || machineCount() > 0 || Object.values(ensure().installed).some((a) => a.length);
+  function sellMachine(id, el) { // back on Kaasplaats at the used price: the quick sale when your joints already have one
+    const e = ensure(), m = MACHINES.find((x) => x.id === id);
+    if (!(e.machines[id] > 0)) return 'No such machine in the warehouse.';
+    e.machines[id]--; if (!e.machines[id]) delete e.machines[id];
+    deps.addMoney(m.used, el); if (deps.save) deps.save(); return null;
+  }
   function machinesHTML() {
+    if (!machinesOpen()) return '';
     const e = ensure(); if (!e.offers) rollOffers(rng32(hashStr(`offers#${e.day}`)));
     const cl = activeClients();
     let h = `<div class="well" style="margin-top:10px"><b>Machinehandel ${state.district1 ? "Eddy's" : "Eddy & Zn"}</b> · Dad's old trade · Warehouses: <b>${machineCount()} / ${mcap()}${ensure().repairs.length ? ` (+${ensure().repairs.length} at Mo's)` : ''}</b> machines<br><small>Buy grills, ovens and fryers, then sell them to your joints: they pay well, order more spice every day and trust you more. Machine-delivery jobs on the Klusbord pay extra.</small></div>`;
     h += '<table class="list" style="margin-top:6px"><tr><th>Machine</th><th>Used (today)</th><th>New</th><th>Clients pay</th><th>Orders</th><th>In stock</th></tr>';
     for (const m of MACHINES) {
       const offs = (e.offers || []).filter((o) => o.id === m.id && !o.sold);
-      const broken = has('opknappen') ? ` <br><small>Kapot: ${fmt(Math.round(m.used * 0.3 / 10) * 10)} + Mo ${fmt(MO_FEE)}</small> <button class="b95" data-mbuy="${m.id}:kapot:0">Buy broken</button>` : '';
-      h += `<tr><td><b>${m.name}</b>${broken}</td><td>${offs.map((o) => `${fmt(o.price)} <small>(${o.cond})</small> <button class="b95" data-mbuy="${m.id}:used:${o.n}">Buy</button>`).join('<br>') || '-'}</td><td>${fmt(m.new)} <button class="b95" data-mbuy="${m.id}:new:0">Buy</button></td><td>${fmt(m.sell)}</td><td>+${Math.round(m.vol * 100)}%</td><td>${e.machines[m.id] || 0}</td></tr>`;
+      const rp = deps.repair && deps.repair(), kp = fmt(Math.round(m.used * 0.3 / 10) * 10);
+      const broken = rp && rp.ready() ? ` <br><small>Kapot: ${kp} · Henk fixes it in ${rp.secs(m.id)} s</small> <button class="b95" data-mbuy="${m.id}:kapot:0">Buy broken</button>` : has('opknappen') ? ` <br><small>Kapot: ${kp} + Mo ${fmt(MO_FEE)}</small> <button class="b95" data-mbuy="${m.id}:kapot:0">Buy broken</button>` : '';
+      h += `<tr><td><b>${m.name}</b>${broken}</td><td>${offs.map((o) => `${fmt(o.price)} <small>(${o.cond})</small> <button class="b95" data-mbuy="${m.id}:used:${o.n}">Buy</button>`).join('<br>') || '-'}</td><td>${fmt(m.new)} <button class="b95" data-mbuy="${m.id}:new:0">Buy</button></td><td>${fmt(m.sell)}</td><td>+${Math.round(m.vol * 100)}%</td><td>${e.machines[m.id] || 0}${e.machines[m.id] > 0 ? ` <button class="b95" data-msell="${m.id}" title="Sell it back on Kaasplaats at the used price">Sell ${fmt(m.used)}</button>` : ''}</td></tr>`;
     }
     h += '</table>';
     const have = MACHINES.filter((m) => e.machines[m.id] > 0);
@@ -572,7 +637,8 @@ export function createEconomy(deps) {
     return h;
   }
   function machinesBind(body, rerender) {
-    body.querySelectorAll('[data-mbuy]').forEach((b) => b.onclick = () => { const [id, kind, n] = b.dataset.mbuy.split(':'); const m = kind === 'kapot' ? buyBroken(id, b) : buyMachine(id, kind === 'used', b, +n); if (deps.toast) { if (m) deps.toast('MACHINEHANDEL', m, 2.5); else if (kind === 'kapot') deps.toast('MONTEUR MO', '"Tomorrow. Don\'t call me." It will be in your warehouse after your next outing.', 3); } rerender(); });
+    body.querySelectorAll('[data-mbuy]').forEach((b) => b.onclick = () => { const [id, kind, n] = b.dataset.mbuy.split(':'); const rp = deps.repair && deps.repair(), toHenk = kind === 'kapot' && rp && rp.ready(); const m = toHenk ? rp.buy(id, b) : kind === 'kapot' ? buyBroken(id, b) : buyMachine(id, kind === 'used', b, +n); if (deps.toast) { if (m) deps.toast('MACHINEHANDEL', m, 2.5); else if (toHenk) deps.toast('WERKPLAATS-CHEF HENK', `"Put it on the table." ${MACHINES.find((x) => x.id === id).name} is on the repair table.`, 3); else if (kind === 'kapot') deps.toast('MONTEUR MO', '"Tomorrow. Don\'t call me." It will be in your warehouse after your next outing.', 3); } rerender(); });
+    body.querySelectorAll('[data-msell]').forEach((b) => b.onclick = () => { const id = b.dataset.msell, m = sellMachine(id, b); if (deps.toast) deps.toast(m ? 'MACHINEHANDEL' : 'SOLD', m || `${MACHINES.find((x) => x.id === id).name} sold on Kaasplaats.`, 2.5); rerender(); });
     body.querySelectorAll('[data-minst]').forEach((b) => b.onclick = () => { const [id, cid] = b.dataset.minst.split(':'); const m = installMachine(id, cid, b); if (deps.toast) deps.toast(m ? 'MACHINEHANDEL' : 'SOLD', m || `${CLIENTS.find((c) => c.id === cid).name} bought it. They'll order more spice from now on.`, 3); rerender(); });
   }
 
@@ -587,9 +653,9 @@ export function createEconomy(deps) {
     if (debtor) { const id = CLIENTS.find((c) => c.name === debtor.name).id; cand.push({ kind: 'debt', level: id, reward: Math.round(debtor.amount * 1.25), title: `Collect from ${debtor.name}`, desc: `They owe you W ${debtor.amount}. Raid ${name(id)} tonight and they'll pay now, plus 25% for the trouble.` }); }
     const b = rp(BLENDS.filter(blendOpen)), kg = 10 + Math.floor(r() * 3) * 5;
     { const cu = rp(SPOED_KLANTEN); cand.push({ kind: 'spoed', blend: b.id, kg, cust: cu, reward: Math.round(b.value * 1.6 * kg), title: `Spoed-order: ${kg} kg ${b.name}`, desc: `${cu} in De Peperpijp is out of spice and pays 60% over the odds, today only. Load the van and drive it there, or let Shooki do it.` }); }
-    const g = rp(INGREDIENTS.filter((x) => !x.supply)), dkg = 30;
+    const g = rp(INGREDIENTS.filter((x) => !x.supply && ingOpen(x, state))), dkg = 30;
     cand.push({ kind: 'deal', ing: g.id, kg: dkg, off: 0.4, title: `Supplier deal: ${dkg} kg ${g.name}`, desc: `A truck driver "found" ${dkg} kg of Standaard ${g.name.toLowerCase()}. 40% off, today only.`, reward: 0 });
-    { const m = rp(MACHINES); cand.push({ kind: 'machine', machine: m.id, reward: Math.round(m.sell * 1.25 / 10) * 10, title: `Deliver a ${m.name} to Frietwijk`, desc: `${rp(['Kapsalon King', 'Grillroom Ali Baba', 'Shoarma Paleis'])} in Oud-Vettenburg needs a ${m.name.toLowerCase()} and pays 25% over the odds. Have one in the warehouse, then drive to Oud-Vettenburg. The Lampas won't like it (heat +10).`, needs: 'district1' }); }
+    { const m = rp(MACHINES); if (featOpen('machines', state)) cand.push({ kind: 'machine', machine: m.id, reward: Math.round(m.sell * 1.25 / 10) * 10, title: `Deliver a ${m.name} to Frietwijk`, desc: `${rp(['Kapsalon King', 'Grillroom Ali Baba', 'Shoarma Paleis'])} in Oud-Vettenburg needs a ${m.name.toLowerCase()} and pays 25% over the odds. Have one in the warehouse, then drive to Oud-Vettenburg. The Lampas won't like it (heat +10).`, needs: 'district1' }); }
     if (state.district1) cand.push({ kind: 'scout', reward: 400, title: 'Scout Oud-Vettenburg', desc: 'Drive the Oofmobiel to Oud-Vettenburg and back. The Lampas will try to ram you.' });
     if (has('koerier')) { const b2 = rp(BLENDS.filter(blendOpen)), k2 = 10 + Math.floor(r() * 2) * 5; cand.push({ kind: 'spoed', blend: b2.id, kg: k2, cust: 'Nachtwinkel Abdel', reward: Math.round(b2.value * 1.5 * k2), title: `Shooki's deal: ${k2} kg ${b2.name}`, desc: `Cousin Shooki found a buyer "who asks no questions": the nachtwinkel on the corner in De Peperpijp. He wants ${k2} kg ${b2.name} today.` }); }
     rollOffers(r);
@@ -786,7 +852,9 @@ export function createEconomy(deps) {
 
   function buy(id, gradeId, kg, el, express = ensure().express) { // an order: paid now, delivered in 2 days (express 1)
     const e = ensure(), g = INGREDIENTS.find((x) => x.id === id);
-    if (!ingOpen(g, state)) return { ok: false, why: g.gate === 'blokaasRecept' ? 'Nobody you know sells this yet.' : 'Only the Paravim bring this, and they do not trade with you yet.' };
+    if (express && !featOpen('express', state)) express = false;
+    if (gradeLock(gradeId)) return { ok: false, why: gradeLock(gradeId) };
+    if (!ingOpen(g, state)) return { ok: false, why: g.gate === 'blokaasRecept' ? 'Nobody you know sells this yet.' : g.gate === 'paravim' && !state.paravim ? 'Only the Paravim bring this, and they do not trade with you yet.' : 'None of your recipes use this yet.' };
     kg = Math.min(kg, orderRoom(), g.supply ? e.supply[id] : Infinity);
     if (kg <= 0) { if (orderRoom() > 0 && deps.onBuy) deps.onBuy(id, 99); return { ok: false, why: orderRoom() <= 0 ? (inboundKg() ? 'The warehouse is full once the orders on their way arrive.' : 'The warehouse is full.') : g.id === 'fenegriek' ? 'Sold out for today: the Blokaas only pack so much.' : 'Sold out for today.' }; }
     const cost = expressCost(price(id, gradeId) * kg, express);
@@ -809,7 +877,7 @@ export function createEconomy(deps) {
   function unpackCrates(el) { // Lampas loot crates become Lampas-grade stock (a random open-market spice each)
     const e = ensure(); let n = 0;
     while (state.loot > 0 && space() >= CRATE_KG) {
-      const g = pick(INGREDIENTS.filter((x) => !x.supply));
+      const g = pick(INGREDIENTS.filter((x) => !x.supply && ingOpen(x, state)));
       e.stock[key(g.id, 'lampas')] = stockOf(g.id, 'lampas') + CRATE_KG; state.loot--; n++;
     }
     if (n && deps.save) deps.save();
@@ -826,25 +894,28 @@ export function createEconomy(deps) {
   const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
   let qty = 5;
   function html() {
-    const e = ensure(), disc = deps.discount ? deps.discount() : 0;
+    const e = ensure(), disc = deps.discount ? deps.discount() : 0, grs = gradesOpen(), exp = featOpen('express', state), trends = featOpen('trends', state) || has('prognose');
+    if (!exp) e.express = false;
+    const nIng = INGREDIENTS.filter((g) => ingOpen(g, state)).length;
     let h = `<div class="well" style="margin-bottom:8px"><b>Kruidenbeurs Kipkruidenkwartier</b> · Market day <b>${e.day}</b> · Balance <b data-bal>${fmt(state.money)}</b><br>
       Warehouse stock: <b>${stockTotal()} / ${cap()} kg</b>${disc > 0 ? ` · Home turf discount <b>${Math.round(disc * 100)}%</b>` : ''}<br>
-      <small>Prices move every market day. Orders arrive on the morning <b>two days</b> later (express: tomorrow, +${Math.round(EXPRESS * 100)}%). Lampas grade is cheap and diluted, Bio is the Noshgey Kariot's overpriced best. Dock spices come through the Abdavissies, a few kilos a day.${state.paravim ? ' Desert spices come on the Paravim caravans.' : ''}</small></div>`;
-    if (e.news.length) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>KAASLAND SPICE NEWS</b><br>${e.news.map((n) => `· ${n.text} <b style="color:${n.f > 1 ? '#b00000' : '#007000'}">${n.f > 1 ? '▲' : '▼'} ${Math.round(Math.abs(n.f - 1) * 100)}%</b>`).join('<br>')}</div>`;
+      <small>${grs.length === 1 ? `Buy the ${nIng} spices your recipes need. Orders arrive on the morning <b>two days</b> later. More spices come with new recipes.` : `Prices move every market day. Orders arrive on the morning <b>two days</b> later${exp ? ` (express: tomorrow, +${Math.round(EXPRESS * 100)}%)` : ''}.${grs.some((g) => g.id === 'lampas') ? ' Lampas grade is cheap and diluted.' : ''}${grs.some((g) => g.id === 'bio') ? " Bio is the Noshgey Kariot's overpriced best." : ''} You only see the spices your recipes use.`}</small></div>`;
+    if (trends && e.news.length) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>KAASLAND SPICE NEWS</b><br>${e.news.map((n) => `· ${n.text} <b style="color:${n.f > 1 ? '#b00000' : '#007000'}">${n.f > 1 ? '▲' : '▼'} ${Math.round(Math.abs(n.f - 1) * 100)}%</b>`).join('<br>')}</div>`;
     h += planHTML() + inboundHTML();
-    h += `<div style="margin-bottom:6px">Buy per click: ${[1, 5, 25].map((q) => `<button class="b95" data-qty="${q}" ${qtyLock(q) ? `disabled title="${qtyLock(q)}"` : q === qty ? 'style="font-weight:bold;border-style:inset"' : ''}>${qtyLock(q) ? '🔒 ' : ''}${q} kg</button>`).join(' ')} · Delivery: <button class="b95" data-exp="0" ${!e.express ? 'style="font-weight:bold;border-style:inset"' : ''}>2 days</button> <button class="b95" data-exp="1" ${e.express ? 'style="font-weight:bold;border-style:inset"' : ''}>Express, tomorrow (+${Math.round(EXPRESS * 100)}%)</button></div>`;
-    h += '<table class="list"><tr><th>Spice</th>' + GRADES.map((g) => `<th title="${g.note}">${g.name}<br><small>${stars(g.stars)}</small></th>`).join('') + '<th>Trend</th><th>In stock</th></tr>';
+    if (deps.inkoopLine) { const l = deps.inkoopLine(); if (l) h += `<div class="well" style="margin-bottom:8px">${l}</div>`; }
+    h += `<div style="margin-bottom:6px">Buy per click: ${[1, 5, 25].filter((q) => !qtyLock(q)).map((q) => `<button class="b95" data-qty="${q}" ${q === qty ? 'style="font-weight:bold;border-style:inset"' : ''}>${q} kg</button>`).join(' ')}${exp ? ` · Delivery: <button class="b95" data-exp="0" ${!e.express ? 'style="font-weight:bold;border-style:inset"' : ''}>2 days</button> <button class="b95" data-exp="1" ${e.express ? 'style="font-weight:bold;border-style:inset"' : ''}>Express, tomorrow (+${Math.round(EXPRESS * 100)}%)</button>` : ''}</div>`;
+    h += '<table class="list"><tr><th>Spice</th>' + grs.map((g) => `<th title="${g.note}">${grs.length > 1 ? `${g.name}<br><small>${stars(g.stars)}</small>` : 'Price'}</th>`).join('') + `${trends ? '<th>Trend</th>' : ''}<th>In stock</th></tr>`;
     for (const g of INGREDIENTS) {
-      if (!ingOpen(g, state)) continue; // the Woestijnkruiden: after the settlement with Ras al Gara
+      if (!ingOpen(g, state)) continue; // only the spices an open recipe uses (they come with the recipes)
       const left = g.supply ? e.supply[g.id] : null;
       h += `<tr><td><b>${g.name}</b><br><small>${g.from}${left !== null ? ` · ${left} kg left today` : ''}</small></td>`;
-      for (const gr of GRADES) h += `<td>${fmt(price(g.id, gr.id) * (e.express ? 1 + EXPRESS : 1))}/kg<br>${gradeLock(gr.id) ? `<button class="b95" disabled title="${gradeLock(gr.id)}">🔒 Kruidenhandelaar</button>` : `<button class="b95" data-buy="${g.id}:${gr.id}" ${left === 0 ? 'disabled' : ''}>Buy</button>`}</td>`;
+      for (const gr of grs) h += `<td>${fmt(price(g.id, gr.id) * (e.express ? 1 + EXPRESS : 1))}/kg<br><button class="b95" data-buy="${g.id}:${gr.id}" ${left === 0 ? 'disabled' : ''}>Buy</button></td>`;
       const inStock = GRADES.map((gr) => [gr, stockOf(g.id, gr.id)]).filter(([, kg]) => kg > 0);
-      h += `<td>${spark(e.hist[g.id])}${has('prognose') ? ` <b title="Henk's forecast for tomorrow" style="color:${forecast(g.id) > 0 ? '#b00000' : '#007000'}">${forecast(g.id) > 0 ? '▲' : '▼'}</b>` : ''}</td><td>${inStock.map(([gr, kg]) => `${kg} kg ${gr.name} <button class="b95" data-sellst="${g.id}:${gr.id}" title="Sell 5 kg back at 70%">−5</button>`).join('<br>') || '-'}</td></tr>`;
+      h += `${trends ? `<td>${spark(e.hist[g.id])}${has('prognose') ? ` <b title="Henk's forecast for tomorrow" style="color:${forecast(g.id) > 0 ? '#b00000' : '#007000'}">${forecast(g.id) > 0 ? '▲' : '▼'}</b>` : ''}</td>` : ''}<td>${inStock.map(([gr, kg]) => `${kg} kg${grs.length > 1 || gr.id !== 'std' ? ` ${gr.name}` : ''} <button class="b95" data-sellst="${g.id}:${gr.id}" title="Sell 5 kg back at 70%">−5</button>`).join('<br>') || '-'}</td></tr>`;
     }
     h += '</table>';
-    if (state.loot) h += `<p><button class="b95" id="unpack">Unpack ${state.loot} Lampas crate(s) into stock (${CRATE_KG} kg Lampas grade each)</button> <small>or sell them on Kaasplaats</small></p>`;
-    h += '<p><small>Your Naknikim mix blends from this stock every night. Pick the blend in the <b>Mengkamer</b>. Order two days ahead, or pay for express.</small></p>';
+    if (state.loot && featOpen('lampas', state)) h += `<p><button class="b95" id="unpack">Unpack ${state.loot} Lampas crate(s) into stock (${CRATE_KG} kg Lampas grade each)</button> <small>or sell them on Kaasplaats</small></p>`;
+    h += '<p><small>Your Naknikim mix blends from this stock every night. Pick the blend in the <b>Mengkamer</b>.</small></p>';
     return h;
   }
   function bind(body, rerender) {
@@ -873,12 +944,13 @@ export function createEconomy(deps) {
     h += `<div style="margin-bottom:6px">Grades: <button class="b95" data-pol="cheap" ${on(e.policy === 'cheap')}>Cheapest first</button> <button class="b95" data-pol="best" ${on(e.policy === 'best')}>Best first</button></div>`;
     h += '<table class="list"><tr><th>Blend</th><th>Per 10 kg</th><th>Can mix now</th><th>Order</th></tr>';
     for (const b of BLENDS) {
-      if (!blendOpen(b) && b.hide) continue; // a secret recipe stays off the list until it is found
-      if (!blendOpen(b)) { h += `<tr><td><b>${b.name}</b><br><small>${b.gate ? 'Only the Paravim bring these spices. Settle with Ras al Gara in De Zandwijk first.' : b.mix ? 'Ome Joop by the canal has this page of Dad\'s notebook.' : b.note}</small></td><td>???</td><td>-</td><td><button class="b95" disabled>Locked</button></td></tr>`; continue; }
+      if (!blendOpen(b)) continue; // recipes that aren't unlocked yet are simply not on the PC (Tristan 2026-11-29)
       let can = dayKg() || perNaknik(); for (const [id, w] of Object.entries(b.mix)) can = Math.min(can, Math.floor(have(id) * 10 / w));
       h += `<tr><td><b>${b.name}</b><br><small>${b.note}</small></td><td><small>${Object.entries(b.mix).map(([id, w]) => `${w} kg ${INGREDIENTS.find((g) => g.id === id).name}${have(id) * 10 / w < 1 ? ' <b style="color:#a00">!</b>' : ''}`).join('<br>')}</small></td><td>${can} kg</td><td>${e.order === b.id ? '<b>Mixing this</b>' : `<button class="b95" data-order="${b.id}">Mix this</button>`}</td></tr>`;
     }
     h += '</table>';
+    if (BLENDS.some((b) => !blendOpen(b))) h += '<p style="margin:4px 0"><small>New recipes unlock as you take Kaasland. Their spices appear on the Kruidenbeurs with them.</small></p>';
+    if (deps.inkoopLine) { const l = deps.inkoopLine(); if (l) h += `<div class="well" style="margin-top:6px">${l}</div>`; }
     const stocked = BLENDS.filter((b) => blendOf(b.id).kg > 0);
     h += `<div class="well" style="margin-top:8px"><b>Blends in stock</b> · Groothandel Van Kruidenburg buys <b>${e.wholesaleLeft} kg</b> more today<br>`;
     h += stocked.length ? '<table class="list" style="margin-top:4px"><tr><th>Blend</th><th>Stock</th><th>Quality</th><th>Groothandel pays</th><th></th></tr>' + stocked.map((b) => `<tr><td>${b.name}</td><td>${blendOf(b.id).kg} kg</td><td>${stars(Math.round(blendOf(b.id).q))}</td><td>${fmt(wholesalePrice(b.id))}/kg</td><td><button class="b95" data-sellbl="${b.id}:10">Sell 10 kg</button> <button class="b95" data-sellbl="${b.id}:999">Sell max</button></td></tr>`).join('') + '</table>' : 'Nothing yet. Order spices at the Kruidenbeurs; once they arrive, the Naknikim mix overnight.';
@@ -895,5 +967,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
+  return { machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
 }
