@@ -23,7 +23,8 @@ import { createHeists } from './heist.js'; // Nachtklussen: the Plannenbord, too
 import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, errands
 import { createKaasMap } from './kaasmap.js'; // the Map of Kaasland: aerial view + place list (PC + Oofmobiel)
 import { createJohan } from './johan.js';
-import { createStations } from './stations.js'; // the repair table with Werkplaats-chef Henk, the inkoop computer with Willem de Inkoper
+import { createStations } from './stations.js';
+import { createRamming } from './ramming.js'; // GTA-style hits: people fly (ragdoll), cars get shoved, the agent te voet gives chase // the repair table with Werkplaats-chef Henk, the inkoop computer with Willem de Inkoper
 import { createVenues } from './venues.js'; // the street's two new ends: Club Monique (west) and Tryshtahn Auto (east) // Johan, the childhood friend with The Letter: a Miata on the road, a forklift in the hall
 import { createMabootaLaw } from './maboota.js'; // the Maboota in public: witnesses, Wijkagent Bakker at the door
 import { createStats } from './stats.js'; // cijfers en prestaties
@@ -79,7 +80,7 @@ import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schipta
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
 let mission = null; // Mission 1: Spekbuurt (js/mission.js)
 let loods = null; // js/loods.js, set up after the economy
-let stations = null, progT = 0; // js/stations.js, set up after De Loods; progT: when the next check for story unlocks runs (ms)
+let stations = null, ramming = null, progT = 0; // js/stations.js, set up after De Loods; progT: when the next check for story unlocks runs (ms)
 let johan = null; // js/johan.js, set up after De Loods
 let venues = null; // js/venues.js: Club Monique and Tryshtahn Auto
 let autobestel = null; // js/autobestel.js
@@ -2877,18 +2878,22 @@ function swing() {
 }
 function personBubble(p, text, col, name = '') { if (!p.userData.bubble) { p.userData.bubble = bubble(); p.add(p.userData.bubble); const u_ = p.userData, top = u_.ps2 ? u_.body.scale.y * 2.05 + 0.25 : (new THREE.Box3().setFromObject(p).max.y - p.getWorldPosition(new THREE.Vector3()).y) / (p.scale.y || 1) + 0.35; p.userData.bubble.position.set(0, isFinite(top) ? Math.min(2.6, Math.max(0.8, top)) : 2.5, 0); } say(p.userData.bubble, text, col, 2.2, name); }
 const OUCH = ['AU!', 'Hé! Doe normaal!', 'AAAH!', 'Waarom?!', 'Ik bel de politie!', 'Mijn bril!'];
-function knockDown(p, dirX, dirZ, line) {
+function knockDown(p, dirX, dirZ, line, speed = 0) {
+  if (ramming && p.userData.ps2 && ramming.fling(p, dirX, dirZ, speed, speed ? { mass: 0.8 } : { club: true, power: 4.5, line })) return; // a ragdoll fall (js/ramming.js): flung by a vehicle, or floored by the Maboota
   const u = p.userData; u.down = 3.2; u.downDir = Math.atan2(dirX, dirZ);
   personBubble(p, line || OUCH[Math.floor(Math.random() * OUCH.length)], '#ff7a1a');
   beep(90, 0.18, 'square', 0.06); setTimeout(() => beep(60, 0.2, 'sawtooth', 0.05), 50);
 }
 // one person on the street gets hit (Maboota, bat or a bullet): they fall, get up complaining and run off
 function streetTargets() { return [...walkers.filter((w) => !w.userData.walk.police && !w.userData.walk.flee), ...officers.map((o) => o.p)].filter((p) => p.visible && !(p.userData.down > 0)); }
-function hitStreetPerson(p, f) {
+function hitStreetPerson(p, f, speed = 0) { // speed: run over (m/s), 0: the Maboota
   if (brep && !(mission && mission.active)) brep.add('kade', -3, 'hit someone on the street');
   const off = officers.find((o) => o.p === p);
-  if (off) { if (freddy) freddy.hit('inspector'); knockDown(p, f.x, f.z, ['Mijn bonnenboekje!', 'Au! Ik schrijf je op!', 'Dit is geen geldig vervoersbewijs!'][Math.floor(Math.random() * 3)]); hitOfficer(off); if (law) law.onHit(false); }
-  else { knockDown(p, f.x, f.z); if (freddy) freddy.hit('civilian'); if (law) law.onHit(true); for (const w of walkers) if (w.userData.walk.police && w.position.distanceTo(player.position) < 10) personBubble(w, 'Hé! POLITIE! Doe normaal!', '#3a6aff'); }
+  if (off) { if (freddy) freddy.hit('inspector'); knockDown(p, f.x, f.z, ['Mijn bonnenboekje!', 'Au! Ik schrijf je op!', 'Dit is geen geldig vervoersbewijs!'][Math.floor(Math.random() * 3)], speed); hitOfficer(off); if (law && !speed) law.onHit(false); }
+  else { knockDown(p, f.x, f.z, null, speed); if (freddy) freddy.hit('civilian'); if (law && !speed) law.onHit(true); }
+  // an agent te voet who sees it gives chase (and calls it in); a run-over gets called in by somebody anyway
+  const copSaw = !!(ramming && ramming.seen('hit', p.position.x, p.position.z));
+  if (speed && !copSaw && politie) politie.witness('hit', p.position.x, p.position.z);
 }
 function doHit() {
   const f = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
@@ -2913,7 +2918,7 @@ function updateMelee(dt) {
   } else if (state.armed) { const a = player.userData.arms[0]; a.rotation.x = Math.min(a.rotation.x, -0.25); }
   // people who got knocked over lie down, then get back up
   for (const p of [...walkers, ...officers.map((o) => o.p)]) {
-    const u = p.userData; if (!(u.down > 0)) continue;
+    const u = p.userData; if (!(u.down > 0) || u.ram) continue; // (a ragdoll: js/ramming.js gets him up)
     u.down -= dt; const lying = u.down > 0.6 ? 1 : Math.max(0, u.down / 0.6);
     u.body.rotation.x = -1.5 * lying; u.body.position.y = 0.12 * lying;
     if (u.down <= 0) {
@@ -3301,7 +3306,7 @@ function updateStreet(dt) {
     else u.blockT = 0;
     if (u.v > 2.5 && Math.abs(P.z - c.position.z) < 1.3 && Math.abs(P.x - c.position.x) < u.half + 0.45 && P.y < 0.3)
       bump(u.dir * (3 + u.v * 0.9), Math.sign(P.z - c.position.z || 1) * 5, 6.5, 'You bounced off a ' + c.userData.model + '.');
-    const want = free < 2.5 ? 0 : free < 9 ? u.vmax * (free - 2.5) / 6.5 : u.vmax;
+    const want = u.shoved || free < 2.5 ? 0 : free < 9 ? u.vmax * (free - 2.5) / 6.5 : u.vmax;
     u.v += Math.max(-12 * dt, Math.min(4 * dt, want - u.v));
     c.position.x += u.v * u.dir * dt;
     { const [lo, hi] = lifeWin(); if (u.dir > 0 ? c.position.x > hi : c.position.x < lo) c.position.x = u.dir > 0 ? lo : hi; else if (u.dir > 0 ? c.position.x < lo - 30 : c.position.x > hi + 30) c.position.x = u.dir > 0 ? lo : hi; }
@@ -3330,7 +3335,7 @@ function updateStreet(dt) {
     if (u.home) continue; // stayed in out of the weather (js/kaasweer.js)
     let moving = false;
     const bu = w.userData.bubble && w.userData.bubble.userData; if (bu && bu.life > 0) { bu.life -= dt; if (bu.life <= 0) w.userData.bubble.visible = false; }
-    if (w.userData.down > 0) continue;
+    if (w.userData.down > 0 || w.userData.chasing) continue; // knocked over, or an agent running after Eddy (js/ramming.js)
     if (!u.police && !u.flee && mutterT <= 0 && !(w.userData.mutterCd > now) && w.position.distanceTo(P) < 3.4 && Math.random() < dt * 1.5) { // grumble as Eddy walks past
       const wm = Math.random() < 0.4 && world.mutter(), fm = !wm && Math.random() < 0.6 && folk.mutter(w); if (wm) personBubble(w, wm, '#6a8ab0'); else if (fm) personBubble(w, fm.text, fm.col); else personBubble(w, gripe(MUTTERS), '#7a8a9a'); // today's weather and headline (js/kaasweer.js) mutterT = 6 + Math.random() * 6; w.userData.mutterCd = now + 30;
     }
@@ -3451,7 +3456,7 @@ function tick() {
   const toR = Math.atan2(player.position.x - russian.position.x, player.position.z - russian.position.z);
   if (isInShop(player.position)) { let dr = toR - russian.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); russian.rotation.y += dr * Math.min(1, dt * 4); }
   animate(russian, 0, dt);
-  if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); }
+  if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); if (ramming) ramming.update(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); }
   setDuck('fight', score.on ? 0 : 1); // the fight score replaces the street song
   const inJ = !mOn && updateJoint(dt);
   // naknikim walk to the table, then work: stir, and run little jobs around De Loods (js/naknikwork.js)
@@ -3883,17 +3888,41 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done) && !mission.active && !tripOn(), away: () => !!mission.active || tripOn(),
   fmtH: (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`, onDelivered: (who) => { if (stats) stats.add('spoed'); if (brep && who === 'eddy') brep.add('kade', 0.5); } });
 { const sc = npcs.CAST.find((c) => c.id === 'shooki'); if (sc) { const show0 = sc.show; sc.show = () => show0() && !(spoed && spoed.shookiBusy()); } } // out with the Kangoo, or carrying bags in his own figure
-leven = createStraatLeven({ THREE, scene, player, solid, low: IS_PHONE, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt),
+leven = createStraatLeven({ THREE, scene, player, solid, low: IS_PHONE, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6 } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
-window.__sme = { get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
+window.__sme = { get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
 aeroWorld = createAeroWorld({ THREE, scene, renderer, hemi, sun, water, post, busy: () => mission.active });
+// the car Eddy just drove into (js/bikes.js onCrash): the nearest one in front of his nose gets shoved (js/ramming.js)
+function shoveCarAhead(v, sp) {
+  const B = fiets.state, fx = Math.sin(B.h), fz = Math.cos(B.h), reach = (v.half || 0.9) + 1.2, nx = B.x + fx * reach, nz = B.z + fz * reach;
+  const cands = [...traffic.map((c) => ({ obj: c, half: c.userData.half, width: 1.9, kind: 'traffic', ctl: c.userData })),
+    ...(leven && leven.on ? leven.cars.filter((c) => c.on).map((c) => ({ obj: c.g, half: c.half, width: 1.7, kind: 'leven', ctl: c })) : []),
+    ...fiets.fleet.filter((f) => f.kind === 'car' && f !== v && f.obj.visible && !f.quiet).map((f) => ({ obj: f.obj, half: f.half || 2, width: f.width || 1.8, kind: 'parked', solid: f.solid }))];
+  let best = null, bd = 1e9;
+  for (const e of cands) { if (!e.obj.visible) continue; const d = Math.hypot(e.obj.position.x - nx, e.obj.position.z - nz) - e.half; if (d < 1.6 && d < bd) { bd = d; best = e; } }
+  if (best) ramming.shove(best, fx, fz, sp, v === oofDrive.vehicle() ? 0.85 : v.kind === 'car' ? 0.6 : 0.22);
+}
 fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (oofDrive.active) oofDrive.honked(); }, onBorrow: (v) => { v.obj.userData.moved = true; if (v.solid) v.solid.moved = true; if (v.kind === 'car') { stats.add('borrowed'); if (!(autobestel && autobestel.onBorrow(v))) politie.witness('theft', v.obj.position.x, v.obj.position.z); } },
   onLeave: (v) => { if (autobestel) autobestel.onLeave(v); },
-  onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3.5) { const R = v.kind === 'car' ? 1.5 : 0.8, fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y); for (const w of walkers) { if (!w.visible || w.userData.down > 0 || (w.userData.walk && w.userData.walk.home)) continue; if (Math.hypot(w.position.x - player.position.x, w.position.z - player.position.z) < R) { hitStreetPerson(w, { x: fx, z: fz }); politie.witness('hit', w.position.x, w.position.z); } } } },
+  onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3.5) { const R = v.kind === 'car' ? 1.5 : 0.8, fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
+    const folkL = [...walkers.filter((w) => !(w.userData.walk && w.userData.walk.home)), ...(leven && leven.on ? leven.folk.filter((f) => f.on).map((f) => f.p) : [])];
+    for (const w of folkL) { if (!w.visible || w.userData.down > 0) continue; if (Math.hypot(w.position.x - player.position.x, w.position.z - player.position.z) < R) hitStreetPerson(w, { x: fx, z: fz }, sp * (v === oofDrive.vehicle() ? 1.15 : v.kind === 'car' ? 1 : 0.7)); } } },
   THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: 2.2, z: -6.2, h: Math.PI / 2 },
-  onCrash: (v, sp) => { if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); },
+  onCrash: (v, sp) => { if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
   busy: () => mission.active, frozen: () => state.inDialogue || state.inPC || !!(phone && phone.isOpen) || isPaused(), knocked: () => knock.t > 0 && !tripOn() });
+// ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet
+ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep, animate,
+  bubble: (p, t, c) => personBubble(p, t, c, p.userData.walk && p.userData.walk.police ? 'Politie' : ''), thump: (k) => { camPos.y += k; }, honk: () => honk(),
+  carShout: (o, t) => { if (o.userData && o.userData.bubble) say(o.userData.bubble, t); },
+  cops: () => [...walkers.filter((w) => w.userData.walk && w.userData.walk.police && !w.userData.walk.home), ...(leven && leven.on ? leven.folk.filter((f) => f.on && f.police).map((f) => f.p) : [])],
+  riding: () => fiets.current, speedOf: () => (fiets.current ? Math.abs(fiets.state.v) : 0),
+  indoors: () => isInside(player.position) || isInShop(player.position) || !!(winkels && winkels.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()) || !!(loods && loods.inside()),
+  busy: () => !!(mission.active || tripOn()) || state.step !== 'free', paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(),
+  witness: (k, x, z) => politie && politie.witness(k, x, z), arrest: () => !!(politie && politie.arrestNow()),
+  fine: (n, line) => { const paid = Math.min(state.money, n); if (paid) addMoney(-paid); stats.add('fines', paid); brep.add('kade', -2, 'fined on the street');
+    dialogue([line, ['Eddy Jr.', '...Hij liep zomaar in de weg.'], [line[0], `W ${n.toLocaleString('nl-NL')} boete.${paid < n ? ' U heeft niet genoeg bij u. De rest komt per post.' : ''} En gedraagt u zich.`]]); },
+  onUp: (p) => { const u = p.userData; if (u.walk && !u.walk.police) { u.walk.flee = true; u.walk.dir = Math.sign(p.position.x - player.position.x) || 1; } personBubble(p, ['Ik bel de politie!', 'Gek! Gestoorde gek!', 'Mijn moeder hoort hiervan!', 'Dit pik ik niet!', 'Ik ga naar De Telegraaf!', 'Mijn rug...'][Math.floor(Math.random() * 6)], '#e8a33d'); } });
 for (const [g, kind] of lendQ) adoptRide(g, kind); lendQ.length = 0;
 autobestel = createAutoBestel({ THREE, scene, player, state, day: () => econ.ensure().day, rank: () => rankNow(), roam: () => roam, fiets: () => fiets, politie: () => politie,
   makeCar: (o) => makeCar(THREE, canvasTex, o), solid, canvasTex, RC, dialogue, choice, toast, beep, addMoney, stats: () => stats, save: () => writeSave(), refresh: () => updateObjective() });
