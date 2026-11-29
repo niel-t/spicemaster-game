@@ -313,9 +313,8 @@ export function initMcwey(d) {
     if (cardAd) { const c = cardAd, a = S().sms.find((m) => m.ad && m.ad.id === c.id); cardAd = null; openAd(a ? a.ad : c); } else chat();
   });
   function chat() {
-    const s = S(); s.unread = 0;
     card.style.display = 'none'; show = 0; held = 0; wkS.clear();
-    d.wk.openChat({ name: 'McWey', img: hasImg ? IMG : null, ini: 'MW', sub: rnd(['online', 'typt...', 'laatst gezien vandaag om ' + (d.clock ? d.clock() : '03:12'), 'neemt niet op']), msgs: s.sms, onLink: (a) => openAd(a) });
+    const ph = d.phone(); if (ph && ph.openAt) ph.openAt(['contacts', 'mcwey', 'mcweySms']);
   }
   const meSay = (t) => { const s = S(); s.sms.push({ t, d: day(), at: d.clock ? d.clock() : '', me: true }); if (s.sms.length > 60) s.sms.splice(0, s.sms.length - 60); };
   const othersShowing = () => ['razsms', 'blksms', 'henksms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
@@ -404,7 +403,7 @@ export function initMcwey(d) {
     mcwey: () => {
       const s = S();
       return { t: 'McWey', items: [
-        { l: 'WhatsKaas', r: s.unread ? `${s.unread} new` : `${s.sms.length}`, act: () => { ctx.close(); chat(); } },
+        { l: 'WhatsKaas', r: s.unread ? `${s.unread} new` : `${s.sms.length}`, go: 'mcweySms', end: true },
         { l: 'Bellen', act: () => callHim(ctx) },
         { l: 'Kom jij langs?', act: () => ctx.say(`McWey: "${rnd(EXCUSE)}"`) },
         { l: 'Bij hem langs', act: () => { ctx.close(); dialogue([['Eddy Jr.', 'McWey. Zal ik vandaag langskomen?'], [MCW_NAME, rnd(['WIE IS DIT. Eddy?! Jij wil naar MIJ komen? Ik moet even zitten.', 'Is dit een grap? Is Razim bij je? Ok, ok, serieus?'])]], () => visitChoice()); } },
@@ -413,10 +412,9 @@ export function initMcwey(d) {
     },
     mcweySms: () => {
       const s = S(); s.unread = 0;
-      const list = s.sms.slice().reverse();
-      return { t: 'McWey > Berichten', items: list.length ? list.map((m) => m.ad
-        ? { l: `🔗${m.ad.m}`, r: m.ad.seen ? '' : '!', act: () => { ctx.close(); openAd(m.ad); } }
-        : { l: m.t.slice(0, 22) + (m.t.length > 22 ? '…' : ''), act: () => ctx.say(`dag ${m.d}${m.at ? ' ' + m.at : ''}: "${m.t}"`) }) : [{ l: '(nog niks)' }], foot: 'Links openen met Kies.' };
+      return { t: 'WhatsKaas: McWey', chat: true, items: s.sms.map((m) => m.ad
+        ? { l: `>> Kaasplaats\n${m.ad.m}\nW ${Math.round(m.ad.price).toLocaleString('nl-NL')}${m.ad.seen ? '' : ' (nieuw)'}`, ad: m.ad, at: m.at, d: m.d, act: () => { ctx.close(); openAd(m.ad); } }
+        : { l: m.t, me: !!m.me, at: m.at, d: m.d }), foot: rnd(['typt...', 'online', 'neemt niet op', 'laatst gezien ' + (d.clock ? d.clock() : '03:12')]) };
     },
   });
 
@@ -427,6 +425,7 @@ export function initMcwey(d) {
     if (held > 0) { show = held; held = 0; card.style.display = 'flex'; }
     for (let i = laterTexts.length - 1; i >= 0; i--) if ((laterTexts[i].t -= dt) <= 0) { queue(laterTexts[i].lines); laterTexts.splice(i, 1); }
     const ph = d.phone(), phBusy = !ph || ph.isOpen || ph.ringing;
+    if (ph && ph.isOpen && card.style.display === 'flex') { card.style.display = 'none'; show = 0; wkS.clear(); } // read it on the Shmokia
     if (q.length) { if (!phBusy && !othersShowing() && (gap -= dt) <= 0) pop(); return; }
     if (state.step !== 'free' || !unlocked()) return;
     const s = S();
