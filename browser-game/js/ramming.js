@@ -26,7 +26,9 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 export function createRamming(deps) {
   const { THREE, player } = deps;
-  const rag = createRagdolls();
+  const rag0 = createRagdolls(), hasRag = (p) => !!(p.userData.ps2 && p.userData.body);
+  // a dog or a pram has no skeleton: only people get the ragdoll, the rest just tumbles
+  const rag = { start: (p, ...a) => hasRag(p) && rag0.start(p, ...a), poke: (p, ...a) => hasRag(p) && rag0.poke(p, ...a), update: (p, ...a) => hasRag(p) && rag0.update(p, ...a), clear: (p) => hasRag(p) && rag0.clear(p) };
   const flying = new Set(); // people who were hit: in the air, sliding, or lying there
   const shoved = new Map(); // cars that were hit: { vx, vz, spin, t, z0, ry0, back }
   let cop = null; // the officer on foot who is after Eddy: { p, t, lost, said }
@@ -59,12 +61,13 @@ export function createRamming(deps) {
       if (Math.abs(hz) > 0.001) { r.vz = -r.vz * 0.45; rag.poke(p, 5, [0, Math.sign(hz)]); deps.beep(70, 0.08, 'square', 0.05); }
       if (r.y <= 0) { r.y = 0; if (r.vy < -3) { r.vy = -r.vy * 0.32; r.vx *= 0.6; r.vz *= 0.6; rag.poke(p, 4); deps.beep(55, 0.1, 'sine', 0.05); } else { r.vy = 0; r.air = false; } }
       p.rotation.y += r.spin * dt; r.spin *= 1 - dt * 1.5;
+      if (!u.ps2) p.rotation.z += r.spin * 1.6 * dt; // a dog or a pram has no ragdoll: it just tumbles
     } else if (r.rise <= 0) { // sliding to a stop, then lying there
       const k = Math.max(0, 1 - dt * 5); r.vx *= k; r.vz *= k; p.position.x += r.vx * dt; p.position.z += r.vz * dt; deps.collide(p.position, 0.3);
       if (Math.hypot(r.vx, r.vz) < 0.2) r.lie += dt;
-      if (r.lie > 2.6) { r.rise = 0.7; rag.clear(p); r.bodyX = u.body.rotation.x; }
+      if (r.lie > (u.ps2 ? 2.6 : 1.2)) { r.rise = 0.7; rag.clear(p); r.bodyX = u.body ? u.body.rotation.x : 0; r.rotZ = p.rotation.z; }
     } else { // getting up
-      r.rise -= dt; const k = Math.max(0, r.rise / 0.7); u.body.rotation.x = r.bodyX * k; u.body.position.y = 0;
+      r.rise -= dt; const k = Math.max(0, r.rise / 0.7); if (u.body) { u.body.rotation.x = r.bodyX * k; u.body.position.y = 0; } if (!u.ps2) p.rotation.z = Math.atan2(Math.sin(r.rotZ), Math.cos(r.rotZ)) * k;
       if (r.rise <= 0) { stand(p); return; }
     }
     p.position.y = r.y;
@@ -73,7 +76,7 @@ export function createRamming(deps) {
   function stand(p, quiet) {
     const u = p.userData; flying.delete(p); rag.clear(p);
     if (u.body) { u.body.rotation.x = 0; u.body.rotation.z = 0; u.body.position.y = 0; }
-    p.position.y = 0; u.ram = null; u.down = 0;
+    p.position.y = 0; u.ram = null; u.down = 0; if (!u.ps2) { p.rotation.x = 0; p.rotation.z = 0; }
     if (!quiet && deps.onUp) deps.onUp(p);
   }
   const isDown = (p) => !!(p.userData.ram);

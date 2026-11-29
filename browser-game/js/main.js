@@ -24,7 +24,8 @@ import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, 
 import { createKaasMap } from './kaasmap.js'; // the Map of Kaasland: aerial view + place list (PC + Oofmobiel)
 import { createJohan } from './johan.js';
 import { createStations } from './stations.js';
-import { createRamming } from './ramming.js'; // GTA-style hits: people fly (ragdoll), cars get shoved, the agent te voet gives chase // the repair table with Werkplaats-chef Henk, the inkoop computer with Willem de Inkoper
+import { createRamming } from './ramming.js';
+import { createDents } from './dents.js'; // dents, cracked glass, flying bits and smoke on crashed cars // GTA-style hits: people fly (ragdoll), cars get shoved, the agent te voet gives chase // the repair table with Werkplaats-chef Henk, the inkoop computer with Willem de Inkoper
 import { createVenues } from './venues.js'; // the street's two new ends: Club Monique (west) and Tryshtahn Auto (east) // Johan, the childhood friend with The Letter: a Miata on the road, a forklift in the hall
 import { createMabootaLaw } from './maboota.js'; // the Maboota in public: witnesses, Wijkagent Bakker at the door
 import { createStats } from './stats.js'; // cijfers en prestaties
@@ -80,7 +81,8 @@ import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schipta
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
 let mission = null; // Mission 1: Spekbuurt (js/mission.js)
 let loods = null; // js/loods.js, set up after the economy
-let stations = null, ramming = null, progT = 0; // js/stations.js, set up after De Loods; progT: when the next check for story unlocks runs (ms)
+let stations = null, ramming = null, progT = 0;
+let dents = { hit() {}, update() {}, damage: () => 0 }; // js/dents.js, made once the scene and the beeper exist (below) // js/stations.js, set up after De Loods; progT: when the next check for story unlocks runs (ms)
 let johan = null; // js/johan.js, set up after De Loods
 let venues = null; // js/venues.js: Club Monique and Tryshtahn Auto
 let autobestel = null; // js/autobestel.js
@@ -357,29 +359,60 @@ function tree(x, z, s = 1, TK = treeKit) { // TK: another kit for a free-roaming
   if (TK === treeKit && r() < 0.7) decals.push(['leaves', x + (r() - 0.5) * 1.6, z + (r() - 0.5) * 0.6, 1.8 + r(), r() * 6]);
   solid(x - 0.2, x + 0.2, z - 0.2, z + 0.2);
 }
-const frondTex = canvasTex(64, 256, (g, w, h) => {
-  g.strokeStyle = '#3a6a22'; g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, 0); g.stroke();
-  for (let y = 8; y < h - 6; y += 7) { const L = (w / 2 - 2) * Math.sin((y / h) * Math.PI) + 4; g.strokeStyle = y % 14 ? '#4f9a30' : '#5aa83a'; g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2, y + 6); g.lineTo(w / 2 - L, y); g.moveTo(w / 2, y + 6); g.lineTo(w / 2 + L, y); g.stroke(); }
-});
-const frondMat = new THREE.MeshLambertMaterial({ map: frondTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+// palms (Tristan 2026-11-29: "trees should look more realistic, this is a strange broken up and transparent tree"): each frond
+// is a real arching, V-folded blade, its texture a solid feather of overlapping leaflets (no see-through stripes), drawn at two
+// ages (green and a dry brown one hanging lower), on a ringed, tapering trunk with a crown shaft
+function frondTexOf(dry) {
+  return canvasTex(128, 512, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const C = dry ? ['#7a5a2a', '#9a7838', '#b8954a', '#5a4220'] : ['#2f5a1c', '#3f7a26', '#5a9a34', '#24481a'];
+    for (let y = 10; y < h - 4; y += 5) { // leaflets from the midrib out, overlapping so the blade reads solid
+      const t = y / h, L = (w / 2 - 3) * Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI), 0.7) * (0.85 + 0.15 * Math.sin(y * 1.7)) + 3;
+      for (const sd of [-1, 1]) {
+        const gr = g.createLinearGradient(w / 2, 0, w / 2 + sd * L, 0); gr.addColorStop(0, C[0]); gr.addColorStop(0.55, C[1]); gr.addColorStop(1, C[2]);
+        g.fillStyle = gr; g.beginPath(); g.moveTo(w / 2, y + 7); g.lineTo(w / 2 + sd * L, y - 2); g.lineTo(w / 2 + sd * (L - 6), y + 3); g.lineTo(w / 2, y + 12); g.closePath(); g.fill();
+        g.strokeStyle = C[3]; g.globalAlpha = 0.35; g.lineWidth = 1; g.beginPath(); g.moveTo(w / 2, y + 7); g.lineTo(w / 2 + sd * L, y - 2); g.stroke(); g.globalAlpha = 1;
+      }
+    }
+    g.strokeStyle = dry ? '#c8a860' : '#b8c870'; g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, 6); g.stroke(); // the midrib
+  });
+}
+const frondMat = new THREE.MeshStandardMaterial({ map: frondTexOf(false), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.75 });
+const frondDry = new THREE.MeshStandardMaterial({ map: frondTexOf(true), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 });
+// one blade: a spine that rises and arches over, a V cross-section (both halves folded down), u across, v along
+function frondGeo(L, W, rise, droop, fold) {
+  const N = 12, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, d = t * L, y = rise * d - droop * d * d, wd = W * Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI), 0.7) + 0.02;
+    for (const [sx, u] of [[-1, 0], [0, 0.5], [1, 1]]) { pos.push(sx * wd, y - (sx ? fold * wd : 0), d); uv.push(u, t); }
+  }
+  for (let i = 0; i < N; i++) { const a = i * 3; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const FRONDS = [frondGeo(2.6, 0.42, 0.55, 0.32, 0.55), frondGeo(2.3, 0.38, 0.9, 0.36, 0.5), frondGeo(2.8, 0.44, 0.25, 0.26, 0.6)], FROND_DRY = frondGeo(2.0, 0.34, -0.6, 0.12, 0.4);
+const palmBark = lam({ color: 0x8a6a48 }), palmRing = lam({ color: 0x6a5038 }), palmShaft = lam({ color: 0x6f7a3a }), coconutMat = lam({ color: 0x6a4a20 });
 function palm(x, z, s = 1) {
   const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
-  const bark = lam({ color: 0x8a6a48 }), lean = 0.12 + (Math.abs(x) % 3) * 0.05;
+  const r = rng(Math.round(x * 31 + z * 7 + 500)), lean = 0.12 + (Math.abs(x) % 3) * 0.05;
   let px = 0, py = 0;
-  for (let i = 0; i < 7; i++) { // gently curved, ringed trunk
-    const seg = cyl(0.17 - i * 0.012, 0.19 - i * 0.012, 0.75, bark, px, py + 0.37, 0, g, 8);
-    seg.rotation.z = -lean * (i / 6); px += Math.sin(lean * (i / 6)) * 0.75; py += 0.72;
+  for (let i = 0; i < 8; i++) { // gently curved trunk, thinner towards the top, a leaf-scar ring at every joint
+    const rb = 0.2 - i * 0.011, seg = cyl(rb - 0.01, rb, 0.68, palmBark, px, py + 0.34, 0, g, 10);
+    seg.rotation.z = -lean * (i / 7); seg.castShadow = true;
+    const ring = cyl(rb + 0.018, rb + 0.018, 0.06, palmRing, px, py + 0.02, 0, g, 10); ring.rotation.z = seg.rotation.z;
+    px += Math.sin(lean * (i / 7)) * 0.68; py += 0.66;
   }
-  for (let k = 0; k < 8; k++) { // drooping fronds: two planes per frond
-    const a = k / 8 * Math.PI * 2, fr = new THREE.Group(); fr.position.set(px, py + 0.1, 0); fr.rotation.y = a; g.add(fr);
-    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.4), frondMat); p1.rotation.set(-Math.PI / 2 + 0.55, 0, 0); p1.position.set(0, 0.25, 0.6); fr.add(p1);
-    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.2), frondMat); p2.rotation.set(-Math.PI / 2 - 0.5, 0, 0); p2.position.set(0, -0.05, 1.75); fr.add(p2);
-    p1.castShadow = p2.castShadow = true;
+  cyl(0.15, 0.17, 0.45, palmShaft, px, py + 0.2, 0, g, 10); // the smooth green crown shaft
+  const top = py + 0.42;
+  const blade = (geo, mat, a, tilt, y) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, y, 0); m.rotation.set(0, 0, 0); m.rotation.order = 'YXZ'; m.rotation.y = a; m.rotation.x = tilt; m.castShadow = true; g.add(m); return m; };
+  for (let k = 0; k < 14; k++) { // the green crown: three rings of fronds, the young ones standing up
+    const a = k * 2.4 + r() * 0.4, ring = k % 3; blade(FRONDS[ring], frondMat, a, -0.15 + ring * 0.12 + (r() - 0.5) * 0.15, top - ring * 0.05);
   }
-  for (let k = 0; k < 3; k++) cyl(0.09, 0.09, 0.16, lam({ color: 0x6a4a20 }), px + Math.cos(k * 2) * 0.18, py - 0.08, Math.sin(k * 2) * 0.18, g, 8);
+  for (let k = 0; k < 4; k++) blade(FROND_DRY, frondDry, k * 1.6 + r(), 0.35, top - 0.3); // old fronds hang down along the trunk
+  for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(ballGeoP, coconutMat); c.scale.setScalar(0.1); c.position.set(px + Math.cos(k * 1.7) * 0.2, top - 0.2, Math.sin(k * 1.7) * 0.2); g.add(c); }
   g.scale.setScalar(s);
   solid(x - 0.22, x + 0.22, z - 0.22, z + 0.22);
 }
+const ballGeoP = new THREE.SphereGeometry(1, 10, 8);
 for (let x = -54; x <= 54; x += 12) if (Math.abs(x - 14) > 3) (Math.abs(x / 12) % 2 === 0.5 || x === -6 || x === 30 ? palm : tree)(x, ROAD.bike1 + 0.45, x % 24 === 6 ? 1.05 : 0.9);
 { const tm = treeKit.build(); if (tm) scene.add(tm); }
 
@@ -574,11 +607,16 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
     box(0.045, hg, 0.09, frameMat, wx, y, F + 0.05, g, false); for (const k of [-0.17, 0.17]) box(ww, 0.045, 0.09, frameMat, wx, y + hg * k, F + 0.05, g, false);
     K.box(ww + 0.3, 0.16, 0.1, dark ? 0xf4f0e6 : STONE, wx, y + hg / 2 + 0.17, F + 0.06); K.box(0.16, 0.25, 0.12, dark ? 0xf4f0e6 : STONE, wx, y + hg / 2 + 0.19, F + 0.07); K.box(ww + 0.3, 0.08, 0.2, STONE, wx, y - hg / 2 - 0.13, F + 0.1);
   };
-  const floors = Math.floor((h - 1) / 2.8), nW = w >= 6.2 ? 3 : 2, ww = Math.min(1.1, (w / nW) * 0.5);
+  // a grid, not a scatter (Tristan 2026-11-29: "the window layouts are intersecting ... buildings should have aligning and
+  // logical window placement"): every storey has the same columns, the door sits in one of them on the ground floor, each upper
+  // storey starts above the one below (sill 0.6 m over its floor), and no window runs into the stone band under the gable
+  const nW = w >= 6.2 ? 3 : 2, ww = Math.min(1.1, (w / nW) * 0.5), cols = nW === 3 ? [-w * 0.3, 0, w * 0.3] : [-w * 0.23, w * 0.23];
+  const ground = shopSign ? 3.6 : 3.2, ST = 2.8, HG = [1.85, 1.7, 1.5, 1.3];
+  let floors = 0; while (floors < 6 && ground + floors * ST + 0.6 + HG[Math.min(floors, 3)] + 0.4 <= h - 0.1) floors++;
   for (let f = 0; f < floors; f++) {
-    const y = 3.5 + f * 2.8 + (shopSign && f === 0 ? 0.6 : 0), hg = [1.95, 1.8, 1.5, 1.25][Math.min(f, 3)] - (shopSign && f === 0 ? 0.7 : 0);
+    const hg = HG[Math.min(f, 3)], y = ground + f * ST + 0.6 + hg / 2;
     for (let k = 0; k < nW; k++) {
-      const wx = nW === 3 ? (k - 1) * w * 0.3 : (k - 0.5) * w * 0.46;
+      const wx = cols[k];
       pane(wx, y, ww, hg, (mi * 5 + f * 3 + k * 7) % 4 === 0);
       if (mi % 5 === 2 && f === 0 && nW === 2) for (const sx of [-1, 1]) K.box(ww * 0.46, hg, 0.05, door, wx + sx * (ww * 0.73 + 0.1), y, F + 0.05);
       if (f === 0 && (mi + k) % 3 === 0 && !shopSign) { K.box(ww + 0.1, 0.22, 0.24, 0x6a4a2a, wx, y - hg / 2 - 0.02, F + 0.22); for (let q = 0; q < 5; q++) K.geo(blobGeo(1 + (q % 4), 0), [0xc8402e, 0xf2c14e, 0xe8862c, 0x5f8a3c, 0xc8402e][(q + mi) % 5], wx - 0.4 + q * 0.2, y - hg / 2 + 0.17, F + 0.24, q, q * 2, 0, 0.15, 0.13, 0.15); } // geraniums
@@ -586,19 +624,19 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   }
   if (shopSign) shopfront(g, K, w, F, mi, shopSign);
   else if (!opt.noDoor) { // a painted door with a fanlight up two bluestone steps, and the tall windows of the voorkamer
-    const dx = w * 0.28;
+    const dx = cols[nW - 1]; // the door stands under the right-hand column of windows
     box(1.12, 2.95, 0.08, frameMat, dx, 1.48, F + 0.02, g, false); K.box(0.92, 2.12, 0.1, door, dx, 1.08, F + 0.04);
     for (const [py, ph] of [[1.6, 0.8], [0.62, 0.8]]) K.box(0.62, ph, 0.03, ((door >> 1) & 0x7f7f7f), dx, py, F + 0.1);
     box(0.92, 0.6, 0.07, oldGlassLit, dx, 2.52, F + 0.04, g, false); box(0.04, 0.6, 0.09, frameMat, dx, 2.52, F + 0.05, g, false);
     K.geo(ballGeo, 0xd8b040, dx - 0.32, 1.12, F + 0.12, 0, 0, 0, 0.045, 0.045, 0.045);
     K.box(0.14, 0.26, 0.14, 0x16181a, dx + 0.78, 2.3, F + 0.14); K.box(0.1, 0.16, 0.1, 0xffd9a0, dx + 0.78, 2.3, F + 0.16); // the lantern by the door
-    if (w > 6.4) { pane(-w * 0.34, 1.75, ww, 2.0, mi % 3 === 0); pane(-w * 0.08, 1.75, ww, 2.0, mi % 3 === 1); } else pane(-w * 0.2, 1.75, Math.min(1.25, ww + 0.15), 2.0, mi % 3 === 0);
-    if (mi % 6 === 1) graffiti(g, -w * 0.2, 0.42, F + 0.03, mi, 1.5);
+    for (let k = 0; k < nW - 1; k++) pane(cols[k], 1.7, ww, 1.9, (mi + k) % 3 === 0); // the voorkamer: 0.75 to 2.65, under the lintel band at 3.2
+    if (mi % 6 === 1) graffiti(g, cols[0], 0.42, F + 0.03, mi, 1.5);
   }
   // bluestone plinth, the steps, wall anchors, a zinc downpipe
   K.box(w - 0.04, 0.42, 0.06, 0x5c6064, 0, 0.21, F + 0.045);
-  if (!shopSign && !opt.noDoor) { K.box(1.4, 0.16, 0.62, 0x6a6e72, w * 0.28, 0.08, F + 0.33); K.box(1.2, 0.16, 0.34, 0x74787c, w * 0.28, 0.24, F + 0.19); }
-  for (let f = 1; f <= floors; f++) for (const sx of [-1, 1]) { const ax = sx * (w / 2 - 0.3), ay = 2.2 + f * 2.8 - 0.1; K.box(0.06, 0.5, 0.04, 0x1e1e20, ax, ay, F + 0.04); K.box(0.2, 0.05, 0.04, 0x1e1e20, ax, ay + 0.2, F + 0.04); }
+  if (!shopSign && !opt.noDoor) { K.box(1.4, 0.16, 0.62, 0x6a6e72, cols[nW - 1], 0.08, F + 0.33); K.box(1.2, 0.16, 0.34, 0x74787c, cols[nW - 1], 0.24, F + 0.19); }
+  for (let f = 0; f < floors; f++) for (const sx of [-1, 1]) { const ax = sx * (w / 2 - 0.3), ay = ground + f * ST - 0.15; /* wall anchors at each floor */ K.box(0.06, 0.5, 0.04, 0x1e1e20, ax, ay, F + 0.04); K.box(0.2, 0.05, 0.04, 0x1e1e20, ax, ay + 0.2, F + 0.04); }
   if (mi % 2 === 0) { const px = (mi % 4 ? 1 : -1) * (w / 2 - 0.12); K.cyl(0.055, 0.055, h - 0.2, 0x9aa0a4, px, (h - 0.2) / 2, F + 0.1, 8); K.cyl(0.07, 0.07, 0.12, 0x8a9094, px, 0.06, F + 0.1, 8); }
   { const km = K.build(); if (km) g.add(km); }
   mergeStatic(g);
@@ -3291,6 +3329,38 @@ function updateCanal(dt) {
   }
 }
 
+// ------------------------------------------------------------------ car against car
+// Tristan 2026-11-29: "cars should not pass through each other but should get hit, break and dent". A car's footprint is a
+// box (centre, length axis, half length, half width); traffic brakes for any car standing in its lane (a borrowed car left in
+// the road, Eddy at the wheel, a car shoved out of its bay), steers round one that does not move, and when they touch anyway
+// it is a crash: both dent (js/dents.js), the one that was hit gets shoved, Eddy's car gets pushed.
+function footOf(obj, half, width) { const a = obj.rotation.y, ux = Math.cos(a), uz = -Math.sin(a), h = half, w = width / 2;
+  return { obj, x: obj.position.x, z: obj.position.z, ux, uz, h, w, ex: Math.abs(ux) * h + Math.abs(uz) * w, ez: Math.abs(uz) * h + Math.abs(ux) * w }; }
+function boxHit(A, B) { // separating axes of two boxes on the ground: null, or { d: overlap, nx, nz: pushes A out of B }
+  const axes = [[A.ux, A.uz], [-A.uz, A.ux], [B.ux, B.uz], [-B.uz, B.ux]], dx = A.x - B.x, dz = A.z - B.z;
+  let best = null;
+  for (const [ax, az] of axes) {
+    const ra = A.h * Math.abs(A.ux * ax + A.uz * az) + A.w * Math.abs(-A.uz * ax + A.ux * az), rb = B.h * Math.abs(B.ux * ax + B.uz * az) + B.w * Math.abs(-B.uz * ax + B.ux * az);
+    const c = dx * ax + dz * az, o = ra + rb - Math.abs(c); if (o <= 0) return null;
+    if (!best || o < best.d) best = { d: o, nx: ax * (Math.sign(c) || 1), nz: az * (Math.sign(c) || 1) };
+  }
+  return best;
+}
+// the cars standing or driving about that are not traffic: borrowed cars, Eddy's own wheels, the Oofmobiel
+function roadCars() { return fiets ? fiets.fleet.filter((f) => f.kind === 'car' && f.obj.visible).map((f) => ({ ...footOf(f.obj, f.half || 2, f.width || 1.8), v: f, eddy: f === fiets.current })) : []; }
+function carCrash(c, ob, hitN, power) { // traffic car c ran into ob (a roadCars() entry); hitN pushes c out of ob
+  const u = c.userData, px = (c.position.x + ob.x) / 2, pz = (c.position.z + ob.z) / 2, P = new THREE.Vector3(px, 0.65, pz);
+  u.v = 0; u.crashT = 1.6; c.position.x += hitN.nx * hitN.d; // it does not go through
+  if (power < 1.8) return;
+  ob.obj.userData.half = ob.obj.userData.half || ob.h;
+  dents.hit(c, P, new THREE.Vector3(hitN.nx, 0, hitN.nz), power); dents.hit(ob.obj, P, new THREE.Vector3(-hitN.nx, 0, -hitN.nz), power);
+  if (ob.eddy) { // Eddy's car gets punted
+    const B = fiets.state, k = Math.min(1.4, power * 0.14); B.x -= hitN.nx * k; B.z -= hitN.nz * k; B.v *= 0.3; B.h += (Math.random() - 0.5) * Math.min(0.6, power * 0.05);
+    camPos.y += Math.min(0.5, power * 0.05); if (stats) stats.add('crashes', 1);
+  } else if (ramming && !ob.v.quiet) ramming.shove({ obj: ob.obj, half: ob.h, width: ob.w * 2, kind: 'parked', solid: ob.v.solid }, -hitN.nx, -hitN.nz, power, 0.7);
+  honk(); say(u.bubble, ob.eddy ? ['Rij ik jou aan of hoe zit het?!', 'MIJN BUMPER!', 'Dat gaat je geld kosten, vriend!', 'Verzekering! Nu!'][Math.floor(Math.random() * 4)] : ['Wie parkeert er nou OP de weg?!', 'Mijn lease-auto!', 'Wat doet die auto hier?!'][Math.floor(Math.random() * 3)]);
+}
+
 function updateStreet(dt) {
   const P = player.position;
   for (const c of traffic) {
@@ -3298,23 +3368,45 @@ function updateStreet(dt) {
     // brake for the player (or anyone) in our lane ahead, and for the car in front
     let free = 99;
     const ahead = (x, z, half) => { if (Math.abs(z - c.position.z) < 1.5) { const d = (x - c.position.x) * u.dir - u.half - half; if (d > -1) free = Math.min(free, d); } };
-    ahead(P.x, P.z, 0.4);
-    const byPlayer = free < 4;
-    for (const o of traffic) if (o !== c && o.userData.dir === u.dir) ahead(o.position.x, o.position.z, o.userData.half);
+    if (u.z0 === undefined) u.z0 = c.position.z;
+    const eddyCar = fiets && fiets.current && fiets.current.kind === 'car';
+    if (!eddyCar) ahead(P.x, P.z, 0.4);
+    let byPlayer = free < 4;
+    for (const o of traffic) if (o !== c && (o.userData.dir === u.dir || Math.abs(o.position.z - c.position.z) < 1.5)) ahead(o.position.x, o.position.z, o.userData.half);
+    // cars standing in the road: brake for them (the box, not just the middle)
+    const obs = roadCars(); let wall = null;
+    for (const ob of obs) { if (Math.abs(ob.z - c.position.z) > ob.ez + 0.85) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5 && d < free) { free = d; wall = ob; } }
+    if (wall && wall.eddy && free < 4) byPlayer = true;
+    // a car that is not going anywhere: after a while, round it through the other lane (when that is clear)
+    if (wall && !wall.eddy && free < 3 && u.v < 0.6) u.waitObs = (u.waitObs || 0) + dt; else if (!u.swerve) u.waitObs = 0;
+    if (!u.swerve && u.waitObs > 2.2) { const other = RC + (u.dir > 0 ? -1.5 : 1.5); let clear = true; for (const o of traffic) if (o !== c && o.userData.dir !== u.dir) { const d = (o.position.x - c.position.x) * u.dir; if (d > -6 && d < 32) clear = false; } if (clear) { u.swerve = { z: other, ob: wall.obj, back: wall.ex + u.half + 2 }; u.waitObs = 0; } }
+    if (u.swerve) { const ob = u.swerve.ob; if (!ob.visible || (c.position.x - ob.position.x) * u.dir > u.swerve.back) u.swerve = null; }
+    { const tz = u.swerve ? u.swerve.z : u.z0, dz = tz - c.position.z; if (Math.abs(dz) > 0.01 && !u.shoved) { c.position.z += dz * Math.min(1, dt * 1.6); c.rotation.y = (u.dir > 0 ? 0 : Math.PI) + Math.max(-0.35, Math.min(0.35, -dz * 0.25 * u.dir)) ; } else if (!u.shoved) c.rotation.y = u.dir > 0 ? 0 : Math.PI; }
+    if (u.swerve) { free = 99; for (const ob of obs) { if (ob.obj === u.swerve.ob || Math.abs(ob.z - c.position.z) > ob.ez + 0.85) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5) free = Math.min(free, d); } for (const o of traffic) if (o !== c && Math.abs(o.position.z - c.position.z) < 1.5) ahead(o.position.x, o.position.z, o.userData.half); }
+    if (u.crashT > 0) { u.crashT -= dt; free = 0; }
     // blocked by you: honk and shout; hit you if you jump in front at speed
     if (byPlayer && u.v < 2) { u.blockT += dt; u.honkT -= dt; if (u.blockT > 0.5 && u.honkT <= 0) { honk(); say(u.bubble, DRIVER_SHOUTS[Math.floor(Math.random() * DRIVER_SHOUTS.length)]); u.honkT = 2.6; } }
     else u.blockT = 0;
-    if (u.v > 2.5 && Math.abs(P.z - c.position.z) < 1.3 && Math.abs(P.x - c.position.x) < u.half + 0.45 && P.y < 0.3)
+    if (!eddyCar && u.v > 2.5 && Math.abs(P.z - c.position.z) < 1.3 && Math.abs(P.x - c.position.x) < u.half + 0.45 && P.y < 0.3)
       bump(u.dir * (3 + u.v * 0.9), Math.sign(P.z - c.position.z || 1) * 5, 6.5, 'You bounced off a ' + c.userData.model + '.');
     const want = u.shoved || free < 2.5 ? 0 : free < 9 ? u.vmax * (free - 2.5) / 6.5 : u.vmax;
     u.v += Math.max(-12 * dt, Math.min(4 * dt, want - u.v));
     c.position.x += u.v * u.dir * dt;
+    if (!u.shoved) { const me = footOf(c, u.half, 1.9); // touching a road car anyway (Eddy pulled out in front of it): a crash, never a pass-through
+      for (const ob of roadCars()) { if (Math.abs(ob.x - c.position.x) > ob.ex + u.half + 1 || Math.abs(ob.z - c.position.z) > ob.ez + 1.5) continue; const h = boxHit(me, ob); if (!h) continue;
+        const pw = Math.abs(u.v) + (ob.eddy ? Math.abs(fiets.state.v) * 0.6 : 0); if (u.crashT > 0 && pw < 1.8) { c.position.x += h.nx * h.d; continue; } carCrash(c, ob, h, Math.max(pw, u.v)); me.x = c.position.x; } }
     { const [lo, hi] = lifeWin(); if (u.dir > 0 ? c.position.x > hi : c.position.x < lo) c.position.x = u.dir > 0 ? lo : hi; else if (u.dir > 0 ? c.position.x < lo - 30 : c.position.x > hi + 30) c.position.x = u.dir > 0 ? lo : hi; }
     const bu = u.bubble.userData; if (bu.life > 0) { bu.life -= dt; if (bu.life <= 0) u.bubble.visible = false; }
     const sd = u.solid; sd.off = knock.t > 0; sd.minx = c.position.x - u.half; sd.maxx = c.position.x + u.half; sd.minz = c.position.z - 0.95; sd.maxz = c.position.z + 0.95;
   }
   for (const b of cyclists) {
     const u = b.userData;
+    if (u.crash) { // knocked over by Eddy (crashCyclist): it lies in the lane until the riders are back up
+      u.crash.t += dt; b.rotation.x += (u.crash.tip - b.rotation.x) * Math.min(1, dt * 9);
+      const bu = u.bubble.userData; if (bu.life > 0) { bu.life -= dt; if (bu.life <= 0) u.bubble.visible = false; }
+      if (u.crash.t > 12) { for (const r of u.riders) if (r.userData.cyclist) { if (ramming) ramming.stand(r, true); remountCyclist(r); } if (u.crash) { u.crash = null; b.rotation.x = 0; } }
+      continue;
+    }
     let free = 99, byPlayer = false;
     if (Math.abs(P.z - b.position.z) < 0.9) { const d = (P.x - b.position.x) * u.dir - u.len - 0.3; if (d > -0.8) { free = Math.min(free, d); byPlayer = d < 2.5; } }
     for (const o of cyclists) if (o !== b && o.userData.dir === u.dir) { const d = (o.position.x - b.position.x) * u.dir - u.len - o.userData.len - 0.6; if (d > -1) free = Math.min(free, d); }
@@ -3387,7 +3479,7 @@ function updateStreet(dt) {
 function tickBubble(o, dt) { const b = o.userData.bubble, bu = b && b.userData; if (bu && bu.life > 0) { bu.life -= dt; if (bu.life <= 0) b.visible = false; } }
 
 // ------------------------------------------------------------------ loop
-let current = null; const walkFrom = { x: 0, z: 0 };
+let current = null; const walkFrom = { x: 0, z: 0 }, unstick = { x: 0, z: 0, t: 0 };
 const clock = new THREE.Clock();
 const occl = new THREE.Raycaster();
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
@@ -3436,7 +3528,16 @@ function tick() {
     let dr = target - player.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
     player.rotation.y += dr * Math.min(1, dt * 20);
   }
-  if (!(loods && loods.driving()) && !riding) collide(player.position, 0.38);
+  if (!(loods && loods.driving()) && !riding) {
+    const bx = player.position.x, bz = player.position.z; collide(player.position, 0.38);
+    // wedged (between boxes that push him back and forth, e.g. a car shoved against a wall): after a second of walking
+    // without getting anywhere, put Eddy on the nearest free spot. Tristan 2026-11-29: "im stuck now i cant move"
+    const want = Math.hypot(moveV.x, moveV.z) * dt, got = Math.hypot(player.position.x - unstick.x, player.position.z - unstick.z);
+    const chk = player.position.clone(); collide(chk, 0.38); const wedged = chk.distanceTo(player.position) > 0.01; // still overlapping after the push: boxes fighting over him (a plain wall settles)
+    if (canMove && len && !mOn && want > 0.004 && got < want * 0.15 && wedged) unstick.t += dt; else unstick.t = Math.max(0, unstick.t - dt * 2);
+    if (unstick.t > 1.0) { unstick.t = 0; outer: for (let r = 0.6; r <= 6; r += 0.4) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, c = new THREE.Vector3(bx + Math.cos(a) * r, 0, bz + Math.sin(a) * r), c0 = c.clone(); collide(c, 0.45); if (c.distanceTo(c0) < 1e-4) { player.position.x = c.x; player.position.z = c.z; break outer; } } }
+    unstick.x = player.position.x; unstick.z = player.position.z;
+  }
   if (!riding) animate(player, Math.hypot(moveV.x, moveV.z), dt);
   updateMelee(dt);
   if (!(freddy && freddy.update(dt))) { // Freddy Sr. back home: js/freddy.js walks him behind Eddy
@@ -3456,7 +3557,7 @@ function tick() {
   const toR = Math.atan2(player.position.x - russian.position.x, player.position.z - russian.position.z);
   if (isInShop(player.position)) { let dr = toR - russian.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); russian.rotation.y += dr * Math.min(1, dt * 4); }
   animate(russian, 0, dt);
-  if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); if (ramming) ramming.update(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); }
+  if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); if (ramming) ramming.update(dt); dents.update(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); }
   setDuck('fight', score.on ? 0 : 1); // the fight score replaces the street song
   const inJ = !mOn && updateJoint(dt);
   // naknikim walk to the table, then work: stir, and run little jobs around De Loods (js/naknikwork.js)
@@ -3888,11 +3989,52 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done) && !mission.active && !tripOn(), away: () => !!mission.active || tripOn(),
   fmtH: (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`, onDelivered: (who) => { if (stats) stats.add('spoed'); if (brep && who === 'eddy') brep.add('kade', 0.5); } });
 { const sc = npcs.CAST.find((c) => c.id === 'shooki'); if (sc) { const show0 = sc.show; sc.show = () => show0() && !(spoed && spoed.shookiBusy()); } } // out with the Kangoo, or carrying bags in his own figure
-leven = createStraatLeven({ THREE, scene, player, solid, low: IS_PHONE, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
+leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCars(), low: IS_PHONE, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6 } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
-window.__sme = { get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
+window.__sme = { get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
 aeroWorld = createAeroWorld({ THREE, scene, renderer, hemi, sun, water, post, busy: () => mission.active });
+// running people over (js/ramming.js). Tristan 2026-11-29: "not on everybody ... the bike lane ... the dogwalker". The vehicle is a
+// capsule from its tail to its nose, so the front wheel or the bumper hits, not only Eddy's seat; everybody on the street counts:
+// walkers and whatever they walk (dog, kid, pram), the district folk, the ticket inspectors, cyclists in the bike lane (they come
+// off their bike), the protest picket.
+let ramPicketT = 0;
+function ramSweep(v, sp) {
+  const B = fiets.state, fx = Math.sin(B.h), fz = Math.cos(B.h), car = v.kind === 'car';
+  const front = car ? (v.half || 2) + 0.2 : 0.95, back = car ? (v.half || 2) : 0.8, R = (car ? 0.95 : 0.35) + 0.3;
+  const hits = (x, z, r = 0) => { const dx = x - B.x, dz = z - B.z, t = Math.max(-back, Math.min(front, dx * fx + dz * fz)); return Math.hypot(dx - fx * t, dz - fz * t) < R + r; };
+  const f = { x: fx, z: fz }, k = v === oofDrive.vehicle() ? 1.15 : car ? 1 : 0.7;
+  const people = [...walkers.filter((w) => !(w.userData.walk && w.userData.walk.home)), ...officers.map((o) => o.p), ...(leven && leven.on ? leven.folk.filter((q) => q.on).map((q) => q.p) : [])];
+  for (const w of people) {
+    if (!w.visible || w.userData.down > 0) continue;
+    const cp = w.userData.walk && w.userData.walk.comp, cpHit = !!(cp && cp.obj && cp.obj.visible && !(cp.obj.userData.ram) && hits(cp.obj.position.x, cp.obj.position.z, 0.1));
+    if (cpHit) ramming.fling(cp.obj, fx, fz, sp * k * 0.9, { line: cp.type === 'dog' ? 'KAI! KAI!' : undefined });
+    if (cpHit || hits(w.position.x, w.position.z)) hitStreetPerson(w, f, sp * k * (cpHit ? 0.6 : 1)); // the leash drags the owner along
+    if (cpHit) personBubble(w, cp.type === 'dog' ? 'MIJN HOND!' : cp.type === 'kid' ? 'MIJN KIND!' : 'Mijn kinderwagen!', '#ff4a4a');
+  }
+  for (const c of cyclists) {
+    const u = c.userData; if (!c.visible || u.crash) continue;
+    if (hits(c.position.x, c.position.z, 0.15) || hits(c.position.x + u.len * 0.8, c.position.z, 0.15) || hits(c.position.x - u.len * 0.8, c.position.z, 0.15)) crashCyclist(c, fx, fz, sp * k);
+  }
+  if (activists && activists.people && performance.now() > ramPicketT) for (const q of activists.people) { if (!q.visible) continue; const wp = q.getWorldPosition(new THREE.Vector3()); if (hits(wp.x, wp.z)) { ramPicketT = performance.now() + 900; activists.melee(new THREE.Vector3(fx, 0, fz)); break; } }
+}
+// a cyclist Eddy rode or drove into: the riders come off (ragdolls), the bike falls over in the lane; when they are back up
+// they pick it up and ride on
+function crashCyclist(c, fx, fz, sp) {
+  const u = c.userData; u.crash = { n: u.riders.length, t: 0, tip: (Math.random() < 0.5 ? -1 : 1) * 1.35 }; u.v = 0;
+  for (const r of u.riders) {
+    const ru = r.userData; ru.seat = { pos: r.position.clone(), rot: r.rotation.clone(), sy: r.scale.y }; ru.cyclist = c;
+    scene.attach(r); r.rotation.set(0, r.rotation.y, 0); r.scale.y = 1;
+    hitStreetPerson(r, { x: fx, z: fz }, Math.max(4, sp * 0.85));
+  }
+  bell(); if (u.bubble) say(u.bubble, ['MIJN FIETS!', 'Ik had VOORRANG!', 'Fietspad! FIETSPAD!', 'Mijn wiel is een pretzel!'][Math.floor(Math.random() * 4)], '#2fb8a8');
+}
+function remountCyclist(r) {
+  const ru = r.userData, c = ru.cyclist; if (!c) return; ru.cyclist = null;
+  const u = c.userData; if (u.crash) { u.crash.n--; const rx = Math.max(c.position.x - 8, Math.min(c.position.x + 8, r.position.x)); u.crash.x = (u.crash.x === undefined ? rx : (u.crash.x + rx) / 2); }
+  c.add(r); if (ru.seat) { r.position.copy(ru.seat.pos); r.rotation.copy(ru.seat.rot); r.scale.y = ru.seat.sy; } r.position.y = ru.seat ? ru.seat.pos.y : r.position.y;
+  if (u.crash && u.crash.n <= 0) { c.position.x = u.crash.x; c.rotation.x = 0; u.crash = null; }
+}
 // the car Eddy just drove into (js/bikes.js onCrash): the nearest one in front of his nose gets shoved (js/ramming.js)
 function shoveCarAhead(v, sp) {
   const B = fiets.state, fx = Math.sin(B.h), fz = Math.cos(B.h), reach = (v.half || 0.9) + 1.2, nx = B.x + fx * reach, nz = B.z + fz * reach;
@@ -3902,16 +4044,19 @@ function shoveCarAhead(v, sp) {
   let best = null, bd = 1e9;
   for (const e of cands) { if (!e.obj.visible) continue; const d = Math.hypot(e.obj.position.x - nx, e.obj.position.z - nz) - e.half; if (d < 1.6 && d < bd) { bd = d; best = e; } }
   if (best) ramming.shove(best, fx, fz, sp, v === oofDrive.vehicle() ? 0.85 : v.kind === 'car' ? 0.6 : 0.22);
+  if (v.kind !== 'car') return;
+  const P = new THREE.Vector3(B.x + fx * ((v.half || 2) + 0.1), 0.6, B.z + fz * ((v.half || 2) + 0.1)); v.obj.userData.half = v.obj.userData.half || v.half;
+  dents.hit(v.obj, P, new THREE.Vector3(-fx, 0, -fz), sp * (best ? 0.85 : 0.6)); // Eddy's own bonnet
+  if (best) { best.obj.userData.half = best.obj.userData.half || best.half; dents.hit(best.obj, P, new THREE.Vector3(fx, 0, fz), sp); if (best.ctl) best.ctl.crashT = 1.6; }
 }
 fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (oofDrive.active) oofDrive.honked(); }, onBorrow: (v) => { v.obj.userData.moved = true; if (v.solid) v.solid.moved = true; if (v.kind === 'car') { stats.add('borrowed'); if (!(autobestel && autobestel.onBorrow(v))) politie.witness('theft', v.obj.position.x, v.obj.position.z); } },
   onLeave: (v) => { if (autobestel) autobestel.onLeave(v); },
-  onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3.5) { const R = v.kind === 'car' ? 1.5 : 0.8, fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
-    const folkL = [...walkers.filter((w) => !(w.userData.walk && w.userData.walk.home)), ...(leven && leven.on ? leven.folk.filter((f) => f.on).map((f) => f.p) : [])];
-    for (const w of folkL) { if (!w.visible || w.userData.down > 0) continue; if (Math.hypot(w.position.x - player.position.x, w.position.z - player.position.z) < R) hitStreetPerson(w, { x: fx, z: fz }, sp * (v === oofDrive.vehicle() ? 1.15 : v.kind === 'car' ? 1 : 0.7)); } } },
+  onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3) ramSweep(v, sp); },
   THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: 2.2, z: -6.2, h: Math.PI / 2 },
   onCrash: (v, sp) => { if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
   busy: () => mission.active, frozen: () => state.inDialogue || state.inPC || !!(phone && phone.isOpen) || isPaused(), knocked: () => knock.t > 0 && !tripOn() });
 // ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet
+dents = createDents({ THREE, scene, beep });
 ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep, animate,
   bubble: (p, t, c) => personBubble(p, t, c, p.userData.walk && p.userData.walk.police ? 'Politie' : ''), thump: (k) => { camPos.y += k; }, honk: () => honk(),
   carShout: (o, t) => { if (o.userData && o.userData.bubble) say(o.userData.bubble, t); },
@@ -3922,7 +4067,7 @@ ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep,
   witness: (k, x, z) => politie && politie.witness(k, x, z), arrest: () => !!(politie && politie.arrestNow()),
   fine: (n, line) => { const paid = Math.min(state.money, n); if (paid) addMoney(-paid); stats.add('fines', paid); brep.add('kade', -2, 'fined on the street');
     dialogue([line, ['Eddy Jr.', '...Hij liep zomaar in de weg.'], [line[0], `W ${n.toLocaleString('nl-NL')} boete.${paid < n ? ' U heeft niet genoeg bij u. De rest komt per post.' : ''} En gedraagt u zich.`]]); },
-  onUp: (p) => { const u = p.userData; if (u.walk && !u.walk.police) { u.walk.flee = true; u.walk.dir = Math.sign(p.position.x - player.position.x) || 1; } personBubble(p, ['Ik bel de politie!', 'Gek! Gestoorde gek!', 'Mijn moeder hoort hiervan!', 'Dit pik ik niet!', 'Ik ga naar De Telegraaf!', 'Mijn rug...'][Math.floor(Math.random() * 6)], '#e8a33d'); } });
+  onUp: (p) => { const u = p.userData; if (u.cyclist) { remountCyclist(p); personBubble(p, ['Mijn knie...', 'Ik bel mijn advocaat!', 'Lekker dan.', 'Gestoorde automobilist!'][Math.floor(Math.random() * 4)], '#e8a33d'); return; } if (u.walk && !u.walk.police) { u.walk.flee = true; u.walk.dir = Math.sign(p.position.x - player.position.x) || 1; } personBubble(p, ['Ik bel de politie!', 'Gek! Gestoorde gek!', 'Mijn moeder hoort hiervan!', 'Dit pik ik niet!', 'Ik ga naar De Telegraaf!', 'Mijn rug...'][Math.floor(Math.random() * 6)], '#e8a33d'); } });
 for (const [g, kind] of lendQ) adoptRide(g, kind); lendQ.length = 0;
 autobestel = createAutoBestel({ THREE, scene, player, state, day: () => econ.ensure().day, rank: () => rankNow(), roam: () => roam, fiets: () => fiets, politie: () => politie,
   makeCar: (o) => makeCar(THREE, canvasTex, o), solid, canvasTex, RC, dialogue, choice, toast, beep, addMoney, stats: () => stats, save: () => writeSave(), refresh: () => updateObjective() });

@@ -44,13 +44,14 @@ export function createStraatLeven(deps) {
   }
   function update(dt) {
     if (!streets || !built) return;
-    const E = deps.eddy(), px = player.position.x, pz = player.position.z;
+    const E = deps.eddy(), px = player.position.x, pz = player.position.z, BL = deps.blockers ? deps.blockers() : []; // BL: cars standing in the road (main.js roadCars)
     for (const c of cars) {
       if (!c.on) { c.wait = (c.wait || 0) - dt; if (c.wait <= 0) drop(c, true); continue; }
       const p = c.g.position;
       // brake for Eddy (on foot or at the wheel) and for the car in front
       let gap = 1e9; const dE = (E.x - p.x) * c.dir; if (dE > 0 && Math.abs(E.z - p.z) < 1.3 + E.r) gap = dE - c.half - E.r;
       for (const o of cars) if (o !== c && o.on && o.s === c.s && o.dir === c.dir) { const d = (o.g.position.x - p.x) * c.dir; if (d > 0) gap = Math.min(gap, d - c.half - o.half); }
+      for (const b of BL) if (Math.abs(b.z - p.z) < b.ez + 0.85) { const d = (b.x - p.x) * c.dir - c.half - b.ex; if (d > -1.5) gap = Math.min(gap, d); } // never through a car
       const B = c.s.rings && c.s.ring ? bend(c.s.rings, p.x + c.dir * 4, c.z0, c.s.ring.car, c.s.ring.L) : null, top = B ? 4.6 : 7.5; // slow into the rotonde
       const want = c.shoved || gap < 1.5 ? 0 : gap < 9 ? Math.min(top, gap * 0.9) : top; c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 5 : 1.2));
       p.x += c.dir * c.v * dt;
