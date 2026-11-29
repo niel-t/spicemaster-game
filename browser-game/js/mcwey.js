@@ -317,7 +317,7 @@ export function initMcwey(d) {
     const ph = d.phone(); if (ph && ph.openAt) ph.openAt(['contacts', 'mcwey', 'mcweySms']);
   }
   const meSay = (t) => { const s = S(); s.sms.push({ t, d: day(), at: d.clock ? d.clock() : '', me: true }); if (s.sms.length > 60) s.sms.splice(0, s.sms.length - 60); };
-  const othersShowing = () => ['razsms', 'blksms', 'henksms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
+  const othersShowing = () => [...document.querySelectorAll('.wk-stack')].some((el) => el !== card && el.style.display === 'flex') || ['blksms', 'henksms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
 
   function sendLink(kind) {
     const a = newAd(kind), intro = draw(isWatch(a) ? LINK_WATCH : LINK_INTRO);

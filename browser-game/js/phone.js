@@ -153,6 +153,7 @@ export function initPhone(d) {
     const t = smsQueue.shift(), e = raz();
     e.razimSms.push({ t, d: e.day }); if (e.razimSms.length > 40) e.razimSms.splice(0, e.razimSms.length - 40);
     e.razimUnread = (e.razimUnread || 0) + 1;
+    if (d.onRazimText) d.onRazimText(); // js/chats.js: his chat can be answered again
     const at = d.clock ? d.clock() : ''; e.razimSms[e.razimSms.length - 1].at = at;
     rzS.push(t, { at, unread: e.razimUnread });
     smsEl.style.display = 'flex'; smsShow = 4.2; smsGap = 1.4 + Math.random() * 1.6;
@@ -162,7 +163,7 @@ export function initPhone(d) {
   smsEl.addEventListener('click', (ev) => { ev.stopPropagation(); smsEl.style.display = 'none'; smsShow = 0; rzS.clear(); if (!busy()) razimChat(); });
   function razimChat() {
     smsEl.style.display = 'none'; smsShow = 0; smsHeld = 0; rzS.clear();
-    openAt(['contacts', 'razim', 'razimsms']);
+    openAt(['contacts', 'razim', 'wk_razim']);
   }
   smsEl.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   function talkRazim(eddyCalls) {
@@ -232,7 +233,7 @@ export function initPhone(d) {
       if (state.table) list.push({ l: 'Kruidenbeurs', go: 'beurs' });
       { const hc = d.henkContact ? d.henkContact() : econ.has('prognose') ? { l: 'Henk Cijfer', go: 'henk' } : null; if (hc) list.push(hc); } // js/henk.js: calls, texts, an appointment
       if (econ.has('geruchten')) list.push({ l: 'De Fluisteraar', go: 'fluist' });
-      if (d.freddyBack && d.freddyBack()) list.push({ l: 'Pa', act: () => { close(); if (d.freddyChat) d.freddyChat(); } }); // Freddy Sr., back from Costa del Kaas (js/freddy.js)
+      // Pa (Freddy Sr.) and Tryshtahn Auto come from js/chats.js through extraContacts: a Pa screen with Bellen + WhatsKaas
       if (d.extraContacts) list.push(...d.extraContacts()); // js/blokaas.js: the rivals, once Eddy knows them
       list.push({ l: 'Tante Gerda', go: 'gerda' });
       return { t: 'Contacten', items: list, foot: `W ${state.money.toLocaleString('nl-NL')}` };
@@ -243,11 +244,11 @@ export function initPhone(d) {
         if (e.phoneOrder) return say('"Morgen abi, Shooki brengt. Tamam!"');
         if (e.phoneDay === e.day) return say('"Vandaag heb ik al, abi. Morgen bellen!"');
         close(); talkHakan(true);
-      } }, { l: 'Kip op voorraad', r: `${Math.floor(econ.blendOf('kip').kg)}kg` }] };
+      } }, ...(d.chatItem ? [d.chatItem('hakan')] : []), { l: 'Kip op voorraad', r: `${Math.floor(econ.blendOf('kip').kg)}kg` }] };
     },
     shooki() {
       const e = econ.ensure();
-      return { t: 'Shooki', items: [{ l: 'Bellen', act: () => { close(); talkShooki(); } }, { l: 'Blend wegbrengen', go: 'groot' }], foot: `Groothandel wil nog ${e.wholesaleLeft} kg` };
+      return { t: 'Shooki', items: [{ l: 'Bellen', act: () => { close(); talkShooki(); } }, ...(d.chatItem ? [d.chatItem('shooki')] : []), { l: 'Blend wegbrengen', go: 'groot' }], foot: `Groothandel wil nog ${e.wholesaleLeft} kg` };
     },
     groot() {
       const e = econ.ensure(), items = econ.BLENDS.filter((b) => econ.blendOf(b.id).kg >= 1).map((b) => ({ l: b.name, r: `W${econ.wholesalePrice(b.id)}`, act: () => {
@@ -287,7 +288,7 @@ export function initPhone(d) {
     razim() {
       const e = raz(); e.razimUnread = 0;
       return { t: 'Razim', items: [
-        { l: 'WhatsKaas', r: `${e.razimSms.length}`, go: 'razimsms', end: true },
+        { l: 'WhatsKaas', r: `${e.razimSms.length}`, go: 'wk_razim', end: true },
         { l: 'Bellen', act: () => { close(); talkRazim(true); } },
         { l: 'Blokkeren', act: () => say(rnd(['Razim: "did you just try to block me? lol. shoarma?"', 'Nummer geblokkeerd. ...Razim belt via Shooki.', 'Weet u het zeker? Razim weet het niet.'])) },
       ] };
@@ -418,6 +419,7 @@ export function initPhone(d) {
     if (busy()) { if (smsEl.style.display !== 'none') { smsEl.style.display = 'none'; smsHeld = Math.max(smsShow, 2.5); } smsShow = 0; return; } // a text that came in mid-fight shows again afterwards
     if (smsHeld > 0) { smsShow = smsHeld; smsHeld = 0; smsEl.style.display = 'flex'; }
     if (isOpen && smsEl.style.display === 'flex') { smsEl.style.display = 'none'; smsShow = 0; rzS.clear(); } // the Shmokia itself is open: read it there
+    if (isOpen && stack.at(-1) === 'wk_razim' && smsQueue.length) { if ((smsGap -= dt) <= 0) { popSms(); smsEl.style.display = 'none'; smsShow = 0; rzS.clear(); raz().razimUnread = 0; sel = -1; render(); } return; } // his answer, live in the open chat
     if (ringing || isOpen || !usable()) return;
     if (smsQueue.length) { if ((smsGap -= dt) <= 0) popSms(); return; }
     if (state.step !== 'free' || !met('shooki') || (state.tut && !state.tut.done)) return;
