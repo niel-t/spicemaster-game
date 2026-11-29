@@ -6,7 +6,9 @@
 // - He never visits Eddy. He only asks Eddy to come to HIM (gamen, a toertje that starts at his place). Go and two hours
 //   pass (klok.pass) and he leaves Eddy alone for a few days; ask him to come over instead and he always has an excuse.
 // Texts and calls wait while Eddy is in a fight, a menu or a conversation (phone.js ring() queues the call, the SMS card
-// waits here) and never cover Razim's or Blokaas's texts. At most one McWey call a market day, two text bursts.
+// waits here) and never cover Razim's or Blokaas's texts. At most one McWey call a market day, three text bursts plus
+// one at night (he texts at any hour, each text shows the clock). Questions he answers himself: PROPHECY.
+// When Eddy calls HIM he never picks up: voicemail, then a text a bit later (NO_PICKUP).
 // Portrait: ./assets/face_mcwey.jpg (tools/portraits/cast.js, from his Neon Vice photo); initials if it is missing.
 
 const IMG = './assets/face_mcwey.jpg';
@@ -100,6 +102,37 @@ const NOTIME = [
   ['vroeger kwam je elke avond', 'nu ben je een zakenman', 'ik mis je man'],
   ['ik heb pizza besteld', 'voor twee', 'je hebt 20 minuten', 'kom dan'],
   ['Razim zegt dat hij je wél ziet', 'is dat waar', 'kies je Razim boven mij'],
+];
+// 2026-11-29 Tristan: he texts at any hour, asks questions and answers them himself (self-fulfilling prophecy)
+const PROPHECY = [
+  ['eddy heb je tijd vanavond', 'nee he', 'dacht ik al', 'laat maar'],
+  ['ga je deze link weer negeren', 'ja', 'zie je, ik ken je'],
+  ['zal ik je bellen', 'je neemt toch niet op', 'ik bel niet'],
+  ['denk je dat Ruud me ooit opslag geeft', 'nee', 'precies. ik ook niet', 'dus waarom zou ik het vragen'],
+  ['zeg je nu weer dat hij te duur is', 'ja dat zeg je', 'ik wist het', 'daarom vraag ik het jou niet meer', 'wat vind je ervan'],
+  ['ben je boos op mij', 'je antwoordt niet dus ja', 'ok'],
+  ['zou het mis gaan als ik die Porsjee koop', 'ja waarschijnlijk', 'alles gaat mis bij mij', 'dus ik kan hem net zo goed kopen'],
+  ['wedden dat je dit pas morgen leest', 'zie je'],
+  ['ik ga solliciteren bij een ander bedrijf', 'ze nemen me toch niet aan', 'dus ik doe het niet', 'zie je, Kaapra voor altijd'],
+];
+const NIGHT = [
+  ['ben je wakker', 'ik ook niet', 'kaasplaats is nu het beste trouwens', 'minder concurrentie'],
+  ['03:00 en ik denk aan V8\'s', 'is dat normaal'],
+  ['kan niet slapen', 'nachtdienst ritme', 'wat vind jij van een Bentlee', 'eerlijk zijn'],
+  ['eddy', 'eddy', 'slaap je', 'ok dan morgen', 'of nu'],
+  ['ik lig in bed met een spreadsheet', 'als ik 84 maanden financier', 'dan kan het', 'denk ik', 'reageer niet nu, slaap maar', 'maar wat vind je'],
+];
+const NO_PICKUP = [ // Eddy calls him: he never picks up, then texts
+  ['je belde?', 'wat is er', 'ik neem nooit op, dat weet je', 'stuur gewoon een berichtje'],
+  ['gemiste oproep van Eddy??', 'wie belt er nou nog', 'ben je ok', 'typ het maar'],
+  ['sorry zat in de pauze', 'telefoon lag in mijn kluisje', 'mijn kluisje bij Kaapra heeft geen bereik', 'wat wilde je'],
+  ['ik zag je bellen', 'ik dacht: dat zal wel over die link gaan', 'dus. wat vond je ervan'],
+];
+const VOICEMAIL = [
+  '"Met McWey. Ik neem niet op. Niet persoonlijk bedoeld. Stuur een appje." *piep*',
+  '"Dit is de voicemail van McWey. Ik bel nooit terug. Ik app terug." *piep*',
+  '"Hallo? ...Haha nee, dit is een voicemail. Pakt iedereen. Appen!" *piep*',
+  'Tuut... tuut... tuut... tuut... tuut... (McWey neemt niet op)',
 ];
 const AFTER_NO = ['ok', 'tuurlijk', 'volgende keer dan', 'dat zeg je altijd'];
 const SULK = [['ok', 'dat was hard eddy'], ['wauw', 'ik vroeg alleen je mening'], ['jij bent net Ruud'], ['ok meneer de zakenman', 'ik zoek wel iemand anders die meedenkt'], ['...', 'ik koop hem toch']];
@@ -225,7 +258,7 @@ export function initMcwey(d) {
   card.id = 'mcwsms';
   card.style.cssText = 'position:fixed;right:18px;bottom:180px;display:none;align-items:center;gap:10px;max-width:290px;padding:8px 12px 8px 8px;background:rgba(14,22,40,.95);border:2px solid #6f9be0;border-radius:12px;color:#e8eef8;font:400 14px Rubik,Arial,sans-serif;z-index:30;box-shadow:0 0 14px rgba(111,155,224,.4);cursor:pointer';
   card.innerHTML = '<div class="mw-av" style="width:40px;height:50px;flex:none;border:2px solid #9fc0f0;border-radius:6px;background:#2f4f9e;color:#fff;font:900 16px Rubik,Arial;display:flex;align-items:center;justify-content:center;overflow:hidden">MW</div>'
-    + '<div><b style="display:block;color:#9fc0f0;font-weight:700;font-size:12px;letter-spacing:1px">SMS · MCWEY <span class="mw-n"></span></b><span class="mw-t" style="white-space:pre-line;display:block"></span><small class="mw-l" style="display:none;color:#f2c14e;font-size:11px;margin-top:2px">tik om de advertentie te openen</small></div>';
+    + '<div><b style="display:block;color:#9fc0f0;font-weight:700;font-size:12px;letter-spacing:1px">SMS · MCWEY <span class="mw-n"></span> <span class="mw-at" style="float:right;opacity:.7;font-weight:400"></span></b><span class="mw-t" style="white-space:pre-line;display:block"></span><small class="mw-l" style="display:none;color:#f2c14e;font-size:11px;margin-top:2px">tik om de advertentie te openen</small></div>';
   document.body.appendChild(card);
   function avatar() { const av = card.querySelector('.mw-av'); if (hasImg) av.innerHTML = `<img src="${IMG}" alt="McWey" style="width:100%;height:100%;object-fit:cover">`; }
   let q = [], gap = 0, show = 0, held = 0, cardAd = null, wait = 60 + Math.random() * 90, callWait = 150 + Math.random() * 200;
@@ -233,12 +266,13 @@ export function initMcwey(d) {
   function queue(lines, ad) { for (const t of lines) q.push({ t }); if (ad) q.push({ t: `kaasplaats.kl/a/${ad.id}`, ad }); }
   function pop() {
     const m = q.shift(), s = S();
-    s.sms.push({ t: m.t, d: day(), ad: m.ad || null }); if (s.sms.length > 40) s.sms.splice(0, s.sms.length - 40);
+    const at = d.clock ? d.clock() : ''; s.sms.push({ t: m.t, d: day(), at, ad: m.ad || null }); if (s.sms.length > 40) s.sms.splice(0, s.sms.length - 40);
     s.unread++;
     cardAd = m.ad || null;
     card.querySelector('.mw-t').textContent = m.ad ? `🔗 ${m.ad.m} · ${fmtW(m.ad.price)}` : m.t;
     card.querySelector('.mw-l').style.display = m.ad ? 'block' : 'none';
     card.querySelector('.mw-n').textContent = s.unread > 1 ? `(${s.unread})` : '';
+    card.querySelector('.mw-at').textContent = at;
     card.style.display = 'flex'; show = m.ad ? 6 : 3.2; gap = 1.3 + Math.random() * 1.5;
     beep(1568, 0.06, 'square', 0.03); setTimeout(() => beep(2093, 0.08, 'square', 0.03), 110);
     if (d.tip) d.tip('mcwey');
@@ -256,8 +290,11 @@ export function initMcwey(d) {
   }
   function burst() {
     const s = S(), r = Math.random(), calm = s.calmUntil > day();
-    if (r < 0.5) sendLink();
-    else if (r < 0.75 || calm) queue(rnd(KAAPRA));
+    const h = d.hour ? d.hour() : 12;
+    if ((h >= 23 || h < 7) && Math.random() < 0.6) return queue(rnd(NIGHT)); // he texts at any hour
+    if (r < 0.42) sendLink();
+    else if (r < 0.62) queue(rnd(PROPHECY));
+    else if (r < 0.82 || calm) queue(rnd(KAAPRA));
     else queue(rnd(NOTIME));
   }
 
@@ -316,6 +353,12 @@ export function initMcwey(d) {
       dialogue([['Eddy Jr.', ['Neem gewoon ontslag, man.', 'Ruud klinkt als een probleem.', 'McWey, je zeurt elke dag over hetzelfde.'][i]], [MCW_NAME, rnd(back)]], () => { if (i === 2) laterTexts.push({ t: 25, lines: rnd(SULK) }); d.save(); });
     }, 1));
   }
+  function callHim(ctx) {
+    const s = S(); s.tried = (s.tried || 0) + 1;
+    ctx.say(rnd(VOICEMAIL)); beep(425, 0.4, 'sine', 0.03);
+    laterTexts.push({ t: 12 + Math.random() * 20, lines: rnd(NO_PICKUP) });
+    d.save();
+  }
   const missed = () => { toast('GEMISTE OPROEP', 'McWey. He\'ll text. Several times.', 2.4); queue(MISSED); };
 
   // ---------- Shmokia contact ----------
@@ -325,7 +368,7 @@ export function initMcwey(d) {
       const s = S();
       return { t: 'McWey', items: [
         { l: 'Berichten', r: `${s.sms.length}`, go: 'mcweySms' },
-        { l: 'Bellen', act: () => { ctx.close(); talk(); } },
+        { l: 'Bellen', act: () => callHim(ctx) },
         { l: 'Kom jij langs?', act: () => ctx.say(`McWey: "${rnd(EXCUSE)}"`) },
         { l: 'Bij hem langs', act: () => { ctx.close(); dialogue([['Eddy Jr.', 'McWey. Zal ik vandaag langskomen?'], [MCW_NAME, rnd(['WIE IS DIT. Eddy?! Jij wil naar MIJ komen? Ik moet even zitten.', 'Is dit een grap? Is Razim bij je? Ok, ok, serieus?'])]], () => visitChoice()); } },
         { l: 'Kaasplaats', act: () => { const a = s.sms.slice().reverse().find((m) => m.ad); if (!a) return ctx.say('"Nog niks gestuurd? Wacht maar." - McWey'); ctx.close(); openAd(a.ad); } },
@@ -336,7 +379,7 @@ export function initMcwey(d) {
       const list = s.sms.slice().reverse();
       return { t: 'McWey > Berichten', items: list.length ? list.map((m) => m.ad
         ? { l: `🔗${m.ad.m}`, r: m.ad.seen ? '' : '!', act: () => { ctx.close(); openAd(m.ad); } }
-        : { l: m.t.slice(0, 22) + (m.t.length > 22 ? '…' : ''), act: () => ctx.say(`dag ${m.d}: "${m.t}"`) }) : [{ l: '(nog niks)' }], foot: 'Links openen met Kies.' };
+        : { l: m.t.slice(0, 22) + (m.t.length > 22 ? '…' : ''), act: () => ctx.say(`dag ${m.d}${m.at ? ' ' + m.at : ''}: "${m.t}"`) }) : [{ l: '(nog niks)' }], foot: 'Links openen met Kies.' };
     },
   });
 
@@ -351,7 +394,9 @@ export function initMcwey(d) {
     if (state.step !== 'free' || !unlocked()) return;
     const s = S();
     if (s.day !== day()) { s.day = day(); s.bursts = 0; }
-    if (s.bursts < 2 && (wait -= dt) <= 0) { wait = 150 + Math.random() * 180; s.bursts++; burst(); gap = 0; }
+    if (s.bursts < 3 && (wait -= dt) <= 0) { wait = 110 + Math.random() * 150; s.bursts++; burst(); gap = 0; }
+    const hr = d.hour ? d.hour() : 12;
+    if ((hr >= 23 || hr < 7) && s.nightDay !== day() && Math.random() < dt / 40) { s.nightDay = day(); queue(rnd(NIGHT)); }
     if (s.called !== day() && !phBusy && (callWait -= dt) <= 0) {
       callWait = 200 + Math.random() * 200; s.called = day();
       if (Math.random() < 0.45) ph.ringWith('mcwey', { name: 'McWey', img: hasImg ? IMG : null, talk, missed });
