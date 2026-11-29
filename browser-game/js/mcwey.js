@@ -46,6 +46,18 @@ const WATCH_BLURBS = [
   'Ophalen op de parkeerplaats van de IKEA.', 'Gekocht in Dubai, op vakantie (lang verhaal).', 'Lichte gebruikssporen (hamer).',
   'Bieden vanaf W 9.000. Geen ruilen tegen kipkruiden.', 'Kaaslex-garantie verlopen in 2011.', 'Tikt een beetje hard. Echte tikken.',
 ];
+// McWey's own lists: he sums every ad up in bullets, lots of pluses and a minus he waves away (Tristan, 2026-11-29)
+const PROS = {
+  car: ['goed geluid', 'veel ruimte', 'investering in de toekomst', 'leren bekleding', 'stoelverwarming', 'iedereen kijkt', 'sneller dan Ruud', 'kan ik in slapen na een nachtdienst',
+    'trekhaak (weet niet waarvoor)', 'klassieker over 10 jaar', 'past mijn hele leven in de kofferbak', 'V8 = rust in je hoofd', 'mooie kleur', 'xenon'],
+  watch: ['gaat nooit omlaag in waarde', 'Ruud heeft er ook een', 'ik zie hoe laat het is', 'investering in de toekomst', 'zwaar = kwaliteit', 'past bij mijn Kaapra-hesje',
+    'krijg je respect van', 'tikt', 'kan ik doorgeven aan mijn kinderen (als ik die krijg)', 'glimt'],
+};
+const CONS = {
+  car: ['verbruik (maar wie rekent dat nou)', 'km-stand (is maar een getal)', 'verzekering (zorg voor later)', 'vrouw', 'motorlampje', 'wegenbelasting (eenmalig per maand)'],
+  watch: ['prijs (tijdelijk)', 'neef zegt echt maar het is mijn neef', 'waterdicht? weet niet', 'vrouw'],
+};
+const bullets = (xs) => xs.map((x) => '• ' + x).join('\n');
 const PLACES = ['Purmerend', 'Zaandam', 'Almere-Buiten', 'Hoofddorp', 'Lelystad', 'Diemen', 'Spijkenisse', 'Kipkruidenkwartier', 'Oud-Vettenburg'];
 
 // what McWey texts before a link
@@ -103,6 +115,7 @@ const EXCUSE = [
 ];
 
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+const pick = (a, n) => a.slice().sort(() => Math.random() - 0.5).slice(0, n);
 const fmtW = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
 // a long low saloon in the car's colour, for the Kaasplaats ad
@@ -142,11 +155,11 @@ export function initMcwey(d) {
     const id = 100000 + Math.floor(Math.random() * 899999), at = rnd(PLACES);
     if (kind === 'watch') {
       const w = rnd(WATCHES);
-      return { kind, m: w.m, dial: w.dial, bezel: w.bezel, yr: 2008 + Math.floor(Math.random() * 14), price: Math.round(w.p * (0.85 + Math.random() * 0.35) / 50) * 50, b: rnd(WATCH_BLURBS), at, id, seen: false };
+      return { kind, m: w.m, dial: w.dial, bezel: w.bezel, yr: 2008 + Math.floor(Math.random() * 14), price: Math.round(w.p * (0.85 + Math.random() * 0.35) / 50) * 50, b: rnd(WATCH_BLURBS), pros: pick(PROS.watch, 3), cons: pick(CONS.watch, 1), at, id, seen: false };
     }
     const c = rnd(CARS), yr = c.y[0] + Math.floor(Math.random() * (c.y[1] - c.y[0] + 1));
     const km = (c.k[0] + Math.floor(Math.random() * (c.k[1] - c.k[0]))) * 1000 + Math.floor(Math.random() * 999);
-    return { kind, m: c.m, c: c.c, yr, km, price: Math.round(c.p * (0.85 + Math.random() * 0.4) / 50) * 50, b: rnd(CAR_BLURBS), at, id, seen: false };
+    return { kind, m: c.m, c: c.c, yr, km, price: Math.round(c.p * (0.85 + Math.random() * 0.4) / 50) * 50, b: rnd(CAR_BLURBS), pros: pick(PROS.car, 3), cons: pick(CONS.car, Math.random() < 0.5 ? 1 : 2), at, id, seen: false };
   }
   const isWatch = (a) => a.kind === 'watch';
   const short = (a) => a.m.split(' ').slice(0, 2).join(' ').replace(/"/g, '');
@@ -156,6 +169,10 @@ export function initMcwey(d) {
     + `<div style="flex:1;min-width:150px"><b style="font-size:14px;color:#2f4f9e">${a.m}</b><br><b style="font-size:16px;color:#b8360f">${fmtW(a.price)}</b> <small>vraagprijs</small><br>`
     + `<small>${isWatch(a) ? `bouwjaar ${a.yr}` : `${a.yr} · <b style="color:#b8360f">${a.km.toLocaleString('nl-NL')} km</b>`} · ${a.at}</small><br><i style="font-size:12px">"${a.b}"</i></div></div></div>`;
 
+  // his bullet list under the ad, in his own words
+  const listHtml = (a) => !a.pros ? '' : '<div style="display:flex;gap:18px;flex-wrap:wrap;margin:2px 0 4px;font-size:13px">'
+    + `<div><b style="color:#2a7a3a">+ McWey zegt:</b><br>${a.pros.map((x) => '• ' + x).join('<br>')}</div>`
+    + `<div><b style="color:#b8360f">- minpunten:</b><br>${a.cons.map((x) => '• ' + x).join('<br>')}</div></div>`;
   // how Eddy answers is up to the player: cheer him on, be sensible, or be blunt
   const answers = (a) => isWatch(a)
     ? ['Mooi ding. Doe het.', 'Is die wel echt? Laat hem eerst checken.', `McWey. Dat is ${Math.max(1, Math.round(a.price / 2600))} maanden Kaapra. Om je pols. Stop.`]
@@ -190,7 +207,7 @@ export function initMcwey(d) {
   function openAd(a, after) {
     const s = S(), k = isWatch(a) ? 'watch' : 'car', opts = answers(a); a.seen = true; s.ads++;
     card.style.display = 'none'; show = 0; held = 0; cardAd = null;
-    choice(MCW_NAME, `<i>McWey wants your opinion. ${isWatch(a) ? 'Again a Kaaslex.' : 'Again a car that burns money.'}</i>${adHtml(a)}`, opts, (i) => {
+    choice(MCW_NAME, `<i>McWey wants your opinion. ${isWatch(a) ? 'Again a Kaaslex.' : 'Again a car that burns money.'}</i>${adHtml(a)}${listHtml(a)}`, opts, (i) => {
       const buys = i === 0 && s.ads >= 5 && Math.random() < (s.bought ? 0.12 : 0.5);
       if (i === 2) s.blunt = (s.blunt || 0) + 1;
       dialogue([['Eddy Jr.', opts[i]], [MCW_NAME, rnd(REPLY[k][i])], ...(buys ? [[MCW_NAME, 'Weet je wat. Ik doe het. IK DOE HET. Ik koop hem.']] : [])], () => {
@@ -208,7 +225,7 @@ export function initMcwey(d) {
   card.id = 'mcwsms';
   card.style.cssText = 'position:fixed;right:18px;bottom:180px;display:none;align-items:center;gap:10px;max-width:290px;padding:8px 12px 8px 8px;background:rgba(14,22,40,.95);border:2px solid #6f9be0;border-radius:12px;color:#e8eef8;font:400 14px Rubik,Arial,sans-serif;z-index:30;box-shadow:0 0 14px rgba(111,155,224,.4);cursor:pointer';
   card.innerHTML = '<div class="mw-av" style="width:40px;height:50px;flex:none;border:2px solid #9fc0f0;border-radius:6px;background:#2f4f9e;color:#fff;font:900 16px Rubik,Arial;display:flex;align-items:center;justify-content:center;overflow:hidden">MW</div>'
-    + '<div><b style="display:block;color:#9fc0f0;font-weight:700;font-size:12px;letter-spacing:1px">SMS · MCWEY <span class="mw-n"></span></b><span class="mw-t"></span><small class="mw-l" style="display:none;color:#f2c14e;font-size:11px;margin-top:2px">tik om de advertentie te openen</small></div>';
+    + '<div><b style="display:block;color:#9fc0f0;font-weight:700;font-size:12px;letter-spacing:1px">SMS · MCWEY <span class="mw-n"></span></b><span class="mw-t" style="white-space:pre-line;display:block"></span><small class="mw-l" style="display:none;color:#f2c14e;font-size:11px;margin-top:2px">tik om de advertentie te openen</small></div>';
   document.body.appendChild(card);
   function avatar() { const av = card.querySelector('.mw-av'); if (hasImg) av.innerHTML = `<img src="${IMG}" alt="McWey" style="width:100%;height:100%;object-fit:cover">`; }
   let q = [], gap = 0, show = 0, held = 0, cardAd = null, wait = 60 + Math.random() * 90, callWait = 150 + Math.random() * 200;
@@ -233,7 +250,10 @@ export function initMcwey(d) {
   });
   const othersShowing = () => ['razsms', 'blksms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
 
-  function sendLink(kind) { const a = newAd(kind); queue(rnd(isWatch(a) ? LINK_WATCH : LINK_INTRO), a); }
+  function sendLink(kind) {
+    const a = newAd(kind), intro = rnd(isWatch(a) ? LINK_WATCH : LINK_INTRO);
+    queue([...intro, 'pluspunten:\n' + bullets(a.pros), ...(Math.random() < 0.6 ? ['minpunten:\n' + bullets(a.cons)] : [])], a);
+  }
   function burst() {
     const s = S(), r = Math.random(), calm = s.calmUntil > day();
     if (r < 0.5) sendLink();
