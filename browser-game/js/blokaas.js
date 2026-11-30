@@ -83,10 +83,10 @@ function shookiTalk(kind, s) {
 const RAZIM = 'Razim (telefoon)';
 function razimTalk(kind) {
   if (kind === 'smack') return [[RAZIM, 'Eddy! You beat up the Blokaas? Hans called me. He wants to sell me the story. Fifty Wilders. I offered thirty.'], [RAZIM, 'He took thirty. He always takes the money, Eddy. Shoarma?']];
-  if (kind === 'exposed' || kind === 'bought') return [[RAZIM, 'Eddy! You went to ALMERE! Nobody goes to Almere on purpose!'], [RAZIM, 'They have free parking there, Eddy. Everywhere. I am thinking of moving.'], [RAZIM, 'Shoarma first. In Kaasland. Where parking is expensive, like God intended.']];
+  if (kind === 'exposed' || kind === 'bought') return [[RAZIM, 'Eddy! You went to ALMERE! Nobody goes to Almere on purpose!'], [RAZIM, 'They have free parking there, Eddy. Everywhere. I am thinking of moving.'], [RAZIM, 'Almere is een mooi stad. ...Joke. Is very ugly. But the parking.'], [RAZIM, 'Shoarma first. In Kaasland. Where parking is expensive, like God intended.']];
   return [[RAZIM, 'Eddy! Two old people with binoculars outside your door. I sold them a shoarma.'], ['Eddy Jr.', 'And?'], [RAZIM, 'They paid in five-cent coins. All of them. It took eleven minutes. Then they asked for a receipt, and a discount on the receipt.'], [RAZIM, 'The man knew the price of shoarma in 1987. To the cent. The wife said the whole world is against them and asked if the sauce was free. These are my kind of people, Eddy. I hate them. Shoarma?']];
 }
-const RAZIM_TXT = (kind) => (kind === 'smack' ? ['eddy u hit the blokaas??', 'hans sold me the story', '30 wilders', 'shoarma?'] : ['eddy the old people with the binoculars', 'paid me in 5 cent coins', 'ALL of them', 'shoarma?']);
+const RAZIM_TXT = (kind) => (kind === 'smack' ? ['eddy u hit the blokaas??', 'hans sold me the story', '30 wilders', 'shoarma?'] : ['eddy the old people with the binoculars', 'paid me in 5 cent coins', 'ALL of them', 'zij zijn heel gierig', 'is the right word? gierig?', 'shoarma?']);
 
 // ---------- the Krant ----------
 const STORY = {

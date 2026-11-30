@@ -131,7 +131,11 @@ export function initPhone(d) {
     ['are you mad at me', 'you didn\'t reply in 4 minutes', 'it\'s fine', 'shoarma?'],
     ['eddy i had a dream', 'we opened a shoarma joint together', 'it was called RAZDY\'S', 'think about it'],
     ['eddy look', '[foto: broodje shoarma]', 'this one is for you', 'i ate it'],
-    ['eddy ik sta voor je deur', 'grapje', 'of toch wel', 'doe open'],
+    ['eddy ik ben op jouw deur', 'is correct dutch?', 'means i am at your door', 'joke', 'or is it', 'open'],
+    ['eddy i learn dutch now', 'ik heb honger voor shoarma', 'good right?', 'the app says i am level 2'],
+    ['hoe gaat het met jou gaat', 'that is how you say it?', 'anyway shoarma?'],
+    ['gezellig is!!', 'the shoarma guy always says this', 'so i say it back', 'now he gives me 50 cent off', 'dutch pays eddy'],
+    ['wanneer jij komt?', 'when you come', 'i asked in dutch so you have to answer'],
     ['eddy u up', 'for shoarma'],
     ['can i come to the warehouse', 'i\'ll bring knoflooksaus', 'the good one', 'i\'m coming', 'ok i\'m not coming. shoarma?'],
     ['eddy what is a Naknik', 'Shooki told me but i didn\'t understand', 'do they eat shoarma'],
@@ -142,7 +146,7 @@ export function initPhone(d) {
     ['bro i got a new phone', 'it\'s the same phone', 'but i put a sticker on it', 'shoarma to celebrate?'],
   ];
   const SPAM_BACK = ['you back in Nederland yet?', 'how about now', 'and now?', 'i\'ll wait. at Schmatzel. eating.'];
-  const SPAM_MISSED = ['why u no pick up', 'i called', 'it was about shoarma'];
+  const SPAM_MISSED = ['why u no pick up', 'i called', 'jij neemt niet op', 'i learned this sentence just for you', 'it was about shoarma'];
   // his texts land in WhatsKaas (js/whatskaas.js): bubbles under each other; the whole chat under Razim > WhatsKaas
   const rzS = d.wk.stack('razsms', 'Razim', 'RZ'); rzS.setImg(RAZ_IMG);
   const smsEl = rzS.el;
@@ -174,13 +178,14 @@ export function initPhone(d) {
       ['Eddy Jr.', 'Hey Razim. Just checking in.'],
       [RAZIM, 'Checking in. Like friends do. Ok. So... shoarma?'],
     ] : [
-      [RAZIM, n ? 'Eddy! Finally! Did you get my messages?' : 'Eddy! It\'s Razim! Long time! Like, since Tuesday!'],
+      [RAZIM, n ? rnd(['Eddy! Finally! Did you get my messages?', 'Hallo, met Razim. Ik bel jij. ...That was Dutch. Did you get my messages?']) : rnd(['Eddy! It\'s Razim! Long time! Like, since Tuesday!', 'Goedemiddag Eddy! Is middag? I don\'t know. It\'s Razim!'])],
       ...(n ? [['Eddy Jr.', `All ${n} of them.`], [RAZIM, 'So you read them. So you know. So... shoarma?']] : [[RAZIM, 'Shoarma? Today? Now? I\'m hungry, you\'re hungry, it\'s science.']]),
     ], () => choice(RAZIM, '<i>Razim wants to eat shoarma. Razim always wants to eat shoarma.</i>', ['Tamam, after work. You\'re buying.', 'I\'m not in Nederland, Razim.'], (i) => {
       if (i === 0) {
         dialogue([['Eddy Jr.', 'Tamam, after work. You\'re buying.'], [RAZIM, rnd([
           'YES. Schmatzel\'s, seven o\'clock. I\'ll be there at six. Just in case.',
           'Deal! I\'m buying! ...Can you lend me twenty Wilders?',
+          'Afgesproken! Is the right word? Afgesproken. Seven o\'clock. I bring the appetite, you bring the wallet.',
           'Eddy, this is the best day of my week. Don\'t be late. You\'re always late. Be late, I don\'t care, just come.',
         ])]], () => { razimText(['see you there!!', 'saving you a seat', rnd(['already eating btw', 'ok i started without you', 'they gave me extra knoflooksaus for you. i ate it'])]); d.save(); });
       } else {
@@ -188,6 +193,7 @@ export function initPhone(d) {
           'You said that last week. And the week before. Are you EVER in Nederland?',
           'Eddy. I\'m standing next to your van. I\'m touching it right now.',
           'Ok... shoarma when you\'re back. I\'ll text you. A little bit.',
+          'Jij bent niet in Nederland? Ik ook niet. I am in Schmatzel. Is basically abroad. Come.',
         ])]], () => { razimText(SPAM_BACK.slice(0, 2 + Math.floor(Math.random() * 3))); d.save(); });
       }
     }));
@@ -199,25 +205,53 @@ export function initPhone(d) {
   // the Kruidenbeurs line sells ingredients, Henk tips tomorrow's prices, De Fluisteraar sells a rumour.
   const shm = document.createElement('div');
   shm.id = 'shmokia';
-  shm.innerHTML = '<div class="sm-ear"></div><div class="sm-logo">SHMOKIA</div><div class="sm-screen"><div class="sm-status"><span>&#9602;&#9603;&#9605;&#9607;</span><span class="sm-day"></span><span>&#9646;&#9646;&#9646;&#9647;</span></div><div class="sm-title"></div><div class="sm-list"></div><div class="sm-msg"></div></div>'
+  // Frutiger Aero (2026-11-30, Tristan: the whole Shmokia glassy and aqua like WhatsKaas, no more pixel LCD): a pearl
+  // and aqua candy-bar phone, a sky-blue glass screen with bubbles and a green swoosh, gel buttons. Own font faces
+  // (Selawik / Nunito from assets/fonts) so it looks the same with the Klassiek font setting too.
+  shm.innerHTML = '<div class="sm-ear"></div><div class="sm-logo">SHMOKIA</div><div class="sm-screen"><div class="sm-status"><span class="sm-sig"><i></i><i></i><i></i><i></i></span><span class="sm-day"></span><span class="sm-bat"><i></i></span></div><div class="sm-title"></div><div class="sm-list"></div><div class="sm-msg"></div></div>'
     + '<div class="sm-soft"><button data-sk="ok">Kies</button><button data-sk="back">Terug</button></div><div class="sm-nav"><button data-sk="up">&#9650;</button><button data-sk="down">&#9660;</button></div>'
     + '<div class="sm-keys">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map((k) => `<button data-k="${k}">${k}</button>`).join('') + '</div>';
   const scss = document.createElement('style');
-  scss.textContent = '#shmokia{position:fixed;right:28px;bottom:24px;width:236px;padding:14px 16px 18px;box-sizing:border-box;display:none;z-index:31;border-radius:46px 46px 40px 40px/70px 70px 50px 50px;background:linear-gradient(90deg,#8d939c,#d7dbe1 30%,#eef0f3 50%,#c9cdd4 75%,#868c95);box-shadow:0 10px 40px rgba(0,0,0,.6),inset 0 0 0 2px rgba(255,255,255,.35);font-family:"Shmokia LCD",VT323,monospace;user-select:none}'
-    + '#shmokia .sm-ear{width:54px;height:6px;margin:4px auto 6px;border-radius:3px;background:#2a2d33;box-shadow:inset 0 1px 2px #000}'
-    + '#shmokia .sm-logo{text-align:center;font:900 19px Rubik,Arial,sans-serif;letter-spacing:2px;color:#1d3a8e;transform:scaleX(1.25);margin-bottom:6px}'
-    + '#shmokia .sm-screen{background:linear-gradient(160deg,#b4cc7a,#93ad5c);border:6px solid #2c3036;border-radius:10px 10px 18px 18px;box-shadow:inset 0 0 12px rgba(0,0,0,.35);color:#1e2a12;padding:3px 6px 4px;height:206px;box-sizing:border-box;display:flex;flex-direction:column;font-size:18px;line-height:18px}'
-    + '#shmokia .sm-status{display:flex;justify-content:space-between;font-size:15px}'
-    + '#shmokia .sm-title{text-align:center;border-bottom:2px solid #1e2a12;margin-bottom:2px;white-space:nowrap;overflow:hidden}'
-    + '#shmokia .sm-list{flex:1;overflow:hidden}#shmokia .sm-it{display:flex;justify-content:space-between;gap:4px;padding:0 3px;cursor:pointer;white-space:nowrap}#shmokia .sm-it span:first-child{overflow:hidden;text-overflow:ellipsis}#shmokia .sm-it.sel{background:#1e2a12;color:#b4cc7a}'
-    + '#shmokia.chat .sm-screen{height:290px}#shmokia.chat .sm-list{overflow-y:hidden;position:relative;display:flex;flex-direction:column;gap:3px}#shmokia .sm-bub{unicode-bidi:plaintext;align-self:flex-start;max-width:86%;border:2px solid #1e2a12;border-radius:2px 8px 8px 8px;padding:1px 5px;font-size:16px;line-height:15px;white-space:pre-line;cursor:pointer;flex:none}#shmokia .sm-bub.me{align-self:flex-end;background:#1e2a12;color:#b4cc7a;border-radius:8px 2px 8px 8px}#shmokia .sm-bub.lnk{border-style:dashed}#shmokia .sm-bub.sel{box-shadow:0 0 0 2px #b4cc7a,0 0 0 4px #1e2a12}#shmokia .sm-bub i{display:block;text-align:right;font-style:normal;font-size:12px;line-height:11px;opacity:.75}#shmokia .sm-dsep{align-self:center;font-size:13px;opacity:.8;flex:none}'
-    + '#shmokia .sm-msg{min-height:36px;max-height:50px;overflow:hidden;border-top:2px solid #1e2a12;font-size:16px;line-height:16px;padding-top:2px}'
-    + '#shmokia button{font:18px "Shmokia LCD",VT323,monospace;cursor:pointer;border:0;color:#e8eaee;background:linear-gradient(#4a4f57,#2b2f35);box-shadow:0 2px 0 #15171a}'
-    + '#shmokia .sm-soft{display:flex;justify-content:space-between;margin:10px 4px 6px}#shmokia .sm-soft button{width:72px;height:22px;border-radius:11px}'
-    + '#shmokia .sm-nav{display:flex;justify-content:center;gap:4px;margin-bottom:8px}#shmokia .sm-nav button{width:56px;height:20px;border-radius:10px}'
-    + '#shmokia .sm-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 12px;padding:0 6px}#shmokia .sm-keys button{height:20px;border-radius:12px 12px 10px 10px/14px 14px 8px 8px;font-size:17px}'
-    + 'body.touch #shmokia .sm-soft button{height:32px;width:84px;border-radius:16px}body.touch #shmokia .sm-nav button{height:30px;width:64px;border-radius:15px}body.touch #shmokia .sm-keys button{height:30px}body.touch #shmokia .sm-it{padding:3px}'
-    + '#shmbtn{position:fixed;right:18px;top:50%;display:none;z-index:29;padding:8px 10px;border-radius:10px;border:2px solid #e8a33d;background:rgba(30,20,12,.9);color:#f2c14e;font:900 12px Rubik,Arial,sans-serif;letter-spacing:1px}body.touch #shmbtn.on{display:block}';
+  const SF = '"Shmokia Aero","Segoe UI",Tahoma,Arial,sans-serif', SD = '"Shmokia Round","Segoe UI",Arial,sans-serif';
+  const GEL = 'linear-gradient(180deg,#e6fbff 0%,#9ee6fb 24%,#3cbfe9 50%,#139ccf 52%,#2fb4e2 80%,#7fe0fb 100%)';
+  const GEL_G = 'linear-gradient(180deg,#f0ffe0 0%,#bdf08a 24%,#6fcf3a 50%,#4aae1e 52%,#66c634 80%,#a8ec74 100%)';
+  const PEARL = 'linear-gradient(180deg,#ffffff 0%,#f2f8fb 45%,#d9e7ee 52%,#e9f3f7 100%)';
+  scss.textContent = [['selawk', 400], ['selawksb', 600], ['selawkb', 700]].map(([n, w]) => `@font-face{font-family:"Shmokia Aero";src:url("assets/fonts/${n}.woff2") format("woff2");font-weight:${w};font-display:swap}`).join('')
+    + '@font-face{font-family:"Shmokia Round";src:url("assets/fonts/nunito-var.woff2") format("woff2");font-weight:200 1000;font-display:swap}'
+    + `#shmokia{position:fixed;right:28px;bottom:24px;width:240px;padding:12px 15px 18px;box-sizing:border-box;display:none;z-index:31;border-radius:48px 48px 42px 42px/72px 72px 52px 52px;font-family:${SF};user-select:none;-webkit-tap-highlight-color:transparent;`
+    + 'background:linear-gradient(180deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,.18) 46%,rgba(255,255,255,0) 50%),linear-gradient(90deg,#7fb9cf 0%,#d4eef7 22%,#f7fdff 50%,#cdeaf5 78%,#79b2c9 100%);'
+    + 'border:1px solid rgba(255,255,255,.9);box-shadow:0 14px 40px rgba(0,30,60,.55),0 0 0 1px rgba(40,110,150,.55),inset 0 2px 0 #fff,inset 0 -6px 14px rgba(30,110,150,.3)}'
+    + '#shmokia .sm-ear{width:56px;height:6px;margin:4px auto 5px;border-radius:3px;background:linear-gradient(#1f4a60,#3d7f9c);box-shadow:inset 0 1px 2px rgba(0,0,0,.6),0 1px 0 #fff}'
+    + `#shmokia .sm-logo{text-align:center;font:900 19px ${SD};letter-spacing:2.5px;margin-bottom:6px;background:linear-gradient(180deg,#5fd0f5 0%,#1590c8 48%,#0a6aa8 52%,#2a9ad6 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 1px 0 #fff) drop-shadow(0 1px 2px rgba(0,60,100,.35))}`
+    // the screen: sky glass with a few bubbles and a green Aero swoosh along the bottom
+    + '#shmokia .sm-screen{position:relative;overflow:hidden;border-radius:14px 14px 20px 20px;border:2px solid rgba(255,255,255,.95);box-shadow:0 0 0 2px #2b6f8f,inset 0 0 14px rgba(0,60,110,.35);color:#073a5a;padding:3px 7px 5px;height:230px;box-sizing:border-box;display:flex;flex-direction:column;font-size:14px;line-height:18px;'
+    + 'background:radial-gradient(circle at 82% 70%,rgba(255,255,255,.55) 0 7px,rgba(255,255,255,0) 8px),radial-gradient(circle at 14% 58%,rgba(255,255,255,.45) 0 5px,rgba(255,255,255,0) 6px),radial-gradient(circle at 66% 30%,rgba(255,255,255,.35) 0 11px,rgba(255,255,255,0) 12px),'
+    + 'radial-gradient(120% 40% at 30% 112%,#8be04e 0 40%,rgba(139,224,78,0) 41%),radial-gradient(130% 45% at 90% 118%,#c6f28a 0 42%,rgba(198,242,138,0) 43%),linear-gradient(180deg,#f2fdff 0%,#c8efff 38%,#8fd8f5 72%,#5cc2ea 100%)}'
+    + '#shmokia .sm-screen:before{content:"";position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.08));border-radius:12px 12px 60% 60%/12px 12px 18px 18px;pointer-events:none}'
+    + '#shmokia .sm-screen>*{position:relative}'
+    + '#shmokia .sm-status{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;color:#0b4f78;height:15px}'
+    + '#shmokia .sm-sig{display:flex;align-items:flex-end;gap:1.5px;height:10px}#shmokia .sm-sig i{width:3px;border-radius:1px;background:linear-gradient(#5fd35a,#2c9a26);box-shadow:0 0 0 .5px rgba(255,255,255,.8)}#shmokia .sm-sig i:nth-child(1){height:3px}#shmokia .sm-sig i:nth-child(2){height:5px}#shmokia .sm-sig i:nth-child(3){height:7px}#shmokia .sm-sig i:nth-child(4){height:10px}'
+    + '#shmokia .sm-bat{width:18px;height:8px;border:1px solid #2a6f92;border-radius:2px;padding:1px;box-sizing:border-box;position:relative;background:rgba(255,255,255,.6)}#shmokia .sm-bat:after{content:"";position:absolute;right:-3px;top:2px;width:2px;height:3px;background:#2a6f92;border-radius:0 1px 1px 0}#shmokia .sm-bat i{display:block;height:100%;width:75%;border-radius:1px;background:linear-gradient(#9cf06a,#3fb21f)}'
+    + `#shmokia .sm-title{text-align:center;margin:2px -3px 4px;padding:2px 6px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:800 14px ${SD};color:#fff;text-shadow:0 1px 2px rgba(0,50,90,.7);background:${GEL};border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 1px 3px rgba(0,60,110,.35)}`
+    + '#shmokia .sm-list{flex:1;overflow:hidden}'
+    + '#shmokia .sm-it{display:flex;justify-content:space-between;gap:4px;padding:2px 7px;margin-bottom:2px;cursor:pointer;white-space:nowrap;border-radius:8px;background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.65)}#shmokia .sm-it span:first-child{overflow:hidden;text-overflow:ellipsis}#shmokia .sm-it span:last-child{color:#1a7aa8;font-weight:600}'
+    + `#shmokia .sm-it.sel{background:${GEL_G};color:#fff;font-weight:600;text-shadow:0 1px 1px rgba(20,70,0,.6);border-color:rgba(255,255,255,.95);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 1px 4px rgba(30,90,0,.35)}#shmokia .sm-it.sel span:last-child{color:#fff}`
+    // WhatsKaas chats on the screen: white glass bubbles for them, aqua gel for Eddy
+    + '#shmokia.chat .sm-screen{height:300px}#shmokia.chat .sm-list{overflow-y:hidden;position:relative;display:flex;flex-direction:column;gap:4px;padding:1px 1px 3px}'
+    + '#shmokia .sm-bub{unicode-bidi:plaintext;align-self:flex-start;max-width:86%;border-radius:3px 11px 11px 11px;padding:3px 8px 2px;font-size:13px;line-height:16px;white-space:pre-line;cursor:pointer;flex:none;color:#0a2f48;background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(238,249,255,.9));border:1px solid rgba(255,255,255,.95);box-shadow:0 1px 3px rgba(0,60,110,.3)}'
+    + `#shmokia .sm-bub.me{align-self:flex-end;color:#fff;text-shadow:0 1px 1px rgba(0,60,100,.55);background:${GEL};border-radius:11px 3px 11px 11px}#shmokia .sm-bub.lnk{border-left:4px solid #6fcf3a}`
+    + '#shmokia .sm-bub.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px #3cbfe9,0 2px 8px rgba(0,80,140,.45)}#shmokia .sm-bub i{display:block;text-align:right;font-style:normal;font-size:10px;line-height:11px;opacity:.7}#shmokia .sm-bub.me i:after{content:" \\2713\\2713"}'
+    + '#shmokia .sm-dsep{align-self:center;font-size:10.5px;font-weight:600;color:#1a6a92;background:rgba(255,255,255,.6);border-radius:8px;padding:0 7px;flex:none}'
+    + '#shmokia .sm-msg{min-height:34px;max-height:52px;overflow:hidden;font-size:12.5px;line-height:15px;padding:3px 7px;margin:3px -3px 0;border-radius:9px;color:#073a5a;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 3px rgba(0,60,110,.18)}#shmokia .sm-msg:empty{visibility:hidden}'
+    // gel buttons
+    + `#shmokia button{font:700 14px ${SD};cursor:pointer;color:#0b4566;border:1px solid #6fa9c2;background:${PEARL};box-shadow:inset 0 1px 0 #fff,0 2px 3px rgba(0,50,80,.35);text-shadow:0 1px 0 #fff;touch-action:manipulation}`
+    + '#shmokia button:active{filter:brightness(.92);transform:translateY(1px)}'
+    + '#shmokia .sm-soft{display:flex;justify-content:space-between;margin:10px 2px 7px}#shmokia .sm-soft button{width:76px;height:26px;border-radius:13px}'
+    + `#shmokia .sm-soft button[data-sk=ok]{background:${GEL_G};border-color:#3c8d16;color:#fff;text-shadow:0 1px 1px rgba(20,70,0,.65)}#shmokia .sm-soft button[data-sk=back]{background:${GEL};border-color:#1580b0;color:#fff;text-shadow:0 1px 1px rgba(0,50,90,.65)}`
+    + `#shmokia .sm-nav{display:flex;justify-content:center;gap:6px;margin-bottom:9px}#shmokia .sm-nav button{width:58px;height:22px;border-radius:11px;font-size:11px;background:${GEL};border-color:#1580b0;color:#fff;text-shadow:0 1px 1px rgba(0,50,90,.6)}`
+    + '#shmokia .sm-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 11px;padding:0 6px}#shmokia .sm-keys button{height:22px;border-radius:13px 13px 11px 11px/15px 15px 9px 9px;font-size:14px}'
+    + 'body.touch #shmokia .sm-soft button{height:34px;width:86px;border-radius:17px;font-size:15px}body.touch #shmokia .sm-nav button{height:32px;width:66px;border-radius:16px}body.touch #shmokia .sm-keys button{height:30px}body.touch #shmokia .sm-it{padding:4px 7px}'
+    + `#shmbtn{position:fixed;right:18px;top:50%;display:none;z-index:29;padding:8px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.9);background:${GEL};color:#fff;font:900 12px ${SD};letter-spacing:1px;text-shadow:0 1px 1px rgba(0,50,90,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 0 0 1px #1580b0,0 4px 10px rgba(0,40,80,.45)}body.touch #shmbtn.on{display:block}`;
   document.head.appendChild(scss); document.body.appendChild(shm);
   const tbtn = document.createElement('button'); tbtn.id = 'shmbtn'; tbtn.textContent = 'SHMOKIA'; document.body.appendChild(tbtn);
 

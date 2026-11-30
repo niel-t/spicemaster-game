@@ -156,7 +156,7 @@ function razimTalk(g, kind) {
     ...(kind === 'he' ? [[[RAZIM, 'Eddy, you yelled at the bakfiets people IN HEBREW? Legend.'], ['Eddy Jr.', 'They didn\'t understand a word.'], [RAZIM, 'Perfect. Now they don\'t know if they lost. Never let them know if they lost. That is business.'], [RAZIM, 'Shoarma to celebrate? You\'re buying, you won.']]] : []),
   ]);
 }
-const RAZIM_TXT = (g) => g.pro ? ['eddy the PRO ppl gave me a flyer', 'boycott list. 3 pages', 'you are on page 1!!', 'i sold it to tony for 2 wilders', 'shoarma? (not boycotted)'] : [rnd(['eddy was that you at the protest', 'eddy i saw u with the megaphone ppl']), rnd(['legend', 'they gave me a flyer', 'i signed with your name btw. jk. or am i']), rnd(['i sold their flyer to tony for 2 wilders', 'they had free stroopwafels', `the ${g.tag} want a donation. i asked how much they pay me`]), 'shoarma?'];
+const RAZIM_TXT = (g) => g.pro ? ['eddy the PRO ppl gave me a flyer', 'boycott list. 3 pages', 'you are on page 1!!', 'i sold it to tony for 2 wilders', 'shoarma? (not boycotted)'] : [rnd(['eddy was that you at the protest', 'eddy i saw u with the megaphone ppl']), rnd(['legend', 'they gave me a flyer', 'i signed with your name btw. jk. or am i', 'they said "doe mee!" so i said "hoeveel kost?"']), rnd(['i sold their flyer to tony for 2 wilders', 'they had free stroopwafels', `the ${g.tag} want a donation. i asked how much they pay me`]), 'shoarma?'];
 
 export function createActivists(d) {
   const { scene, lam, box, passerBy, personBubble, animate, player, dad, state, econ, folk, addInteract, dialogue, choice, toast, beep } = d;

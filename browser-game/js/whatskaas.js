@@ -4,18 +4,19 @@
 // The conversations themselves live on the Shmokia's screen (phone.js renderChat, a screen with chat: true).
 // Used by js/mcwey.js and Razim in js/phone.js.
 
+// Frutiger Aero (2026-11-30): the same sky glass, aqua gel and white glass bubbles as the Shmokia's screen (phone.js)
 const CSS = `
-.wk-stack{position:fixed;right:18px;bottom:180px;display:none;flex-direction:column;width:290px;max-width:calc(100vw - 36px);border-radius:14px;overflow:hidden;z-index:30;box-shadow:0 6px 22px rgba(0,0,0,.45);font:400 13.5px Rubik,Arial,sans-serif;cursor:pointer;background:#efe6cf}
-.wk-hd{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#2f6b3a;color:#fff}
-.wk-hd img,.wk-hd .wk-ini{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;background:#f2c14e;color:#2f6b3a;font:900 12px Rubik,Arial;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.wk-hd b{display:block;font-size:13px}.wk-hd small{display:block;font-size:10.5px;opacity:.8;letter-spacing:.5px}
-.wk-hd .wk-n{margin-left:auto;background:#f2c14e;color:#2f6b3a;font-weight:900;border-radius:10px;padding:1px 7px;font-size:11px}
-.wk-body{display:flex;flex-direction:column;gap:4px;padding:8px;background:#efe6cf radial-gradient(#d9ccaa 1px,transparent 1.5px) 0 0/14px 14px}
-.wk-b{unicode-bidi:plaintext;align-self:flex-start;max-width:86%;background:#fff;color:#1d1d1d;border-radius:2px 10px 10px 10px;padding:5px 8px 3px;box-shadow:0 1px 1px rgba(0,0,0,.18);white-space:pre-line;word-wrap:break-word;line-height:1.3}
-.wk-b.me{align-self:flex-end;background:#fff1b0;border-radius:10px 2px 10px 10px}
-.wk-b i.t{display:block;text-align:right;font-style:normal;font-size:10px;color:#8a8270;margin-top:1px}
-.wk-b.me i.t:after{content:" \\2713\\2713";color:#4a9adf}
-.wk-b.lnk{border-left:4px solid #f2c14e;cursor:pointer}.wk-b.lnk b{color:#2f4f9e}.wk-b.lnk u{color:#2f6b3a;font-size:11px}
+.wk-stack{position:fixed;right:18px;bottom:180px;display:none;flex-direction:column;width:290px;max-width:calc(100vw - 36px);border-radius:16px;overflow:hidden;z-index:30;font:400 13.5px "Shmokia Aero","Segoe UI",Tahoma,Arial,sans-serif;cursor:pointer;border:1px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(30,110,150,.55),0 8px 24px rgba(0,30,60,.5);background:#bfeafc}
+.wk-hd{position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px;color:#fff;text-shadow:0 1px 1px rgba(0,50,90,.7);background:linear-gradient(180deg,#e6fbff 0%,#9ee6fb 24%,#3cbfe9 50%,#139ccf 52%,#2fb4e2 80%,#7fe0fb 100%);border-bottom:1px solid rgba(255,255,255,.8)}
+.wk-hd img,.wk-hd .wk-ini{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;background:linear-gradient(#f0ffe0,#6fcf3a);color:#fff;font:900 12px "Shmokia Round",Arial;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,50,90,.5)}
+.wk-hd b{display:block;font:800 13.5px "Shmokia Round","Segoe UI",Arial,sans-serif}.wk-hd small{display:block;font-size:10px;opacity:.95;letter-spacing:1px}
+.wk-hd .wk-n{margin-left:auto;background:linear-gradient(180deg,#f0ffe0,#6fcf3a 50%,#4aae1e 52%,#8ee05a);color:#fff;font-weight:900;border-radius:10px;padding:1px 7px;font-size:11px;border:1px solid #fff;text-shadow:0 1px 1px rgba(20,70,0,.6)}
+.wk-body{display:flex;flex-direction:column;gap:4px;padding:8px;background:radial-gradient(circle at 85% 75%,rgba(255,255,255,.55) 0 6px,rgba(255,255,255,0) 7px),radial-gradient(circle at 12% 30%,rgba(255,255,255,.4) 0 9px,rgba(255,255,255,0) 10px),radial-gradient(130% 30% at 50% 115%,#a6ea6c 0 40%,rgba(166,234,108,0) 41%),linear-gradient(180deg,#f2fdff 0%,#c8efff 45%,#8fd8f5 100%)}
+.wk-b{unicode-bidi:plaintext;align-self:flex-start;max-width:86%;background:linear-gradient(180deg,#fff,rgba(238,249,255,.92));color:#0a2f48;border-radius:3px 11px 11px 11px;padding:5px 8px 3px;border:1px solid rgba(255,255,255,.95);box-shadow:0 1px 3px rgba(0,60,110,.3);white-space:pre-line;word-wrap:break-word;line-height:1.3}
+.wk-b.me{align-self:flex-end;color:#fff;text-shadow:0 1px 1px rgba(0,60,100,.55);background:linear-gradient(180deg,#bff0ff,#3cbfe9 50%,#139ccf 52%,#5cd0f2);border-radius:11px 3px 11px 11px}
+.wk-b i.t{display:block;text-align:right;font-style:normal;font-size:10px;color:#4a7d99;margin-top:1px}.wk-b.me i.t{color:#e8faff}
+.wk-b.me i.t:after{content:" \\2713\\2713";color:#fff}
+.wk-b.lnk{border-left:4px solid #6fcf3a;cursor:pointer}.wk-b.lnk b{color:#0f6fa8}.wk-b.lnk u{color:#3c9a16;font-size:11px}
 .wk-new{animation:wkpop .25s ease-out}@keyframes wkpop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}`;
 
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
