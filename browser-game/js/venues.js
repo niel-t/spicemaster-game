@@ -3,12 +3,12 @@
 //    who wants W 200 a night to let you through. Inside: a bar, a centre stage with three dancers (Brie, Feta and Edam) who each run a string of moves, and on
 //    a front seat Jossi, Eddy's friend, always there and always angling for the next dance. Tip a dancer and she comes over; the privé booth shows a lap dance up close; the paid extras happen behind a shut curtain, with a
 //    text card: no nudity, stage lingerie only.
-//  - East: TRYSHTAHN AUTO. A big empty plot off the street, then a round glass showroom with three cars on turntables: the boxy
-//    Kaasland Kombi, the sporty Stuttgart 911-ish Zuidwester, and a golden Rolls-ish Koninklijke. Tryshtahn stands up front and always
-//    asks Eddy double: the first time you come in, a local buys a Kombi for W 5,000 and you get quoted W 10,000 ("immigrant price").
-//    Buying cars comes later.
+//  - East: TRYSHTAHN AUTO. Since 2026-11-30 its own module, js/tryshtahn.js: an Amsterdam School garage with a tower, a
+//    showroom, an office, a Papierkamer and a werkplaats, and Tryshtahn's story. He always asks Eddy double: the first time
+//    you come in, a local buys a Kombi for W 5,000 and you get quoted W 10,000 ("immigrant price").
 // state.club = { paidDay, visits, dances }, state.dealer = { seen } are saved with the game.
 import { hex01 } from './characters.js';
+import { createDealer } from './tryshtahn.js'; // Tryshtahn Auto: the building, the rooms, the story
 
 // ---- dance moves: a pose laid over the idle through the character's `extra` hook (characters.js poseOf), plus a root offset.
 // st = { move, t (seconds into the move), w (0..1 blend in/out) }
@@ -470,101 +470,16 @@ export function createVenues(deps) {
     act: () => { const d = p.userData.dancer; choice(d.name, MENU_SAY[d.name] || 'Hi, sweetie.', [`Tip ${fmt(20)}`, `Make it rain ${fmt(100)}`, `Privé booth ${fmt(PRIVE)}`, `Privé with extras ${fmt(EXTRA)}`, 'Just looking'], (i) => { if (i === 0) tip(p, 20); else if (i === 1) tip(p, 100); else if (i === 2) prive(p, false); else if (i === 3) prive(p, true); }); } }));
   addInteract({ pos: () => (inBack(player.position) ? V3(K.x0 + 2.6, -16.0) : far), r: 1.8, enabled: () => inBack(player.position), label: () => 'A jenever at the bar · W 10', act: () => { if (state.money < 10) return; addMoney(-10); dialogue([['Eddy Jr.', pick(['(Jenever. It burns. It burns in a good way.)', '(The bartender doesn\'t talk. The bartender pours.)', '(Jossi waves from the front row with both hands. Eddy waves back with one.)'])]]); } });
 
-  // ================================================================== TRYSHTAHN AUTO
-  const S = { x0: 52, x1: 80, z0: -36, z1: -6.5, cx: 66, cz: -25.2, r: 9.6, h: 4.6 };
-  const lot = new THREE.Group(), showHi = new THREE.Group(); scene.add(lot); scene.add(showHi);
-  const inShow = (p) => Math.hypot(p.x - S.cx, p.z - S.cz) < S.r - 0.2;
-  const onLot = (p) => p.x > S.x0 && p.x < S.x1 && p.z > S.z0 && p.z < S.z1;
-  const cars = [];
-  {
-    // the plot: fresh asphalt, white lines, flags, a pylon sign at the street
-    box(S.x1 - S.x0, 0.02, S.z1 - S.z0, lam({ color: 0x3a3c40 }), (S.x0 + S.x1) / 2, 0.012, (S.z0 + S.z1) / 2, lot, false);
-    for (let x = S.x0 + 1.5; x < S.x1 - 1; x += 3) box(0.1, 0.01, 4.5, lam({ color: 0xe8e8e8 }), x, 0.025, S.z1 - 3, lot, false);
-    for (const [x0, x1, z0, z1] of [[S.x0 - 0.2, S.x0, S.z0, S.z1 - 0.8], [S.x1, S.x1 + 0.2, S.z0, S.z1 - 0.8], [S.x0, S.x1, S.z0 - 0.2, S.z0]]) solid(x0, x1, z0, z1); // a low fence round the plot
-    for (const [x0, x1, z] of [[S.x0, S.x1, S.z0]]) box(x1 - x0, 0.9, 0.08, lam({ color: 0x8a8e94 }), (x0 + x1) / 2, 0.45, z, lot, false);
-    for (const x of [S.x0, S.x1]) box(0.08, 0.9, S.z1 - S.z0 - 0.8, lam({ color: 0x8a8e94 }), x, 0.45, (S.z0 + S.z1 - 0.8) / 2, lot, false);
-    // bunting
-    const flagCols = [0xe83a3a, 0xf2c14e, 0x3a8ae8, 0x3ac85a];
-    for (const [x0, x1, z] of [[S.x0 + 0.5, S.x1 - 0.5, S.z1 - 0.6]]) { for (const x of [x0, x1]) cyl(0.06, 0.06, 4.2, lam({ color: 0xc8ccd0 }), x, 2.1, z, lot); for (let k = 0, n = 34; k < n; k++) { const t = k / (n - 1), x = x0 + (x1 - x0) * t, y = 4.0 - Math.sin(t * Math.PI) * 0.9; const f = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 3), lam({ color: flagCols[k % 4] })); f.position.set(x, y - 0.2, z); f.rotation.x = Math.PI; lot.add(f); } }
-    cyl(0.18, 0.22, 6.5, lam({ color: 0x2a2c30 }), S.x0 + 1.8, 3.25, S.z1 - 1.6, lot); solid(S.x0 + 1.55, S.x0 + 2.05, S.z1 - 1.85, S.z1 - 1.35);
-    const pyl = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.2), new THREE.MeshBasicMaterial({ map: signTex([{ t: 'TRYSHTAHN', size: 74 }, { t: 'AUTO', size: 74 }, { t: 'EERLIJKE PRIJZEN*', size: 30 }], '#101a3a', '#f2c14e', 512, 320) }));
-    pyl.position.set(S.x0 + 1.8, 5.6, S.z1 - 1.4); lot.add(pyl); const pb = pyl.clone(); pb.rotation.y = Math.PI; pb.position.z -= 0.02; lot.add(pb);
-    // the round glass showroom: white floor disc, glass ring with a door gap facing the street, steel rings and mullions, a flat roof
-    cyl(S.r, S.r, 0.12, lam({ color: 0xf2f2f4 }), S.cx, 0.06, S.cz, lot, 48);
-    const gap = 0.17; // radians each side of due south (+z)
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(S.r, S.r, S.h, 48, 1, true, gap, Math.PI * 2 - gap * 2), new THREE.MeshPhongMaterial({ color: 0x9ad0f0, transparent: true, opacity: 0.22, side: THREE.DoubleSide, shininess: 90, depthWrite: false }));
-    glass.position.set(S.cx, S.h / 2 + 0.12, S.cz); showHi.add(glass);
-    const steel = lam({ color: 0xc8ccd2 });
-    for (const y of [0.15, S.h + 0.1]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(S.r, 0.07, 6, 64, Math.PI * 2 - gap * 2), steel); ring.rotation.x = -Math.PI / 2; ring.rotation.z = Math.PI / 2 + gap; ring.position.set(S.cx, y, S.cz); (y < 1 ? lot : showHi).add(ring); }
-    for (let k = 0; k < 24; k++) { const a = gap + (Math.PI * 2 - gap * 2) * (k / 23); const m = box(0.1, S.h, 0.1, steel, S.cx + Math.sin(a) * S.r, S.h / 2 + 0.12, S.cz + Math.cos(a) * S.r, k === 0 || k === 23 ? lot : showHi, false); }
-    for (let a = gap + 0.06; a < Math.PI * 2 - gap - 0.03; a += 0.12) { const x = S.cx + Math.sin(a) * S.r, z = S.cz + Math.cos(a) * S.r; solid(x - 0.5, x + 0.5, z - 0.5, z + 0.5); }
-    const roof = cyl(S.r + 0.4, S.r + 0.4, 0.3, lam({ color: 0xe8eaee }), S.cx, S.h + 0.3, S.cz, showHi, 48);
-    const ss = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.7), new THREE.MeshBasicMaterial({ map: signTex([{ t: 'TRYSHTAHN AUTO', size: 64 }], '#101a3a', '#f2c14e', 512, 80) }));
-    ss.position.set(S.cx, S.h + 0.75, S.cz + S.r + 0.05); showHi.add(ss);
-    box(2.6, 0.02, 1.6, lam({ color: 0x2a2a2e }), S.cx, 0.13, S.cz + S.r + 0.9, lot, false); // doormat
-    // three cars on turntables
-    const prof = {
-      kombi: { n: 'Kaasland Kombi', W: 1.75, r: 0.1, wr: 0.31, body: [[-2.4, 0.3], [2.35, 0.3], [2.4, 0.85], [1.2, 0.95], [0.7, 1.48], [-2.3, 1.5], [-2.4, 0.95]], glass: [[1.15, 0.97], [0.68, 1.42], [-2.22, 1.44], [-2.3, 1.0]] },
-      zuid: { n: 'Zuidwester 911', W: 1.8, r: 0.32, wr: 0.32, body: [[-2.15, 0.3], [2.15, 0.3], [2.2, 0.6], [1.4, 0.76], [0.35, 1.24], [-0.55, 1.27], [-1.55, 0.98], [-2.2, 0.72]], glass: [[0.3, 1.18], [-0.5, 1.2], [-1.25, 0.98], [0.95, 0.85]] },
-      rolls: { n: 'Koninklijke Phantom', W: 2.0, r: 0.08, wr: 0.36, body: [[-2.8, 0.34], [2.8, 0.34], [2.85, 1.05], [1.5, 1.14], [0.85, 1.72], [-2.25, 1.74], [-2.8, 1.18]], glass: [[0.8, 1.64], [-2.15, 1.66], [-2.2, 1.18], [1.35, 1.16]] },
-    };
-    const MODELS = [
-      { id: 'kombi', name: 'Kaasland Kombi', paint: 0xd8cca8, others: 5000, prof: prof.kombi, ang: -0.62, say: 'The Kombi. Boxy, honest, indestructible. Like me.' },
-      { id: 'zuid', name: 'Zuidwester 911', paint: 0xc81e1e, others: 24000, prof: prof.zuid, ang: 0, say: 'The Zuidwester. German engineering, Kaasland paperwork. Zero to frikandel in four seconds.' },
-      { id: 'rolls', name: 'Koninklijke Phantom (gold)', paint: 0xd8b040, others: 250000, prof: prof.rolls, ang: 0.62, gold: true, say: 'The Phantom. Solid gold paint. The King of Kaasland has one. Well. Had one. Now I have it.' },
-    ];
-    for (const M of MODELS) {
-      const i = MODELS.indexOf(M), x = S.cx + (i - 1) * 5.8, z = S.cz - 2.6 + (i === 1 ? -0.8 : 0); // a row across the back, the Zuidwester a step back in the middle
-      cyl(2.75, 2.75, 0.16, lam({ color: 0x1a1c22 }), x, 0.2, z, lot, 40);
-      const spin = new THREE.Group(); spin.position.set(x, 0.28, z); lot.add(spin);
-      const c = deps.makeCar({ profile: M.prof, paint: M.paint }); c.rotation.y = -Math.PI / 2; spin.add(c);
-      if (M.gold && c.userData.paint) { c.userData.paint.emissive = new THREE.Color(0x4a3400); c.userData.paint.color.setHex(0xe8c048); }
-      solid(x - 1.9, x + 1.9, z - 1.9, z + 1.9);
-      cars.push({ ...M, x, z, spin });
-    }
-    S.lights = [new THREE.PointLight(0xffffff, 0, 16, 1.2)]; S.lights[0].position.set(S.cx, S.h - 0.4, S.cz); lot.add(S.lights[0]);
-  }
-  const tryshtahn = deps.makePerson(LOOK.tryshtahn, 1.08); tryshtahn.position.set(S.cx, 0.12, S.cz + 5.6); tryshtahn.rotation.y = 0; scene.add(tryshtahn);
-  const buyer = deps.passerBy(733); buyer.position.set(S.cx - 1.3, 0.12, S.cz + 4.8); buyer.rotation.y = Math.PI * 0.85; scene.add(buyer); buyer.visible = !D().seen;
-  const myPrice = (M) => M.others * 2;
-  function firstVisit() {
-    const kombi = cars[0];
-    dialogue([
-      ['Tryshtahn', 'My friend! Kaasland Kombi, full tank, new mats, five thousand Wilders. Special price. Today only.'],
-      ['Customer', 'Deal! Five thousand. Here you go.'],
-      ['Tryshtahn', 'Pleasure doing business! Drive safe, my brother, may your parking always be free!'],
-      ['Eddy Jr.', 'Hi. I\'ll take one of those Kombis too.'],
-      ['Tryshtahn', 'Ah! Welcome, welcome! The Kombi, for you... ten thousand Wilders.'],
-      ['Eddy Jr.', 'He just paid five thousand. I heard it. I was standing right here.'],
-      ['Tryshtahn', 'Yes, but he is from here. You are an immigrant to Kaasland. Immigrant price. Very standard. Everybody knows.'],
-      ['Eddy Jr.', 'I was BORN on this street! My dad\'s shop is two hundred metres that way!'],
-      ['Tryshtahn', 'Exactly what an immigrant would say. Ten thousand. And I am being generous, because I like your face.'],
-    ], () => { D().seen = 1; buyer.visible = false; if (deps.save) deps.save(); toast('TRYSHTAHN AUTO', 'The customer drove off in his W 5,000 Kombi. Your price: W 10,000. Buying cars comes later.', 5); });
-    void kombi;
-  }
-  addInteract({
-    pos: () => (inShow(player.position) || player.position.distanceTo(tryshtahn.position) < 2.5 ? tryshtahn.position : far), r: 2.0,
-    enabled: () => inShow(player.position) || player.position.distanceTo(tryshtahn.position) < 2.5,
-    label: () => (!D().seen ? 'Listen in' : deps.orders && deps.orders() && deps.orders().O().cur ? 'Tryshtahn · bestelling' : 'Talk to Tryshtahn'),
-    act: () => {
-      if (!D().seen) { firstVisit(); return; }
-      if (deps.orders && deps.orders() && deps.orders().talk()) return; // the side business (js/autobestel.js)
-      dialogue([
-        ['Tryshtahn', pick(['Eddy! My favourite immigrant! What can I overcharge you for today?', 'Welcome back! Prices went up since this morning. For you. Only for you.', 'My brother! You look like a man with a car-shaped hole in his heart. And a wallet-shaped hole I can make.'])],
-        ['Tryshtahn', `Today: the Kombi ${fmt(myPrice(cars[0]))}, the Zuidwester ${fmt(myPrice(cars[1]))}, the golden Phantom ${fmt(myPrice(cars[2]))}. Locals pay half. You are not a local.`],
-        ['Tryshtahn', 'Financing department is closed for now. Come back soon, I will have paperwork. Lots of paperwork.'],
-      ]);
-    },
-  });
-  cars.forEach((M) => addInteract({ pos: () => (inShow(player.position) ? V3(M.x, M.z) : far), r: 2.8, enabled: () => inShow(player.position), label: () => `${M.name} · ${fmt(myPrice(M))} (locals: ${fmt(M.others)})`, act: () => { dialogue([['Tryshtahn', M.say], ['Tryshtahn', `For you: ${fmt(myPrice(M))}. Not for sale yet, though. Paperwork.`]]); } }));
+  // ================================================================== TRYSHTAHN AUTO (js/tryshtahn.js: the Amsterdam School garage, its rooms and Tryshtahn's story)
+  const dealer = createDealer({ ...deps, LOOK_T: LOOK.tryshtahn });
+  const tryshtahn = dealer.tryshtahn, cars = dealer.cars, inShow = dealer.inShow, S = dealer.show;
 
   // ================================================================== per frame
-  let wasClub = false, wasShow = false, t = 0;
+  let wasClub = false, t = 0;
   function update(dt) {
     t += dt;
-    const p = player.position, ic = inClub(p), is = inShow(p);
+    const p = player.position, ic = inClub(p);
     if (ic !== wasClub) { wasClub = ic; clubHi.visible = !ic; for (const l of K.lights) l.intensity = ic ? 2.2 : 0; if (ic && !C().visits) toast('CLUB MONIQUE', 'Reception first. The bouncer is Creplach. Talk to him to get in.', 3.5); }
-    if (is !== wasShow) { wasShow = is; showHi.visible = !is; S.lights[0].intensity = is ? 1.4 : 0; }
     // the rope opens for the night once you've paid
     const open = paid(); K.gate.off = open; K.rope.visible = !open;
     if (!open && inBack(p)) { p.z = K.part + 0.6; } // no sneaking in round Creplach
@@ -579,10 +494,9 @@ export function createVenues(deps) {
       for (const d of K.dots) { const a = d.a + t * d.sp, x = K.stage.x + Math.sin(a) * d.r, z = K.stage.z + Math.cos(a) * d.r * 0.9; const ok = x > K.x0 + 0.2 && x < K.x1 - 0.2 && z > K.z0 + 0.2 && z < K.part - 0.2; d.m.visible = ok; if (ok) d.m.position.set(x, 0.035, z); }
       K.lights[0].color.setHSL((t * 0.08) % 1, 1, 0.55); K.lights[1].color.setHSL((t * 0.08 + 0.5) % 1, 1, 0.55);
     }
-    if (deps.animate) { deps.animate(creplach, dt); deps.animate(tryshtahn, dt); if (buyer.visible) deps.animate(buyer, dt); }
-    for (const c of cars) c.spin.rotation.y += dt * 0.25;
-    if (onLot(p) && !D().seen && !D().hinted) { D().hinted = 1; toast('TRYSHTAHN AUTO', 'Somebody is buying a car inside. Walk in and listen.', 3); }
+    if (deps.animate) deps.animate(creplach, dt);
+    dealer.update(dt);
   }
   const inside = () => inClub(player.position) || inShow(player.position);
-  return { update, inside, inClub, inShow, cam, club: K, show: S, cars, creplach, jossi, tryshtahn, dancers, test: { tip, prive, booth: BO, scene: () => sc } };
+  return { update, inside, inClub, inShow, cam, club: K, show: S, cars, creplach, jossi, tryshtahn, dancers, dealer, test: { tip, prive, booth: BO, scene: () => sc } };
 }

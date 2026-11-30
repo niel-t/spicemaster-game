@@ -2286,7 +2286,7 @@ function updateObjective() {
   if (owns('spekbuurt')) tutorial.owned('spekbuurt');
   if (state.district1 && tutorial.active()) tutorial.skip(); // never got round to Shooki's tour: it stops nagging once the district is Eddy's
   updateKangoo();
-  setObjective(((autobestel && state.step === 'free' && autobestel.objective()) || tutorial.objective() || (freddy && freddy.objective()) || (spoed && state.step === 'free' && spoed.objective()) || t || '') + (state.step === 'free' && !mission.active ? `<div id="dayplan">${econ.planLine()}</div>` : ''));
+  setObjective(((venues && venues.dealer && state.step === 'free' && venues.dealer.objective()) || (autobestel && state.step === 'free' && autobestel.objective()) || tutorial.objective() || (freddy && freddy.objective()) || (spoed && state.step === 'free' && spoed.objective()) || t || '') + (state.step === 'free' && !mission.active ? `<div id="dayplan">${econ.planLine()}</div>` : ''));
   if (state.step === 'free' && !tutorial.active()) tips.show('day');
   if (['list', 'sell', 'hire', 'russian', 'free'].includes(state.step)) tips.show('step:' + state.step);
   if (state.step === 'free' && checkDistrict()) updateObjective();
@@ -3786,7 +3786,8 @@ stations = createStations({ THREE, scene, box, cyl, lam, solid, signTex, addInte
     else if (t === 'canal') { garage.addWear(8); if (!garage.insured() && state.money >= 75) { addMoney(-75); toast('SLEEPDIENST', 'The tow truck wants W 75 for fishing the Oofmobiel out. Van insurance at Garage Mo covers that.', 3); } }
   } }); }; } // Johan may cut the Oofmobiel off, early game
 venues = createVenues({ renderer, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, dialogue, choice, toast, beep, addMoney, save: () => writeSave(),
-  day: () => econ.ensure().day, makePerson: (look, scale) => makePerson({ ps2: look, scale }), sit, animate: (p, dt) => animate(p, 0, dt), passerBy: (seed) => passerBy(seed), makeCar: (o) => makeCar(THREE, canvasTex, o), orders: () => autobestel });
+  day: () => econ.ensure().day, makePerson: (look, scale) => makePerson({ ps2: look, scale }), sit, animate: (p, dt) => animate(p, 0, dt), passerBy: (seed) => passerBy(seed), makeCar: (o) => makeCar(THREE, canvasTex, o), orders: () => autobestel,
+  fiets: () => fiets, politie: () => politie, rank: () => rankNow(), chats: () => chats, stats: () => stats, refresh: () => updateObjective() }); // the last six: Tryshtahn's story (js/tryshtahn.js)
 // the production line in the shed: pallets of vaten, the mixer, the packing table (js/productie.js)
 prod = createProductie({ rank: () => rankNow(), goods: () => goederen, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, econ, loods, toast, beep, glyph, save: () => writeSave(),
   away: () => mission.active || tripOn() || state.step === 'title', pep: (k) => { for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + k); } });
