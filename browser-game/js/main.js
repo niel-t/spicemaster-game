@@ -3722,7 +3722,7 @@ function onFlitsboete(base) {
   if (paid) addMoney(-paid); if (stats) stats.add('fines', paid); if (brep && amt >= 600) brep.add('kade', -1, 'a huge flitsboete'); writeSave();
   return { amt, paid, mul, n: v.n };
 }
-const oofDrive = createRit({ onPolice: onSnelPolitie, onFine: onFlitsboete, nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
+const oofDrive = createRit({ onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
   makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), makeVan: () => oof.clone(true), passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt),
   get fiets() { return fiets; }, oof, oofSolid, buurt: () => buurt, setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(),
   exit: { get x() { return Math.min(213, WALK.x1 - 3); }, z: RC + 1.5 }, blockedStart: () => !!(mission && mission.active) || !!(fiets && fiets.riding()) });
@@ -3764,6 +3764,7 @@ function afterDrive(res, id = null, k = 'lampas') {
     if (res.pay) addMoney(res.pay); state.drives = state.drives || {};
     state.drives.oudvettenburg = Math.min(state.drives.oudvettenburg ?? 1e9, Math.round(res.time));
     econ.driveDone(true); writeSave();
+    if (res.air) { updateObjective(); return; } // Schiptagat is part of the A4 drive now: the trip ended at its A4 oprit and Eddy is home (js/rit.js)
     if (wijk) { wijk.enter(k, { target: id, drive: true }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
     if (id) { mission.enter(id, owns(id) ? { remix: { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } } : {}); return; }
   } else toast('BACK AT THE WAREHOUSE', 'The Oofmobiel limps home on three wheels.', 3);

@@ -173,8 +173,8 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   function gone() { const f = F(); f.back = false; f.called = false; f.follow = true; f.away = today() + 3; f.trips = (f.trips | 0) + 1; dad.visible = false; dadSolid.off = true; d.save(); d.objective(); }
   function fly() { // from the talk menu: the drive to Schiptagat with Pa in the van, then the forecourt up to Vertrek
     if (!canFly() || d.drive().active) return;
-    d.drive().start({ van: d.van(), from: 'Kipkruidenkwartier', to: 'Schiptagat', target: [5, 3], airport: true, noPay: true, arrived: 'Now the forecourt: Pa has to be at Vertrek.', doneLabel: 'To the terminal',
-      onDone: (res) => { d.afterDrive(); if (!res.arrived) { toast('NO FLIGHT', 'The Oofmobiel never made it to Schiptagat. Pa will rebook. Loudly.', 4); return; } if (!(d.airport && d.airport(dropJob()))) gone(); } });
+    d.drive().start({ van: d.van(), from: 'Kipkruidenkwartier', to: 'Schiptagat', target: [5, 3], airport: true, noPay: true, job: dropJob(), arrived: 'Now the forecourt: Pa has to be at Vertrek.', doneLabel: 'To the terminal',
+      onDone: (res) => { d.afterDrive(); if (res.air) return; /* the forecourt is on the A4 drive now (js/rit.js): dropped at Vertrek, home again */ if (!res.arrived) { toast('NO FLIGHT', 'The Oofmobiel never made it to Schiptagat. Pa will rebook. Loudly.', 4); return; } if (!(d.airport && d.airport(dropJob()))) gone(); } });
   }
   function landed() { // three days later
     const f = F(); if (!f.away || f.back || f.called || today() < f.away || d.busy()) return;
@@ -183,12 +183,13 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   }
   function pickup() {
     if (!due() || d.drive().active) return;
-    d.drive().start({ van: d.van(), from: 'Kipkruidenkwartier', to: 'Schiptagat', target: [5, 3], airport: true, noPay: true,
+    d.drive().start({ van: d.van(), from: 'Kipkruidenkwartier', to: 'Schiptagat', target: [5, 3], airport: true, noPay: true, job: airJob(),
       arrived: 'Now the forecourt: Pa is at Aankomst.', doneLabel: 'To the terminal',
       onDone: (res) => {
         d.afterDrive();
         if (!res.arrived) { toast('NO PA', 'The Oofmobiel never made it to Schiptagat. Pa is still waiting at Aankomst. Try again.', 4); d.save(); return; }
         if (res.pay < 0) d.addMoney(res.pay); // smartengeld
+        if (res.air) { d.save(); return; } // fetched (or not) on the A4 forecourt, home again: js/rit.js ran the job (onHome)
         if (d.airport && d.airport(airJob())) return; // the forecourt, in 3D
         home();
       } });
