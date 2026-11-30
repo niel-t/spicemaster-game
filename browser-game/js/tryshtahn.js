@@ -10,10 +10,10 @@
 //   · his office: herringbone parquet, the desk, the safe, the key cabinet, "Verkoper van het Jaar 2004";
 //   · de Papierkamer: "lots of paperwork" (venues.js, 2026-11-24), finally built. Archive cabinets, the fax, the coffee
 //     machine that costs W 2;
-//   · the werkplaats: a two-post lift with a car up in the air, the tool wall, tyres, and Neef Jasper.
+//   - the werkplaats: a two-post lift with a car up in the air, the tool wall, tyres.
 // The story (state.dealer.story = { s, d, ... }), on top of the immigrant price and the car orders (js/autobestel.js):
-//   1. Neef Jasper: Tryshtahn's cousin in the werkplaats. Jaspreet, but here he is Jasper, more Kaaslander than a kroket.
-//      He gets the local price. Of course he does.
+//   1. Neef Bryan: the one who actually sells the cars (Neon Vice's Victory Vic Velour). From Volendam, so he gets the
+//      local price. Of course he does. Two fingers up.
 //   2. De Keuring: an inspector of the KDW (the Kaaslandse Dienst Wegverkeer) walks in for the papers of the three cars.
 //      Tryshtahn stalls him with stroopwafels; Eddy has 100 seconds to find three kentekenbewijzen somewhere in the building.
 //   3. Het Gouden Phantom: Rank Kruidenhandelaar. The Phantom was never paid for. The deurwaarder comes in the morning.
@@ -31,6 +31,7 @@
 import { logoImages } from './buurtlogos.js';
 import { hex01 } from './characters.js';
 import { kit, mergeStatic } from './richtex.js';
+import { PORSJEE } from './henk.js';
 
 export const PLOT = { x0: 52, x1: 80, z0: -36, z1: -6.5 };
 // The garage is drawn in its own frame (the numbers below) and stands DZ metres further towards the street, its facade on
@@ -52,9 +53,11 @@ const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const LOOKS = {
-  jasper: { tex: 512, skin: hex01(0xc08a62), hair: hex01(0x18120e), hs: 'slick', beard: hex01(0x1c1410), smile: 1, calm: 0.7, body: 'stocky', B: { nowatch: true },
-    shirt: hex01(0x24346a), jacket: hex01(0x24346a), pants: hex01(0x24346a), shoes: hex01(0x2a1c12), tee: 1,
-    shirtPaint: { shirt: [0x24, 0x34, 0x6a], pants: [0x24, 0x34, 0x6a], skin: [0xc0, 0x8a, 0x62], belt: [0xf2, 0xb6, 0x32], vDepth: 1.3, chain: false, sleeves: 'rolled', buttons: true } }, // navy overall, saffron belt, the sleeves rolled
+  // Bryan: Neon Vice's Victory Vic Velour (the same face, assets/face_bryan.jpg), sold to Kaasland: strawberry-blond, a ginger
+  // stubble, the flamingo-pink blazer over a black tee, cream trousers, a gold chain and a watch. Two fingers up.
+  bryan: { tex: 512, skin: hex01(0xf2c6ac), hair: hex01(0xb8875a), hs: 'normal', stubble: 1, smile: 1, calm: 0.6, body: 'big', watch: 1, iris: hex01(0x5a8ab8), B: { nowatch: false },
+    shirt: hex01(0xf696aa), jacket: hex01(0xf696aa), pants: hex01(0xeeeae2), shoes: hex01(0xece8e0),
+    shirtPaint: { shirt: [0xf6, 0x96, 0xaa], pants: [0xee, 0xea, 0xe2], skin: [0x16, 0x14, 0x1a], belt: [0x2a, 0x1e, 0x16], vDepth: 1.45, chain: true, sleeves: 'long', buttons: false } },
   inspector: { tex: 512, skin: hex01(0xf0c8ae), hair: hex01(0x9a9088), hs: 'normal', glasses: 1, calm: 1, body: 'slim', B: { nowatch: true },
     shirt: hex01(0xe8e8e0), jacket: hex01(0x6a6e74), pants: hex01(0x5a5e64), shoes: hex01(0x1a1a1a),
     shirtPaint: { shirt: [0xe8, 0xe8, 0xe0], pants: [0x5a, 0x5e, 0x64], skin: [0xf0, 0xc8, 0xae], belt: [0x1a, 0x1a, 0x1a], vDepth: 1.4, chain: false, sleeves: 'long', buttons: true } },
@@ -327,25 +330,52 @@ export function createDealer(deps) {
 
   // ================================================================== the cars: two turntables, the Phantom, a car on the lift, occasions
   const prof = {
-    kombi: { n: 'Kaasland Kombi', W: 1.75, r: 0.1, wr: 0.31, body: [[-2.4, 0.3], [2.35, 0.3], [2.4, 0.85], [1.2, 0.95], [0.7, 1.48], [-2.3, 1.5], [-2.4, 0.95]], glass: [[1.15, 0.97], [0.68, 1.42], [-2.22, 1.44], [-2.3, 1.0]] },
-    zuid: { n: 'Zuidwester 911', W: 1.8, r: 0.32, wr: 0.32, body: [[-2.15, 0.3], [2.15, 0.3], [2.2, 0.6], [1.4, 0.76], [0.35, 1.24], [-0.55, 1.27], [-1.55, 0.98], [-2.2, 0.72]], glass: [[0.3, 1.18], [-0.5, 1.2], [-1.25, 0.98], [0.95, 0.85]] },
-    rolls: { n: 'Koninklijke Phantom', W: 2.0, r: 0.08, wr: 0.36, body: [[-2.8, 0.34], [2.8, 0.34], [2.85, 1.05], [1.5, 1.14], [0.85, 1.72], [-2.25, 1.74], [-2.8, 1.18]], glass: [[0.8, 1.64], [-2.15, 1.66], [-2.2, 1.18], [1.35, 1.16]] },
+    kombi: { n: 'Kaasland Kombi', W: 1.75, r: 0.1, wr: 0.31, body: [[-2.4, 0.3], [2.35, 0.3], [2.4, 0.85], [1.2, 0.95], [0.7, 1.48], [-2.3, 1.5], [-2.4, 0.95]], glass: [[1.15, 0.98], [0.7, 1.43], [-2.2, 1.45], [-2.3, 1.0]], lights: 'rect', d: { ws: [3, 4], rw: [6, 5, 0.1, 0.92], hood: [2, 3], grille: 'slats', gw: 0.75, gh: 0.17 } }, // the estate: printed windscreen and tailgate glass, shut lines, square lamps
+    zuid: { ...PORSJEE, n: 'Zuidwester 911' }, // Henk's 911 shape (js/henk.js): frog-eye wings, fastback, whale tail; the lamps are added below
+    // the Phantom after the real Rolls-Royce Phantom (VII): long and tall, an upright bonnet line, a short glasshouse set well back, a long rear door,
+    // big wheels; the Pantheon grille, the Spirit of Ecstasy and the chrome bonnet strip are added below (dressCar)
+    rolls: { n: 'Koninklijke Phantom', W: 2.0, r: 0.1, wr: 0.4, chromeHub: true, lights: 'rect', body: [[-2.85, 0.38], [2.9, 0.38], [2.96, 1.1], [1.2, 1.18], [0.45, 1.66], [-1.5, 1.68], [-2.3, 1.24], [-2.96, 1.16]], glass: [[1.1, 1.2], [0.47, 1.6], [-1.45, 1.62], [-2.12, 1.24]], d: { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], boot: [7, 6] } },
   };
+  // the showroom extras makeCar does not know: the Zuidwester's frog-eye lamps, the Phantom's grille, mascot and bonnet strip
+  const chromeM = new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.12, metalness: 1 }), lampM = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, emissive: 0x888888, roughness: 0.1, metalness: 0.2 });
+  let grilleTex = null;
+  function dressCar(id, car) {
+    if (id === 'zuid') for (const sd of [1, -1]) { const hl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10, 0, Math.PI), lampM); hl.rotation.y = Math.PI / 2; hl.rotation.z = -0.35; hl.position.set(1.72, 0.74, sd * 0.58); car.add(hl);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.02, 6, 16), chromeM); ring.rotation.y = Math.PI / 2; ring.rotation.x = 0.35; ring.position.set(1.72, 0.74, sd * 0.58); car.add(ring); }
+    if (id === 'rolls') {
+      grilleTex = grilleTex || tex(128, 160, (g, w, h) => { g.fillStyle = '#0c0d10'; g.fillRect(0, 0, w, h); for (let x = 8; x < w - 4; x += 9) { const gr = g.createLinearGradient(x, 0, x + 6, 0); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#9aa2ac'); gr.addColorStop(1, '#e4e8ee'); g.fillStyle = gr; g.fillRect(x, 4, 5, h - 8); } g.strokeStyle = '#f4f6f8'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); });
+      const x = 2.98, gw = 0.62, gh = 0.5, gy = 0.8; // the Pantheon grille: a chrome temple front, upright, slats, a heavy surround
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.1, gh + 0.08, gw + 0.08), chromeM); frame.position.set(x - 0.03, gy, 0); car.add(frame);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), new THREE.MeshStandardMaterial({ map: grilleTex, roughness: 0.2, metalness: 0.6 })); face.rotation.y = Math.PI / 2; face.position.set(x + 0.025, gy, 0); car.add(face);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, gw + 0.12), chromeM); cap.position.set(x - 0.04, gy + gh / 2 + 0.06, 0); car.add(cap);
+      // the Spirit of Ecstasy on top: a little leaning figure with her wings swept back
+      const lady = new THREE.Group(); lady.position.set(x - 0.05, gy + gh / 2 + 0.09, 0); car.add(lady);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.022, 0.12, 6), chromeM); body.position.y = 0.06; body.rotation.z = 0.45; lady.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), chromeM); head.position.set(0.03, 0.12, 0); lady.add(head);
+      for (const sd of [1, -1]) { const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.05), chromeM); wing.material.side = THREE.DoubleSide; wing.position.set(-0.03, 0.1, sd * 0.03); wing.rotation.set(sd * 0.5, 0, 0.6); lady.add(wing); }
+      // the brushed chrome strip down the middle of the bonnet, and the coachline along the flank
+      const len = 1.75, strip = new THREE.Mesh(new THREE.BoxGeometry(len, 0.02, 0.07), chromeM); strip.position.set(2.1, 1.155, 0); strip.rotation.z = -Math.atan2(1.18 - 1.1, 2.96 - 1.2); car.add(strip);
+      for (const sd of [1, -1]) { const line = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.018, 0.01), new THREE.MeshStandardMaterial({ color: 0x5a3a10, roughness: 0.4 })); line.position.set(0, 0.98, sd * 1.006); car.add(line); }
+      { const roof = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.035, 1.84), new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 0.35, metalness: 0.3 })); roof.position.set(-0.52, 1.75, 0); car.add(roof); } // the two-tone: a black roof over the gold
+      for (const sd of [1, -1]) { const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.42), lampM); lamp.position.set(2.92, 1.0, sd * 0.6); car.add(lamp); } // the slim daytime lamps above the main lights
+    }
+    return car;
+  }
   const MODELS = [
-    { id: 'kombi', name: 'Kaasland Kombi', paint: 0xd8cca8, others: 5000, prof: prof.kombi, x: 57.0, say: 'The Kombi. Boxy, honest, indestructible. Like me.' },
-    { id: 'zuid', name: 'Zuidwester 911', paint: 0xc81e1e, others: 24000, prof: prof.zuid, x: 67.6, say: 'The Zuidwester. German engineering, Kaasland paperwork. Zero to frikandel in four seconds.' },
+    { id: 'kombi', name: 'Kaasland Kombi', paint: 0xd8cca8, plate: 'TA-01-KK', others: 5000, prof: prof.kombi, x: 57.0, say: 'The Kombi. Boxy, honest, indestructible. Like me.' },
+    { id: 'zuid', name: 'Zuidwester 911', paint: 0xc81e1e, plate: 'TA-91-ZW', others: 24000, prof: prof.zuid, x: 67.6, say: 'The Zuidwester. German engineering, Kaasland paperwork. Zero to frikandel in four seconds.' },
     { id: 'rolls', name: 'Koninklijke Phantom (gold)', paint: 0xd8b040, others: 250000, prof: prof.rolls, gold: true, say: 'The Phantom. Solid gold paint. The King of Kaasland has one. Well. Had one. Now I have it.' },
   ];
   const cars = [];
   const goldify = (c) => { if (c.userData.paint) { c.userData.paint.emissive = new THREE.Color(0x4a3400); c.userData.paint.color.setHex(0xe8c048); } };
-  for (const M of MODELS.slice(0, 2)) { const spin = new THREE.Group(); spin.position.set(M.x, 0.15, -25.3); inner.add(spin); const c = deps.makeCar({ profile: M.prof, paint: M.paint }); c.rotation.y = -Math.PI / 2; spin.add(c); cars.push({ ...M, z: -25.3, spin }); }
+  for (const M of MODELS.slice(0, 2)) { const spin = new THREE.Group(); spin.position.set(M.x, 0.15, -25.3); inner.add(spin); const c = dressCar(M.id, deps.makeCar({ profile: M.prof, paint: M.paint, rand: () => 0.5, plate: M.plate })); c.rotation.y = -Math.PI / 2; spin.add(c); cars.push({ ...M, z: -25.3, spin }); }
   // the Phantom stands loose in the scene (no group) so it can be driven out in beat 3
   const PH = MODELS[2]; let phantom = null, phantomV = null, phantomSol = null;
   function placePhantom(where) { // 'home' on the podium, 'hidden' under the dekzeil at Eddy's kerb, 'eddy' there too but uncovered and Eddy's
-    if (!phantom) { phantom = deps.makeCar({ profile: PH.prof, paint: PH.paint }); goldify(phantom); scene.add(phantom); }
+    if (!phantom) { phantom = dressCar('rolls', deps.makeCar({ profile: PH.prof, paint: PH.paint, rand: () => 0.5, plate: 'KONING-1' })); goldify(phantom); scene.add(phantom); }
     const home = where === 'home';
     const x = home ? PODIUM.x : HIDE.x, z = home ? PODIUM.z + DZ : HIDE.z;
-    phantom.position.set(x, home ? 0.15 : 0, z); phantom.rotation.set(0, home ? -Math.PI / 2 : 0, 0); phantom.visible = true; phantom.userData.moved = false;
+    phantom.position.set(x, home ? 0.15 : 0, z); phantom.rotation.set(0, home ? -Math.PI / 2 : 0, 0); phantom.visible = where !== 'hidden'; // under the zeil only the zeil shows phantom.userData.moved = false;
     const half = phantom.userData.half || 2.85, W = phantom.userData.width || 2.0;
     if (phantomSol) { phantomSol.off = true; phantomSol.moved = true; }
     phantomSol = home ? null : solid(x - half, x + half, z - W / 2, z + W / 2);
@@ -373,7 +403,9 @@ export function createDealer(deps) {
   const T_HOME = { x: TOWER.x, z: TOWER.z + 0.55, ry: Math.PI }; // behind the round desk, facing into the showroom
   const setT = (x, z, ry) => { tryshtahn.position.set(x, 0.03, z + DZ); tryshtahn.rotation.y = ry; }; // garage frame
   setT(T_HOME.x, T_HOME.z, T_HOME.ry);
-  const jasper = deps.makePerson(LOOKS.jasper, 1.02); jasper.position.set(76.9, 0.03, -31.4 + DZ); jasper.rotation.y = -Math.PI / 2; jasper.visible = false; scene.add(jasper); // at the bench, back to the room (drawn while Eddy is inside)
+  const bryan = deps.makePerson(LOOKS.bryan, 1.08); bryan.position.set(64.6, 0.03, -22.4 + DZ); bryan.rotation.y = -0.5; bryan.visible = false; scene.add(bryan); // on the showroom floor (drawn while Eddy is inside)
+  const PEACE = { t: 0, w: 0 }; // now and then two fingers up: the right arm up, elbow bent, the hand by his face
+  if (bryan.userData.ps2) bryan.userData.ps2.extra = (R, rot) => { const w = PEACE.w; if (w <= 0) return; rot('uarmR', [0, 0, 1], -1.25 * w); rot('uarmR', [1, 0, 0], -0.5 * w); rot('farmR', [0, 0, 1], -1.35 * w); rot('head', [0, 1, 0], -0.15 * w); };
   const inspector = deps.makePerson(LOOKS.inspector, 1.0); inspector.visible = false; scene.add(inspector);
   const bailiff = deps.makePerson(LOOKS.bailiff, 1.06); bailiff.visible = false; scene.add(bailiff);
   const clip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.02), lam({ color: 0x8a5a2a })); clip.position.set(0.18, 1.05, 0.22); clip.rotation.x = -0.6; inspector.add(clip);
@@ -387,7 +419,7 @@ export function createDealer(deps) {
     if (ownCars[id]) return ownCars[id];
     const i = OWNABLE.findIndex((m) => m.id === id); if (i < 0) return null; const M = OWNABLE[i], b = OWN_BAYS[i];
     occ[i].visible = false; occSol[i].off = true; cards[i].visible = false;
-    const g = deps.makeCar({ profile: M.prof, paint: M.paint }); g.position.set(b.x, 0, b.z); g.rotation.y = i ? Math.PI : 0; scene.add(g);
+    const g = dressCar(M.id, deps.makeCar({ profile: M.prof, paint: M.paint, rand: () => 0.5 })); g.position.set(b.x, 0, b.z); g.rotation.y = i ? Math.PI : 0; scene.add(g);
     const sol = solid(b.x - (g.userData.half || 2.4), b.x + (g.userData.half || 2.4), b.z - (g.userData.width || 1.8) / 2, b.z + (g.userData.width || 1.8) / 2);
     const f = deps.fiets && deps.fiets(); const v = f ? f.adopt(g, { kind: 'car', name: `Jouw ${M.name}`, own: true, solid: sol, half: g.userData.half, width: g.userData.width }) : null;
     return (ownCars[id] = { g, v, sol });
@@ -395,14 +427,16 @@ export function createDealer(deps) {
   let ownedReady = false;
   const ownedTick = () => { if (ownedReady || !(deps.fiets && deps.fiets())) return; ownedReady = true; for (const id of ST().owned) spawnOwned(id); if (ST().phantom === 'eddy' || K3.drive) adoptPhantom(); };
   function adoptPhantom() { const f = deps.fiets && deps.fiets(); if (!f || phantomV) return; phantomV = f.adopt(phantom, { kind: 'car', name: ST().phantom === 'eddy' ? 'Jouw Gouden Phantom' : 'Gouden Phantom', own: true, solid: phantomSol, half: phantom.userData.half || 2.85, width: phantom.userData.width || 2.0, enabled: () => K3.drive || ST().phantom === 'eddy' }); }
-  function buy(M) {
-    const p = myPrice(M);
-    if (ST().owned.includes(M.id)) return dialogue([['Tryshtahn', 'You already have one! In your bay, out front. Polished it myself. With my sleeve.']]);
-    if (state.money < p) return dialogue([['Tryshtahn', `${fmt(p)}, Eddy. ${localPrice() ? 'Local price. ' : 'Immigrant price. '}You have ${fmt(state.money)}. I can count, it is my job.`]]);
-    choice('Tryshtahn', `The ${M.name}. ${fmt(p)}${localPrice() ? ', local price. My heart is bleeding.' : `. A local pays ${fmt(M.others)}. You know how it is.`}`, [`Buy it (${fmt(p)})`, 'Not today'], (i) => {
-      if (i !== 0) return dialogue([['Tryshtahn', 'Think about it. The car is not going anywhere. Unless somebody steals it. Which, between us, is possible.']]);
+  function buy(M, who = 'Tryshtahn') {
+    const p = myPrice(M), B = who === 'Bryan';
+    if (ST().owned.includes(M.id)) return dialogue([[who, 'You already have one! In your bay, out front. Polished it myself. With my sleeve.']]);
+    if (state.money < p) return dialogue([[who, B ? pick(['Whoa, whoa. Love the enthusiasm, hate the wallet. Come back richer, friend.', `${fmt(p)}, friend. You've got ${fmt(state.money)}. So close! Not really close.`]) : `${fmt(p)}, Eddy. ${localPrice() ? 'Local price. ' : 'Immigrant price. '}You have ${fmt(state.money)}. I can count, it is my job.`]]);
+    const pitch = B ? `The ${M.name}! ${fmt(p)}. ${localPrice() ? 'Local price, my cousin finally cracked.' : `Yeah, my cousin's price, not mine. A local pays ${fmt(M.others)}. I just sell 'em.`} Two fingers up?` : `The ${M.name}. ${fmt(p)}${localPrice() ? ', local price. My heart is bleeding.' : `. A local pays ${fmt(M.others)}. You know how it is.`}`;
+    choice(who, pitch, [`Buy it (${fmt(p)})`, 'Not today'], (i) => {
+      if (i !== 0) return dialogue([[who, B ? 'No pressure, friend! Okay, a little pressure. She\'ll be here. Probably.' : 'Think about it. The car is not going anywhere. Unless somebody steals it. Which, between us, is possible.']]);
       addMoney(-p); ST().owned.push(M.id); save(); spawnOwned(M.id); const st = deps.stats && deps.stats(); if (st && st.add) try { st.add('carsBought'); } catch (e) { /* older stats */ }
-      dialogue([['Tryshtahn', pick(['Congratulations! Papers, keys, a free air freshener. Pine. The pine is local.', 'Mazzel! She is yours. In your bay outside, the one with your name. I painted it myself.'])], ['Tryshtahn', 'Your bay at the kerb, right in front. Take her whenever you want, bring her back whenever you want. Parking is free. For customers.']],
+      dialogue(B ? [['Bryan', pick([`SOLD! The ${M.name}! Two fingers up, friend, that's a victory!`, `Keys to the ${M.name}. Drive it like you stole it. Don't steal it.`, `The ${M.name} is yours. I'd cry, but I'm a professional.`])], ['Bryan', 'She\'s in your bay at the kerb, right out front. Tell your friends. Tell your enemies, I\'m not picky.']]
+        : [['Tryshtahn', pick(['Congratulations! Papers, keys, a free air freshener. Pine. The pine is local.', 'Mazzel! She is yours. In your bay outside, the one with your name. I painted it myself.'])], ['Tryshtahn', 'Your bay at the kerb, right in front. Take her whenever you want, bring her back whenever you want. Parking is free. For customers.']],
         () => toast('GEKOCHT', `The ${M.name} is yours (${fmt(p)}). It waits in your bay at the kerb in front of the showroom.`, 4));
     });
   }
@@ -418,7 +452,7 @@ export function createDealer(deps) {
     { k: 'kast2', at: () => SPOTS.kast2, r: 1.4, label: 'Archive cabinet C · dig', miss: ['Fax paper. Kilometres of fax paper. All of it says "BEL MIJ".', 'A photo of Tryshtahn shaking hands with a man in a crown. The crown is cardboard.'] },
     { k: 'fax', at: () => SPOTS.fax, r: 1.3, label: 'The fax machine · check the tray', miss: ['A fax from Belgium: "Waar is mijn auto?" Underlined three times.', 'The fax prints one word as you watch: "MORGEN". Then it stops.'] },
     { k: 'koffie', at: () => SPOTS.koffie, r: 1.3, label: 'Coffee machine · look behind it', miss: ['A sticker: "KOFFIE W 2". Behind the machine, a second sticker: "W 2,50".', 'Dust. A lot of dust. And one stroopwafel, fossilised.'] },
-    { k: 'toolbox', at: () => SPOTS.toolbox, r: 1.4, label: "Jasper's toolbox · rummage", miss: ['Spanners, a kroket in its paper, a Lelystad bus timetable.', 'Jasper\'s lunch. He wrote "AFBLIJVEN" on it. In three languages.'] },
+    { k: 'toolbox', at: () => SPOTS.toolbox, r: 1.4, label: 'Werkplaats toolbox · rummage', miss: ['Spanners, a kroket in its paper, a Volendam bus timetable.', 'Somebody\'s lunch. He wrote "AFBLIJVEN" on it. In three languages.'] },
     { k: 'phantom', at: () => V3(PODIUM.x + 1.3, PODIUM.z + 1.0), r: 1.6, label: 'The Phantom · open the glovebox', miss: ['A box of tissues and a cassette: "Bhangra Hits 1994". Not papers.', 'The glovebox is full of other people\'s sunglasses.'] },
   ];
   function keurStart() {
@@ -462,34 +496,38 @@ export function createDealer(deps) {
   const text = (lines) => { try { const c = deps.chats && deps.chats(); if (c) c.text('tryshtahn', lines, 'showroom'); } catch (e) { /* no phone yet */ } };
   const refresh = () => { if (deps.refresh) deps.refresh(); };
 
-  // beat 1: Jasper (talk to him in the werkplaats)
-  function jasperTalk() {
+  // beat 1: Neef Bryan, the one who actually sells the cars (Tristan 2026-11-30: from Neon Vice's car salesman, Victory Vic)
+  const metBryan = () => { const s = ST(); return !!(s.bryan || s.jasper); };
+  const BRYAN_HI = ['Hey hey HEY! Look who\'s back! The showroom missed you. I missed you. My commission missed you.', 'Kick the tyres, friend. Kick \'em hard, they kick back.', 'Every car on this floor is pre-loved. By me. Personally.',
+    'You\'ve got the look of somebody who needs a Zuidwester. Maybe two.', 'Peace, love and zero percent financing. Okay, not zero. Not even close.', 'My cousin sells cars like a hostage negotiation. I sell them like a party. Two fingers up!',
+    'Rule of the floor: never buy from Tryshtahn on a Monday. Buy from me. Any day. Every deal\'s a win.', 'The car on the lift in the werkplaats? Don\'t ask. I don\'t do grease, friend. I do smiles.'];
+  function bryanTalk() {
     const s = ST();
-    if (KEUR.on) return dialogue([['Jasper', pick(['Papers? Ask my uncle. I mean my cousin. In this family it is the same thing.', 'Check my toolbox. Or don\'t. Gewoon doen, man.'])]]);
-    if (!s.jasper) {
+    if (KEUR.on) return dialogue([['Bryan', pick(['Papers? Friend, I sell the dream, the paperwork is my cousin\'s problem. Try the office. And the Papierkamer. And the werkplaats. Good luck!', 'Inspecteur! Can I interest you in a test drive? No? A stroopwafel? Two fingers up! ...Eddy, GO.'])]]);
+    if (!metBryan()) {
       return dialogue([
-        ['Jasper', 'Hoi! Jasper. Neef van Tryshtahn. Lekker bezig?'],
-        ['Eddy Jr.', 'Jasper?'],
-        ['Jasper', 'Jaspreet on the passport. But I was born in Lelystad, I eat kroketten from the wall, I own two bikes and both are stolen. Here I am Jasper. Gezellig, toch?'],
-        ['Eddy Jr.', 'Does your cousin give you the immigrant price too?'],
-        ['Jasper', 'Me? Nee joh. Local price. He says I am more Kaaslander than him. He says it like an insult.'],
-        ['Eddy Jr.', 'I was born on this STREET. Two hundred metres that way.'],
-        ['Jasper', 'Ja, but do you say "gezellig"? You have to say it. With feeling. Gezellig.'],
-        ['Eddy Jr.', '...Gezellig.'],
-        ['Jasper', 'Hmm. Seventy percent. Practise. I fix the cars here. The ones you bring in through the yellow box, I make them... less recognisable. New plates, new colour, new life. Like me.'],
-      ], () => { s.jasper = 1; s.s = Math.max(s.s, 1); s.d = day(); save(); toast('NEEF JASPER', 'Tryshtahn\'s cousin runs the werkplaats. Come back to the showroom another day: Tryshtahn has a problem coming.', 4); refresh(); });
+        ['Bryan', 'Hey hey HEY! Bryan, Tryshtahn Auto, and you just made the best decision of your life by walking in. Two fingers up, friend: one for the car, one for the price!'],
+        ['Eddy Jr.', 'You work here?'],
+        ['Bryan', 'Work? I SELL here. Tryshtahn owns the place, sure. But who actually moves the metal? This guy. His neef.'],
+        ['Eddy Jr.', 'His neef. You.'],
+        ['Bryan', 'By marriage. His aunt, my uncle, a wedding in Purmerend, three days, nobody remembers how. Family is family.'],
+        ['Eddy Jr.', 'Does he give you the immigrant price too?'],
+        ['Bryan', 'Me? Friend, I\'m from Volendam. I AM the local price.'],
+        ['Eddy Jr.', 'I was born on this street. Two hundred metres that way.'],
+        ['Bryan', 'And I believe you! Two fingers up: one for the street, one for you. Victory! ...He\'s still going to charge you double, though. I can\'t fix everything.'],
+      ], () => { s.bryan = 1; s.s = Math.max(s.s, 1); s.d = day(); save(); toast('NEEF BRYAN', 'Tryshtahn owns the showroom, his neef Bryan sells the cars. Come back another day: Tryshtahn has a problem coming.', 4); refresh(); });
     }
-    const L = [
-      ['Jasper', 'Gezellig! You again. What do you need, a stroopwafel or a new identity for a Volvo?'],
-      ['Jasper', 'My cousin pays you half? Lol. He paid me half for three years. Then I started saying "lekker". Now it is the full price.'],
-      ['Jasper', 'The car on the lift? A Volvo 240. Yesterday it was red. Tomorrow it is from Belgium.'],
-      ['Jasper', 'Friday is bitterballen day in the werkplaats. My cousin does not know. Do not tell him.'],
-      ['Jasper', 'I wanted to call the werkplaats "Jasper\'s Garage". He said "over my dead body". So: WERKPLAATS. Very gezellig.'],
-    ];
-    if (s.s >= 3 && s.phantom !== 'home') L.push(['Jasper', 'The Phantom is at your place? Under a zeil? Haha. The deurwaarder came in, looked at the podium, looked at me. I said: "Phantom? Is that a band?"']);
+    const L = BRYAN_HI.map((l) => ['Bryan', l]);
+    if (s.s >= 3 && s.phantom !== 'home') L.push(['Bryan', 'The deurwaarder asked me about the Phantom. I sold him a Kombi. Two fingers up! He doesn\'t know yet.']);
+    if (s.keurDone) {
+      const opts = [], acts = [];
+      for (const M of OWNABLE) if (!s.owned.includes(M.id)) { opts.push(`Sell me the ${M.name} (${fmt(myPrice(M))})`); acts.push(() => buy(M, 'Bryan')); }
+      opts.push('Just chatting'); acts.push(() => dialogue([pick(L)]));
+      return choice('Bryan', `<i>Bryan throws up two fingers.</i> ${pick(['Every deal\'s a win, friend!', 'What are we driving home today?', 'Hey hey HEY!'])}`, opts, (i) => acts[i] && acts[i]());
+    }
     dialogue([pick(L)]);
   }
-  addInteract({ pos: () => jasper.position, r: 1.8, enabled: () => inB(player.position) && !(KEUR.on && player.position.distanceTo(SPOTS.toolbox) < 1.4), label: () => (!ST().jasper ? 'Jasper · meet the cousin' : 'Talk to Jasper'), act: jasperTalk });
+  addInteract({ pos: () => bryan.position, r: 1.9, enabled: () => inB(player.position) && !KEUR.on, label: () => (!metBryan() ? 'Bryan · "hey hey HEY!"' : 'Talk to Bryan'), act: bryanTalk });
 
   // beat availability, in story order
   const canKeur = () => { const s = ST(); return s.s === 1 && day() > (s.d | 0) && (!s.keurFail || day() > s.keurFail); };
@@ -505,7 +543,7 @@ export function createDealer(deps) {
       ['Tryshtahn', 'Because I have it! But. Small detail. I never paid for it. Not the whole thing. Not... most of the thing.'],
       ['Tryshtahn', 'Tomorrow at eight o\'clock a deurwaarder comes. Meneer Dekker. Very serious man. He takes the Phantom, he takes my turntables, he takes my good stroopwafels.'],
       ['Eddy Jr.', 'So you want me to steal your own car.'],
-      ['Tryshtahn', 'Borrow! From myself! Drive her out of the showroom, out of the glass doors, down the kade to your warehouse. Park her at your kerb. Jasper gives you a zeil. Nobody looks for a golden Phantom outside a spice shed.'],
+      ['Tryshtahn', 'Borrow! From myself! Drive her out of the showroom, out of the glass doors, down the kade to your warehouse. Park her at your kerb. Bryan has a zeil, he "borrowed" it. Nobody looks for a golden Phantom outside a spice shed.'],
       ['Tryshtahn', 'Two thousand, when the deurwaarder has been and gone. A local would get four. But a local has no warehouse with such an ugly kerb.'],
     ], () => choice('Tryshtahn', 'So? You take her?', ['Give me the keys.', 'Not now.'], (i) => {
       if (i !== 0) { ST().phantomAsked = 1; save(); return dialogue([['Tryshtahn', 'Eddy. Eight o\'clock. Tomorrow. My Phantom. Think about it fast.']]); }
@@ -526,7 +564,7 @@ export function createDealer(deps) {
       ['Deurwaarder Dekker', 'Meneer Tryshtahn. Dekker, gerechtsdeurwaarder. I am here for one Koninklijke Phantom, gold. It stands, according to my file, on a podium.'],
       ['Tryshtahn', 'A Phantom? Here? Look around, meneer Dekker. Kombi. Zuidwester. A sofa. This is a family business.'],
       ['Deurwaarder Dekker', 'There is a podium. With a velvet rope. And a sign that says "tijdelijk uitverkocht".'],
-      ['Tryshtahn', 'Decoration. Very Amsterdam School. Ask my cousin, he has a diploma in podiums.'],
+      ['Tryshtahn', 'Decoration. Very Amsterdam School. Ask my neef, he has a diploma in podiums.'],
       ['Deurwaarder Dekker', '...I will be back, meneer Tryshtahn. Deurwaarders always come back. It is the only thing we enjoy.'],
       ['Tryshtahn', 'Goedemorgen! Drive safe! Mind the bollards! ...Eddy. EDDY. Did you see his face? Here. Two thousand. A local would get four. A local would also be in prison.'],
     ], () => { bailiff.visible = false; setT(T_HOME.x, T_HOME.z, T_HOME.ry); addMoney(2000); s.d = day(); save(); toast('DE DEURWAARDER', `+${fmt(2000)}. The Phantom stays under its zeil at your kerb for now.`, 4); refresh(); });
@@ -556,7 +594,7 @@ export function createDealer(deps) {
       ['Tryshtahn', 'Yes, but he is from here. You are an immigrant to Kaasland. Immigrant price. Very standard. Everybody knows.'],
       ['Eddy Jr.', 'I was BORN on this street! My dad\'s shop is two hundred metres that way!'],
       ['Tryshtahn', 'Exactly what an immigrant would say. Ten thousand. And I am being generous, because I like your face.'],
-    ], () => { D().seen = 1; D().seenDay = day(); buyer.visible = false; save(); toast('TRYSHTAHN AUTO', 'The customer drove off in his W 5,000 Kombi. Your price: W 10,000. Somebody is working in the werkplaats next door, through the side of the showroom.', 5); });
+    ], () => { D().seen = 1; D().seenDay = day(); buyer.visible = false; save(); toast('TRYSHTAHN AUTO', 'The customer drove off in his W 5,000 Kombi. Your price: W 10,000. The guy in the pink blazer by the Zuidwester is Bryan, his neef. He actually sells the cars.', 5); });
   }
   function talk() {
     const s = ST();
@@ -578,10 +616,10 @@ export function createDealer(deps) {
     if (ob && !(oo && oo.yes) && ob.talk()) return; // the side business (js/autobestel.js): the teaser and the pitch come first, once
     const opts = ['Just looking'], acts = [() => dialogue([['Tryshtahn', pick(['Eddy! My favourite immigrant! What can I overcharge you for today?', 'Welcome back! Prices went up since this morning. For you. Only for you.', 'My brother! You look like a man with a car-shaped hole in his heart. And a wallet-shaped hole I can make.', 'Have you met my cousin? In the werkplaats. He says "gezellig" too much. It is a medical condition.'])], ['Tryshtahn', `Today: the Kombi ${fmt(myPrice(cars[0]))}, the Zuidwester ${fmt(myPrice(cars[1]))}. ${localPrice() ? 'Local price. For you. It still hurts.' : 'Locals pay half. You are not a local.'}`]])];
     if (s.keurDone) for (const M of [...OWNABLE].reverse()) if (!s.owned.includes(M.id)) { opts.unshift(`Buy the ${M.name} (${fmt(myPrice(M))})`); acts.unshift(() => buy(M)); }
-    if (!s.keurDone) { opts.unshift('Can I buy a car?'); acts.unshift(() => dialogue([['Tryshtahn', 'Financing department is closed for now. Come back soon, I will have paperwork. Lots of paperwork.'], ['Tryshtahn', s.jasper ? 'Ask Jasper how much paperwork. He will cry.' : 'Ask my cousin in the werkplaats. He will cry.']])); }
+    if (!s.keurDone) { opts.unshift('Can I buy a car?'); acts.unshift(() => dialogue([['Tryshtahn', 'Financing department is closed for now. Come back soon, I will have paperwork. Lots of paperwork.'], ['Tryshtahn', 'Ask my neef Bryan how much paperwork. He will cry. Then he will try to sell you a Kombi.']])); }
     if (canPhantom() && s.phantomAsked) { opts.unshift('About the Phantom... give me the keys.'); acts.unshift(() => phantomTalk()); }
     if (ob && oo && oo.yes && rank() >= 2) { opts.unshift(oo.cur ? 'About the order...' : 'Any orders today?'); acts.unshift(() => { ob.talk(); }); } // the car orders, from the menu once agreed
-    choice('Tryshtahn', `<i>Tryshtahn spreads his arms behind the round desk.</i> ${pick(['Eddy! Come, come.', 'My brother!', 'Welcome to Tryshtahn Auto. Eerlijke prijzen.'])}${s.jasper ? '' : ' <small>Go and say hello to my cousin in the werkplaats. He gets bored.</small>'}`, opts, (i) => acts[i] && acts[i]());
+    choice('Tryshtahn', `<i>Tryshtahn spreads his arms behind the round desk.</i> ${pick(['Eddy! Come, come.', 'My brother!', 'Welcome to Tryshtahn Auto. Eerlijke prijzen.'])}${metBryan() ? '' : ' <small>Have you met my neef Bryan? On the floor, in pink. You cannot miss him. Nobody can.</small>'}`, opts, (i) => acts[i] && acts[i]());
   }
   const tLabel = () => {
     if (!D().seen) return 'Listen in';
@@ -600,7 +638,7 @@ export function createDealer(deps) {
   // the office things you can look at any time
   addInteract({ pos: () => (inRect(player.position, OF) && !KEUR.on ? SPOTS.keys : far), r: 1.3, enabled: () => inRect(player.position, OF) && !KEUR.on, label: () => 'Key cabinet · look', act: () => dialogue([['Eddy Jr.', pick(['(Forty hooks, thirty-one keys, nine labels that say "BELGIË".)', '(One hook says "PHANTOM". It is empty. The hook next to it says "PHANTOM 2". Also empty.)', '(A key on a pink keyring: "Monique". Eddy decides not to ask.)'])]]) });
   addInteract({ pos: () => (inRect(player.position, OF) && !KEUR.on ? V3(57.6, -34.0) : far), r: 1.0, enabled: () => inRect(player.position, OF) && !KEUR.on, label: () => 'Certificate · read', act: () => dialogue([['Eddy Jr.', '(Verkoper van het Jaar 2004. In very small letters: "enige deelnemer". Only participant.)']]) });
-  addInteract({ pos: () => (inRect(player.position, PK) && !KEUR.on ? SPOTS.koffie : far), r: 1.2, enabled: () => inRect(player.position, PK) && !KEUR.on, label: () => 'Coffee · W 2', act: () => { if (state.money < 2) return; addMoney(-2); dialogue([['Eddy Jr.', pick(['(It tastes of the Papierkamer. Of paper, mostly.)', '(Two Wilders. For the immigrant. Locals drink free, says a note in Jasper\'s handwriting.)', '(Hot. Brown. Technically coffee.)'])]]); } });
+  addInteract({ pos: () => (inRect(player.position, PK) && !KEUR.on ? SPOTS.koffie : far), r: 1.2, enabled: () => inRect(player.position, PK) && !KEUR.on, label: () => 'Coffee · W 2', act: () => { if (state.money < 2) return; addMoney(-2); dialogue([['Eddy Jr.', pick(['(It tastes of the Papierkamer. Of paper, mostly.)', '(Two Wilders. For the immigrant. Locals drink free, says a note in Bryan\'s handwriting.)', '(Hot. Brown. Technically coffee.)'])]]); } });
 
   // ================================================================== per frame
   let wasIn = false, t = 0, nagT = 0;
@@ -611,8 +649,8 @@ export function createDealer(deps) {
   function update(dt) {
     t += dt; if (nagT > 0) nagT -= dt; ownedTick();
     const p = player.position, inside = inB(p);
-    if (inside !== wasIn) { wasIn = inside; hi.visible = !inside; inner.visible = inside; jasper.visible = inside || KEUR.on; if (phantom && !K3.drive && (ST().phantom || 'home') === 'home') phantom.visible = inside; light.intensity = inside ? 1.5 : 0; }
-    if (deps.animate) { deps.animate(tryshtahn, dt); if (jasper.visible) deps.animate(jasper, dt); if (buyer.visible) deps.animate(buyer, dt); if (inspector.visible) deps.animate(inspector, dt); if (bailiff.visible) deps.animate(bailiff, dt); }
+    if (inside !== wasIn) { wasIn = inside; hi.visible = !inside; inner.visible = inside; bryan.visible = inside || KEUR.on; if (phantom && !K3.drive && (ST().phantom || 'home') === 'home') phantom.visible = inside; light.intensity = inside ? 1.5 : 0; }
+    if (deps.animate) { deps.animate(tryshtahn, dt); if (bryan.visible) { PEACE.t += dt; const ph = PEACE.t % 7; PEACE.w = ph < 0.4 ? ph / 0.4 : ph < 2.2 ? 1 : ph < 2.6 ? (2.6 - ph) / 0.4 : 0; deps.animate(bryan, dt); } if (buyer.visible) deps.animate(buyer, dt); if (inspector.visible) deps.animate(inspector, dt); if (bailiff.visible) deps.animate(bailiff, dt); }
     for (const c of cars) c.spin.rotation.y += dt * 0.25;
     if (Math.hypot(p.x - 62.25, p.z + 6.5) < 7 && !D().seen && !D().hinted) { D().hinted = 1; toast('TRYSHTAHN AUTO', 'Somebody is buying a car inside. Walk in and listen.', 3); }
     for (const fg of [FLAG.a, FLAG.b]) if (fg) { const pa = fg.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const u = Math.abs(pa.getX(i)) + Math.abs(pa.getY(i)); pa.setZ(i, Math.sin(t * 3 + u * 3) * 0.08 * u); } pa.needsUpdate = true; }
@@ -653,6 +691,6 @@ export function createDealer(deps) {
   try { const keep = (o) => o.parent !== lot && o.parent !== hi || o === empty || o === FLAG.a || o === FLAG.b || cards.includes(o); mergeStatic(lot, keep); mergeStatic(hi, keep); } catch (e) { /* merging is only an optimisation */ }
 
   const inside = () => inB(player.position);
-  return { update: update2, inside, inShow, onLot, objective, tryshtahn, jasper, cars, show: { ...BLD, cx: 62.25, cz: -25 }, phantom: () => phantom, phantomV: () => phantomV, ST,
+  return { update: update2, inside, inShow, onLot, objective, tryshtahn, bryan, cars, show: { ...BLD, cx: 62.25, cz: -25 }, phantom: () => phantom, phantomV: () => phantomV, ST,
     test: { lot, hi, inner, occ, keurStart, keurEnd, KEUR, SEARCH, phantomTalk, phantomDelivered, bailiffScene, ereScene, buy, spawnOwned, placePhantom, K3, canKeur, canPhantom, canBailiff, canEre, SPOTS, HIDE, adoptPhantom } };
 }
