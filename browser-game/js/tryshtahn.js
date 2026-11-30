@@ -425,7 +425,7 @@ export function createDealer(deps) {
     const s = ST(); KEUR.on = true; KEUR.t = 100; KEUR.found = 0; KEUR.searched = {}; KEUR.nag = 0;
     const ks = SEARCH.filter((q) => q.k !== 'safe' && (q.k !== 'phantom' || s.phantom === 'home' || !s.phantom)).map((q) => q.k); KEUR.has = []; while (KEUR.has.length < 3) { const k = pick(ks); if (!KEUR.has.includes(k)) KEUR.has.push(k); }
     inspector.visible = true; inspector.position.set(64.8, 0.03, -21.0 + DZ); KEUR.wp = 0; KEUR.inspT = 0;
-    setT(63.6, -21.4, -Math.PI * 0.6);
+    setT(66.4, -21.2, -Math.PI * 0.6); // by the sofa, away from the Phantom's glovebox
     toast('DE KEURING', 'Find 3 kentekenbewijzen somewhere in the building. 100 seconds. Tryshtahn keeps the inspector busy.', 5); refresh();
   }
   function keurEnd(win) {
