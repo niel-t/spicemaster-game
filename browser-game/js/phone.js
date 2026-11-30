@@ -205,11 +205,12 @@ export function initPhone(d) {
   // the Kruidenbeurs line sells ingredients, Henk tips tomorrow's prices, De Fluisteraar sells a rumour.
   const shm = document.createElement('div');
   shm.id = 'shmokia';
-  // Frutiger Aero (2026-11-30, Tristan: the whole Shmokia glassy and aqua like WhatsKaas, no more pixel LCD): a pearl
-  // and aqua candy-bar phone, a sky-blue glass screen with bubbles and a green swoosh, gel buttons. Own font faces
+  // Frutiger Aero (2026-11-30, Tristan: the whole Shmokia glassy and aqua like WhatsKaas, no more pixel LCD) in a blue
+  // Nokia 3310 brick (Tristan: "still needs to look like a 3310 brick in blue"): sky-blue glass screen with bubbles,
+  // C key, oval Navi key (Kies), up/down rocker, rubbery keypad in a smile curve. Own font faces
   // (Selawik / Nunito from assets/fonts) so it looks the same with the Klassiek font setting too.
-  shm.innerHTML = '<div class="sm-ear"></div><div class="sm-logo">SHMOKIA</div><div class="sm-screen"><div class="sm-status"><span class="sm-sig"><i></i><i></i><i></i><i></i></span><span class="sm-day"></span><span class="sm-bat"><i></i></span></div><div class="sm-title"></div><div class="sm-list"></div><div class="sm-msg"></div></div>'
-    + '<div class="sm-soft"><button data-sk="ok">Kies</button><button data-sk="back">Terug</button></div><div class="sm-nav"><button data-sk="up">&#9650;</button><button data-sk="down">&#9660;</button></div>'
+  shm.innerHTML = '<div class="sm-ear"><i></i><i></i><i></i><i></i><i></i></div><div class="sm-face"><div class="sm-logo">SHMOKIA</div><div class="sm-screen"><div class="sm-status"><span class="sm-sig"><i></i><i></i><i></i><i></i></span><span class="sm-day"></span><span class="sm-bat"><i></i></span></div><div class="sm-title"></div><div class="sm-list"></div><div class="sm-msg"></div></div></div>'
+    + '<div class="sm-ctl"><div class="sm-soft"><button data-sk="back" title="Terug">C</button><button data-sk="ok" title="Kies">Kies</button></div><div class="sm-nav"><button data-sk="up">&#9650;</button><button data-sk="down">&#9660;</button></div></div>'
     + '<div class="sm-keys">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map((k) => `<button data-k="${k}">${k}</button>`).join('') + '</div>';
   const scss = document.createElement('style');
   const SF = '"Shmokia Aero","Segoe UI",Tahoma,Arial,sans-serif', SD = '"Shmokia Round","Segoe UI",Arial,sans-serif';
@@ -218,11 +219,13 @@ export function initPhone(d) {
   const PEARL = 'linear-gradient(180deg,#ffffff 0%,#f2f8fb 45%,#d9e7ee 52%,#e9f3f7 100%)';
   scss.textContent = [['selawk', 400], ['selawksb', 600], ['selawkb', 700]].map(([n, w]) => `@font-face{font-family:"Shmokia Aero";src:url("assets/fonts/${n}.woff2") format("woff2");font-weight:${w};font-display:swap}`).join('')
     + '@font-face{font-family:"Shmokia Round";src:url("assets/fonts/nunito-var.woff2") format("woff2");font-weight:200 1000;font-display:swap}'
-    + `#shmokia{position:fixed;right:28px;bottom:24px;width:240px;padding:12px 15px 18px;box-sizing:border-box;display:none;z-index:31;border-radius:48px 48px 42px 42px/72px 72px 52px 52px;font-family:${SF};user-select:none;-webkit-tap-highlight-color:transparent;`
-    + 'background:linear-gradient(180deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,.18) 46%,rgba(255,255,255,0) 50%),linear-gradient(90deg,#7fb9cf 0%,#d4eef7 22%,#f7fdff 50%,#cdeaf5 78%,#79b2c9 100%);'
-    + 'border:1px solid rgba(255,255,255,.9);box-shadow:0 14px 40px rgba(0,30,60,.55),0 0 0 1px rgba(40,110,150,.55),inset 0 2px 0 #fff,inset 0 -6px 14px rgba(30,110,150,.3)}'
-    + '#shmokia .sm-ear{width:56px;height:6px;margin:4px auto 5px;border-radius:3px;background:linear-gradient(#1f4a60,#3d7f9c);box-shadow:inset 0 1px 2px rgba(0,0,0,.6),0 1px 0 #fff}'
-    + `#shmokia .sm-logo{text-align:center;font:900 19px ${SD};letter-spacing:2.5px;margin-bottom:6px;background:linear-gradient(180deg,#5fd0f5 0%,#1590c8 48%,#0a6aa8 52%,#2a9ad6 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 1px 0 #fff) drop-shadow(0 1px 2px rgba(0,60,100,.35))}`
+    + `#shmokia{position:fixed;right:28px;bottom:24px;width:238px;padding:14px 13px 22px;box-sizing:border-box;display:none;z-index:31;border-radius:44px 44px 58px 58px/40px 40px 70px 70px;font-family:${SF};user-select:none;-webkit-tap-highlight-color:transparent;`
+    + 'background:radial-gradient(120% 60% at 30% 0%,rgba(255,255,255,.38),rgba(255,255,255,0) 55%),linear-gradient(90deg,#0a2466 0%,#1d4fb8 16%,#2f6ad6 42%,#2a62cc 60%,#1a47a8 84%,#0a2266 100%);'
+    + 'border:1px solid #061a4a;box-shadow:0 16px 40px rgba(0,10,40,.6),inset 0 2px 0 rgba(255,255,255,.45),inset 0 -10px 18px rgba(0,10,50,.45),inset 6px 0 10px rgba(255,255,255,.08)}'
+    + '#shmokia .sm-ear{display:flex;justify-content:center;gap:4px;margin:2px auto 8px}#shmokia .sm-ear i{width:11px;height:4px;border-radius:2px;background:#061538;box-shadow:inset 0 1px 1px #000,0 1px 0 rgba(255,255,255,.3)}'
+    // the face plate around the screen: the darker window of the 3310's cover, logo on top
+    + '#shmokia .sm-face{margin:0 4px;padding:6px 7px 9px;border-radius:16px 16px 26px 26px/16px 16px 30px 30px;background:linear-gradient(180deg,#22304a,#141d30);box-shadow:inset 0 2px 5px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.3)}'
+    + `#shmokia .sm-logo{text-align:center;font:900 15px ${SD};letter-spacing:3px;margin:0 0 5px;background:linear-gradient(180deg,#ffffff 0%,#d8e2ee 45%,#9eacbf 55%,#e8eef5 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}`
     // the screen: sky glass with a few bubbles and a green Aero swoosh along the bottom
     + '#shmokia .sm-screen{position:relative;overflow:hidden;border-radius:14px 14px 20px 20px;border:2px solid rgba(255,255,255,.95);box-shadow:0 0 0 2px #2b6f8f,inset 0 0 14px rgba(0,60,110,.35);color:#073a5a;padding:3px 7px 5px;height:230px;box-sizing:border-box;display:flex;flex-direction:column;font-size:14px;line-height:18px;'
     + 'background:radial-gradient(circle at 82% 70%,rgba(255,255,255,.55) 0 7px,rgba(255,255,255,0) 8px),radial-gradient(circle at 14% 58%,rgba(255,255,255,.45) 0 5px,rgba(255,255,255,0) 6px),radial-gradient(circle at 66% 30%,rgba(255,255,255,.35) 0 11px,rgba(255,255,255,0) 12px),'
@@ -244,13 +247,17 @@ export function initPhone(d) {
     + '#shmokia .sm-dsep{align-self:center;font-size:10.5px;font-weight:600;color:#1a6a92;background:rgba(255,255,255,.6);border-radius:8px;padding:0 7px;flex:none}'
     + '#shmokia .sm-msg{min-height:34px;max-height:52px;overflow:hidden;font-size:12.5px;line-height:15px;padding:3px 7px;margin:3px -3px 0;border-radius:9px;color:#073a5a;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 3px rgba(0,60,110,.18)}#shmokia .sm-msg:empty{visibility:hidden}'
     // gel buttons
-    + `#shmokia button{font:700 14px ${SD};cursor:pointer;color:#0b4566;border:1px solid #6fa9c2;background:${PEARL};box-shadow:inset 0 1px 0 #fff,0 2px 3px rgba(0,50,80,.35);text-shadow:0 1px 0 #fff;touch-action:manipulation}`
-    + '#shmokia button:active{filter:brightness(.92);transform:translateY(1px)}'
-    + '#shmokia .sm-soft{display:flex;justify-content:space-between;margin:10px 2px 7px}#shmokia .sm-soft button{width:76px;height:26px;border-radius:13px}'
-    + `#shmokia .sm-soft button[data-sk=ok]{background:${GEL_G};border-color:#3c8d16;color:#fff;text-shadow:0 1px 1px rgba(20,70,0,.65)}#shmokia .sm-soft button[data-sk=back]{background:${GEL};border-color:#1580b0;color:#fff;text-shadow:0 1px 1px rgba(0,50,90,.65)}`
-    + `#shmokia .sm-nav{display:flex;justify-content:center;gap:6px;margin-bottom:9px}#shmokia .sm-nav button{width:58px;height:22px;border-radius:11px;font-size:11px;background:${GEL};border-color:#1580b0;color:#fff;text-shadow:0 1px 1px rgba(0,50,90,.6)}`
-    + '#shmokia .sm-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 11px;padding:0 6px}#shmokia .sm-keys button{height:22px;border-radius:13px 13px 11px 11px/15px 15px 9px 9px;font-size:14px}'
-    + 'body.touch #shmokia .sm-soft button{height:34px;width:86px;border-radius:17px;font-size:15px}body.touch #shmokia .sm-nav button{height:32px;width:66px;border-radius:16px}body.touch #shmokia .sm-keys button{height:30px}body.touch #shmokia .sm-it{padding:4px 7px}'
+    + `#shmokia button{font:800 13px ${SD};cursor:pointer;color:#1b2a40;border:1px solid #5b6f8c;background:linear-gradient(180deg,#f6f9fc 0%,#dde5ee 48%,#c6d1de 52%,#e3eaf2 100%);box-shadow:inset 0 1px 0 #fff,0 2px 3px rgba(0,10,40,.5);text-shadow:0 1px 0 #fff;touch-action:manipulation}`
+    + '#shmokia button:active{filter:brightness(.9);transform:translateY(1px)}'
+    // control cluster: C key, the big oval Navi key (Kies), the up/down rocker
+    + '#shmokia .sm-ctl{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 4px 10px}'
+    + '#shmokia .sm-soft{display:flex;align-items:center;gap:8px}'
+    + '#shmokia .sm-soft button[data-sk=back]{width:34px;height:30px;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;font-size:14px;transform:rotate(-8deg)}'
+    + `#shmokia .sm-soft button[data-sk=ok]{width:92px;height:40px;border-radius:50%;font-size:14px;color:#fff;text-shadow:0 1px 1px rgba(0,30,80,.7);border-color:#0b3c88;background:${GEL};box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 0 -3px 6px rgba(0,40,110,.35),0 3px 5px rgba(0,10,40,.55)}`
+    + '#shmokia .sm-nav{display:flex;flex-direction:column;gap:2px;transform:rotate(8deg)}#shmokia .sm-nav button{width:36px;height:16px;font-size:9px;padding:0}#shmokia .sm-nav button[data-sk=up]{border-radius:14px 14px 4px 4px}#shmokia .sm-nav button[data-sk=down]{border-radius:4px 4px 14px 14px}'
+    // keypad: rubbery oval keys in a smile curve (the middle column sits a little lower)
+    + '#shmokia .sm-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px 9px;padding:0 10px}#shmokia .sm-keys button{height:22px;border-radius:50%;font-size:13px}#shmokia .sm-keys button:nth-child(3n+2){transform:translateY(4px)}#shmokia .sm-keys button:nth-child(3n+1){border-radius:50% 45% 45% 55%/55% 50% 50% 45%}#shmokia .sm-keys button:nth-child(3n){border-radius:45% 50% 55% 45%/50% 55% 45% 50%}'
+    + 'body.touch #shmokia .sm-soft button[data-sk=ok]{width:100px;height:46px}body.touch #shmokia .sm-soft button[data-sk=back]{width:42px;height:36px}body.touch #shmokia .sm-nav button{width:44px;height:21px}body.touch #shmokia .sm-keys button{height:30px}body.touch #shmokia .sm-it{padding:4px 7px}'
     + `#shmbtn{position:fixed;right:18px;top:50%;display:none;z-index:29;padding:8px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.9);background:${GEL};color:#fff;font:900 12px ${SD};letter-spacing:1px;text-shadow:0 1px 1px rgba(0,50,90,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 0 0 1px #1580b0,0 4px 10px rgba(0,40,80,.45)}body.touch #shmbtn.on{display:block}`;
   document.head.appendChild(scss); document.body.appendChild(shm);
   const tbtn = document.createElement('button'); tbtn.id = 'shmbtn'; tbtn.textContent = 'SHMOKIA'; document.body.appendChild(tbtn);

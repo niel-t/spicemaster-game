@@ -62,7 +62,7 @@ const TOUCH_TIPS = {
   heist: 'Stay out of the light and the sight cones. Walking is quiet, <b>SPRINT</b> is loud, shots are very loud. <b>NACHTZICHT</b> for night vision if you have it. Full bag? Back to the van.',
   drive: 'You drive it yourself now, bro. <b>GAS</b> drives, <b>REM</b> brakes and backs up, slide your thumb on the bar to steer, <b>CLAXON</b> honks. East down the street to the oprit, then the A10 and your own snelweg: trucks keep right, the works close a lane. Take your afrit on the right and park in the yellow ring. Their cars ram you: lead them into the roadworks.',
   phone: "Your phone is ringing, bro. <b>Tap the phone</b> to answer. Hakan wants kipkraud: say yes and I bring it tomorrow, if there's Kip Shoarma in stock.",
-  shmokia: 'Your phone. Call people, trade a bit. The <b>SHMOKIA</b> button opens it, <b>Terug</b> closes it.',
+  shmokia: 'Your phone. Call people, trade a bit. The <b>SHMOKIA</b> button opens it, <b>C</b> goes back and closes it.',
 };
 export function createTips(d) {
   const { state, beep } = d;
