@@ -98,11 +98,13 @@ export function initMission(ctx) {
   let levelSolids = [];
   const solid = (...a) => { const s = ctx.solid(...a); levelSolids.push(s); return s; }; // level collision, removed on teardown
   const solidRun = (x0, x1, z0, z1) => solid(OX + x0, OX + x1, Z0 + z0, Z0 + z1);
-  function floorW(x0, x1, z0, z1, tex, rep = 1, color = 0xffffff, y = 0.02) {
-    const t = tex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set((x1 - x0) / rep, (z1 - z0) / rep);
-    const nm = normalOf(t), mt = macro(lam({ map: t, color }), 0.12, 0.25); if (nm) { nm.repeat.copy(t.repeat); mt.normalMap = nm; mt.normalScale.set(0.7, 0.7); }
+  let floorMats = new Map(); // per level: same texture, repeat and colour share one material (the door-cell tiles were one each)
+  function floorW(x0, x1, z0, z1, tex, rep = 1, color = 0xffffff, y = 0.02, parent = root) {
+    const rx = (x1 - x0) / rep, rz = (z1 - z0) / rep, fk = tex.uuid + '|' + rx + '|' + rz + '|' + color; let mt = floorMats.get(fk);
+    if (!mt) { const t = tex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, rz);
+      const nm = normalOf(t); mt = macro(lam({ map: t, color }), 0.12, 0.25); if (nm) { nm.repeat.copy(t.repeat); mt.normalMap = nm; mt.normalScale.set(0.7, 0.7); } floorMats.set(fk, mt); }
     const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mt);
-    m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; root.add(m); return m;
+    m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; parent.add(m); return m;
   }
   const ftex = (draw) => enrichFloor(draw); // the floor drawings at 4× with grain, scuffs and a normal map (js/richtex.js)
   const T = {
@@ -139,6 +141,7 @@ export function initMission(ctx) {
     LV = def; W = def.W; H = def.H; Z0 = -H;
     G = Array.from({ length: H }, () => Array(W).fill('#'));
     root = new THREE.Group(); root.visible = false; scene.add(root); // only drawn while the mission is on
+    floorMats = new Map();
     const carve = (x0, z0, x1, z1, ch = '.') => { for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) G[z][x] = ch; };
     const put = (x, z, ch) => { G[z][x] = ch; };
     const putR = (x0, z0, x1, z1, ch) => carve(x0, z0, x1, z1, ch);
@@ -157,17 +160,20 @@ export function initMission(ctx) {
     wallM = macro(lam({ color: mood.wall }), 0.1, 0.35, 0.22); capM = lam({ color: mood.cap }); // plaster that varies, grime at the foot
     const floorT = { ...T }; for (const [k, draw] of Object.entries(def.floors || {})) floorT[k] = ftex(draw);
     const rep = { ...FLOOR_REP, ...(def.floorRep || {}) };
+    const SG = new THREE.Group(); root.add(SG); // merged by material at the end of the build (see the walls below)
     floorW(OX, OX + W, Z0, 0, T.concrete, 3, mood.under, 0.01); // under walls and doorways
     for (const [, x0, z0, x1, z1, f] of def.rooms) floorW(OX + x0, OX + x1 + 1, Z0 + z0, Z0 + z1 + 1, floorT[f], rep[f] ?? 1.4);
     const hallCells = [];
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (G[z][x] === 'D') hallCells.push([x, z]);
     for (const c of def.hallCells || []) hallCells.push(c);
-    for (const [x, z] of hallCells) floorW(OX + x, OX + x + 1, Z0 + z, Z0 + z + 1, floorT[def.doorFloor || 'hall'], 1, 0xffffff, 0.021);
+    for (const [x, z] of hallCells) floorW(OX + x, OX + x + 1, Z0 + z, Z0 + z + 1, floorT[def.doorFloor || 'hall'], 1, 0xffffff, 0.021, SG);
+    // walls, caps and plain furniture go into one group that is merged by material once built (frame-rate pass 2026-11-29: a
+    // level was ~90 separate wall/cap/furniture boxes, drawn twice with the shadow pass). Nothing keeps a handle on these.
     // walls: one box per horizontal run of '#'
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
       if (G[z][x] !== '#') continue; let x1 = x; while (x1 + 1 < W && G[z][x1 + 1] === '#') x1++;
-      const n = x1 - x + 1; box(n, WALL_H, 1, wallM, OX + x + n / 2, WALL_H / 2, Z0 + z + 0.5, root);
-      box(n + 0.02, 0.06, 1.02, capM, OX + x + n / 2, WALL_H + 0.03, Z0 + z + 0.5, root, false);
+      const n = x1 - x + 1; box(n, WALL_H, 1, wallM, OX + x + n / 2, WALL_H / 2, Z0 + z + 0.5, SG);
+      box(n + 0.02, 0.06, 1.02, capM, OX + x + n / 2, WALL_H + 0.03, Z0 + z + 0.5, SG, false);
       solidRun(x, x1 + 1, z, z + 1); x = x1;
     }
     // glass panes: one pane per cell, oriented along its wall line
@@ -188,13 +194,13 @@ export function initMission(ctx) {
       if (ch === 'A') { solidRun(x, x1 + 1, z, z + 1); x = x1; continue; } // cars and boats: the level places the model
       const n = x1 - x + 1, [h, col, own] = FM[ch], cx = OX + x + n / 2, cz = Z0 + z + 0.5;
       if (own && own.draw) own.draw({ THREE, root, box, cyl, lam, x, x1, z, n, h, col, cx, cz, OX, Z0, G, signTex, canvasTex });
-      else if (ch === 'p') { for (let k = 0; k < n; k++) { const px = OX + x + k + 0.5; cyl(0.22, 0.18, 0.4, lam({ color: 0x8a4a2a }), px, 0.2, cz, root, 10); cyl(0.235, 0.235, 0.05, lam({ color: 0x6a3a1e }), px, 0.39, cz, root, 10); const pm = lam({ color: col, flatShading: true }); for (let q = 0; q < 4; q++) { const b = new THREE.Mesh(blobGeo(1 + q, 1), pm); const a = q * 2.1 + k; b.position.set(px + (q ? Math.cos(a) * 0.16 : 0), q ? 0.72 : 0.92, cz + (q ? Math.sin(a) * 0.16 : 0)); b.scale.setScalar(q ? 0.26 : 0.32); b.castShadow = true; root.add(b); } } } // a potted shrub: a few lumpy leaf blobs
+      else if (ch === 'p') { for (let k = 0; k < n; k++) { const px = OX + x + k + 0.5; cyl(0.22, 0.18, 0.4, lam({ color: 0x8a4a2a }), px, 0.2, cz, SG, 10); cyl(0.235, 0.235, 0.05, lam({ color: 0x6a3a1e }), px, 0.39, cz, SG, 10); const pm = lam({ color: col, flatShading: true }); for (let q = 0; q < 4; q++) { const b = new THREE.Mesh(blobGeo(1 + q, 1), pm); const a = q * 2.1 + k; b.position.set(px + (q ? Math.cos(a) * 0.16 : 0), q ? 0.72 : 0.92, cz + (q ? Math.sin(a) * 0.16 : 0)); b.scale.setScalar(q ? 0.26 : 0.32); b.castShadow = true; root.add(b); } } } // a potted shrub: a few lumpy leaf blobs
       else if (ch === 'c') { /* card tables: the level draws the round tops */ }
-      else if (ch === 'T') { box(n - 0.08, 0.06, 0.92, lam({ color: col }), cx, h, cz, root); for (const ox of [-n / 2 + 0.2, n / 2 - 0.2]) box(0.08, h, 0.08, lam({ color: 0x3a2212 }), cx + ox, h / 2, cz, root, false); }
-      else if (ch === 'R') { box(n - 0.04, h, 0.9, lam({ color: col }), cx, h / 2, cz, root); for (let k = 0; k < n; k++) for (let s = 0; s < 2; s++) box(0.42, 0.42, 0.6, lam({ color: (def.rackGoods || [0xe8a020, 0xc8402e, 0xf2c43a])[(x + k + s + z) % 3] }), OX + x + k + 0.5, 0.45 + s * 0.85, cz + (s ? 0.12 : -0.12), root); }
+      else if (ch === 'T') { box(n - 0.08, 0.06, 0.92, lam({ color: col }), cx, h, cz, SG); for (const ox of [-n / 2 + 0.2, n / 2 - 0.2]) box(0.08, h, 0.08, lam({ color: 0x3a2212 }), cx + ox, h / 2, cz, SG, false); }
+      else if (ch === 'R') { box(n - 0.04, h, 0.9, lam({ color: col }), cx, h / 2, cz, SG); for (let k = 0; k < n; k++) for (let s = 0; s < 2; s++) box(0.42, 0.42, 0.6, lam({ color: (def.rackGoods || [0xe8a020, 0xc8402e, 0xf2c43a])[(x + k + s + z) % 3] }), OX + x + k + 0.5, 0.45 + s * 0.85, cz + (s ? 0.12 : -0.12), SG); }
       else if (ch === 'M') { box(n - 0.06, h, 0.8, lam({ color: col }), cx, h / 2, cz, root); for (let k = 0; k < n; k++) { const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45), new THREE.MeshBasicMaterial({ color: [0xffe14a, 0xf2c14e, 0xe8862c][(x + k) % 3] })); sc.rotation.x = -Math.PI / 2.6; sc.position.set(OX + x + k + 0.5, h + 0.01, cz + 0.1); root.add(sc); } }
-      else box(n - 0.06, h, 0.9, lam({ color: col }), cx, h / 2, cz, root);
-      if ((ch === 'K' || ch === 'w') && !(own && own.draw)) box(n, 0.06, 1.0, new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.3, metalness: 0.8 }), cx, h + 0.03, cz, root, false);
+      else box(n - 0.06, h, 0.9, lam({ color: col }), cx, h / 2, cz, SG);
+      if ((ch === 'K' || ch === 'w') && !(own && own.draw)) box(n, 0.06, 1.0, new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.3, metalness: 0.8 }), cx, h + 0.03, cz, SG, false);
       solidRun(x, x1 + 1, z, z + 1); x = x1;
     }
     // explosive barrels
@@ -210,7 +216,7 @@ export function initMission(ctx) {
     const deco = def.decorate({ THREE, root, OX, Z0, W, H, G, L, box, cyl, lam, solid, solidRun, floorW, T: floorT, WALL_H, neonTube, neonRect, signTex, canvasTex, brand: ctx.brand ? ctx.brand() : 'zn', car: carIn, wallM, capM, makePerson, animate, player, path, run: () => R, LOOKS, alarm: alertNoise, popup, spill, smokeAt, sight: (m) => { sightCap = m; }, banner, shake, reinforce, reserves: () => enemies.filter((e) => e.userData.foe.res).length, alive: () => alive().length, foes: () => enemies, paraAlarm: (at) => paraAlarm(at), beep, bank: (n, at) => { addMoney(n); R.bank = (R.bank || 0) + n; popup(at || player.position, `+W ${n.toLocaleString('nl-NL')}`, '#6ed36e', true); sfx('pick'); hud(); }, keep: () => { const k = state.lvlKeep || (state.lvlKeep = {}); return k[def.id] || (k[def.id] = {}); }, checkClear: () => { if (!alive().length && !tasksLeft() && !wavePending() && !R.cleared && !R.results) { R.cleared = true; banner('FLOOR CLEAR', '', 1.5); setTimeout(results, 1500); hud(); } } }) || {};
     levelShot = deco.onShot || null; levelReset = deco.reset || null; levelLit = deco.lit || null;
     tasks = deco.tasks || []; for (const t of tasks) t.done = false; // objective props: sabotage these as well as clearing the floor
-    const rolls = spits(def, G, THREE, root, lam, OX, Z0, dressed); mergeStatic(dg);
+    const rolls = spits(def, G, THREE, root, lam, OX, Z0, dressed); mergeStatic(dg); mergeStatic(SG);
     tableGuns = stash(def, G, THREE, root, lam, OX, Z0, (c) => FM[c][0]); // covert ops: guns on the tables (picked up with E, dropped in by resetFloor) // shoarma spits turning on the counters
     const story = buildStory(def, { THREE, root, OX, Z0, W, H, G, box, cyl, lam, canvasTex, signTex, WALL_H, solid }); notes = story.notes; // after decorate: props that tell what happens here
     const decoTick = deco.tick && story.tick ? (dt) => { deco.tick(dt); story.tick(dt); } : deco.tick || story.tick;
@@ -246,7 +252,7 @@ export function initMission(ctx) {
     scene.remove(root);
     root.traverse((o) => { if (o.geometry && o.geometry !== partGeo && o.geometry !== decalGeo) o.geometry.dispose(); });
     for (const s of levelSolids) { const i = ctx.solids.indexOf(s); if (i >= 0) ctx.solids.splice(i, 1); }
-    levelSolids = []; doors.length = 0; enemies.length = 0; lootCrates.length = 0; items.length = 0; bullets.length = 0; parts.length = 0; gibs.length = 0; decals.length = 0; pools.length = 0;
+    levelSolids = []; doors.length = 0; enemies.length = 0; lootCrates.length = 0; items.length = 0; bullets.length = 0; parts.length = 0; gibs.length = 0; clearDecals();
     root = null; LV = null;
   }
 
@@ -614,10 +620,31 @@ export function initMission(ctx) {
   const scorchTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(10,8,8,.95)'); gr.addColorStop(1, 'rgba(10,8,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
   const DM = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
   const decalM = DM(bloodTex), smearM = DM(smearTex), holeM = DM(holeTex), scorchM = DM(scorchTex);
-  const decals = [], pools = [];
-  function floorDecal(x, z, s, rot, mat = decalM) { if (decals.length > 320) root.remove(decals.shift()); const m = new THREE.Mesh(decalGeo, mat); m.scale.set(s, s, 1); m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(x, 0.03 + (decals.length % 60) * 0.0004, z); root.add(m); decals.push(m); return m; }
-  function wallDecal(x, y, z, nx, nz, s, mat = decalM) { if (decals.length > 320) root.remove(decals.shift()); const m = new THREE.Mesh(decalGeo, mat); m.scale.setScalar(s); m.position.set(x + nx * 0.02, y, z + nz * 0.02); m.lookAt(m.position.x + nx, y, m.position.z + nz); root.add(m); decals.push(m); }
-  function addPool(e, big) { const m = floorDecal(e.position.x, e.position.z, 0.2, Math.random() * 6, DM(poolTex)); pools.push({ m, e, s: 0.2, max: big ? rnd(1.6, 2.0) : rnd(1.0, 1.4) }); }
+  const decals = [], pools = [], poolM = DM(poolTex);
+  // every decal used to be its own mesh: a long fight left up to 320 extra draw calls on the floor. Now each material is one
+  // InstancedMesh; a decal is a plain Object3D handle (position/rotation/scale as before) whose matrix lands in its set's slot.
+  // Slots stay in the order the decals were made, so newer blood still lies on top of older blood.
+  const DECAL_CAP = 330, decalSets = new Map();
+  function decalSet(mat) {
+    let st = decalSets.get(mat);
+    if (!st) { const im = new THREE.InstancedMesh(decalGeo, mat, DECAL_CAP); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); st = { im, items: [] }; decalSets.set(mat, st); }
+    if (st.im.parent !== root) { if (st.im.parent) st.im.parent.remove(st.im); st.items.length = 0; st.im.count = 0; root.add(st.im); }
+    return st;
+  }
+  function addDecal(m, mat) {
+    if (decals.length > 320) dropDecal(decals.shift());
+    const st = decalSet(mat); m.updateMatrix(); m.userData.set = st; st.items.push(m);
+    st.im.setMatrixAt(st.items.length - 1, m.matrix); st.im.count = st.items.length; st.im.instanceMatrix.needsUpdate = true; decals.push(m); return m;
+  }
+  function dropDecal(m) {
+    const st = m.userData.set, i = st ? st.items.indexOf(m) : -1; if (i < 0) return;
+    st.items.splice(i, 1); st.im.instanceMatrix.array.copyWithin(i * 16, (i + 1) * 16, (st.items.length + 1) * 16); st.im.count = st.items.length; st.im.instanceMatrix.needsUpdate = true;
+  }
+  function syncDecal(m) { const st = m.userData.set, i = st ? st.items.indexOf(m) : -1; if (i < 0) return; m.updateMatrix(); st.im.setMatrixAt(i, m.matrix); st.im.instanceMatrix.needsUpdate = true; }
+  function clearDecals() { for (const st of decalSets.values()) { st.items.length = 0; st.im.count = 0; if (st.im.parent) st.im.parent.remove(st.im); } decals.length = 0; pools.length = 0; }
+  function floorDecal(x, z, s, rot, mat = decalM) { const m = new THREE.Object3D(); m.scale.set(s, s, 1); m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(x, 0.03 + (decals.length % 60) * 0.0004, z); return addDecal(m, mat); }
+  function wallDecal(x, y, z, nx, nz, s, mat = decalM) { const m = new THREE.Object3D(); m.scale.setScalar(s); m.position.set(x + nx * 0.02, y, z + nz * 0.02); m.lookAt(m.position.x + nx, y, m.position.z + nz); addDecal(m, mat); }
+  function addPool(e, big) { const m = floorDecal(e.position.x, e.position.z, 0.2, Math.random() * 6, poolM); pools.push({ m, e, s: 0.2, max: big ? rnd(1.6, 2.0) : rnd(1.0, 1.4) }); }
   const flashL = new THREE.PointLight(0xffd080, 0, 9, 1.5); let flashT = 0; // added to each level's root in buildLevel
   const flashSp = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffe0a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); flashSp.scale.setScalar(0.7); flashSp.visible = false;
   function muzzle(at, k = 4, real) { flashL.position.set(at.x, real ? at.y : 1.3, at.z); flashL.intensity = k; flashSp.position.set(at.x, 1.25, at.z); flashSp.visible = !real; flashT = 0.06; } // real: a gun's own flash mesh is showing, add the light only
@@ -771,15 +798,26 @@ export function initMission(ctx) {
   const CONE_N = 13, CONE_COL = { idle: 0xffd84d, patrol: 0xffd84d, search: 0xff7320, distract: 0x66ff80 };
   const visConeM = () => new THREE.MeshBasicMaterial({ color: CONE_COL.idle, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
   function rayLen(x, z, sa, ca, max) { // how far a guard sees along a ray: walls, racks and closed doors stop it (glass and low furniture don't)
-    let d = 0.3; while (d < max) { const nx = x + sa * d, nz = z + ca * d; if (SIGHT.has(cellAt(nx, nz)) || doorBlocks(x, z, nx, nz) || (smoke.size && smoke.has(Math.floor(nx - OX) + ',' + Math.floor(nz - Z0)))) return d; d += 0.25; } return max;
+    // closed doors first, once per ray (was a test against every door at every 0.25 m step: 13% of a phone raid frame)
+    const bx = x + sa * max, bz = z + ca * max; let lim = max;
+    for (const dr of doors) { if (Math.abs(dr.th) > 0.5) continue; const e = doorEnd(dr), cx = dr.hx, cz = dr.hz, dx = e[0], dz = e[1];
+      const dd = (bx - x) * (dz - cz) - (bz - z) * (dx - cx); if (Math.abs(dd) < 1e-9) continue;
+      const u = ((cx - x) * (dz - cz) - (cz - z) * (dx - cx)) / dd, v = ((cx - x) * (bz - z) - (cz - z) * (bx - x)) / dd;
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) { const at = u * max; if (at < lim) lim = at; } }
+    let d = 0.3; while (d < max) { if (d >= lim) return d; const nx = x + sa * d, nz = z + ca * d; if (SIGHT.has(cellAt(nx, nz)) || (smoke.size && smoke.has(Math.floor(nx - OX) + ',' + Math.floor(nz - Z0)))) return d; d += 0.25; } return max;
   }
+  let coneFrame = 0;
   function updateCones() {
     const on = SHOW_CONES && M.active && !HEIST && !NIGHT() && !P.dead && !R.results; // a night raid shows only the torch beams
-    for (const e of enemies) {
+    coneFrame++; let ei = 0;
+    for (const e of enemies) { ei++;
       const f = e.userData.foe;
       const show = on && e.visible && f.alive && f.down <= 0 && f.state !== 'chase' && !(f.argue && f.state === 'idle') /* bickering Paravim see nothing */ && e.position.distanceTo(player.position) < 26;
       if (!f.cone) { if (!show) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CONE_N * 9), 3)); f.cone = new THREE.Mesh(g, visConeM()); f.cone.frustumCulled = false; f.cone.renderOrder = 2; root.add(f.cone); }
-      f.cone.visible = show; if (!show) continue;
+      const was = f.cone.visible; f.cone.visible = show; if (!show) continue;
+      { const ck = f.coneK || (f.coneK = [1e9, 0, 0, '']); // a guard standing still keeps his cone: re-cast only when he moves or turns, or every 8th frame (doors swing)
+        if (was && Math.abs(ck[0] - e.position.x) < 0.02 && Math.abs(ck[1] - e.position.z) < 0.02 && Math.abs(ck[2] - e.rotation.y) < 0.01 && ck[3] === f.state + f.wary && (coneFrame + ei) % 8) continue;
+        ck[0] = e.position.x; ck[1] = e.position.z; ck[2] = e.rotation.y; ck[3] = f.state + f.wary; }
       const x = e.position.x, z = e.position.z, a0 = e.rotation.y, cn = EASY.cone + (f.wary ? 0.35 : 0), arr = f.cone.geometry.attributes.position.array, y = 0.04;
       let px = 0, pz = 0;
       for (let i = 0; i <= CONE_N; i++) {
@@ -1638,7 +1676,7 @@ export function initMission(ctx) {
     for (const b of bullets) root.remove(b.m); bullets.length = 0;
     for (const p of parts) root.remove(p.m); parts.length = 0;
     for (const g of gibs) root.remove(g.m); gibs.length = 0;
-    for (const d of decals) root.remove(d); decals.length = 0; pools.length = 0;
+    clearDecals();
     for (const d of doors) { d.th = 0; d.w = 0; d.g.rotation.y = d.base; d.g.position.x = d.hx; d.g.position.z = d.hz; }
     for (const p of pops) p.el.remove(); pops.length = 0;
     state.loot = R.lootAtStart; lootCrates.forEach((l, i) => { const t = REMIX ? !REMIX.loot.has(i) : (state.lootTaken[LV.id] || []).includes(i); l.taken = t; l.c.visible = l.glow.visible = !t; });
@@ -1746,7 +1784,7 @@ export function initMission(ctx) {
       const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
       player.position.set(5.3, 0, -5.8); player.rotation.y = Math.PI;
       setArea('KAASLAND · KIPKRUIDENKWARTIER'); hideScreen(); for (const p of pops) p.el.remove(); pops.length = 0;
-      vigEl.style.opacity = flashEl.style.opacity = 0; bannerEl.style.opacity = 0; threatEl.style.display = bossEl.style.display = pulseEl.style.display = 'none'; bossKey = ''; threatK = -1; hud();
+      vigEl.style.opacity = flashEl.style.opacity = 0; flashEl._o = vigEl._b = null; bannerEl.style.opacity = 0; threatEl.style.display = bossEl.style.display = pulseEl.style.display = 'none'; bossKey = ''; threatK = -1; hud();
       updateObjective(); if (ctx.save) ctx.save();
       fade.style.opacity = '0';
     }, 480);
@@ -2256,7 +2294,7 @@ export function initMission(ctx) {
     for (const g of gibs) { if (g.m.position.y > 0.05 || g.vy > 0) { g.vy -= 14 * dt; g.m.position.x += g.vx * dt; g.m.position.y += g.vy * dt; g.m.position.z += g.vz * dt; g.m.rotation.x += g.wx * dt; g.m.rotation.y += g.wy * dt;
         if (isBlock(cellAt(g.m.position.x, g.m.position.z)) && cellAt(g.m.position.x, g.m.position.z) !== 'T') { g.m.position.x -= g.vx * dt * 1.5; g.m.position.z -= g.vz * dt * 1.5; g.vx *= -0.3; g.vz *= -0.3; }
         if (g.m.position.y <= 0.05) { g.m.position.y = 0.05; if (g.vy < -2) { g.vy *= -0.3; floorDecal(g.m.position.x, g.m.position.z, 0.25, Math.random() * 6); } else g.vy = 0; g.vx *= 0.6; g.vz *= 0.6; g.wx *= 0.5; g.wy *= 0.5; } } }
-    for (const pl of pools) if (pl.s < pl.max) { pl.s = Math.min(pl.max, pl.s + dt * 0.28); pl.m.scale.set(pl.s, pl.s, 1); pl.m.position.x = pl.e.position.x; pl.m.position.z = pl.e.position.z; }
+    for (const pl of pools) if (pl.s < pl.max) { pl.s = Math.min(pl.max, pl.s + dt * 0.28); pl.m.scale.set(pl.s, pl.s, 1); pl.m.position.x = pl.e.position.x; pl.m.position.z = pl.e.position.z; syncDecal(pl.m); }
   }
   function drawReload() {
     const r = P.rl; if (!r || !M.active) { reloadEl.style.display = 'none'; return; }
@@ -2416,9 +2454,9 @@ export function initMission(ctx) {
     if (flashT > 0) { flashT -= dt; if (flashT <= 0) { flashL.intensity = 0; flashSp.visible = false; } }
     for (const g of flashing) { tickFlash(g, dt); if (!g.userData.flash.visible) flashing.delete(g); } updatePuffs(dt);
     FX.zoom *= Math.exp(-dt * 5); FX.shake *= Math.exp(-dt * 8); FX.flash = Math.max(0, FX.flash - dt * 1.5); FX.kick.multiplyScalar(Math.exp(-dt * 12));
-    flashEl.style.background = `rgba(${FX.flashC},1)`; flashEl.style.opacity = FX.flash * 0.6;
+    { const fb = `rgba(${FX.flashC},1)`, fo = (FX.flash * 0.6).toFixed(3); if (fb !== flashEl._b) flashEl.style.background = flashEl._b = fb; if (fo !== flashEl._o) flashEl.style.opacity = flashEl._o = fo; } // only touch the DOM when it changes
     const vig = FX.hurtT > 0 ? FX.hurtT / 0.7 * 0.55 : (!P.dead && P.hp === 1 ? (ctx.score && ctx.score.on ? 0.14 + ctx.score.pulse * 0.16 : 0.18 + Math.sin(R.time * 6) * 0.08) : 0);
-    vigEl.style.background = `radial-gradient(ellipse at center, rgba(255,0,30,0) 45%, rgba(255,0,30,${vig.toFixed(3)}) 100%)`; vigEl.style.opacity = 1;
+    { const vb = `radial-gradient(ellipse at center, rgba(255,0,30,0) 45%, rgba(255,0,30,${vig.toFixed(2)}) 100%)`; if (vb !== vigEl._b) { vigEl.style.background = vigEl._b = vb; vigEl.style.opacity = 1; } }
     for (const l of lootCrates) if (!l.taken) l.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006) * 0.3;
     if (levelTick) levelTick(dt);
     heistTick(dt); storeyTick(); defendTick(dt); waveTick(dt); parkTick(dt); navTick(dt); storyTick();

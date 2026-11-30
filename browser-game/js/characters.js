@@ -283,6 +283,7 @@ function styleLook(look) {
   L.B = { ...(look.B || {}), px };
   return L;
 }
+const SKIN_DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); // skinned casters' shadow pass (see finishModel)
 const SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.2); // covers standing and lying poses
 export function prepModel(look) {
   look = styleLook(look);
@@ -319,6 +320,7 @@ export function finishModel(md) {
     m.bind(md.skeleton, new THREE.Matrix4());
     m.boundingSphere = SPHERE.clone(); // fixed sphere: no per-vertex skinning pass to compute one
     m.castShadow = true; // no receiveShadow: painted shading, and a belly shouldn't black out the hips
+    m.customDepthMaterial = SKIN_DEPTH; // own shadow-depth material: sharing three's one with the static world made it swap shader variants at every character (~70 a frame)
     md.body.add(m); md.mats.push(mat); md.meshes.push(m);
   });
   md.done = true;

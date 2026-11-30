@@ -119,7 +119,7 @@ const LOOK = {
 };
 LOOK.statue = { tex: 512, fem: 1, skin: hex01(0xf2f0ea), hair: hex01(0xe8e4dc), hs: 'long', calm: 1, body: 'slim', B: { nowatch: true },
   shirt: hex01(0xf4f2ee), jacket: hex01(0xf4f2ee), pants: hex01(0xf4f2ee), shoes: hex01(0xf2f0ea), tee: 1, skirt: hex01(0xf4f2ee),
-  shirtPaint: { shirt: [0xf4, 0xf2, 0xee], pants: [0xf4, 0xf2, 0xee], skin: [0xf2, 0xf0, 0xea], neck: 'crew', sleeves: 'long', buttons: false } }; // a marble figure in a draped robe
+  shirtPaint: { shirt: [0xf4, 0xf2, 0xee], pants: [0xf4, 0xf2, 0xee], skin: [0xf2, 0xf0, 0xea], neck: 'crew', sleeves: 'long', buttons: false, skirt: [0xf4, 0xf2, 0xee] } }; // a marble figure in a draped robe
 const DANCERS = [
   { name: 'Brie', bust: 1.3, skin: 0xf2d0b8, hair: 0xe8c46a, outfit: 0xe83a8a, lingerie: 0xe8287a, hairK: 'pony', // Brie: the girl next door. A high blonde ponytail, big round blue eyes, a button nose, a soft pink pout, freckles
     extra: { lips: hex01(0xe84a86), shadow: hex01(0xc87aa8), iris: hex01(0x3a8ad0), browW: 2.6, hatC: hex01(0xe8287a), glamF: { eye: 1.3, iris: 1.2, lid: 1.2, wing: 0.5, lash: 1.1, nose: 0.55, noseW: 0.8, chin: 0.55, lipW: 0.86, lipUp: 1.1, lipLo: 1.15, bow: 1.5, smile: 2.2, freckles: 1 } }, hs: 'long', card: 'Brie dances to "Gouda Vibrations". Eddy Jr. holds his breath for the entire song. Jossi claps on the wrong beat.' },
