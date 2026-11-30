@@ -285,11 +285,15 @@ export function createFiets(deps) {
   // ---- per frame: returns true while Eddy rides (main.js then skips walking)
   let slide = 0;
   const K = { bike: { vmax: 7, acc: 5, brake: 11, rev: -1.1, turn: 2.3, grip: 2.2, r: 0.42, nose: 0.6 }, car: { vmax: 15, acc: 6.5, brake: 15, rev: -4.5, turn: 1.55, grip: 4, r: 0.95, nose: 1.45 } };
+  // (2026-11-30, "driving other cars doesn't feel sharp") a borrowed car handles like its size: a short car turns tighter, a long
+  // estate wider, the Countach pulls and stops hard; all of them brake and answer the throttle sooner than the old one-size car
+  const carK = (v) => v.kc || (v.kc = (() => { const L = (v.half || 2.2) * 2, sport = /countach/i.test(v.name || ''), van = /t3|kangoo|bus/i.test(v.name || '');
+    return { vmax: sport ? 24 : van ? 15 : 17, acc: sport ? 11 : van ? 7 : 8.5, brake: sport ? 22 : 18, rev: -5, turn: Math.max(1.35, Math.min(2.2, 1.75 * 4.4 / L)), grip: 3, r: 0.95, nose: 1.45 }; })());
   function update(dt) {
     if (B.ring > 0) B.ring -= dt;
     if (!B.on) { if (cur === own) for (const w of bike.userData.wheels) w.rotation.z -= B.v * dt / w.userData.r; return false; }
     if ((deps.busy && deps.busy()) || (deps.knocked && deps.knocked())) { dismount(); return false; }
-    const car = cur.kind === 'car', k = cur.k || K[car ? 'car' : 'bike'], ro = cur.obj, gm = cur.gripMul || 1; // gm < 1: a wet or frozen road (js/kaasweer.js)
+    const car = cur.kind === 'car', k = cur.k || (car ? carK(cur) : K.bike), ro = cur.obj, gm = cur.gripMul || 1; // gm < 1: a wet or frozen road (js/kaasweer.js)
     let thr = 0, st = 0;
     if (!(deps.frozen && deps.frozen())) {
       if (keys.KeyW || keys.ArrowUp) thr += 1; if (keys.KeyS || keys.ArrowDown) thr -= 1;
@@ -305,18 +309,28 @@ export function createFiets(deps) {
     if (cur.ground && cur.gnd) B.v -= 9.81 * Math.sin(cur.gnd.pt) * dt;
     if (thr > 0) B.v += (B.v < 0 ? 10 : k.acc * thr * (k.curve ? Math.max(-0.6, 1 - (Math.max(0, B.v) / vmax) ** k.curve) : 1 - Math.max(0, B.v) / vmax)) * dt; // curve: a stronger engine that pulls nearly to the top
     else if (thr < 0) B.v = B.v > 0.3 ? B.v - k.brake * gm * dt : Math.max(k.rev, B.v - 3 * dt); // brake, then back up
-    else B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (car ? 2.2 : 1.1) * dt); // roll out
+    else B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (car ? 3.2 : 1.1) * dt); // roll out (a car: engine braking, 2026-11-30, so it stops where you lift off)
     B.h += st * k.turn * (0.45 + 0.55 * gm) * Math.min(1, Math.abs(B.v) / k.grip) * Math.sign(B.v || 1) * dt;
     if (gm < 0.95 && Math.abs(B.v) > 6) { slide += (st * (1 - gm) * Math.abs(B.v) * 0.5 - slide) * Math.min(1, dt * 2); } else slide *= Math.max(0, 1 - dt * 3); // it keeps going where it was going
     const fx = Math.sin(B.h), fz = Math.cos(B.h), p = new THREE.Vector3(B.x + (fx * B.v - fz * slide) * dt, 0, B.z + (fz * B.v + fx * slide) * dt);
-    const before = p.clone(); deps.collide(p, k.r);
-    for (const sgn of car ? [1, -1] : [1]) { const nose = p.clone().addScaledVector(new THREE.Vector3(fx, 0, fz), k.nose * sgn), n0 = nose.clone(); deps.collide(nose, car ? 0.8 : 0.3); p.add(nose.sub(n0)); }
-    const hit = p.distanceTo(before);
-    if (hit > 0.02 && Math.abs(B.v) > 3) { if (deps.beep) deps.beep(car ? 70 : 90, car ? 0.14 : 0.08, car ? 'sawtooth' : 'square', 0.05); if (deps.onCrash) deps.onCrash(cur, Math.abs(B.v)); B.v *= car ? 0.25 : 0.35; } else if (hit > 0.02) B.v *= 0.7;
+    const before = p.clone();
+    if (car) { // (2026-11-30) the car's own footprint: a row of circles as wide as the body, end to end along its real length, instead of
+      // one fat circle and two nose points (a Daf was a 4.5 m blob, a Volvo 245 lost its bumpers, and the sides let things in)
+      const hw = (cur.width || 1.8) / 2, L = cur.half || 2.3, span = Math.max(0, L - hw), n = Math.max(2, Math.ceil(span / (hw * 0.7)) + 1), F = new THREE.Vector3(fx, 0, fz);
+      const Sd = new THREE.Vector3(-fz, 0, fx), rc = Math.min(0.4, hw * 0.5); // and four small circles in the corners, so a bumper corner or a mirror hits what it touches
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < n; i++) { const off = -span + 2 * span * i / (n - 1), q = p.clone().addScaledVector(F, off), q0 = q.clone(); deps.collide(q, hw); p.add(q.sub(q0)); }
+        for (const a of [-1, 1]) for (const c of [-1, 1]) { const q = p.clone().addScaledVector(F, a * (L - rc)).addScaledVector(Sd, c * (hw - rc)), q0 = q.clone(); deps.collide(q, rc); p.add(q.sub(q0)); }
+      }
+    } else { deps.collide(p, k.r); const nose = p.clone().addScaledVector(new THREE.Vector3(fx, 0, fz), k.nose), n0 = nose.clone(); deps.collide(nose, 0.3); p.add(nose.sub(n0)); }
+    const push = p.clone().sub(before), hit = push.length(), head = hit > 0 ? Math.abs(push.x * fx + push.z * fz) / hit : 1; // head: how much of the push is against the nose or tail (1) rather than the side (0)
+    if (car && hit > 0.02 && head < 0.6) B.v *= 1 - Math.min(0.5, dt * 0.8); // brushing along a car or a wall: a scrape, not a dead stop (2026-11-30)
+    else if (hit > 0.02 && Math.abs(B.v) > 3) { if (deps.beep) deps.beep(car ? 70 : 90, car ? 0.14 : 0.08, car ? 'sawtooth' : 'square', 0.05); if (deps.onCrash) deps.onCrash(cur, Math.abs(B.v)); B.v *= car ? 0.25 : 0.35; } else if (hit > 0.02) B.v *= 0.7;
     const moved = Math.hypot(p.x - B.x, p.z - B.z); B.x = p.x; B.z = p.z;
     if (deps.onMove && moved > 0) deps.onMove(cur, moved, Math.abs(B.v));
     B.lean += ((car ? 0 : -st * Math.min(1, Math.abs(B.v) / 5) * 0.28) - B.lean) * Math.min(1, dt * 6);
     place(); if (car && cur.ground) settle(dt);
+    if (car) { const acc = (B.v - (B.pv ?? B.v)) / Math.max(dt, 1e-3); B.pv = B.v; B.pitch = (B.pitch || 0) + ((Math.max(-0.05, Math.min(0.05, acc * 0.006))) - (B.pitch || 0)) * Math.min(1, dt * 8); B.roll = (B.roll || 0) + ((st * Math.min(1, Math.abs(B.v) / 12) * 0.045) - (B.roll || 0)) * Math.min(1, dt * 6); if (!cur.ground) { ro.rotateX(B.roll); ro.rotateZ(B.pitch); } } // the body dips when it brakes, squats when it pulls away and leans in a bend
     if (ro.userData.wheels) for (const w of ro.userData.wheels) if (w.parent) w.rotation.z -= B.v * dt / w.userData.r;
     const pedalling = !car && thr > 0 && B.v > -0.1; if (pedalling) B.phase += dt * (3 + B.v * 1.1) * (stand ? 1.25 : 1);
     if (ro.userData.crank && ro.userData.crank.parent) ro.userData.crank.rotation.z = -B.phase;

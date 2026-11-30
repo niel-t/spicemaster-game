@@ -12,7 +12,7 @@ export function initNpcs(d) {
   const name = (id) => econ.INGREDIENTS.find((g) => g.id === id).name;
   const B = () => econ.ensure().blends;
 
-  const SHOOKI_LOODS = [-0.6, -8.6, Math.PI], SHOOKI_VAN = [6.4, -8.9, 0.35], SHOOKI_DOOR = [5.35, -5.4, 0]; // inside the warehouse by the east wall / in front of his Kangoo / waiting outside the shutter, on the line between the two vans (2026-11-30: not in the Oofmobiel's way out)
+  const SHOOKI_LOODS = [-0.6, -8.6, Math.PI], SHOOKI_VAN = [6.4, -8.9, 0.35], SHOOKI_DOOR = [9.7, -5.6, 0]; // inside the warehouse by the east wall / in front of his Kangoo / waiting outside the shutter, east of his Kangoo (2026-11-30: clear of both vans' way out)
   // Shooki's errands: he stays a while at one spot, and only when he has got there and lingered does he head for the other.
   // (This used to flip on the wall clock every 26 s: a slow frame rate or a dialogue paused his walk, the clock flipped back,
   // and he vanished mid-pavement and popped up at the other end.)

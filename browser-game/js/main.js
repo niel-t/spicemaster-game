@@ -3385,14 +3385,14 @@ function updateStreet(dt) {
     for (const o of traffic) if (o !== c && (o.userData.dir === u.dir || Math.abs(o.position.z - c.position.z) < 1.5)) ahead(o.position.x, o.position.z, o.userData.half);
     // cars standing in the road: brake for them (the box, not just the middle)
     const obs = roadCars(); let wall = null;
-    for (const ob of obs) { if (Math.abs(ob.z - c.position.z) > ob.ez + 0.85) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5 && d < free) { free = d; wall = ob; } }
+    for (const ob of obs) { if (Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5 && d < free) { free = d; wall = ob; } }
     if (wall && wall.eddy && free < 4) byPlayer = true;
     // a car that is not going anywhere: after a while, round it through the other lane (when that is clear)
     if (wall && !wall.eddy && free < 3 && u.v < 0.6) u.waitObs = (u.waitObs || 0) + dt; else if (!u.swerve) u.waitObs = 0;
     if (!u.swerve && u.waitObs > 2.2) { const other = RC + (u.dir > 0 ? -1.5 : 1.5); let clear = true; for (const o of traffic) if (o !== c && o.userData.dir !== u.dir) { const d = (o.position.x - c.position.x) * u.dir; if (d > -6 && d < 32) clear = false; } if (clear) { u.swerve = { z: other, ob: wall.obj, back: wall.ex + u.half + 2 }; u.waitObs = 0; } }
     if (u.swerve) { const ob = u.swerve.ob; if (!ob.visible || (c.position.x - ob.position.x) * u.dir > u.swerve.back) u.swerve = null; }
     { const tz = u.swerve ? u.swerve.z : u.z0, dz = tz - c.position.z; if (Math.abs(dz) > 0.01 && !u.shoved) { c.position.z += dz * Math.min(1, dt * 1.6); c.rotation.y = (u.dir > 0 ? 0 : Math.PI) + Math.max(-0.35, Math.min(0.35, -dz * 0.25 * u.dir)) ; } else if (!u.shoved) c.rotation.y = u.dir > 0 ? 0 : Math.PI; }
-    if (u.swerve) { free = 99; for (const ob of obs) { if (ob.obj === u.swerve.ob || Math.abs(ob.z - c.position.z) > ob.ez + 0.85) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5) free = Math.min(free, d); } for (const o of traffic) if (o !== c && Math.abs(o.position.z - c.position.z) < 1.5) ahead(o.position.x, o.position.z, o.userData.half); }
+    if (u.swerve) { free = 99; for (const ob of obs) { if (ob.obj === u.swerve.ob || Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5) free = Math.min(free, d); } for (const o of traffic) if (o !== c && Math.abs(o.position.z - c.position.z) < 1.5) ahead(o.position.x, o.position.z, o.userData.half); }
     if (u.crashT > 0) { u.crashT -= dt; free = 0; }
     // blocked by you: honk and shout; hit you if you jump in front at speed
     if (byPlayer && u.v < 2) { u.blockT += dt; u.honkT -= dt; if (u.blockT > 0.5 && u.honkT <= 0) { honk(); say(u.bubble, DRIVER_SHOUTS[Math.floor(Math.random() * DRIVER_SHOUTS.length)]); u.honkT = 2.6; } }
@@ -3402,14 +3402,15 @@ function updateStreet(dt) {
     let want = u.shoved || free < 2.5 ? 0 : free < 9 ? u.vmax * (free - 2.5) / 6.5 : u.vmax;
     if (eddyCar && free >= 9 && !u.shoved && !(u.crashT > 0)) { // Eddy's van right behind, same lane, same way (playtest 2026-11-30): put your foot down instead of being shoved up the kade at a crawl
       const E = fiets.current.B, back = (c.position.x - E.x) * u.dir; if (Math.abs(E.z - c.position.z) < 1.7 && back > 0 && back < 18 && Math.sin(E.h) * u.dir > 0.7) want = Math.max(want, Math.min(19, Math.abs(E.v) + 2)); }
-    u.v += Math.max(-12 * dt, Math.min(4 * dt, want - u.v));
+    { const v0 = u.v; u.v += Math.max(-12 * dt, Math.min(5 * dt, want - u.v)); // (2026-11-30) the body answers: nose down under braking, a squat pulling away
+      const a = (u.v - v0) / Math.max(dt, 1e-3); u.pitch = (u.pitch || 0) + (Math.max(-0.045, Math.min(0.03, a * 0.005)) - (u.pitch || 0)) * Math.min(1, dt * 8); if (!u.shoved) c.rotation.z = u.pitch; }
     c.position.x += u.v * u.dir * dt;
-    if (!u.shoved) { const me = footOf(c, u.half, 1.9); // touching a road car anyway (Eddy pulled out in front of it): a crash, never a pass-through
-      for (const ob of roadCars()) { if (Math.abs(ob.x - c.position.x) > ob.ex + u.half + 1 || Math.abs(ob.z - c.position.z) > ob.ez + 1.5) continue; const h = boxHit(me, ob); if (!h) continue;
+    if (!u.shoved) { const me = footOf(c, u.half, (c.userData.width || 1.8) + 0.06); // touching a road car anyway (Eddy pulled out in front of it): a crash, never a pass-through
+      for (const ob of roadCars()) { if (Math.abs(ob.x - c.position.x) > ob.ex + u.half + 1 || Math.abs(ob.z - c.position.z) > ob.ez + 1.5) continue; const h = boxHit(me, ob); if (!h) continue; if (ob.eddy && (ob.x - c.position.x) * u.dir < 0) continue; // Eddy's car on our tail is his to bump (js/bikes.js stops him): not a crash that halts us (playtest 2026-11-30)
         const pw = Math.abs(u.v) + (ob.eddy ? Math.abs(fiets.state.v) * 0.6 : 0); if (u.crashT > 0 && pw < 1.8) { c.position.x += h.nx * h.d; continue; } carCrash(c, ob, h, Math.max(pw, u.v)); me.x = c.position.x; } }
     { const [lo, hi] = lifeWin(); if (u.dir > 0 ? c.position.x > hi : c.position.x < lo) c.position.x = u.dir > 0 ? lo : hi; else if (u.dir > 0 ? c.position.x < lo - 30 : c.position.x > hi + 30) c.position.x = u.dir > 0 ? lo : hi; }
     const bu = u.bubble.userData; if (bu.life > 0) { bu.life -= dt; if (bu.life <= 0) u.bubble.visible = false; }
-    const sd = u.solid; sd.off = knock.t > 0; sd.minx = c.position.x - u.half; sd.maxx = c.position.x + u.half; sd.minz = c.position.z - 0.95; sd.maxz = c.position.z + 0.95;
+    const sd = u.solid; sd.off = knock.t > 0; sd.minx = c.position.x - u.half; sd.maxx = c.position.x + u.half; sd.minz = c.position.z - (c.userData.width || 1.8) / 2 - 0.03; sd.maxz = c.position.z + (c.userData.width || 1.8) / 2 + 0.03; // its own width (2026-11-30: was 1.9 m for every model)
   }
   for (const b of cyclists) {
     const u = b.userData;
@@ -3966,7 +3967,7 @@ wijk = createWijk({ jointSize: (id) => { const d = mission.LEVELS[id]; return d 
   fadeTo: (fn, hold = 120) => { const f = $('wijkFade') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'wijkFade' }); f.style.cssText = 'position:fixed;inset:0;background:#120a04;opacity:1;pointer-events:none;transition:opacity .35s;z-index:40'; setTimeout(() => { try { fn(); } finally { setTimeout(() => { f.style.opacity = '0'; }, hold); } }, 380); },
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
   joints: (key) => ACT_JOINTS.filter((j) => wijkOf(j[1]) === key).map(([name, id, , ok]) => ({ name, id, open: () => !!ok(), owned: () => owns(id), retaken: () => econ.isRetaken(id) })),
-  adoptVan: (van, sol) => fiets.adopt(van, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: sol, half: 2.5, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } }),
+  adoptVan: (van, sol) => fiets.adopt(van, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: sol, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } }),
   mount: (v) => fiets.mount(v), riding: () => (fiets ? fiets.current : null), isOpen: wijkOpen,
   trip: (o) => { const home = o.to === 'Kipkruidenkwartier', d0 = o.onDone; return oofDrive.start({ van: garage.stats(), noPay: true, skipStreet: true, arrived: '', ...o, onDone: (res) => { if (home && res && res.arrived) arriveHome(); if (d0) d0(res); } }); }, // home: off the A10 onto the kade, still at the wheel
   raid: raidOnFoot, clientLine: () => null, dismount: () => { if (fiets && fiets.riding()) fiets.dismount(); }, busy: () => !!mission.active || state.inDialogue || choiceOpen,
@@ -4065,8 +4066,8 @@ function remountCyclist(r) {
 // the car Eddy just drove into (js/bikes.js onCrash): the nearest one in front of his nose gets shoved (js/ramming.js)
 function shoveCarAhead(v, sp) {
   const B = fiets.state, fx = Math.sin(B.h), fz = Math.cos(B.h), reach = (v.half || 0.9) + 1.2, nx = B.x + fx * reach, nz = B.z + fz * reach;
-  const cands = [...traffic.map((c) => ({ obj: c, half: c.userData.half, width: 1.9, kind: 'traffic', ctl: c.userData })),
-    ...(leven && leven.on ? leven.cars.filter((c) => c.on).map((c) => ({ obj: c.g, half: c.half, width: 1.7, kind: 'leven', ctl: c })) : []),
+  const cands = [...traffic.map((c) => ({ obj: c, half: c.userData.half, width: c.userData.width || 1.8, kind: 'traffic', ctl: c.userData })),
+    ...(leven && leven.on ? leven.cars.filter((c) => c.on).map((c) => ({ obj: c.g, half: c.half, width: c.hw * 2, kind: 'leven', ctl: c })) : []),
     ...fiets.fleet.filter((f) => f.kind === 'car' && f !== v && f.obj.visible && !f.quiet).map((f) => ({ obj: f.obj, half: f.half || 2, width: f.width || 1.8, kind: 'parked', solid: f.solid }))];
   let best = null, bd = 1e9;
   for (const e of cands) { if (!e.obj.visible) continue; const d = Math.hypot(e.obj.position.x - nx, e.obj.position.z - nz) - e.half; if (d < 1.6 && d < bd) { bd = d; best = e; } }
@@ -4094,7 +4095,7 @@ fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (o
 const OOF_BAY = { x: oof.position.x, z: oof.position.z, r: oof.rotation.y }, OOF_SOL = { minx: oofSolid.minx, maxx: oofSolid.maxx, minz: oofSolid.minz, maxz: oofSolid.maxz };
 const opritX = () => Math.min(213, WALK.x1 - 3);
 let oofT = 0, opritAsk = false, tutRoute = false;
-oofVeh = fiets.adopt(oof, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: oofSolid, half: 2.5, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } });
+oofVeh = fiets.adopt(oof, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: oofSolid, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } });
 function parkOofBay() { oof.position.set(OOF_BAY.x, 0, OOF_BAY.z); oof.rotation.set(0, OOF_BAY.r, 0); Object.assign(oofSolid, OOF_SOL); }
 function driveOof() {
   if (!oofVeh || mission.active || tripOn() || fiets.riding() || !oof.visible) return;
