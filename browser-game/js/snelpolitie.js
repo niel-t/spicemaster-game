@@ -20,6 +20,7 @@ const START = [
   [['17-21', 'Meldkamer, 17-21. Busje vol kruiden, {route} richting {to}. Zwaailicht aan, we gaan.'], [MK, 'Begrepen 17-21. Het ruikt hier op de meldkamer al naar kipkruiden.']],
   [['17-22', 'Meldkamer, 17-22. Die bus toeterde naar ons. Toeterde. Wij gaan erachteraan.'], [MK, 'Begrepen. Het is jullie avond, 17-22.']],
 ];
+const BANAAN = [['17-22', 'Meldkamer, 17-22. Die bestelbus gooide een banaan op onze flitscamera. Ik herhaal: een BANAAN.'], ['Meldkamer', 'Begrepen 17-22. Achtervolgen. En bewaar die banaan, dat is bewijs.'], ['17-22', 'Hij is half opgegeten, meldkamer.']];
 const MORE = [[MK, 'Extra eenheid onderweg. 17-2{n}, sluit aan.'], [MK, 'Hij maakt het erger. 17-2{n} komt erbij.'], ['17-2{n}', '17-2{n} hier, ik kom eraan. Heb nog negenenvijftig procent.']];
 const CHAT = [['17-21', 'Hij rijdt honderdvijftig op de linkerbaan. Met een bestelbus. Respect, eigenlijk.'], ['17-22', 'Er waait paprikapoeder uit zijn achterdeur. M\'n ruitenwissers staan aan.'], ['17-21', 'Kenteken is half weggeroest. Ik lees K-A-A-S en dan een sticker van Ajax.'], [MK, 'Is het een witte Kangoo? Want die zoeken we ook.'], ['17-23', 'Negatief, blauw. Of grijs. Het is donker en ik rijd honderdzestig.'], ['17-22', 'Hij steekt z\'n middelvinger op. Met een kipkruidenzakje erin.'], [MK, 'Niet laten provoceren. Denk aan de cursus.'], ['17-21', 'Waarom hebben wij een begrenzer en hij niet?'], [MK, 'Omdat de gemeente niet wil dat jullie het leuk hebben.']];
 const DEBATE = [
@@ -98,7 +99,7 @@ export function createSnelPolitie(d) {
     else u.g.position.set(B.x + 130, 0, SEDGE - 1.3), u.v = 8; // or waiting on the vluchtstrook ahead
     u.tz = u.g.position.z; u.g.rotation.y = 0;
   }
-  // reason: 'flits', 'parked', 'hit', 'wreck', 'honk', 'ram'. ctx: { B, route, to, van }; fromU: the parked car that joins
+  // reason: 'flits', 'parked', 'hit', 'wreck', 'honk', 'banaan', 'ram'. ctx: { B, route, to, van }; fromU: the parked car that joins
   function trigger(reason, ctx, fromU) {
     if (!parent) return false;
     if (!on) {
@@ -106,7 +107,7 @@ export function createSnelPolitie(d) {
       on = true; stars = reason === 'ram' ? 2 : 1; hold = 0; away = true; // 'away' fires only after they were close once debate = null; debateCool = 0; chatT = 7; rantT = 0; ctxT = 0;
       vars = { van: ctx.van || 'Oofmobiel', route: ctx.route || 'A10', to: ctx.to || 'de stad' };
       const free = units.filter((u) => u.mode !== 'chase' && u !== fromU); let n = stars; if (fromU) { spawnFrom(fromU); n--; } for (let i = 0; i < n && i < free.length; i++) spawn(free[i], ctx.B);
-      say(pick(START)); d.rant({ nl: SEE_NL, he: SEE_HE }); rantT = 9;
+      say(reason === 'banaan' ? BANAAN : pick(START)); d.rant({ nl: SEE_NL, he: SEE_HE }); rantT = 9;
       d.toast('POLITIE!', `The snelweg politie is on you${stars > 1 ? ` (${stars} cars)` : ''}. Their Kaasla's top out at 160 km/u: outrun them, lead them into the works or a truck, or get caught.`, 4);
       d.onPolice('chase', { reason, stars }); return true;
     }
@@ -193,7 +194,7 @@ export function createSnelPolitie(d) {
     if ((sirT -= dt) <= 0) { sirT = 0.62; const hi = Math.floor(blink / 0.62) % 2; d.beep(hi ? 587 : 440, 0.5, 'triangle', gap < 40 ? 0.03 : gap < 120 ? 0.016 : 0.006); }
     // stopped with a police car alongside: arrested
     const near = act.some((u) => Math.abs(u.g.position.x - B.x) < 9 && Math.abs(u.g.position.z - B.z) < 4.5);
-    if (near && sp < 3.5) { if ((hold += dt) > 1.6) { const fine = 150 * stars; say(ARREST); on = false; for (const u of units) if (u.mode === 'chase') { u.mode = 'leave'; u.v = 0; } const st = stars; stars = 0; ctx.arrest(fine, st); return; } } else hold = Math.max(0, hold - dt * 2);
+    if (near && sp < 3.5) { if ((hold += dt) > 1.6) { const fine = 450 * stars; say(ARREST); on = false; for (const u of units) if (u.mode === 'chase') { u.mode = 'leave'; u.v = 0; } const st = stars; stars = 0; ctx.arrest(fine, st); return; } } else hold = Math.max(0, hold - dt * 2);
     // out of sight: the radio debates it
     if (gap > 80 && !away && ctxT > 3) { away = true; d.rant({ nl: AWAY_NL, he: AWAY_HE }); rantT = 8; }
     if (gap < 50) away = false;

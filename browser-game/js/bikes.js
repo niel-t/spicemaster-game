@@ -270,6 +270,18 @@ export function createFiets(deps) {
     return v;
   }
 
+  // ---- a van on a slope (2026-11-30, the snelweg ramps): the road's height under the four corners gives the body its height,
+  // its pitch (nose up a climb) and its roll (a banked bend, the edge of a grass bank); the springs smooth it, and off a ledge it falls
+  function settle(dt) {
+    const o = cur.obj, gr = cur.ground, fx = Math.sin(B.h), fz = Math.cos(B.h), hl = (cur.half || 2.3) * 0.8, hw = (cur.width || 1.8) * 0.45;
+    const yF = gr(B.x + fx * hl, B.z + fz * hl), yB = gr(B.x - fx * hl, B.z - fz * hl), yL = gr(B.x - fz * hw, B.z + fx * hw), yR = gr(B.x + fz * hw, B.z - fx * hw);
+    const G = cur.gnd || (cur.gnd = { y: (yF + yB) / 2, vy: 0, pt: 0, rl: 0 }), yT = Math.max((yF + yB) / 2, (yL + yR) / 2);
+    if (yT >= G.y - 0.05 || yT - G.y > -0.25 && G.vy === 0) { G.y += (yT - G.y) * Math.min(1, dt * 16); G.vy = 0; }
+    else { G.vy -= 9.81 * dt; G.y = Math.max(yT, G.y + G.vy * dt); if (G.y <= yT + 0.001) { if (G.vy < -4 && deps.beep) deps.beep(60, 0.12, 'sawtooth', 0.05); G.vy = 0; } } // airborne: it lands with a thump
+    const air = G.y > yT + 0.05, pt = Math.atan2(yF - yB, 2 * hl), rl = Math.atan2(yR - yL, 2 * hw);
+    if (!air) { G.pt += (pt - G.pt) * Math.min(1, dt * 9); G.rl += (rl - G.rl) * Math.min(1, dt * 7); }
+    o.position.y = G.y; o.rotateZ(G.pt); o.rotateX(G.rl);
+  }
   // ---- per frame: returns true while Eddy rides (main.js then skips walking)
   let slide = 0;
   const K = { bike: { vmax: 7, acc: 5, brake: 11, rev: -1.1, turn: 2.3, grip: 2.2, r: 0.42, nose: 0.6 }, car: { vmax: 15, acc: 6.5, brake: 15, rev: -4.5, turn: 1.55, grip: 4, r: 0.95, nose: 1.45 } };
@@ -287,7 +299,11 @@ export function createFiets(deps) {
     }
     $('ftsL').classList.toggle('on', st > 0.1); $('ftsR').classList.toggle('on', st < -0.1);
     const stand = !car && (keys.ShiftLeft || keys.ShiftRight), vmax = stand ? 9.5 : k.vmax;
-    if (thr > 0) B.v += (B.v < 0 ? 10 : k.acc * thr * (1 - Math.max(0, B.v) / vmax)) * dt;
+    // cruise control (js/rit.js sets cur.cruise): the pedal holds the speed when your foot is off it, the brake switches it off
+    const cc = cur.cruise; if (cc && cc.on) { if (thr < -0.05) { cc.on = false; if (cc.off) cc.off('rem'); } else if (thr < 0.05) thr = Math.max(0, Math.min(1, (cc.v - B.v) * 0.7 + 0.12)); }
+    // a hill (cur.ground: the road's height under the van): gravity along the slope, before the roll-out so a van stands still on a ramp
+    if (cur.ground && cur.gnd) B.v -= 9.81 * Math.sin(cur.gnd.pt) * dt;
+    if (thr > 0) B.v += (B.v < 0 ? 10 : k.acc * thr * (k.curve ? Math.max(-0.6, 1 - (Math.max(0, B.v) / vmax) ** k.curve) : 1 - Math.max(0, B.v) / vmax)) * dt; // curve: a stronger engine that pulls nearly to the top
     else if (thr < 0) B.v = B.v > 0.3 ? B.v - k.brake * gm * dt : Math.max(k.rev, B.v - 3 * dt); // brake, then back up
     else B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (car ? 2.2 : 1.1) * dt); // roll out
     B.h += st * k.turn * (0.45 + 0.55 * gm) * Math.min(1, Math.abs(B.v) / k.grip) * Math.sign(B.v || 1) * dt;
@@ -300,11 +316,11 @@ export function createFiets(deps) {
     const moved = Math.hypot(p.x - B.x, p.z - B.z); B.x = p.x; B.z = p.z;
     if (deps.onMove && moved > 0) deps.onMove(cur, moved, Math.abs(B.v));
     B.lean += ((car ? 0 : -st * Math.min(1, Math.abs(B.v) / 5) * 0.28) - B.lean) * Math.min(1, dt * 6);
-    place();
+    place(); if (car && cur.ground) settle(dt);
     if (ro.userData.wheels) for (const w of ro.userData.wheels) if (w.parent) w.rotation.z -= B.v * dt / w.userData.r;
     const pedalling = !car && thr > 0 && B.v > -0.1; if (pedalling) B.phase += dt * (3 + B.v * 1.1) * (stand ? 1.25 : 1);
     if (ro.userData.crank && ro.userData.crank.parent) ro.userData.crank.rotation.z = -B.phase;
-    if (car) { player.position.set(B.x, 0, B.z); player.rotation.set(0, B.h, 0); }
+    if (car) { player.position.set(B.x, cur.gnd ? cur.gnd.y : 0, B.z); player.rotation.set(0, B.h, 0); }
     else { // Eddy on the saddle: the bike's seat in world space, hands on the grips, legs going round with the cranks
       const sp = ro.localToWorld(new THREE.Vector3(seat[0] - 0.02, seat[1] - (stand ? 0.72 : 0.9), 0));
       player.position.copy(sp); player.rotation.set(0, B.h, -B.lean * 0.9);
