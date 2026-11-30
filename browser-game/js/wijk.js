@@ -333,7 +333,7 @@ export function createWijk(deps) {
   }
   function knock(t, door) {
     const j = door.j, W = t.W;
-    if (j.owned() && !j.retaken()) { deps.dialogue([deps.clientLine(j.id) || [j.name, 'Open for business. Your spice, our kitchen.']]); return; }
+    if (j.owned() && !j.retaken()) { deps.choice(j.name, `Yours, and a client of Eddy & Zn. The ${W.gang} sneak back in every night: a <b>remix raid</b> takes the whole day.`, ['Say hello', 'Remix raid', 'Leave'], (i) => { if (i === 0) deps.dialogue([deps.clientLine(j.id) || [j.name, 'Open for business. Your spice, our kitchen.']]); else if (i === 1) { back = { x: door.x, z: door.z + 1.0 }; deps.dismount(); deps.raid(j.id, { apply: (R) => lineUp(t, door, R) }); } }); return; }
     if (!j.open()) { deps.toast(j.name.toUpperCase(), `${W.gang} turf, and not a door you can kick in yet. Take the joints before it first.`, 3.5); return; }
     if (deps.prebuild) setTimeout(() => deps.prebuild(j.id), 60);
     deps.choice('Eddy Jr.', `${j.name}. ${j.retaken() ? `The ${W.gang} took it back.` : `${W.gang} inside.`} Walk in and take it? <small>A raid takes the whole day.</small>`, ['Kick the door in', 'Not now'], (i) => { if (i === 0) { back = { x: door.x, z: door.z + 1.0 }; deps.dismount(); deps.raid(j.id, { apply: (R) => lineUp(t, door, R) }); } });
@@ -374,7 +374,7 @@ export function createWijk(deps) {
   }
   function placeVan(t) {
     if (!van) { van = deps.makeVan(); scene.add(van); vanSol = deps.solid(0, 0, 0, 0); veh = deps.adoptVan(van, vanSol);
-      deps.addInteract({ pos: () => van.position, r: 3.2, enabled: () => !!T && !deps.busy() && !deps.riding(), label: () => 'Oofmobiel · step in, or take the snelweg', act: () => deps.choice('Eddy Jr.', `The Oofmobiel, in ${T.W.name}.`, ['Step in and drive', 'Take the snelweg…', 'Stay'], (i) => { if (i === 0) deps.mount(veh); else if (i === 1) setTimeout(snelweg, 60); }) }); }
+      deps.addInteract({ pos: () => van.position, r: 3.2, enabled: () => !!T && !deps.busy() && !deps.riding(), label: () => `Oofmobiel · get in (the ${T.W.road || 'A10'} oprit is at the east end)`, act: () => deps.mount(veh) }); } // (2026-11-30) no menu: drive to the oprit to leave
     const x = t.O.x + t.vanAt.x, z = t.O.z + t.vanAt.z; van.position.set(x, 0, z); van.rotation.y = 0; van.visible = true; // nose east, down the street
     Object.assign(veh.B, { x, z, h: Math.PI / 2, v: 0 });
     Object.assign(vanSol, { minx: x - 2.6, maxx: x + 2.6, minz: z - 1.05, maxz: z + 1.05, off: false });
@@ -397,7 +397,9 @@ export function createWijk(deps) {
     if (!WIJKEN[key] || T) return false;
     const t = towns[key] || build(key); setVis(t, true); T = t; target = o.target || null; back = null;
     placeVan(t); deps.setBounds(bounds(t));
-    player.visible = true; player.position.set(van.position.x + 0.4, 0, van.position.z + 2.4); player.rotation.set(0, 0, 0); deps.snapCam();
+    player.visible = true; player.position.set(van.position.x + 0.4, 0, van.position.z + 2.4); player.rotation.set(0, 0, 0);
+    if (o.drive) { deps.mount(veh); if (deps.riding() === veh) veh.B.v = 5; } // off the afrit, still at the wheel
+    deps.snapCam();
     deps.setArea(`KAASLAND · ${t.W.name.toUpperCase()}`);
     const d = target && t.doors.find((q) => q.j.id === target);
     if (d) deps.route(d.x, d.z, d.j.name);

@@ -546,7 +546,7 @@ export function createBlokaas(d) {
   function mapInfo(van) {
     const s = S();
     const what = s.stage >= 5 ? (s.how === 'exposed' ? 'Exposed in the Krant. They still mix, quietly, and still come and look.' : 'Bought off. Their Almere snackbars buy from you now.') : s.stage >= 3 ? 'You know their recipe now. Time to have it out with them.' : s.stage === 2 ? `They took <b>${s.cname || 'a client'}</b>. Find out what is in their mix first (${nClues()}/3 clues).` : 'Cheaper than you, and proud of it.';
-    const go = almereOpen() ? (van ? '<button class="b95" id="goAlm">Drive to Almere (A1, A6)</button>' : '<i>Drive there in the Oofmobiel.</i>') : s.stage >= 3 ? '<i>Beat the Lampas first. Then you will have time for Almere.</i>' : '';
+    const go = almereOpen() ? '<button class="b95" id="goAlm">Wijs de weg · Almere (A6)</button>' : s.stage >= 3 ? '<i>Beat the Lampas first. Then you will have time for Almere.</i>' : '';
     return `<b>Blokaas Specijeren</b>: Hans and Conny Blokaas's spice hall on Bedrijventerrein De Zuinige Vaart, Almere-Buiten. Over the IJmeer on the A6. ${what} ${go}`;
   }
   return { onOrder, heistTarget, heistEnd, perks, shopBuild, update, tick, debrief, melee, sellBias, stories, smallAd, extraContacts, phoneScreen, smsScreen, mapState, mapInfo, almereOpen, onEnter, state: S, here: () => !!(root && root.visible),
