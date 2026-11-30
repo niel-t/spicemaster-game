@@ -1,7 +1,7 @@
 // Tryshtahn's bestellingen (Tristan 2026-11-29): the car man at the east end of the kade has a side business. Once Eddy
 // is a Kruidenhandelaar, Tryshtahn asks him for specific cars: a model, a colour, and where he saw it parked. Eddy finds
 // it, "borrows" it like any parked car (js/bikes.js, the police in js/politie.js take it from there), drives it onto the
-// showroom lot into the yellow AFLEVEREN box, and gets paid on the spot. Cash, no paperwork. For once.
+// werkplaats (in through the roll door) into the yellow AFLEVEREN box, and gets paid on the spot. Cash, no paperwork. For once.
 //   · One order a day. A new one the day after a delivery (or after he calls one off).
 //   · Three tiers, slow on purpose: little Dutch cars on the kade first (no alarm); after three deliveries the Volvos
 //     and the T3 in one colour, on the kade or the Komijnstraat, half of them with an alarm; once Eddy is a Kruidenbaron
@@ -29,7 +29,7 @@ const CLIENTS = ['a dentist from Amstelveen', 'a hockey dad from Het Gooi', 'a B
 const KADE = [['uitjesbuurt', 'Uitjesbuurt', -340, -220], ['spekbuurt', 'Spekbuurt', -220, -100], ['kroketkade', 'Kroketkade', 100, 220]];
 const CROSS = [-330, -224, -104, 104, 210];
 const KOMIJN_Z = -57; // the Komijnstraat parking strip (js/roam.js BZ: (bay + road) / 2)
-const BOX = { x0: 70.5, x1: 78.5, z0: -14.5, z1: -10 }; // the AFLEVEREN box on the lot, east of the showroom door
+const BOX = { x0: 72.2, x1: 77.2, z0: -12.2, z1: -7.4 }; // the AFLEVEREN box just inside the werkplaats roll door (js/tryshtahn.js, since 2026-11-30)
 
 export function createAutoBestel(deps) {
   const { THREE, scene, player, state } = deps;
@@ -60,7 +60,7 @@ export function createAutoBestel(deps) {
   const nlName = (c) => `${c.nl || c.cname} ${c.model}`; // the toasts and the [E] label: "de groene Daf 33 · even lenen"
   const payOf = (c) => { const o = O(), k = Math.max(0.5, 1 - 0.08 * (c.dmg || 0)); return Math.round((o.local ? c.local : c.local / 2) * k / 10) * 10; };
 
-  // ---- the marker over the order car: a gel chevron (Aero), and the box on the lot
+  // ---- the marker over the order car: a gel chevron (Aero), and the box in the werkplaats
   const markTex = deps.canvasTex(128, 160, (g) => {
     const gr = g.createLinearGradient(0, 0, 0, 120); gr.addColorStop(0, '#fff6d0'); gr.addColorStop(0.48, '#ffc840'); gr.addColorStop(0.52, '#f0a020'); gr.addColorStop(1, '#ffd060');
     g.beginPath(); g.moveTo(14, 18); g.quadraticCurveTo(14, 8, 26, 8); g.lineTo(102, 8); g.quadraticCurveTo(114, 8, 114, 18); g.lineTo(114, 92); g.quadraticCurveTo(114, 102, 102, 102); g.lineTo(80, 102); g.lineTo(64, 132); g.lineTo(48, 102); g.lineTo(26, 102); g.quadraticCurveTo(14, 102, 14, 92); g.closePath();
@@ -76,7 +76,7 @@ export function createAutoBestel(deps) {
     g.fillStyle = '#f2c31a'; g.font = '900 64px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('AFLEVEREN', 256, 144);
   });
   const boxMat = new THREE.MeshBasicMaterial({ map: boxTex, transparent: true, depthWrite: false, opacity: 0.85 });
-  const box = new THREE.Mesh(new THREE.PlaneGeometry(BOX.x1 - BOX.x0, BOX.z1 - BOX.z0), boxMat); box.rotation.x = -Math.PI / 2; box.position.set((BOX.x0 + BOX.x1) / 2, 0.04, (BOX.z0 + BOX.z1) / 2); box.renderOrder = 3; box.visible = false; scene.add(box);
+  const box = new THREE.Mesh(new THREE.PlaneGeometry(BOX.x1 - BOX.x0, BOX.z1 - BOX.z0), boxMat); box.rotation.x = -Math.PI / 2; box.position.set((BOX.x0 + BOX.x1) / 2, 0.045, (BOX.z0 + BOX.z1) / 2); box.renderOrder = 3; box.visible = false; scene.add(box);
   const inBox = (x, z) => x > BOX.x0 && x < BOX.x1 && z > BOX.z0 && z < BOX.z1;
 
   // ---- the order car
@@ -115,7 +115,7 @@ export function createAutoBestel(deps) {
       ['Tryshtahn', 'Eddy. My brother. Close the door. ...Yes, it is glass. Close it anyway.'],
       ['Tryshtahn', 'I have clients. Rich clients. They do not want a new car. They want a very specific car. A car that is already... parked somewhere.'],
       ['Eddy Jr.', 'You want me to steal cars.'],
-      ['Tryshtahn', 'Borrow! Long-term. You drive it onto my lot, in the yellow box, I pay cash. No paperwork. For once in my life, no paperwork.'],
+      ['Tryshtahn', 'Borrow! Long-term. You drive it into my werkplaats, in the yellow box, I pay cash. No paperwork. For once in my life, no paperwork.'],
       ['Eddy Jr.', 'How much?'],
       ['Tryshtahn', 'For a local, eight hundred for a little Daf. For you... immigrant rate. Four hundred. Very standard.'],
       ['Eddy Jr.', 'Of course it is.'],
@@ -128,11 +128,11 @@ export function createAutoBestel(deps) {
     const c = newOrder(); spawn(c);
     const lines = [
       ['Tryshtahn', `My client, ${c.client}, wants a ${carName(c)}. I saw one ${c.where}.`],
-      ['Tryshtahn', `Bring it onto my lot, into the yellow box next to the showroom. ${fmt(c.local / (O().local ? 1 : 2))} cash${O().local ? '' : `. A local would get ${fmt(c.local)}, but you know how it is`}.`],
+      ['Tryshtahn', `Bring it into my werkplaats, the roll door next to the showroom, into the yellow box. ${fmt(c.local / (O().local ? 1 : 2))} cash${O().local ? '' : `. A local would get ${fmt(c.local)}, but you know how it is`}.`],
     ];
     if (c.alarm) lines.push(['Tryshtahn', 'One thing. This one has an alarm. The whole street will hear it. Be fast.']);
     if (O().n === 0) lines.push(['Tryshtahn', 'And Eddy: every scratch comes off your money. And if the politie is behind you, you keep driving past. I do not know you. I have never seen an immigrant in my life.']);
-    deps.dialogue(lines, () => { deps.toast('BESTELLING', `A ${carName(c)}, ${c.where}. Drive it into the yellow box on Tryshtahn's lot.`, 5); deps.refresh(); });
+    deps.dialogue(lines, () => { deps.toast('BESTELLING', `A ${carName(c)}, ${c.where}. Drive it into the yellow box in Tryshtahn's werkplaats.`, 5); deps.refresh(); });
   }
   function reminder() {
     const c = O().cur;
@@ -154,7 +154,7 @@ export function createAutoBestel(deps) {
       deps.toast('AUTOALARM!', 'WIEWOEWIEWOE. The whole street heard that. Go, go, go.', 3);
       if (pol) pol.witness('alarm', T.g.position.x, T.g.position.z);
     } else if (pol) pol.witness('theft', T.g.position.x, T.g.position.z);
-    if (!T.told) { T.told = true; deps.toast(`IN DE ${nlName(c).toUpperCase()}`, 'Tryshtahn Auto is at the east end of the kade. Into the yellow box, and mind the paint.', 4); }
+    if (!T.told) { T.told = true; deps.toast(`IN DE ${nlName(c).toUpperCase()}`, 'Tryshtahn Auto is at the east end of the kade. In through the roll door, into the yellow box, and mind the paint.', 4); }
     deps.refresh();
     return true;
   }
@@ -177,7 +177,7 @@ export function createAutoBestel(deps) {
     if (!o.local) L.push(['Eddy Jr.', pick(['I know exactly how it is.', 'One day I will buy this whole showroom. With my immigrant money.', 'Born. Here. Two hundred metres. That way.', 'Every time. Every single time.'])]);
     if (goLocal) {
       o.local = 1; deps.save();
-      L.push(['Tryshtahn', 'You know what, Eddy? Eight cars. Not one question. Not one politie on my lot. You are more Kaaslander than my cousin.']);
+      L.push(['Tryshtahn', 'You know what, Eddy? Eight cars. Not one question. Not one politie in my werkplaats. You are more Kaaslander than my cousin.']);
       L.push(['Tryshtahn', 'From today: local price. Double. Do not cry on the Phantom.']);
       L.push(['Eddy Jr.', '...I was BORN here.']);
       L.push(['Tryshtahn', 'And finally it shows! Tomorrow, new order.']);
@@ -190,7 +190,7 @@ export function createAutoBestel(deps) {
     const c = O().cur; if (!c || !riding()) return '';
     const pol = deps.politie();
     if (pol && pol.wanted()) return `<b style="color:#ff8a6a">Lose the politie first.</b> Tryshtahn takes nothing with blue lights behind it.`;
-    return `Drive the <b>${carName(c)}</b> to <b>Tryshtahn Auto</b> (east end of the kade) and park it in the <b>yellow box</b>. Now worth <b>${fmt(payOf(c))}</b>.`;
+    return `Drive the <b>${carName(c)}</b> to <b>Tryshtahn Auto</b> (east end of the kade): in through the <b>roll door</b>, into the <b>yellow box</b>. Now worth <b>${fmt(payOf(c))}</b>.`;
   }
 
   let t = 0, nagT = 0, wasIn = false, lastWanted = 0;
@@ -220,7 +220,7 @@ export function createAutoBestel(deps) {
     // somebody else's car in the box
     const f = deps.fiets(), v = f && f.current;
     if (v && v.kind === 'car' && !v.own && (!T || v !== T.v) && o.yes && inBox(v.B.x, v.B.z) && Math.abs(v.B.v) < 1.2 && nagT <= 0) {
-      nagT = 6; deps.toast('TRYSHTAHN', c ? `"What is this? I said a ${carName(c)}. Take that back where you found it."` : '"I take orders, Eddy, not junk. Take it away before somebody sees it on my lot."', 3.5);
+      nagT = 6; deps.toast('TRYSHTAHN', c ? `"What is this? I said a ${carName(c)}. Take that back where you found it."` : '"I take orders, Eddy, not junk. Take it away before somebody sees it in my werkplaats."', 3.5);
     }
   }
   const reserved = (x, z) => { const c = O().cur; return !!(c && Math.abs(x - c.x) < 4.6 && Math.abs(z - c.z) < 2); };

@@ -1,0 +1,658 @@
+// Tryshtahn Auto, rebuilt (Tristan 2026-11-30): "add to the story line on the car sales guy, redesign his building, a logo
+// and an interior". The round glass pavilion with bunting, twelve metres back on an empty plot, is gone. In its place, on
+// the building line between the canal houses: an Amsterdam School garage from the twenties. Dark red brick, a round corner
+// tower with the name running down it, a tiled name band, steel shop windows with little panes, an open roll door to the
+// werkplaats (the order cars now drive straight in: js/autobestel.js BOX), iron gates in the alleys either side, a flag on
+// a bracket, and the logo painted big on the flat roof (the street camera looks down on it). The logo itself is in js/buurtlogos.js ('dealer').
+// Inside, all walkable, the upper walls and the roof fold away like Club Monique:
+//   · the showroom: black-and-white marble, the Kombi and the Zuidwester on turntables, the golden Phantom on a podium
+//     behind a velvet rope, Tryshtahn behind a round desk in the tower;
+//   · his office: herringbone parquet, the desk, the safe, the key cabinet, "Verkoper van het Jaar 2004";
+//   · de Papierkamer: "lots of paperwork" (venues.js, 2026-11-24), finally built. Archive cabinets, the fax, the coffee
+//     machine that costs W 2;
+//   · the werkplaats: a two-post lift with a car up in the air, the tool wall, tyres, and Neef Jasper.
+// The story (state.dealer.story = { s, d, ... }), on top of the immigrant price and the car orders (js/autobestel.js):
+//   1. Neef Jasper: Tryshtahn's cousin in the werkplaats. Jaspreet, but here he is Jasper, more Kaaslander than a kroket.
+//      He gets the local price. Of course he does.
+//   2. De Keuring: an inspector of the KDW (the Kaaslandse Dienst Wegverkeer) walks in for the papers of the three cars.
+//      Tryshtahn stalls him with stroopwafels; Eddy has 100 seconds to find three kentekenbewijzen somewhere in the building.
+//   3. Het Gouden Phantom: Rank Kruidenhandelaar. The Phantom was never paid for. The deurwaarder comes in the morning.
+//      Eddy drives it out through the glass doors, down the kade, to the kerb outside his own warehouse, where it goes
+//      under a dekzeil. Next time in the showroom: the deurwaarder at the empty podium.
+//   4. Ereburger: once Tryshtahn pays local price for orders (8 cars, Kruidenbaron): a framed certificate, the Phantom
+//      is Eddy's, and the showroom finally sells to him at the local price.
+//   From beat 2 the "financing department" opens: the Kombi and the Zuidwester can be bought (immigrant price, local after
+//   beat 4). Bought cars wait in Eddy's two bays at the kerb in front of the showroom and drive like any car.
+//
+// deps: THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, dialogue, choice, toast, beep,
+//       addMoney, save(), day(), makePerson(look, scale), animate(p, dt), passerBy(seed), makeCar(opts), orders() (autobestel),
+//       fiets(), politie(), rank(), chats(), refresh(), stats(), fadeHi (bool), LOOK_T (Tryshtahn's look)
+
+import { logoImages } from './buurtlogos.js';
+import { hex01 } from './characters.js';
+import { kit, mergeStatic } from './richtex.js';
+
+export const PLOT = { x0: 52, x1: 80, z0: -36, z1: -6.5 };
+// The garage is drawn in its own frame (the numbers below) and stands DZ metres further towards the street, its facade on
+// the building line of the north row (z -6.5) between the canal houses. Solids, interact spots and people get +DZ.
+const DZ = 12.5;
+const BLD = { x0: 53.5, x1: 78.5, z0: -35, z1: -19, h: 7.2, band: 3.4 }; // the garage; the ground floor is band high
+const SR = { x0: 53.8, x1: 70.6, z0: -27.6, z1: -19.15 }; // showroom
+const OF = { x0: 53.8, x1: 61.6, z0: -34.7, z1: -27.9 }; // Tryshtahn's office
+const PK = { x0: 61.9, x1: 70.6, z0: -34.7, z1: -27.9 }; // de Papierkamer
+const WP = { x0: 70.9, x1: 78.2, z0: -34.7, z1: -19.15 }; // werkplaats
+const TOWER = { x: 55.5, z: -21, r: 2, h: 11.5 }; // set into the corner: its round front just touches the building line
+const DOOR = { x0: 60.05, x1: 64.45 }, ROLL = { x0: 71.6, x1: 77.6 };
+const PODIUM = { x: 62.25, z: -24.4 };
+export const OWN_BAYS = [{ x: 55.4, z: -2.4 }, { x: 67.8, z: -2.4 }]; // Eddy's two bays at the kerb in front (world; occasions until he buys), clear of the glass doors and the roll door
+export const HIDE = { x0: -11.6, x1: -5.4, z0: -3.8, z1: -1.0, x: -8.5, z: -2.4 }; // the kerb outside Eddy's warehouse: the Phantom's hiding place
+const INK = '#2a1a10';
+
+const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+const LOOKS = {
+  jasper: { tex: 512, skin: hex01(0xc08a62), hair: hex01(0x18120e), hs: 'slick', beard: hex01(0x1c1410), smile: 1, calm: 0.7, body: 'stocky', B: { nowatch: true },
+    shirt: hex01(0x24346a), jacket: hex01(0x24346a), pants: hex01(0x24346a), shoes: hex01(0x2a1c12), tee: 1,
+    shirtPaint: { shirt: [0x24, 0x34, 0x6a], pants: [0x24, 0x34, 0x6a], skin: [0xc0, 0x8a, 0x62], belt: [0xf2, 0xb6, 0x32], vDepth: 1.3, chain: false, sleeves: 'rolled', buttons: true } }, // navy overall, saffron belt, the sleeves rolled
+  inspector: { tex: 512, skin: hex01(0xf0c8ae), hair: hex01(0x9a9088), hs: 'normal', glasses: 1, calm: 1, body: 'slim', B: { nowatch: true },
+    shirt: hex01(0xe8e8e0), jacket: hex01(0x6a6e74), pants: hex01(0x5a5e64), shoes: hex01(0x1a1a1a),
+    shirtPaint: { shirt: [0xe8, 0xe8, 0xe0], pants: [0x5a, 0x5e, 0x64], skin: [0xf0, 0xc8, 0xae], belt: [0x1a, 0x1a, 0x1a], vDepth: 1.4, chain: false, sleeves: 'long', buttons: true } },
+  bailiff: { tex: 512, skin: hex01(0xe8b898), hair: hex01(0x2a2420), hs: 'buzz', stubble: 1, calm: 1, body: 'big', hat: 'fedora', hatC: hex01(0x1a1a1e), B: { nowatch: true },
+    shirt: hex01(0x1a1a1e), jacket: hex01(0x1a1a1e), pants: hex01(0x1a1a1e), shoes: hex01(0x0a0a0a),
+    shirtPaint: { shirt: [0x1a, 0x1a, 0x1e], pants: [0x1a, 0x1a, 0x1e], skin: [0xe8, 0xb8, 0x98], belt: [0x0a, 0x0a, 0x0a], vDepth: 1.42, chain: false, sleeves: 'long', buttons: true } },
+};
+
+export function createDealer(deps) {
+  const { THREE, scene, box, cyl, lam, solid, addInteract, player, state, dialogue, choice, toast, beep, addMoney } = deps;
+  const day = () => deps.day();
+  const far = new THREE.Vector3(0, -99, 0);
+  const V3 = (x, z) => new THREE.Vector3(x, 0, z + DZ); // garage frame -> world
+  const D = () => { if (!state.dealer || typeof state.dealer !== 'object') state.dealer = {}; return state.dealer; };
+  const ST = () => { const d = D(); const s = d.story && typeof d.story === 'object' ? d.story : (d.story = { s: 0, d: 0 }); s.s = s.s | 0; if (!Array.isArray(s.owned)) s.owned = []; return s; };
+  const save = () => { if (deps.save) deps.save(); };
+  const orders = () => (deps.orders ? deps.orders() : null);
+  const rank = () => (deps.rank ? deps.rank() : 0);
+  const localPrice = () => ST().s >= 4;
+
+  const lot = new THREE.Group(), hi = new THREE.Group(); scene.add(lot); scene.add(hi); // hi: everything above the low walls (hidden inside)
+  lot.position.z = hi.position.z = DZ;
+  const inner = new THREE.Group(); lot.add(inner); inner.visible = false; // the pictures and the car on the lift: only drawn while Eddy is inside (the roof hides them anyway)
+  const sol = (x0, x1, z0, z1) => solid(x0, x1, z0 + DZ, z1 + DZ); // a solid in the garage's frame
+  const inB = (p) => { const z = p.z - DZ; return p.x > BLD.x0 && p.x < BLD.x1 && z > BLD.z0 && z < BLD.z1; };
+  const inShow = (p) => inB(p);
+  const onLot = (p) => p.x > PLOT.x0 && p.x < PLOT.x1 && p.z > PLOT.z0 && p.z < PLOT.z1;
+  const inRect = (p, R) => p.x > R.x0 && p.x < R.x1 && p.z - DZ > R.z0 && p.z - DZ < R.z1; // R in the garage frame, p in the world
+
+  // ================================================================== textures (drawn with a pen: ink lines, like the Spotprent cast)
+  const tex = (w, h, draw, rep) => { const t = deps.canvasTex(w, h, draw); if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } t.anisotropy = 4; return t; };
+  let seed = 31; const r01 = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  function bricks(g, x0, y0, w, h, bw, bh, cols, mortar) { // running bond with a little colour play and an inked joint
+    g.fillStyle = mortar; g.fillRect(x0, y0, w, h);
+    for (let r = 0, y = y0; y < y0 + h; r++, y += bh) for (let x = x0 - (r % 2 ? bw / 2 : 0); x < x0 + w; x += bw) {
+      g.fillStyle = cols[Math.floor(r01() * cols.length)]; g.fillRect(x + 1, y + 1, bw - 2, bh - 2);
+      if (r01() < 0.18) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 1, y + bh * 0.55, bw - 2, bh * 0.4); }
+    }
+  }
+  const BRICK = ['#8a3220', '#7a2a1a', '#963a24', '#6e2616', '#a04428', '#83301e'];
+  const brickTex = tex(256, 256, (g) => { bricks(g, 0, 0, 256, 256, 32, 10.67, BRICK, '#3a2a22'); g.strokeStyle = 'rgba(42,26,16,.18)'; g.lineWidth = 1; for (let i = 0; i < 40; i++) { const x = r01() * 256, y = r01() * 256; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 6 + r01() * 10, y - 4 - r01() * 6); g.stroke(); } }, true); // 1.6 m a tile
+  const brickM = lam({ map: brickTex });
+  // box UVs at world scale, so one brick material fits every wall (faces: +x -x +y -y +z -z)
+  function scaleUV(geo, w, h, d, k = 1 / 1.6) {
+    const uv = geo.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+    for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const j = f * 4 + i; uv.setXY(j, uv.getX(j) * dims[f][0] * k, uv.getY(j) * dims[f][1] * k); }
+    uv.needsUpdate = true; return geo;
+  }
+  function bbox(w, h, d, m, x, y, z, parent, shadow = true) { const me = new THREE.Mesh(scaleUV(new THREE.BoxGeometry(w, h, d), w, h, d), m); me.position.set(x, y, z); me.castShadow = shadow; me.receiveShadow = true; parent.add(me); return me; }
+  const plaster = lam({ color: 0xefe6d2 }), plasterB = lam({ color: 0xd8ccb0 }), stone = lam({ color: 0xd6d2c8 }), steel = lam({ color: 0x23262c }), cream = lam({ color: 0xf2e6c8 });
+  const glassM = new THREE.MeshPhongMaterial({ color: 0x9ac0d8, transparent: true, opacity: 0.25, side: THREE.DoubleSide, shininess: 90, depthWrite: false });
+
+  // ================================================================== round the building: the yard behind, iron gates in the two alleys, the bracket flag
+  const FLAG = {};
+  const light = new THREE.PointLight(0xfff2dc, 0, 22, 1.2); light.position.set(64, 3.2, -26); lot.add(light); // one light, always there (a changing light count recompiles every shader)
+  const logoTex = (w, h, under, over) => { const t = deps.canvasTex(w, h, (g) => { if (under) under(g, w, h, null); }); t.userData.sign = true; // the logo, wherever it hangs: filled in once the SVGs have loaded
+    logoImages().then((L) => { const im = L && L.dealer, g = t.image.getContext('2d'); g.clearRect(0, 0, w, h); if (under) under(g, w, h, im); if (over) over(g, w, h, im); t.needsUpdate = true; }); return t; };
+  {
+    const yz0 = PLOT.z0 - DZ, yz1 = BLD.z0 - 0.3; // the yard behind the garage, in the garage frame
+    const yard = new THREE.Mesh(new THREE.PlaneGeometry(PLOT.x1 - PLOT.x0, yz1 - yz0), lam({ color: 0x4a4642 })); yard.rotation.x = -Math.PI / 2; yard.position.set((PLOT.x0 + PLOT.x1) / 2, 0.012, (yz0 + yz1) / 2); lot.add(yard);
+    for (const [x0, x1] of [[PLOT.x0, BLD.x0 - 0.3], [BLD.x1 + 0.3, PLOT.x1]]) { const a = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, BLD.z1 - BLD.z0), lam({ color: 0x5a5450 })); a.rotation.x = -Math.PI / 2; a.position.set((x0 + x1) / 2, 0.012, (BLD.z0 + BLD.z1) / 2); lot.add(a); }
+    const K = kit();
+    for (const [x0, x1] of [[PLOT.x0, BLD.x0 - 0.3], [BLD.x1 + 0.3, PLOT.x1]]) { // a black iron gate across each alley, spikes on top
+      const z = BLD.z1 - 0.1, w = x1 - x0, cx = (x0 + x1) / 2;
+      K.box(w, 0.06, 0.06, 0x18181a, cx, 1.9, z); K.box(w, 0.06, 0.06, 0x18181a, cx, 0.2, z);
+      for (let x = x0 + 0.08; x < x1; x += 0.13) { K.box(0.03, 1.95, 0.03, 0x18181a, x, 1.0, z); K.cyl(0, 0.03, 0.1, 0x18181a, x, 2.02, z, 4); }
+      sol(x0, x1, z - 0.1, z + 0.1);
+    }
+    lot.add(K.build());
+    // a flag on a bracket out of the facade, over the pavement, by the roll door
+    const fl = logoTex(256, 160, (g, w, h, im) => { g.fillStyle = '#1c2a5a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2b632'; g.fillRect(0, h - 14, w, 14); if (im) g.drawImage(im, w / 2 - 66, 8, 132, 132); });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.4, 6), lam({ color: 0xd8dce2 })); pole.position.set(70.95, BLD.band + 1.6, BLD.z1 + 0.9); pole.rotation.x = 0.9; hi.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.5, 1, 8), new THREE.MeshBasicMaterial({ map: fl, side: THREE.DoubleSide })); flag.geometry.translate(0, -0.75, 0); flag.position.set(70.95, BLD.band + 2.4, BLD.z1 + 1.85); flag.rotation.y = Math.PI / 2; hi.add(flag); FLAG.a = flag;
+  }
+
+  // ================================================================== the garage: brick shell, tower, name band, roof
+  const LOW_EXT = 2.4, LOW_INT = 2.0; // what stays standing when the roof folds away: the outer walls to 2.4 m (pictures hang there), the partitions to 2.0 m
+  const brickWall = (x0, x1, z0, z1, h = BLD.h, low = LOW_EXT) => { const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; bbox(w, low, d, brickM, cx, low / 2, cz, lot); bbox(w, h - low, d, brickM, cx, low + (h - low) / 2, cz, hi); sol(x0, x1, z0, z1); };
+  const inWall = (x0, x1, z0, z1, h = BLD.band) => { const w = Math.max(0.2, x1 - x0), d = Math.max(0.2, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; box(w, LOW_INT, d, plaster, cx, LOW_INT / 2, cz, lot); box(w, 0.06, d + 0.03, plasterB, cx, 1.0, cz, lot, false); box(w + 0.02, 0.06, d + 0.04, plasterB, cx, LOW_INT, cz, lot, false); box(w, h - LOW_INT, d, plaster, cx, LOW_INT + (h - LOW_INT) / 2, cz, hi); sol(x0, x1, z0, z1); };
+  const glassWall = (x0, x1, z0, z1, top = BLD.band - 0.25) => { const w = Math.max(0.12, x1 - x0), d = Math.max(0.12, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, along = w > d;
+    bbox(w, 0.5, d, brickM, cx, 0.25, cz, lot); box(along ? w : 0.14, 0.08, along ? 0.36 : d, stone, cx, 0.54, cz, lot, false);
+    const gp = new THREE.Mesh(new THREE.PlaneGeometry(along ? w : d, top - 0.58), glassM); gp.position.set(cx, 0.58 + (top - 0.58) / 2, cz); if (!along) gp.rotation.y = Math.PI / 2; hi.add(gp);
+    const L = along ? w : d, n = Math.max(2, Math.round(L / 0.62)); // steel glazing bars: tall panes, a transom
+    for (let i = 0; i <= n; i++) { const t = -L / 2 + (L * i) / n; box(along ? 0.05 : 0.07, top - 0.58, along ? 0.07 : 0.05, steel, cx + (along ? t : 0), 0.58 + (top - 0.58) / 2, cz + (along ? 0 : t), i === 0 || i === n ? lot : hi, false); }
+    for (const y of [0.6, top - 0.75, top]) box(along ? w : 0.07, 0.05, along ? 0.07 : d, steel, cx, y, cz, y < 1 ? lot : hi, false);
+    sol(x0, x1, z0, z1); };
+  {
+    const fz = BLD.z1; // the facade line
+    // back and sides
+    brickWall(BLD.x0, BLD.x1, BLD.z0 - 0.3, BLD.z0); brickWall(BLD.x0 - 0.3, BLD.x0, BLD.z0, fz); brickWall(BLD.x1, BLD.x1 + 0.3, BLD.z0, fz);
+    // the tower sits in the corner: brick cheeks either side of its round front, up to the cornice
+    const cheek = (w, d, x, z) => { bbox(w, LOW_EXT, d, brickM, x, LOW_EXT / 2, z, lot); bbox(w, BLD.band - LOW_EXT, d, brickM, x, LOW_EXT + (BLD.band - LOW_EXT) / 2, z, hi); };
+    for (const [a, b] of [[BLD.x0 - 0.3, TOWER.x - TOWER.r + 0.05], [TOWER.x + TOWER.r - 0.05, 57.65]]) { cheek(b - a, 0.36, (a + b) / 2, fz); sol(a, b, fz - 0.18, fz + 0.18); }
+    for (const x of [TOWER.x - TOWER.r + 0.15, TOWER.x + TOWER.r - 0.15]) { cheek(0.3, 2.0, x, fz - 1.0); sol(x - 0.15, x + 0.15, fz - 2, fz); }
+    // ground floor facade: shop windows, the glass doors, a pier, the roll door
+    glassWall(57.5, DOOR.x0, fz - 0.15, fz + 0.15); glassWall(DOOR.x1, 70.3, fz - 0.15, fz + 0.15);
+    for (const [a, b] of [[70.3, ROLL.x0], [ROLL.x1, BLD.x1 + 0.3]]) { bbox(b - a, BLD.band, 0.36, brickM, (a + b) / 2, BLD.band / 2, fz, lot); sol(a, b, fz - 0.18, fz + 0.18); }
+    for (const [a, b] of [[DOOR.x0 - 0.12, DOOR.x0 + 0.04], [DOOR.x1 - 0.04, DOOR.x1 + 0.12]]) box(b - a, BLD.band - 0.25, 0.2, steel, (a + b) / 2, (BLD.band - 0.25) / 2, fz, lot, false);
+    box(DOOR.x1 - DOOR.x0, 0.35, 0.2, steel, (DOOR.x0 + DOOR.x1) / 2, BLD.band - 0.4, fz, hi, false);
+    // the glass doors, slid open behind the windows; a steel canopy over the entrance
+    for (const [x, s] of [[DOOR.x0 - 1.0, -1], [DOOR.x1 + 1.0, 1]]) { const gp = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.7), glassM); gp.position.set(x, 1.4, fz - 0.32); hi.add(gp); box(2.0, 0.06, 0.05, steel, x, 2.75, fz - 0.32, hi, false); void s; }
+    box(DOOR.x1 - DOOR.x0 + 1.6, 0.14, 1.3, steel, (DOOR.x0 + DOOR.x1) / 2, BLD.band - 0.05, fz + 0.65, hi);
+    box(ROLL.x1 - ROLL.x0 + 0.2, 0.5, 0.5, lam({ color: 0x8a9098 }), (ROLL.x0 + ROLL.x1) / 2, BLD.band - 0.3, fz - 0.1, hi); // the rolled-up door drum
+    // the name band over the ground floor: one painted elevation (brick, the tiled name, little windows, a soldier course)
+    const bw = BLD.x1 - 57.5, bh = BLD.h - BLD.band;
+    const bandTex = tex(2048, Math.round(2048 * bh / bw), (g, W, H) => {
+      const k = W / bw; // px per metre
+      bricks(g, 0, 0, W, H, 0.22 * k * 1.5, 0.068 * k * 1.5, BRICK, '#3a2a22');
+      const soldier = (y, hh) => { g.fillStyle = '#3a2a22'; g.fillRect(0, y, W, hh); for (let x = 0; x < W; x += 0.075 * k * 1.5) { g.fillStyle = BRICK[Math.floor(r01() * BRICK.length)]; g.fillRect(x + 1, y + 1, 0.075 * k * 1.5 - 2, hh - 2); } g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(0, y, W, hh); };
+      soldier(0, 0.32 * k); soldier(H - 0.26 * k, 0.26 * k);
+      // the tiled name panel over the showroom: cream tiles, navy letters, a saffron rule, an inked frame
+      const px0 = 0.35 * k, px1 = (70.3 - 57.5) * k, py0 = 0.55 * k, py1 = 1.55 * k;
+      g.fillStyle = '#f2e6c8'; g.fillRect(px0, py0, px1 - px0, py1 - py0);
+      g.strokeStyle = 'rgba(42,26,16,.25)'; g.lineWidth = 1; for (let x = px0; x < px1; x += 0.15 * k) { g.beginPath(); g.moveTo(x, py0); g.lineTo(x, py1); g.stroke(); } for (let y = py0; y < py1; y += 0.15 * k) { g.beginPath(); g.moveTo(px0, y); g.lineTo(px1, y); g.stroke(); }
+      g.fillStyle = '#1c2a5a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${Math.round(0.72 * k)}px Arial Black, Arial, sans-serif`;
+      const name = 'TRYSHTAHN AUTO', cx = (px0 + px1) / 2; const wid = g.measureText(name).width, sc = Math.min(1, (px1 - px0 - 0.5 * k) / wid);
+      g.save(); g.translate(cx, (py0 + py1) / 2 + 0.03 * k); g.scale(sc, 1.25); g.fillText(name, 0, 0); g.restore();
+      g.fillStyle = '#f2b632'; g.fillRect(px0, py1 - 0.09 * k, px1 - px0, 0.09 * k); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(px0, py0, px1 - px0, py1 - py0);
+      g.fillStyle = '#fbf3dc'; g.font = `700 ${Math.round(0.2 * k)}px Arial, sans-serif`; g.textAlign = 'right'; g.fillText('EERLIJKE PRIJZEN*', px1, py1 + 0.2 * k); g.font = `italic 700 ${Math.round(0.11 * k)}px Georgia, serif`; g.fillText('*voor locals', px1, py1 + 0.36 * k);
+      // Amsterdam School windows: tall and narrow, little panes, cream frames, stone sills
+      for (let x = px0 + 0.4 * k; x < px1 - 0.6 * k; x += 1.15 * k) { const wy0 = 2.0 * k, wy1 = 3.1 * k, ww = 0.55 * k;
+        g.fillStyle = '#22303e'; g.fillRect(x, wy0, ww, wy1 - wy0); g.strokeStyle = '#f2e6c8'; g.lineWidth = 0.05 * k; g.strokeRect(x, wy0, ww, wy1 - wy0);
+        g.lineWidth = 0.025 * k; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(x, wy0 + (wy1 - wy0) * i / 4); g.lineTo(x + ww, wy0 + (wy1 - wy0) * i / 4); g.stroke(); } g.beginPath(); g.moveTo(x + ww / 2, wy0); g.lineTo(x + ww / 2, wy1); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 3, wy0 + 3, ww * 0.3, wy1 - wy0 - 6);
+        g.fillStyle = '#d6d2c8'; g.fillRect(x - 0.05 * k, wy1, ww + 0.1 * k, 0.08 * k); g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(x, wy0, ww, wy1 - wy0); }
+      // over the roll door: WERKPLAATS on an enamel plate and a brick diamond
+      const wx0 = (ROLL.x0 - 57.5) * k, wx1 = (ROLL.x1 - 57.5) * k;
+      g.fillStyle = '#1c2a5a'; g.beginPath(); g.roundRect(wx0 + 0.6 * k, 0.6 * k, wx1 - wx0 - 1.2 * k, 0.62 * k, 0.12 * k); g.fill(); g.strokeStyle = '#fbf3dc'; g.lineWidth = 4; g.stroke();
+      g.fillStyle = '#fbf3dc'; g.textAlign = 'center'; g.font = `900 ${Math.round(0.36 * k)}px Arial Black, Arial`; g.fillText('WERKPLAATS', (wx0 + wx1) / 2, 0.93 * k);
+      g.strokeStyle = '#5a1e10'; g.lineWidth = 0.09 * k; const dx = (wx0 + wx1) / 2, dy = 2.35 * k; g.beginPath(); g.moveTo(dx, dy - 0.6 * k); g.lineTo(dx + 0.9 * k, dy); g.lineTo(dx, dy + 0.6 * k); g.lineTo(dx - 0.9 * k, dy); g.closePath(); g.stroke();
+      g.fillStyle = '#d6d2c8'; g.fillRect(0, H - 0.42 * k, W, 0.16 * k); g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(0, H - 0.42 * k, W, 0.16 * k); // the stone lintel over the shop windows
+    });
+    const band = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.36), [brickM, brickM, brickM, brickM, lam({ map: bandTex }), brickM]); // plain UVs: the painted face is one picture, not a tile
+    band.position.set(57.5 + bw / 2, BLD.band + bh / 2, fz); band.castShadow = true; band.receiveShadow = true; hi.add(band);
+    // the cornice: a stone coping that sticks out, and the parapet round the roof
+    box(BLD.x1 - BLD.x0 + 0.7, 0.18, 0.6, stone, (BLD.x0 + BLD.x1) / 2, BLD.h + 0.08, fz + 0.06, hi);
+    for (const [x0, x1, z0, z1] of [[BLD.x0 - 0.3, BLD.x1 + 0.3, BLD.z0 - 0.3, BLD.z0], [BLD.x0 - 0.3, BLD.x0, BLD.z0, fz], [BLD.x1, BLD.x1 + 0.3, BLD.z0, fz]]) box(x1 - x0 + 0.1, 0.12, z1 - z0 + 0.1, stone, (x0 + x1) / 2, BLD.h + 0.06, (z0 + z1) / 2, hi, false);
+    // the corner tower: a half-round front, open to the showroom on the ground floor, closed above; a stepped crown, the flag
+    const T = TOWER;
+    { const cylUV = (g, around, tall) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around / 1.6, uv.getY(i) * tall / 1.6); return g; }; // brick at world scale, so the tower shares the walls' material
+      const brick2 = lam({ map: brickTex, side: THREE.DoubleSide });
+      // the ground floor of the tower is glass between brick piers (low brick and stone stay in lot)
+      const low = new THREE.Mesh(cylUV(new THREE.CylinderGeometry(T.r, T.r, 0.55, 24, 1, true, -Math.PI / 2, Math.PI), Math.PI * T.r, 0.55), brick2); low.position.set(T.x, 0.275, T.z); lot.add(low);
+      const gl = new THREE.Mesh(new THREE.CylinderGeometry(T.r - 0.02, T.r - 0.02, BLD.band - 0.85, 24, 1, true, -Math.PI / 2, Math.PI), glassM); gl.position.set(T.x, 0.55 + (BLD.band - 0.85) / 2, T.z); hi.add(gl);
+      for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + Math.PI * i / 6; box(0.3, BLD.band, 0.3, brickM, T.x + Math.sin(a) * T.r, BLD.band / 2, T.z + Math.cos(a) * T.r, i === 0 || i === 6 ? lot : hi); }
+      for (let a = -Math.PI / 2 + 0.12; a < Math.PI / 2; a += 0.26) { const x = T.x + Math.sin(a) * T.r, z = T.z + Math.cos(a) * T.r; sol(x - 0.32, x + 0.32, z - 0.32, z + 0.32); }
+      const up = new THREE.Mesh(cylUV(new THREE.CylinderGeometry(T.r, T.r, T.h - BLD.band, 24, 1, false), 2 * Math.PI * T.r, T.h - BLD.band), brickM);
+      up.position.set(T.x, BLD.band + (T.h - BLD.band) / 2, T.z); up.castShadow = true; hi.add(up);
+      for (const [r, y, hh] of [[T.r + 0.18, T.h - 0.1, 0.22], [T.r - 0.35, T.h + 0.3, 0.6], [T.r - 0.9, T.h + 0.85, 0.5]]) cyl(r, r, hh, y > T.h ? brickM : stone, T.x, y, T.z, hi, 24);
+      cyl(0.05, 0.05, 3.2, lam({ color: 0xd8dce2 }), T.x, T.h + 2.6, T.z, hi, 6);
+      const ft = logoTex(256, 160, (g, w, h, im) => { g.fillStyle = '#1c2a5a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2b632'; g.fillRect(0, h - 14, w, 14); if (im) g.drawImage(im, w / 2 - 66, 8, 132, 132); });
+      const tf = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0, 8, 1), new THREE.MeshBasicMaterial({ map: ft, side: THREE.DoubleSide })); tf.position.set(T.x + 0.82, T.h + 3.6, T.z); hi.add(tf); FLAG.b = tf;
+      // the name down the tower front: a lit vertical panel, A U T O, and the logo disc above it
+      const vt = tex(96, 512, (g, w, h) => { g.fillStyle = '#1c2a5a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f2b632'; g.lineWidth = 5; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#ffe9a8'; g.font = '900 86px Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; 'AUTO'.split('').forEach((c, i) => g.fillText(c, w / 2, 66 + i * 124)); });
+      const vp = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 3.3), new THREE.MeshBasicMaterial({ map: vt })); vp.position.set(T.x, BLD.band + 2.4, T.z + T.r + 0.03); hi.add(vp);
+      const lt = logoTex(256, 256, null, (g, w, h, im) => { if (im) g.drawImage(im, 0, 0, w, h); });
+      const lp = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: lt, transparent: true })); lp.position.set(T.x, T.h - 1.2, T.z + T.r + 0.04); hi.add(lp); }
+    // the flat roof: bitumen, a lantern light over the showroom, sawtooth skylights over the werkplaats, the logo painted big
+    const roofT = tex(256, 256, (g, w, h) => { g.fillStyle = '#4a4a4c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++) { g.fillStyle = r01() < 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.06)'; g.fillRect(r01() * w, r01() * h, 2, 2); } g.strokeStyle = 'rgba(20,20,20,.5)'; g.lineWidth = 2; for (let y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } }, true);
+    const roofM = lam({ map: roofT }); roofT.repeat.set((BLD.x1 - BLD.x0) / 4, (BLD.z1 - BLD.z0) / 4);
+    box(BLD.x1 - BLD.x0 + 0.6, 0.25, BLD.z1 - BLD.z0 + 0.3, roofM, (BLD.x0 + BLD.x1) / 2, BLD.h - 0.1, (BLD.z0 + BLD.z1) / 2 - 0.15, hi, false);
+    const rl = logoTex(512, 512, null, (g, w, h, im) => { if (!im) return; g.globalAlpha = 0.92; g.drawImage(im, 0, 0, w, h); });
+    const rlog = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 8.6), new THREE.MeshBasicMaterial({ map: rl, transparent: true, depthWrite: false })); rlog.rotation.x = -Math.PI / 2; rlog.position.set(62.2, BLD.h + 0.04, -27.0); hi.add(rlog);
+    const sawGlass = new THREE.MeshPhongMaterial({ color: 0x5a7a98, shininess: 80, side: THREE.DoubleSide }), sawRoof = lam({ color: 0x5a5a5e, side: THREE.DoubleSide }), sawSide = lam({ color: 0x6a6a6e, side: THREE.DoubleSide });
+    const tri = (P, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(P.length / 3 * 2).fill(0), 2)); g.computeVertexNormals(); const me = new THREE.Mesh(g, m); hi.add(me); return me; };
+    for (let i = 0; i < 4; i++) { const z = WP.z0 + 1.6 + i * 3.6; // a sawtooth: glass facing north, roofing facing south (separate meshes, so the static merge folds them together)
+      const x0 = WP.x0 + 0.4, x1 = WP.x1 - 0.2, y0 = BLD.h + 0.03, y1 = BLD.h + 1.2, za = z - 1.5, zb = z + 1.5;
+      tri([x0, y0, za, x1, y0, za, x1, y1, za, x0, y0, za, x1, y1, za, x0, y1, za], sawGlass);
+      tri([x0, y1, za, x1, y1, za, x1, y0, zb, x0, y1, za, x1, y0, zb, x0, y0, zb], sawRoof);
+      for (const x of [x0, x1]) tri([x, y0, za, x, y1, za, x, y0, zb], sawSide); }
+    box(4.6, 0.7, 3.0, new THREE.MeshPhongMaterial({ color: 0x5a7a98, shininess: 80 }), 57.2, BLD.h + 0.35, -23.5, hi, false); box(4.9, 0.12, 3.3, stone, 57.2, BLD.h + 0.74, -23.5, hi, false); // a lantern light
+  }
+
+  // ================================================================== inside: walls, floors, rooms
+  {
+    // floors: marble checker in the showroom, herringbone in the office, linoleum in the Papierkamer, concrete in the werkplaats
+    const floor = (R, m, rx, ry, parent = inner) => { if (m.map) m.map.repeat.set(rx, ry); const f = new THREE.Mesh(new THREE.PlaneGeometry(R.x1 - R.x0, R.z1 - R.z0), m); f.rotation.x = -Math.PI / 2; f.position.set((R.x0 + R.x1) / 2, 0.03, (R.z0 + R.z1) / 2); f.receiveShadow = true; parent.add(f); return f; }; // the back rooms only draw while Eddy is inside
+    const marble = tex(256, 256, (g, w) => { const s = w / 2; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const dark = (x + y) % 2; g.fillStyle = dark ? '#1c1c20' : '#efece4'; g.fillRect(x * s, y * s, s, s); g.strokeStyle = dark ? 'rgba(255,255,255,.08)' : 'rgba(120,110,100,.22)'; g.lineWidth = 1.5; for (let k = 0; k < 3; k++) { g.beginPath(); let px = x * s + r01() * s, py = y * s; g.moveTo(px, py); for (let j = 0; j < 6; j++) { px += (r01() - 0.4) * 30; py += s / 6; g.lineTo(px, py); } g.stroke(); } } g.strokeStyle = 'rgba(42,26,16,.35)'; g.lineWidth = 1; g.strokeRect(0, 0, s, s); g.strokeRect(s, s, s, s); }, true);
+    floor({ x0: SR.x0, x1: SR.x1, z0: SR.z0, z1: SR.z1 }, new THREE.MeshPhongMaterial({ map: marble, shininess: 60, specular: 0x333333 }), (SR.x1 - SR.x0) / 1.4, (SR.z1 - SR.z0) / 1.4, lot); // the showroom floor shows through the shop windows
+    { const nook = new THREE.Mesh(new THREE.CircleGeometry(TOWER.r, 24, Math.PI, Math.PI), new THREE.MeshPhongMaterial({ map: marble.clone(), shininess: 60 })); nook.material.map.repeat.set(2.8, 2.8); nook.material.map.needsUpdate = true; nook.rotation.x = -Math.PI / 2; nook.position.set(TOWER.x, 0.031, TOWER.z); lot.add(nook); }
+    const parquet = tex(256, 256, (g, w) => { g.fillStyle = '#5a3418'; g.fillRect(0, 0, w, w); const L = 64, Wd = 16; for (let y = -L; y < w + L; y += Wd) for (let x = -L; x < w + L; x += L) { for (const [ox, a] of [[0, 1], [L / 2, -1]]) { g.save(); g.translate(x + ox, y + (a > 0 ? 0 : Wd)); g.rotate(a * Math.PI / 4); g.fillStyle = ['#8a5428', '#7a4820', '#965e2e', '#6e401c'][Math.floor(r01() * 4)]; g.fillRect(0, 0, L * 0.7, Wd * 0.7); g.strokeStyle = 'rgba(42,26,16,.5)'; g.lineWidth = 1; g.strokeRect(0, 0, L * 0.7, Wd * 0.7); g.restore(); } } }, true);
+    floor(OF, lam({ map: parquet }), (OF.x1 - OF.x0) / 1.6, (OF.z1 - OF.z0) / 1.6);
+    const lino = tex(128, 128, (g, w) => { g.fillStyle = '#5a7a5e'; g.fillRect(0, 0, w, w); for (let i = 0; i < 600; i++) { g.fillStyle = ['#4a6a4e', '#6a8a6e', '#3a5a40', '#e8e0c8'][Math.floor(r01() * 4)]; g.fillRect(r01() * w, r01() * w, 2, 2); } g.strokeStyle = 'rgba(42,26,16,.3)'; g.strokeRect(0, 0, w, w); }, true);
+    floor(PK, lam({ map: lino }), (PK.x1 - PK.x0) / 1.2, (PK.z1 - PK.z0) / 1.2);
+    const conc = tex(256, 256, (g, w) => { g.fillStyle = '#8e8c88'; g.fillRect(0, 0, w, w); for (let i = 0; i < 1600; i++) { g.fillStyle = r01() < 0.5 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.07)'; g.fillRect(r01() * w, r01() * w, 2, 2); } for (let i = 0; i < 2; i++) { const x = 30 + r01() * (w - 60), y = 30 + r01() * (w - 60), r = 14 + r01() * 22; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(20,16,12,.55)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.strokeStyle = 'rgba(42,26,16,.25)'; g.lineWidth = 2; g.strokeRect(0, 0, w, w); }, true);
+    floor(WP, lam({ map: conc }), (WP.x1 - WP.x0) / 4.5, (WP.z1 - WP.z0) / 4.5);
+    { const y = lam({ color: 0xf2c31a }); for (const [x, z, w, d] of [[74.55, -29.3, 3.6, 0.1], [74.55, -25.1, 3.6, 0.1], [72.75, -27.2, 0.1, 4.2], [76.35, -27.2, 0.1, 4.2]]) box(w, 0.01, d, y, x, 0.04, z, lot, false); }
+    // interior walls (cream plaster, a dado line): the back of the showroom with two doors, office | Papierkamer, the werkplaats wall
+    inWall(SR.x0, 57.2, -27.9, -27.6); glassWall(58.6, OF.x1, -27.9, -27.6); inWall(OF.x1, 66.0, -27.9, -27.6); inWall(67.4, SR.x1, -27.9, -27.6);
+    inWall(OF.x1, PK.x0, OF.z0, -27.9);
+    inWall(SR.x1, WP.x0, WP.z0, -24.2); inWall(SR.x1, WP.x0, -21.4, SR.z1);
+    box(1.4, 0.3, 0.32, plasterB, 57.9, 2.35, -27.75, hi, false); box(1.4, 0.3, 0.32, plasterB, 66.7, 2.35, -27.75, hi, false); box(0.32, 0.3, 2.8, plasterB, 70.75, 2.6, -22.8, hi, false);
+    // the door signs, on the showroom side (enamel, the way the whole building is signed)
+    const plate = (txt, x, y, z, ry = 0, w = 1.0) => { const t = deps.signTex([{ t: txt, size: 40 }], '#1c2a5a', '#fbf3dc', 256, 64); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.y = ry; inner.add(m); return m; };
+    plate('KANTOOR', 56.4, 1.6, -27.58); plate('PAPIERKAMER', 68.6, 1.6, -27.58, 0, 1.2); plate('WERKPLAATS', 70.57, 1.6, -25.0, -Math.PI / 2); plate('ALLEEN PERSONEEL', 70.93, 1.6, -25.0, Math.PI / 2, 1.3);
+  }
+
+  // ================================================================== furniture and the werkplaats: one vertex-coloured kit
+  const SPOTS = {}; // named places for the story (where to stand, what to search)
+  {
+    const K = kit(), Kh = K; // one kit: the furniture stays when the roof folds away
+    // the showroom: two turntables, the podium with its velvet rope, the round desk in the tower, a sofa, plants
+    for (const x of [57.0, 67.6]) { K.cyl(2.3, 2.3, 0.1, 0x22252c, x, 0.08, -25.3, 40); K.cyl(2.15, 2.15, 0.02, 0x3a3e46, x, 0.14, -25.3, 40); sol(x - 1.9, x + 1.9, -27.2, -23.4); }
+    K.box(2.9, 0.14, 6.4, 0x1a1a1e, PODIUM.x, 0.07, PODIUM.z); K.box(3.1, 0.04, 6.6, 0xd8a83a, PODIUM.x, 0.145, PODIUM.z);
+    for (const [x, z] of [[PODIUM.x - 1.9, -21.4], [PODIUM.x + 1.9, -21.4], [PODIUM.x - 1.9, -27.2], [PODIUM.x + 1.9, -27.2]]) { K.cyl(0.05, 0.05, 0.95, 0xd8a83a, x, 0.48, z, 8); K.cyl(0.14, 0.16, 0.05, 0xd8a83a, x, 0.03, z, 10); K.cyl(0.07, 0.07, 0.1, 0xd8a83a, x, 0.98, z, 8); }
+    for (const [x0, z0, x1, z1] of [[PODIUM.x - 1.9, -27.2, PODIUM.x + 1.9, -27.2], [PODIUM.x - 1.9, -21.4, PODIUM.x - 1.9, -27.2], [PODIUM.x + 1.9, -21.4, PODIUM.x + 1.9, -27.2]]) { const L = Math.hypot(x1 - x0, z1 - z0); K.box(Math.abs(x1 - x0) > 0.1 ? L : 0.05, 0.05, Math.abs(z1 - z0) > 0.1 ? L : 0.05, 0x8a0a1e, (x0 + x1) / 2, 0.86, (z0 + z1) / 2); }
+    SPOTS.podSol = sol(PODIUM.x - 1.95, PODIUM.x + 1.95, -27.3, -21.35);
+    // the desk in the tower: a curved counter (segments), a brass lamp, a bowl of pepermuntjes, the brochure rack
+    for (let i = 0; i < 9; i++) { const a = -Math.PI * 0.42 + (Math.PI * 0.84 * i) / 8, r = 1.25; const dz = TOWER.z - 0.32 - Math.cos(a) * 0.42; K.box(0.48, 1.05, 0.45, 0x5a3018, TOWER.x + Math.sin(a) * r, 0.525, dz, -a); K.box(0.52, 0.05, 0.55, 0x2a1a10, TOWER.x + Math.sin(a) * r, 1.07, dz, -a); }
+    sol(TOWER.x - 1.35, TOWER.x + 1.35, TOWER.z - 0.98, TOWER.z - 0.3);
+    K.cyl(0.02, 0.06, 0.4, 0xd8a83a, TOWER.x - 0.8, 1.3, TOWER.z - 0.55, 6); K.cyl(0.12, 0.05, 0.12, 0x2a6a3a, TOWER.x - 0.8, 1.52, TOWER.z - 0.55, 10); K.cyl(0.12, 0.08, 0.06, 0xf2f2f2, TOWER.x + 0.6, 1.12, TOWER.z - 0.7, 10);
+    K.box(0.6, 1.4, 0.3, 0x1c2a5a, 53.95, 0.7, -20.0); for (let i = 0; i < 3; i++) K.box(0.5, 0.02, 0.24, [0xf2b632, 0xfbf3dc, 0xc8102e][i], 53.95, 0.5 + i * 0.35, -19.88, 0, -0.3);
+    // a Chesterfield and a low table for the customers, a ficus each side of the door
+    K.box(2.0, 0.42, 0.85, 0x5a2414, 66.9, 0.21, -20.15); K.box(2.0, 0.45, 0.2, 0x5a2414, 66.9, 0.55, -19.8); for (const x of [65.9, 67.9]) K.box(0.2, 0.55, 0.85, 0x5a2414, x, 0.42, -20.15); K.box(1.0, 0.4, 0.55, 0x2a1a10, 66.9, 0.2, -21.25);
+    for (const x of [DOOR.x0 - 0.4, DOOR.x1 + 0.4]) { K.cyl(0.24, 0.18, 0.4, 0xd8cfc0, x, 0.2, -19.65, 10); K.cyl(0.03, 0.03, 0.6, 0x4a3018, x, 0.7, -19.65, 5); K.geo(new THREE.IcosahedronGeometry(0.42, 0), 0x2f6a3a, x, 1.25, -19.65, 0, 0, 0, 1, 1.25, 1); sol(x - 0.25, x + 0.25, -19.9, -19.4); }
+    sol(65.85, 67.95, -20.6, -19.55); sol(66.4, 67.4, -21.55, -20.95);
+    // the office: desk, two chairs, the safe, the key cabinet, a filing cabinet, a sofa, the window to the showroom
+    K.box(2.2, 0.08, 1.0, 0x4a2410, 57.6, 0.76, -32.4); K.box(0.08, 0.72, 0.95, 0x3a1c0c, 56.55, 0.38, -32.4); K.box(0.08, 0.72, 0.95, 0x3a1c0c, 58.65, 0.38, -32.4); K.box(2.1, 0.6, 0.06, 0x3a1c0c, 57.6, 0.42, -32.85);
+    K.box(0.62, 0.08, 0.6, 0x1a1a1e, 57.6, 0.5, -33.4); K.box(0.6, 0.85, 0.12, 0x1a1a1e, 57.6, 0.95, -33.72); K.cyl(0.04, 0.04, 0.42, 0x8a8a8a, 57.6, 0.25, -33.4, 6);
+    for (const x of [57.0, 58.2]) { K.box(0.5, 0.06, 0.5, 0x7a1e14, x, 0.46, -31.5); K.box(0.5, 0.5, 0.08, 0x7a1e14, x, 0.72, -31.25); }
+    K.box(0.4, 0.05, 0.3, 0x2a2a2e, 57.2, 0.82, -32.45); K.box(0.36, 0.26, 0.03, 0x2a2a2e, 57.2, 0.97, -32.6); K.box(0.3, 0.02, 0.22, 0xe8e0c8, 58.0, 0.81, -32.3); K.cyl(0.05, 0.05, 0.1, 0xfbf3dc, 58.4, 0.85, -32.1, 8);
+    K.box(0.9, 1.1, 0.8, 0x3a3e44, 54.4, 0.55, -34.2); K.cyl(0.13, 0.13, 0.05, 0xc8ccd2, 54.4, 0.7, -33.78, 12, Math.PI / 2); // the safe
+    K.box(0.9, 1.3, 0.12, 0x6a3a1a, 60.6, 1.55, -34.62); // the key cabinet on the wall
+    K.box(0.5, 1.3, 0.6, 0x8a8e94, 61.2, 0.65, -30.0); for (let i = 0; i < 3; i++) K.box(0.4, 0.02, 0.02, 0x2a2a2e, 61.2, 0.35 + i * 0.4, -29.68);
+    K.box(1.8, 0.4, 0.8, 0x2a2018, 54.3, 0.2, -30.0, Math.PI / 2); K.box(0.2, 0.42, 1.8, 0x2a2018, 53.95, 0.55, -30.0);
+    K.cyl(0.22, 0.18, 0.38, 0xd8cfc0, 60.9, 0.19, -28.4, 10); K.geo(new THREE.IcosahedronGeometry(0.45, 0), 0x3a7a3a, 60.9, 1.0, -28.4, 0, 0, 0, 1, 1.4, 1);
+    for (const [x0, x1, z0, z1] of [[56.45, 58.75, -32.95, -31.85], [57.25, 57.95, -33.8, -33.05], [53.9, 54.9, -34.65, -33.75], [60.9, 61.5, -30.35, -29.65], [53.8, 54.75, -30.95, -29.05], [60.6, 61.2, -28.7, -28.1]]) sol(x0, x1, z0, z1);
+    SPOTS.desk = V3(57.6, -31.6); SPOTS.safe = V3(54.4, -33.4); SPOTS.keys = V3(60.6, -34.0); SPOTS.chairT = V3(57.6, -33.4);
+    // the Papierkamer: three archive cabinets, ordners everywhere, the fax, the coffee machine, a little desk
+    const ORD = [0x1f4fa0, 0xc8102e, 0x2f6a3a, 0xe8b020, 0x1a1a1a, 0xd8d8d8, 0x7a2a5a];
+    for (const [i, x] of [[0, 63.2], [1, 65.8], [2, 68.4]]) { K.box(2.2, 0.06, 0.62, 0x6a6e74, x, 0.03, -34.3); Kh.box(2.2, 2.3, 0.06, 0x6a6e74, x, 1.15, -34.62);
+      for (let sh = 0; sh < 5; sh++) { (sh * 0.45 + 0.2 > 1.05 ? Kh : K).box(2.2, 0.03, 0.6, 0x8a8e94, x, 0.2 + sh * 0.45, -34.32); for (let j = 0; j < 22; j++) if (r01() < 0.85) (sh * 0.45 + 0.4 > 1.05 ? Kh : K).box(0.075, 0.32, 0.28, ORD[Math.floor(r01() * ORD.length)], x - 1.03 + j * 0.095, 0.38 + sh * 0.45, -34.3 + (r01() - 0.5) * 0.06, 0, (r01() - 0.5) * 0.15); }
+      for (const sx of [-1.1, 1.1]) K.box(0.05, 1.05, 0.62, 0x5a5e64, x + sx, 0.52, -34.3); sol(x - 1.12, x + 1.12, -34.7, -33.95); SPOTS['kast' + i] = V3(x, -33.4); }
+    for (let i = 0; i < 9; i++) { const x = 62.6 + r01() * 7.2, z = -31.0 + r01() * 2.4; const n = 2 + Math.floor(r01() * 6); for (let k = 0; k < n; k++) K.box(0.32, 0.075, 0.28, ORD[Math.floor(r01() * ORD.length)], x + (r01() - 0.5) * 0.05, 0.04 + k * 0.078, z, (r01() - 0.5) * 0.4); sol(x - 0.2, x + 0.2, z - 0.2, z + 0.2); }
+    K.box(1.2, 0.06, 0.6, 0x8a6a4a, 62.8, 0.74, -28.6); for (const x of [62.3, 63.3]) K.box(0.05, 0.72, 0.55, 0x6a4a2a, x, 0.37, -28.6); K.box(0.45, 0.2, 0.35, 0xe8e2d0, 62.6, 0.86, -28.6); K.box(0.32, 0.02, 0.18, 0xffffff, 62.6, 0.97, -28.5, 0, -0.5); sol(62.15, 63.45, -28.95, -28.2); SPOTS.fax = V3(62.8, -29.4);
+    K.box(0.6, 0.9, 0.5, 0x2a2a2e, 70.1, 0.45, -28.5); K.box(0.55, 0.6, 0.45, 0x8a1e14, 70.1, 1.2, -28.5); K.box(0.12, 0.08, 0.1, 0xfbf3dc, 70.1, 1.0, -28.2); sol(69.75, 70.45, -28.8, -28.2); SPOTS.koffie = V3(69.6, -29.1);
+    // the werkplaats: the two-post lift (its car comes later), the bench and tool wall, tyres, drums, the compressor
+    for (const x of [72.6, 76.5]) { K.box(0.36, 3.0, 0.4, 0xc8102e, x, 1.5, -27.2); K.box(0.6, 0.06, 0.6, 0x3a3a3e, x, 0.03, -27.2); sol(x - 0.25, x + 0.25, -27.45, -26.95); }
+    Kh.box(4.3, 0.2, 0.3, 0xc8102e, 74.55, 3.1, -27.2);
+    K.box(0.7, 0.92, 4.4, 0x6a4a2a, 77.75, 0.46, -31.4); K.box(0.75, 0.06, 4.5, 0x3a2a1a, 77.75, 0.95, -31.4); sol(77.35, 78.2, -33.65, -29.15);
+    K.box(0.5, 0.35, 0.3, 0xc8102e, 77.7, 1.15, -32.6); SPOTS.toolbox = V3(76.9, -33.0);
+    for (let i = 0; i < 5; i++) K.cyl(0.36, 0.36, 0.24, 0x1a1a1c, 71.6, 0.12 + i * 0.25, -33.8, 14); sol(71.2, 72.0, -34.2, -33.4);
+    for (let i = 0; i < 3; i++) K.cyl(0.3, 0.3, 0.88, [0x1f4fa0, 0xc8102e, 0x2f6a3a][i], 73.0 + i * 0.66, 0.44, -34.2, 12); sol(72.65, 74.65, -34.55, -33.85);
+    K.box(0.5, 0.7, 0.8, 0xe8b020, 77.85, 0.35, -27.6); K.cyl(0.25, 0.25, 0.7, 0xe8b020, 77.6, 0.65, -28.4, 10, Math.PI / 2, Math.PI / 2); sol(77.45, 78.2, -28.8, -27.15);
+    K.box(0.7, 1.0, 1.6, 0x5a5e64, 71.4, 0.5, -30.5); sol(71.0, 71.8, -31.35, -29.65); SPOTS.lift = V3(74.55, -24.4);
+    lot.add(K.build());
+  }
+  // wall dressing (canvases, the ink look): the tool wall, the certificates, the poster of the Phantom, the price cards
+  {
+    const wallPic = (t, w, h, x, y, z, ry = 0, parent = inner) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lam({ map: t })); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
+    const tools = tex(512, 256, (g, w, h) => { g.fillStyle = '#c8a878'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(42,26,16,.35)'; for (let y = 10; y < h; y += 16) for (let x = 10; x < w; x += 16) g.fillRect(x, y, 3, 3);
+      g.lineCap = 'round'; const T2 = [['#c8102e', 'span'], ['#2a2a2e', 'ham'], ['#1f4fa0', 'tang'], ['#c8102e', 'span'], ['#e8b020', 'scr'], ['#2a2a2e', 'span'], ['#1f4fa0', 'scr'], ['#2a2a2e', 'ham']];
+      T2.forEach(([c, k], i) => { const x = 36 + i * 60, y = 40; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y + 80, 22, 92, 0, 0, 7); g.stroke(); g.fillStyle = c; g.strokeStyle = INK;
+        if (k === 'span') { g.fillRect(x - 4, y, 8, 150); g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); g.stroke(); } else if (k === 'ham') { g.fillStyle = '#8a5a2a'; g.fillRect(x - 5, y + 20, 10, 140); g.fillStyle = c; g.fillRect(x - 24, y, 48, 24); g.strokeRect(x - 24, y, 48, 24); } else if (k === 'tang') { g.lineWidth = 9; g.strokeStyle = c; g.beginPath(); g.moveTo(x - 10, y + 160); g.lineTo(x + 4, y); g.moveTo(x + 10, y + 160); g.lineTo(x - 4, y); g.stroke(); } else { g.fillRect(x - 6, y + 70, 12, 90); g.fillStyle = '#c8ccd2'; g.fillRect(x - 2, y, 4, 72); } });
+      g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); });
+    wallPic(tools, 3.6, 1.2, 78.17, 1.65, -31.4, -Math.PI / 2);
+    const cert = tex(256, 192, (g, w, h) => { g.fillStyle = '#d8a83a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fbf6e8'; g.fillRect(14, 14, w - 28, h - 28); g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(14, 14, w - 28, h - 28); g.fillStyle = '#1c2a5a'; g.textAlign = 'center'; g.font = 'italic 700 20px Georgia, serif'; g.fillText('Verkoper van het Jaar', w / 2, 62); g.font = '900 34px Georgia, serif'; g.fillText('2004', w / 2, 104); g.font = '13px Georgia, serif'; g.fillText('Tryshtahn Auto', w / 2, 132); g.font = 'italic 11px Georgia, serif'; g.fillStyle = '#8a3220'; g.fillText('(enige deelnemer)', w / 2, 154); });
+    wallPic(cert, 0.8, 0.6, 57.6, 1.75, -34.66);
+    const poster = tex(256, 352, (g, w, h) => { g.fillStyle = '#1c2a5a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2b632'; g.font = '900 40px Arial Black, Arial'; g.textAlign = 'center'; g.fillText('PHANTOM', w / 2, 52); g.fillStyle = '#d8b040'; g.strokeStyle = INK; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(30, 230); g.lineTo(40, 180); g.lineTo(90, 170); g.lineTo(120, 130); g.lineTo(200, 128); g.lineTo(222, 176); g.lineTo(232, 230); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#1c1c20'; for (const x of [70, 192]) { g.beginPath(); g.arc(x, 232, 22, 0, 7); g.fill(); g.stroke(); }
+      g.fillStyle = '#9ad0f0'; g.beginPath(); g.moveTo(98, 168); g.lineTo(124, 136); g.lineTo(196, 134); g.lineTo(210, 168); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fbf3dc'; g.font = 'italic 700 20px Georgia, serif'; g.fillText('Zo goed als nieuw.', w / 2, 296); g.font = '12px Arial'; g.fillText('Zo goed als betaald.', w / 2, 326); });
+    wallPic(poster, 0.9, 1.24, 54.0, 1.55, -24.4, Math.PI / 2);
+    const keysT = tex(192, 256, (g, w, h) => { g.fillStyle = '#6a3a1a'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8dcc0'; g.fillRect(10, 10, w - 20, h - 20); g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(10, 10, w - 20, h - 20); for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) { const x = 34 + c * 40, y = 34 + r * 46; g.fillStyle = '#5a5a5e'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); if ((r * 4 + c) % 5 !== 3) { g.fillStyle = ['#c8102e', '#1f4fa0', '#2f6a3a', '#e8b020'][(r + c) % 4]; g.fillRect(x - 8, y + 6, 16, 12); g.fillStyle = '#c8ccd2'; g.fillRect(x - 2, y + 18, 4, 14); } } });
+    wallPic(keysT, 0.85, 1.15, 60.6, 1.55, -34.55);
+    const map = tex(256, 192, (g, w, h) => { g.fillStyle = '#e8dcc0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5a8ab8'; g.lineWidth = 6; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(w / 2, h + 20, 60 + i * 34, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); } g.fillStyle = '#c8102e'; g.beginPath(); g.arc(196, 70, 6, 0, 7); g.fill(); g.fillStyle = INK; g.font = '700 14px Georgia, serif'; g.fillText('KAASLAND', 12, 22); g.font = 'italic 11px Georgia, serif'; g.fillText('waar staat mijn auto?', 120, 182); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2); });
+    wallPic(map, 1.6, 1.2, 53.82, 1.6, -32.5, Math.PI / 2);
+    const memo = tex(256, 160, (g, w, h) => { g.fillStyle = '#f4f0e0'; g.fillRect(0, 0, w, h); g.fillStyle = INK; g.font = '700 22px Georgia, serif'; g.fillText('PAPIERKAMER', 14, 34); g.font = 'italic 15px Georgia, serif'; ['1. Niets weggooien.', '2. Niets terugvinden.', '3. Zie regel 1.'].forEach((l, i) => g.fillText(l, 18, 70 + i * 26)); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2); });
+    wallPic(memo, 0.9, 0.56, 66.7, 1.5, -27.93, Math.PI);
+  }
+
+  // ================================================================== the cars: two turntables, the Phantom, a car on the lift, occasions
+  const prof = {
+    kombi: { n: 'Kaasland Kombi', W: 1.75, r: 0.1, wr: 0.31, body: [[-2.4, 0.3], [2.35, 0.3], [2.4, 0.85], [1.2, 0.95], [0.7, 1.48], [-2.3, 1.5], [-2.4, 0.95]], glass: [[1.15, 0.97], [0.68, 1.42], [-2.22, 1.44], [-2.3, 1.0]] },
+    zuid: { n: 'Zuidwester 911', W: 1.8, r: 0.32, wr: 0.32, body: [[-2.15, 0.3], [2.15, 0.3], [2.2, 0.6], [1.4, 0.76], [0.35, 1.24], [-0.55, 1.27], [-1.55, 0.98], [-2.2, 0.72]], glass: [[0.3, 1.18], [-0.5, 1.2], [-1.25, 0.98], [0.95, 0.85]] },
+    rolls: { n: 'Koninklijke Phantom', W: 2.0, r: 0.08, wr: 0.36, body: [[-2.8, 0.34], [2.8, 0.34], [2.85, 1.05], [1.5, 1.14], [0.85, 1.72], [-2.25, 1.74], [-2.8, 1.18]], glass: [[0.8, 1.64], [-2.15, 1.66], [-2.2, 1.18], [1.35, 1.16]] },
+  };
+  const MODELS = [
+    { id: 'kombi', name: 'Kaasland Kombi', paint: 0xd8cca8, others: 5000, prof: prof.kombi, x: 57.0, say: 'The Kombi. Boxy, honest, indestructible. Like me.' },
+    { id: 'zuid', name: 'Zuidwester 911', paint: 0xc81e1e, others: 24000, prof: prof.zuid, x: 67.6, say: 'The Zuidwester. German engineering, Kaasland paperwork. Zero to frikandel in four seconds.' },
+    { id: 'rolls', name: 'Koninklijke Phantom (gold)', paint: 0xd8b040, others: 250000, prof: prof.rolls, gold: true, say: 'The Phantom. Solid gold paint. The King of Kaasland has one. Well. Had one. Now I have it.' },
+  ];
+  const cars = [];
+  const goldify = (c) => { if (c.userData.paint) { c.userData.paint.emissive = new THREE.Color(0x4a3400); c.userData.paint.color.setHex(0xe8c048); } };
+  for (const M of MODELS.slice(0, 2)) { const spin = new THREE.Group(); spin.position.set(M.x, 0.15, -25.3); inner.add(spin); const c = deps.makeCar({ profile: M.prof, paint: M.paint }); c.rotation.y = -Math.PI / 2; spin.add(c); cars.push({ ...M, z: -25.3, spin }); }
+  // the Phantom stands loose in the scene (no group) so it can be driven out in beat 3
+  const PH = MODELS[2]; let phantom = null, phantomV = null, phantomSol = null;
+  function placePhantom(where) { // 'home' on the podium, 'hidden' under the dekzeil at Eddy's kerb, 'eddy' there too but uncovered and Eddy's
+    if (!phantom) { phantom = deps.makeCar({ profile: PH.prof, paint: PH.paint }); goldify(phantom); scene.add(phantom); }
+    const home = where === 'home';
+    const x = home ? PODIUM.x : HIDE.x, z = home ? PODIUM.z + DZ : HIDE.z;
+    phantom.position.set(x, home ? 0.15 : 0, z); phantom.rotation.set(0, home ? -Math.PI / 2 : 0, 0); phantom.visible = true; phantom.userData.moved = false;
+    const half = phantom.userData.half || 2.85, W = phantom.userData.width || 2.0;
+    if (phantomSol) { phantomSol.off = true; phantomSol.moved = true; }
+    phantomSol = home ? null : solid(x - half, x + half, z - W / 2, z + W / 2);
+    if (phantomV) { phantomV.B.x = x; phantomV.B.z = z; phantomV.B.h = phantom.rotation.y + Math.PI / 2; phantomV.solid = phantomSol; }
+    tarp.visible = where === 'hidden'; tarp.position.set(HIDE.x, 0, HIDE.z);
+  }
+  // the dekzeil: a lumpy grey-green cover in the Phantom's shape
+  const tarp = new THREE.Group(); scene.add(tarp); tarp.visible = false;
+  { const m = lam({ color: 0x5a6a52 }); const b = new THREE.Mesh(new THREE.BoxGeometry(5.9, 1.25, 2.2, 6, 2, 3), m); const p = b.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0) { p.setX(i, p.getX(i) * (p.getX(i) < 0 ? 1 : 0.92)); p.setZ(i, p.getZ(i) * 0.86); p.setY(i, y + Math.sin(p.getX(i) * 2.1) * 0.05 + (p.getX(i) > 1 ? -0.25 : 0)); } } b.geometry.computeVertexNormals(); b.position.y = 0.62; b.castShadow = true; tarp.add(b);
+    const ropeM = lam({ color: 0xe8b020 }); for (const x of [-1.8, 0, 1.8]) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.025, 4, 16, Math.PI), ropeM); r.position.set(x, 0.1, 0); r.rotation.y = Math.PI / 2; r.scale.y = 1.15; tarp.add(r); } }
+  const story0 = ST().phantom || 'home';
+  placePhantom(story0 === 'home' && ST().s >= 3 ? 'hidden' : story0);
+  // the "tijdelijk niet beschikbaar" card on the empty podium after beat 3
+  const empty = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), new THREE.MeshBasicMaterial({ map: tex(256, 160, (g, w, h) => { g.fillStyle = '#fbf6e8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d8a83a'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#1c2a5a'; g.textAlign = 'center'; g.font = '900 26px Arial Black, Arial'; g.fillText('TIJDELIJK', w / 2, 58); g.fillText('UITVERKOCHT', w / 2, 92); g.font = 'italic 14px Georgia, serif'; g.fillStyle = '#8a3220'; g.fillText('vraag niet waarom', w / 2, 128); }) }));
+  empty.position.set(PODIUM.x, 1.1, -22.0); empty.visible = false; lot.add(empty);
+  // a car up on the lift in the werkplaats, and two occasions in Eddy's bays (until he buys his own)
+  const lifted = deps.makeCar({ model: 0, paint: 0x2f6a3a }); lifted.position.set(74.55, 1.75, -27.2); lifted.rotation.y = 0; inner.add(lifted);
+  const occ = OWN_BAYS.map((b, i) => { const c = deps.makeCar({ model: i ? 6 : 3, paint: i ? 0xf2e8c8 : 0x1f4fa0 }); c.position.set(b.x, 0, b.z); c.rotation.y = i ? Math.PI : 0; scene.add(c); return c; });
+  const occSol = OWN_BAYS.map((b, i) => { const c = occ[i], h = c.userData.half || 2.3, w = (c.userData.width || 1.8) / 2; return solid(b.x - h, b.x + h, b.z - w, b.z + w); });
+  const priceCard = (txt, sub) => tex(256, 128, (g, w, h) => { g.fillStyle = '#fbf3dc'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1c2a5a'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#c8102e'; g.textAlign = 'center'; g.font = '900 38px Arial Black, Arial'; g.fillText(txt, w / 2, 62); g.fillStyle = '#1c2a5a'; g.font = 'italic 700 16px Georgia, serif'; g.fillText(sub, w / 2, 100); });
+  const cards = OWN_BAYS.map((b, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: priceCard(i ? 'W 3.950*' : 'W 1.450*', '*immigrant: dubbel') })); m.position.set(b.x + (i ? -1.2 : 1.2), 0.6, -4.3); m.rotation.x = -0.5; m.scale.set(1.25, 1.25, 1); scene.add(m); return m; }); // a card on the pavement by each occasion
+
+  // ================================================================== people
+  const tryshtahn = deps.makePerson(deps.LOOK_T, 1.08); scene.add(tryshtahn);
+  const T_HOME = { x: TOWER.x, z: TOWER.z + 0.55, ry: Math.PI }; // behind the round desk, facing into the showroom
+  const setT = (x, z, ry) => { tryshtahn.position.set(x, 0.03, z + DZ); tryshtahn.rotation.y = ry; }; // garage frame
+  setT(T_HOME.x, T_HOME.z, T_HOME.ry);
+  const jasper = deps.makePerson(LOOKS.jasper, 1.02); jasper.position.set(76.9, 0.03, -31.4 + DZ); jasper.rotation.y = -Math.PI / 2; jasper.visible = false; scene.add(jasper); // at the bench, back to the room (drawn while Eddy is inside)
+  const inspector = deps.makePerson(LOOKS.inspector, 1.0); inspector.visible = false; scene.add(inspector);
+  const bailiff = deps.makePerson(LOOKS.bailiff, 1.06); bailiff.visible = false; scene.add(bailiff);
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.02), lam({ color: 0x8a5a2a })); clip.position.set(0.18, 1.05, 0.22); clip.rotation.x = -0.6; inspector.add(clip);
+  const buyer = deps.passerBy(733); buyer.position.set(58.9, 0.03, -22.2 + DZ); buyer.rotation.y = Math.PI * 0.85; scene.add(buyer); buyer.visible = !D().seen;
+  const myPrice = (M) => (localPrice() ? M.others : M.others * 2);
+
+  // ================================================================== bought cars: Eddy's bays at the kerb
+  const OWNABLE = MODELS.slice(0, 2);
+  const ownCars = {}; // id -> { g, v }
+  function spawnOwned(id) {
+    if (ownCars[id]) return ownCars[id];
+    const i = OWNABLE.findIndex((m) => m.id === id); if (i < 0) return null; const M = OWNABLE[i], b = OWN_BAYS[i];
+    occ[i].visible = false; occSol[i].off = true; cards[i].visible = false;
+    const g = deps.makeCar({ profile: M.prof, paint: M.paint }); g.position.set(b.x, 0, b.z); g.rotation.y = i ? Math.PI : 0; scene.add(g);
+    const sol = solid(b.x - (g.userData.half || 2.4), b.x + (g.userData.half || 2.4), b.z - (g.userData.width || 1.8) / 2, b.z + (g.userData.width || 1.8) / 2);
+    const f = deps.fiets && deps.fiets(); const v = f ? f.adopt(g, { kind: 'car', name: `Jouw ${M.name}`, own: true, solid: sol, half: g.userData.half, width: g.userData.width }) : null;
+    return (ownCars[id] = { g, v, sol });
+  }
+  let ownedReady = false;
+  const ownedTick = () => { if (ownedReady || !(deps.fiets && deps.fiets())) return; ownedReady = true; for (const id of ST().owned) spawnOwned(id); if (ST().phantom === 'eddy' || K3.drive) adoptPhantom(); };
+  function adoptPhantom() { const f = deps.fiets && deps.fiets(); if (!f || phantomV) return; phantomV = f.adopt(phantom, { kind: 'car', name: ST().phantom === 'eddy' ? 'Jouw Gouden Phantom' : 'Gouden Phantom', own: true, solid: phantomSol, half: phantom.userData.half || 2.85, width: phantom.userData.width || 2.0, enabled: () => K3.drive || ST().phantom === 'eddy' }); }
+  function buy(M) {
+    const p = myPrice(M);
+    if (ST().owned.includes(M.id)) return dialogue([['Tryshtahn', 'You already have one! In your bay, out front. Polished it myself. With my sleeve.']]);
+    if (state.money < p) return dialogue([['Tryshtahn', `${fmt(p)}, Eddy. ${localPrice() ? 'Local price. ' : 'Immigrant price. '}You have ${fmt(state.money)}. I can count, it is my job.`]]);
+    choice('Tryshtahn', `The ${M.name}. ${fmt(p)}${localPrice() ? ', local price. My heart is bleeding.' : `. A local pays ${fmt(M.others)}. You know how it is.`}`, [`Buy it (${fmt(p)})`, 'Not today'], (i) => {
+      if (i !== 0) return dialogue([['Tryshtahn', 'Think about it. The car is not going anywhere. Unless somebody steals it. Which, between us, is possible.']]);
+      addMoney(-p); ST().owned.push(M.id); save(); spawnOwned(M.id); const st = deps.stats && deps.stats(); if (st && st.add) try { st.add('carsBought'); } catch (e) { /* older stats */ }
+      dialogue([['Tryshtahn', pick(['Congratulations! Papers, keys, a free air freshener. Pine. The pine is local.', 'Mazzel! She is yours. In your bay outside, the one with your name. I painted it myself.'])], ['Tryshtahn', 'Your bay at the kerb, right in front. Take her whenever you want, bring her back whenever you want. Parking is free. For customers.']],
+        () => toast('GEKOCHT', `The ${M.name} is yours (${fmt(p)}). It waits in your bay at the kerb in front of the showroom.`, 4));
+    });
+  }
+
+  // ================================================================== the story
+  const K3 = { drive: false }; // beat 3: the Phantom is out of the showroom and on its way
+  const KEUR = { on: false, t: 0, found: 0, has: [], searched: {}, inspT: 0, wp: 0, nag: 0 }; // beat 2
+  const SEARCH = [ // the places a kentekenbewijs could be (three of them are, every time)
+    { k: 'desk', at: () => SPOTS.desk, r: 1.4, label: 'Office desk · search the drawers', miss: ['Seventeen pens. All from other dealerships.', 'A bag of pepermuntjes and a parking ticket from 2009. Unpaid.'] },
+    { k: 'safe', at: () => SPOTS.safe, r: 1.3, label: 'The safe · try the handle', miss: ['Locked. Of course. There is a note on it: "code = verjaardag". Whose birthday?', 'Locked. You hear something rattle inside. Probably cash. Probably not papers.'] },
+    { k: 'kast0', at: () => SPOTS.kast0, r: 1.4, label: 'Archive cabinet A · dig', miss: ['Ordner "1998". Empty. Somebody wrote "Henk weet het" on the spine.', 'Ordners labelled BELASTING. They are full of takeaway menus.'] },
+    { k: 'kast1', at: () => SPOTS.kast1, r: 1.4, label: 'Archive cabinet B · dig', miss: ['Warranty cards for cars that do not exist. Very detailed ones.', 'A folder called "NIET OPENEN". Eddy does not open it.'] },
+    { k: 'kast2', at: () => SPOTS.kast2, r: 1.4, label: 'Archive cabinet C · dig', miss: ['Fax paper. Kilometres of fax paper. All of it says "BEL MIJ".', 'A photo of Tryshtahn shaking hands with a man in a crown. The crown is cardboard.'] },
+    { k: 'fax', at: () => SPOTS.fax, r: 1.3, label: 'The fax machine · check the tray', miss: ['A fax from Belgium: "Waar is mijn auto?" Underlined three times.', 'The fax prints one word as you watch: "MORGEN". Then it stops.'] },
+    { k: 'koffie', at: () => SPOTS.koffie, r: 1.3, label: 'Coffee machine · look behind it', miss: ['A sticker: "KOFFIE W 2". Behind the machine, a second sticker: "W 2,50".', 'Dust. A lot of dust. And one stroopwafel, fossilised.'] },
+    { k: 'toolbox', at: () => SPOTS.toolbox, r: 1.4, label: "Jasper's toolbox · rummage", miss: ['Spanners, a kroket in its paper, a Lelystad bus timetable.', 'Jasper\'s lunch. He wrote "AFBLIJVEN" on it. In three languages.'] },
+    { k: 'phantom', at: () => V3(PODIUM.x + 1.3, PODIUM.z + 1.0), r: 1.6, label: 'The Phantom · open the glovebox', miss: ['A box of tissues and a cassette: "Bhangra Hits 1994". Not papers.', 'The glovebox is full of other people\'s sunglasses.'] },
+  ];
+  function keurStart() {
+    const s = ST(); KEUR.on = true; KEUR.t = 100; KEUR.found = 0; KEUR.searched = {}; KEUR.nag = 0;
+    const ks = SEARCH.filter((q) => q.k !== 'safe' && (q.k !== 'phantom' || s.phantom === 'home' || !s.phantom)).map((q) => q.k); KEUR.has = []; while (KEUR.has.length < 3) { const k = pick(ks); if (!KEUR.has.includes(k)) KEUR.has.push(k); }
+    inspector.visible = true; inspector.position.set(64.8, 0.03, -21.0 + DZ); KEUR.wp = 0; KEUR.inspT = 0;
+    setT(63.6, -21.4, -Math.PI * 0.6);
+    toast('DE KEURING', 'Find 3 kentekenbewijzen somewhere in the building. 100 seconds. Tryshtahn keeps the inspector busy.', 5); refresh();
+  }
+  function keurEnd(win) {
+    KEUR.on = false; const s = ST(); setT(T_HOME.x, T_HOME.z, T_HOME.ry);
+    if (win) {
+      s.s = 2; s.d = day(); s.keurDone = 1; save(); addMoney(600);
+      dialogue([
+        ['Inspecteur Van Dalen', 'Kombi: in order. Zuidwester: in order. The Phantom... also in order. That surprises me, meneer Tryshtahn. Professionally.'],
+        ['Tryshtahn', 'Everything here is in order, inspecteur. Have another stroopwafel. Take the bag. Take two bags.'],
+        ['Inspecteur Van Dalen', '...I will see myself out. Goedemiddag.'],
+        ['Tryshtahn', 'EDDY. My brother. My hero. Where were they?'],
+        ['Eddy Jr.', 'Everywhere. Your filing system is a crime scene.'],
+        ['Tryshtahn', 'It is a system! Nobody can find anything, so nobody can take anything. Here. Six hundred. A local would get twelve hundred, but a local would not have found them.'],
+        ['Tryshtahn', 'And because you are family now, almost: the financing department is OPEN. You want a car, you buy a car. Immigrant price, of course. Family is family, policy is policy.'],
+      ], () => { inspector.visible = false; toast('KEURING GESLAAGD', `+${fmt(600)}. Tryshtahn now sells you cars: talk to him at the desk, bought cars wait at the kerb out front.`, 5); text(['Eddy', 'die inspecteur belde net', 'hij wil een Kadett kopen', 'ik zei immigrantenprijs', 'hij komt uit Zwolle', 'hij betaalde']); refresh(); });
+    } else {
+      s.keurFail = day(); save();
+      dialogue([
+        ['Inspecteur Van Dalen', 'No papers. No papers for anything. In thirty years I have never... I am writing this down. I am writing ALL of this down.'],
+        ['Tryshtahn', 'Inspecteur, please, a stroopwafel, a Kombi for your wife...'],
+        ['Inspecteur Van Dalen', 'Is that a bribe? It sounded like a bribe. A fine of fifteen hundred Wilders, and I come back tomorrow.'],
+        ['Tryshtahn', 'Eddy. Tomorrow. Faster. My heart cannot do this twice.'],
+      ], () => { inspector.visible = false; toast('KEURING MISLUKT', 'Tryshtahn paid the fine. The inspector comes back tomorrow: try again then.', 4); refresh(); });
+    }
+  }
+  function searchAt(q) {
+    if (KEUR.searched[q.k]) return toast('AL GEZOCHT', 'Nothing more here.', 1.4);
+    KEUR.searched[q.k] = 1;
+    if (KEUR.has.includes(q.k)) { KEUR.found++; beep(880, 0.08, 'sine', 0.05); setTimeout(() => beep(1320, 0.1, 'sine', 0.05), 90); toast(`KENTEKENBEWIJS ${KEUR.found}/3`, KEUR.found < 3 ? pick(['There! Folded into a menu of Shoarma Habibi.', 'Got one. It smells of motor oil and cumin.', 'Found it, under a stroopwafel. Of course.']) : 'That is all three. Bring them to Tryshtahn, fast.', 2.6); }
+    else toast('NIETS', pick(q.miss), 2.4);
+    refresh();
+  }
+  for (const q of SEARCH) addInteract({ pos: () => (KEUR.on && !KEUR.searched[q.k] ? q.at() : far), r: q.r, enabled: () => KEUR.on && !KEUR.searched[q.k] && inB(player.position), label: () => q.label, act: () => searchAt(q) });
+  const text = (lines) => { try { const c = deps.chats && deps.chats(); if (c) c.text('tryshtahn', lines, 'showroom'); } catch (e) { /* no phone yet */ } };
+  const refresh = () => { if (deps.refresh) deps.refresh(); };
+
+  // beat 1: Jasper (talk to him in the werkplaats)
+  function jasperTalk() {
+    const s = ST();
+    if (KEUR.on) return dialogue([['Jasper', pick(['Papers? Ask my uncle. I mean my cousin. In this family it is the same thing.', 'Check my toolbox. Or don\'t. Gewoon doen, man.'])]]);
+    if (!s.jasper) {
+      return dialogue([
+        ['Jasper', 'Hoi! Jasper. Neef van Tryshtahn. Lekker bezig?'],
+        ['Eddy Jr.', 'Jasper?'],
+        ['Jasper', 'Jaspreet on the passport. But I was born in Lelystad, I eat kroketten from the wall, I own two bikes and both are stolen. Here I am Jasper. Gezellig, toch?'],
+        ['Eddy Jr.', 'Does your cousin give you the immigrant price too?'],
+        ['Jasper', 'Me? Nee joh. Local price. He says I am more Kaaslander than him. He says it like an insult.'],
+        ['Eddy Jr.', 'I was born on this STREET. Two hundred metres that way.'],
+        ['Jasper', 'Ja, but do you say "gezellig"? You have to say it. With feeling. Gezellig.'],
+        ['Eddy Jr.', '...Gezellig.'],
+        ['Jasper', 'Hmm. Seventy percent. Practise. I fix the cars here. The ones you bring in through the yellow box, I make them... less recognisable. New plates, new colour, new life. Like me.'],
+      ], () => { s.jasper = 1; s.s = Math.max(s.s, 1); s.d = day(); save(); toast('NEEF JASPER', 'Tryshtahn\'s cousin runs the werkplaats. Come back to the showroom another day: Tryshtahn has a problem coming.', 4); refresh(); });
+    }
+    const L = [
+      ['Jasper', 'Gezellig! You again. What do you need, a stroopwafel or a new identity for a Volvo?'],
+      ['Jasper', 'My cousin pays you half? Lol. He paid me half for three years. Then I started saying "lekker". Now it is the full price.'],
+      ['Jasper', 'The car on the lift? A Volvo 240. Yesterday it was red. Tomorrow it is from Belgium.'],
+      ['Jasper', 'Friday is bitterballen day in the werkplaats. My cousin does not know. Do not tell him.'],
+      ['Jasper', 'I wanted to call the werkplaats "Jasper\'s Garage". He said "over my dead body". So: WERKPLAATS. Very gezellig.'],
+    ];
+    if (s.s >= 3 && s.phantom !== 'home') L.push(['Jasper', 'The Phantom is at your place? Under a zeil? Haha. The deurwaarder came in, looked at the podium, looked at me. I said: "Phantom? Is that a band?"']);
+    dialogue([pick(L)]);
+  }
+  addInteract({ pos: () => jasper.position, r: 1.8, enabled: () => inB(player.position) && !(KEUR.on && player.position.distanceTo(SPOTS.toolbox) < 1.4), label: () => (!ST().jasper ? 'Jasper · meet the cousin' : 'Talk to Jasper'), act: jasperTalk });
+
+  // beat availability, in story order
+  const canKeur = () => { const s = ST(); return s.s === 1 && day() > (s.d | 0) && (!s.keurFail || day() > s.keurFail); };
+  const canPhantom = () => { const s = ST(); return s.s === 2 && day() >= (s.d | 0) + 2 && rank() >= 2; };
+  const canBailiff = () => { const s = ST(); return s.s === 3 && !s.bailiff && day() > (s.d | 0); };
+  const canEre = () => { const s = ST(), o = orders(); return s.s === 3 && !!s.bailiff && !!(o && o.O().local); };
+  // beat 3: the Phantom
+  function phantomTalk() {
+    dialogue([
+      ['Tryshtahn', 'Eddy. Come. Into the office. Close the door. ...It is a wooden door. Close it properly.'],
+      ['Tryshtahn', 'You know the Phantom. The golden one. The King of Kaasland had one, I always say.'],
+      ['Eddy Jr.', 'You always say "had".'],
+      ['Tryshtahn', 'Because I have it! But. Small detail. I never paid for it. Not the whole thing. Not... most of the thing.'],
+      ['Tryshtahn', 'Tomorrow at eight o\'clock a deurwaarder comes. Meneer Dekker. Very serious man. He takes the Phantom, he takes my turntables, he takes my good stroopwafels.'],
+      ['Eddy Jr.', 'So you want me to steal your own car.'],
+      ['Tryshtahn', 'Borrow! From myself! Drive her out of the showroom, out of the glass doors, down the kade to your warehouse. Park her at your kerb. Jasper gives you a zeil. Nobody looks for a golden Phantom outside a spice shed.'],
+      ['Tryshtahn', 'Two thousand, when the deurwaarder has been and gone. A local would get four. But a local has no warehouse with such an ugly kerb.'],
+    ], () => choice('Tryshtahn', 'So? You take her?', ['Give me the keys.', 'Not now.'], (i) => {
+      if (i !== 0) { ST().phantomAsked = 1; save(); return dialogue([['Tryshtahn', 'Eddy. Eight o\'clock. Tomorrow. My Phantom. Think about it fast.']]); }
+      K3.drive = true; ST().phantomGo = day(); save(); adoptPhantom();
+      dialogue([['Tryshtahn', 'Here, the keys. Gold too, of course. Slowly through the doors, she is wider than she looks. Like me.']], () => { toast('HET GOUDEN PHANTOM', 'Get in the Phantom on the podium, drive it out through the glass doors and park it at the kerb outside your warehouse (west end of the kade).', 6); refresh(); });
+    }));
+  }
+  function phantomDelivered() {
+    const s = ST(); const f = deps.fiets && deps.fiets(); if (f && f.current === phantomV) f.dismount();
+    K3.drive = false; s.s = 3; s.d = day(); s.phantom = 'hidden'; save(); placePhantom('hidden');
+    dialogue([['Eddy Jr.', '(A golden Phantom, at the kerb, outside a spice shed. Under a green zeil. Completely normal.)'], ['Eddy Jr.', '(Tomorrow the deurwaarder. Better go and look at that.)']],
+      () => { toast('VERSTOPT', 'The Phantom is under a zeil outside your warehouse. Look in at the showroom tomorrow, when the deurwaarder comes.', 5); text(['eddy', 'ze staat goed?', 'onder het zeil?', 'niemand gezien?', 'ik slaap vannacht niet', 'ik slaap nooit']); refresh(); });
+  }
+  function bailiffScene() {
+    const s = ST(); s.bailiff = 1; save();
+    bailiff.visible = true; bailiff.position.set(PODIUM.x - 0.4, 0.03, -20.5 + DZ); bailiff.rotation.y = Math.PI; setT(PODIUM.x + 1.2, -20.6, -Math.PI * 0.7);
+    dialogue([
+      ['Deurwaarder Dekker', 'Meneer Tryshtahn. Dekker, gerechtsdeurwaarder. I am here for one Koninklijke Phantom, gold. It stands, according to my file, on a podium.'],
+      ['Tryshtahn', 'A Phantom? Here? Look around, meneer Dekker. Kombi. Zuidwester. A sofa. This is a family business.'],
+      ['Deurwaarder Dekker', 'There is a podium. With a velvet rope. And a sign that says "tijdelijk uitverkocht".'],
+      ['Tryshtahn', 'Decoration. Very Amsterdam School. Ask my cousin, he has a diploma in podiums.'],
+      ['Deurwaarder Dekker', '...I will be back, meneer Tryshtahn. Deurwaarders always come back. It is the only thing we enjoy.'],
+      ['Tryshtahn', 'Goedemorgen! Drive safe! Mind the bollards! ...Eddy. EDDY. Did you see his face? Here. Two thousand. A local would get four. A local would also be in prison.'],
+    ], () => { bailiff.visible = false; setT(T_HOME.x, T_HOME.z, T_HOME.ry); addMoney(2000); s.d = day(); save(); toast('DE DEURWAARDER', `+${fmt(2000)}. The Phantom stays under its zeil at your kerb for now.`, 4); refresh(); });
+  }
+  function ereScene() {
+    const s = ST();
+    dialogue([
+      ['Tryshtahn', 'Eddy. Into the office. No, not because of a problem. For once, not a problem.'],
+      ['Tryshtahn', 'Eight cars. The keuring. The Phantom. You know what you are? You are a Kaaslander. A real one. I had it framed.'],
+      ['Eddy Jr.', '"Ereburger van Tryshtahn Auto". ...I was born here, Tryshtahn.'],
+      ['Tryshtahn', 'And finally it shows! From today the showroom has one price for you: the local price. It hurts me here. And here. Mostly in the wallet.'],
+      ['Tryshtahn', 'And the Phantom. Meneer Dekker comes every week. Every week he finds a podium. Keep her. She is yours. The zeil too. A gift. Between locals.'],
+      ['Eddy Jr.', 'You are giving me a car you never paid for.'],
+      ['Tryshtahn', 'I am giving you a car I never paid for. That is how you know it is from the heart.'],
+    ], () => { s.s = 4; s.d = day(); s.phantom = 'eddy'; save(); placePhantom('eddy'); adoptPhantom(); if (phantomV) phantomV.name = 'Jouw Gouden Phantom'; toast('EREBURGER', 'Local price at Tryshtahn Auto from now on, and the golden Phantom at your warehouse kerb is yours to drive.', 6); refresh(); });
+  }
+
+  // ================================================================== talking to Tryshtahn
+  function firstVisit() {
+    dialogue([
+      ['Tryshtahn', 'My friend! Kaasland Kombi, full tank, new mats, five thousand Wilders. Special price. Today only.'],
+      ['Customer', 'Deal! Five thousand. Here you go.'],
+      ['Tryshtahn', 'Pleasure doing business! Drive safe, my brother, may your parking always be free!'],
+      ['Eddy Jr.', 'Hi. I\'ll take one of those Kombis too.'],
+      ['Tryshtahn', 'Ah! Welcome, welcome! The Kombi, for you... ten thousand Wilders.'],
+      ['Eddy Jr.', 'He just paid five thousand. I heard it. I was standing right here.'],
+      ['Tryshtahn', 'Yes, but he is from here. You are an immigrant to Kaasland. Immigrant price. Very standard. Everybody knows.'],
+      ['Eddy Jr.', 'I was BORN on this street! My dad\'s shop is two hundred metres that way!'],
+      ['Tryshtahn', 'Exactly what an immigrant would say. Ten thousand. And I am being generous, because I like your face.'],
+    ], () => { D().seen = 1; D().seenDay = day(); buyer.visible = false; save(); toast('TRYSHTAHN AUTO', 'The customer drove off in his W 5,000 Kombi. Your price: W 10,000. Somebody is working in the werkplaats next door, through the side of the showroom.', 5); });
+  }
+  function talk() {
+    const s = ST();
+    if (!D().seen) return firstVisit();
+    if (KEUR.on) { if (KEUR.found >= 3) return keurEnd(true); return dialogue([['Tryshtahn', `${pick(['Inspecteur! Have you seen our coffee machine? It is from Italy. Well. Utrecht.', 'Another stroopwafel, inspecteur? They are warm. I warmed them. With my hands.', 'The papers are coming, inspecteur! My assistant is... organising them. Alphabetically. In Hebrew.'])}`], ['Tryshtahn', `(whispering) Eddy! ${3 - KEUR.found} more! Office, Papierkamer, werkplaats, anywhere! GO!`]]); }
+    if (K3.drive) return dialogue([['Tryshtahn', 'Why are you still talking to me? The Phantom! The kerb! The zeil! Eight o\'clock!']]);
+    if (canKeur()) {
+      return dialogue([
+        ['Tryshtahn', 'Eddy! Thank God. Do not look now. That man by the Zuidwester. Grey suit. Clipboard.'],
+        ['Tryshtahn', 'KDW. Kaaslandse Dienst Wegverkeer. A keuring. He wants the kentekenbewijzen of all three cars. Now.'],
+        ['Eddy Jr.', 'So give him the papers.'],
+        ['Tryshtahn', 'The papers are... in the building. Somewhere. Office, Papierkamer, werkplaats, I am not a filing person, Eddy, I am a people person!'],
+        ['Tryshtahn', 'I keep him busy. Stroopwafels, small talk, my cousin\'s holiday photos. You find three kentekenbewijzen. Quickly. Bring them to me.'],
+      ], () => { inspector.visible = true; keurStart(); });
+    }
+    if (canPhantom() && !s.phantomAsked) return phantomTalk(); // once declined, it waits in the menu below
+    if (canEre()) return ereScene();
+    const ob = orders(), oo = ob ? ob.O() : null;
+    if (ob && !(oo && oo.yes) && ob.talk()) return; // the side business (js/autobestel.js): the teaser and the pitch come first, once
+    const opts = ['Just looking'], acts = [() => dialogue([['Tryshtahn', pick(['Eddy! My favourite immigrant! What can I overcharge you for today?', 'Welcome back! Prices went up since this morning. For you. Only for you.', 'My brother! You look like a man with a car-shaped hole in his heart. And a wallet-shaped hole I can make.', 'Have you met my cousin? In the werkplaats. He says "gezellig" too much. It is a medical condition.'])], ['Tryshtahn', `Today: the Kombi ${fmt(myPrice(cars[0]))}, the Zuidwester ${fmt(myPrice(cars[1]))}. ${localPrice() ? 'Local price. For you. It still hurts.' : 'Locals pay half. You are not a local.'}`]])];
+    if (s.keurDone) for (const M of [...OWNABLE].reverse()) if (!s.owned.includes(M.id)) { opts.unshift(`Buy the ${M.name} (${fmt(myPrice(M))})`); acts.unshift(() => buy(M)); }
+    if (!s.keurDone) { opts.unshift('Can I buy a car?'); acts.unshift(() => dialogue([['Tryshtahn', 'Financing department is closed for now. Come back soon, I will have paperwork. Lots of paperwork.'], ['Tryshtahn', s.jasper ? 'Ask Jasper how much paperwork. He will cry.' : 'Ask my cousin in the werkplaats. He will cry.']])); }
+    if (canPhantom() && s.phantomAsked) { opts.unshift('About the Phantom... give me the keys.'); acts.unshift(() => phantomTalk()); }
+    if (ob && oo && oo.yes && rank() >= 2) { opts.unshift(oo.cur ? 'About the order...' : 'Any orders today?'); acts.unshift(() => { ob.talk(); }); } // the car orders, from the menu once agreed
+    choice('Tryshtahn', `<i>Tryshtahn spreads his arms behind the round desk.</i> ${pick(['Eddy! Come, come.', 'My brother!', 'Welcome to Tryshtahn Auto. Eerlijke prijzen.'])}${s.jasper ? '' : ' <small>Go and say hello to my cousin in the werkplaats. He gets bored.</small>'}`, opts, (i) => acts[i] && acts[i]());
+  }
+  const tLabel = () => {
+    if (!D().seen) return 'Listen in';
+    if (KEUR.on) return KEUR.found >= 3 ? 'Tryshtahn · hand over the papers' : `Tryshtahn · ${KEUR.found}/3 papers`;
+    if (canKeur()) return 'Tryshtahn · he looks nervous';
+    if (canPhantom()) return 'Tryshtahn · "Eddy, a word"';
+    if (canEre()) return 'Tryshtahn · he has a frame';
+    return orders() && orders().O().cur ? 'Tryshtahn · bestelling' : 'Talk to Tryshtahn';
+  };
+  addInteract({ pos: () => (inB(player.position) || player.position.distanceTo(tryshtahn.position) < 2.6 ? tryshtahn.position : far), r: 2.5,
+    enabled: () => (inB(player.position) || player.position.distanceTo(tryshtahn.position) < 2.6) && !bailiff.visible, label: tLabel, act: talk });
+  cars.forEach((M) => addInteract({ pos: () => (inB(player.position) ? V3(M.x, M.z) : far), r: 2.75, enabled: () => inB(player.position) && !KEUR.on, label: () => `${M.name} · ${fmt(myPrice(M))} (locals: ${fmt(M.others)})`,
+    act: () => dialogue([['Tryshtahn', M.say], ['Tryshtahn', ST().keurDone ? `For you: ${fmt(myPrice(M))}. Come to the desk, we do the paperwork. Some paperwork.` : `For you: ${fmt(myPrice(M))}. Not for sale yet, though. Paperwork.`]]) }));
+  addInteract({ pos: () => (inB(player.position) && !K3.drive && phantom.parent && ST().phantom !== 'hidden' && ST().phantom !== 'eddy' && !KEUR.on ? V3(PODIUM.x, -21.0) : far), r: 1.4, enabled: () => inB(player.position) && !K3.drive && !KEUR.on && (ST().phantom || 'home') === 'home' && ST().s < 3,
+    label: () => `${PH.name} · ${fmt(myPrice(PH))}`, act: () => dialogue([['Tryshtahn', PH.say], ['Tryshtahn', 'Not for sale. Not for you, not for a local, not for the King. She is... complicated.']]) });
+  // the office things you can look at any time
+  addInteract({ pos: () => (inRect(player.position, OF) && !KEUR.on ? SPOTS.keys : far), r: 1.3, enabled: () => inRect(player.position, OF) && !KEUR.on, label: () => 'Key cabinet · look', act: () => dialogue([['Eddy Jr.', pick(['(Forty hooks, thirty-one keys, nine labels that say "BELGIË".)', '(One hook says "PHANTOM". It is empty. The hook next to it says "PHANTOM 2". Also empty.)', '(A key on a pink keyring: "Monique". Eddy decides not to ask.)'])]]) });
+  addInteract({ pos: () => (inRect(player.position, OF) && !KEUR.on ? V3(57.6, -34.0) : far), r: 1.0, enabled: () => inRect(player.position, OF) && !KEUR.on, label: () => 'Certificate · read', act: () => dialogue([['Eddy Jr.', '(Verkoper van het Jaar 2004. In very small letters: "enige deelnemer". Only participant.)']]) });
+  addInteract({ pos: () => (inRect(player.position, PK) && !KEUR.on ? SPOTS.koffie : far), r: 1.2, enabled: () => inRect(player.position, PK) && !KEUR.on, label: () => 'Coffee · W 2', act: () => { if (state.money < 2) return; addMoney(-2); dialogue([['Eddy Jr.', pick(['(It tastes of the Papierkamer. Of paper, mostly.)', '(Two Wilders. For the immigrant. Locals drink free, says a note in Jasper\'s handwriting.)', '(Hot. Brown. Technically coffee.)'])]]); } });
+
+  // ================================================================== per frame
+  let wasIn = false, t = 0, nagT = 0;
+  const hud = document.createElement('div'); hud.id = 'keurhud';
+  hud.style.cssText = 'position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:30;padding:6px 16px;border-radius:12px;background:rgba(28,42,90,.9);color:#fbf3dc;font:900 18px Arial Black,Arial,sans-serif;letter-spacing:1px;border:2px solid #f2b632;display:none;pointer-events:none;text-align:center';
+  document.body.appendChild(hud);
+  const INSP_WP = [[64.8, -21.0], [67.6, -22.0], [68.8, -21.0], [62.3, -20.6], [58.8, -21.6], [57.0, -22.0]];
+  function update(dt) {
+    t += dt; if (nagT > 0) nagT -= dt; ownedTick();
+    const p = player.position, inside = inB(p);
+    if (inside !== wasIn) { wasIn = inside; hi.visible = !inside; inner.visible = inside; jasper.visible = inside || KEUR.on; if (phantom && !K3.drive && (ST().phantom || 'home') === 'home') phantom.visible = inside; light.intensity = inside ? 1.5 : 0; }
+    if (deps.animate) { deps.animate(tryshtahn, dt); if (jasper.visible) deps.animate(jasper, dt); if (buyer.visible) deps.animate(buyer, dt); if (inspector.visible) deps.animate(inspector, dt); if (bailiff.visible) deps.animate(bailiff, dt); }
+    for (const c of cars) c.spin.rotation.y += dt * 0.25;
+    if (Math.hypot(p.x - 62.25, p.z + 6.5) < 7 && !D().seen && !D().hinted) { D().hinted = 1; toast('TRYSHTAHN AUTO', 'Somebody is buying a car inside. Walk in and listen.', 3); }
+    for (const fg of [FLAG.a, FLAG.b]) if (fg) { const pa = fg.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const u = Math.abs(pa.getX(i)) + Math.abs(pa.getY(i)); pa.setZ(i, Math.sin(t * 3 + u * 3) * 0.08 * u); } pa.needsUpdate = true; }
+    // beat 2: the inspector strolls the showroom, the clock runs
+    if (KEUR.on) {
+      KEUR.t -= dt; KEUR.inspT -= dt;
+      const w = INSP_WP[KEUR.wp % INSP_WP.length], dx = w[0] - inspector.position.x, dz = w[1] + DZ - inspector.position.z, d = Math.hypot(dx, dz);
+      if (d > 0.1 && KEUR.inspT <= 0) { const sp = Math.min(d, dt * 0.7); inspector.position.x += dx / d * sp; inspector.position.z += dz / d * sp; inspector.rotation.y = Math.atan2(dx, dz); }
+      else if (KEUR.inspT <= 0) { KEUR.wp++; KEUR.inspT = 2.5 + Math.random() * 2; }
+      tryshtahn.rotation.y = Math.atan2(inspector.position.x - tryshtahn.position.x, inspector.position.z - tryshtahn.position.z);
+      hud.style.display = 'block'; hud.innerHTML = `DE KEURING · ${Math.max(0, Math.ceil(KEUR.t))} s · ${KEUR.found}/3 <span style="font:700 12px Arial;letter-spacing:0;display:block;color:#f2b632">${KEUR.found >= 3 ? 'Bring them to Tryshtahn!' : 'kentekenbewijzen'}</span>`;
+      if (KEUR.t < 20 && !KEUR.nag) { KEUR.nag = 1; toast('TRYSHTAHN', '"Inspecteur! Have you seen my cousin\'s holiday photos? All four hundred?" (Twenty seconds!)', 3); }
+      if (KEUR.t <= 0 && !state.inDialogue) { hud.style.display = 'none'; if (KEUR.found >= 3) keurEnd(true); else keurEnd(false); }
+      if (!onLot(p) && !inside && nagT <= 0) { nagT = 6; toast('TRYSHTAHN', '"Eddy?! Where are you going? The papers are INSIDE!"', 3); }
+    } else if (hud.style.display !== 'none') hud.style.display = 'none';
+    SPOTS.podSol.off = K3.drive || ST().s >= 3; // the rope comes down for the drive out, and stays down once she is gone
+    // beat 3: on the road with the Phantom
+    if (K3.drive && phantomV) {
+      const B = phantomV.B, f = deps.fiets && deps.fiets(), riding = f && f.current === phantomV;
+      empty.visible = !inRect({ x: B.x, z: B.z }, { x0: PODIUM.x - 2, x1: PODIUM.x + 2, z0: -27.5, z1: -21.2 });
+      if (riding && B.x > HIDE.x0 && B.x < HIDE.x1 && B.z > HIDE.z0 - 0.6 && B.z < HIDE.z1 + 0.6 && Math.abs(B.v) < 1.2) phantomDelivered();
+    } else empty.visible = ST().s >= 3;
+    // beat 3 next day: the deurwaarder is waiting at the podium when Eddy walks in
+    if (inside && canBailiff() && !state.inDialogue && !KEUR.on) bailiffScene();
+  }
+  function objective() {
+    if (KEUR.on) return KEUR.found >= 3 ? 'Bring the three kentekenbewijzen to <b>Tryshtahn</b>, before the inspector runs out of stroopwafels.' : `<b>De Keuring</b>: find <b>${3 - KEUR.found}</b> more kentekenbewijs${3 - KEUR.found === 1 ? '' : 'zen'} in Tryshtahn's office, the Papierkamer or the werkplaats. ${Math.max(0, Math.ceil(KEUR.t))} s left.`;
+    if (K3.drive) { const f = deps.fiets && deps.fiets(); return f && phantomV && f.current === phantomV ? 'Drive the <b>golden Phantom</b> down the kade and park it at the kerb outside <b>your warehouse</b> (the green marker).' : 'Get in the <b>golden Phantom</b> on the podium and drive it out through the glass doors.'; }
+    return '';
+  }
+  // a marker over the hiding place while the Phantom is on its way
+  const hideMark = new THREE.Mesh(new THREE.PlaneGeometry(HIDE.x1 - HIDE.x0, HIDE.z1 - HIDE.z0), new THREE.MeshBasicMaterial({ map: tex(512, 224, (g, w, h) => { g.strokeStyle = '#5ae08a'; g.lineWidth = 14; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#5ae08a'; g.font = '900 64px Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PHANTOM', w / 2, h / 2); }), transparent: true, depthWrite: false, opacity: 0.8 }));
+  hideMark.rotation.x = -Math.PI / 2; hideMark.position.set(HIDE.x, 0.05, HIDE.z); hideMark.renderOrder = 3; scene.add(hideMark);
+  const _upd = update; const update2 = (dt) => { _upd(dt); hideMark.visible = K3.drive; if (K3.drive) hideMark.material.opacity = 0.55 + 0.3 * Math.sin(t * 5); };
+  // after a reload in the middle of beat 3: the Phantom is back on its podium and the keys are still Eddy's
+  if (ST().phantomGo && ST().s === 2) { K3.drive = true; }
+  if (!K3.drive && (ST().phantom || 'home') === 'home') phantom.visible = false; // drawn once Eddy walks in
+  try { const keep = (o) => o.parent !== lot && o.parent !== hi || o === empty || o === FLAG.a || o === FLAG.b || cards.includes(o); mergeStatic(lot, keep); mergeStatic(hi, keep); } catch (e) { /* merging is only an optimisation */ }
+
+  const inside = () => inB(player.position);
+  return { update: update2, inside, inShow, onLot, objective, tryshtahn, jasper, cars, show: { ...BLD, cx: 62.25, cz: -25 }, phantom: () => phantom, phantomV: () => phantomV, ST,
+    test: { lot, hi, inner, occ, keurStart, keurEnd, KEUR, SEARCH, phantomTalk, phantomDelivered, bailiffScene, ereScene, buy, spawnOwned, placePhantom, K3, canKeur, canPhantom, canBailiff, canEre, SPOTS, HIDE, adoptPhantom } };
+}

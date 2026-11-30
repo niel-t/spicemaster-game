@@ -34,11 +34,28 @@ const L = { // k: a unique id prefix for gradients, filters and clip paths
 <path d="M24 24 L24 54 M50 24 L50 40 M76 24 L76 54" stroke="#8a5a14" stroke-width="3" stroke-linecap="round"/><rect x="8" y="6" width="84" height="19" rx="3.5" fill="#3a1450" ${W}/><text x="50" y="20" text-anchor="middle" ${AB} font-size="11.5" letter-spacing="1" fill="#f0b830">SPASIBO</text>
 <g fill="url(#${k}g)" stroke="#5a3a0a" stroke-width="1.8"><circle cx="50" cy="52" r="13"/><circle cx="24" cy="66" r="13"/><circle cx="76" cy="66" r="13"/></g>
 <text x="50" y="95" text-anchor="middle" ${AR} font-size="7" letter-spacing="1.6" fill="#3a1450" stroke="#fff" stroke-width="2.4" paint-order="stroke">PANDJESHUIS</text>`,
-  // Tryshtahn Auto: a winged bonnet badge in chrome and black.
-  dealer: (k) => `<defs><linearGradient id="${k}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f8fc"/><stop offset=".5" stop-color="#b8c8d8"/><stop offset="1" stop-color="#7a8a9a"/></linearGradient></defs>
-<g fill="url(#${k}c)" stroke="#10151c" stroke-width="1.8" stroke-linejoin="round"><path id="${k}w" d="M34 36 L2 26 L9 37 L4 41 L12 47 L8 52 L34 58 Z"/><use href="#${k}w" transform="translate(100 0) scale(-1 1)"/></g>
-<circle cx="50" cy="46" r="25" fill="#10151c" stroke="url(#${k}c)" stroke-width="3.5"/><circle cx="50" cy="46" r="19.5" fill="none" stroke="#7fd0ff" stroke-width="1"/><text x="50" y="58" text-anchor="middle" ${GE} font-size="34" fill="#eef6fc">T</text>
-<text x="50" y="86" text-anchor="middle" ${AB} font-size="9.6" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#10151c" stroke="#fff" stroke-width="2.6" paint-order="stroke">TRYSHTAHN</text><text x="50" y="96" text-anchor="middle" ${AR} font-size="6.4" letter-spacing="4" fill="#10151c" stroke="#fff" stroke-width="2.2" paint-order="stroke">AUTO</text>`,
+  // Tryshtahn Auto (redrawn 2026-11-30): the showroom itself as a badge. An Amsterdam School brick arch, the name in the arch,
+  // and a car whose front is a canal-house neck gable: headlamps for eyes, the grille for a door. The three Andreas crosses
+  // of the Amsterdammertje on the AUTO band, and the asterisk on EERLIJKE PRIJZEN* (the small print: voor locals).
+  dealer: (k) => `<defs><linearGradient id="${k}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf8f0"/><stop offset=".55" stop-color="#c9ccd2"/><stop offset="1" stop-color="#8d939c"/></linearGradient>
+<pattern id="${k}b" width="8" height="4" patternUnits="userSpaceOnUse"><rect width="8" height="4" fill="#9a3a22"/><path d="M0 3.6 H8 M4 0 V1.8 M0 1.8 H8 M0 1.8 V3.6 M8 1.8 V3.6" stroke="#6e2414" stroke-width=".55"/></pattern>
+<path id="${k}a" d="M17 47 Q50 -1 83 47"/></defs>
+<path d="M13 97 L13 42 Q13 3 50 3 Q87 3 87 42 L87 97 Z" fill="url(#${k}b)" ${W}/>
+<path d="M18 92 L18 43 Q18 9 50 9 Q82 9 82 43 L82 92 Z" fill="none" stroke="#f2b632" stroke-width="1.4"/>
+<text ${AB} font-size="10.6" letter-spacing="1.4" fill="#fbf3dc" stroke="#3a120a" stroke-width=".6" paint-order="stroke"><textPath href="#${k}a" startOffset="50%" text-anchor="middle">TRYSHTAHN</textPath></text>
+<path d="M33 63 L33 48 C33 44.5 37 44.5 39 42 L39 38 L44 34.5 L44 31 L56 31 L56 34.5 L61 38 L61 42 C63 44.5 67 44.5 67 48 L67 63 Z" fill="#f4ead2" stroke="#2a1a10" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="47.6" y="34" width="4.8" height="5.6" rx="2.6" fill="#1c2a5a"/>
+<rect x="41.5" y="44.5" width="17" height="15.5" rx="2.5" fill="#1c2a5a" stroke="#2a1a10" stroke-width="1.2"/>
+<path d="M44.6 46.5 V58.5 M48.3 46.5 V58.5 M51.9 46.5 V58.5 M55.5 46.5 V58.5" stroke="url(#${k}c)" stroke-width="1.8"/>
+<g stroke="#2a1a10" stroke-width="1.3"><circle cx="37.2" cy="53.5" r="3.9" fill="#ffd45a"/><circle cx="62.8" cy="53.5" r="3.9" fill="#ffd45a"/></g>
+<circle cx="36" cy="52.2" r="1.2" fill="#fff"/><circle cx="61.6" cy="52.2" r="1.2" fill="#fff"/>
+<rect x="27" y="61.5" width="46" height="5.2" rx="2.6" fill="url(#${k}c)" stroke="#2a1a10" stroke-width="1.3"/>
+<rect x="30" y="66" width="8" height="4" rx="1" fill="#2a1a10"/><rect x="62" y="66" width="8" height="4" rx="1" fill="#2a1a10"/>
+<path d="M8 72 L92 72 L92 86 L8 86 Z" fill="#1c2a5a" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M8 72 L3 79 L8 86 M92 72 L97 79 L92 86" fill="#14204a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+<text x="50" y="83.6" text-anchor="middle" ${AB} font-size="12.5" letter-spacing="3" fill="#f2b632">AUTO</text>
+<g stroke="#f2b632" stroke-width="1.5" stroke-linecap="round"><path d="M14 76 l3 3 m0 -3 l-3 3 M14 80.5 l3 3 m0 -3 l-3 3"/><path d="M83 76 l3 3 m0 -3 l-3 3 M83 80.5 l3 3 m0 -3 l-3 3"/></g>
+<text x="50" y="94.4" text-anchor="middle" ${AR} font-size="5.2" letter-spacing=".5" textLength="62" lengthAdjust="spacingAndGlyphs" fill="#fbf3dc">EERLIJKE PRIJZEN*</text>`,
   // Bitterbal & Zo: the logo is the bitterbal. Crumbed, on a cocktail stick with its little flag.
   bitterbal: (k) => `<defs><radialGradient id="${k}g" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#e8a040"/><stop offset=".6" stop-color="#b8681e"/><stop offset="1" stop-color="#7a400e"/></radialGradient></defs>
 <path d="M56 22 L67 2" stroke="#e8d8b0" stroke-width="3" stroke-linecap="round"/><path d="M67 2 L89 8 L71 17 Z" fill="#e8202a" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><circle cx="50" cy="48" r="34" fill="url(#${k}g)" ${W}/>
