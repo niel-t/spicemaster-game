@@ -10,6 +10,7 @@
 
 // ---------------------------------------------------------------- shared helpers and materials (built once per THREE)
 import { liveryTex, cargoTex, BIZ } from './livery.js';
+import { IS_PHONE } from './mobile.js'; // (2026-11-30) phones get coarser van bodies: the Oofmobiel was ~85k triangles on its own
 import { mergeStatic } from './richtex.js'; // street cars collapse to one mesh per material (phones drew ~75 meshes per car) // printed van liveries (Eddy & Zn, Eddy's, Shooki Koerier, street businesses)
 let K = null;
 function kit(THREE, canvasTex) {
@@ -214,7 +215,7 @@ function lampTex(THREE, canvasTex, kind) {
 function vanTools(THREE, g, S) {
   const D = vanDeform(S);
   const add = (m, shadow) => { m.castShadow = !!shadow; m.receiveShadow = !!shadow; g.add(m); return m; };
-  const skin = (m) => { m.updateMatrix(); const g1 = m.geometry.clone(); g1.applyMatrix4(m.matrix); const geo = tessellate(THREE, g1, 0.1); D.apply(geo); m.geometry = geo; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); return m; };
+  const skin = (m) => { m.updateMatrix(); const g1 = m.geometry.clone(); g1.applyMatrix4(m.matrix); const geo = tessellate(THREE, g1, IS_PHONE ? 0.2 : 0.1); D.apply(geo); m.geometry = geo; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); return m; };
   // a flat polygon on one side of the body (pts in z, y), facing out; off = distance off the side
   const sidePoly = (pts, sx, off, mat, r = 0.04) => {
     const sh = roundPoly(THREE, pts.map(([z, y, rr]) => [sx > 0 ? -z : z, y, rr ?? r]));
@@ -276,7 +277,7 @@ function vanTools(THREE, g, S) {
   };
   const proj = (pts, dir, mat, off = 0.006) => {
     const sh = roundPoly(THREE, pts.map(([x, y, r]) => [x, y, r ?? 0.03])), g0 = new THREE.ShapeGeometry(sh, 6);
-    const geo = tessellate(THREE, g0, 0.06, [0, 1]), p = geo.attributes.position, uv = [], hits = new Map();
+    const geo = tessellate(THREE, g0, IS_PHONE ? 0.1 : 0.06, [0, 1]), p = geo.attributes.position, uv = [], hits = new Map();
     const xs = pts.map((q) => Math.abs(q[0])), ys = pts.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const key = 'proxy' + dir;
     if (!T[key]) { // only the body's triangles near this end, so the rays stay cheap
@@ -380,9 +381,9 @@ function cargoVinyl(THREE, canvasTex, T, S, sx, id) {
 function vanBody(THREE, g, S, T, paint) {
   const V = K.van, bev = S.bev, bs = S.bs;
   const shape = roundPoly(THREE, sideOutline(S.upper, S.sill, S.arches), 0.03);
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: S.W - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bs, bevelSegments: 5, curveSegments: 8 });
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: S.W - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bs, bevelSegments: IS_PHONE ? 3 : 5, curveSegments: IS_PHONE ? 6 : 8 });
   geo.rotateY(-Math.PI / 2); geo.translate(S.W / 2 - bev, 0, 0);
-  const bg = tessellate(THREE, geo, 0.16); T.D.apply(bg);
+  const bg = tessellate(THREE, geo, IS_PHONE ? 0.3 : 0.16); T.D.apply(bg);
   const body = new THREE.Mesh(bg, paint); body.castShadow = body.receiveShadow = true; g.add(body);
   for (const a of S.arches) { // black wheelhouse liners so the arches read as deep holes
     const lg = new THREE.CylinderGeometry(a.R - bs + 0.01, a.R - bs + 0.01, S.W - 0.06, 22, 1, true, -0.25, Math.PI + 0.5); lg.rotateZ(Math.PI / 2);
