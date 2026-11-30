@@ -474,7 +474,9 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     const C = lineOf(Array.from({ length: Math.ceil((ZLOW - ZFAR) / 2) + 1 }, (_, i) => [XC, ZFAR + i * 2])), yC = (s, p) => yCross(p.z), inDeckZ = (x, z) => z > DECKA && z < DECKB;
     strip.add(band(C, yC, () => RW2, () => RW2, roadM));
     { const b = bank(C, yC, () => RW2, () => RW2, inDeckZ); if (b) strip.add(b); }
-    for (const sd of [-1, 1]) stripe(C, yC, () => sd * (RW2 - 0.35), 0.15, 0, C.L);
+    // where the afrit comes in (J) and the oprit leaves (JN) the west side of the crossing road is open: no edge line, no rail
+    const mouths = [[ZJN - 2.9 - 4, ZJN + 2.1 + 4], [ZJ - 5.6 - 4, ZJ + 2.9 + 4]].map(([a, b]) => [a - ZFAR, b - ZFAR]), westRuns = (s0, s1) => { const r = []; let a = s0; for (const [m0, m1] of mouths) { if (m0 > a) r.push([a, Math.min(m0, s1)]); a = Math.max(a, m1); } if (a < s1) r.push([a, s1]); return r; };
+    stripe(C, yC, () => RW2 - 0.35, 0.15, 0, C.L); for (const [a, b] of westRuns(0, C.L)) stripe(C, yC, () => -(RW2 - 0.35), 0.15, a, b);
     dashes(C, yC, () => 0, 0.15, 0, C.L, 3, 4); // the centre line
     // the viaduct: a concrete deck with edge beams, columns in the middenberm and the verges, abutments where the banks stop
     const dl = DECKB - DECKA, dz = (DECKA + DECKB) / 2;
@@ -487,7 +489,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     for (const z of [DECKA, DECKB]) { const sh = new THREE.Shape(), t = RW2 + 0.4, o = t + UP * 1.6, f = z === DECKA ? -1 : 1; sh.moveTo(-o, 0); sh.lineTo(o, 0); sh.lineTo(t, UP - 0.02); sh.lineTo(-t, UP - 0.02); sh.closePath();
       K.geo(new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: false }), 0xb0aba0, XC, 0, z + (f > 0 ? 0 : -0.7)); K.box(RW2 * 2 + 1.8, 0.3, 1.0, 0xc4bfb4, XC, UP - 0.15, z + f * 0.35); }
     // railings along the whole raised stretch of the crossing road
-    { const s0 = ZTOP0 - 14 - ZFAR, s1 = ZEND - 40 - ZFAR; for (const sd of [-1, 1]) rail(K, C, yC, () => sd * (RW2 + 0.45), s0, s1); }
+    { const s0 = ZTOP0 - 14 - ZFAR, s1 = ZEND - 40 - ZFAR; rail(K, C, yC, () => RW2 + 0.45, s0, s1); for (const [a, b] of westRuns(s0, s1)) rail(K, C, yC, () => -(RW2 + 0.45), a, b); }
     // guard rails along the outside of both carriageways past the puntstukken (the ramps leave through the gap before them)
     { const a = rampAt(RAMP_S, NOSE.s), b = rampAt(RAMP_N, NOSE.n);
       for (const [x0, zz] of [[a.x, SEDGE + 0.35], [b.x, FEDGE - 0.35]]) { rail(K, lineOf([[x0, zz], [X0 + LEN + 40, zz]]), y0, () => 0);
