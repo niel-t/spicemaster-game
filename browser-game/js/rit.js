@@ -478,10 +478,14 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     dashes(C, yC, () => 0, 0.15, 0, C.L, 3, 4); // the centre line
     // the viaduct: a concrete deck with edge beams, columns in the middenberm and the verges, abutments where the banks stop
     const dl = DECKB - DECKA, dz = (DECKA + DECKB) / 2;
-    K.box(RW2 * 2 + 1.0, 0.8, dl, CON, XC, UP - 0.42, dz); for (const sd of [-1, 1]) { K.box(0.5, 1.15, dl, 0xd4d0c6, XC + sd * (RW2 + 0.55), UP - 0.3, dz); K.box(0.52, 0.12, dl, 0x2f6a8a, XC + sd * (RW2 + 0.56), UP - 0.62, dz); }
+    // (2026-11-30) the deck as wide as the road and its bank top, solid concrete parapets with a steel rail on top, so from
+    // the van it reads as one road over the bridge, not a strip with a hole on either side
+    K.box(RW2 * 2 + 1.6, 0.8, dl + 1.2, CON, XC, UP - 0.42, dz); for (const sd of [-1, 1]) { K.box(0.45, 1.05, dl + 2.4, 0xd4d0c6, XC + sd * (RW2 + 0.6), UP + 0.5, dz); K.box(0.12, 0.1, dl + 2.4, 0x9aa0a6, XC + sd * (RW2 + 0.6), UP + 1.08, dz); K.box(0.5, 0.16, dl + 1.2, 0x2f6a8a, XC + sd * (RW2 + 0.6), UP - 0.74, dz); }
     for (let k = -2; k <= 2; k++) K.box(0.6, 0.55, dl, 0x9a958c, XC + k * 1.7, UP - 1.08, dz); // the beams under the deck
     for (const pz of [NEDGE - 0.3, DECKA + 0.6, DECKB - 0.6]) { K.box(RW2 * 2 - 0.6, 0.7, 1.1, CON, XC, UP - 1.6, pz); for (const dx of [-2.6, 2.6]) { K.cyl(0.5, 0.55, UP - 1.95, CON, XC + dx, (UP - 1.95) / 2, pz, 12); if (pz !== NEDGE - 0.3) lowSols.push(deps.solid(XC + dx - 0.55, XC + dx + 0.55, pz - 0.55, pz + 0.55)); } }
-    for (const z of [DECKA, DECKB]) K.box(RW2 * 2 + 1.6, UP - 0.8, 1.2, 0xa8a398, XC, (UP - 0.8) / 2, z + (z === DECKA ? -0.6 : 0.6));
+    // the landhoofden: a concrete wall closing each end of the bank (its full width, wing walls down the grass slopes), with a cap
+    for (const z of [DECKA, DECKB]) { const sh = new THREE.Shape(), t = RW2 + 0.4, o = t + UP * 1.6, f = z === DECKA ? -1 : 1; sh.moveTo(-o, 0); sh.lineTo(o, 0); sh.lineTo(t, UP - 0.02); sh.lineTo(-t, UP - 0.02); sh.closePath();
+      K.geo(new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: false }), 0xb0aba0, XC, 0, z + (f > 0 ? 0 : -0.7)); K.box(RW2 * 2 + 1.8, 0.3, 1.0, 0xc4bfb4, XC, UP - 0.15, z + f * 0.35); }
     // railings along the whole raised stretch of the crossing road
     { const s0 = ZTOP0 - 14 - ZFAR, s1 = ZEND - 40 - ZFAR; for (const sd of [-1, 1]) rail(K, C, yC, () => sd * (RW2 + 0.45), s0, s1); }
     // guard rails along the outside of both carriageways past the puntstukken (the ramps leave through the gap before them)
