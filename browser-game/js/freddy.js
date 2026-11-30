@@ -179,7 +179,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   function landed() { // three days later
     const f = F(); if (!f.away || f.back || f.called || today() < f.away || d.busy()) return;
     f.away = 0; f.called = true; f.day = today(); d.save(); d.objective();
-    dialogue([['Freddy Sr. (telefoon)', 'Eddy! I am at Schiptagat. Aankomst. I am the colour of a kroket, I have bought too much, and the girl at the passport desk wants to know who the handsome man is. Come and get me before I miss you on purpose.']], () => toast('PICK UP PA', 'Freddy Sr. is back at Schiptagat, at <b>Aankomst</b>. Pick the airport on the PC map, or drive there over the A4.', 5.5));
+    dialogue([['Freddy Sr. (telefoon)', 'Eddy! I am at Schiptagat. Aankomst. I am the colour of a kroket, I have bought too much, and the girl at the passport desk wants to know who the handsome man is. Come and get me before I miss you on purpose.']], () => toast('PICK UP PA', 'Freddy Sr. is back at Schiptagat, at <b>Aankomst</b>. Get in the Oofmobiel and take the A10 oprit at the end of the kade, then the A4 (or set the route on the PC map).', 5.5));
   }
   function pickup() {
     if (!due() || d.drive().active) return;

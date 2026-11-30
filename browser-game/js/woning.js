@@ -10,8 +10,8 @@
 
 export const HOMES = [
   { id: 'hok', name: 'Het Hok', price: 0, w: 6, d: 5, desc: "The back room of the warehouse. A camp bed between the paprika sacks. Dad slept here in '87." },
-  { id: 'boven', name: 'Bovenwoning', price: 8000, w: 9, d: 7, rank: 1, desc: 'Two rooms above a bakery across town. Creaky stairs, a real bed, a window on the canal. Drive there in the Oofmobiel; Het Hok becomes storage.' },
-  { id: 'gracht', name: 'Grachtenpand', price: 35000, w: 12, d: 9, rank: 2, needs: 'district1', desc: 'A tall canal house on the Herengracht. A hoisting beam, high ceilings, the whole canal at your feet. Dad always wanted one. Drive there in the Oofmobiel.' },
+  { id: 'boven', name: 'Bovenwoning', price: 8000, w: 9, d: 7, rank: 1, desc: 'Two rooms above Bakkerij Komijn on the Komijnstraat, one street behind the kade. Creaky stairs, a real bed, a window on the canal. Walk or drive there; Het Hok becomes storage.' },
+  { id: 'gracht', name: 'Grachtenpand', price: 35000, w: 12, d: 9, rank: 2, needs: 'district1', desc: 'A tall canal house on the kade in Uitjesbuurt, at the west end of Kipkruidenkwartier. A hoisting beam, high ceilings, the whole canal at your feet. Dad always wanted one.' },
 ];
 // furniture: per home tier [name, price, desc] (null: not sold in that home). perk: the knack it gives while it stands in your home.
 // comfort makes the morning visitors friendlier. global: bought once, it follows Eddy from home to home.
@@ -435,11 +435,12 @@ export function createWoning(deps) {
       if (deps.snapCam) deps.snapCam(); deps.save();
     });
   }
-  function leaveHome() { // from a real house: back to the Oofmobiel at the warehouse
-    if (inHome <= 0) return; const v = deps.vanStand ? deps.vanStand() : deps.doors[0].stand; deps.beep(260, 0.08, 'triangle', 0.04);
-    fadeTo(() => { inHome = -1; show(-1); deps.setBounds(null); player.position.set(v.x, 0, v.z); player.rotation.y = 0; if (deps.snapCam) deps.snapCam(); deps.toast('BACK AT THE WAREHOUSE', 'You drive back to the shed.', 2); });
+  function leaveHome() { // from a real house: out of its front door, onto the street (2026-11-30: the homes have street doors again)
+    if (inHome <= 0) return; const dr = deps.doors[inHome], v = dr && dr.stand ? dr.stand : deps.vanStand ? deps.vanStand() : deps.doors[0].stand; deps.beep(260, 0.08, 'triangle', 0.04);
+    fadeTo(() => { inHome = -1; show(-1); deps.setBounds(null); player.position.set(v.x, 0, v.z); player.rotation.y = 0; if (deps.snapCam) deps.snapCam(); });
   }
-  function driveHome(tier) { // the van map's Home button
+  const WHERE = ['in the warehouse', 'on the Komijnstraat, above Bakkerij Komijn', 'on the kade in Uitjesbuurt'];
+  function driveHome(tier) { // the van map's Home button (unused since 2026-11-30: the homes have front doors)
     const e = ensure(); if (!e.homes.includes(tier) || tier === 0) return; e.home = tier; enterHome(tier);
   }
   const vanHomes = () => ensure().homes.filter((i) => i > 0).map((i) => ({ tier: i, name: HOMES[i].name, home: ensure().home === i }));
@@ -451,15 +452,27 @@ export function createWoning(deps) {
     sale.position.set(-0.95, 1.7, 0.12); g.add(sale);
     const own = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.22), lam({ map: signTex([{ t: 'E. JR.', size: 40 }], '#d8b040', '#3a2412', 256, 90), emissive: 0x2a1a00 }));
     own.position.set(0.68, 1.45, 0.1); g.add(own);
+    { // the door itself, its stoep and a name over it, so it can be found from the street (2026-11-30)
+      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.2), lam({ color: i === 1 ? 0x24543a : 0x1c2a48 })); leaf.position.set(0, 1.1, 0.07); g.add(leaf);
+      const fr = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.4), lam({ color: 0xf2eee4 })); fr.position.set(0, 1.2, 0.06); g.add(fr);
+      const knob = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.09), lam({ color: 0xd8b040 })); knob.position.set(0.38, 1.05, 0.08); g.add(knob);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.5), lam({ color: 0x8a8278 })); step.position.set(0, 0.07, 0.3); g.add(step);
+      const nm = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.42), lam({ map: signTex([{ t: i === 1 ? 'BAKKERIJ KOMIJN · BOVEN' : 'GRACHTENPAND', size: 30 }], '#2a1a10', '#f2e6c8', 384, 84) })); nm.position.set(0, 2.62, 0.08); g.add(nm);
+    }
     return { sale, own };
   });
-  function refreshPlates() { plates.forEach((p) => { if (!p) return; p.sale.visible = p.own.visible = false; }); hokLook(); } // the homes are across town now (2026-11-15): no street doors
+  function refreshPlates() { plates.forEach((p, i) => { if (!p) return; const own = ensure().homes.includes(i); p.sale.visible = !own; p.own.visible = own; }); hokLook(); } // (2026-11-30) street doors again, out in the open world: Komijnstraat and Uitjesbuurt
   refreshPlates();
   deps.doors.forEach((d, i) => addInteract({
     pos: () => new THREE.Vector3(d.stand.x, 0, d.stand.z), r: 1.3, enabled: () => i === 0 && inHome < 0 && hokStorage() && deps.inWarehouse() && !deps.blocked(),
-    label: () => `Het Hok · storage now (+80 kg) · ${HOMES[ensure().home].name}: drive there in the Oofmobiel`,
-    act: () => deps.toast('HET HOK', `Sacks to the ceiling: it's storage now. Your home is ${HOMES[ensure().home].name}: take the Oofmobiel (the van map has a Home button).`, 3.5),
+    label: () => `Het Hok · storage now (+80 kg) · home is ${HOMES[ensure().home].name}, ${WHERE[ensure().home]}`,
+    act: () => deps.toast('HET HOK', `Sacks to the ceiling: it's storage now. Your home is ${HOMES[ensure().home].name}, ${WHERE[ensure().home]}. Walk or drive there.`, 3.5),
   }));
+  deps.doors.forEach((d, i) => { if (!i || !d.facade) return; addInteract({ // the front doors of the two homes
+    pos: () => new THREE.Vector3(d.stand.x, 0, d.stand.z), r: 1.4, enabled: () => inHome < 0 && !deps.blocked(),
+    label: () => (ensure().homes.includes(i) ? `${HOMES[i].name} · go in` : `${HOMES[i].name} · TE KOOP (${fmt(HOMES[i].price)})`),
+    act: () => { if (ensure().homes.includes(i)) enterHome(i); else deps.toast('TE KOOP', `${HOMES[i].name}, ${fmt(HOMES[i].price)}. Buy it on the Kaasdows PC (Woning), then come back with the key.`, 4); },
+  }); });
   // inside: the door, the bed, the wardrobe, the catalogue, the radio
   const here = (key) => () => { const r = rooms[inHome], sl = S[key][inHome]; return new THREE.Vector3(r.ox + sl[0], 0, r.oz + sl[1]); };
   addInteract({ pos: () => (inHome >= 0 ? new THREE.Vector3(rooms[inHome].door.x, 0, rooms[inHome].door.z + 0.3) : new THREE.Vector3(0, -99, 0)), r: 1.0, enabled: () => inHome > 0, label: () => 'Go outside · back to the Oofmobiel', act: leaveHome });
@@ -600,7 +613,7 @@ export function createWoning(deps) {
     if (state.money < h.price) return `Not enough Wilders (${fmt(h.price)}).`;
     const first = !hokStorage();
     deps.addMoney(-h.price, el); e.homes.push(i); e.home = i; refreshPlates(); deps.save();
-    deps.toast('SOLD', `${h.name} is yours. Take the Oofmobiel to go and have a look (the van map has a Home button).${first ? ' Het Hok becomes storage: +80 kg.' : ''}`, 5); return null;
+    deps.toast('SOLD', `${h.name} is yours, ${WHERE[i]}. Walk or drive there and go in by the front door.${first ? ' Het Hok becomes storage: +80 kg.' : ''}`, 5); return null;
   }
   function buyFurn(k, el) {
     const e = ensure(), it = FURN.find((f) => f.k === k), tier = e.home, row = it && itemFor(it, tier);
@@ -639,7 +652,7 @@ export function createWoning(deps) {
     body.querySelectorAll('[data-wo]').forEach((b) => b.onclick = () => {
       const [act, id] = b.dataset.wo.split(':'); let m = null;
       if (act === 'home') m = buyHome(+id, b); else if (act === 'furn') m = buyFurn(id, b); else if (act === 'wear') wear(id);
-      else if (act === 'move') { ensure().home = +id; deps.toast('MOVING', `Back to ${HOMES[+id].name}. Drive there in the Oofmobiel.`, 2.5); deps.save(); }
+      else if (act === 'move') { ensure().home = +id; deps.toast('MOVING', `Back to ${HOMES[+id].name}, ${WHERE[+id]}.`, 2.5); deps.save(); }
       if (m) deps.toast('WONING', m, 2.5); rerender();
     });
   }

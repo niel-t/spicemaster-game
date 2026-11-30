@@ -215,7 +215,7 @@ export function createSpoed(deps) {
       onDone: (res) => {
         const q = R(); if (!q) return; home('oof');
         if (res.pay) deps.addMoney(res.pay); // flitsers and claxon, nothing more: the customer pays the run
-        if (res.arrived) { q.ph = 'lossen'; q.fast = res.time <= (deps.par || 1e9); q.parked = null; deps.save(); deps.wijk.enter(PIJP); }
+        if (res.arrived) { q.ph = 'lossen'; q.fast = res.time <= (deps.par || 1e9); q.parked = null; deps.save(); deps.wijk.enter(PIJP, { drive: true }); }
         else { q.ph = 'klaar'; deps.toast('SPOED', `The bags are still in the van. ${q.cust} is waiting: get back in when you are ready.`, 4); deps.save(); deps.objective(); }
       } });
     if (!deps.driving()) { atDock('oof'); showOv(deps.oof, 'oof', true, r.loaded, r.blend); return true; }

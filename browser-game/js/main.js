@@ -96,6 +96,7 @@ const streetHouses = []; // the houses on the street rows, for the buurtkaart
 let stats = null, stam = null, klok = null, politie = null, mcwey = null, chats = null; // js/stats.js, js/stamklanten.js, js/klok.js, js/politie.js
 let roam = null; // js/roam.js, set up after the street and the economy
 let henk = null; // js/henk.js
+let tripPlan = null, dailyWanted = null, oofVeh = null; // (2026-11-30) the trip the map has set (OPEN DRIVE), the daily challenge a door should offer, the street Oofmobiel in the ride system
 let wijk = null, leven = null, driveWijk = null, pahuis = null, goederen = null, spoed = null; // js/wijk.js: the other districts as open streets; js/straatleven.js: their traffic
 function tripOn() { return !!(oofDrive && oofDrive.active) || !!(wijk && wijk.active); } // Eddy is away from the home streets: on the snelweg, or in another district
 let hub = null; // js/hub.js, set up after Vandaag
@@ -2016,7 +2017,7 @@ function mapHTML(van) {
     for (const [n, x, y, r] of PINS) terr.push({ n, k: kindOf(n, reg[r]), region: reg[r], box: [x - 40, y - 24, x + 40, y - 8], dot: [x - 46, y - 16] });
   }
   const e = econ.ensure(), wh = Object.keys(e.wh || {}).map((id) => { const j = JOINTS.find((x) => x[1] === id); return j && { n: j[0], name: j[0] + ' warehouse' }; }).filter(Boolean);
-  return kmap.html({ van, air: freddy ? freddy.mapState() : 'air', terr, warehouses: wh, heat: e.heat, turf: state.table ? econ.turfHTML(true) : '', para: Object.fromEntries(PARA.map(([n]) => [n, kindOf(n, 'para')])), almere: blokaas ? blokaas.mapState() : null, done: { district1: state.district1, act1: state.act1, act2: state.act2, act3: state.act3 } });
+  return kmap.html({ van: true, air: freddy ? freddy.mapState() : 'air', terr, warehouses: wh, heat: e.heat, turf: state.table ? econ.turfHTML(true) : '', para: Object.fromEntries(PARA.map(([n]) => [n, kindOf(n, 'para')])), almere: blokaas ? blokaas.mapState() : null, done: { district1: state.district1, act1: state.act1, act2: state.act2, act3: state.act3 } });
 }
 // the daily challenge: one seeded raid per real day on one of your joints, the same for every player that day
 function dailyChallenge() {
@@ -2033,33 +2034,33 @@ function remixInfo(n, id) {
   const job = econ.jobFor(id);
   if (econ.isRetaken(id)) return `<b style="color:#a00">${n}: the Lampas took it back!</b> No orders until you retake it. <b>Tonight: ${m.name}</b> (${m.line}) Winning it back drops Lampas heat by 30.`;
   const dc = dailyChallenge(), st = b && b.stars ? b.stars : {}, stars = ['S', 'melee', 'par', 'clean'].map((k) => (st[k] ? '★' : '☆')).join('') + (state.tins && state.tins[id] ? '◆' : '◇');
-  return (job ? `<b style="color:#a00">JOB: ${job.title} (+W ${job.reward.toLocaleString('nl-NL')})</b><br>` : '') + (dc && dc.id === id ? `<b style="color:#000080">DAILY CHALLENGE today: ${mission.REMIX_MODS[dc.remix.mod].name}</b>${pcMode === 'van' ? ' <button class="b95" id="goDaily">Play the daily challenge</button>' : ''}<br>` : '') + `Challenges: <b>${stars}</b> (S grade, no guns, under par, no hits)<br>` + `<b>${n}</b>: yours, and a client of Eddy & Zn. But the Lampas sneak back in every night. <b>Tonight's remix: ${m.name}</b> (${m.line})${b ? ` Your best: <b>${b.grade}</b> · W ${b.score.toLocaleString('nl-NL')} · ${b.runs || 1} run(s).` : ''}`;
+  return (job ? `<b style="color:#a00">JOB: ${job.title} (+W ${job.reward.toLocaleString('nl-NL')})</b><br>` : '') + (dc && dc.id === id ? `<b style="color:#000080">DAILY CHALLENGE today: ${mission.REMIX_MODS[dc.remix.mod].name}</b> <button class="b95" id="goDaily">Wijs de weg · daily challenge</button><br>` : '') + `Challenges: <b>${stars}</b> (S grade, no guns, under par, no hits)<br>` + `<b>${n}</b>: yours, and a client of Eddy & Zn. But the Lampas sneak back in every night. <b>Tonight's remix: ${m.name}</b> (${m.line})${b ? ` Your best: <b>${b.grade}</b> · W ${b.score.toLocaleString('nl-NL')} · ${b.runs || 1} run(s).` : ''}`;
 }
 function bindMap() {
   document.querySelectorAll('[data-pin]').forEach((p) => p.onclick = () => {
     const n = p.dataset.pin, k = p.dataset.k, info = $('pininfo'); beep(600, 0.04);
     if (n === 'Schiptagat') { // the airport (js/freddy.js): where Pa lands
       const due = freddy && freddy.due();
-      info.innerHTML = `<b>Schiptagat</b>: Kaasland's little airport, south of Kaaspark. Charter flights to Costa del Kaas, a kiss &amp; ride, and a snackbar that charges W 9 for a kroket. ${due ? (pcMode === 'van' ? '<b>Pa lands today.</b> <button class="b95" id="goAir">Drive to Schiptagat · pick up Pa</button>' : '<b>Pa lands today.</b> <i>Get in the Oofmobiel to pick him up.</i>') : freddy && freddy.back() ? '<i>Pa is home. Nobody you need to fetch here.</i>' : '<i>Nobody to pick up. Yet.</i>'}`;
+      info.innerHTML = `<b>Schiptagat</b>: Kaasland's little airport, south of Kaaspark. Charter flights to Costa del Kaas, a kiss &amp; ride, and a snackbar that charges W 9 for a kroket. ${due ? '<b>Pa lands today.</b> <button class="b95" id="goAir">Wijs de weg · Schiptagat (A4)</button>' : freddy && freddy.back() ? '<i>Pa is home. Nobody you need to fetch here.</i>' : '<i>Nobody to pick up. Yet.</i>'}`;
       const ga = $('goAir'); if (ga) ga.onclick = () => { closePC(); freddy.pickup(); };
       return;
     }
     if (n === 'Blokaas Specijeren' && blokaas) { // the rivals' hall in Almere (js/blokaas.js)
-      info.innerHTML = blokaas.mapInfo(pcMode === 'van');
+      info.innerHTML = blokaas.mapInfo(true);
       const ga = $('goAlm'); if (ga) ga.onclick = () => { closePC(); startDrive(null, 'almere'); };
       return;
     }
     const d1 = D1.find((x) => x[0] === n), lj = ACT_JOINTS.find((x) => x[0] === n), jt = d1 || lj, act = lj && actOf(lj);
-    const drive = (label) => (pcMode !== 'van' ? '<i>Drive there in the Oofmobiel.</i>' : state.kit.includes('maboota') ? `<button class="b95" id="goM">${label}</button>` : '<i>Get a weapon from The Russian first.</i>');
+    const drive = (label) => (state.kit.includes('maboota') ? `<button class="b95" id="goM">${label}</button>` : '<i>Get a weapon from The Russian first.</i>'); // (2026-11-30) the map only sets the route: Eddy drives there himself
     const lblurb = { Couscouskade: 'The Paravim quay. Boats bring more of them every minute until you cut the mooring lines. Paravim take three hits.', "Za'atarmarkt": 'The Paravim souk. Shoot a stall and its keeper joins the fight.', Sumaksteeg: 'A narrow alley with lookouts and flares.', Harissahof: 'A courtyard of harissa pots. Shoot one and everyone near it burns.', Dadelplein: 'The oasis where they count their money. Sandstorms, and the chests leave once they see you.', 'Kasbah al Gara': 'Ras al Gara’s fortress, and the Paravim ledger.', Joppiehaven: 'Joppiehaven Organic Wrap Bar, on a boardwalk over the marina: the Noshgey Kariot’s front door. Their guards take two hits.', 'De Gouden Molen': 'The windmill on the island. Every faction has sent its last men, and someone you know waits by the chest.', Saffraanpier: 'De Rode Draad, a red restaurant on the saffron pier, and the saffron vault behind it.', Nootmuskade: 'An Abdavissies black-market auction. The bidders run when it kicks off.', Smokkelsloot: 'A boathouse over an indoor smuggling canal. Knock them into the water.', Containerchaos: 'Terminal 7: a maze of container stacks and a dockers’ bar.', Kardemomdok: 'The Abdavissies headquarters. De Abdavis, and the files on Dad’s empire.', Peperhaven: 'The harbour master’s sorting hall, in a blackout. Throw the fuse box or fight in the dark.', Kurkumaloods: 'A yellow loods of containers and barrels, with an overhead crane that sweeps the floor.', Paprikapakhuis: 'A dark Abdavissies storehouse where the shelving blocks sight. Every aisle is a blind corner.', Kruidnagelkade: 'De Gouden Kruidnagel: a packing hall and a casino. The guards carry shotguns.', Komijnkade: 'De Natte Komijn, a kiosk on a stormy quay and the Abdavissies’ first warehouse. Waves break over the edge.', "Kaneelsilo's": 'The Abdavissies cinnamon silos. Open the three silo valves and dump their stock.', Quinoaplantage: 'De Superkorrel: a grain warehouse where shot sack piles burst into blinding dust clouds.', 'Oat-oase': 'A VIP pool party. Guards in pairs, guests who run, and a pool to knock the Noshgey into.', Speltpolder: 'De Oerkorrel Commune, the Noshgey island headquarters. Goeroe Granola, a disco dome, and a golden chest in the greenhouse.', Gembergracht: 'Club Gember under the bridge: a packed dance floor of clubgoers who stampede when the shooting starts.', 'Avocado-akkers': 'De Groene Goudmijn, a greenhouse café and hydroponics lab. Glass walls everywhere.', 'Glutenvrije Gaarde': 'A white townhouse deli, a bamboo garden that blocks sight, and a glass lab behind it.', Havermelkhaven: 'De Volle Korrel, an oat-milk café with the Noshgey oat-milk plant behind it. Shoot a tank and the flood knocks them flat.', 'Kombucha-kwartier': 'The Kombucha Collectief: a palm lounge and a hall of copper fermentation tanks that burst when shot.', Frikandelhaven: 'De Ambachtelijke Frikandel: a harbour café, a disco cellar with strobes and a copper brewery.', Pindasausplein: 'Fort Pindasaus: the Lampas headquarters on a fortified pier. Watchtowers, searchlights, and Jan van Kaas himself.', Bitterbalbuurt: 'Café De Gouden Bitterbal, a brown café next to a white gabled shoarma shop. The Lampas keep their Wilders in the vault below.', Mayonaisemarkt: 'De Witte Klodder on the market square, and behind it the Lampas wholesale depot: a huge open hall full of pallets and spice crates.', 'Halve Kip Plein': 'De Halve Haan, a chicken grill on the corner. Behind it, the office where every Lampas order is booked. Wipe their PCs.', Knoflooksteeg: 'De Knoflookbol, a takeaway hatch in a dark alley. Behind it, three Lampas gambling dens. Go quiet.', Sauzenbuurt: 'Het Dunne Sausje, on the west quay: the Lampas water down the garlic sauce here. Kick over their kettles.', Frietwijk: 'Friettent De Vette Hap: the Lampas’ busiest snack corner. Behind the counter, a kitchen made of glass and a back office full of Wilders.' };
     const blurb = { Kroketkade: 'A Lampas snackbar on the rainy corner of the quay. The kitchen and the garage behind it are full of Lampas.', Uitjesbuurt: 'De Zure Ui, the corner snackbar with a terrace. Underneath: an onion cellar and a Lampas gambling den.' };
     const t = {
-      own: jt ? remixInfo(n, jt[1]) + (pcMode === 'van' ? ' <button class="b95" id="goM">Drive · remix raid</button>' : ' <i>Drive there in the Oofmobiel.</i>') + (n === 'De Gouden Molen' && state.finale ? `<br><b>New Game+${state.ngp ? ` ${state.ngp + 1}` : ''}</b>: keep your Wilders, rank and kit; every territory goes back to its faction and every enemy takes one more hit. <button class="b95" id="goNGP">Start New Game+</button>` : '') : `<b>${n}</b>: your home base. The Eddy & Zn warehouse. ${pcMode === 'van' ? '<button class="b95" id="go">Drive</button>' : ''}`,
-      lost: jt ? remixInfo(n, jt[1]) + (pcMode === 'van' ? ' <button class="b95" id="goM">Drive · retake it</button>' : ' <i>Drive there in the Oofmobiel.</i>') : '',
-      m1: `<b>Spekbuurt</b>: Lampas turf. Slager &amp; Shoarma Spekbuurt sells their watered-down spice, and the back of the butcher's is full of Lampas. <b>Mission 1.</b> ${pcMode !== 'van' ? '<i>Drive there in the Oofmobiel.</i>' : state.kit.includes('maboota') ? '<button class="b95" id="goM">Drive · start mission</button>' : '<i>Get a weapon from The Russian first.</i>'}`,
-      m2: d1 ? `<b>${n}</b>: Lampas turf in Kipkruidenkwartier. ${blurb[n] || ''} <b>Mission ${d1[2]}.</b> ${drive('Drive · start mission')}` : '',
-      next: d1 ? `<b>${n}</b>: part of Kipkruidenkwartier, but the shoarma joints here still buy Lampas spice. <i>Take Spekbuurt first.</i>` : state.district1 ? `<b>${n}</b>: Oud-Vettenburg, the Lampas heartland. Next on the list. <i>(Missions in a later build.)</i> ${pcMode === 'van' ? '<button class="b95" id="goD">Drive to Oud-Vettenburg</button>' : '<i>Drive there in the Oofmobiel.</i>'}` : `<b>${n}</b>: part of Kipkruidenkwartier, but the shoarma joints here still buy Lampas spice. <i>(Coming in the next build.)</i>`,
-      m3: lj ? `<b>${n}</b>: ${act.where} ${lblurb[n] || ''} <b>${act.label ? `${act.label} · mission ${lj[2]}${lj[2] === 6 ? ' (finale)' : ''}` : act.n === 4 ? 'The finale' : `Act ${act.n} · mission ${lj[2]}`}.</b> ${pcMode !== 'van' ? '<i>Drive there in the Oofmobiel.</i>' : state.kit.includes('maboota') ? `<button class="b95" id="goL">Drive to ${n} · start mission</button>` : '<i>Get a weapon from The Russian first.</i>'}` : '',
+      own: jt ? remixInfo(n, jt[1]) + ' <button class="b95" id="goM">Wijs de weg · remix raid</button>' + (n === 'De Gouden Molen' && state.finale ? `<br><b>New Game+${state.ngp ? ` ${state.ngp + 1}` : ''}</b>: keep your Wilders, rank and kit; every territory goes back to its faction and every enemy takes one more hit. <button class="b95" id="goNGP">Start New Game+</button>` : '') : `<b>${n}</b>: your home base. The Eddy & Zn warehouse.`,
+      lost: jt ? remixInfo(n, jt[1]) + ' <button class="b95" id="goM">Wijs de weg · retake it</button>' : '',
+      m1: `<b>Spekbuurt</b>: Lampas turf. Slager &amp; Shoarma Spekbuurt sells their watered-down spice, and the back of the butcher's is full of Lampas. <b>Mission 1.</b> ${state.kit.includes('maboota') ? '<button class="b95" id="goM">Wijs de weg · Spekbuurt</button>' : '<i>Get a weapon from The Russian first.</i>'}`,
+      m2: d1 ? `<b>${n}</b>: Lampas turf in Kipkruidenkwartier. ${blurb[n] || ''} <b>Mission ${d1[2]}.</b> ${drive(`Wijs de weg · ${n}`)}` : '',
+      next: d1 ? `<b>${n}</b>: part of Kipkruidenkwartier, but the shoarma joints here still buy Lampas spice. <i>Take Spekbuurt first.</i>` : state.district1 ? `<b>${n}</b>: Oud-Vettenburg, the Lampas heartland. Next on the list. <i>(Missions in a later build.)</i> <button class="b95" id="goD">Wijs de weg · Oud-Vettenburg</button>` : `<b>${n}</b>: part of Kipkruidenkwartier, but the shoarma joints here still buy Lampas spice. <i>(Coming in the next build.)</i>`,
+      m3: lj ? `<b>${n}</b>: ${act.where} ${lblurb[n] || ''} <b>${act.label ? `${act.label} · mission ${lj[2]}${lj[2] === 6 ? ' (finale)' : ''}` : act.n === 4 ? 'The finale' : `Act ${act.n} · mission ${lj[2]}`}.</b> ${state.kit.includes('maboota') ? `<button class="b95" id="goL">Wijs de weg · ${n} (A10)</button>` : '<i>Get a weapon from The Russian first.</i>'}` : '',
       locked: `<b>${n}</b>: ${act ? act.where : ''} ${lblurb[n] || ''} <i>${act && act.n === 'P' ? (n === 'Couscouskade' ? 'Finish the Noshgey Kariot first.' : n === 'Kasbah al Gara' ? 'Take the other five De Zandwijk places first.' : lj[2] >= 4 ? "Take Za'atarmarkt and Sumaksteeg first." : 'Take Couscouskade first.') : act && act.n === 4 ? 'Finish the Abdavissies first.' : act && act.n === 3 ? (n === 'Komijnkade' ? 'Finish the Noshgey Kariot first.' : n === 'Kardemomdok' ? 'Take the other ten dock territories first.' : n === 'Containerchaos' ? 'Take two of Saffraanpier, Nootmuskade and Smokkelsloot first.' : lj[2] >= 7 ? 'Take Peperhaven or Kurkumaloods first.' : lj[2] >= 5 ? "Take two of Kaneelsilo's, Paprikapakhuis and Kruidnagelkade first." : 'Take Komijnkade first.') : act && act.n === 2 ? (n === 'Joppiehaven' ? 'Finish the Lampas first.' : n === 'Speltpolder' ? 'Take the other nine Hipsterheuvel territories first.' : lj[2] >= 8 ? 'Take two of Gembergracht, Avocado-akkers and Glutenvrije Gaarde first.' : lj[2] >= 5 ? 'Take two of Frikandelhaven, Havermelkhaven and Kombucha-kwartier first.' : 'Take Joppiehaven first.') : n === 'Pindasausplein' ? 'Take the other six Oud-Vettenburg territories first.' : ['Halve Kip Plein', 'Bitterbalbuurt'].includes(n) ? 'Take two of Sauzenbuurt, Knoflooksteeg and Mayonaisemarkt first.' : 'Take Frietwijk first.'}</i>`,
       later: `<b>${n}</b>: Oud-Vettenburg, the Lampas heartland. ${lampasOwned() ? 'Next on the list.' : '<i>Take Frietwijk first.</i>'} <i>(This mission comes in a later build.)</i>`,
       a1: `<b>${n}</b>: Lampas territory. Their watered-down spice, your customers. <i>Locked.</i>`,
@@ -2069,11 +2070,11 @@ function bindMap() {
     }[k];
     info.innerHTML = t;
     const go = $('go'); if (go) go.onclick = () => { closePC(); toast('HOME', 'You\'re already at the warehouse.'); }; // travelling elsewhere must call clearPlayerSplats()
-    const goM = $('goM'); if (goM) goM.onclick = () => { closePC(); const id = jt ? jt[1] : 'spekbuurt'; const rx = owns(id) ? { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } : null; if (rx && rx.retake) { const km = econ.retakeMod(); if (km) rx.mod = km; } mission.enter(id, rx ? { remix: rx } : {}); };
+    const goM = $('goM'); if (goM) goM.onclick = () => { closePC(); wayToJoint(jt ? jt[1] : 'spekbuurt'); }; // the route to its door: on the kade, or down the A10 in its district
     const goD = $('goD'); if (goD) goD.onclick = () => { closePC(); const ks = Object.keys(wijk.WIJKEN).filter(wijkOpen); if (ks.length < 2) { startDrive(); return; } choice('Eddy Jr.', 'A run in the Oofmobiel, no raid. Which district?', [...ks.map((k) => wijk.WIJKEN[k].name), 'Not now'], (i) => { if (i < ks.length) startDrive(null, ks[i]); }); };
     const goNGP = $('goNGP'); if (goNGP) goNGP.onclick = () => { closePC(); startNewGamePlus(); };
     const goL = $('goL'); if (goL) goL.onclick = () => { closePC(); startDrive(lj[1]); };
-    const goDaily = $('goDaily'); if (goDaily) goDaily.onclick = () => { const dc = dailyChallenge(); if (!dc) return; closePC(); mission.enter(dc.id, { remix: dc.remix }); };
+    const goDaily = $('goDaily'); if (goDaily) goDaily.onclick = () => { const dc = dailyChallenge(); if (!dc) return; closePC(); dailyWanted = dc.id; wayToJoint(dc.id); }; // the door asks for the daily challenge when Eddy knocks
   });
   kmap.bind($('winbody'));
 }
@@ -2164,7 +2165,9 @@ junkDefs.forEach((d) => addInteract({
   },
 }));
 addInteract({ obj: desk, pos: () => new THREE.Vector3(-8.8, 0, -18.6), r: 1.8, enabled: () => state.step !== 'talk', label: () => 'Kaasdows XL · log in', act: () => openPC(state.step === 'hire' ? (state.table ? 'hire' : 'shop') : state.step === 'map' ? 'map' : 'sell') });
-addInteract({ obj: oof, pos: () => oof.position, r: 4.2, label: () => (spoed && spoed.vanLabel()) || 'Oofmobiel · get in', act: () => { if (!garage.ensure().clamp && spoed && spoed.vanAct()) return; if (garage.ensure().clamp) { tips.show('clamp'); } if (garage.ensure().clamp) return choice('Oofmobiel', `There's a <b>wheel clamp</b> on the front wheel. Pay the fine (W ${garage.CLAMP_FINE + garage.ticketSum()}${garage.ticketSum() ? ', with your open tickets' : ''}) or get Monteur Mo to cut it off (W ${garage.MO_CLAMP})?`, ['Pay the fine', 'Call Mo', 'Leave it'], (i) => { if (i < 2 && garage.unclamp(i ? 'mo' : 'pay')) openPC('map', 'van'); }); openPC('map', 'van'); }, far: true });
+// the Oofmobiel (2026-11-30, open world): E gets Eddy behind the wheel, no menu. He drives it anywhere in Kipkruidenkwartier,
+// parks it where he likes, and takes it onto the A10 at the oprit at the east end of the kade (see OPEN DRIVE below)
+addInteract({ obj: oof, pos: () => oof.position, r: 4.2, enabled: () => oof.visible && !(fiets && fiets.riding()), label: () => (spoed && spoed.vanLabel()) || (tripPlan ? `Oofmobiel · drive to ${tripPlan.o.to}` : 'Oofmobiel · get in'), act: () => { if (!garage.ensure().clamp && spoed && spoed.vanAct()) { if (tripPlan) driveOof(); return; } if (garage.ensure().clamp) { tips.show('clamp'); } if (garage.ensure().clamp) return choice('Oofmobiel', `There's a <b>wheel clamp</b> on the front wheel. Pay the fine (W ${garage.CLAMP_FINE + garage.ticketSum()}${garage.ticketSum() ? ', with your open tickets' : ''}) or get Monteur Mo to cut it off (W ${garage.MO_CLAMP})?`, ['Pay the fine', 'Call Mo', 'Leave it'], (i) => { if (i < 2 && garage.unclamp(i ? 'mo' : 'pay')) driveOof(); }); driveOof(); }, far: true });
 addInteract({ obj: kangoo, pos: () => kangoo.position, r: 2.6, enabled: () => kangoo.visible && !(mission && mission.active), label: () => (spoed && spoed.shookiBusy() ? "Shooki's Kangoo · loading" : "Shooki's Kangoo"), act: () => (spoed && spoed.shookiBusy()) ? toast('SHOOKI', '"Bro, hands off the Kangoo. Carry a bag if you want to help."', 2.5) : dialogue([['Eddy Jr.', 'A white Renault Kangoo. "SHOOKI KOERIER · 24/7 · FAMILIEPRIJS". There\'s a dent in the back door shaped like a bollard.'], ...(npcs && npcs.met('shooki') ? [['Shooki', ['Don\'t touch the mirror, bro. It\'s held on with tape and love.', 'Diesel, bro. It smells like money.', 'I sleep in the back sometimes. Business is business.', 'Hakan\'s kipkraud goes in the back, the rest goes on top.'][Math.floor(Math.random() * 4)]]] : [])]) });
 
 const SHOP = [
@@ -3598,7 +3601,7 @@ function tick() {
   if (loods && !mOn) loods.update(dt);
   if (johan && !mOn) johan.update(dt);
   if (venues && !mOn) venues.update(dt);
-  buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (vandaag) vandaag.update(dt); if (top10) top10.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
+  buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (vandaag) vandaag.update(dt); if (top10) top10.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
   world.update(dt, player.position, state.step !== 'title' && !mOn && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(pahuis && pahuis.inside()) && !(henk && henk.inside()) && !isInside(player.position) && !(venues && venues.inside())); // rain, snow and lightning on the street (js/kaasweer.js)
   { const P_ = player.position; // the song restyles inside some buildings (js/music.js setStyle), and goes back to the street version outside
     music.setStyle(mOn || tripOn() ? null : venues && venues.inClub(P_) ? 'disco' : venues && venues.inShow(P_) ? 'bollywood' : isInShop(P_) ? 'russian' : isInJoint(P_) ? 'arabic' : null); }
@@ -3637,7 +3640,7 @@ function tick() {
   if (isTouchUI()) touchLabels(current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding()) ? current : null);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
   // camera: Neon Vice-style high top-down, eased
-  const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * Math.min(1, dt * 2); // a car pulls the camera back, more at speed
+  const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : IS_PHONE && !oofDrive.active ? 1.12 + Math.min(0.38, carV / 40) : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * Math.min(1, dt * 2); // a car pulls the camera back, more at speed (less on a phone in town: half the draw calls, 2026-11-30)
   const off = new THREE.Vector3(0, 12.5 * zoom * driveZoom, 6 * zoom * driveZoom);
   if (oofDrive.active && fiets && fiets.current) { // a trip in the Oofmobiel: the camera sits behind the van and turns with it, so the road ahead is up the screen (also on an upright phone)
     const hh = fiets.current.B.h; chaseH += Math.atan2(Math.sin(hh - chaseH), Math.cos(hh - chaseH)) * Math.min(1, dt * 2.6);
@@ -3738,29 +3741,30 @@ function endDay() {
   if (!(o && o.defend)) { if (!econ.canRaid()) { raidRefused(); return null; } econ.startRaid(); }
   return enter1(id, o);
 }; }
+// (2026-11-30, open world) a trip is a plan, not a teleport: this sets the destination and the route, Eddy gets in the Oofmobiel
+// in the street and drives it onto the A10 himself (OPEN DRIVE below). A joint in Kipkruidenkwartier gets the route to its door.
 function startDrive(id = null, wk = null) {
-  if (tripOn() || mission.active) return; // already away
-  if (id ? !econ.canRaid() : !econ.canDrive()) { if (id) raidRefused(); else toast('NOT TODAY', econ.today().plan === 'raid' ? 'Today is a raid day.' : 'One delivery run a day: the Oofmobiel needs a rest. Finish up and end the day.', 3.5); return; }
-  if (id) econ.startRaid(); else econ.work('rit');
-  driveMission = id; driveWijk = id ? null : wk || 'lampas'; const j = id && JOINTS.find((x) => x[1] === id); oofDrive.start({ van: garage.stats(), from: 'Kipkruidenkwartier', to: j ? j[0] : wijk ? wijk.WIJKEN[driveWijk].name : 'Oud-Vettenburg', target: j && j[4], theme: !j ? driveWijk : (PARA.includes(j) ? 'sand' : NOSH.includes(j) ? 'nosh' : ABD.includes(j) || FINAL.includes(j) ? 'docks' : 'lampas'), mission: id ? mission.LEVELS[id].text.banner[0] + ' is just round the corner.' : null, onDone: afterDrive }); }
+  if (tripOn() || mission.active) return;
+  const k = id ? wijkOf(id) : wk || 'lampas';
+  if (id && !k) { wayToJoint(id); return; }
+  const j = id && JOINTS.find((x) => x[1] === id);
+  oofDrive.start({ van: garage.stats(), from: 'Kipkruidenkwartier', to: j ? j[0] : wijk ? wijk.WIJKEN[k].name : 'Oud-Vettenburg', target: j && j[4], theme: k, run: !id, mission: id ? mission.LEVELS[id].text.banner[0] + ' is just round the corner.' : null, onDone: (res) => afterDrive(res, id, k) }); }
 const wijkOpen = (k) => (k === 'almere' ? !!(blokaas && blokaas.almereOpen()) : k === 'pijp' ? true : k === 'air' ? !!(freddy && (freddy.back() || freddy.due())) : k === 'lampas' ? !!state.district1 : k === 'nosh' ? !!state.act1 : !!state.act2);
 const PA_DOOR = { x: 31, z: -59.9 }; // Freddy Sr.'s front door on the Komijnstraat (js/pahuis.js)
 const makePa = () => makePerson({ ps2: LOOKS.eddySr, headKind: 'sr', shirt: 0x232a40, front: 'sr', pants: 0x4a4a52, shoes: 0x2a2018, belly: 0.6, skin: 0xdc9c82, scale: 0.96 }); // a district opens when the story reaches it
 const wijkOf = (id) => { const j = ACT_JOINTS.find((x) => x[1] === id); return !j ? null : PARA.includes(j) ? 'sand' : NOSH.includes(j) ? 'nosh' : ABD.includes(j) || FINAL.includes(j) ? 'docks' : 'lampas'; };
-const raidOnFoot = (id, inStreet) => { if (!econ.canRaid()) { raidRefused(); return; } const rx = owns(id) ? { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } : null; if (rx && rx.retake) { const km = econ.retakeMod(); if (km) rx.mod = km; } mission.enter(id, { ...(rx ? { remix: rx } : {}), onFoot: true, inStreet }); }; // knocked on the joint's door in the open world: straight in, no van drive-in
-function afterDrive(res) {
+const raidOnFoot = (id, inStreet) => { if (!econ.canRaid()) { raidRefused(); return; } const dc = dailyWanted === id ? dailyChallenge() : null; dailyWanted = null; if (dc && dc.id === id) { mission.enter(id, { remix: dc.remix, onFoot: true, inStreet }); return; } const rx = owns(id) ? { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } : null; if (rx && rx.retake) { const km = econ.retakeMod(); if (km) rx.mod = km; } mission.enter(id, { ...(rx ? { remix: rx } : {}), onFoot: true, inStreet }); }; // knocked on the joint's door in the open world: straight in, no van drive-in
+function afterDrive(res, id = null, k = 'lampas') {
   clearPlayerSplats(); clock.getDelta();
+  if (res.cancelled) return; // another route was set before Eddy reached the oprit
   if (res.arrived) {
-    addMoney(res.pay); state.drives = state.drives || {};
+    if (res.pay) addMoney(res.pay); state.drives = state.drives || {};
     state.drives.oudvettenburg = Math.min(state.drives.oudvettenburg ?? 1e9, Math.round(res.time));
-    if (driveMission) { const id = driveMission; driveMission = null; econ.driveDone(true); writeSave(); const wk = wijkOf(id);
-      if (wk && wijk) { wijk.enter(wk, { target: id }); return; } // arrived: Eddy is in the district, the joint is down the street (js/wijk.js)
-      mission.enter(id, owns(id) ? { remix: { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } } : {}); return; }
-    if (wijk) { econ.driveDone(true); wijk.enter(driveWijk || 'lampas'); return; } // a run without a raid: look around the Lampas streets
-    toast('BACK AT THE WAREHOUSE', `Oud-Vettenburg scouted. +W ${res.pay}. The day isn't over: rack pallets, deliver, then sleep to end it.`, 4.5);
-  } else { driveMission = null; toast('BACK AT THE WAREHOUSE', 'The Oofmobiel limps home on three wheels.', 3); }
-  econ.driveDone(!!res.arrived); // a scout job pays out
-  setTimeout(() => tips.show('day'), 4600); // a delivery run doesn't end the day: Eddy does, by sleeping
+    econ.driveDone(true); writeSave();
+    if (wijk) { wijk.enter(k, { target: id, drive: true }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
+    if (id) { mission.enter(id, owns(id) ? { remix: { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } } : {}); return; }
+  } else toast('BACK AT THE WAREHOUSE', 'The Oofmobiel limps home on three wheels.', 3);
+  if (res.paid) setTimeout(() => tips.show('day'), 4600); // a delivery run doesn't end the day: Eddy does, by sleeping
   writeSave(); updateObjective();
 }
 deviceHints();
@@ -3817,6 +3821,10 @@ inricht = createInrichten({ THREE, scene, camera, canvas, state, prod, loods, wo
 addInteract({ pos: () => (inricht.active() ? new THREE.Vector3(0, -99, 0) : loods.inside() ? new THREE.Vector3(loods.hallAt[0] + 1.0, 0, loods.hallAt[1] - 1.6) : new THREE.Vector3(-9.1, 0, WH.z0 + 1.0)), r: 1.3,
   enabled: () => !inricht.active() && (loods.inside() || isInside(player.position)) && !state.inDialogue && inricht.PIECES.some((q) => q.here(loods.inside() ? 'hall' : 'shed')),
   label: () => `Inrichten · place the machines (${Math.round((inricht.eff() - 1) * 100) >= 0 ? '+' : ''}${Math.round((inricht.eff() - 1) * 100)}% kilos)`, act: () => inricht.open(loods.inside() ? 'hall' : 'shed') });
+// (2026-11-30, open world) the two homes have front doors again, out in the streets: the Bovenwoning above Bakkerij Komijn on
+// the Komijnstraat, the Grachtenpand on the kade in Uitjesbuurt. No more Home button in the van.
+HOME_DOORS[1] = { x: -38.5, z: -60.42, facade: true, stand: { x: -38.5, z: -59.7 }, face: 0 };
+HOME_DOORS[2] = { x: -262, z: -6.42, facade: true, stand: { x: -262, z: -5.7 }, face: 0 };
 woning = createWoning({ paper: { ok: () => UNLOCK.krant.ok(), unread: () => world.unread(), open: () => openPC('krant') }, placeKluis: (x, z) => mission.placeKluis(x, z), endDay: () => endDay(), hokDoor: (open) => { hokDoorSolid.off = open; hokDoor.leaf.visible = !open; hokDoor.pl.material.map = open ? hokDoor.plOpen : hokDoor.plShut; hokDoor.pl.material.needsUpdate = true; },
   vanStand: () => ({ x: oof.position.x, z: oof.position.z + 1.9 }), THREE, scene, box, cyl, lam, canvasTex, signTex, solid, solids, addInteract, player, state, econ, rankOf, addMoney, toast, dialogue, choice, beep, music, repaint,
   save: () => writeSave(), setBounds: (b) => { BOUNDS.cur = b; }, openPC: (tab) => openPC(tab), doors: HOME_DOORS,
@@ -3832,7 +3840,7 @@ chats = createChats({ state, econ, wk, beep, toast, met: (id) => npcs.met(id), p
   freddyBack: () => !!(freddy && freddy.back()), freddyChat: () => freddy && freddy.chat(),
   order: () => { const e = econ.ensure(); if (e.phoneOrder || e.phoneDay === e.day) return null; const kg = [5, 6, 8, 10][Math.floor(Math.random() * 4)]; econ.phoneOrder(kg); e.phoneDay = e.day; return `${kg} kg Kip Shoarma for Hakan. Shooki drops it off at the next market day: keep enough in stock (Dagrapport).`; } });
 if (faces) { faces[MCW_NAME] = null; const im = new Image(); im.onload = () => { faces[MCW_NAME] = MCW_IMG; }; im.src = MCW_IMG; }
-freddy = createFreddy({ airport: (job) => !!(wijk && job && wijk.enter('air', { job })), paHouse: () => { if (buurt) buurt.setPoint(PA_DOOR.x, PA_DOOR.z, "Pa's huis"); }, state, econ, dad, dadSolid, player, animate, dialogue, choice, toast, beep, addMoney, save: () => writeSave(), objective: () => updateObjective(), phone: () => phone, drive: () => oofDrive, van: () => garage.stats(), afterDrive: () => { clearPlayerSplats(); clock.getDelta(); },
+freddy = createFreddy({ airport: (job) => !!(wijk && job && wijk.enter('air', { job, drive: true })), paHouse: () => { if (buurt) buurt.setPoint(PA_DOOR.x, PA_DOOR.z, "Pa's huis"); }, state, econ, dad, dadSolid, player, animate, dialogue, choice, toast, beep, addMoney, save: () => writeSave(), objective: () => updateObjective(), phone: () => phone, drive: () => oofDrive, van: () => garage.stats(), afterDrive: () => { clearPlayerSplats(); clock.getDelta(); },
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) || isPaused(),
   hidden: () => state.step === 'title' || mission.active || tripOn() || !!(woning && woning.inside()) || !!(pahuis && pahuis.inside()) || !!(henk && henk.inside()) });
 activists = createActivists({ keepOut, bell: ringBell, knock: (vx, vz, up) => bump(vx, vz, up), indoors: () => isInside(player.position) || !!(loods && loods.inside()) || !!(woning && woning.inside()),
@@ -3869,7 +3877,7 @@ blokaas = createBlokaas({ scene, lam, box, passerBy, personBubble, animate, play
     stockCell: () => { const b = document.querySelector('#winbody [data-sellst]'); return b ? b.closest('td') : null; },
     table: (t) => [...document.querySelectorAll('#winbody table.list')].find((e) => e.textContent.includes(t)) || null,
     cell: (t) => [...document.querySelectorAll('#winbody td')].find((e) => e.textContent.includes(t)) || null,
-    junkLeft: () => junkDefs.length - state.listed.size, isInShop: () => isInShop(player.position),
+    junkLeft: () => junkDefs.length - state.listed.size, isInShop: () => isInShop(player.position), inVan: () => !!(fiets && oofVeh && fiets.current === oofVeh),
     pos: {
       dad: () => (dad.visible ? at(dad) : null), desk: () => V(-8.8, -19.2, 2.4), door: () => V((PS.doorX0 + PS.doorX1) / 2, PS.z1 + 0.4, 2.6),
       russian: () => at(russian), oof: () => at(oof), shooki: () => castPos('shooki'), joop: () => castPos('joop'),
@@ -3948,7 +3956,7 @@ politie = createPolitie({ THREE, scene, player, state, lam, RC, lifeWin, toast, 
   onChase: () => stats.add('chases'), onEscape: () => stats.add('escapes'), onArrest: (paid) => { stats.add('arrests'); stats.add('fines', paid); brep.add('kade', -4, 'arrested on the street'); }, passTime: (h) => klok.pass(h) });
 roam = createRoam({ lampPool, THREE, scene, player, state, streetPiece, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
   busy: () => !!(mission.active || tripOn()) || state.inDialogue || choiceOpen, SROW, RC, FAR, WALK, HOME: { x0: -70, x1: 84 }, low: IS_PHONE, snapCam: () => window.__sme.snapCam(),
-  owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && !tutorial.active(), setArea: (t) => { $('area').textContent = t; },
+  owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && (!tutorial.active() || tutorial.at('raid')) /* the first raid: Eddy drives to Spekbuurt down the kade himself */, setArea: (t) => { $('area').textContent = t; },
   raid: (id) => raidOnFoot(id),
   clientLine: (cid) => { const c = CLIENTS.find((x) => x.id === cid); if (!c) return null; const b = BLENDS.find((x) => x.id === c.blend), have = Math.floor((econ.ensure().blends[c.blend] || { kg: 0 }).kg), st = brep ? brep.tierOf(brep.get(cid)).name : ''; return [c.who, `${c.kg} kg ${b ? b.name : c.blend} every market day, Eddy. ${have >= c.kg ? 'I see you have it on the shelf. Good.' : `You have ${have} kg. Don\u2019t make me call the Lampas.`}${st ? ` (The buurt: ${st}.)` : ''}`]; } });
 wijk = createWijk({ jointSize: (id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }, prebuild: (id) => mission.prebuild(id), shiftCam: (dx, dz) => { camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz; }, onEnter: (t) => { if (spoed) spoed.onEnter(t); if (blokaas) blokaas.onEnter(t); }, shopBuild: (key, nm, h) => !!(blokaas && blokaas.shopBuild(key, nm, h)), makePa, animate: (p, v, dt) => animate(p, v, dt), beep, airJob: () => (freddy ? freddy.airJob() : null), lampPool, THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat, signTex, addInteract, toast, dialogue, choice,
@@ -3958,7 +3966,7 @@ wijk = createWijk({ jointSize: (id) => { const d = mission.LEVELS[id]; return d 
   joints: (key) => ACT_JOINTS.filter((j) => wijkOf(j[1]) === key).map(([name, id, , ok]) => ({ name, id, open: () => !!ok(), owned: () => owns(id), retaken: () => econ.isRetaken(id) })),
   adoptVan: (van, sol) => fiets.adopt(van, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: sol, half: 2.5, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } }),
   mount: (v) => fiets.mount(v), riding: () => (fiets ? fiets.current : null), isOpen: wijkOpen,
-  trip: (o) => oofDrive.start({ van: garage.stats(), noPay: true, skipStreet: true, arrived: '', ...o }),
+  trip: (o) => { const home = o.to === 'Kipkruidenkwartier', d0 = o.onDone; return oofDrive.start({ van: garage.stats(), noPay: true, skipStreet: true, arrived: '', ...o, onDone: (res) => { if (home && res && res.arrived) arriveHome(); if (d0) d0(res); } }); }, // home: off the A10 onto the kade, still at the wheel
   raid: raidOnFoot, clientLine: () => null, dismount: () => { if (fiets && fiets.riding()) fiets.dismount(); }, busy: () => !!mission.active || state.inDialogue || choiceOpen,
   goHome: () => { player.visible = true; player.position.set(oof.position.x + 1.9, 0, oof.position.z + 2.2); player.rotation.set(0, 0, 0); } });
 pahuis = createPaHuis({ THREE, scene, player, state, box, cyl, lam, canvasTex, signTex, solid, addInteract, dialogue, toast, beep, makePa, animate: (p, v, dt) => animate(p, v, dt), door: PA_DOOR,
@@ -4001,7 +4009,7 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
   makeBag: (id) => prod.makeBag(id), makeNaknik: () => makePerson({ ps2: LOOKS.naknik, headKind: 'nak', shirt: 0xec7d2c, front: 'nak', pants: 0xc45e1a, shoes: 0x3a2a1a, belly: 0.8, skin: 0xe8b890, scale: 0.68, rolled: true }),
   makeShooki: () => { const c = npcs.CAST.find((q) => q.id === 'shooki'); return makePS2Person(lookFromPerson(c.look, HEADS), { scale: c.look.scale, scene }); },
   passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt), naknik: () => state.naknik | 0, kangooOn: () => !!state.district1 && !!(npcs && npcs.met('shooki')),
-  drive: (o) => oofDrive.start(o), driving: () => oofDrive.active, par: oofDrive.PAR, vanStats: () => garage.stats(), clamp: () => !!garage.ensure().clamp, wijk,
+  drive: (o) => oofDrive.start(o), driving: () => oofDrive.active || !!tripPlan, par: oofDrive.PAR, vanStats: () => garage.stats(), clamp: () => !!garage.ensure().clamp, wijk,
   riding: () => (fiets ? fiets.current : null), dismount: () => { if (fiets && fiets.riding()) fiets.dismount(); }, closePC: () => closePC(), openDoor: () => { if (shutterTarget < 1) openShutter(); },
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done) && !mission.active && !tripOn(), away: () => !!mission.active || tripOn(),
   fmtH: (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`, onDelivered: (who) => { if (stats) stats.add('spoed'); if (brep && who === 'eddy') brep.add('kade', 0.5); } });
@@ -4009,7 +4017,7 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
 leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCars(), low: IS_PHONE, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6 } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
-window.__sme = { rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
+window.__sme = { get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
 aeroWorld = createAeroWorld({ THREE, scene, renderer, hemi, sun, water, post, busy: () => mission.active });
 // running people over (js/ramming.js). Tristan 2026-11-29: "not on everybody ... the bike lane ... the dogwalker". The vehicle is a
 // capsule from its tail to its nose, so the front wheel or the bumper hits, not only Eddy's seat; everybody on the street counts:
@@ -4072,6 +4080,74 @@ fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (o
   THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: 2.2, z: -6.2, h: Math.PI / 2 },
   onCrash: (v, sp) => { if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
   busy: () => mission.active, frozen: () => state.inDialogue || state.inPC || !!(phone && phone.isOpen) || isPaused(), knocked: () => knock.t > 0 && !tripOn() });
+// ================================================================== OPEN DRIVE (2026-11-30, Tristan: "driving to and from every location
+// should be open world"). The Oofmobiel on the kade is a car in the ride system like any other: E gets Eddy behind the wheel, he
+// drives it anywhere in Kipkruidenkwartier and parks it where he likes. Every trip out of the district (the map's "Wijs de weg",
+// a spoed run, Pa at Schiptagat, a Nachtklus) is a plan: the route arrow points at the van, then at the A10 oprit at the east end
+// of the kade. Only there, where he leaves the district, does the screen go dark and the snelweg load (js/rit.js), so a phone
+// never holds two districts at once. Back home he comes off the A10 onto the kade still at the wheel.
+const OOF_BAY = { x: oof.position.x, z: oof.position.z, r: oof.rotation.y }, OOF_SOL = { minx: oofSolid.minx, maxx: oofSolid.maxx, minz: oofSolid.minz, maxz: oofSolid.maxz };
+const opritX = () => Math.min(213, WALK.x1 - 3);
+let oofT = 0, opritAsk = false, tutRoute = false;
+oofVeh = fiets.adopt(oof, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: oofSolid, half: 2.5, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } });
+function parkOofBay() { oof.position.set(OOF_BAY.x, 0, OOF_BAY.z); oof.rotation.set(0, OOF_BAY.r, 0); Object.assign(oofSolid, OOF_SOL); }
+function driveOof() {
+  if (!oofVeh || mission.active || tripOn() || fiets.riding() || !oof.visible) return;
+  fiets.mount(oofVeh); if (fiets.current !== oofVeh) return; oofT = 0; opritAsk = false;
+  if (tripPlan) { if (buurt) buurt.setPoint(opritX(), RC + 1.5, `A10 · ${tripPlan.o.to}`); toast(tripPlan.o.to.toUpperCase(), `Drive <b>east</b> along the kade to the <b>A10 oprit</b> (the arrow). The snelweg takes you to ${tripPlan.o.to}.`, 4.5); }
+  else toast('OOFMOBIEL', 'Drive anywhere in Kipkruidenkwartier and park where you like (<b>E</b> to get out). The other districts are down the <b>A10</b>: the oprit is at the east end of the kade.', 4.5);
+}
+{ const startIn = oofDrive.start; oofDrive.start = (o) => { // the outermost wrapper: a trip from home waits for Eddy at the oprit
+  if (o.skipStreet) return startIn(o); // from a district (js/wijk.js) or the oprit itself: straight onto the snelweg
+  if (tripOn() || mission.active) return false;
+  if (tripPlan && tripPlan.o.onDone) { const old = tripPlan.o; tripPlan = null; old.onDone({ arrived: false, cancelled: true, pay: 0, time: 0 }); }
+  tripPlan = { o, cue: johan.driveCue() }; // Johan's Miata only meets the van on the kade (js/johan.js)
+  const riding = fiets.current === oofVeh;
+  if (buurt) { if (riding) buurt.setPoint(opritX(), RC + 1.5, `A10 · ${o.to}`); else buurt.setPoint(oof.position.x, oof.position.z + 2.6, 'Oofmobiel'); }
+  toast(`ROUTE · ${o.to.toUpperCase()}`, riding ? `East along the kade to the <b>A10 oprit</b>, then the snelweg to ${o.to}.` : `Get in the <b>Oofmobiel</b> and drive east along the kade to the <b>A10 oprit</b>. The snelweg takes you to ${o.to}.`, 5);
+  updateObjective(); return true;
+};
+oofDrive.go = (o) => startIn(o); }
+function opritGo() { // onto the A10: the loading screen, and the snelweg
+  const P = tripPlan; if (!P) return; tripPlan = null;
+  const o = { ...P.o }; let paid = false;
+  if (o.run) { if (econ.canDrive()) { econ.work('rit'); paid = true; } else o.noPay = true; } // the day's paid delivery run, or just a drive
+  const done = o.onDone; o.onDone = (res) => { res.paid = paid; if (done) done(res); };
+  if (fiets.current === oofVeh) fiets.dismount();
+  parkOofBay(); if (buurt) buurt.clearRoute();
+  oofDrive.go({ ...o, skipStreet: true }); if (!oofDrive.active) { tripPlan = P; driveOof(); } // refused (a mission, a ride): keep the plan
+}
+function oprit() {
+  if (tripOn() || mission.active || state.inDialogue || choiceOpen || opritAsk) return;
+  opritAsk = true; oofVeh.B.v = 0;
+  if (tripPlan) { opritGo(); return; }
+  const ks = Object.keys(wijk.WIJKEN).filter(wijkOpen), W = wijk.WIJKEN;
+  choice('A10', 'The oprit at the end of the kade. Where to? <small>(Set a route on the PC map and the van knows the way.)</small>', [...ks.map((k) => `${W[k].name} · ${k === 'air' ? 'A4' : W[k].road || 'A10'}`), 'Turn back'], (i) => { if (i < ks.length) { startDrive(null, ks[i]); opritGo(); } });
+}
+function arriveHome() { // off the A10, onto the kade, still at the wheel: the warehouse is down the street
+  if (!oofVeh) return; const x = opritX() - 9, z = RC - 1.4;
+  if (roam) { const c = roam.chunks.find((q) => x >= q.a && x < q.b); if (c && state.step === 'free') roam.prebuild(c.id); } // built behind the loading screen
+  oof.position.set(x, 0, z); oof.rotation.set(0, Math.PI, 0); oof.visible = true; player.position.set(x, 0, z);
+  fiets.mount(oofVeh); oofVeh.B.v = 6; oofT = 0; opritAsk = true;
+  if (buurt) buurt.setPoint(OOF_BAY.x, OOF_BAY.z + 3, 'Eddy & Zn');
+  window.__sme.snapCam(); toast('KIPKRUIDENKWARTIER', 'Off the A10 and back on the kade. The warehouse is down the street: park the Oofmobiel wherever you like.', 4);
+}
+function wayToJoint(id) { // "Wijs de weg" to a joint: down the A10 to its district, or along the kade to its door
+  if (wijkOf(id)) { startDrive(id); return; }
+  const c = roam && roam.chunks.find((q) => q.joint === id), j = JOINTS.find((x) => x[1] === id), nm = j ? j[0] : id;
+  if (!c || !buurt) return; if (tripPlan) { const old = tripPlan.o; tripPlan = null; if (old.onDone) old.onDone({ arrived: false, cancelled: true, pay: 0, time: 0 }); } // a new route replaces a planned trip
+  buurt.setPoint(c.door.x, c.door.z + 0.6, nm);
+  toast(`ROUTE · ${nm.toUpperCase()}`, `${c.door.x < 0 ? 'West' : 'East'} along the kade, in ${c.name}. Walk, bike or take the Oofmobiel, park up and knock on the door (<b>E</b>).`, 5);
+}
+function openDriveTick(dt) {
+  if (!oofVeh || tripOn()) return;
+  if (tutorial.active() && tutorial.at('raid') && !tutRoute && buurt && roam) { tutRoute = true; const c = roam.chunks.find((q) => q.joint === 'spekbuurt'); if (c) buurt.setPoint(c.door.x, c.door.z + 0.6, 'Spekbuurt'); }
+  if (fiets.current !== oofVeh) return;
+  const B = oofVeh.B; oofT += dt;
+  if (opritAsk && (B.x < opritX() - 8 || Math.abs(B.z - RC) > 8)) opritAsk = false;
+  if (tripPlan && tripPlan.cue && oofT > 6 && B.x > 30 && Math.abs(B.v) < 1.2 && !state.inDialogue) { const c = tripPlan.cue; tripPlan.cue = null; c.onMeet(() => {}); } // Johan pulls up when Eddy stops
+  if (B.x >= opritX() - 3 && Math.abs(B.z - RC) < 6 && oofT > 1) oprit();
+}
 // ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet
 dents = createDents({ THREE, scene, beep });
 ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep, animate,
