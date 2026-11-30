@@ -45,7 +45,7 @@ export function createDents({ THREE, scene, beep }) {
   }
 
   function hit(obj, point, dir, power) {
-    if (!obj || power < 1.5) return;
+    if (!obj || power < 3) return; // (playtest 2026-11-30) a nudge at parking speed leaves no dent: only a real knock bends metal
     const u = obj.userData; u.dmg = Math.min(1, (u.dmg || 0) + power * 0.035);
     const R = Math.min(1.2, 0.5 + power * 0.06), depth = Math.min(MAX_DENT, 0.05 + power * 0.03);
     obj.updateMatrixWorld(true);
