@@ -53,7 +53,8 @@ export function createStraatLeven(deps) {
       for (const o of cars) if (o !== c && o.on && o.s === c.s && o.dir === c.dir) { const d = (o.g.position.x - p.x) * c.dir; if (d > 0) gap = Math.min(gap, d - c.half - o.half); }
       for (const b of BL) if (Math.abs(b.z - p.z) < b.ez + 0.85) { const d = (b.x - p.x) * c.dir - c.half - b.ex; if (d > -1.5) gap = Math.min(gap, d); } // never through a car
       const B = c.s.rings && c.s.ring ? bend(c.s.rings, p.x + c.dir * 4, c.z0, c.s.ring.car, c.s.ring.L) : null, top = B ? 4.6 : 7.5; // slow into the rotonde
-      const want = c.shoved || gap < 1.5 ? 0 : gap < 9 ? Math.min(top, gap * 0.9) : top; c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 5 : 1.2));
+      let want = c.shoved || gap < 1.5 ? 0 : gap < 9 ? Math.min(top, gap * 0.9) : top;
+      if (E.car && gap >= 9 && !c.shoved && -dE > 0 && -dE < 18 && Math.abs(E.z - p.z) < 1.7 && Math.sin(E.h) * c.dir > 0.7) { want = Math.max(want, Math.min(B ? 7 : 15, Math.abs(E.v) + 2)); c.hurry = 1; } else c.hurry = 0; // Eddy's van on our bumper (playtest 2026-11-30): speed up, don't get shoved down the street c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? 5 : c.hurry ? 3.5 : 1.2));
       p.x += c.dir * c.v * dt;
       if (!c.shoved && c.s.rings && c.s.ring) { const b = bend(c.s.rings, p.x, c.z0, c.s.ring.car, c.s.ring.L); p.z = b ? b.z : c.z0; c.g.rotation.y = Math.atan2(-(b ? b.slope : 0) * c.dir, c.dir); }
       if (!c.shoved) Object.assign(c.sol, { minx: p.x - c.half, maxx: p.x + c.half, minz: p.z - 0.85, maxz: p.z + 0.85, off: false }); // (rammed: js/ramming.js moves its box)
