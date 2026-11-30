@@ -47,7 +47,8 @@ export class Music {
   // ---- song: C - G - Am - F, funky bass, offbeat stabs, a sunny hook
   schedule() {
     const spb = 60 / (STYLE_BPM[this.style] || this.bpm) / 4; // seconds per 16th
-    while (this.next < this.ctx.currentTime + 0.12) { this.play(this.step, this.next, spb); this.next += spb; this.step = (this.step + 1) % 128; }
+    const mute = this.duckK === 0 && this.master && this.master.gain.value < 0.002; // fully ducked under the fight score: keep the beat, build no nodes
+    while (this.next < this.ctx.currentTime + 0.12) { if (!mute) this.play(this.step, this.next, spb); this.next += spb; this.step = (this.step + 1) % 128; }
   }
   play(step, t, spb) {
     if (this.style && STYLES[this.style]) { STYLES[this.style].call(this, step, t, spb); return; }
