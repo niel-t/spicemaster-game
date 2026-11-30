@@ -7,7 +7,7 @@ const F = 'assets/fonts/';
 const sel = (fam, adj) => [['selawkl', 300], ['selawk', 400], ['selawksb', 600], ['selawkb', 700]]
   .map(([f, w]) => `@font-face{font-family:"${fam}";src:url("${F}${f}.woff2") format("woff2");font-weight:${w};font-display:swap;size-adjust:${adj}%}`).join('');
 const nun = (fam, w, adj) => `@font-face{font-family:"${fam}";src:url("${F}nunito-var.woff2") format("woff2");font-weight:${w};font-display:swap;size-adjust:${adj}%}`;
-const LCD = `@font-face{font-family:"Shmokia LCD";src:url("${F}vt323.woff2") format("woff2");font-display:swap}`; // the phone's screen stays a pixel LCD in both
+const LCD = `@font-face{font-family:"Shmokia LCD";src:url("${F}vt323.woff2") format("woff2");font-display:swap}`; // old pixel face; the Shmokia itself is Aero glass now (phone.js declares its own Selawik/Nunito faces)
 const CLASSIC_CSS = LCD + `@font-face{font-family:"Bungee";src:url("${F}bungee.woff2") format("woff2");font-display:swap}@font-face{font-family:"Rubik";src:url("${F}rubik-var.woff2") format("woff2");font-weight:300 900;font-display:swap}@font-face{font-family:"VT323";src:url("${F}vt323.woff2") format("woff2");font-display:swap}@font-face{font-family:"Press Start 2P";src:url("${F}press-start-2p.woff2") format("woff2");font-display:swap}`;
 const AERO_CSS = LCD + sel('Rubik', 104) + sel('VT323', 74) + nun('Bungee', 900, 104) + nun('Press Start 2P', 900, 128) + sel('Aero Text', 100) + nun('Aero Display', '200 1000', 100);
 

@@ -3101,7 +3101,7 @@ const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const RAZIM_LOOK = { head: { skin: 0xd6a888, hair: '#1e1814', brow: '#1a1410', bald: true, hairLine: 64, sideLine: 112, backLine: 140, mouth: 'smile', glasses: true, iris: '#3a2a1e' }, shirt: 0x1c1c22, pants: 0x2c3446, shoes: 0x1a1a1a, belly: 0.05, skin: 0xd6a888 };
 // Razim is Neon Vice's Money Man (same person), but in his own black sweater (Tristan's call): slim, glasses, bald (only a scatter of hair, so head.bald). Portrait: assets/face_razim.jpg.
 // He talks like him too: fast, transactional, always pricing something. And shoarma.
-const RAZ_ASK = ['That machine? W 400. I\'d give you 350. Today only.', 'Everybody has a price, Eddy. Your Naknikim? Priceless. Also W 9 an hour.', 'You know what this place needs? A receipt printer.', 'What does this machine do?', 'Is that a Naknik? Hi Naknik!', 'Eddy. Shoarma after this?', 'Can I press this button?', 'Your dad still has that moustache?', 'I could work here. I\'d be good.', 'Ok but after this, shoarma.', 'Eddy, look, I can do a cartwheel. ...No I can\'t.'];
+const RAZ_ASK = ['That machine? W 400. I\'d give you 350. Today only.', 'Everybody has a price, Eddy. Your Naknikim? Priceless. Also W 9 an hour.', 'You know what this place needs? A receipt printer.', 'What does this machine do?', 'Is that a Naknik? Hi Naknik!', 'Eddy. Shoarma after this?', 'Can I press this button?', 'Your dad still has that moustache?', 'I could work here. I\'d be good.', 'Ok but after this, shoarma.', 'Eddy, look, I can do a cartwheel. ...No I can\'t.', 'Wat doet deze machine? ...I practise Dutch. How was it?', 'Ik werk hier ook, ja? Joke. Unless?', 'Hoeveel kost? That one I know. Hoeveel kost everything?'];
 function razimVisit() {
   if (razim || state.step !== 'free' || state.inPC || state.inDialogue || mission.active) return false;
   const from = Math.random() < 0.5 ? -1 : 1;
@@ -3149,16 +3149,16 @@ function updateRazim(dt) {
   else if (!razim.talked && !state.inDialogue && !state.inPC) {
     razim.talked = true; animate(p, 0, dt);
     tips.show('razimVisit');
-    dialogue([['Razim', rnd(['EDDY! I was just walking by. For forty minutes. Around your place.', 'Surprise! You didn\'t answer, so I came. A taxi here was W 22, so you owe me a broodje. Minimum.', 'Eddy! I priced your warehouse on the way in. Don\'t worry about it. Shoarma?', 'Eddy! I texted, you didn\'t reply, so I thought: he\'s probably dead. You\'re not dead! Shoarma?'])]],
+    dialogue([['Razim', rnd(['EDDY! I was just walking by. For forty minutes. Around your place.', 'Surprise! You didn\'t answer, so I came. A taxi here was W 22, so you owe me a broodje. Minimum.', 'Eddy! I priced your warehouse on the way in. Don\'t worry about it. Shoarma?', 'Eddy! I texted, you didn\'t reply, so I thought: he\'s probably dead. You\'re not dead! Shoarma?', 'Eddy! Ik kom op bezoek! ...Is correct? I come to visit you. Surprise. Shoarma?'])]],
       () => choice('Razim', '<i>Razim is here. In person. Razim wants shoarma.</i>', ['Tamam, one broodje. Quick. (W 15)', 'I\'m working, Razim.', 'I\'m not in Nederland.'], (i) => {
         if (i === 0) {
           if (state.money >= 15) addMoney(-15);
-          dialogue([['Eddy Jr.', 'Tamam. One broodje. Quick.'], ['Razim', rnd(['YES! Best friend! ...You\'re paying, right? You\'re paying.', 'Quick, quick. I eat fast. You know I eat fast.']) ], ['Razim', 'Ahh. Shoarma with Eddy. Now my day is complete. See you tomorrow!']],
+          dialogue([['Eddy Jr.', 'Tamam. One broodje. Quick.'], ['Razim', rnd(['YES! Best friend! ...You\'re paying, right? You\'re paying.', 'Quick, quick. I eat fast. You know I eat fast.', 'Dank je wel voor de broodje! ...Het broodje? De? Dutch is a scam, Eddy.']) ], ['Razim', 'Ahh. Shoarma with Eddy. Now my day is complete. See you tomorrow!']],
             () => { leave(['thanks for the broodje!!', 'best day', 'tomorrow again?']); toast('BROODJE MET RAZIM', 'He ate his and half of yours. Somehow you feel a bit better.', 3.5); writeSave(); });
         } else if (i === 1) {
           dialogue([['Eddy Jr.', 'I\'m working, Razim.'], ['Razim', 'No problem! I\'ll just watch. I\'m very quiet. You won\'t even notice me.']], () => { razim.follow = 35 + Math.random() * 20; razim.ask = 3; });
         } else {
-          dialogue([['Eddy Jr.', 'I\'m not in Nederland.'], ['Razim', rnd(['Eddy. I am LOOKING at you. I can touch your face.', 'Ok. When you\'re back in Nederland, I\'m right here. Standing here. In Nederland.'])]], () => { personBubble(p, 'Ok bye! Not-in-Nederland Eddy!', '#b4cc7a'); leave(['you\'re funny', 'you were literally there', 'shoarma when you\'re "back"?']); });
+          dialogue([['Eddy Jr.', 'I\'m not in Nederland.'], ['Razim', rnd(['Eddy. I am LOOKING at you. I can touch your face.', 'Ok. When you\'re back in Nederland, I\'m right here. Standing here. In Nederland.', 'Jij bent niet hier? Ik zie jij. I see you, Eddy. Very clearly.'])]], () => { personBubble(p, 'Ok bye! Not-in-Nederland Eddy!', '#b4cc7a'); leave(['you\'re funny', 'you were literally there', 'shoarma when you\'re "back"?']); });
         }
       }, null));
   }
@@ -3168,8 +3168,8 @@ function updateRazim(dt) {
 // things."), chats whenever Eddy walks past, and sometimes makes it rain: the Money Man's stack of cash, a few Wilders
 // "for luck". mission.js calls arrived() after the drive-in and left() on the way out. Never on a Nachtklus or a siege.
 let razimM = null;
-const RAZ_M_HI = ['Eddy! Small world. I was in the area. Pricing things.', 'You\'re going in there? I give you good odds. W 300 on you, W 200 on the fryer.', 'Eddy! I\'ll watch the van. Five Wilders an hour, first hour free.', 'EDDY! I followed the Oofmobiel. Don\'t make it weird. Shoarma after?'];
-const RAZ_M_TALK = ['That door is worth W 80. The hinges alone, W 12.', 'If there\'s a fryer in there, I give you forty for it. Fifty if it\'s clean.', 'After this: shoarma. You\'re paying, you\'re the one with a job.', 'I\'d come in, but these shoes cost more than the building.', 'Everybody has a price, Eddy. The Lampas? Cheap. Very cheap.', 'I priced your van. Don\'t ask.', 'Receipts, Eddy. Ask them for receipts.', 'Is it loud in there? It sounds loud. Is there shoarma in there?', 'I\'m not here. If anyone asks, I was never here. I was at Schmatzel.'];
+const RAZ_M_HI = ['Eddy! Small world. I was in the area. Pricing things.', 'You\'re going in there? I give you good odds. W 300 on you, W 200 on the fryer.', 'Eddy! I\'ll watch the van. Five Wilders an hour, first hour free.', 'EDDY! I followed the Oofmobiel. Don\'t make it weird. Shoarma after?', 'Veel succes, Eddy! Veel geluk met de deur! ...Dutch is a hard language.'];
+const RAZ_M_TALK = ['That door is worth W 80. The hinges alone, W 12.', 'If there\'s a fryer in there, I give you forty for it. Fifty if it\'s clean.', 'After this: shoarma. You\'re paying, you\'re the one with a job.', 'I\'d come in, but these shoes cost more than the building.', 'Everybody has a price, Eddy. The Lampas? Cheap. Very cheap.', 'I priced your van. Don\'t ask.', 'Receipts, Eddy. Ask them for receipts.', 'Is it loud in there? It sounds loud. Is there shoarma in there?', 'I\'m not here. If anyone asks, I was never here. I was at Schmatzel.', 'Ik wacht hier. Ik ben een goed wachter. ...Wachter is a word? Now it is.'];
 function razimArrived(info) {
   if (razimM || info.heist || info.defend || state.step !== 'free' || !npcs.met('shooki')) return;
   const e = econ.ensure();

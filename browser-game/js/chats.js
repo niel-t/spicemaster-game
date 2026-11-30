@@ -206,10 +206,11 @@ const CONTACTS = {
       shoarma: {
         texts: [],
         replies: [
-          R('Tamam, na het werk. Jij betaalt.', [['YES', 'Schmatzel 7 uur', 'ik ben er om 6'], ['deal', 'kan je me 20 Wilders lenen']]),
-          R('Ik ben niet in Nederland, Razim.', [['jij zegt dat al 3 weken', 'ik sta naast je busje'], ['ok', 'shoarma als je terug bent', 'wanneer ben je terug', 'nu?']]),
-          R('Nee, Razim.', [['nee is geen antwoord', 'nee is een begin'], ['ok', 'kapsalon dan']], { blunt: true }),
-          R('(op gelezen laten)', [['ik zie de blauwe vinkjes eddy'], ['gelezen', 'en niks', 'shoarma?']], { read: true }),
+          // Razim writes English (Tristan 2026-11-30), with a little Dutch he gets wrong; Eddy answers him in English
+          R('Tamam, after work. You\'re buying.', [['YES', 'Schmatzel 7 o\'clock', 'i am there at 6'], ['deal', 'can you lend me 20 wilders'], ['lekker!!', 'is lekker the word?', 'i use it for everything now']]),
+          R('I\'m not in Nederland, Razim.', [['you say this 3 weeks now', 'i am standing next to your van'], ['ok', 'shoarma when you are back', 'when are you back', 'now?'], ['jij bent niet in Nederland', 'ik ben ook niet in Nederland', 'i am in Schmatzel', 'come']]),
+          R('No, Razim.', [['no is not an answer', 'no is a beginning'], ['ok', 'kapsalon then'], ['nee is nee', 'but in dutch nee also means maybe right', 'shoarma?']], { blunt: true }),
+          R('(op gelezen laten)', [['i see the blue ticks eddy'], ['read', 'and nothing', 'shoarma?'], ['gelezen en niks gezegd', 'i learned this one for you', 'shoarma?']], { read: true }),
         ],
       },
     },
@@ -225,7 +226,7 @@ const HE = {
   'חמור': 'Ezel', 'פראייר': 'Sukkel', 'חרא': 'Stront', 'אפס': 'Een nul', 'כפרה עליך': 'Mijn schat', 'אהבל': 'Idioot', 'מותק': 'Schatje',
 };
 const tr = (t) => (/[\u0590-\u05FF]/.test(t) && HE[t] ? `${t}\n(${HE[t]})` : t);
-const NUDGE = { hakan: [['abi?'], ['alo? abi?']], shooki: [['bro?'], ['bro', 'bro', 'bro']], freddy: [['JONGEN?', 'PA'], ['HALLO? WERKT DIT DING?', 'PA']], tryshtahn: [['?'], ['Eddy mijn vriend?', 'aanbieding vervalt vandaag']], razim: [['??'], ['eddy', 'shoarma?']] };
+const NUDGE = { hakan: [['abi?'], ['alo? abi?']], shooki: [['bro?'], ['bro', 'bro', 'bro']], freddy: [['JONGEN?', 'PA'], ['HALLO? WERKT DIT DING?', 'PA']], tryshtahn: [['?'], ['Eddy mijn vriend?', 'aanbieding vervalt vandaag']], razim: [['??'], ['eddy', 'shoarma?'], ['hallo?? ben jij daar', 'eddy']] };
 
 export function createChats(d) {
   const { state, econ, wk } = d;
