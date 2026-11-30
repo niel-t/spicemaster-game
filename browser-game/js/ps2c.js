@@ -446,9 +446,14 @@ function buildHead(B){TOONHAIR=!!(B&&B.toon);const M=newMesh(),X=[1,0,0],Z=[0,0,
   const e=addV(M,E([s*0.018*ek,0,-0.002]),[u,(v0+v1)/2],w);for(const [p,q] of [[a,b],[b,cc],[cc,d],[d,a]])tri(M,p,q,e,o);}
  return M;}
 /* smooth normals per loft group (positions welded inside a group) */
-function normals(M){const n=new Float32Array(M.p.length),key=i=>M.grp[i]+':'+Math.round(M.p[i*3]*1e4)+','+Math.round(M.p[i*3+1]*1e4)+','+Math.round(M.p[i*3+2]*1e4),acc={};
- for(let t=0;t<M.idx.length;t+=3){const a=M.idx[t],b=M.idx[t+1],c=M.idx[t+2],P=i=>[M.p[i*3],M.p[i*3+1],M.p[i*3+2]],fn=V.cross(V.sub(P(b),P(a)),V.sub(P(c),P(a)));for(const i of [a,b,c]){const k=key(i);acc[k]=acc[k]?V.add(acc[k],fn):fn;}}
- for(let i=0;i<M.p.length/3;i++){const q=V.norm(acc[key(i)]||[0,1,0]);n.set(q,i*3);}return n;}
+function normals(M){ // (2026-11-30) the same welded smooth normals with numbers instead of a string key per corner: a new character builds ~4x faster
+ const nv=M.p.length/3,n=new Float32Array(M.p.length),p=M.p,I=M.idx,id=new Int32Array(nv),map=new Map();let w=0;
+ for(let i=0;i<nv;i++){const k=M.grp[i]+':'+Math.round(p[i*3]*1e4)+','+Math.round(p[i*3+1]*1e4)+','+Math.round(p[i*3+2]*1e4);let j=map.get(k);if(j===undefined){j=w++;map.set(k,j);}id[i]=j;}
+ const acc=new Float64Array(w*3),has=new Uint8Array(w);
+ for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3,ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+  const fx=uy*vz-uz*vy,fy=uz*vx-ux*vz,fz=ux*vy-uy*vx;for(let q=0;q<3;q++){const j=id[I[t+q]],o=j*3;acc[o]+=fx;acc[o+1]+=fy;acc[o+2]+=fz;has[j]=1;}}
+ for(let i=0;i<nv;i++){const j=id[i];if(!has[j]){n[i*3+1]=1;continue;}const o=j*3,x=acc[o],y=acc[o+1],z=acc[o+2],l=Math.hypot(x,y,z)||1;n[i*3]=x/l;n[i*3+1]=y/l;n[i*3+2]=z/l;}
+ return n;}
 const M4={id:()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
  mul(a,b){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;},
  T:(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1],
@@ -527,18 +532,23 @@ function handFrame(Wm,left,sw,base){const Mh=Wm[left?BI.handL:BI.handR],w=left?L
  return [dx[0]*sw,dy2[0]*sw,dz[0]*sw,O[0],dx[1]*sw,dy2[1]*sw,dz[1]*sw,O[1],dx[2]*sw,dy2[2]*sw,dz[2]*sw,O[2]];}
 const C255=c=>(c||[0.5,0.5,0.5]).map(v=>Math.round(v*255));
 const BODYCFG={fat:{scale:[1.22,0.98,1.2],belly:0.12,shoulders:0.08},big:{scale:[1.14,1.06,1.1],shoulders:0.24},thin:{scale:[0.86,1.05,0.86]},slim:{scale:[0.93,1.02,0.93]},stocky:{scale:[1.08,0.96,1.08],shoulders:0.1},boss:{scale:[1.2,1.0,1.18],belly:0.1,shoulders:0.12},normal:{scale:[1,1,1]}};
-function paintHeadP(L){SKIN=C255(L.skin);const W=256,c=document.createElement('canvas');c.width=c.height=W;const x=c.getContext('2d');const out=x.createImageData(W,W),D=out.data;
+const HEADBASE=new Map(); // (2026-11-30) the skin/hair/beard base of a head, per look: walkers share looks, and the loop below was the slowest part of a new character
+function paintHeadP(L){SKIN=C255(L.skin);const W=256;
  const hair=L.hair?C255(L.hair):null,hs=L.hs,beard=L.beard?C255(L.beard):null,hatOn=!!L.hat;const toon=L.toon!==false;
- const hl=hs==='buzz'?1.79:hs==='slick'?1.772:hs==='big'||hs==='long'?1.75:1.768;
- for(let V=0;V<W;V++){const t=1-V/(W-1),Y=lerp(HEAD.neckY,HEAD.crownY,t);
-  for(let U=0;U<W;U++){const ph=(U/(W-1)-0.5)*2*Math.PI,ap=Math.abs(ph);let base=SKIN.slice();
+ const bkey=[SKIN,hair,hs,beard,L.stubble?1:0,L.stubbleC||'',toon?1:0].join('|');let c=HEADBASE.get(bkey);
+ if(!c){c=document.createElement('canvas');c.width=c.height=W;const x=c.getContext('2d');const out=x.createImageData(W,W),D=out.data;
+ const hl=hs==='buzz'?1.79:hs==='slick'?1.772:hs==='big'||hs==='long'?1.75:1.768,hk=hs==='buzz'?0.55:hs==='mohawk'?1:0.95;
+ const st=L.stubble&&toon?(L.stubbleC?C255(L.stubbleC):[96,84,82]):null;
+ for(let V=0;V<W;V++){const t=1-V/(W-1),Y=lerp(HEAD.neckY,HEAD.crownY,t),tk=toon?0.94+0.06*t:0.92+0.08*t;
+  for(let U=0;U<W;U++){const ph=(U/(W-1)-0.5)*2*Math.PI,ap=Math.abs(ph);let r=SKIN[0],g=SKIN[1],bl=SKIN[2];
    if(hair&&hs){const line=hl-0.11*clamp((ap-1.0)/1.0,0,1)-0.03*clamp((ap-2.2)/0.8,0,1);let inH=Y>line;if(hs==='mohawk')inH=Y>1.7&&Math.abs(Math.sin(ph))<0.22;
-    if(inH){const k=hs==='buzz'?0.55:hs==='mohawk'?1:0.95;base=base.map((v,i)=>v+(hair[i]-v)*k);}}
-   if(beard&&Y>1.552&&Y<1.668+0.02*clamp((ap-1)/0.5,0,1)&&ap<2.3){base=beard.slice();}
-   else if(L.stubble&&Y>1.555&&Y<1.655&&ap<2.2){const st=toon?(L.stubbleC?C255(L.stubbleC):[96,84,82]):null;base=toon?base.map((v,i)=>v+(st[i]-v)*0.26*clamp((1.655-Y)/0.02,0,1)*clamp((Y-1.555)/0.015,0,1)):base.map(v=>v*0.82);}
+    if(inH){r=r+(hair[0]-r)*hk;g=g+(hair[1]-g)*hk;bl=bl+(hair[2]-bl)*hk;}}
+   if(beard&&Y>1.552&&Y<1.668+0.02*clamp((ap-1)/0.5,0,1)&&ap<2.3){r=beard[0];g=beard[1];bl=beard[2];}
+   else if(L.stubble&&Y>1.555&&Y<1.655&&ap<2.2){if(toon){const f=0.26*clamp((1.655-Y)/0.02,0,1)*clamp((Y-1.555)/0.015,0,1);r=r+(st[0]-r)*f;g=g+(st[1]-g)*f;bl=bl+(st[2]-bl)*f;}else{r*=0.82;g*=0.82;bl*=0.82;}}
    /* Spice Master toon: warm (sienna) shading round the sides instead of a grey darken */
-   const sd=1-Math.max(0,Math.cos(ph)),col=toon?base.map((v,i)=>v*(1-sd*[0.16,0.24,0.27][i])*(0.94+0.06*t)):base.map(v=>v*(0.8+0.2*Math.max(0,Math.cos(ph)))*(0.92+0.08*t));const o=(V*W+U)*4;D[o]=col[0];D[o+1]=col[1];D[o+2]=col[2];D[o+3]=255;}}
- x.putImageData(out,0,0);
+   const cp=Math.max(0,Math.cos(ph)),sd=1-cp,o=(V*W+U)*4;
+   if(toon){D[o]=r*(1-sd*0.16)*tk;D[o+1]=g*(1-sd*0.24)*tk;D[o+2]=bl*(1-sd*0.27)*tk;}else{const k=(0.8+0.2*cp)*tk;D[o]=r*k;D[o+1]=g*k;D[o+2]=bl*k;}D[o+3]=255;}}
+ x.putImageData(out,0,0);HEADBASE.set(bkey,c);}
  const c2=document.createElement('canvas');c2.width=c2.height=512;const y=c2.getContext('2d');y.imageSmoothingQuality='high';y.drawImage(c,0,0,512,512);
  FO={calm:L.calm||0,brow:hair?rgb(hair.map(v=>v*0.7)):beard?rgb(beard.map(v=>v*0.7)):'#2a1a12',fem:L.fem?1:0};
  y.save();y.scale(2,2);const fy=(HEAD.crownY-1.676)/(HEAD.crownY-HEAD.neckY)*256;y.translate(128,fy);y.scale(1.4,1.22);y.translate(-128,-fy);

@@ -4154,7 +4154,7 @@ function openDriveTick(dt) {
   if (B.x >= opritX() - 3 && Math.abs(B.z - RC) < 6 && oofT > 1) oprit();
 }
 // ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet
-dents = createDents({ THREE, scene, beep });
+dents = createDents({ THREE, scene, beep }); setTimeout(() => dents.prime(oof), 12000); // the Oofmobiel's first dent, prepared in idle time (playtest 2026-11-30)
 ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep, animate,
   bubble: (p, t, c) => personBubble(p, t, c, p.userData.walk && p.userData.walk.police ? 'Politie' : ''), thump: (k) => { camPos.y += k; }, honk: () => honk(),
   carShout: (o, t) => { if (o.userData && o.userData.bubble) say(o.userData.bubble, t); },
