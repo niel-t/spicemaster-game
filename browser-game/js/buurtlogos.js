@@ -51,11 +51,12 @@ const L = { // k: a unique id prefix for gradients, filters and clip paths
 <circle cx="36" cy="52.2" r="1.2" fill="#fff"/><circle cx="61.6" cy="52.2" r="1.2" fill="#fff"/>
 <rect x="27" y="61.5" width="46" height="5.2" rx="2.6" fill="url(#${k}c)" stroke="#2a1a10" stroke-width="1.3"/>
 <rect x="30" y="66" width="8" height="4" rx="1" fill="#2a1a10"/><rect x="62" y="66" width="8" height="4" rx="1" fill="#2a1a10"/>
-<path d="M8 72 L92 72 L92 86 L8 86 Z" fill="#1c2a5a" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
-<path d="M8 72 L3 79 L8 86 M92 72 L97 79 L92 86" fill="#14204a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
-<text x="50" y="83.6" text-anchor="middle" ${AB} font-size="12.5" letter-spacing="3" fill="#f2b632">AUTO</text>
-<g stroke="#f2b632" stroke-width="1.5" stroke-linecap="round"><path d="M14 76 l3 3 m0 -3 l-3 3 M14 80.5 l3 3 m0 -3 l-3 3"/><path d="M83 76 l3 3 m0 -3 l-3 3 M83 80.5 l3 3 m0 -3 l-3 3"/></g>
-<text x="50" y="94.4" text-anchor="middle" ${AR} font-size="5.2" letter-spacing=".5" textLength="62" lengthAdjust="spacingAndGlyphs" fill="#fbf3dc">EERLIJKE PRIJZEN*</text>`,
+<path d="M8 70 L92 70 L92 83 L8 83 Z" fill="#1c2a5a" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M8 70 L3 76.5 L8 83 M92 70 L97 76.5 L92 83" fill="#14204a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+<text x="50" y="81.2" text-anchor="middle" ${AB} font-size="12" letter-spacing="3" fill="#f2b632">AUTO</text>
+<g stroke="#f2b632" stroke-width="1.5" stroke-linecap="round"><path d="M14 73.5 l3 3 m0 -3 l-3 3 M14 78 l3 3 m0 -3 l-3 3"/><path d="M83 73.5 l3 3 m0 -3 l-3 3 M83 78 l3 3 m0 -3 l-3 3"/></g>
+<rect x="16" y="85.2" width="68" height="10.6" rx="5.3" fill="#f2b632" stroke="#fff" stroke-width="2"/>
+<text x="50" y="93.1" text-anchor="middle" ${AB} font-size="7.4" textLength="60" lengthAdjust="spacingAndGlyphs" fill="#1c2a5a">EERLIJKE PRIJZEN*</text>`,
   // Bitterbal & Zo: the logo is the bitterbal. Crumbed, on a cocktail stick with its little flag.
   bitterbal: (k) => `<defs><radialGradient id="${k}g" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#e8a040"/><stop offset=".6" stop-color="#b8681e"/><stop offset="1" stop-color="#7a400e"/></radialGradient></defs>
 <path d="M56 22 L67 2" stroke="#e8d8b0" stroke-width="3" stroke-linecap="round"/><path d="M67 2 L89 8 L71 17 Z" fill="#e8202a" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><circle cx="50" cy="48" r="34" fill="url(#${k}g)" ${W}/>

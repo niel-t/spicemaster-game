@@ -240,7 +240,7 @@ export function createFiets(deps) {
       hud.querySelector('.hint').innerHTML = c2 ? '<b>W</b> gas · <b>S</b> remmen / achteruit · <b>A</b><b>D</b> sturen · <b>H</b> claxon · <b>E</b> uitstappen' : '<b>W</b> trappen · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>Shift</b> staan op de trappers · <b>H</b> bel · <b>E</b> afstappen'; }
     if (v.kind === 'car') player.visible = false;
     const touch = document.body.classList.contains('touch');
-    if (deps.toast && !v.quiet) deps.toast(v.kind === 'car' ? `IN DE ${String(v.name || 'auto').toUpperCase()}` : 'OP DE FIETS', v.kind === 'car' ? (touch ? 'GAS, REM and the bar to steer. UITSTAPPEN to get out. It is not yours: people notice.' : 'W gas · S brake / reverse · A/D steer · H horn · E get out. It is not yours: people notice.') : touch ? 'TRAP to pedal, REM to brake, slide on the bar to steer. AFSTAPPEN to get off.' : 'W pedal · S brake · A/D steer · H bell · E get off.', 3);
+    if (deps.toast && !v.quiet) deps.toast(v.kind === 'car' ? `IN DE ${String(v.name || 'auto').toUpperCase()}` : 'OP DE FIETS', v.kind === 'car' ? (touch ? 'GAS, REM and the bar to steer. UITSTAPPEN to get out.' + (v.own ? '' : ' It is not yours: people notice.') : 'W gas · S brake / reverse · A/D steer · H horn · E get out.' + (v.own ? '' : ' It is not yours: people notice.')) : touch ? 'TRAP to pedal, REM to brake, slide on the bar to steer. AFSTAPPEN to get off.' : 'W pedal · S brake · A/D steer · H bell · E get off.', 3);
     if (v !== own && !v.own && deps.onBorrow) deps.onBorrow(v);
   }
   function dismount() {
