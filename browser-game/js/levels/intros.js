@@ -58,7 +58,7 @@ export const INTROS = {
   pindasausplein: { crew: 'lampas', boss: 'Jan van Kaas', role: 'Head of the Lampas. Cheese king of Oud-Vettenburg, and he knows it.',
     inside: 'Fort Pindasaus: a yard under searchlights, the hopper factory, and Jan\'s office at the top.',
     stake: 'This ends the Lampas. Oud-Vettenburg is yours.',
-    call: [[PA, 'Eddy. Jan van Kaas. I knew him when he sold cheese from a bakfiets.'], [E, 'He\'s got a fort now, Pa.'], [PA, 'Stay out of the searchlights. And don\'t let him talk. He was always good at talking.']] },
+    call: [[PA, 'Eddy. Jan van Kaas. I knew him when he sold cheese from a bakfiets. Cardboard cheese. Efes.'], [E, 'He\'s got a fort now, Pa.'], [PA, 'Stay out of the searchlights. And don\'t let him talk. He was always good at talking. Not as good as me. Nobody is as good as me.']] },
   // ---- Act 2: Hipsterheuvel, the Noshgey Kariot
   joppiehaven: { crew: 'noshgey', boss: 'Wrapmeester Wessel', role: 'Rolls a perfect wrap. Hits like a bakfiets.',
     inside: 'The Organic Wrap Bar on a boardwalk over the harbour. Guards in artisan body armour: two hits each.',
@@ -99,7 +99,7 @@ export const INTROS = {
   speltpolder: { crew: 'noshgey', boss: 'Goeroe Granola', role: 'Head of the Noshgey Kariot. Breathes in through the nose, out through the wallet.',
     inside: 'De Oerkorrel Commune: a meditation hall, a greenhouse with a golden chest, and his followers everywhere.',
     stake: 'This ends the Noshgey Kariot. And the chest has something of your father\'s.',
-    call: [[PA, 'The Goeroe has something of mine. He\'s had it for years.'], [E, 'What is it, Pa?'], [PA, 'Open the chest in the greenhouse and you\'ll see. Mind the chanting. It gets in your head.']] },
+    call: [[PA, 'The Goeroe has something of mine. He\'s had it for years.'], [E, 'What is it, Pa?'], [PA, 'Open the chest in the greenhouse and you\'ll see. Mind the chanting. It gets in your head. Freddy\'s Rule Number One: never trust a man who eats granola for dinner.']] },
   // ---- Act 3: De Duistere Dokken, the Abdavissies
   komijnkade: { crew: 'abdavissies', boss: 'Kademeester Kees', role: 'Owns the quay, the cranes, and a very red room.',
     inside: 'De Natte Komijn and the warehouse behind it. Waves break over the quay. Two hits each, and they all carry guns.',
@@ -144,7 +144,7 @@ export const INTROS = {
   kardemomdok: { crew: 'abdavissies', boss: 'De Abdavis', role: 'Head of the Abdavissies. Never raises his voice. Never needs to.',
     inside: 'The Abdavissies headquarters. De Abdavis waits in his office with his files on the desk.',
     stake: 'This ends the Abdavissies. And his files point somewhere new.',
-    call: [[PA, 'De Abdavis. He used to buy from me, back when I sold honest spice.'], [E, 'He doesn\'t buy any more, Pa.'], [PA, 'No. Get his files, Eddy. I want to know who he answers to.']] },
+    call: [[PA, 'De Abdavis. He used to buy from me, back when I sold honest spice. Now he sells chara in containers. Tolaat.'], [E, 'He doesn\'t buy any more, Pa.'], [PA, 'No. Get his files, Eddy. I want to know who he answers to.']] },
   // ---- De Zandwijk: the Paravim (side act)
   couscouskade: { crew: 'paravim', boss: 'Havenmeester Hamid', role: 'Shouts. Always. Even when he\'s happy.',
     inside: 'The Paravim quay. Three mooring lines to cut before the boats bring more, and a crate hidden under the couscous.',
@@ -169,12 +169,12 @@ export const INTROS = {
   kasbahalgara: { crew: 'paravim', boss: 'Ras al Gara', role: 'Chief of the Paravim. Seven hits, and a scimitar when he\'s down to three.',
     inside: 'A fortress hall. The Paravim ledger lies on his dais.',
     stake: 'The ledger settles it: who paid the Paravim, and who never did.',
-    call: [[PA, 'Ras al Gara thinks I owe him. I don\'t. The ledger will say so.'], [E, 'And if it doesn\'t?'], [PA, 'It will. Watch out when he draws the scimitar. Everyone in there goes mad.']] },
+    call: [[PA, 'Ras al Gara thinks I owe him. I don\'t. The ledger will say so. He is still angry about his sister. She chose me, Eddy. Not my fault.'], [E, 'And if it doesn\'t?'], [PA, 'It will. Watch out when he draws the scimitar. Everyone in there goes mad.']] },
   // ---- the finale
   goudenmolen: { crew: 'final', boss: 'Oom Gerrit', role: 'Pa\'s old partner. The one who sold him out, thirty years ago.',
     inside: 'De Gouden Molen: the shop, the grinding floor, the tower, the loft and the cap. Every crew sent its last men.',
     stake: 'The recipe for De Gouden Mix, hidden in a golden chest at the top.',
-    call: [[PA, 'Thirty years ago I hid the recipe in that mill. Gerrit has been looking for it ever since.'], [E, 'He found the mill, Pa.'], [PA, 'Then finish it, Eddy. Climb. And don\'t believe a word he says.']] },
+    call: [[PA, 'Thirty years ago I hid the recipe in that mill. Gerrit has been looking for it ever since.'], [E, 'He found the mill, Pa.'], [PA, 'Then finish it, Eddy. Climb. And don\'t believe a word he says. Gerrit was a Frayer in a gold waistcoat. Make your father proud.']] },
 };
 
 // the dossier card (js/mission.js puts it in the page)

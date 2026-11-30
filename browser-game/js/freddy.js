@@ -8,46 +8,63 @@ import { createPortraits } from './portrait.js';
 
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 
-// what Pa says on the job. Each key is a moment; the lines are picked at random, without repeating the last one
+// what Pa says on the job. Each key is a moment; the lines are picked at random, without repeating the last one.
+// His voice (Tristan 2026-11-30, the "Shoarma Master" persona): a vain old ladies' man who has been on these streets since
+// before you were born. Every piece of advice is "Freddy's Rule Number One". Nabil is the eternal Hamor (donkey). Men who
+// disappoint him are Ahaval (idiot), Efes (a zero), Frayer (sucker), Maniak or Tolaat (worm); women are Motek or Kapara.
+// Everybody else's food is cardboard or chara, his is gold. He roasts you, then buys you a pita.
 const SAY = {
-  driveStart: ['Seatbelt, jongen. I did not fly back from Costa del Kaas to die in my own van.', 'Mirrors. Signal. Then gas. Your mother never signalled either.', 'Left at the snackbar. No, the OTHER snackbar.', 'Put the radio on. Not that. Not that either. Turn it off.', 'Thirty years I drove this street. Every pothole is a friend.'],
-  ped: ['You hit a man! ...Was he Lampas? No? Then say sorry next time.', 'SMARTENGELD. You know what that costs? I know what that costs.', 'Eddy! That was Mevrouw De Vries! She buys paprika from us!', 'Toeter first, jongen. Then drive. In that order.'],
-  wreck: ['HA! That one is for 1998!', 'Lampas in the ditch. Beautiful. Do it again.', 'Your grandfather would cry. Happy tears.', 'That is how we say "nee dank je" in Kipkruidenkwartier.'],
-  crash: ['The VAN, Eddy! Thirty years without a scratch!', 'Au. My back. My other back.', 'Was that a wall? That was a wall.', 'Is the paprika okay? Forget me, is the PAPRIKA okay?'],
-  canal: ['The Grote Gracht is not a car wash!', 'I am wet. My sombrero is wet. Everything is wet, Eddy.', 'Your mother asked me one thing: keep him out of the canal.'],
-  ambush: ['Lampas! Ram them, jongen, I have insurance! ...I had insurance.', 'Here they come. Hold the wheel like you hold a broodje: firm, but with love.', 'Duck! No, drive. Drive AND duck.'],
-  arriveFast: ['Under par. You drive like your mother, and I mean that as a compliment.', 'Fast! I left my stomach two streets back.', 'Now THAT is Eddy & Zn service.'],
-  arriveSlow: ['My grandmother delivered faster. On a bakfiets. Uphill.', 'Did we stop for a kapsalon on the way? It felt like we stopped for a kapsalon.', 'We are here. Finally. I grew a beard.'],
-  fail: ['The van is kapot. I am telling Monteur Mo it was you.', 'Thirty years that van survived me. Three weeks with you.'],
-  raid: ['I wait in the van. If you are not back in an hour I call Schmatzel.', 'Go. Make them remember the name Eddy & Zn.', 'Remember: they hit first, you hit last.', 'Engine is running, jongen. Go do your thing.'],
-  heist: ['A night job? Quiet like a mouse, Eddy. A mouse with a Maboota.', 'Lights off, mouth shut. I keep watch. I see nothing, I am an old man.'],
-  siege: ['They come to OUR warehouse? Over my dead body. Preferably over theirs.', 'Defend the loods, jongen! Thirty years nobody got through that shutter!'],
-  great: ['That is my boy! Clean work. Like in eighty-seven.', 'S? S for Spectaculair. Or S for Spekkoper. Both.', 'I watched from the van. I cried a little. Do not tell Schmatzel.', 'Now everybody in Kaasland knows: the son is worse than the father.'],
-  ok: ['Not bad, not good. Like Schmatzel\'s knoflooksaus.', 'It is done. That is what counts. ...It is not all that counts.', 'Hm. In my time we did it with half the noise.'],
-  bad: ['D? Even the Lampas laughed, jongen.', 'You got the joint. You also got half the street in the hospital.', 'I have seen Naknikim do it better. Asleep.'],
-  dead: ['Eddy! Get up! Your mother will kill me!', 'Up, jongen! A Van der Kaas does not lie on the floor! ...Our name is not Van der Kaas. Up anyway!', 'Again. And this time duck.'],
-  civilian: ['Eddy! You do not hit customers! You SELL to customers!', 'That man has a mother. And a lawyer. Mostly a lawyer.', 'In my day we waved at people. Try it.', 'What did he do? Nothing? Then why the stick?'],
-  inspector: ['A CONTROLE man? Hah! Okay, that one I understand.', 'Hit the parking man... Your mother will be so proud. Secretly.'],
+  driveStart: ['Freddy\'s Rule Number One: seatbelt. I did not fly back from Costa del Kaas to die in my own van.', 'Mirrors. Signal. Then gas. Even Nabil signals, and Nabil is a Hamor.', 'Left at the snackbar. No, the OTHER snackbar. The one that does not sell chara.', 'Put the radio on. Not that. Not that either. Turn it off, I will sing.', 'Listen to me, jongen, I drove this street before you were born. Every pothole is a friend. Every girl on the corner waved.', 'Window down. Elbow out. Let Kaasland see the king is back.'],
+  ped: ['You hit a man! ...Was he Lampas? No? Then say sorry next time, Ahaval.', 'SMARTENGELD. You know what that costs? I know what that costs. Do not be a Frayer, jongen.', 'Eddy! That was Mevrouw De Vries! She buys paprika from us! ...She used to wink at me.', 'Toeter first, jongen. Then drive. Freddy\'s Rule Number One.', 'Driving like Nabil. Eyes closed, mouth open. Hamor.'],
+  wreck: ['HA! That one is for 1998!', 'Lampas in the ditch. Beautiful. Do it again.', 'Look at them. Efes. Zero. Their spice is cardboard and their driving is worse.', 'That is how we say "nee dank je" in Kipkruidenkwartier.', 'Tolaat! Back in the gutter where your chara comes from!'],
+  crash: ['The VAN, Eddy! Thirty years without a scratch!', 'Au. My back. My other back. My face! Is my face okay? The face is the business.', 'Was that a wall? That was a wall. Even Nabil sees walls.', 'Is the paprika okay? Forget me, is the PAPRIKA okay?'],
+  canal: ['The Grote Gracht is not a car wash, Maniak!', 'I am wet. My sombrero is wet. My hair is wet, Eddy. Do you know what this hair costs?', 'Your mother asked me one thing: keep him out of the canal. Ahaval. Pita on me when we dry, but ahaval.'],
+  ambush: ['Lampas! Ram them, jongen, I have insurance! ...I had insurance.', 'Here they come. Hold the wheel like you hold a pita: firm, but with love.', 'Duck! No, drive. Drive AND duck.', 'Those Frayers think they can stop Eddy & Zn? I was beating Lampas before they could spell kapsalon.'],
+  arriveFast: ['Under par. You drive like your mother, and I mean that as a compliment.', 'Fast! I left my stomach two streets back. And my heart, with a girl at the bus stop.', 'Now THAT is Eddy & Zn service. Gold, jongen. Pure gold.', 'You are lucky I am here to teach you the way. ...And look: you learned.'],
+  arriveSlow: ['My grandmother delivered faster. On a bakfiets. Uphill.', 'Did we stop for a kapsalon on the way? It felt like we stopped for a kapsalon.', 'We are here. Finally. I grew a beard. A good beard, but still.', 'Slow like Nabil counting change. Come, a pita on the house after. But slow.'],
+  fail: ['The van is kapot. I am telling Monteur Mo it was you.', 'Thirty years that van survived me. Three weeks with you. Gatigat zewel of a day.'],
+  raid: ['I wait in the van. If you are not back in an hour I call Schmatzel.', 'Go. Make them remember the name Eddy & Zn.', 'Freddy\'s Rule Number One: they hit first, you hit last.', 'Engine is running, jongen. Go do your thing.', 'In there they sell cardboard and call it shoarma. Go and show them gold.'],
+  heist: ['A night job? Quiet like a mouse, Eddy. A mouse with a Maboota.', 'Lights off, mouth shut. I keep watch. I see nothing, I am an old man. A handsome old man.', 'Freddy\'s Rule Number One for the night: never run where you can walk, never talk where you can wink.'],
+  siege: ['They come to OUR warehouse? Over my dead body. Preferably over theirs.', 'Defend the loods, jongen! Thirty years nobody got through that shutter! Not even Nabil, and he tried with a crowbar.', 'Tola\'im! Worms! At MY door!'],
+  great: ['That is my boy! Clean work. Like in eighty-seven.', 'S? S for Spectaculair. Or S for Spekkoper. Both.', 'I watched from the van. I cried a little. Do not tell Schmatzel.', 'Gold, jongen. GOLD. Now the girls of Kaasland know there are two kings.', 'Freddy\'s Rule Number One: when you are this good, you let them talk about it. You never talk about it yourself. ...I will talk about it for you.'],
+  ok: ['Not bad, not good. Like Schmatzel\'s knoflooksaus.', 'It is done. That is what counts. ...It is not all that counts.', 'Hm. In my time we did it with half the noise and twice the style.', 'Fine. Fine is for Nabil. You are not Nabil. Come, a pita on the house, then we talk.'],
+  bad: ['D? Even the Lampas laughed, jongen. Ahaval! ...Come here. A pita on the house. Eat, then never again.', 'You got the joint. You also got half the street in the hospital. Maniak.', 'I have seen Naknikim do it better. Asleep.', 'That was not a raid, that was chara with sauce. Nabil would be proud. Nobody wants Nabil to be proud.'],
+  dead: ['Eddy! Get up! Your mother will kill me!', 'Up, jongen! A king does not lie on the floor! Only Nabil lies on the floor!', 'Ben kelev! Get up! ...Wait. That makes me the kelev. GET UP ANYWAY.', 'Again. And this time duck.'],
+  civilian: ['Eddy! You do not hit customers! You SELL to customers!', 'That man has a mother. And a lawyer. Mostly a lawyer. Frayer move, jongen.', 'In my day we winked at people. Try it. Watch: like this.', 'What did he do? Nothing? Then why the stick, Ahaval?'],
+  inspector: ['A CONTROLE man? Hah! Okay, that one I understand. Efes with a notebook.', 'Hit the parking man... Your mother will be so proud. Secretly. So will I. Not secretly.'],
 };
 // what Pa adds when Eddy talks to someone with him around: a first meeting (several lines), then now and then an aside
 const MEET = {
-  Nabil: { first: [['Freddy Sr.', 'NABIL. You still sit at that table? I lent you two hundred guilders in 1984.'], ['Nabil', 'Freddy! And I paid you back four hundred! Nabil always pays.'], ['Freddy Sr.', 'You paid me back in kroketten, Nabil.'], ['Nabil', 'Very good kroketten.']],
-    aside: ['He always pays back. That is what worries me.', 'Do not look at his cards, jongen. He looks at yours.', 'Nabil, if you lose my son\'s Wilders I tell your mother.', 'Tony, sit down. Nobody wants your chair.'] },
-  Schmatzel: { first: [['Schmatzel', 'FREDDY?! Freddy van de paprika! Come here, you old cheese!'], ['Freddy Sr.', 'Schmatzel. You got fat.'], ['Schmatzel', 'And you got a sombrero. Sit! Two broodjes shoarma, on the house. With YOUR spice, like 1971.'], ['Freddy Sr.', 'On credit?'], ['Schmatzel', 'Never again on credit.']],
-    aside: ['Extra knoflooksaus, Schmatzel. For my nerves.', 'The doner turns slower than in 1990. Everything turns slower.', 'Best shoarma in Kaasland. With our spice. Do not tell him I said that.'] },
-  'The Russian': { first: [['The Russian', 'Freddy! You are alive! I bet against you. I lost twenty Wilders.'], ['Freddy Sr.', 'You still sell those dolphin shirts?'], ['The Russian', 'Dolphin shirts sell themselves, Freddy. Like Maboota.']],
-    aside: ['Do not buy the golden one, jongen. It is golden, it is not good.', 'Discount for family, Sergei. I am family.', 'He sold me a car once. It had no engine. Very good car.'] },
-  'Ome Joop': { first: [['Ome Joop', 'Freddy. You came back.'], ['Freddy Sr.', 'Joop. You are still feeding those ducks?'], ['Ome Joop', 'They are not the same ducks, Freddy. Forty years. These are the grandchildren.']],
-    aside: ['Joop ground every gram of spice I ever sold. Listen to him.', 'Joop, the boy is doing it right. Tell him. He does not believe me.'] },
-  Shooki: { first: [['Shooki', 'OOM FREDDY! Bro! Uncle! Bro-uncle!'], ['Freddy Sr.', 'Shooki. You still sell ringtones?'], ['Shooki', 'Logistics, oom. Shooki Koerier. 24/7. Familieprijs.'], ['Freddy Sr.', 'Familieprijs means I pay, yes?']],
-    aside: ['Shooki, that Kangoo has more dents than my Oofmobiel.', 'Good boy, Shooki. Bit loud. Good boy.'] },
-  'Monteur Mo': { first: [['Monteur Mo', 'Freddy. That grill I fixed for you in 2003. Still working?'], ['Freddy Sr.', 'Like the day you fixed it, Mo. Broken.']],
-    aside: ['Mo can fix anything. Except his prices.'] },
-  Naknik: { aside: ['Is he working or is he sleeping standing up?', 'Good Naknik. Small. Stirs well. Does he have papers? ...Never mind.', 'In my day, I was the Naknik.'] },
-  Razim: { aside: ['Who is this? ...He calls you how many times a day?', 'Razim, give my son some air.'] },
-  'De Fluisteraar': { aside: ['(whispers) Fifty Wilders for gossip? I tell you gossip for free.'] },
-  Kevin: { aside: ['A Lampas on a break? In my day the Lampas did not get breaks.'] },
-  'Henk Cijfer': { aside: ['A man with numbers. I never trusted numbers. They always went down.'] },
+  Nabil: { first: [['Freddy Sr.', 'NABIL. You still sit at that table? Hamor! I lent you two hundred guilders in 1984.'], ['Nabil', 'Freddy! And I paid you back four hundred! Nabil always pays.'], ['Freddy Sr.', 'You paid me back in kroketten, Nabil. Cardboard kroketten. Eddy, this man was my assistant at the grinder for one week. One week. He put sugar in the paprika because it was "also red".'], ['Nabil', 'It sold very well.'], ['Freddy Sr.', 'To Frayers! Hamor. ...Come here, you donkey. Pita on me.']],
+    aside: ['Freddy\'s Rule Number One: whatever Nabil does, do the other thing.', 'Do not look at his cards, jongen. He looks at yours. It is the only thing the Hamor ever learned.', 'Nabil, if you lose my son\'s Wilders I tell your mother. She still likes me better than you.', 'He always pays back. That is what worries me. A Hamor with money is still a Hamor.', 'Tony, sit down. Nobody wants your chair. Nobody wants your advice. You are an Efes.'] },
+  Schmatzel: { first: [['Schmatzel', 'FREDDY?! Freddy van de paprika! Come here, you old cheese!'], ['Freddy Sr.', 'Schmatzel. You got fat. It suits you. Not as well as the tan suits me, but it suits you.'], ['Schmatzel', 'And you got a sombrero. Sit! Two broodjes shoarma, on the house. With YOUR spice, like 1971.'], ['Freddy Sr.', 'Eddy, listen: every other grill in Kaasland sells cardboard. This one sells gold. Because of OUR spice. Remember that.'], ['Schmatzel', 'And because of my hands, Freddy.'], ['Freddy Sr.', 'Your hands are fifty percent. My spice is the other ninety.']],
+    aside: ['Extra knoflooksaus, Schmatzel. For my nerves.', 'The doner turns slower than in 1990. Everything turns slower. Except my bed.', 'Gold, Schmatzel. Gold on a skewer. Do not tell the Lampas, they still sell chara on a stick.', 'Schmatzel, who is that girl at the counter? ...Your niece? Tell her Freddy says hello. Tell her slowly.'] },
+  'The Russian': { first: [['The Russian', 'Freddy! You are alive! I bet against you. I lost twenty Wilders.'], ['Freddy Sr.', 'Sergei. Still selling those dolphin shirts? I had three. The girls in Costa del Kaas went crazy.'], ['The Russian', 'Dolphin shirts sell themselves, Freddy. Like Maboota.'], ['Freddy Sr.', 'Nothing sells itself, Sergei. Freddy\'s Rule Number One: the shirt is nothing. The man inside is everything.']],
+    aside: ['Do not buy the golden one, jongen. It is golden, it is not good. Only Frayers buy the golden one.', 'Discount for family, Sergei. I am family. I am everybody\'s family.', 'He sold me a car once. It had no engine. I was a Frayer for one day in my life, and it was that day.'] },
+  'Ome Joop': { first: [['Ome Joop', 'Freddy. You came back.'], ['Freddy Sr.', 'Joop. You are still feeding those ducks?'], ['Ome Joop', 'They are not the same ducks, Freddy. Forty years. These are the grandchildren.'], ['Freddy Sr.', 'Joop is the only man in Kaasland who grinds like me. Almost like me. Listen to him, Eddy. Then listen to me.']],
+    aside: ['Joop ground every gram of spice I ever sold. Gold, every gram. Listen to him.', 'Joop, the boy is doing it right. Tell him. He does not believe me.', 'Joop! You still have that photo of me in 1979? The one with the moustache? The women of Kaasland want it back.'] },
+  Shooki: { first: [['Shooki', 'OOM FREDDY! Bro! Uncle! Bro-uncle!'], ['Freddy Sr.', 'Shooki. You still sell ringtones?'], ['Shooki', 'Logistics, oom. Shooki Koerier. 24/7. Familieprijs.'], ['Freddy Sr.', 'Familieprijs means I pay, yes? Frayer price for the family. Freddy\'s Rule Number One, Shooki: never overcharge the man who taught you to ride a bike.']],
+    aside: ['Shooki, that Kangoo has more dents than my Oofmobiel. And my Oofmobiel was driven by Nabil once.', 'Good boy, Shooki. Bit loud. Good boy.', 'Shooki. The girls do not like the chain. Trust me. They like the man. Be the man.'] },
+  'Monteur Mo': { first: [['Monteur Mo', 'Freddy. That grill I fixed for you in 2003. Still working?'], ['Freddy Sr.', 'Like the day you fixed it, Mo. Broken.'], ['Monteur Mo', 'You never paid the second half.'], ['Freddy Sr.', 'I paid you in shoarma, Mo. Gold. You ate it. That is the second half.']],
+    aside: ['Mo can fix anything. Except his prices.', 'Mo, the van makes a noise. Like Nabil when he thinks. Fix it.'] },
+  Naknik: { aside: ['Is he working or is he sleeping standing up?', 'Good Naknik. Small. Stirs well. Does he have papers? ...Never mind.', 'In my day, I was the Naknik. A very handsome Naknik.', 'Stir from the wrist! Not like a Hamor! ...You are lucky I am here to teach you the way.'] },
+  Razim: { aside: ['Who is this? ...He calls you how many times a day? Ahaval.', 'Razim, give my son some air. Freddy\'s Rule Number One: a friend who calls nine times is a Tolaat with a phone.', 'Razim, you look hungry. You look annoying, but also hungry. Pita on me. Then go.'] },
+  'De Fluisteraar': { aside: ['(whispers) Fifty Wilders for gossip? I tell you gossip for free. Starting with: I am still very popular.'] },
+  Kevin: { aside: ['A Lampas on a break? In my day the Lampas did not get breaks.', 'Look at him, Eddy. Efes. Their whole spice is cardboard and this one is the box it came in.'] },
+  'Henk Cijfer': { aside: ['A man with numbers. I never trusted numbers. They always went down. Except my number. Every girl in Costa del Kaas has my number.'] },
+  'Wijkagent Bakker': { aside: ['Agent. You look tired. Freddy\'s Rule Number One for policemen: eat first, arrest later. Pita on the house, Bakker. ...On Eddy\'s house.', 'Bakker is a good man. Not as good-looking as me, but a good man.'] },
+  Tryshtahn: { aside: ['Tryshtahn. Your coffee is two Wilders and it is chara. Two Wilders for chara, Eddy. Do not be a Frayer.', 'Every car he sells has "one owner". The owner was Nabil. Do not buy.'] },
+  'Slager Bram': { aside: ['Bram. Good meat, honest weight. Not gold like ours, but honest. That is rare.'] },
+  // the regulars on the kade (js/regulars.js). With the ladies, Pa is a gentleman. A very confident gentleman.
+  'Tante Truus': { first: [['Tante Truus', 'Freddy. Look what Costa del Kaas dragged back.'], ['Freddy Sr.', 'Truus. Kapara. Forty years on that stoep and still the best view on the kade. And I do not mean the canal.'], ['Tante Truus', 'Sit down before you fall over, you old flirt.'], ['Freddy Sr.', 'You see, Eddy? She still loves me. They always still love me.']],
+    aside: ['Truus, motek, why are you wasting your evenings with that Ahaval from the bakery? You could be eating gold with a king.', 'She saw me park. She saw me park in 1981 too. She remembers. They always remember.'] },
+  'Mevrouw Visser': { first: [['Mevrouw Visser', 'Meneer. You are the father. I have a folder on you too.'], ['Freddy Sr.', 'A folder on me? Motek. You only had to ask for my number.'], ['Mevrouw Visser', 'It is a complaints folder.'], ['Freddy Sr.', 'Every woman starts with complaints. It is how they hide the feelings. Freddy\'s Rule Number One.']],
+    aside: ['Mevrouw Visser, the forklift beeps because it is happy to see you. Like me.', 'A thick folder, Eddy. She thinks about us a lot. I know the signs.'] },
+  'Lotte de Vlogger': { first: [['Lotte de Vlogger', 'Hiii! Oh my god, who is THIS? Say hi to the chat!'], ['Freddy Sr.', 'Hello, chat. Kapara, film from the left. The left is the good side. Both sides are the good side, but the left is gold.'], ['Lotte de Vlogger', 'The chat says you look like a sitcom dad.'], ['Freddy Sr.', 'The chat is full of Frayers. Tell them Freddy Sr. is back and the girls of Kaasland can stop crying.']],
+    aside: ['Lotte, motek, three hundred followers? Put me in one video. Three thousand.', 'Freddy\'s Rule Number One for the internet: never film the van from the back. Film the man from the front.'] },
+  Sjonnie: { aside: ['Fifteen cents a bottle. Sjonnie, you are a millionaire in Efes. ...Here. A pita on the house. Eat, then collect.'] },
+  'De Haringman': { aside: ['Raw fish. Head back, eat it like a man, he says. I ate it like a man in 1972 and I was sick like a child. Chara with onions.'] },
+  'Rinus de Sleutelman': { aside: ['Rinus. Three hundred keys and not one to a woman\'s heart. I have one key. It opens everything.'] },
 };
 
 export function createFreddy(d) {
@@ -96,11 +113,13 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
       ['Freddy Sr. (telefoon)', 'Eddy? EDDY. It is your father. Can you hear me? I am calling from the hotel, it costs four Wilders a minute.'],
       ['Freddy Sr. (telefoon)', 'Schmatzel sent me a postcard. A POSTCARD, Eddy. "Your son took all of Kipkruidenkwartier." I read it nine times.'],
       ['Eddy Jr.', 'Pa? I thought you said: don\'t call unless I find De Gouden Mix.'],
-      ['Freddy Sr. (telefoon)', 'Costa del Kaas is full of Lampas on holiday, jongen. Orange swimming shorts. Watered-down sangria. I cannot look at it anymore.'],
-      ['Freddy Sr. (telefoon)', 'I land at Schiptagat. Come and get me with the Oofmobiel. And bring a broodje, the plane food is a crime.'],
+      ['Freddy Sr. (telefoon)', 'Costa del Kaas is full of Lampas on holiday, jongen. Orange swimming shorts. Watered-down sangria. Shoarma like cardboard. CHARA, Eddy. I cannot look at it anymore.'],
+      ['Freddy Sr. (telefoon)', 'Also the ladies here have seen everything I have. Three years, every lady at the pool. A king needs a new audience.'],
+      ['Eddy Jr.', 'Pa. Please.'],
+      ['Freddy Sr. (telefoon)', 'I land at Schiptagat. Come and get me with the Oofmobiel. And bring a broodje from Schmatzel. Gold, not that airport chara. Freddy\'s Rule Number One: never eat where you park.'],
     ], () => { F().called = true; F().day = d.econ.ensure().day; d.save(); d.objective(); toast('PICK UP PA', 'Freddy Sr. lands at Schiptagat. Get in the Oofmobiel and pick Schiptagat on the map.', 5); });
   }
-  function onMissed() { callWait = 45; toast('GEMISTE OPROEP', 'Pa (Freddy Sr.). "Eddy, pick up! It is four Wilders a minute!"', 3); }
+  function onMissed() { callWait = 45; toast('GEMISTE OPROEP', 'Pa (Freddy Sr.). "Eddy, pick up! It is four Wilders a minute! Do not make me a Frayer!"', 3); }
   function objective() { return due() ? '<b style="color:#ffd36b">Pa is coming home.</b> Freddy Sr. lands at <b>Schiptagat</b>. Get in the <b>Oofmobiel</b> and pick the airport on the map.' : null; }
   // the drive to the airport: no ambush, no pay, Pa on the kiss & ride with two suitcases and a sombrero
   // Pa is fetched for real: the A4 afrit ends on the Schiptagat forecourt (js/wijk.js buildAir), Eddy drives up to Aankomst,
@@ -111,23 +130,26 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
     ['Eddy Jr.', 'Pa. The bed is turning.'],
     ['Freddy Sr.', 'Of course it is turning. I left it on. Three years. You do not switch off a bed like that, you never get it going again.'],
     ['Eddy Jr.', 'So you\'re back for good?'],
-    ['Freddy Sr.', 'Back to help. Not to boss you around. Mostly not. I ride with you: every job, every drive, every meeting. And I tell you when you do it wrong.'],
-    ['Freddy Sr.', 'Also when you do it right. Less often, probably. Now show me the loods. And do not sit on the suede.'],
+    ['Freddy Sr.', 'Back to help. Not to boss you around. Mostly not. Listen to me, jongen: I have been on these streets since before you were born. I ride with you: every job, every drive, every meeting. And I tell you when you do it wrong.'],
+    ['Freddy Sr.', 'Also when you do it right. Less often, probably. You are lucky I am here to teach you the way.'],
+    ['Freddy Sr.', 'Freddy\'s Rule Number One: never sit on another man\'s suede. Now show me the loods.'],
   ];
   const airJob = () => (due() ? { kind: 'pickup', who: 'Freddy Sr.', onHome: home, lines: (F().trips | 0) > 0 ? [
-    ['Freddy Sr.', 'There he is! My chauffeur! Look at this tan, Eddy. LOOK at it.'],
+    ['Freddy Sr.', 'There he is! My chauffeur! Look at this tan, Eddy. LOOK at it. The stewardess looked at it the whole flight.'],
     ['Eddy Jr.', 'Pa, you are peeling.'],
     ['Freddy Sr.', 'That is the old Freddy coming off. Suitcases in the back. The clinking one goes on my lap.'],
   ] : [
     ['Freddy Sr.', 'Eddy! JONGEN! You came! In the Oofmobiel! With YOUR name on it!'],
     ['Eddy Jr.', 'Pa. What is on your head.'],
-    ['Freddy Sr.', 'A sombrero. It was a long three years. Put the suitcases in the back, careful with the red one, it is all duty-free.'],
-    ['Freddy Sr.', 'And drive past my house first. Komijnstraat. I want to see if it still turns.'],
+    ['Freddy Sr.', 'A sombrero. It was a long three years. The ladies at the pool called me El Rey. The king. Put the suitcases in the back, careful with the red one, it is all duty-free.'],
+    ['Eddy Jr.', 'And the man you were talking to at Aankomst?'],
+    ['Freddy Sr.', 'An Ahaval. He told his wife I was "too much". Kapara, I said to her, why are you wasting your time with this Efes when you could be eating gold with a king? She laughed. They always laugh. It means yes.'],
+    ['Freddy Sr.', 'Now drive past my house first. Komijnstraat. I want to see if it still turns.'],
   ] } : null);
   function home() { // the Oofmobiel is back on its parking, with Pa in it
     const again = (F().trips | 0) > 0 && F().housed;
     d.afterDrive(); F().back = true; F().follow = true; F().day = d.econ.ensure().day; F().welcome = !again;
-    if (again) { appear(true); d.addMoney(200); d.save(); d.objective(); dialogue([['Freddy Sr.', rnd(['Duty-free, jongen. Two hundred florins of it. Do not ask what, sell it.', 'I brought you a fridge magnet and W 200 I won at the hotel bingo. The magnet is the valuable one.', 'Costa del Kaas was the same as always. Warm, loud, and nobody can cook. Here: your share of the buffet money.'])], ['Freddy Sr.', 'Now drive past the house. I have to check the bed.']], () => toast('PA IS HOME', '+W 200 from his suitcase. He rides along again.', 4)); return; }
+    if (again) { appear(true); d.addMoney(200); d.save(); d.objective(); dialogue([['Freddy Sr.', rnd(['Duty-free, jongen. Two hundred florins of it. Do not ask what, sell it.', 'I brought you a fridge magnet and W 200 I won at the hotel bingo. The lady who called the numbers gave me extra numbers. You understand.', 'Costa del Kaas was the same as always. Warm, loud, and the shoarma is cardboard. Here: your share of the buffet money.', 'Three nights, four phone numbers, W 200 from a man who bet I could not do the limbo. He was a Frayer. Take it.'])], ['Freddy Sr.', 'Now drive past the house. I have to check the bed.']], () => toast('PA IS HOME', '+W 200 from his suitcase. He rides along again.', 4)); return; }
     appear(true); d.save(); d.objective();
     if (d.paHouse) { d.paHouse(); toast('PA IS HOME', 'First stop: his own house on the <b>Komijnstraat</b>, one street behind the kade. Follow the arrow and go in with him.', 6.5); }
     else welcome();
@@ -144,8 +166,9 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   const dropJob = () => ({ kind: 'drop', who: 'Freddy Sr.', onDone: gone, lines: [
     ['Freddy Sr.', 'Vertrek. Here. Stop. STOP. Good. Do not come in, they charge for parking after one minute.'],
     ['Eddy Jr.', 'Three nights, Pa. Do you have everything?'],
-    ['Freddy Sr.', 'Passport, swimming trunks, the sombrero. A man needs nothing else. Feed nobody, water nothing, and do NOT switch off the bed.'],
-    ['Freddy Sr.', 'I call you when I land. Bring the Oofmobiel. And a broodje.'],
+    ['Freddy Sr.', 'Passport, swimming trunks, the sombrero, the cologne. A man needs nothing else. Feed nobody, water nothing, and do NOT switch off the bed.'],
+    ['Freddy Sr.', 'Freddy\'s Rule Number One while I am away: if Nabil asks for money, you are in Costa del Kaas too.'],
+    ['Freddy Sr.', 'I call you when I land. Bring the Oofmobiel. And a broodje. From Schmatzel. Not the chara from the station.'],
   ] });
   function gone() { const f = F(); f.back = false; f.called = false; f.follow = true; f.away = today() + 3; f.trips = (f.trips | 0) + 1; dad.visible = false; dadSolid.off = true; d.save(); d.objective(); }
   function fly() { // from the talk menu: the drive to Schiptagat with Pa in the van, then the forecourt up to Vertrek
@@ -156,7 +179,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   function landed() { // three days later
     const f = F(); if (!f.away || f.back || f.called || today() < f.away || d.busy()) return;
     f.away = 0; f.called = true; f.day = today(); d.save(); d.objective();
-    dialogue([['Freddy Sr. (telefoon)', 'Eddy! I am at Schiptagat. Aankomst. I am the colour of a kroket and I have bought too much. Come and get me.']], () => toast('PICK UP PA', 'Freddy Sr. is back at Schiptagat, at <b>Aankomst</b>. Pick the airport on the PC map, or drive there over the A4.', 5.5));
+    dialogue([['Freddy Sr. (telefoon)', 'Eddy! I am at Schiptagat. Aankomst. I am the colour of a kroket, I have bought too much, and the girl at the passport desk wants to know who the handsome man is. Come and get me before I miss you on purpose.']], () => toast('PICK UP PA', 'Freddy Sr. is back at Schiptagat, at <b>Aankomst</b>. Pick the airport on the PC map, or drive there over the A4.', 5.5));
   }
   function pickup() {
     if (!due() || d.drive().active) return;
@@ -226,33 +249,41 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   }
 
   // ------------------------------------------------------------------ talking to Pa
-  function review() { // how is Eddy doing? Good news first, then the bad
+  function review() { // how is Eddy doing? Good news first, then the bad. Then, if there was bad news: a roast and a pita
     const e = d.econ.ensure(), good = [], bad = [];
-    const n = state.naknik || 0; if (n >= 3) good.push(`${n} Naknikim stirring the pot. I had one, and it was me.`); else bad.push(n ? `${n === 1 ? 'One Naknik' : 'Two Naknikim'}? The joints want more spice than that.` : 'No Naknikim? Who mixes the spice, the ducks?');
-    if (state.money >= 10000) good.push(`W ${state.money.toLocaleString('nl-NL')} in the bank. Do not show Nabil.`); else if (state.money < 500) bad.push('Your wallet is thinner than Lampas spice, jongen.');
-    const heat = (e.heat && e.heat.lampas) || 0; if (heat >= 70) bad.push('The Lampas are furious. Every one of them knows the Oofmobiel by now.'); else if (heat < 30) good.push('The Lampas are quiet. Too quiet. Enjoy it.');
-    if (state.act1) good.push('Oud-Vettenburg is ours again. The old centre, Eddy. MY old centre.'); else if (state.district1) good.push('Kipkruidenkwartier is yours. Every joint, every street. Next: Oud-Vettenburg.');
-    if (state.loan && state.loan.out) bad.push(`You lent Nabil W ${state.loan.amount}? ...He will pay. He always pays. It still makes me nervous.`);
-    if (state.lastRaid && state.lastRaid.grade) (/^(S|A)/.test(state.lastRaid.grade) ? good : state.lastRaid.grade === 'D' ? bad : good).push(state.lastRaid.grade === 'D' ? 'That last raid, a D. We do not talk about it. We are talking about it now.' : `That last raid: ${state.lastRaid.grade}. ${/^(S|A)/.test(state.lastRaid.grade) ? 'Schmatzel heard about it before you were back.' : 'Fine. Fine is fine.'}`);
-    return [...good.slice(0, 2).map((t) => ['Freddy Sr.', t]), ...bad.slice(0, 2).map((t) => ['Freddy Sr.', t]), ['Freddy Sr.', rnd(['Now get back to work. I am going to stand here and look proud.', 'Your mother would say: eat something first. Then work.', 'Remember: good spice, honest weight, and never let a Lampas see you sweat.'])]];
+    const n = state.naknik || 0; if (n >= 3) good.push(`${n} Naknikim stirring the pot. I had one, and it was me. A very handsome one.`); else bad.push(n ? `${n === 1 ? 'One Naknik' : 'Two Naknikim'}? The joints want more spice than that. Even Nabil had two, and Nabil is a Hamor.` : 'No Naknikim? Who mixes the spice, the ducks? Ahaval.');
+    if (state.money >= 10000) good.push(`W ${state.money.toLocaleString('nl-NL')} in the bank. Do not show Nabil. Do not show women either, they should love you for the face.`); else if (state.money < 500) bad.push('Your wallet is thinner than Lampas spice, jongen. And Lampas spice is cardboard.');
+    const heat = (e.heat && e.heat.lampas) || 0; if (heat >= 70) bad.push('The Lampas are furious. Every Tolaat of them knows the Oofmobiel by now.'); else if (heat < 30) good.push('The Lampas are quiet. Too quiet. Enjoy it.');
+    if (state.act1) good.push('Oud-Vettenburg is ours again. The old centre, Eddy. MY old centre. Every girl there still remembers my name.'); else if (state.district1) good.push('Kipkruidenkwartier is yours. Every joint, every street. Gold, jongen. Next: Oud-Vettenburg.');
+    if (state.loan && state.loan.out) bad.push(`You lent Nabil W ${state.loan.amount}? ...He will pay. He always pays. A Hamor who pays is still a Hamor. Do not be a Frayer twice.`);
+    if (state.lastRaid && state.lastRaid.grade) (/^(S|A)/.test(state.lastRaid.grade) ? good : state.lastRaid.grade === 'D' ? bad : good).push(state.lastRaid.grade === 'D' ? 'That last raid, a D. We do not talk about it. We are talking about it now. Chara, Eddy. Pure chara.' : `That last raid: ${state.lastRaid.grade}. ${/^(S|A)/.test(state.lastRaid.grade) ? 'Schmatzel heard about it before you were back. So did his niece.' : 'Fine. Fine is for Nabil.'}`);
+    const out = [...good.slice(0, 2).map((t) => ['Freddy Sr.', t]), ...bad.slice(0, 2).map((t) => ['Freddy Sr.', t])];
+    // the roast comes with a pita: once a day, after bad news, Pa buys Eddy a shoarma (+1 hit on the next raid, like the home döner in js/woning.js)
+    const day = today(), ed = state.eddy && typeof state.eddy === 'object' ? state.eddy : null, f = F();
+    if (bad.length && f.pitaDay !== day && ed && ed.fedDay !== day) {
+      f.pitaDay = day; ed.fedDay = day; d.save();
+      out.push(['Freddy Sr.', rnd(['Hey. ...Come here. A pita on the house. Eat, then fix it.', 'You test my patience, jongen. Gatigat zewel of a week. ...Here. Pita. With extra sauce. Now go.', 'Do not look at me like a Frayer. Eat this pita, it is gold, and then make your father proud.'])]);
+      out.pita = true; // talk() shows the toast once the dialogue closes
+    } else out.push(['Freddy Sr.', rnd(['Now get back to work. I am going to stand here and look proud. And handsome. Mostly proud.', 'Freddy\'s Rule Number One: good spice, honest weight, and never let a Lampas see you sweat.', 'Your mother would say: eat something first. I say: eat something good. Not the chara from the station.', 'You are lucky I am here to teach you the way. Now go.'])]);
+    return out;
   }
   function talk() {
     if (!back()) return false;
     const f = F();
     const flyOk = canFly();
-    choice('Freddy Sr.', flyOk ? rnd(['Jongen. I have a ticket. Costa del Kaas, three nights. You drive me to Schiptagat.', 'Eddy. My knees need sun. There is a flight, and you have a van.']) : rnd(['Ja, jongen?', 'What is it? I was counting Naknikim.', 'Eddy. My boy. What do you need?']), [f.follow ? 'Wait here, Pa' : 'Come along, Pa', 'How am I doing?', ...(flyOk ? ['Drive Pa to Schiptagat (Vertrek)'] : []), 'Nothing'], (i) => {
+    choice('Freddy Sr.', flyOk ? rnd(['Jongen. I have a ticket. Costa del Kaas, three nights. You drive me to Schiptagat.', 'Eddy. My knees need sun and the ladies at the pool need me. There is a flight, and you have a van.']) : rnd(['Ja, jongen?', 'What is it? I was counting Naknikim.', 'Eddy. My boy. What do you need? Advice? I have only the best.', 'Speak. Freddy\'s Rule Number One: a king always has time for his prince.']), [f.follow ? 'Wait here, Pa' : 'Come along, Pa', 'How am I doing?', ...(flyOk ? ['Drive Pa to Schiptagat (Vertrek)'] : []), 'Nothing'], (i) => {
       if (flyOk && i === 2) { fly(); return; }
       if (i === 0) {
         f.follow = !f.follow; d.save();
-        dialogue([['Freddy Sr.', f.follow ? rnd(['Finally. I was getting roots.', 'Coming! Not so fast, my knees are from 1958.']) : rnd(['Fine. I stand here. Like a lamppost. A proud lamppost.', 'Go, go. I wait. I am good at waiting, I was married thirty years.'])]]);
+        dialogue([['Freddy Sr.', f.follow ? rnd(['Finally. I was getting roots.', 'Coming! Not so fast, my knees are from 1958. The rest of me is from 1988.']) : rnd(['Fine. I stand here. Like a lamppost. A proud, good-looking lamppost.', 'Go, go. I wait. I am good at waiting, I was married thirty years.', 'I stay. Somebody has to give the ladies of this street something to look at.'])]]);
         if (f.follow) appear(false);
-      } else if (i === 1) dialogue(review());
+      } else if (i === 1) { const r = review(); dialogue(r, r.pita ? () => toast('PITA VAN PA', 'Freddy Sr. bought you a shoarma. +1 hit on your next raid.', 3.5) : undefined); }
     });
     return true;
   }
   function chat() { // Pa on the Shmokia: a quick word, wherever he is
     if (!back()) return;
-    dialogue([['Freddy Sr. (telefoon)', rnd(['Eddy? I am standing right behind you. ...Oh. Oh, I am not. Where am I?', 'Did you eat? Your mother made me promise to ask.', 'I found a coupon for the Kruidenbeurs. It expired in 1996. Still, a good coupon.', 'Schmatzel says hi. He says it every day. Every day, Eddy.'])]]);
+    dialogue([['Freddy Sr. (telefoon)', rnd(['Eddy? I am standing right behind you. ...Oh. Oh, I am not. Where am I?', 'Did you eat? Your mother made me promise to ask. And not the cardboard from the Lampas joints.', 'I found a coupon for the Kruidenbeurs. It expired in 1996. Still, a good coupon. Only a Frayer throws away a coupon.', 'Schmatzel says hi. He says it every day. Every day, Eddy.', 'Nabil called me. He wants to "do business". Freddy\'s Rule Number One: you never do business with a Hamor. I hung up. Then I called back to say Hamor. Then I hung up.', 'Motek, I am busy. ...Oh, it is you, Eddy. I thought it was the lady from the bakery.'])]]);
   }
 
   // ------------------------------------------------------------------ on the job
