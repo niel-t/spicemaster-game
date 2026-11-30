@@ -44,7 +44,7 @@ const PK = { x0: 61.9, x1: 70.6, z0: -34.7, z1: -27.9 }; // de Papierkamer
 const WP = { x0: 70.9, x1: 78.2, z0: -34.7, z1: -19.15 }; // werkplaats
 const TOWER = { x: 55.5, z: -21, r: 2, h: 11.5 }; // set into the corner: its round front just touches the building line
 const DOOR = { x0: 60.05, x1: 64.45 }, ROLL = { x0: 71.6, x1: 77.6 };
-const PODIUM = { x: 62.25, z: -24.4 };
+const PODIUM = { x: 62.25, z: -24.25 };
 export const OWN_BAYS = [{ x: 55.4, z: -2.4 }, { x: 67.8, z: -2.4 }]; // Eddy's two bays at the kerb in front (world; occasions until he buys), clear of the glass doors and the roll door
 export const HIDE = { x0: -11.6, x1: -5.4, z0: -3.8, z1: -1.0, x: -8.5, z: -2.4 }; // the kerb outside Eddy's warehouse: the Phantom's hiding place
 const INK = '#2a1a10';
@@ -53,11 +53,11 @@ const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const LOOKS = {
-  // Bryan: Neon Vice's Victory Vic Velour (the same face, assets/face_bryan.jpg), sold to Kaasland: strawberry-blond, a ginger
-  // stubble, the flamingo-pink blazer over a black tee, cream trousers, a gold chain and a watch. Two fingers up.
-  bryan: { tex: 512, skin: hex01(0xf2c6ac), hair: hex01(0xb8875a), hs: 'normal', stubble: 1, smile: 1, calm: 0.6, body: 'big', watch: 1, iris: hex01(0x5a8ab8), B: { nowatch: false },
-    shirt: hex01(0xf696aa), jacket: hex01(0xf696aa), pants: hex01(0xeeeae2), shoes: hex01(0xece8e0),
-    shirtPaint: { shirt: [0xf6, 0x96, 0xaa], pants: [0xee, 0xea, 0xe2], skin: [0x16, 0x14, 0x1a], belt: [0x2a, 0x1e, 0x16], vDepth: 1.45, chain: true, sleeves: 'long', buttons: false } },
+  // Bryan: Neon Vice's Victory Vic Velour (the same face, assets/face_bryan.jpg) as the sketchiest salesman on the kade
+  // (Tristan 2026-11-30): hair slicked back with a litre of gel, gold aviators, a pencil moustache, a cheap cream suit over a
+  // hot-pink shirt open to the sternum, a gold medallion on a chain, rings, a fat watch, a sigaar, white loafers.
+  bryan: { tex: 512, skin: hex01(0xf0bea0), hair: hex01(0x8a5a2a), hs: 'slick', stache: 1, stubble: 1, aviators: 1, medallion: 1, chain: 1, bling: 1, cigar: 1, smile: 1, squint: 1, calm: 0.5, body: 'big', belly: 0.25, watch: 1, B: { nowatch: false },
+    tee: 0, jacket: hex01(0xeee4cc), shirt: hex01(0xe8407a), pants: hex01(0xeee4cc), shoes: hex01(0xf6f2ea) },
   inspector: { tex: 512, skin: hex01(0xf0c8ae), hair: hex01(0x9a9088), hs: 'normal', glasses: 1, calm: 1, body: 'slim', B: { nowatch: true },
     shirt: hex01(0xe8e8e0), jacket: hex01(0x6a6e74), pants: hex01(0x5a5e64), shoes: hex01(0x1a1a1a),
     shirtPaint: { shirt: [0xe8, 0xe8, 0xe0], pants: [0x5a, 0x5e, 0x64], skin: [0xf0, 0xc8, 0xae], belt: [0x1a, 0x1a, 0x1a], vDepth: 1.4, chain: false, sleeves: 'long', buttons: true } },
@@ -261,7 +261,8 @@ export function createDealer(deps) {
     const K = kit(), Kh = K; // one kit: the furniture stays when the roof folds away
     // the showroom: two turntables, the podium with its velvet rope, the round desk in the tower, a sofa, plants
     for (const x of [57.0, 67.6]) { K.cyl(2.3, 2.3, 0.1, 0x22252c, x, 0.08, -25.3, 40); K.cyl(2.15, 2.15, 0.02, 0x3a3e46, x, 0.14, -25.3, 40); sol(x - 1.9, x + 1.9, -27.2, -23.4); }
-    K.box(2.9, 0.14, 6.4, 0x1a1a1e, PODIUM.x, 0.07, PODIUM.z); K.box(3.1, 0.04, 6.6, 0xd8a83a, PODIUM.x, 0.145, PODIUM.z);
+    K.box(3.5, 0.08, 6.9, 0x1a1a1e, PODIUM.x, 0.04, PODIUM.z); K.box(3.25, 0.06, 6.65, 0x8a0a1e, PODIUM.x, 0.11, PODIUM.z); K.box(3.0, 0.04, 6.45, 0xd8a83a, PODIUM.x, 0.155, PODIUM.z); // a stepped plinth: black, royal red, gold
+    K.box(2.3, 0.012, 4.2, 0x8a0a1e, PODIUM.x, 0.038, -19.0); for (const sx of [-1.18, 1.18]) K.box(0.06, 0.014, 4.2, 0xd8a83a, PODIUM.x + sx, 0.04, -19.0); // the red carpet from the glass doors, gold edges
     for (const [x, z] of [[PODIUM.x - 1.9, -21.4], [PODIUM.x + 1.9, -21.4], [PODIUM.x - 1.9, -27.2], [PODIUM.x + 1.9, -27.2]]) { K.cyl(0.05, 0.05, 0.95, 0xd8a83a, x, 0.48, z, 8); K.cyl(0.14, 0.16, 0.05, 0xd8a83a, x, 0.03, z, 10); K.cyl(0.07, 0.07, 0.1, 0xd8a83a, x, 0.98, z, 8); }
     for (const [x0, z0, x1, z1] of [[PODIUM.x - 1.9, -27.2, PODIUM.x + 1.9, -27.2], [PODIUM.x - 1.9, -21.4, PODIUM.x - 1.9, -27.2], [PODIUM.x + 1.9, -21.4, PODIUM.x + 1.9, -27.2]]) { const L = Math.hypot(x1 - x0, z1 - z0); K.box(Math.abs(x1 - x0) > 0.1 ? L : 0.05, 0.05, Math.abs(z1 - z0) > 0.1 ? L : 0.05, 0x8a0a1e, (x0 + x1) / 2, 0.86, (z0 + z1) / 2); }
     SPOTS.podSol = sol(PODIUM.x - 1.95, PODIUM.x + 1.95, -27.3, -21.35);
@@ -334,7 +335,7 @@ export function createDealer(deps) {
     zuid: { ...PORSJEE, n: 'Zuidwester 911' }, // Henk's 911 shape (js/henk.js): frog-eye wings, fastback, whale tail; the lamps are added below
     // the Phantom after the real Rolls-Royce Phantom (VII): long and tall, an upright bonnet line, a short glasshouse set well back, a long rear door,
     // big wheels; the Pantheon grille, the Spirit of Ecstasy and the chrome bonnet strip are added below (dressCar)
-    rolls: { n: 'Koninklijke Phantom', W: 2.0, r: 0.1, wr: 0.4, chromeHub: true, lights: 'rect', body: [[-2.85, 0.38], [2.9, 0.38], [2.96, 1.1], [1.2, 1.18], [0.45, 1.66], [-1.5, 1.68], [-2.3, 1.24], [-2.96, 1.16]], glass: [[1.1, 1.2], [0.47, 1.6], [-1.45, 1.62], [-2.12, 1.24]], d: { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], boot: [7, 6] } },
+    rolls: { n: 'Koninklijke Phantom', W: 2.12, r: 0.1, wr: 0.45, chromeHub: true, lights: 'rect', body: [[-3.1, 0.42], [3.15, 0.42], [3.22, 1.18], [1.3, 1.27], [0.5, 1.8], [-1.65, 1.82], [-2.5, 1.34], [-3.22, 1.25]], glass: [[1.2, 1.29], [0.52, 1.74], [-1.6, 1.76], [-2.3, 1.34]], d: { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], boot: [7, 6] } }, // 6.4 m long, 1.85 m tall: bigger than anything on the kade
   };
   // the showroom extras makeCar does not know: the Zuidwester's frog-eye lamps, the Phantom's grille, mascot and bonnet strip
   const chromeM = new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.12, metalness: 1 }), lampM = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, emissive: 0x888888, roughness: 0.1, metalness: 0.2 });
@@ -343,21 +344,36 @@ export function createDealer(deps) {
     if (id === 'zuid') for (const sd of [1, -1]) { const hl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10, 0, Math.PI), lampM); hl.rotation.y = Math.PI / 2; hl.rotation.z = -0.35; hl.position.set(1.72, 0.74, sd * 0.58); car.add(hl);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.02, 6, 16), chromeM); ring.rotation.y = Math.PI / 2; ring.rotation.x = 0.35; ring.position.set(1.72, 0.74, sd * 0.58); car.add(ring); }
     if (id === 'rolls') {
-      grilleTex = grilleTex || tex(128, 160, (g, w, h) => { g.fillStyle = '#0c0d10'; g.fillRect(0, 0, w, h); for (let x = 8; x < w - 4; x += 9) { const gr = g.createLinearGradient(x, 0, x + 6, 0); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#9aa2ac'); gr.addColorStop(1, '#e4e8ee'); g.fillStyle = gr; g.fillRect(x, 4, 5, h - 8); } g.strokeStyle = '#f4f6f8'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); });
-      const x = 2.98, gw = 0.62, gh = 0.5, gy = 0.8; // the Pantheon grille: a chrome temple front, upright, slats, a heavy surround
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.1, gh + 0.08, gw + 0.08), chromeM); frame.position.set(x - 0.03, gy, 0); car.add(frame);
+      grilleTex = grilleTex || tex(128, 176, (g, w, h) => { g.fillStyle = '#0c0d10'; g.fillRect(0, 0, w, h); for (let x = 8; x < w - 4; x += 8) { const gr = g.createLinearGradient(x, 0, x + 6, 0); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#9aa2ac'); gr.addColorStop(1, '#e4e8ee'); g.fillStyle = gr; g.fillRect(x, 4, 5, h - 8); } g.strokeStyle = '#f4f6f8'; g.lineWidth = 9; g.strokeRect(4, 4, w - 8, h - 8); });
+      // the gold: deep, metallic, a clearcoat that holds the showroom lights
+      const pm = car.userData.paint; if (pm) { pm.color.setHex(0xd9a640); if ('metalness' in pm) { pm.metalness = 0.82; pm.roughness = 0.2; } pm.emissive = new THREE.Color(0x3a2400); }
+      const x = 3.24, gw = 0.74, gh = 0.62, gy = 0.86; // the Pantheon grille: a chrome temple front, upright, slats, a heavy surround and a cap
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.14, gh + 0.1, gw + 0.1), chromeM); frame.position.set(x - 0.05, gy, 0); car.add(frame);
       const face = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), new THREE.MeshStandardMaterial({ map: grilleTex, roughness: 0.2, metalness: 0.6 })); face.rotation.y = Math.PI / 2; face.position.set(x + 0.025, gy, 0); car.add(face);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, gw + 0.12), chromeM); cap.position.set(x - 0.04, gy + gh / 2 + 0.06, 0); car.add(cap);
-      // the Spirit of Ecstasy on top: a little leaning figure with her wings swept back
-      const lady = new THREE.Group(); lady.position.set(x - 0.05, gy + gh / 2 + 0.09, 0); car.add(lady);
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.022, 0.12, 6), chromeM); body.position.y = 0.06; body.rotation.z = 0.45; lady.add(body);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), chromeM); head.position.set(0.03, 0.12, 0); lady.add(head);
-      for (const sd of [1, -1]) { const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.05), chromeM); wing.material.side = THREE.DoubleSide; wing.position.set(-0.03, 0.1, sd * 0.03); wing.rotation.set(sd * 0.5, 0, 0.6); lady.add(wing); }
-      // the brushed chrome strip down the middle of the bonnet, and the coachline along the flank
-      const len = 1.75, strip = new THREE.Mesh(new THREE.BoxGeometry(len, 0.02, 0.07), chromeM); strip.position.set(2.1, 1.155, 0); strip.rotation.z = -Math.atan2(1.18 - 1.1, 2.96 - 1.2); car.add(strip);
-      for (const sd of [1, -1]) { const line = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.018, 0.01), new THREE.MeshStandardMaterial({ color: 0x5a3a10, roughness: 0.4 })); line.position.set(0, 0.98, sd * 1.006); car.add(line); }
-      { const roof = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.035, 1.84), new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 0.35, metalness: 0.3 })); roof.position.set(-0.52, 1.75, 0); car.add(roof); } // the two-tone: a black roof over the gold
-      for (const sd of [1, -1]) { const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.42), lampM); lamp.position.set(2.92, 1.0, sd * 0.6); car.add(lamp); } // the slim daytime lamps above the main lights
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, gw + 0.16), chromeM); cap.position.set(x - 0.06, gy + gh / 2 + 0.07, 0); car.add(cap);
+      const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.1), new THREE.MeshStandardMaterial({ map: tex(64, 40, (g, w, h) => { g.fillStyle = '#e8ecf0'; g.fillRect(0, 0, w, h); g.fillStyle = '#1a1a1e'; g.font = '900 30px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KK', w / 2, h / 2 + 2); }), metalness: 0.5, roughness: 0.3 }));
+      badge.rotation.y = Math.PI / 2; badge.position.set(x + 0.03, gy + gh / 2 - 0.02, 0); car.add(badge); // the badge on the grille: KK, Koninklijke Kaasland
+      // the Spirit of Ecstasy, bigger and proud: leaning into the wind, wings swept back, on a little plinth
+      const lady = new THREE.Group(); lady.position.set(x - 0.08, gy + gh / 2 + 0.1, 0); car.add(lady);
+      lady.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.04, 10), chromeM));
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.03, 0.17, 8), chromeM); body.position.set(0.02, 0.1, 0); body.rotation.z = 0.5; lady.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), chromeM); head.position.set(0.07, 0.18, 0); lady.add(head);
+      for (const sd of [1, -1]) { const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.07), chromeM); wing.material.side = THREE.DoubleSide; wing.position.set(-0.03, 0.15, sd * 0.04); wing.rotation.set(sd * 0.55, 0, 0.55); lady.add(wing); }
+      // chrome everywhere a Rolls has it: the bonnet strip, the window surrounds, the sills, a waistline; the coachline; coach-door handles
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.025, 0.09), chromeM); strip.position.set(2.25, 1.235, 0); strip.rotation.z = -Math.atan2(1.27 - 1.18, 3.22 - 1.3); car.add(strip);
+      for (const sd of [1, -1]) {
+        const zs = sd * 1.07;
+        for (const [x0, y0, x1, y1] of [[1.2, 1.29, 0.52, 1.74], [0.52, 1.74, -1.6, 1.76], [-1.6, 1.76, -2.3, 1.34], [1.2, 1.3, -2.3, 1.34]]) { const l = Math.hypot(x1 - x0, y1 - y0), m = new THREE.Mesh(new THREE.BoxGeometry(l, 0.035, 0.025), chromeM); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, zs); m.rotation.z = Math.atan2(y1 - y0, x1 - x0); car.add(m); }
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.07, 0.03), chromeM); sill.position.set(-0.05, 0.56, zs); car.add(sill);
+        const waist = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.022, 0.02), chromeM); waist.position.set(0, 1.06, zs + sd * 0.004); car.add(waist);
+        const coach = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.016, 0.012), new THREE.MeshStandardMaterial({ color: 0x5a3a10, roughness: 0.4 })); coach.position.set(0, 0.98, zs + sd * 0.006); car.add(coach);
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.035), chromeM); handle.position.set(-0.5, 1.12, zs + sd * 0.01); car.add(handle); // the coach door: hinged at the back, its handle at the front
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.48), lampM); lamp.position.set(3.18, 1.07, sd * 0.66); car.add(lamp); // the slim daytime lamps above the main lights
+      }
+      { const roof = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.035, 1.96), new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 0.3, metalness: 0.4 })); roof.position.set(-0.57, 1.89, 0); car.add(roof); } // the two-tone: a black roof over the gold
+      // the wheels: chrome discs and white walls
+      const wr = 0.45; for (const [wx, sd] of [[2.0, 1], [2.0, -1], [-2.05, 1], [-2.05, -1]]) { const disc = new THREE.Mesh(new THREE.CylinderGeometry(wr * 0.62, wr * 0.62, 0.02, 20), chromeM); disc.rotation.x = Math.PI / 2; disc.position.set(wx, wr, sd * 1.09); car.add(disc);
+        const ww = new THREE.Mesh(new THREE.RingGeometry(wr * 0.66, wr * 0.86, 24), new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.6, side: THREE.DoubleSide })); ww.position.set(wx, wr, sd * 1.085); car.add(ww); }
     }
     return car;
   }
@@ -372,10 +388,10 @@ export function createDealer(deps) {
   // the Phantom stands loose in the scene (no group) so it can be driven out in beat 3
   const PH = MODELS[2]; let phantom = null, phantomV = null, phantomSol = null;
   function placePhantom(where) { // 'home' on the podium, 'hidden' under the dekzeil at Eddy's kerb, 'eddy' there too but uncovered and Eddy's
-    if (!phantom) { phantom = dressCar('rolls', deps.makeCar({ profile: PH.prof, paint: PH.paint, rand: () => 0.5, plate: 'KONING-1' })); goldify(phantom); scene.add(phantom); }
+    if (!phantom) { phantom = dressCar('rolls', deps.makeCar({ profile: PH.prof, paint: PH.paint, rand: () => 0.5, plate: 'KONING-1' })); scene.add(phantom); }
     const home = where === 'home';
     const x = home ? PODIUM.x : HIDE.x, z = home ? PODIUM.z + DZ : HIDE.z;
-    phantom.position.set(x, home ? 0.15 : 0, z); phantom.rotation.set(0, home ? -Math.PI / 2 : 0, 0); phantom.visible = where !== 'hidden'; // under the zeil only the zeil shows phantom.userData.moved = false;
+    phantom.position.set(x, home ? 0.175 : 0, z); phantom.rotation.set(0, home ? -Math.PI / 2 : 0, 0); phantom.visible = where !== 'hidden'; // under the zeil only the zeil shows phantom.userData.moved = false;
     const half = phantom.userData.half || 2.85, W = phantom.userData.width || 2.0;
     if (phantomSol) { phantomSol.off = true; phantomSol.moved = true; }
     phantomSol = home ? null : solid(x - half, x + half, z - W / 2, z + W / 2);
@@ -391,6 +407,14 @@ export function createDealer(deps) {
   // the "tijdelijk niet beschikbaar" card on the empty podium after beat 3
   const empty = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), new THREE.MeshBasicMaterial({ map: tex(256, 160, (g, w, h) => { g.fillStyle = '#fbf6e8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d8a83a'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#1c2a5a'; g.textAlign = 'center'; g.font = '900 26px Arial Black, Arial'; g.fillText('TIJDELIJK', w / 2, 58); g.fillText('UITVERKOCHT', w / 2, 92); g.font = 'italic 14px Georgia, serif'; g.fillStyle = '#8a3220'; g.fillText('vraag niet waarom', w / 2, 128); }) }));
   empty.position.set(PODIUM.x, 1.1, -22.0); empty.visible = false; lot.add(empty);
+  { // the Phantom's stage: a crown plaque on the back wall and four brass uplighters at the plinth corners (drawn while Eddy is inside)
+    const crown = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.9), new THREE.MeshBasicMaterial({ map: tex(384, 144, (g, w, h) => { g.fillStyle = '#1a1612'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d8a83a'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
+      g.fillStyle = '#e8c048'; g.beginPath(); g.moveTo(w / 2 - 34, 58); g.lineTo(w / 2 - 34, 30); g.lineTo(w / 2 - 17, 44); g.lineTo(w / 2, 22); g.lineTo(w / 2 + 17, 44); g.lineTo(w / 2 + 34, 30); g.lineTo(w / 2 + 34, 58); g.closePath(); g.fill();
+      g.textAlign = 'center'; g.font = 'italic 700 34px Georgia, serif'; g.fillText('De Koninklijke', w / 2, 96); g.font = '700 14px Georgia, serif'; g.fillText('PHANTOM · ZO GOED ALS BETAALD', w / 2, 124); }) }));
+    crown.position.set(PODIUM.x, 1.55, -27.56); inner.add(crown);
+    const glowM = new THREE.MeshBasicMaterial({ color: 0xffd27a }), haloM = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (const [dx, dz] of [[-1.62, -3.3], [1.62, -3.3], [-1.62, 3.3], [1.62, 3.3]]) { const u = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.1, 12), glowM); u.position.set(PODIUM.x + dx, 0.2, PODIUM.z + dz); inner.add(u); const h = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), haloM); h.rotation.x = -Math.PI / 2; h.position.set(PODIUM.x + dx, 0.19, PODIUM.z + dz); inner.add(h); SPOTS.cones = (SPOTS.cones || []).concat(u, h); } // brass uplighters at the plinth corners, warm halos
+  }
   // a car up on the lift in the werkplaats, and two occasions in Eddy's bays (until he buys his own)
   const lifted = deps.makeCar({ model: 0, paint: 0x2f6a3a }); lifted.position.set(74.55, 1.75, -27.2); lifted.rotation.y = 0; inner.add(lifted);
   const occ = OWN_BAYS.map((b, i) => { const c = deps.makeCar({ model: i ? 6 : 3, paint: i ? 0xf2e8c8 : 0x1f4fa0 }); c.position.set(b.x, 0, b.z); c.rotation.y = i ? Math.PI : 0; scene.add(c); return c; });
@@ -666,7 +690,8 @@ export function createDealer(deps) {
       if (KEUR.t <= 0 && !state.inDialogue) { hud.style.display = 'none'; if (KEUR.found >= 3) keurEnd(true); else keurEnd(false); }
       if (!onLot(p) && !inside && nagT <= 0) { nagT = 6; toast('TRYSHTAHN', '"Eddy?! Where are you going? The papers are INSIDE!"', 3); }
     } else if (hud.style.display !== 'none') hud.style.display = 'none';
-    SPOTS.podSol.off = K3.drive || ST().s >= 3; // the rope comes down for the drive out, and stays down once she is gone
+    SPOTS.podSol.off = K3.drive || ST().s >= 3;
+    if (SPOTS.cones) { const on = !K3.drive && (ST().phantom || 'home') === 'home'; for (const c of SPOTS.cones) c.visible = on; } // the rope comes down for the drive out, and stays down once she is gone
     // beat 3: on the road with the Phantom
     if (K3.drive && phantomV) {
       const B = phantomV.B, f = deps.fiets && deps.fiets(), riding = f && f.current === phantomV;
