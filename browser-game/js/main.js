@@ -2214,10 +2214,13 @@ function talkDad() {
   if (state.step === 'talk') {
     dialogue([
       ['Freddy Sr.', 'Eddy! Jongen! There you are. Thirty years I ran this warehouse. Every shoarma joint in Kaasland got its spice from Eddy & Zn.'],
-      ['Freddy Sr.', 'Then the Lampas came. Cheap, watered-down mixes. Half sawdust, half lies. My customers left me one by one.'],
+      ['Freddy Sr.', 'Then the Lampas came. Cheap, watered-down mixes. Half sawdust, half lies. Cardboard, Eddy. Chara in a bag. And my customers, the Frayers, left me one by one.'],
       ['Eddy Jr.', 'So you\'re just giving up?'],
       ['Freddy Sr.', 'I\'m retiring. Here, the keys. The warehouse is yours. It\'s full of my old shoarma junk. Sell it, it\'s worth a few Wilders.'],
       ['Freddy Sr.', 'And Eddy... somewhere in Kaasland is the recipe for De Gouden Mix. The blend that made me king. Every faction wants it. Don\'t let them find it first.'],
+      ['Freddy Sr.', 'Freddy\'s Rule Number One: never let a Hamor near the grinder. You know who I mean.'],
+      ['Eddy Jr.', 'Nabil?'],
+      ['Freddy Sr.', 'Nabil.'],
       ['Eddy Jr.', 'De Gouden Mix... Right. First, the junk goes.'],
     ], () => {
       state.step = 'list'; openShutter(); updateObjective();
@@ -2230,19 +2233,19 @@ function talkDad() {
       ['Freddy Sr.', 'But the Lampas won\'t hand over Spekbuurt because you ask nicely. You\'ll need protection.'],
       ['Freddy Sr.', 'Go see an old friend of mine. The Russian. Pawn shop at the east end of the street. Tell him Eddy sent you.'],
       ['Eddy Jr.', 'And you?'],
-      ['Freddy Sr.', 'Me? Costa del Kaas. Sun, sea, no spice wars. Don\'t call me unless you find De Gouden Mix.'],
+      ['Freddy Sr.', 'Me? Costa del Kaas. Sun, sea, no spice wars, and a lot of lonely ladies at the pool who deserve a king. Don\'t call me unless you find De Gouden Mix.'],
       ['Eddy Jr.', 'Thanks, pa.'],
     ], () => { state.step = 'russian'; dad.userData.leaving = true; updateObjective(); });
   } else {
     const lines = {
-      list: 'Walk around the warehouse. Everything you see can go. Except the PC, that still works fine.',
-      sell: 'That old PC has Kaasplaats on it. Sell everything there. Don\'t let them rip you off, jongen.',
-      hire: 'A mixing table and a few Naknikim. Those boys aren\'t smart, but they mix like nobody else.',
+      list: 'Walk around the warehouse. Everything you see can go. Except the PC, that still works fine. And my photo. The ladies still ask for it.',
+      sell: 'That old PC has Kaasplaats on it. Sell everything there. Don\'t let them rip you off, jongen. Do not be a Frayer.',
+      hire: 'A mixing table and a few Naknikim. Those boys aren\'t smart, but they mix like nobody else. Smarter than Nabil, anyway. That is not hard.',
       russian: 'Go on, the pawn shop at the east end. The Russian is expecting you.',
       map: 'Have a look at the map. Kaasland is big, and the Lampas are everywhere.',
       free: state.district1 ? (owns('frietwijk') ? 'Frietwijk! You took a joint in Oud-Vettenburg, jongen. Jan van Kaas will be fuming in his pier.' : 'Kipkruidenkwartier is ours again, jongen. Your old man is proud. Oud-Vettenburg is where the Lampas really live. Start with Frietwijk, the snack corner on the plaza.') : owns('spekbuurt') ? `Spekbuurt is ours. Now ${D1.filter(([, id]) => !owns(id)).map(([n]) => n).join(' and ')}. Then Kipkruidenkwartier is ours again.` : 'Spekbuurt is next. Three joints, all selling Lampas rubbish. Start there.',
     };
-    dialogue([['Freddy Sr.', lines[state.step] || 'Get to work, jongen.']]);
+    dialogue([['Freddy Sr.', lines[state.step] || 'Get to work, jongen. You are lucky I am here to teach you the way.']]);
   }
 }
 let shutterOpen = 0, shutterTarget = 0;

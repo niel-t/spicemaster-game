@@ -60,7 +60,7 @@ export function createBills(deps) {
     const list = items(), sum = total(list); b.fuel = 0;
     if (d - b.from < 7) { // the first (part) week: Pa paid it
       b.last = { week: wk, total: sum, items: list, paid: 'pa' };
-      if (deps.toast) deps.toast('WEEKREKENINGEN', `Your first week of bills (${fmt(sum)}) is on Pa. "From now on the gemeente writes to you, jongen." Every Maandag: erfpacht, lonen, brandstof. <i>(Rekeningen on the PC)</i>`, 6);
+      if (deps.toast) deps.toast('WEEKREKENINGEN', `Your first week of bills (${fmt(sum)}) is on Pa. "Freddy's Rule Number One: a king pays the first round. From now on the gemeente writes to you, jongen. Do not be a Frayer." Every Maandag: erfpacht, lonen, brandstof. <i>(Rekeningen on the PC)</i>`, 6);
       if (deps.tip) deps.tip('bills'); if (deps.save) deps.save(); return;
     }
     if (!sum) return;

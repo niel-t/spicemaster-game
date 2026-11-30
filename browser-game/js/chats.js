@@ -86,7 +86,7 @@ const CONTACTS = {
     name: 'Pa', ini: 'PA', img: './assets/face_sr.jpg', p: 0.3, unlock: (c) => c.day() >= 2,
     topics: {
       advice: {
-        texts: [['JONGEN.', 'HOU JE BONNETJES BIJ.', 'PA'], ['בני', 'DE BELASTING SLAAPT NOOIT', 'אבא'], ['EDDY. DE BELASTING LEEST MEE. ECHT WAAR.', 'GROET, PA'], ['NOOIT CONTANT IN DE BUS LATEN LIGGEN', 'IK SPREEK UIT ERVARING (1987)', 'PA'], ['JONGEN. KOMIJN NIET TE LANG ROOSTEREN.', 'DAN WORDT HET BITTER.', 'NET ALS JE MOEDER']],
+        texts: [['JONGEN.', 'HOU JE BONNETJES BIJ.', 'PA'], ['בני', 'DE BELASTING SLAAPT NOOIT', 'אבא'], ['EDDY. DE BELASTING LEEST MEE. ECHT WAAR.', 'GROET, PA'], ['NOOIT CONTANT IN DE BUS LATEN LIGGEN', 'IK SPREEK UIT ERVARING (1987)', 'PA'], ['JONGEN. KOMIJN NIET TE LANG ROOSTEREN.', 'DAN WORDT HET BITTER.', 'NET ALS JE MOEDER'], ['DE KRUIDEN VAN DE LAMPAS?', 'KARTON.', 'חרא', 'ONZE: GOUD', 'PA']],
         replies: [
           R('Ja Pa.', [['GOED ZO.', 'PA'], ['DAT ZEG JE ALTIJD', 'PA'], ['יופי', 'אבא']]),
           R('Waarom typ je in hoofdletters?', [['DAT DOE IK NIET', 'PA'], ['DE TELEFOON DOET DAT', 'IK WEET NIET HOE HET UIT MOET', 'PA']]),
@@ -94,11 +94,11 @@ const CONTACTS = {
         ],
       },
       costa: {
-        texts: [['COSTA DEL KAAS IS WARM.', 'HOE IS DE ZAAK.', 'PA'], ['HIER IS EEN LAMPAS IN ORANJE ZWEMBROEK', 'IK KAN ER NIET NAAR KIJKEN', 'PA'], ['DE SANGRIA IS AANGELENGD', 'NET ALS DE KRUIDEN VAN DE LAMPAS', 'PA']],
+        texts: [['COSTA DEL KAAS IS WARM.', 'HOE IS DE ZAAK.', 'PA'], ['HIER IS EEN LAMPAS IN ORANJE ZWEMBROEK', 'IK KAN ER NIET NAAR KIJKEN', 'PA'], ['DE SANGRIA IS AANGELENGD', 'NET ALS DE KRUIDEN VAN DE LAMPAS', 'PA'], ['DE SHOARMA HIER IS KARTON', 'IK MIS SCHMATZEL', 'IK MIS ZIJN NICHTJE OOK', 'PA'], ['ZE NOEMEN ME HIER EL REY', 'DE KONING', 'BIJ HET ZWEMBAD', 'PA']],
         replies: [
           R('De zaak loopt goed, Pa.', [['GOED. NIET OVERMOEDIG WORDEN.', 'PA'], ['TROTS OP JE JONGEN', 'NIET TEGEN SHOOKI ZEGGEN', 'PA']]),
           R('Geniet ervan, Pa.', [['DAT DOE IK. MIJN KNIEËN NIET.', 'PA']]),
-          R('Kom terug, ik heb hulp nodig.', [['JONGEN.', 'JIJ KAN DIT.', 'EN ANDERS BEL JE HENK', 'PA'], ['IK KOM WEL ALS DE ZON OP IS', 'PA']]),
+          R('Kom terug, ik heb hulp nodig.', [['JONGEN.', 'JIJ KAN DIT.', 'EN ANDERS BEL JE HENK', 'PA'], ['IK KOM WEL ALS DE ZON OP IS', 'PA'], ['HULP? DOE NIET ALS EEN', 'פראייר', 'JIJ BENT MIJN ZOON', 'PA']]),
         ],
       },
       hebrew: {
@@ -116,6 +116,49 @@ const CONTACTS = {
           R('Pa, ik kan geen Hebreeuws lezen.', [['אוי ואבוי', 'DAT IS HEBREEUWS VOOR OEI', 'PA'], ['DAN LEER JE HET MAAR', 'אבא']]),
           R('Shabbat shalom, Pa.', [['שבת שלום!', 'GOED ZO JONGEN', 'אבא']]),
           R('Ik ben aan het werk, Pa.', [['טוב טוב', 'NIET TE HARD', 'אבא']]),
+        ],
+      },
+      regels: { // "Freddy's Rule Number One" (Tristan 2026-11-30): every rule is number one, that is why they are rules
+        texts: [
+          ['REGEL NUMMER ÉÉN VAN FREDDY:', 'NOOIT ETEN WAAR JE PARKEERT', 'PA'],
+          ['REGEL NUMMER ÉÉN VAN FREDDY:', 'DE KRUIDEN VAN DE LAMPAS ZIJN KARTON', 'ONZE ZIJN GOUD', 'PA'],
+          ['REGEL NUMMER ÉÉN VAN FREDDY:', 'NOOIT ZAKEN DOEN MET NABIL', 'חמור', 'PA'],
+          ['REGEL NUMMER ÉÉN VAN FREDDY:', 'EEN DAME KIJKT EERST NAAR JE SCHOENEN', 'DAN NAAR JE KRUIDEN', 'PA'],
+          ['REGEL NUMMER ÉÉN VAN FREDDY:', 'SLECHTE DAG? EERST EEN PITA. DAN PIEKEREN.', 'PA'],
+          ['JONGEN. IK STA AL OP DEZE STRAAT', 'SINDS VOOR JE GEBOREN WAS', 'DUS LUISTER', 'PA'],
+        ],
+        replies: [
+          R('Hoeveel regels nummer één heb je eigenlijk?', [['ALLEMAAL', 'DAAROM ZIJN HET REGELS', 'PA'], ['DEZE WEEK ZEVEN', 'ALLEMAAL NUMMER ÉÉN', 'PA']]),
+          R('Dank je, Pa. Echt.', [['GRAAG GEDAAN', 'JE HEBT GELUK DAT IK ER BEN OM HET JE TE LEREN', 'PA'], ['כפרה עליך', 'אבא']]),
+          R('Pa, dat slaat nergens op.', [['אהבל', 'KOM LANGS. PITA VAN MIJ.', 'PA'], ['DAT ZEI NABIL OOK', 'KIJK WAAR HIJ NU IS', 'PA']], { blunt: true }),
+        ],
+      },
+      nabil: { // Nabil the Hamor: the eternal cautionary tale
+        texts: [
+          ['NABIL BELDE', 'HIJ WIL "ZAKEN DOEN"', 'חמור', 'PA'],
+          ['JONGEN. NABIL HEEFT EEN NIEUWE AUTO', 'GEEN MOTOR', 'VAN DE RUS GEKOCHT', 'פראייר', 'PA'],
+          ['ALS NABIL GELD WIL LENEN', 'BEN JIJ OOK IN COSTA DEL KAAS', 'PA'],
+          ['NABIL ZEGT DAT ZIJN KAPSALON BETER IS DAN DIE VAN SCHMATZEL', 'NABIL ZEGT VEEL', 'חרא', 'PA'],
+          ['DOE NIET ALS NABIL', 'GEBRUIK JE HOOFD', 'PA'],
+        ],
+        replies: [
+          R('Nabil is best oké, Pa.', [['OKÉ IS VOOR EEN', 'אפס', 'PA'], ['ZEG DAT NOG EENS EN JIJ BETAALT DE PITA', 'PA']], { blunt: true }),
+          R('Haha. Hamor.', [['ZIE JE. JIJ BENT MIJN ZOON', 'PA'], ['יופי', 'HIJ LEERT HET', 'PA']]),
+          R('Wat heeft Nabil je ooit gedaan?', [['1984', 'SUIKER IN DE PAPRIKA', '"HET IS OOK ROOD"', 'PA'], ['DAT WIL JE NIET WETEN', 'HET HAD MET EEN BAKFIETS TE MAKEN', 'PA']]),
+        ],
+      },
+      dames: { // a vain old ladies' man: he gives advice nobody asked for
+        texts: [
+          ['DE MEVROUW VAN DE BAKKER LACHTE NAAR ME', 'IK HEB HET NOG STEEDS', 'PA'],
+          ['COSTA DEL KAAS:', 'EEN DAME VROEG OF IK ACTEUR BEN', 'IK ZEI JA', 'PA'],
+          ['JONGEN. HEB JE EEN VRIENDIN', 'ZO JA: NAAR SCHMATZEL MET HAAR. GOUD.', 'NIET NAAR DE LAMPAS. KARTON IS GEEN DATE.', 'PA'],
+          ['מותק', 'DAT ZEG IK TEGEN ALLE DAMES', 'NIET TEGEN JOU. JIJ BENT JONGEN.', 'PA'],
+          ['IK ZAG JE GISTER MET IEMAND PRATEN', 'TE WEINIG OOGCONTACT', 'OEFEN IN DE SPIEGEL', 'PA'],
+        ],
+        replies: [
+          R('Pa, alsjeblieft.', [['JE HEBT GELUK DAT IK JE DIT LEER', 'GRATIS', 'PA'], ['DAT ZEI JE MOEDER OOK', 'IN 1981', 'TOEN TROUWDEN WE', 'PA']]),
+          R('Wie is ze?', [['EEN DAME', 'EEN ECHTE DAME', 'IK ZEG NIKS', 'ZE HEET RIA', 'PA']]),
+          R('Pa, je bent oud.', [['OUD IS VOOR EEN', 'אפס', 'IK BEN KLASSIEK', 'PA'], ['GOUD WORDT NIET OUD', 'PA']], { blunt: true }),
         ],
       },
       emoji: {
@@ -179,6 +222,7 @@ const HE = {
   'מה עם הכסף?': 'Hoe zit het met het geld?', 'חם פה מאוד': 'Het is hier erg warm', 'הים יפה': 'De zee is mooi', 'בני': 'Jongen',
   'אל תעבוד יותר מדי': 'Werk niet te hard', 'תודה, אבא.': 'Dank je, Pa.', 'כל הכבוד, בני!': 'Goed zo, jongen!', 'יופי': 'Mooi',
   'אוי ואבוי': 'Oei oei', 'שבת שלום!': 'Shabbat shalom!', 'טוב טוב': 'Goed, goed',
+  'חמור': 'Ezel', 'פראייר': 'Sukkel', 'חרא': 'Stront', 'אפס': 'Een nul', 'כפרה עליך': 'Mijn schat', 'אהבל': 'Idioot', 'מותק': 'Schatje',
 };
 const tr = (t) => (/[\u0590-\u05FF]/.test(t) && HE[t] ? `${t}\n(${HE[t]})` : t);
 const NUDGE = { hakan: [['abi?'], ['alo? abi?']], shooki: [['bro?'], ['bro', 'bro', 'bro']], freddy: [['JONGEN?', 'PA'], ['HALLO? WERKT DIT DING?', 'PA']], tryshtahn: [['?'], ['Eddy mijn vriend?', 'aanbieding vervalt vandaag']], razim: [['??'], ['eddy', 'shoarma?']] };
