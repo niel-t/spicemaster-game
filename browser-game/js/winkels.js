@@ -7,6 +7,7 @@
 // binnentuin, the shop bell on the door, and the winkel's own stuff. The shopkeeper walks in with you, behind the counter.
 // state.winkels = { jobs: { [biz]: { done, miss, served } }, visits }
 import { INGREDIENTS, BLENDS } from './economy.js';
+import { transit } from './transit.js';
 import { mergeStatic } from './richtex.js';
 
 const WD_NAME = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
@@ -52,10 +53,7 @@ export function createWinkels(deps) {
   const W0 = () => deps.world && deps.world();
   const wdNow = () => { const w = W0(); return w ? w.cal().wd : 0; };
   const M = {}; const mt = (c) => M[c] || (M[c] = lam({ color: c }));
-  const fadeEl = document.createElement('div');
-  fadeEl.style.cssText = 'position:fixed;inset:0;background:#120a04;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40';
-  document.body.appendChild(fadeEl);
-  const fadeTo = (fn) => { fadeEl.style.opacity = '1'; setTimeout(() => { try { fn(); } finally { setTimeout(() => { fadeEl.style.opacity = '0'; }, 60); } }, 380); };
+  const fadeTo = (fn, label = 'De winkel') => transit.go(fn, { label, theme: 'room' }); // js/transit.js: cover, build, warm, lift
 
   // ---------------------------------------------------------------- stock: blends and raw spice out of the warehouse
   function have(job) {
@@ -208,7 +206,7 @@ export function createWinkels(deps) {
       deps.setBounds({ x0: r.ox - W / 2 + 0.3, x1: r.ox + W / 2 - 0.3, z0: r.oz - D / 2 + 0.3, z1: r.oz + D / 2 - 0.1 });
       deps.snapCam();
       deps.toast((b.short || b.name).toUpperCase(), b.blurb, 3);
-    });
+    }, b.name);
   }
   function leave(quick) {
     if (!inside) return; const biz = inside, r = rooms[biz], d = deps.doorAt(biz);

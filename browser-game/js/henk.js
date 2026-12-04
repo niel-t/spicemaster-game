@@ -12,6 +12,7 @@
 //       buurt(), garage, bills(), stock() -> kg, ready() (free roam), tip(k), save()
 
 import { makeCar } from './vehicles.js';
+import { transit } from './transit.js';
 
 export const HENK_HOUSE = { x0: 86, x1: 93, z: -6.5 }; // the facade line of the north row
 export const HENK_DOOR = { x: 91.93, z: -5.7 }; // the shopfront door on the right (js/main.js shopfront, SHOPLOOK.henk door 'r')
@@ -102,10 +103,7 @@ export function createHenk(deps) {
   // ---------------------------------------------------------------- the room
   let room = null, inside = false, t = 0, typeT = 0;
   const M = {}; const mt = (c, o) => M[c] || (M[c] = deps.lam({ color: c, ...(o || {}) }));
-  const fadeEl = document.createElement('div');
-  fadeEl.style.cssText = 'position:fixed;inset:0;background:#0c1018;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40';
-  document.body.appendChild(fadeEl);
-  const fadeTo = (fn) => { fadeEl.style.opacity = '1'; setTimeout(() => { try { fn(); } finally { setTimeout(() => { fadeEl.style.opacity = '0'; }, 60); } }, 380); };
+  const fadeTo = (fn) => transit.go(fn, { label: 'Cijfer & Co', theme: 'room' }); // js/transit.js: cover, build, warm, lift
   let seed = 11; const r01 = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
   // Henk's monitor: KAASCEL, Eddy & Zn's sheet, redrawn while Eddy is in the room (live cash, a blinking cell)

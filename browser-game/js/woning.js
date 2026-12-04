@@ -1,3 +1,4 @@
+import { transit } from './transit.js';
 // Eddy's woning: homes, furniture, morning visitors, knacks (perks) and outfits.
 // The systems come from Neon Vice (safehouses + furniture catalogue, morning events, RPG perks, suits); the look is Spice Master's:
 // saffron, turmeric, paprika, cumin brown, cardamom green and cream, copper and kilims instead of neon and marble.
@@ -113,11 +114,8 @@ export function createWoning(deps) {
   const pending = () => Math.max(0, knackLevel() - knacksTaken());
 
   // ================================================================== 3D: the three rooms
-  const fadeEl = document.createElement('div');
-  fadeEl.className = 'smeFade'; fadeEl.style.cssText = 'position:fixed;inset:0;background:#120a04;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40';
-  document.body.appendChild(fadeEl);
   const corrT = canvasTex(128, 32, (g, w, h) => { for (let x = 0; x < w; x++) { const v = 200 + Math.round(55 * Math.cos(x / w * Math.PI * 16)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, h); } }); corrT.wrapS = corrT.wrapT = THREE.RepeatWrapping;
-  const fadeTo = (fn) => { fadeEl.style.opacity = '1'; setTimeout(() => { fn(); setTimeout(() => { fadeEl.style.opacity = '0'; }, 60); }, 380); };
+  const fadeTo = (fn) => transit.go(fn, { label: 'Thuis', theme: 'room' }); // js/transit.js: cover, build, warm, lift
   const M = {}; const mt = (c) => M[c] || (M[c] = lam({ color: c }));
   const plankTex = (base, line, herring) => { const t = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h); g.strokeStyle = line; g.lineWidth = 3;

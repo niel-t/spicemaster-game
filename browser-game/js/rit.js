@@ -18,6 +18,8 @@
 // 2026-11-27: the snelweg politie (js/snelpolitie.js) chases a van that gives them a reason; deps.onPolice(kind, data)
 // hears 'chase', 'escape' and 'arrest'. Without Garage Mo's turbo (o.van.turbo) the van hits its begrenzer at 155 km/u.
 import { createSnelPolitie } from './snelpolitie.js';
+import { transit } from './transit.js';
+import { WIJKEN } from './wijk.js';
 const PAR = 75, BOUNTY = 50, BASE_PAY = 250;
 // (2026-11-30) flitsboetes that hurt, the CJIB way: the measured speed minus the meetcorrectie (3 km/u, 3 % above 100), then
 // the tariff for how far over 120 it is. Past 50 over it is the officier van justitie, not a tariff. A flitsbus adds its kosten.
@@ -88,8 +90,9 @@ export function createRit(deps) {
   let van = null, veh = null, strip = null, scenery = null, ring = null, flash = null;
   const cars = [], works = [], gang = [], sols = [], far = [], spinners = []; let lampPool = null, headPool = null; let johanCue = null, vBase = 19, crashT = 0;
   // ---- the fade and the trip card
-  const fade = document.createElement('div'); fade.style.cssText = 'position:fixed;inset:0;background:#120a04;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40'; document.body.appendChild(fade);
-  const fadeTo = (fn) => { fade.style.opacity = '1'; setTimeout(() => { try { fn(); } finally { setTimeout(() => { fade.style.opacity = '0'; }, 80); } }, 380); };
+  // the cover between places (js/transit.js): a loading card for the snelweg and the district at the end of it
+  const fadeTo = (fn, card) => transit.go(fn, card ? { card } : {});
+  const roadCard = (o, route) => ({ kicker: `${route.a === 'A10' ? 'A10 ring' : `A10 → ${route.a}`} · afrit ${route.afrit}`, title: o.to, sub: route.via ? `via ${route.via}${route.gang ? ` · ${route.gang} turf at the end` : ''}` : '', theme: 'snelweg', art: `${route.a}|${route.via || o.to}`, tips: 'drive' });
   const css = document.createElement('style');
   css.textContent = `#rit{position:fixed;left:16px;top:44px;z-index:9;display:none;min-width:230px;padding:8px 12px 9px;border-radius:12px;color:#fff;font:600 13px/1.35 Rubik,"Segoe UI",Arial,sans-serif;text-shadow:0 1px 2px #000;background:rgba(30,18,10,.72);border:1px solid rgba(255,226,170,.5)}
 html.aero #rit{background:linear-gradient(180deg,rgba(120,80,48,.62),rgba(70,42,22,.66) 48%,rgba(42,25,13,.74) 52%,rgba(54,33,18,.7));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -713,13 +716,13 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   // ---- start
   function start(o) {
     if (R.active || (deps.blockedStart && deps.blockedStart())) return false;
-    if (!strip) buildStrip();
     if (!van) { van = deps.makeVan(); van.visible = false; scene.add(van); veh = deps.fiets.adopt(van, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, half: 2.6, width: 2.0, locked: () => R.active && !R.over, k: { vmax: 19, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } }); veh.ground = groundAt; veh.cruise = { on: false, v: 0, off: (why) => cruiseOff(why) }; }
     R.opts = o; R.route = o.airport ? ROUTES.air : ROUTES[o.theme] || ROUTES.lampas;
     Object.assign(R, { active: true, phase: 'street', t: 0, hp: 100, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
     vBase = Math.max(15, ((o.van && o.van.maxV) || 26) * 0.72); Object.assign(veh.k, { vmax: vBase, acc: 7, curve: 0, turn: 1.5, grip: 4.5 }); veh.cruise.on = false; R.bananas = 3; veh.gripMul = Math.max(0.35, o.grip || 1);
     johanCue = o.johan || null;
     fadeTo(() => {
+      if (!strip) buildStrip(); // the first trip builds the snelweg: behind the loading card now, not before the fade
       deps.oof.visible = false; deps.oofSolid.off = true; van.visible = true;
       van.position.copy(deps.oof.position); van.rotation.copy(deps.oof.rotation);
       deps.fiets.mount(veh); document.body.classList.add('ritting'); hudEl.style.display = 'block'; crashT = 0;
@@ -728,10 +731,10 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (!o.skipStreet) deps.toast(`${o.from} → ${o.to}`, `Pull out and drive <b>east</b> down the street to the oprit of the <b>A10</b>, ${R.route.a === 'A10' ? '' : `then the <b>${R.route.a}</b>, `}afrit ${R.route.afrit}.${o.mission ? ' ' + o.mission : ''}`, 4.8);
       deps.snapCam(); ev('start', { to: o.to });
       if (o.skipStreet) enterRing(); // from another district: straight onto the snelweg (js/wijk.js)
-    });
+    }, roadCard(o, R.route));
     return true;
   }
-  function toRing() { R.phase = 'fade'; fadeTo(enterRing); }
+  function toRing() { R.phase = 'fade'; fadeTo(enterRing, roadCard(R.opts, R.route)); }
   function enterRing() {
     {
       const o = R.opts; dress(o.airport ? 'air' : o.theme || 'lampas'); layout(); strip.visible = true; solidsOff(false);
@@ -762,9 +765,12 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     else { ev('fail', { title }); deps.beep(160, 0.3, 'sawtooth', 0.06); }
     deps.toast(arrived ? (airG && airG.visible ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && airG && airG.visible ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
     const J = R.job, res = { arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(airG && airG.visible), job: J };
+    const wk = WIJKEN[o.theme], home = !arrived || res.air || /kipkruiden/i.test(o.to);
+    const card = home ? { kicker: arrived ? `${R.route.a} · afslag naar huis` : 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }
+      : { kicker: `Afrit ${R.route.afrit} · welkom in`, title: o.to, sub: wk ? [wk.real, wk.gang && !wk.market && !wk.custom ? `${wk.gang} turf` : ''].filter(Boolean).join(' · ') : '', theme: o.airport ? 'air' : o.theme || 'lampas', art: o.to, tips: o.airport || o.theme === 'air' ? 'air' : 'wijk' };
     setTimeout(() => fadeTo(() => { stop(); if (o.onDone) o.onDone(res);
       if (res.air) { if (deps.home) deps.home(); if (J && J.aboard && !J.done) { J.done = true; if (J.onHome) J.onHome(res); } } // off the A4 at home: back on the kade at the wheel, the passenger with you
-    }), arrived ? 900 : 1400);
+    }, card), arrived ? 900 : 1400);
   }
   function stop() { // everything back where it was: the van on its parking, Eddy next to it
     if (!R.active) return;

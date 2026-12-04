@@ -18,6 +18,7 @@
 // A level can add its own furniture letters (def.furn) and recolour the shared ones.
 
 import { virt, inputMode, glyph, controlsLine } from './input.js';
+import { transit } from './transit.js';
 import { LOOKS, bloody, cleanBlood, setHold, holdRecoil, holdPump } from './characters.js';
 import { weaponMesh as buildWeapon, fireFlash, tickFlash, weaponKind, isTwoGun } from './weapons.js';
 import { WD, CAL, MODS, ARMOUR, PLATE, NADES, GEAR_X, BASE_MAG, KILLPTS as KP, FORCE, isGunId, isMeleeId, SHOT_GUN, HELMET, WDESC, gunStats } from './arsenal.js';
@@ -1075,7 +1076,6 @@ export function initMission(ctx) {
   const feel = createAimFeel({ beep });
   reloadEl.innerHTML = '<div class="g"></div><div class="f"></div><div class="m"></div><div class="t"></div>';
   { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), id = g.createImageData(160, 160); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); grainEl.style.backgroundImage = `url(${c.toDataURL()})`; }
-  const fade = document.createElement('div'); fade.className = 'smeFade'; fade.style.cssText = 'position:fixed;inset:0;background:#0a0410;opacity:0;pointer-events:none;transition:opacity .45s;z-index:30'; document.body.appendChild(fade);
   let bannerT = 0;
   function banner(a, b, t = 3) { bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${b || ''}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
   function gunLabel(n) {
@@ -1733,9 +1733,11 @@ export function initMission(ctx) {
   function enter(id = 'spekbuurt', opts = {}) {
     if (M.active || !LEVELS[id]) return;
     const inStreet = opts.inStreet && !opts.heist && !opts.defend ? opts.inStreet : null;
-    fade.style.opacity = '1'; closeInv(); // (in the street too: a blink as the door goes, it covers the moment the joint's shaders compile)
-    setTimeout(() => {
-      const fl = opts.defend && SIEGE_LOOKS[opts.defend.looks] ? opts.defend.looks : null;
+    closeInv(); // (in the street too: a blink as the door goes, it covers the moment the joint's shaders compile)
+    const fl0 = opts.defend && SIEGE_LOOKS[opts.defend.looks] ? opts.defend.looks : null, fresh = !LV || LV.id !== id || (LV.looksKey || null) !== fl0, tx = LEVELS[id].text || {};
+    const card = fresh ? { kicker: opts.heist ? 'Nachtklus' : opts.defend ? 'Spice war · the warehouse' : inStreet ? 'Through the door' : 'Raid', title: (tx.banner && tx.banner[0]) || id, sub: String(tx.area || '').split(' · ')[0].toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()), theme: 'raid', art: id, tip: ((t) => t[Math.floor(Math.random() * t.length)])([...TIPS, ...(tx.tips || [])]) } : null; // a joint built for the first time gets the loading card (js/transit.js)
+    transit.go(() => {
+      const fl = fl0;
       if (!LV || LV.id !== id || (LV.looksKey || null) !== fl) { buildLevel(fl ? { ...LEVELS[id], foeLooks: SIEGE_LOOKS[fl].foeLooks, foeCap: SIEGE_LOOKS[fl].foeCap, faction: SIEGE_LOOKS[fl].faction, factionName: SIEGE_LOOKS[fl].factionName, looksKey: fl } : LEVELS[id]); }
       HEIST = opts.heist || null; DEF = opts.defend || null; ONFOOT = !!opts.onFoot && !HEIST && !DEF; STREET = inStreet; outer.visible = !STREET;
       if (STREET) { STREET.p0 = player.position.clone(); STREET.r0 = player.rotation.y; } if (STREET) STREET.d = STREET.apply({ x0: OX, x1: OX + W, z0: Z0, z1: Math.max(LV.bounds[3], 0) + 2.5, door: { x: OX + LV.start[0], z: 0 } }); // walked up from the open world: no van pulling up
@@ -1758,9 +1760,8 @@ export function initMission(ctx) {
       resetFloor(); placeTin(); parkSetup();
       setArea(LV.text.area);
       raidSteps.reset(); stepT = 0; // the objective box becomes the live step list (stepsTick)
-      fade.style.opacity = '0';
       startArrive(() => { if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, REMIX.m.line, 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1] + ' ' + controlsLine(), 4.5); });
-    }, inStreet ? 260 : 480);
+    }, card ? { card } : { label: (tx.banner && tx.banner[0]) || id, theme: 'raid' });
   }
   // the home street's lamps, shop and warehouse lights stay behind while a mission runs: switched off (not just dimmed),
   // every lit surface in the level stops paying for lights a few hundred metres away. Each material keeps a compiled
@@ -1771,8 +1772,8 @@ export function initMission(ctx) {
     else { for (const o of hubOff) o.visible = true; hubOff = []; }
   }
   function exit() {
-    fleePay(); fade.style.opacity = '1'; closeInv();
-    setTimeout(() => {
+    fleePay(); closeInv();
+    transit.go(() => {
       if (ctx.parkDone && PK.on) ctx.parkDone({ paid: PK.paid, how: PK.how, level: LV.id }); PK.on = false; parkUi();
       if (ctx.left) ctx.left(); setNV(false); saveOwnAmmo(); M.active = false; feel.update({ on: false, el: ctx.canvas }); root.visible = false; hubLights(false); REMIX = null; HEIST = null; heistSetup(); heistHud(); DEF = null; defendSetup(); clearPlayerSplats(); P.rl = null; reloadEl.style.display = 'none';
       scene.background.copy(saved.bg); scene.fog.color.copy(saved.fog[0]); scene.fog.near = saved.fog[1]; scene.fog.far = saved.fog[2]; hemi.intensity = saved.hemi; if (saved.hemiC) { hemi.color.copy(saved.hemiC[0]); hemi.groundColor.copy(saved.hemiC[1]); } sun.intensity = saved.sun;
@@ -1786,8 +1787,7 @@ export function initMission(ctx) {
       setArea('KAASLAND · KIPKRUIDENKWARTIER'); hideScreen(); for (const p of pops) p.el.remove(); pops.length = 0;
       vigEl.style.opacity = flashEl.style.opacity = 0; flashEl._o = vigEl._b = null; bannerEl.style.opacity = 0; threatEl.style.display = bossEl.style.display = pulseEl.style.display = 'none'; bossKey = ''; threatK = -1; hud();
       updateObjective(); if (ctx.save) ctx.save();
-      fade.style.opacity = '0';
-    }, 480);
+    }, { label: 'Kipkruidenkwartier', theme: 'home' });
   }
   // the weapon at your feet: the [E] label / ACTIE chip names it, its class and its rounds
   addInteract({ get obj() { const it = nearItem(); return it ? it.g : null; }, lift: 0.7, low: () => !!nearestDowned(), pos: () => (nearItem() || { g: player }).g.position, r: 1.3, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearItem(), label: () => { const it = nearItem(), W2 = WD[it.id]; const n = isGun(it.id) && !W2.toss ? ` · ${it.ammo} ${it.ammo === 1 ? 'kogel' : 'kogels'}` : ''; return `Pak: ${W2.name} (${CLASS_NL[classOf(it.id)]})${n}`; }, act: () => grab() });
@@ -2428,7 +2428,7 @@ export function initMission(ctx) {
     @keyframes nvSiren{0%{box-shadow:inset 0 0 90px 10px rgba(40,90,255,.55)}50%{box-shadow:inset 0 0 90px 10px rgba(255,40,40,.5)}}`;
   function update(dt) {
     scoreTick(dt); stepsTick(dt);
-    if (ARR) { updateArrive(dt); return; }
+    if (ARR) { if (!transit.holding) updateArrive(dt); return; } // the van waits behind the loading card, then pulls up in view
     R.time += dt; updateTin(dt); if (smoke.size) for (const [k, t] of smoke) if (t < R.time) smoke.delete(k);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) bannerEl.style.opacity = 0; }
     if (!P.dead) { if (P.exec > 0) P.exec -= dt; else aimAtMouse(dt); holdPose(dt); }
