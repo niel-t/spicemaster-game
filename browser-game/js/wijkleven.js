@@ -284,6 +284,6 @@ export function createWijkLeven(deps) {
     }
   }
   // for the minimap (js/minimap.js): what is worth a dot in this district
-  function marks(key) { const t = towns.get(key); if (!t) return []; return [...t.venues.map((v) => ({ x: v.x, z: v.z, kind: v.kind, done: used(v.id) })), ...t.locals.map((r) => ({ x: r.g.position.x, z: r.g.position.z, kind: 'npc', done: used(r.id) }))]; }
+  function marks(key) { const t = towns.get(key); if (!t) return []; return [...t.venues.map((v) => ({ x: v.x, z: v.z, kind: v.kind, done: used(v.id), name: v.name, note: VERB[v.kind] })), ...t.locals.map((r) => ({ x: r.g.position.x, z: r.g.position.z, kind: 'npc', done: used(r.id), name: r.name, note: ACT_NAMES[r.act] }))]; }
   return { venue, locals, update, marks, kindOf, get errand() { return errand; } };
 }

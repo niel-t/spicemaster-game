@@ -44,7 +44,8 @@ import { createPaHuis } from './pahuis.js'; // Freddy Sr.'s house on the Komijns
 import { createStraatLeven } from './straatleven.js'; // traffic and walkers on the Komijnstraat and in the districts
 import { createWijk } from './wijk.js';
 import { createWijkLeven } from './wijkleven.js'; // the districts' venues and locals
-import { createMinimap } from './minimap.js'; // the round street radar // the other districts as open streets, at the end of the snelweg
+import { createMinimap } from './minimap.js'; // the round street radar
+import { createPlattegrond } from './plattegrond.js'; // the big district map with every venue, by colour // the other districts as open streets, at the end of the snelweg
 import { createRoam, CROSS, ROT_Z, KOMIJN_RING } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
 import { createHub } from './hub.js'; // Overzicht (Tab), the day strip, where the Wilders went, NEW cards, route arrow
 import { createVandaag } from './vandaag.js'; // Shooki's three goals for today
@@ -100,7 +101,7 @@ let stats = null, stam = null, klok = null, politie = null, mcwey = null, chats 
 let roam = null; // js/roam.js, set up after the street and the economy
 let henk = null; // js/henk.js
 let tripPlan = null, dailyWanted = null, oofVeh = null; // (2026-11-30) the trip the map has set (OPEN DRIVE), the daily challenge a door should offer, the street Oofmobiel in the ride system
-let wijk = null, wleven = null, minimap = null, leven = null, driveWijk = null, pahuis = null, goederen = null, spoed = null; // js/wijk.js: the other districts as open streets; js/straatleven.js: their traffic
+let wijk = null, wleven = null, minimap = null, plat = null, leven = null, driveWijk = null, pahuis = null, goederen = null, spoed = null; // js/wijk.js: the other districts as open streets; js/straatleven.js: their traffic
 function tripOn() { return !!(oofDrive && oofDrive.active) || !!(wijk && wijk.active); } // Eddy is away from the home streets: on the snelweg, or in another district
 let hub = null; // js/hub.js, set up after Vandaag
 let vandaag = null; // js/vandaag.js, set up last (it reads every system)
@@ -2470,7 +2471,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && choiceOpen) { if (choiceCancel !== null) closeChoice(choiceCancel); return; }
   if (e.code === 'Escape' && state.inPC) { if ($('shop').style.display === 'block') closeShop(); else if (!($('pc').style.display === 'block' && kd.escape())) closePC(); }
   if (e.code === 'KeyN' && !e.defaultPrevented) { const on = music.toggle(); /* (on a night raid N is the goggles: js/mission.js takes it first) */ toast(on ? 'MUSIC ON' : 'MUSIC OFF', '', 1); writeSave(); }
-  if (e.code === 'KeyM' && !state.inDialogue && !choiceOpen) state.inPC ? closePC() : openPC('map', 'pc');
+  if (e.code === 'KeyM' && !state.inDialogue && !choiceOpen) { if (!state.inPC && wijk && wijk.active && !mission.active && plat && plat.open()) return; state.inPC ? closePC() : openPC('map', 'pc'); } // in a district KAART is the plattegrond (js/plattegrond.js)
   if ((e.code === 'Digit1' || e.code === 'Numpad1') && !state.inPC && !state.inDialogue) { if (state.kit.includes('maboota')) equip(!state.armed); else toast('NO WEAPON', 'You have nothing to hold yet.', 1.4); }
   if (e.code === 'KeyF' && !state.inPC && !state.inDialogue) swing();
 });
@@ -4021,7 +4022,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
     roads: [{ x0: -345, x1: 226, z0: RC - 5, z1: RC + 5 }, { x0: -345, x1: 226, z0: -60.5, z1: -50 }, ...CROSS.map((x) => ({ x0: x - 4, x1: x + 4, z0: -60.5, z1: -7 }))] };
   const BIZK = { eten: 'eten', winkel: 'winkel', dienst: 'dienst', uit: 'gok', eddy: 'eddy' };
   const hex = (c) => '#' + c.toString(16).padStart(6, '0');
-  minimap = createMinimap({ player, solids, flip: () => camFlip, facing: () => player.rotation.y,
+  minimap = createMinimap({ onTap: () => { if (wijk && wijk.active) return plat.open(); if (buurt && !BOUNDS.cur) { buurt.open(); return true; } return false; }, player, solids, flip: () => camFlip, facing: () => player.rotation.y,
     visible: () => state.step !== 'title' && !!state.step && !mission.active && !(oofDrive && oofDrive.active) && !state.inPC && player.visible && !transit.busy && (wijk && wijk.active ? true : !BOUNDS.cur),
     layout: () => {
       const route = buurt && buurt.route ? { x: buurt.route.x, z: buurt.route.z } : null;
@@ -4029,12 +4030,12 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
         const t = wijk.town, O = t.O, roads = [], marks = [];
         if (t.XS) { const XS = t.XS, X0 = XS[0] - 6, X1 = XS[XS.length - 1] + 6, SZ = wijk.SZ; for (const zs of SZ) roads.push({ x0: O.x + X0, x1: O.x + X1, z0: O.z + zs - RW4, z1: O.z + zs + RW4 }); for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) roads.push({ x0: O.x + X - 3, x1: O.x + X + 3, z0: O.z + SZ[si] + RW4, z1: O.z + SZ[si + 1] - RW4 }); }
         else if (t.rect) roads.push({ x0: O.x + t.rect.x0, x1: O.x + t.rect.x1, z0: O.z - 4.2, z1: O.z + 4.2 });
-        for (const d of t.doors || []) marks.push({ x: d.x, z: d.z, kind: d.j.owned() && !d.j.retaken() ? 'jointOwned' : 'joint' });
-        for (const q of Object.values(t.shops || {})) if (q && q.door) marks.push({ x: q.door.x, z: q.door.z, kind: 'shop' });
-        if (t.lm) marks.push({ x: t.lm.x, z: t.lm.z, kind: 'plaque' });
+        for (const d of t.doors || []) marks.push({ x: d.x, z: d.z, kind: d.j.owned() && !d.j.retaken() ? 'jointOwned' : 'joint', name: d.j.name, note: d.j.owned() && !d.j.retaken() ? 'your client' : d.j.open() ? 'raid' : 'locked' });
+        for (const [nm, q] of Object.entries(t.shops || {})) if (q && q.door) marks.push({ x: q.door.x, z: q.door.z, kind: 'shop', name: nm });
+        if (t.lm) marks.push({ x: t.lm.x, z: t.lm.z, kind: 'plaque', name: t.lm.name });
         if (wleven) marks.push(...wleven.marks(t.key));
         const v = wijk.vehicle(), B = v && v.B;
-        return { ground: t.W.ground ? hex(t.W.ground) : '#c9bc9c', roads, marks, route, oprit: t.oprit ? { x: O.x + t.oprit.x, z: O.z + t.oprit.z, label: t.W.custom ? 'A4' : t.W.road || 'A10' } : null, van: B ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== v } : null };
+        return { title: t.W.name, sub: [t.W.real, t.W.gang && !['customers', 'airport'].includes(t.W.gang) ? `${t.W.gang} turf` : ''].filter(Boolean).join(' · '), ground: t.W.ground ? hex(t.W.ground) : '#c9bc9c', roads, marks, route, oprit: t.oprit ? { x: O.x + t.oprit.x, z: O.z + t.oprit.z, label: t.W.custom ? 'A4' : t.W.road || 'A10' } : null, van: B ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== v } : null };
       }
       const marks = [];
       for (const b of BIZ) if (b.x0 != null && b.x1 != null) marks.push({ x: (b.x0 + b.x1) / 2, z: b.side === 'n' ? -6.2 : FAR.front - 1.2, kind: BIZK[b.kind] || 'shop' });
@@ -4043,6 +4044,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
       const B = oofVeh && oofVeh.B;
       return { ...home, marks, route, oprit: { x: opritX(), z: RC + 1.5, label: 'A10' }, van: B && oof.visible ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== oofVeh } : null };
     } }); }
+plat = createPlattegrond({ solids, player, toast, layout: () => (minimap && wijk && wijk.active ? minimap.layout() : null), setOpen: (o) => { state.inPC = o; }, route: (x, z, label) => { if (buurt) buurt.setPoint(x, z, label); } });
 spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex, addInteract, toast, beep, choice, dialogue, addMoney, save: () => writeSave(), objective: () => updateObjective(),
   oof, oofSolid, kangoo, goederen, hal: () => !!(loods && loods.has('hal')), inHall: () => !!(loods && loods.inside()),
   fade: (fn) => transit.go(fn),
