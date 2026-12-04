@@ -133,6 +133,8 @@ export function createWijk(deps) {
     K.box(POL.hal.w + 8, 1.6, 0.03, 0x6a7a6a, O.x + POL.hal.x, 1.0, O.z + POL.hal.zb - 2);
     for (let x = POL.hal.x - 8; x < POL.hal.x + 4; x += 2.6) K.box(0.08, 0.01, 4.4, WH, O.x + x, 0.03, O.z - 9); // three parking bays, all empty: they come by bike
     deps.shopBuild && deps.shopBuild(t.key, 'Blokaas Specijeren', { x: O.x + POL.hal.x, w: POL.hal.w, zf: O.z + POL.hal.zf, zb: O.z + POL.hal.zb });
+    if (deps.venue) deps.venue(t, 'FRITUUR DE A6', { x: O.x + 80, z: O.z + 6.3 }); // the one snackbar on the bedrijventerrein
+    if (deps.locals) deps.locals(t, [{ x: O.x + 40, z: O.z + 5.6, face: Math.PI }, { x: O.x + 112, z: O.z - 5.6, face: 0 }, { x: O.x + 92, z: O.z + 5.8, face: Math.PI }]);
     t.shops = { 'Blokaas Specijeren': { door: { x: O.x + POL.hal.x + (POL.hal.w * 0.9 / 2 - 0.72), z: O.z + POL.hal.zf + 0.6 }, kerb: { x: O.x + POL.hal.x, z: O.z - 5 }, w: POL.hal.w } };
     // a flat XXL hall with loading docks
     const hall = (x, w, d, h, col, name, bg, fg) => { K.box(w, h, d, col, O.x + x, h / 2, O.z - 14 - d / 2); K.box(w + 0.4, 0.4, d + 0.4, 0x6a6e74, O.x + x, h + 0.2, O.z - 14 - d / 2);
@@ -239,7 +241,8 @@ export function createWijk(deps) {
       if (r0 - x0 >= 5) run(x0, r0, zc, facing, seed, shops); jointBlock(j, r0, zc, seed); if (x1 - r0 - JW >= 3) run(r0 + JW, x1, zc, facing, seed + 5, shops); };
     const run = (x0, x1, zc, facing, seed, shops) => { let x = x0, k = 0; for (const w of deps.spanWidths(x1 - x0, seed)) { const h = { x: x + w / 2, w, k, zc, facing }; x += w; k++;
       if (shops && h.k % 4 === 1 && w >= 5) spots.push(h); else place(h, shops && h.k % 4 === 3 ? W.signs[(h.k + seed) % W.signs.length] : null); } };
-    const place = (h, sign, joint, o2) => { const f0 = deps.fadeables.length; deps.house(O.x + h.x, O.z + h.zc, h.w, 9, joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1, h.facing, o2 ? o2.mi : h.k + W.seed, sign, o2 || opt(h.k)); if (h.facing) for (let i = f0; i < deps.fadeables.length; i++) deps.fadeables[i].userData.cut = true; }; // a row with its back to the camera is cut away where Eddy is
+    const shopNames = new Set((W.shops || []).map((n) => n.toUpperCase()));
+    const place = (h, sign, joint, o2) => { if (sign && !joint && !h.facing && deps.venue && !shopNames.has(sign)) deps.venue(t, sign, { x: O.x + h.x, z: O.z + h.zc + 4.5 + 0.7 }); /* a signed shop front is a venue you can walk into (js/wijkleven.js) */ const f0 = deps.fadeables.length; deps.house(O.x + h.x, O.z + h.zc, h.w, 9, joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1, h.facing, o2 ? o2.mi : h.k + W.seed, sign, o2 || opt(h.k)); if (h.facing) for (let i = f0; i < deps.fadeables.length; i++) deps.fadeables[i].userData.cut = true; }; // a row with its back to the camera is cut away where Eddy is
     const isPlein = (si, bi) => si === PLEIN[0] && bi === PLEIN[1];
     // ---- the joints' own buildings (2026-11-28): a raid is fought where the joint stands (lineUp below), so a joint is not one
     // narrow shop front any more. It gets a building as wide as its interior (the level's W), one colour from end to end, with
@@ -312,6 +315,7 @@ export function createWijk(deps) {
         const KP = deps.kit(), TP = deps.kit(); for (const s of [-1, 1]) { deps.tree(O.x + X + s * 11.2, O.z + SA - 11, 0.8, TP); KP.box(1.8, 0.08, 0.5, 0x7a5a3a, O.x + X + s * 7.8, 0.48, O.z + SA - 11.3); KP.box(1.8, 0.5, 0.08, 0x7a5a3a, O.x + X + s * 7.8, 0.78, O.z + SA - 11.55); }
         const pm = KP.build(), tm = TP.build(); if (pm) RG.add(pm); if (tm) { tm.castShadow = !low; RG.add(tm); }
         if (!LM) return;
+        if (!t.lm) t.lm = { name: LM.name, x: O.x + X, z: O.z + SA - RW - 1.9 }; // the tourist asks the way here (js/wijkleven.js)
         buildLandmark(kind, { THREE, kit: deps.kit, x: O.x + X, z: O.z + SA + zf, low, add: (m) => RG.add(m), spin: (m, v) => t.spins.push([m, v]), water: (x0, x1, z0, z1, y) => RG.add(waterPlane(x0, x1, z0, z1, y)),
           sign: (lines, w, hh, x, y, z, bg, fg, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), deps.lam({ map: deps.signTex(lines.map(([tx, size]) => ({ t: tx, size })), bg, fg, 512, Math.max(64, Math.round(512 * hh / w))) })); m.position.set(x, y, z); m.rotation.y = ry || 0; RG.add(m); return m; } });
         deps.solid(O.x + X - GAP + 0.5, O.x + X + GAP - 0.5, O.z + SA + zf - 30, O.z + SA + zf);
@@ -319,6 +323,12 @@ export function createWijk(deps) {
           act: () => deps.toast(LM.name.toUpperCase(), `${LM.blurb} <small>Kaasland's ${LM.real}, in ${W.name} (= ${W.real}).</small>`, 7) });
       });
     }
+    // the locals (js/wijkleven.js): on the south pavements, on the plein and by the rotondes
+    if (deps.locals) { const sp = [];
+      for (let si = 0; si < SZ.length; si++) for (let bi = 0; bi < BLK.length; bi++) { const [a, b] = BLK[bi]; sp.push({ x: O.x + a + (b - a) * (0.3 + ((bi * 3 + si) % 4) * 0.13), z: O.z + SZ[si] + RW + 1.75, face: (bi + si) % 2 ? 0.6 : -0.6 }); } // the south pavements: no shop doors and no parked cars there
+      { const [a, b] = BLK[PLEIN[1]]; const cx = O.x + (a + b) / 2, cz = O.z + (SZ[PLEIN[0]] + SZ[PLEIN[0] + 1]) / 2; sp.splice(1, 0, { x: cx + 6, z: cz - 8.4, face: 0 }, { x: cx - 9, z: cz + 8.6, face: Math.PI }); }
+      ROT.forEach((X) => sp.splice(2, 0, { x: O.x + X + 5.5, z: O.z + SA - 10.6, face: 0 }));
+      deps.locals(t, sp); }
     return track();
   }
   let waterMat = null;
