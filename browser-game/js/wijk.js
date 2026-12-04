@@ -325,9 +325,10 @@ export function createWijk(deps) {
     }
     // the locals (js/wijkleven.js): on the south pavements, on the plein and by the rotondes
     if (deps.locals) { const sp = [];
-      for (let si = 0; si < SZ.length; si++) for (let bi = 0; bi < BLK.length; bi++) { const [a, b] = BLK[bi]; sp.push({ x: O.x + a + (b - a) * (0.3 + ((bi * 3 + si) % 4) * 0.13), z: O.z + SZ[si] + RW + 1.75, face: (bi + si) % 2 ? 0.6 : -0.6 }); } // the south pavements: no shop doors and no parked cars there
-      { const [a, b] = BLK[PLEIN[1]]; const cx = O.x + (a + b) / 2, cz = O.z + (SZ[PLEIN[0]] + SZ[PLEIN[0] + 1]) / 2; sp.splice(1, 0, { x: cx + 6, z: cz - 8.4, face: 0 }, { x: cx - 9, z: cz + 8.6, face: Math.PI }); }
-      ROT.forEach((X) => sp.splice(2, 0, { x: O.x + X + 5.5, z: O.z + SA - 10.6, face: 0 }));
+      for (let pass = 0; pass < 2; pass++) for (let bi = 0; bi < BLK.length; bi++) for (let si = 0; si < SZ.length; si++) { const [a, b] = BLK[bi], f = pass ? 0.72 + ((bi + si) % 3) * 0.06 : 0.26 + ((bi * 3 + si) % 4) * 0.08; // two spots on every stretch of every street
+        sp.push({ x: O.x + a + (b - a) * f, z: O.z + SZ[si] + RW + 1.75, face: (bi + si + pass) % 2 ? 0.6 : -0.6 }); }
+      { const [a, b] = BLK[PLEIN[1]]; const cx = O.x + (a + b) / 2, cz = O.z + (SZ[PLEIN[0]] + SZ[PLEIN[0] + 1]) / 2; sp.splice(1, 0, { x: cx + 6, z: cz - 8.4, face: 0 }); sp.splice(5, 0, { x: cx - 9, z: cz + 8.6, face: Math.PI }); }
+      ROT.forEach((X, i) => sp.splice(3 + i * 4, 0, { x: O.x + X + 5.5, z: O.z + SA - 10.6, face: 0 }));
       deps.locals(t, sp); }
     return track();
   }
