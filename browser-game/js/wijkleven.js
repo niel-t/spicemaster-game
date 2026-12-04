@@ -231,6 +231,7 @@ export function createWijkLeven(deps) {
       const sp = spots[i % spots.length]; if (!sp) return;
       const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); g.rotation.y = sp.face || 0; deps.scene.add(g);
       const p = deps.makePerson(c.look, 1); g.add(p);
+      if (deps.initTex) p.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k]) deps.initTex(m[k]); }); // upload their painted skins now, behind the loading card, not when they first walk into view
       const r = { ...c, key: t.key, t, g, p, id: `${t.key}:${c.name}` }; out.push(r);
       deps.addInteract({ obj: p, pos: () => g.position, r: 1.9, enabled: () => deps.here() === t && g.visible && !deps.busy() && !deps.riding(), label: () => `${c.name} · ${ACT_NAMES[c.act] || 'talk'}`, act: () => meet(r) });
     });

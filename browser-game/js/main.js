@@ -144,6 +144,7 @@ installCharacters(scene); // Neon Vice-style skinned characters pose themselves 
 scene.background = new THREE.Color(0xf0b4b8);
 scene.fog = new THREE.Fog(0xf0b4b8, 70, 140);
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.5, 300);
+transit.setup({ wide: () => { const f = camera.fov, fa = camera.far; camera.fov = Math.min(120, f * 2.6); camera.far = 420; camera.updateProjectionMatrix(); try { post.render(scene, camera); } finally { camera.fov = f; camera.far = fa; camera.updateProjectionMatrix(); } } }); // behind a loading cover: one wide draw warms what is just off screen (js/transit.js)
 fitFov(camera, 38);
 const balloons = createBalloons();
 addEventListener('resize', () => {
@@ -3967,7 +3968,7 @@ roam = createRoam({ lampPool, THREE, scene, player, state, streetPiece, ST, kerb
   raid: (id) => raidOnFoot(id),
   clientLine: (cid) => { const c = CLIENTS.find((x) => x.id === cid); if (!c) return null; const b = BLENDS.find((x) => x.id === c.blend), have = Math.floor((econ.ensure().blends[c.blend] || { kg: 0 }).kg), st = brep ? brep.tierOf(brep.get(cid)).name : ''; return [c.who, `${c.kg} kg ${b ? b.name : c.blend} every market day, Eddy. ${have >= c.kg ? 'I see you have it on the shelf. Good.' : `You have ${have} kg. Don\u2019t make me call the Lampas.`}${st ? ` (The buurt: ${st}.)` : ''}`]; } });
 // the venues behind the district shop signs and the locals on their pavements (js/wijkleven.js); wijk.js calls venue() and locals() as it builds a town
-wleven = createWijkLeven({ THREE, scene, player, state, econ, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
+wleven = createWijkLeven({ initTex: (tx) => { try { renderer.initTexture(tx); } catch (e) { /* uploads on first draw instead */ } }, THREE, scene, player, state, econ, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
   makePerson: (look, scale) => makePerson({ ps2: look, scale }), animate: (p, dt) => animate(p, 0, dt), day: () => econ.ensure().day, hour: () => (klok ? klok.hour() : 12),
   here: () => (wijk && wijk.active ? wijk.town : null), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), levels: () => mission.LEVELS,
   rep: (id, d, why) => brep.add(id, d, why), landmark: (t) => t.lm || null, route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
