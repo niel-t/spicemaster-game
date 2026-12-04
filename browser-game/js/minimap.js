@@ -15,7 +15,7 @@
 
 import { IS_PHONE, IS_TOUCH_DEVICE } from './mobile.js';
 
-const KIND_COL = { joint: '#d8322a', jointOwned: '#4caa3a', eten: '#f08a2a', cafe: '#a8643a', gok: '#e0408a', kruid: '#f2c14e', dienst: '#4a9a6a', winkel: '#3a8ad8', shop: '#3a8ad8', eddy: '#f2c14e', npc: '#ffffff', oprit: '#2a6ad8', plaque: '#c8b8f0' };
+export const KIND_COL = { joint: '#d8322a', jointOwned: '#4caa3a', eten: '#f08a2a', cafe: '#a8643a', gok: '#e0408a', kruid: '#f2c14e', dienst: '#4a9a6a', winkel: '#3a8ad8', shop: '#3a8ad8', eddy: '#f2c14e', npc: '#ffffff', oprit: '#2a6ad8', plaque: '#c8b8f0' };
 
 export function createMinimap(deps) {
   const SIZE = IS_PHONE ? 118 : IS_TOUCH_DEVICE ? 140 : 168, DPR = Math.min(2, devicePixelRatio || 1);
@@ -37,7 +37,7 @@ body.touch #smeMini{bottom:auto;top:calc(150px + env(safe-area-inset-top));right
 body.inraid #smeMini,body.ritting #smeMini{display:none!important}`;
   document.head.appendChild(st);
   let zoomOut = false, t = 0, shown = false;
-  wrap.addEventListener('click', (e) => { e.stopPropagation(); zoomOut = !zoomOut; draw(); });
+  wrap.addEventListener('click', (e) => { e.stopPropagation(); if (deps.onTap && deps.onTap()) return; zoomOut = !zoomOut; draw(); }); // in a district: the big plattegrond
   wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   const g = cv.getContext('2d');
@@ -88,5 +88,5 @@ body.inraid #smeMini,body.ritting #smeMini{display:none!important}`;
     acc += dt; if (acc < 0.1) return; acc = 0;
     try { draw(); } catch (e) { /* the map is decoration; a bad frame is skipped */ }
   }
-  return { update, draw, get zoomOut() { return zoomOut; }, set zoomOut(v) { zoomOut = !!v; }, el: wrap };
+  return { layout: () => deps.layout(), update, draw, get zoomOut() { return zoomOut; }, set zoomOut(v) { zoomOut = !!v; }, el: wrap };
 }
