@@ -125,6 +125,43 @@ const LOCALS = {
 };
 const ACT_NAMES = { directions: 'directions', buyer: 'buys a kilo', tip: 'knows things', errand: 'needs a hand', chat: 'say hoi' };
 
+// ---------------------------------------------------------------- buurtbewoners: ordinary people on every street of a district
+// (2026-12-04 "add npcs to all streets"). Built from a handful of looks, named and voiced per district, so each street of the
+// three has a few people standing about: a chat that warms the buurt, now and then someone who buys a kilo.
+const XLOOKS = [
+  L({ skin: 0xf0c8a8, hair: 0x8a6a4a, hs: 'normal', body: 'slim', shirt: 0x5a7a9a, jacket: 0x2a3a4a, pants: 0x3a3a40 }),
+  L({ fem: 1, skin: 0xe8b896, hair: 0x3a2a1e, hs: 'long', body: 'slim', shirt: 0xc85a4a, pants: 0x2a2a30, skirt: 0x2a2a30 }),
+  L({ skin: 0xc8946a, hair: 0x1a1210, hs: 'buzz', stubble: 1, body: 'stocky', shirt: 0x2a2a2a, jacket: 0x6a5a3a, pants: 0x3a3428 }),
+  L({ fem: 1, skin: 0xf2d0b8, hair: 0xd8c890, hs: 'big', body: 'stocky', shirt: 0x7a9a5a, jacket: 0x4a5a3a, pants: 0x4a4a4a }),
+  L({ skin: 0xe0b090, hair: 0xb8b0a2, hs: 'normal', stache: 1, glasses: 1, body: 'big', shirt: 0xe8e0c8, jacket: 0x5a4a3a, pants: 0x4a4a3a, hat: 'fedora', hatC: 0x3a3a3a }),
+  L({ fem: 1, skin: 0xb8845a, hair: 0x1a1210, hs: 'curly', body: 'slim', shirt: 0xe8c040, pants: 0x2a3a5a }),
+  L({ skin: 0xf2c4a8, hair: 0xe8d090, hs: 'long', body: 'slim', shirt: 0x3a6a4a, pants: 0x5a4a3a, hat: 'beanie', hatC: 0xc8402a }),
+  L({ fem: 1, skin: 0xf0c0a0, hair: 0x9a8a7a, hs: 'big', glasses: 1, body: 'fat', shirt: 0x8a5a7a, jacket: 0x5a3a5a, pants: 0x3a3a40, skirt: 0x3a3a40 }),
+];
+const XNAMES = ['Buurman Henk', 'Mevrouw De Boer', 'Jeroen', 'Sanne', 'Ahmed', 'Tante Riet', 'Kees de Klusser', 'Fatima', 'Opa Wim', 'Lieke', 'Mo', 'Ingrid', 'Bas', 'Yasmina'];
+const XLINES = {
+  lampas: ['Forty years in Oud-Vettenburg. The frituurvet is in my lungs now. Like a tattoo.', 'The Lampas park on the stoep. On my stoep. With my plants on it.', 'Patat, met. Always met. Anything else is for tourists.'],
+  nosh: ['My rent went up because a coffee bar opened. The coffee bar went up because of me.', 'The ferry is free. The coffee on the other side is nine euro.', 'We had a neighbourhood meeting about oat milk. It got heated.'],
+  docks: ['Smell that? Diesel, herring and secrets. Home sweet home.', 'Don\'t ask what is in the containers. Nobody asks. Nobody knows. Everybody knows.', 'The cranes sing at night. Or that is the Abdavissies. Hard to tell.'],
+  sand: ['Every shop on this street is somebody\'s cousin. Including the police station.', 'Ramadan, Koningsdag, Keti Koti: this street celebrates everything twice.', 'The Paravim came, the Paravim stayed, the Paravim opened a bakery. Good bread, honestly.'],
+  pijp: ['They turned the bakery into a brunch place. The brunch place sells bread. From a bakery.', 'My terrace chair has been in the same spot since 1987. Rain or shine.', 'Bike, bike, bakfiets, bike, tourist on a bike, bike. That is the Pijp.'],
+  almere: ['I moved here for the space. Now I have space. Lots of it. Too much, really.', 'Everything is new here. Even the old people are new.', 'The A6 hums like a fridge. You stop hearing it after ten years.'],
+};
+// ---------------------------------------------------------------- random encounters while Eddy walks a district (every minute or two):
+// somebody walks up to him with something. kind -> who, what they say, the choices and what each does.
+const HEAT_OF = { lampas: 'lampas', nosh: 'noshgey', docks: 'abdavissies', sand: 'paravim' };
+const ENC = [
+  { id: 'wallet', w: 3, look: XLOOKS[1], who: 'A passer-by', line: 'Excuse me! Did you drop this? A wallet. Fat one. With a photo of a man who looks very sad.', opts: ['"Not mine. Hand it in at the politiebureau."', '"Yes, mine. Thanks." (keep it)'], res: [{ rep: 3, say: 'Honest man! You don\'t see that every day in this buurt.' }, { money: 40, rep: -3, say: 'Hm. You don\'t look like the man in the photo. But okay.' }] },
+  { id: 'pickpocket', w: 3, look: XLOOKS[6], who: 'Zakkenroller', line: '(A kid bumps into you, says "sorry meneer", and is already walking off fast. Your pocket feels lighter.)', opts: ['Grab his collar', 'Let him go'], res: [{ money: 15, rep: 2, say: 'OK OK OK! Here, your money. And a bit extra. Don\'t tell my mother.' }, { money: -25, say: '(Twenty-five Wilders lighter. The buurt saw nothing. The buurt never sees anything.)' }] },
+  { id: 'toll', w: 2, gang: true, look: XLOOKS[2], who: '{gang}-jongen', line: 'Hey. Spice man. This is {gang} street. Walking here costs. Twenty Wilders, and you keep walking.', opts: ['Pay W 20', '"Walk away while you still can."'], res: [{ money: -20, say: 'Smart. See you tomorrow. Same price. Maybe.' }, { heat: 3, rep: 2, say: 'Big talk. The {gang} will remember this. (He backs off. The shopkeepers smile at you.)' }] },
+  { id: 'selfie', w: 2, look: XLOOKS[5], who: 'A tourist', line: 'Oh my god, are you a real Amsterdammer? Can I get a picture? With the canal? And the bike? And you looking grumpy?', opts: ['Pose grumpily', '"No photos."'], res: [{ rep: 1, say: 'PERFECT. So authentic. My followers will lose it.' }, { say: 'Even the "no" was so Dutch. I love it here.' }] },
+  { id: 'spicedeal', w: 2, look: XLOOKS[4], who: 'A man in a long coat', line: 'Psst. Komijn. Fell off a ship. Five kilo, thirty Wilders, no questions, no receipt, no ship.', opts: ['Buy it (W 30)', 'Walk on'], res: [{ money: -30, stock: ['komijn', 5], say: 'Pleasure. I was never here. Neither was the komijn.' }, { say: 'Your loss. Tomorrow it will be paprika. Maybe.' }] },
+  { id: 'fietser', w: 2, look: XLOOKS[3], who: 'A fietser', line: '(A bike swerves round you, bell ringing.) KIJK UIT JOH! This is a FIETSPAD! Was a fietspad. Is a fietspad in my heart!', opts: ['"Sorry!"', 'Ring an imaginary bell back'], res: [{ rep: 1, say: 'Hmpf. Sorry accepted. Look left AND right, tourist.' }, { say: '(She shouts something about tourists that the wind takes away.)' }] },
+  { id: 'oma', w: 2, look: XLOOKS[7], who: 'An oma with shopping', line: 'Jongen, would you carry this bag to my door? It is only three floors up. Steep Amsterdam stairs. No lift. Since 1890.', opts: ['Carry it', '"Sorry, no time."'], res: [{ rep: 3, money: 5, say: 'Such a nice boy. Here, five Wilders, and a stroopwafel. Don\'t tell your mother you ate it before dinner.' }, { rep: -1, say: 'In my day young men carried things. Now they carry phones.' }] },
+  { id: 'busker', w: 1, look: XLOOKS[0], who: 'A street musician', line: '(He plays "Tulpen uit Amsterdam" on an accordion, badly, looking straight at you.) Request? Ten Wilders a song, twenty to stop.', opts: ['Tip W 10', 'Pay W 20 to stop'], res: [{ money: -10, rep: 1, say: 'For you, maestro: "Ik hou van Holland." With feeling.' }, { money: -20, rep: 2, say: 'Fair. Fair. The whole street thanks you. (Applause from a window.)' }] },
+];
+
+
 export function createWijkLeven(deps) {
   const { THREE, state } = deps;
   const S = () => { const day = (deps.day && deps.day()) | 0; if (!state.wijkleven || state.wijkleven.day !== day) state.wijkleven = { day, used: {}, gok: 0 }; return state.wijkleven; };
@@ -226,7 +263,8 @@ export function createWijkLeven(deps) {
 
   // ---------------------------------------------------------------- locals
   function locals(t, spots) {
-    const list = (LOCALS[t.key] || []).slice(0, deps.low ? 4 : 6), out = T(t.key).locals;
+    const named = (LOCALS[t.key] || []).slice(0, deps.low ? 4 : 6), out = T(t.key).locals, cap = Math.min(spots.length, deps.low ? 8 : 14);
+    const list = named.slice(); for (let i = 0; list.length < cap; i++) { const n = (i * 5 + t.key.length) % XNAMES.length; list.push({ name: XNAMES[n], act: i % 4 === 2 ? 'buyer' : 'chat', look: XLOOKS[(i + t.key.length) % XLOOKS.length], hi: XLINES[t.key] || XLINES.lampas }); }
     list.forEach((c, i) => {
       const sp = spots[i % spots.length]; if (!sp) return;
       const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); g.rotation.y = sp.face || 0; deps.scene.add(g);
@@ -273,6 +311,7 @@ export function createWijkLeven(deps) {
         if (errand.t <= 0) { const e = errand; errand = null; deps.route(null); talk(`${e.from.name} (telefoon)`, ['Too late, Eddy. Never mind. I\'ll do it myself. With my back.']); }
         else if (s !== Math.ceil(errand.t + dt) && s % 15 === 0) deps.toast(`${s} S`, `To ${errand.to.name}`, 1.2); }
     }
+    encounter(dt, here);
     if (!here) return;
     const L2 = T(here.key).locals, px = deps.player.position.x, pz = deps.player.position.z;
     for (const r of L2) {
@@ -283,7 +322,40 @@ export function createWijkLeven(deps) {
       deps.animate(r.p, dt);
     }
   }
+  // ---- random encounters: a figure from a small pool walks up to Eddy and the moment plays out
+  const encFigs = {}; let enc = null, encT = 40 + Math.random() * 40;
+  function encFig(e) { if (encFigs[e.id]) return encFigs[e.id]; const p = deps.makePerson(e.look, 1); p.visible = false; deps.scene.add(p); return (encFigs[e.id] = p); }
+  function encounter(dt, here) {
+    if (enc) {
+      const p = enc.p, P = deps.player.position, dx = P.x - p.position.x, dz = P.z - p.position.z, d = Math.hypot(dx, dz);
+      if (!here || here.key !== enc.key || d > 40) { p.visible = false; enc = null; return; }
+      if (enc.ph === 'walk') { if (deps.busy()) return; p.rotation.y = Math.atan2(dx, dz); if (d > 1.7) { const v = 1.7; p.position.x += dx / d * v * dt; p.position.z += dz / d * v * dt; deps.animate(p, dt, v); } else { enc.ph = 'talk'; meetEnc(); } }
+      else if (enc.ph === 'leave') { enc.t -= dt; p.position.x += Math.sin(p.rotation.y) * 1.5 * dt; p.position.z += Math.cos(p.rotation.y) * 1.5 * dt; deps.animate(p, dt, 1.5); if (enc.t <= 0) { p.visible = false; enc = null; } }
+      return;
+    }
+    if (!here || deps.busy() || deps.riding() || errand || here.W.custom) return;
+    encT -= dt; if (encT > 0) return;
+    encT = 55 + Math.random() * 65;
+    const gang = here.W.gang && !['customers', 'airport'].includes(here.W.gang) ? here.W.gang : null;
+    const pool = ENC.filter((e) => (!e.gang || (gang && HEAT_OF[here.key])) && !used(`enc:${here.key}:${e.id}`)), tot = pool.reduce((a, e) => a + e.w, 0); if (!tot) return;
+    let r = Math.random() * tot, e = pool[0]; for (const q of pool) { r -= q.w; if (r <= 0) { e = q; break; } }
+    const P = deps.player.position, a = Math.random() * Math.PI * 2, p = encFig(e); // from somewhere round him, 9 m out, on the street side if it can
+    p.position.set(P.x + (Math.cos(a) < 0 ? -9 : 9), 0, P.z + Math.sin(a) * 0.8); p.visible = true; // along his pavement, from ahead or behind
+    enc = { e, p, key: here.key, ph: 'walk', gang: gang || 'gang', t: 0 };
+  }
+  function meetEnc() {
+    const { e, gang, key } = enc, fill = (x) => x.replace(/\{gang\}/g, gang);
+    use(`enc:${key}:${e.id}`); // each kind of encounter once a day in each district
+    deps.choice(fill(e.who), fill(e.line), e.opts.map(fill), (i) => {
+      const r = e.res[i] || {};
+      if (r.money < 0 && state.money < -r.money) { talk(fill(e.who), ['No money? Then what are you doing on this street?']); }
+      else { if (r.money) deps.addMoney(r.money); if (r.rep) rep(key, r.rep, fill(e.who).toLowerCase()); if (r.stock) { const st = deps.econ.ensure().stock, k = `${r.stock[0]}:lampas`; st[k] = +((st[k] || 0) + r.stock[1]).toFixed(2); }
+        if (r.heat && HEAT_OF[key]) { const H = deps.econ.ensure().heat; H[HEAT_OF[key]] = Math.min(100, (H[HEAT_OF[key]] || 0) + r.heat); }
+        deps.save(); talk(fill(e.who), [fill(r.say || '...')]); }
+      if (enc) { enc.ph = 'leave'; enc.t = 6; enc.p.rotation.y += Math.PI; }
+    });
+  }
   // for the minimap (js/minimap.js): what is worth a dot in this district
   function marks(key) { const t = towns.get(key); if (!t) return []; return [...t.venues.map((v) => ({ x: v.x, z: v.z, kind: v.kind, done: used(v.id), name: v.name, note: VERB[v.kind] })), ...t.locals.map((r) => ({ x: r.g.position.x, z: r.g.position.z, kind: 'npc', done: used(r.id), name: r.name, note: ACT_NAMES[r.act] }))]; }
-  return { venue, locals, update, marks, kindOf, get errand() { return errand; } };
+  return { encNow: () => { encT = 0; }, get enc() { return enc; }, venue, locals, update, marks, kindOf, get errand() { return errand; } };
 }
