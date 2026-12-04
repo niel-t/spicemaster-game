@@ -11,7 +11,7 @@
 // Kaasland vignette, a spinner and a tip. A card stays up at least long enough to read the name. Small hops (a door into
 // a shop) are a plain fade; if one turns out slow anyway, the card appears with whatever label it was given.
 //
-//   transit.setup({ warm: () => Promise })                      optional extra warm-up step
+//   transit.setup({ warm: () => Promise, wide: () => void })    optional warm-up steps (wide: one wide-angle draw)
 //   transit.go(fn, opts) -> Promise                              cover, run fn (may return a promise), warm, lift
 //     opts.card  { kicker, title, sub, theme, tip, min }          show the loading card from the start
 //     opts.label 'Pandjeshuis Spasibo'                            title for the card if a small hop turns out slow
@@ -185,6 +185,7 @@ async function run(fn, o) {
   const auto = setInterval(() => { if (!cardShown && performance.now() - tc > AUTO_CARD) { cardShown = true; cardAt = performance.now(); showCard({ kicker: 'Even geduld', title: o.label || 'Kaasland', theme: o.theme || 'home', tip: undefined }); } }, 100);
   try { await fn(); } catch (e) { console.error('transition', e); }
   try { if (deps.warm) await Promise.race([deps.warm(), wait(IS_PHONE ? 9000 : 6000)]); } catch (e) { /* warm-up is an optimisation */ }
+  if (deps.wide) { await frame(); try { deps.wide(); } catch (e) { /* optional */ } } // one draw with a wide lens: what is just off screen compiles and uploads now, not a second after the cover lifts
   await smoothFrames(FRAME_CAP);
   clearInterval(auto);
   if (cardShown) { const min = (o.card && o.card.min) || CARD_MIN, left = Math.max(min - (performance.now() - t0), cardAt + 700 - performance.now()); if (left > 0) await wait(left); } // a card that popped up late still stays long enough to read
