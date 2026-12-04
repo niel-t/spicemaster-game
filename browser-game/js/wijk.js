@@ -41,7 +41,7 @@ const SZ = [0, 46, 92], RW = 4, PV = 2.5, HZ = 11; // road half width, pavement,
 const SA = SZ[0], PLEIN = [0, 1]; // strip, block
 
 // deps: THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat,
-//       signTex, addInteract, toast, dialogue, choice, setBounds, snapCam, setArea, makeVan, fadeTo(fn), route(x, z, label) / route(null),
+//       signTex, addInteract, toast, dialogue, choice, setBounds, snapCam, setArea, makeVan, fadeTo(fn, hold, card), route(x, z, label) / route(null),
 //       joints(key) -> [{ name, id, open(), owned(), retaken() }], raid(id), clientLine(id), goHome(), dismount(), busy(), low,
 //       adoptVan(van, solid) -> the ride system's vehicle, mount(v), riding() -> vehicle | null, isOpen(key), trip({ from, to, theme, onDone })
 const RING_WIJK = { car: (DIMS.wijk.ra + DIMS.wijk.ro) / 2 + 0.2, walk: (DIMS.wijk.rf + DIMS.wijk.rw) / 2, L: 10, Lw: 13 };
@@ -388,7 +388,7 @@ export function createWijk(deps) {
   }
   function travel(dest) { // onto the snelweg in the Oofmobiel: to another district, or home
     if (!T) return; const from = T.W.name, J = T.job && T.job.aboard && !T.job.done ? T.job : null;
-    deps.fadeTo(() => { quit(); deps.trip({ from, to: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', theme: dest || (from === 'Schiptagat' ? 'air' : 'lampas'), onDone: (res) => { if (J) { J.done = true; if (J.onHome) J.onHome(res); } else if (dest && res && res.arrived && !res.air) enter(dest); } }); }, 650);
+    deps.fadeTo(() => { quit(); deps.trip({ from, to: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', theme: dest || (from === 'Schiptagat' ? 'air' : 'lampas'), onDone: (res) => { if (J) { J.done = true; if (J.onHome) J.onHome(res); } else if (dest && res && res.arrived && !res.air) enter(dest); } }); }, 0, { kicker: `${T.W.road || 'A10'} · oprit`, title: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', sub: `from ${from}`, theme: 'snelweg', art: `${T.W.road || 'A10'}|${dest ? WIJKEN[dest].name : 'Kipkruiden'}`, tips: 'drive' });
   }
   function quit() { const t = T; if (!t) return; deps.dismount(); T = null; target = null; back = null; atOprit = false; setVis(t, false); if (t.fig) t.fig.visible = false; if (van) { van.visible = false; vanSol.off = true; } deps.setBounds(null); deps.route(null); deps.goHome(); deps.setArea('KAASLAND · KIPKRUIDENKWARTIER'); deps.snapCam(); }
   const bounds = (t) => ({ x0: t.O.x + t.rect.x0, x1: t.O.x + t.rect.x1, z0: t.O.z + t.rect.z0, z1: t.O.z + t.rect.z1 });
@@ -414,7 +414,7 @@ export function createWijk(deps) {
     deps.toast(t.W.name.toUpperCase(), d ? `${d.j.name} is down the street. Walk or drive there. The A10 oprit is at the east end of this street.` : `${t.W.gang} turf. Every joint has its own door. The A10 oprit is at the east end of this street.`, 5);
     return true;
   }
-  function leave(quiet) { if (!T) return; if (quiet) quit(); else deps.fadeTo(quit); } // straight home, without the drive
+  function leave(quiet) { if (!T) return; if (quiet) quit(); else deps.fadeTo(quit, 0, { kicker: 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }); } // straight home, without the drive
   function update(dt, inMission) {
     if (!T) return;
     if (inMission) { wasMission = true; return; }

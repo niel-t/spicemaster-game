@@ -1,6 +1,7 @@
 // Spice Master Eddy: Chapter 0, Kipkruidenkwartier.
 // Neon Vice-style top-down browser game: three.js, PS2-style low-poly people with photo faces.
 import { fonts } from './fontstyle.js'; // first: picks Aero or classic fonts before anything draws
+import { transit } from './transit.js'; // every jump between places: the cover, the loading card, the warm-up (js/transit.js)
 import './aeroskin.js'; // the rest of the Aero look (glass HUD, gel meters, touch orbs, fades); only active with html.aero
 import * as THREE from '../vendor/three.module.min.js';
 import { createRootCull } from './rootcull.js';
@@ -3127,7 +3128,7 @@ function doorGuard(dt) {
   one(inspector, 'The parking inspector'); one(razim, 'Razim');
 }
 addInteract({ pos: () => new THREE.Vector3((WH.doorX0 + WH.doorX1) / 2, 0, WH.z1 - 0.9), r: 1.6, enabled: () => deurbel.t > 0 && isInside(player.position) && !state.inDialogue && !(spoed && spoed.atDoor()), // (not while a van is backed up to the door: js/spoed.js)
-  label: () => `Open the door · ${deurbel.who}`, act: () => { deurbel.t = 0; player.position.set((WH.doorX0 + WH.doorX1) / 2, 0, WH.z1 + 1.9); player.rotation.y = 0; if (window.__sme.snapCam) window.__sme.snapCam(); beep(330, 0.08, 'square', 0.04); } });
+  label: () => `Open the door · ${deurbel.who}`, act: () => { deurbel.t = 0; beep(330, 0.08, 'square', 0.04); transit.go(() => { player.position.set((WH.doorX0 + WH.doorX1) / 2, 0, WH.z1 + 1.9); player.rotation.y = 0; if (window.__sme.snapCam) window.__sme.snapCam(); }); } }); // a quick fade to the front door, not a jump cut
 function updateRazim(dt) {
   if (!razim) {
     const e = econ.ensure();
@@ -3498,7 +3499,7 @@ const occl = new THREE.Raycaster(), occlNear = [];
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let incomeT = 0, lastStep = state.step, titleSkip = 0;
 function tick() {
-  autoQ.tick(performance.now(), isPaused() || state.step === 'title');
+  autoQ.tick(performance.now(), isPaused() || state.step === 'title' || transit.busy); // frames behind a loading cover don't judge the quality
   if (isPaused()) { clock.getDelta(); post.render(scene, camera); balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
   // (the drive is part of this world now: js/rit.js runs below, with everything else)
   if (state.step !== lastStep) { lastStep = state.step; writeSave(); }
@@ -3965,7 +3966,7 @@ roam = createRoam({ lampPool, THREE, scene, player, state, streetPiece, ST, kerb
   clientLine: (cid) => { const c = CLIENTS.find((x) => x.id === cid); if (!c) return null; const b = BLENDS.find((x) => x.id === c.blend), have = Math.floor((econ.ensure().blends[c.blend] || { kg: 0 }).kg), st = brep ? brep.tierOf(brep.get(cid)).name : ''; return [c.who, `${c.kg} kg ${b ? b.name : c.blend} every market day, Eddy. ${have >= c.kg ? 'I see you have it on the shelf. Good.' : `You have ${have} kg. Don\u2019t make me call the Lampas.`}${st ? ` (The buurt: ${st}.)` : ''}`]; } });
 wijk = createWijk({ jointSize: (id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }, prebuild: (id) => mission.prebuild(id), shiftCam: (dx, dz) => { camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz; }, onEnter: (t) => { if (spoed) spoed.onEnter(t); if (blokaas) blokaas.onEnter(t); }, shopBuild: (key, nm, h) => !!(blokaas && blokaas.shopBuild(key, nm, h)), makePa, animate: (p, v, dt) => animate(p, v, dt), beep, airJob: () => (freddy ? freddy.airJob() : null), lampPool, THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat, signTex, addInteract, toast, dialogue, choice,
   setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), setArea: (t) => { $('area').textContent = t; }, makeVan: () => oof.clone(true), low: IS_PHONE,
-  fadeTo: (fn, hold = 120) => { const f = $('wijkFade') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'wijkFade' }); f.style.cssText = 'position:fixed;inset:0;background:#120a04;opacity:1;pointer-events:none;transition:opacity .35s;z-index:40'; setTimeout(() => { try { fn(); } finally { setTimeout(() => { f.style.opacity = '0'; }, hold); } }, 380); },
+  fadeTo: (fn, hold, card) => transit.go(fn, { hold, card }),
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
   joints: (key) => ACT_JOINTS.filter((j) => wijkOf(j[1]) === key).map(([name, id, , ok]) => ({ name, id, open: () => !!ok(), owned: () => owns(id), retaken: () => econ.isRetaken(id) })),
   adoptVan: (van, sol) => fiets.adopt(van, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: sol, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } }),
@@ -4008,7 +4009,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
     toast('KOFFIE VOOR DE PLOEG', `Eddy pours ${n} mug${n > 1 ? 's' : ''} at the koffiehoek. −W 12, crew mood up.`, 3.2); writeSave(); } });
 spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex, addInteract, toast, beep, choice, dialogue, addMoney, save: () => writeSave(), objective: () => updateObjective(),
   oof, oofSolid, kangoo, goederen, hal: () => !!(loods && loods.has('hal')), inHall: () => !!(loods && loods.inside()),
-  fade: (fn) => { const f = $('wijkFade') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'wijkFade' }); f.style.cssText = 'position:fixed;inset:0;background:#120a04;opacity:1;pointer-events:none;transition:opacity .35s;z-index:40'; setTimeout(() => { try { fn(); } finally { setTimeout(() => { f.style.opacity = '0'; }, 120); } }, 380); },
+  fade: (fn) => transit.go(fn),
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
   makeBag: (id) => prod.makeBag(id), makeNaknik: () => makePerson({ ps2: LOOKS.naknik, headKind: 'nak', shirt: 0xec7d2c, front: 'nak', pants: 0xc45e1a, shoes: 0x3a2a1a, belly: 0.8, skin: 0xe8b890, scale: 0.68, rolled: true }),
   makeShooki: () => { const c = npcs.CAST.find((q) => q.id === 'shooki'); return makePS2Person(lookFromPerson(c.look, HEADS), { scale: c.look.scale, scene }); },
@@ -4117,6 +4118,10 @@ function driveOof() {
 oofDrive.go = (o) => startIn(o); }
 function opritGo() { // onto the A10: the loading screen, and the snelweg
   const P = tripPlan; if (!P) return; tripPlan = null;
+  const R0 = oofDrive.ROUTES[P.o.airport ? 'air' : P.o.theme] || oofDrive.ROUTES.lampas;
+  transit.go(() => opritRun(P), { card: { kicker: `${R0.a === 'A10' ? 'A10 ring' : `A10 → ${R0.a}`} · afrit ${R0.afrit}`, title: P.o.to, sub: R0.via ? `via ${R0.via}${R0.gang ? ` · ${R0.gang} turf at the end` : ''}` : '', theme: 'snelweg', art: `${R0.a}|${R0.via || P.o.to}`, tips: 'drive' } }); // the van parks itself behind the card, not in view
+}
+function opritRun(P) {
   const o = { ...P.o }; let paid = false;
   if (o.run) { if (econ.canDrive()) { econ.work('rit'); paid = true; } else o.noPay = true; } // the day's paid delivery run, or just a drive
   const done = o.onDone; o.onDone = (res) => { res.paid = paid; if (done) done(res); };

@@ -1,3 +1,4 @@
+import { transit } from './transit.js';
 // Freddy Sr.'s house (Tristan 2026-11-26): "it is filled with just a round suede bed with tvs around it, ashtray in it,
 // packs of condoms lying everywhere and it rotates". So that is the whole interior: one room behind a front door on the
 // Komijnstraat, a round camel-suede bed that turns slowly, seven televisions in a ring around it, a full ashtray in the
@@ -13,10 +14,7 @@ export function createPaHuis(deps) {
   const { THREE, scene, player, box, cyl, lam } = deps;
   let room = null, inside = false, t = 0;
   const M = {}; const mt = (c, o) => M[c] || (M[c] = lam({ color: c, ...(o || {}) }));
-  const fadeEl = document.createElement('div');
-  fadeEl.style.cssText = 'position:fixed;inset:0;background:#120a04;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40';
-  document.body.appendChild(fadeEl);
-  const fadeTo = (fn) => { fadeEl.style.opacity = '1'; setTimeout(() => { try { fn(); } finally { setTimeout(() => { fadeEl.style.opacity = '0'; }, 60); } }, 380); };
+  const fadeTo = (fn) => transit.go(fn, { label: 'Het huis van Pa', theme: 'room' }); // js/transit.js: cover, build, warm, lift
   let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
   // what is on: Kaasland's seven channels, drawn once and scrolled a little so they flicker
