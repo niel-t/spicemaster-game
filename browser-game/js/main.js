@@ -41,12 +41,14 @@ import { createGoederen } from './goederen.js';
 import { createSpoed } from './spoed.js'; // spoed deliveries: load the van at the door, drive to De Peperpijp, unload at the kerb (or Shooki does it) // inbound and outbound timeslots: the trucks at the shed, later at the hall's dock
 import { createHenk, HENK_DOOR, HENK_CAR } from './henk.js'; // Henk Cijfer's office on the kade, his Porsjee, his calls and texts
 import { createPaHuis } from './pahuis.js'; // Freddy Sr.'s house on the Komijnstraat: the bed, the televisions
-import { createStraatLeven } from './straatleven.js'; // traffic and walkers on the Komijnstraat and in the districts
+import { createStraatLeven } from './straatleven.js';
+import { createParkeren } from './parkeren.js'; // (2026-12-05) parking in the bays, handhavers, ParkKaas
+import { LINES as VK, pick as vkPick, horn as vkHorn, conflict, near as vkNear } from './verkeer.js'; // (2026-12-05) traffic that reacts to Eddy // traffic and walkers on the Komijnstraat and in the districts
 import { createWijk } from './wijk.js';
 import { createWijkLeven } from './wijkleven.js'; // the districts' venues and locals
 import { createMinimap } from './minimap.js'; // the round street radar
 import { createPlattegrond } from './plattegrond.js'; // the big district map with every venue, by colour // the other districts as open streets, at the end of the snelweg
-import { createRoam, CROSS, ROT_Z, KOMIJN_RING } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
+import { createRoam, CROSS, ROT_Z, KOMIJN_RING, BZ } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
 import { createHub } from './hub.js'; // Overzicht (Tab), the day strip, where the Wilders went, NEW cards, route arrow
 import { createVandaag } from './vandaag.js'; // Shooki's three goals for today
 import { createBuurtRep } from './buurtrep.js'; // what each neighbourhood thinks of Eddy
@@ -101,6 +103,7 @@ let stats = null, stam = null, klok = null, politie = null, mcwey = null, chats 
 let roam = null; // js/roam.js, set up after the street and the economy
 let henk = null; // js/henk.js
 let tripPlan = null, dailyWanted = null, oofVeh = null; // (2026-11-30) the trip the map has set (OPEN DRIVE), the daily challenge a door should offer, the street Oofmobiel in the ride system
+let parkeren = null; // js/parkeren.js
 let wijk = null, wleven = null, minimap = null, plat = null, leven = null, driveWijk = null, pahuis = null, goederen = null, spoed = null; // js/wijk.js: the other districts as open streets; js/straatleven.js: their traffic
 function tripOn() { return !!(oofDrive && oofDrive.active) || !!(wijk && wijk.active); } // Eddy is away from the home streets: on the snelweg, or in another district
 let hub = null; // js/hub.js, set up after Vandaag
@@ -312,7 +315,7 @@ wetMats.push(strip(RC - ROAD.lane, RC + ROAD.lane, surface(asphaltTex('grey'), 2
 // parking bays: grey klinkers in herringbone (like the Drive street photos) with white bay lines
 const bayMat = surface(klinker('grey'), 70 * SXK, 1, { rough: 0.9, nscale: 1.1, macroAmt: 0.16 });
 strip(ROAD.pN, RC - ROAD.lane, bayMat, 0.022); strip(RC + ROAD.lane, ROAD.pS, bayMat, 0.022); wetMats.push(bayMat);
-for (let x = -SX + 4; x < SX - 4; x += 5.6) for (const z of [RC - 4, RC + 4]) box(0.1, 0.01, 1.9, mat.white, x, 0.032, z, scene, false);
+for (let x = -SX + 4.8; x < SX - 4; x += 5.6) for (const z of [RC - 4, RC + 4]) box(0.1, 0.01, 1.9, mat.white, x, 0.032, z, scene, false);
 for (const z of [RC - ROAD.lane, RC + ROAD.lane]) box(SX * 2, 0.01, 0.1, mat.white, 0, 0.032, z, scene, false);
 // centre line (dashed, Dutch style) — skipped at the zebra
 for (let x = -SX + 4; x < SX - 4; x += 4) if (Math.abs(x + 18) > 3) box(2, 0.01, 0.14, mat.white, x, 0.035, RC, scene, false);
@@ -1077,7 +1080,7 @@ function streetPiece(a, b) {
   const w = new THREE.Mesh(scaleU(new THREE.PlaneGeometry(L, 7.5)), water.material); w.rotation.x = -Math.PI / 2; w.position.set(cx, -1.1, CZ); w.renderOrder = 10; g.add(w);
   for (const [z, ry] of [[CZ - 3.74, 0], [CZ + 3.74, Math.PI]]) { const q = new THREE.Mesh(scaleU(new THREE.PlaneGeometry(L, 1.2)), quayMat); q.position.set(cx, -0.55, z); q.rotation.y = ry; g.add(q); }
   const K = kit(), T = kit(), W = 0xf4f2ec;
-  for (let x = a + 2.8; x < b; x += 5.6) for (const z of [RC - 4, RC + 4]) K.box(0.1, 0.01, 1.9, W, x, 0.032, z);
+  for (let x = a; x < b; x += 5.6) for (const z of [RC - 4, RC + 4]) K.box(0.1, 0.01, 1.9, W, x, 0.032, z);
   for (const z of [RC - ROAD.lane, RC + ROAD.lane]) K.box(L, 0.01, 0.1, W, cx, 0.032, z);
   for (let x = a + 2; x < b; x += 4) K.box(2, 0.01, 0.14, W, x, 0.035, RC);
   for (let x = a + 1.5; x < b; x += 3) K.box(1.2, 0.01, 0.1, W, x, 0.03, (ROAD.bike0 + ROAD.bike1) / 2);
@@ -2344,7 +2347,16 @@ function touchLabels(it) {
 ui.prompt.addEventListener('click', (e) => { e.stopPropagation(); if (current && !state.inDialogue && !state.inPC && !choiceOpen && !(fiets && fiets.riding())) current.act(); });
 // in a car the camera looks where it is going: up to 9 m ahead at speed
 let driveZoom = 1, chaseH = Math.PI, chaseLow = 0, polderCam = false;
-const driveFocus = () => { const p = player.position.clone(), v = fiets && fiets.current; if (polderCam && !(v && v.kind === 'car')) { p.z -= 5.5; p.y += 2.2; } /* Almere: look up the road, the A6 on the horizon */ if (v && v.kind === 'car') { const sp = Math.min(17, Math.abs(v.B.v) * 0.42) * Math.sign(v.B.v || 1); p.x += Math.sin(v.B.h) * sp; p.z += Math.cos(v.B.h) * sp; p.y = v.obj.position.y || 0; } return p; }; // (y: up on a snelweg viaduct, js/rit.js)
+const driveFocus = () => { const p = player.position.clone(), v = fiets && fiets.current; if (polderCam && !(v && v.kind === 'car')) { p.z -= 5.5; p.y += 2.2; } /* Almere: look up the road, the A6 on the horizon */ if (v && v.kind === 'car') { p.x += lookAhead.x; p.z += lookAhead.z; p.y = v.obj.position.y || 0; } return p; };
+// (2026-12-05) the camera's look-ahead eases after the car instead of swinging with every touch of the wheel: it leads where
+// the van is going, by more the faster it goes, and settles back over the van when it stops
+const lookAhead = new THREE.Vector3();
+function easeLookAhead(dt) {
+  const v = fiets && fiets.current; let tx = 0, tz = 0;
+  if (v && v.kind === 'car') { const sp = Math.min(17, Math.abs(v.B.v) * 0.42) * Math.sign(v.B.v || 1); tx = Math.sin(v.B.h) * sp; tz = Math.cos(v.B.h) * sp; }
+  else { lookAhead.set(0, 0, 0); return; }
+  const k = 1 - Math.exp(-dt * 2.4); lookAhead.x += (tx - lookAhead.x) * k; lookAhead.z += (tz - lookAhead.z) * k;
+} // (y: up on a snelweg viaduct, js/rit.js)
 const roomCam = () => (woning && woning.inside() ? woning : winkels && winkels.inside() ? winkels : pahuis && pahuis.inside() ? pahuis : henk && henk.inside() ? henk : null); // rooms frame the camera themselves
 function skipHiddenMatrices() {
   for (const c of scene.children) {
@@ -2359,7 +2371,7 @@ function skipHiddenMatrices() {
 // Everything worth keeping lives in `state`; the world (sold junk, shutter, table, Naknikim, Freddy Sr. gone) is rebuilt from it on load.
 // Unknown fields in a save (from a newer build) are kept and written back untouched.
 const SAVE_KEY = 'spiceMasterEddy.save', SAVE_VER = 1;
-const SAVE_FIELDS = ['cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
+const SAVE_FIELDS = ['parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
   // never saved before 2026-11-26 although their modules said so: gun shop buys, the weather and paper, Johan, the club, the buurt
   'mods', 'upg', 'nades', 'nadeSel', 'spares', 'gear', 'ruStock', 'weer', 'johan', 'club', 'dealer', 'buurt'];
 let saveExtra = {}, loadingSave = false, titleConfirm = false;
@@ -2652,7 +2664,7 @@ for (let i = 0; i < 20; i++) {
   walkers.push(p);
 }
 // Kaasland leeft (js/kaasweer.js): weekdays, seasons, weather on the street and in the trade, Krant voor het Kaasvolk
-world = createKaasweer({ stories: (y, d) => [...(blokaas ? blokaas.stories(y) : []), ...(top10 ? top10.stories(d) : [])], league: (d) => (top10 ? top10.paperBox(d) : ''), smallAd: (d) => (blokaas ? blokaas.smallAd(d) : null), ad: (d) => (buurt ? buurt.paperAd(d) : ''), THREE, state, scene, hemi, sun, walkers, wetMats, econ, day: () => econ.ensure().day, rank: () => rankNow(), active: () => state.step === 'free',
+world = createKaasweer({ stories: (y, d) => [...(blokaas ? blokaas.stories(y) : []), ...(top10 ? top10.stories(d) : []), ...(parkeren ? parkeren.stories(y) : [])], league: (d) => (top10 ? top10.paperBox(d) : ''), smallAd: (d) => (blokaas ? blokaas.smallAd(d) : null), ad: (d) => (buurt ? buurt.paperAd(d) : ''), THREE, state, scene, hemi, sun, walkers, wetMats, econ, day: () => econ.ensure().day, rank: () => rankNow(), active: () => state.step === 'free',
   busy: () => !!mission.active, thunder: () => { beep(42, 1.1, 'sawtooth', 0.035); setTimeout(() => beep(31, 1.4, 'triangle', 0.05), 120); },
   onApply: (w, c, tod) => { if (state.step === 'free' && !['zon', 'bewolkt'].includes(w.id)) tips.show('weer');
     const n = tod ? tod.n : 0; lampHeadMat.emissive.setHex(0x806a30).multiplyScalar(1 + 3.2 * n); lampPools.visible = n > 0.05; for (const q of morePools) q.visible = n > 0.05; lampPools.material.opacity = 0.42 * n; oldGlassLit.emissiveIntensity = 0.3 + 1.0 * n; shopLit.emissiveIntensity = 0.16 + 0.9 * n; } }); // lamps and windows come on at dusk (js/klok.js)
@@ -3367,6 +3379,7 @@ function carCrash(c, ob, hitN, power) { // traffic car c ran into ob (a roadCars
   const u = c.userData, px = (c.position.x + ob.x) / 2, pz = (c.position.z + ob.z) / 2, P = new THREE.Vector3(px, 0.65, pz);
   u.v = 0; u.crashT = 1.6; c.position.x += hitN.nx * hitN.d; // it does not go through
   if (power < 1.8) return;
+  if (ob.eddy) streetCrashed(px, pz);
   ob.obj.userData.half = ob.obj.userData.half || ob.h;
   dents.hit(c, P, new THREE.Vector3(hitN.nx, 0, hitN.nz), power); dents.hit(ob.obj, P, new THREE.Vector3(-hitN.nx, 0, -hitN.nz), power);
   if (ob.eddy) { // Eddy's car gets punted
@@ -3376,6 +3389,28 @@ function carCrash(c, ob, hitN, power) { // traffic car c ran into ob (a roadCars
   honk(); say(u.bubble, ob.eddy ? ['Rij ik jou aan of hoe zit het?!', 'MIJN BUMPER!', 'Dat gaat je geld kosten, vriend!', 'Verzekering! Nu!'][Math.floor(Math.random() * 4)] : ['Wie parkeert er nou OP de weg?!', 'Mijn lease-auto!', 'Wat doet die auto hier?!'][Math.floor(Math.random() * 3)]);
 }
 
+// (2026-12-05) the kade's drivers react to Eddy: a horn with its own pitch, louder close by; a line in the balloon, not every frame
+function streetHorn(c, long) { const u = c.userData; if (!u.hz) u.hz = 0.86 + Math.random() * 0.28; vkHorn(beep, Math.hypot(c.position.x - player.position.x, c.position.z - player.position.z), long, u.hz); }
+function streetSay(c, list, col = '#e8a33d') { const u = c.userData; if ((u.sayT || 0) > 0) return; u.sayT = 2.4; say(u.bubble, vkPick(list), col); }
+let honkSpam = [];
+function streetHonked(E) { // Eddy's claxon in town: the car in front gets a move on, the others honk back, cyclists ring back, walkers jump
+  const now = performance.now(); honkSpam = honkSpam.filter((t) => now - t < 5000); honkSpam.push(now); const mad = honkSpam.length >= 4;
+  if (leven && leven.on) leven.honked(E);
+  if (BOUNDS.cur || (mission && mission.active)) return;
+  const fx = Math.sin(E.h || 0);
+  for (const c of traffic) { const u = c.userData; if (!vkNear(c.position.x, c.position.z, E.x, E.z, 30) || u.shoved) continue;
+    const ahead = fx * (c.position.x - E.x) > 0 && Math.abs(c.position.z - E.z) < 2.2 && fx * u.dir > 0.5;
+    if (ahead) { u.hurry = 3; u.blockT = 0; if (Math.random() < 0.6) { u.sayT = 0; streetSay(c, mad ? VK.honkSpam : VK.hurry); } }
+    else if (vkNear(c.position.x, c.position.z, E.x, E.z, 20) && Math.random() < (mad ? 0.8 : 0.45)) { setTimeout(() => streetHorn(c, mad), 250 + Math.random() * 500); u.sayT = 0; streetSay(c, mad ? VK.honkSpam : VK.honkBack); } }
+  for (const b of cyclists) { const u = b.userData; if (u.crash || !vkNear(b.position.x, b.position.z, E.x, E.z, 14) || Math.random() > 0.6) continue; setTimeout(() => bell(), 200 + Math.random() * 400); say(u.bubble, vkPick(VK.bikeHonk), '#2fb8a8'); }
+  let n = 0; for (const w of walkers) { if (n > 1 || !w.visible || !vkNear(w.position.x, w.position.z, E.x, E.z, 10) || Math.random() > 0.5) continue; n++; personBubble(w, vkPick(mad ? VK.honkSpam : VK.startle), '#9a9a9a'); }
+}
+function streetCrashed(x, z) { // a crash on the street: traffic crawls past to look, somebody honks, walkers stop and film it
+  if (leven && leven.on) leven.crashed(x, z);
+  if (BOUNDS.cur || (mission && mission.active)) return;
+  for (const c of traffic) { const u = c.userData, d = Math.hypot(c.position.x - x, c.position.z - z); if (d > 38) continue; u.rubber = 2 + Math.random() * 2.5; if (d > 8 && Math.random() < 0.35) setTimeout(() => streetHorn(c), 400 + Math.random() * 900); }
+  let n = 0; for (const w of walkers) { if (n > 1 || !w.visible || !vkNear(w.position.x, w.position.z, x, z, 16)) continue; n++; personBubble(w, vkPick(VK.gawk), '#9a9a9a'); }
+}
 function updateStreet(dt) {
   const P = player.position;
   for (const c of traffic) {
@@ -3391,23 +3426,33 @@ function updateStreet(dt) {
     // cars standing in the road: brake for them (the box, not just the middle)
     const obs = roadCars(); let wall = null;
     for (const ob of obs) { if (Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5 && d < free) { free = d; wall = ob; } }
-    if (wall && wall.eddy && free < 4) byPlayer = true;
+    if (wall && (wall.eddy || wall.v.own) && free < 4) byPlayer = true;
     // a car that is not going anywhere: after a while, round it through the other lane (when that is clear)
-    if (wall && !wall.eddy && free < 3 && u.v < 0.6) u.waitObs = (u.waitObs || 0) + dt; else if (!u.swerve) u.waitObs = 0;
-    if (!u.swerve && u.waitObs > 2.2) { const other = RC + (u.dir > 0 ? -1.5 : 1.5); let clear = true; for (const o of traffic) if (o !== c && o.userData.dir !== u.dir) { const d = (o.position.x - c.position.x) * u.dir; if (d > -6 && d < 32) clear = false; } if (clear) { u.swerve = { z: other, ob: wall.obj, back: wall.ex + u.half + 2 }; u.waitObs = 0; } }
+    const wallStill = wall && (!wall.eddy || Math.abs(fiets.state.v) < 0.4); // (2026-12-05) Eddy's own van standing in the lane, or Eddy sitting in it: round it as well, after a longer wait
+    if (wallStill && free < 3 && u.v < 0.6) u.waitObs = (u.waitObs || 0) + dt; else if (!u.swerve) u.waitObs = 0;
+    if (!u.swerve && u.waitObs > (wall && (wall.eddy || wall.v.own) ? 3.2 : 2.2)) { const other = RC + (u.dir > 0 ? -1.5 : 1.5); let clear = true; for (const o of traffic) if (o !== c && o.userData.dir !== u.dir) { const d = (o.position.x - c.position.x) * u.dir; if (d > -6 && d < 32) clear = false; } if (clear) { u.swerve = { z: other, ob: wall.obj, back: wall.ex + u.half + 2 }; u.waitObs = 0; if (wall.eddy || wall.v.own) streetSay(c, VK.swerve); } }
     if (u.swerve) { const ob = u.swerve.ob; if (!ob.visible || (c.position.x - ob.position.x) * u.dir > u.swerve.back) u.swerve = null; }
     { const tz = u.swerve ? u.swerve.z : u.z0, dz = tz - c.position.z; if (Math.abs(dz) > 0.01 && !u.shoved) { c.position.z += dz * Math.min(1, dt * 1.6); c.rotation.y = (u.dir > 0 ? 0 : Math.PI) + Math.max(-0.35, Math.min(0.35, -dz * 0.25 * u.dir)) ; } else if (!u.shoved) c.rotation.y = u.dir > 0 ? 0 : Math.PI; }
     if (u.swerve) { free = 99; for (const ob of obs) { if (ob.obj === u.swerve.ob || Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5) free = Math.min(free, d); } for (const o of traffic) if (o !== c && Math.abs(o.position.z - c.position.z) < 1.5) ahead(o.position.x, o.position.z, o.userData.half); }
     if (u.crashT > 0) { u.crashT -= dt; free = 0; }
-    // blocked by you: honk and shout; hit you if you jump in front at speed
-    if (byPlayer && u.v < 2) { u.blockT += dt; u.honkT -= dt; if (u.blockT > 0.5 && u.honkT <= 0) { honk(); say(u.bubble, DRIVER_SHOUTS[Math.floor(Math.random() * DRIVER_SHOUTS.length)]); u.honkT = 2.6; } }
-    else u.blockT = 0;
+    // (2026-12-05, js/verkeer.js) Eddy at the wheel pulling out across us, or coming the wrong way down our lane: brake hard and lean on the horn
+    u.warnT = (u.warnT || 0) - dt; u.nmT = (u.nmT || 0) - dt; u.rubber = (u.rubber || 0) - dt; u.hurry = (u.hurry || 0) - dt; u.sayT = (u.sayT || 0) - dt;
+    if (eddyCar && !u.shoved) {
+      const E = { ...fiets.state, car: true }, cf = conflict(E, c.position.x, c.position.z, u.dir, u.v, u.half, (c.userData.width || 1.8) / 2);
+      if (cf.d < Infinity) { free = Math.min(free, cf.d - u.half - 2.5); u.hard = 0.4; if (u.warnT <= 0) { u.warnT = 3; streetHorn(c, cf.ghost); streetSay(c, cf.ghost ? VK.ghost : VK.cut); } }
+      if (Math.abs(E.v) > 7 && u.nmT <= 0 && Math.abs(E.x - c.position.x) < u.half + 2.6 && Math.abs(E.z - c.position.z) < (c.userData.width || 1.8) / 2 + 1.45 && Math.abs(E.z - c.position.z) > (c.userData.width || 1.8) / 2 + 0.6) { u.nmT = 4; streetHorn(c); streetSay(c, VK.nearMiss); }
+    }
+    // blocked by you: a short toot first, then the long horn and worse language the longer it takes; hit you if you jump in front at speed
+    if (byPlayer && u.v < 2) { u.blockT += dt; u.honkT -= dt; if (u.blockT > 0.5 && u.honkT <= 0) { const t = u.blockT < 3 ? 0 : u.blockT < 7 ? 1 : 2; streetHorn(c, t >= 1 && Math.random() < 0.6); u.sayT = 0; streetSay(c, t === 0 ? VK.wait : t === 1 ? [...VK.angry, ...DRIVER_SHOUTS] : VK.furious, t === 2 ? '#e0402a' : '#e8a33d'); u.honkT = t ? 1.6 + Math.random() : 2.4; } }
+    else u.blockT = Math.max(0, (u.blockT || 0) - dt * 2);
     if (!eddyCar && u.v > 2.5 && Math.abs(P.z - c.position.z) < 1.3 && Math.abs(P.x - c.position.x) < u.half + 0.45 && P.y < 0.3)
       bump(u.dir * (3 + u.v * 0.9), Math.sign(P.z - c.position.z || 1) * 5, 6.5, 'You bounced off a ' + c.userData.model + '.');
     let want = u.shoved || free < 2.5 ? 0 : free < 9 ? u.vmax * (free - 2.5) / 6.5 : u.vmax;
+    if (u.rubber > 0) want = Math.min(want, 1.2); // slowing to gawk at a crash
+    if (u.hurry > 0 && free > 4) want = Math.max(want, u.vmax + 3); // Eddy honked behind us: jaha, ik ga al
     if (eddyCar && free >= 9 && !u.shoved && !(u.crashT > 0)) { // Eddy's van right behind, same lane, same way (playtest 2026-11-30): put your foot down instead of being shoved up the kade at a crawl
       const E = fiets.current.B, back = (c.position.x - E.x) * u.dir; if (Math.abs(E.z - c.position.z) < 1.7 && back > 0 && back < 18 && Math.sin(E.h) * u.dir > 0.7) want = Math.max(want, Math.min(19, Math.abs(E.v) + 2)); }
-    { const v0 = u.v; u.v += Math.max(-12 * dt, Math.min(5 * dt, want - u.v)); // (2026-11-30) the body answers: nose down under braking, a squat pulling away
+    { const v0 = u.v; u.hard = Math.max(0, (u.hard || 0) - dt); u.v += Math.max((u.hard > 0 ? -18 : -12) * dt, Math.min(5 * dt, want - u.v)); // (2026-11-30) the body answers: nose down under braking, a squat pulling away
       const a = (u.v - v0) / Math.max(dt, 1e-3); u.pitch = (u.pitch || 0) + (Math.max(-0.045, Math.min(0.03, a * 0.005)) - (u.pitch || 0)) * Math.min(1, dt * 8); if (!u.shoved) c.rotation.z = u.pitch; }
     c.position.x += u.v * u.dir * dt;
     if (!u.shoved) { const me = footOf(c, u.half, (c.userData.width || 1.8) + 0.06); // touching a road car anyway (Eddy pulled out in front of it): a crash, never a pass-through
@@ -3502,12 +3547,20 @@ const clock = new THREE.Clock();
 const occl = new THREE.Raycaster(), occlNear = [];
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let incomeT = 0, lastStep = state.step, titleSkip = 0;
-function tick() {
+let rafLast = 0, dtEase = 0;
+function tick(ts) {
   autoQ.tick(performance.now(), isPaused() || state.step === 'title' || transit.busy); // frames behind a loading cover don't judge the quality
-  if (isPaused()) { clock.getDelta(); post.render(scene, camera); balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
+  if (isPaused()) { clock.getDelta(); rafLast = ts || 0; post.render(scene, camera); balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
   // (the drive is part of this world now: js/rit.js runs below, with everything else)
   if (state.step !== lastStep) { lastStep = state.step; writeSave(); }
   let dt = Math.min(clock.getDelta(), 0.05);
+  { // frame pacing (2026-12-05): the browser's frame timestamp is locked to the display, the clock reads whenever this code got
+    // round to it, so on a busy frame it jitters by a few ms and the van and the camera judder. Use the display's step when the
+    // two agree, and at the wheel smooth what's left, so steady 60, 30 or 120 Hz all move evenly. (A long pause still resets.)
+    const fr = typeof ts === 'number' && rafLast ? (ts - rafLast) / 1000 : 0; rafLast = typeof ts === 'number' ? ts : 0;
+    if (fr > 0.002 && Math.abs(fr - dt) < 0.02) dt = Math.min(fr, 0.05);
+    if (fiets && fiets.riding() && !(mission && mission.active)) { dtEase = dtEase ? dtEase + (dt - dtEase) * (Math.abs(dt - dtEase) > dtEase * 0.7 ? 0.6 : 0.25) : dt; dt = dtEase; } else dtEase = 0;
+  }
   if (mission && mission.active) dt = mission.hitstop(dt); // Neon Vice hitstop on kills
   const riding = !!(fiets && !(mission && mission.active) && fiets.update(dt)); // on the omafiets: js/bikes.js moves Eddy
   if (oofDrive.active) oofDrive.update(dt);
@@ -3609,7 +3662,7 @@ function tick() {
   if (loods && !mOn) loods.update(dt);
   if (johan && !mOn) johan.update(dt);
   if (venues && !mOn) venues.update(dt);
-  buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wijk && wijk.active && !mission.active ? wijk.town : null); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (top10) top10.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
+  buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wijk && wijk.active && !mission.active ? wijk.town : null); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (top10) top10.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
   world.update(dt, player.position, state.step !== 'title' && !mOn && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(pahuis && pahuis.inside()) && !(henk && henk.inside()) && !isInside(player.position) && !(venues && venues.inside())); // rain, snow and lightning on the street (js/kaasweer.js)
   { const P_ = player.position; // the song restyles inside some buildings (js/music.js setStyle), and goes back to the street version outside
     music.setStyle(mOn || tripOn() ? null : venues && venues.inClub(P_) ? 'disco' : venues && venues.inShow(P_) ? 'bollywood' : isInShop(P_) ? 'russian' : isInJoint(P_) ? 'arabic' : null); }
@@ -3648,7 +3701,8 @@ function tick() {
   if (isTouchUI()) touchLabels(current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding()) ? current : null);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
   // camera: Neon Vice-style high top-down, eased
-  const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : IS_PHONE && !oofDrive.active ? 1.0 + Math.min(0.4, carV / 40) : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * Math.min(1, dt * 2); // a car pulls the camera back, more at speed (less on a phone in town: half the draw calls, 2026-11-30)
+  easeLookAhead(dt);
+  const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : IS_PHONE && !oofDrive.active ? 1.0 + Math.min(0.4, carV / 40) : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * (1 - Math.exp(-dt * 1.6)); // a car pulls the camera back, more at speed (less on a phone in town: half the draw calls, 2026-11-30)
   const off = new THREE.Vector3(0, 12.5 * zoom * driveZoom, 6 * zoom * driveZoom);
   if (oofDrive.active && fiets && fiets.current) { // a trip in the Oofmobiel: the camera sits behind the van and turns with it, so the road ahead is up the screen (also on an upright phone)
     const hh = fiets.current.B.h; chaseH += Math.atan2(Math.sin(hh - chaseH), Math.cos(hh - chaseH)) * Math.min(1, dt * 2.6);
@@ -3668,11 +3722,11 @@ function tick() {
   const rc = roomCam(), wf = rc ? rc.camFocus(player.position) : null; // in Eddy's woning or a shop: frame the room, follow Eddy a little
   if (wf) { const ch = rc.camHeight(); off.set(0, ch * zoom, ch * 0.43 * zoom); }
   const jc = new THREE.Vector3(((JS.x0 + JS.x1) / 2) * 0.4 + player.position.x * 0.6, 0, -11.5 * 0.5 + player.position.z * 0.5);
-  camPos.lerp((inJ ? jc.clone() : inShop ? new THREE.Vector3((PS.x0 + PS.x1) / 2 * 0.4 + player.position.x * 0.6, 0, -12.2 * 0.5 + player.position.z * 0.5) : wf ? wf.clone() : driveFocus()).add(off), Math.min(1, dt * (fiets && fiets.riding() ? 6 : 4)));
+  camPos.lerp((inJ ? jc.clone() : inShop ? new THREE.Vector3((PS.x0 + PS.x1) / 2 * 0.4 + player.position.x * 0.6, 0, -12.2 * 0.5 + player.position.z * 0.5) : wf ? wf.clone() : driveFocus()).add(off), fiets && fiets.riding() ? 1 - Math.exp(-dt * 7) : Math.min(1, dt * 4));
   const lookAt = inJ ? jc.clone().setY(0.8) : inShop ? new THREE.Vector3((PS.x0 + PS.x1) / 2 * 0.4 + player.position.x * 0.6, 0.8, -12.2 * 0.5 + player.position.z * 0.5) : wf ? wf.clone().setY(0.8) : driveFocus().add(new THREE.Vector3(0, 0.8, 0));
   if (state.step === 'title') { const tt = performance.now() * 0.001; camPos.set(-14 + Math.sin(tt * 0.045) * 16, 5.2 + Math.sin(tt * 0.11) * 0.6, 7.5); camLook.set(camPos.x * 0.85 + 2, 1.6, -7); }
   else if (mOn) { const mc = mission.cameraFor(zoom); if (mission.snap) { camPos.copy(mc.pos); mission.snap = false; } camPos.lerp(mc.pos, Math.min(1, dt * 5)); camLook.copy(camPos).sub(mc.pos).add(mc.look); }
-  else camLook.lerp(lookAt, Math.min(1, dt * 6));
+  else camLook.lerp(lookAt, fiets && fiets.riding() ? 1 - Math.exp(-dt * 8) : Math.min(1, dt * 6));
   if (inricht && inricht.active()) { const ic = inricht.cam(); camPos.copy(ic.pos); camLook.copy(ic.look); } // (the plan view holds still: dragging needs a steady floor)
   { const vc = venues && venues.cam && !mOn ? venues.cam() : null; if (vc) { camPos.copy(vc.pos); camLook.copy(vc.look); } } // Club Monique's privé booth: close-up shots (js/venues.js)
   camera.position.copy(camPos); camera.lookAt(camLook);
@@ -4057,10 +4111,10 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done) && !mission.active && !tripOn(), away: () => !!mission.active || tripOn(),
   fmtH: (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`, onDelivered: (who) => { if (stats) stats.add('spoed'); if (brep && who === 'eddy') brep.add('kade', 0.5); } });
 { const sc = npcs.CAST.find((c) => c.id === 'shooki'); if (sc) { const show0 = sc.show; sc.show = () => show0() && !(spoed && spoed.shookiBusy()); } } // out with the Kangoo, or carrying bags in his own figure
-leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCars(), low: IS_PHONE, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
+leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCars(), low: IS_PHONE, bubble: () => bubble(), say: (a, t, c) => say(a, t, c), personSay: (p, t, c) => personBubble(p, t, c || '#9a9a9a'), beep, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
-window.__sme = { get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
+window.__sme = { get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
 aeroWorld = createAeroWorld({ THREE, scene, renderer, hemi, sun, water, post, busy: () => mission.active });
 // running people over (js/ramming.js). Tristan 2026-11-29: "not on everybody ... the bike lane ... the dogwalker". The vehicle is a
 // capsule from its tail to its nose, so the front wheel or the bumper hits, not only Eddy's seat; everybody on the street counts:
@@ -4120,11 +4174,11 @@ function shoveCarAhead(v, sp) {
   dents.hit(v.obj, P, new THREE.Vector3(-fx, 0, -fz), sp * (best ? 0.85 : 0.6)); // Eddy's own bonnet
   if (best) { best.obj.userData.half = best.obj.userData.half || best.half; dents.hit(best.obj, P, new THREE.Vector3(fx, 0, fz), sp); if (best.ctl) best.ctl.crashT = 1.6; }
 }
-fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (oofDrive.active) oofDrive.honked(); }, onBorrow: (v) => { v.obj.userData.moved = true; if (v.solid) v.solid.moved = true; if (v.kind === 'car') { stats.add('borrowed'); if (!(autobestel && autobestel.onBorrow(v))) politie.witness('theft', v.obj.position.x, v.obj.position.z); } },
-  onLeave: (v) => { if (autobestel) autobestel.onLeave(v); },
+fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (oofDrive.active) oofDrive.honked(); else streetHonked({ x: fiets.state.x, z: fiets.state.z, h: fiets.state.h, v: fiets.state.v }); }, onBorrow: (v) => { v.obj.userData.moved = true; if (v.solid) v.solid.moved = true; if (v.kind === 'car') { stats.add('borrowed'); if (!(autobestel && autobestel.onBorrow(v))) politie.witness('theft', v.obj.position.x, v.obj.position.z); } },
+  onLeave: (v) => { if (autobestel) autobestel.onLeave(v); if (parkeren && !oofDrive.active) parkeren.onLeave(v); }, onMount: (v) => { if (parkeren) parkeren.onMount(v); },
   onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3) ramSweep(v, sp); },
   THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: 2.2, z: -6.2, h: Math.PI / 2 },
-  onCrash: (v, sp) => { if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
+  onCrash: (v, sp) => { if (!oofDrive.active && v.kind === 'car' && sp > 4) streetCrashed(fiets.state.x, fiets.state.z); if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
   busy: () => mission.active, frozen: () => state.inDialogue || state.inPC || !!(phone && phone.isOpen) || isPaused(), knocked: () => knock.t > 0 && !tripOn() });
 // ================================================================== OPEN DRIVE (2026-11-30, Tristan: "driving to and from every location
 // should be open world"). The Oofmobiel on the kade is a car in the ride system like any other: E gets Eddy behind the wheel, he
@@ -4189,6 +4243,48 @@ function wayToJoint(id) { // "Wijs de weg" to a joint: down the A10 to its distr
   buurt.setPoint(c.door.x, c.door.z + 0.6, nm);
   toast(`ROUTE · ${nm.toUpperCase()}`, `${c.door.x < 0 ? 'West' : 'East'} along the kade, in ${c.name}. Walk, bike or take the Oofmobiel, park up and knock on the door (<b>E</b>).`, 5);
 }
+// ================================================================== PARKEREN (2026-12-05): the bays of every street Eddy can drive, for
+// js/parkeren.js. The kade and the Komijnstraat at home (their white lines start at each streamed chunk), the three streets of a
+// district; Eddy's own lot and the shops' loading bays are free. Nothing on the snelweg, at Schiptagat or in Almere.
+const KADE_SEGS = [[-340, -220, -340], [-220, -100, -220], [-96, 96, -95.2], [100, 220, 100]];
+let parkDefs = null, parkKey = null;
+function parkStreets() {
+  const T = wijk && wijk.active ? wijk.town : null, key = T || 'home';
+  if (oofDrive.active || (mission && mission.active) || (!T && BOUNDS.cur)) return []; // (a district sets BOUNDS to its town; at home BOUNDS means a room or the snelweg)
+  if (key === parkKey && parkDefs) return parkDefs;
+  parkKey = key;
+  if (T) {
+    if (!T.XS || !T.oprit) return (parkDefs = []);
+    const O = T.O, X0 = O.x + T.XS[0] - 6, X1 = O.x + T.oprit.x + 6, nm = (T.W && T.W.name) || 'the district';
+    parkDefs = wijk.SZ.map((zs) => { const z = O.z + zs; return { name: nm, x0: X0, x1: X1, rate: 3, lanes: [z - 2, z + 4], bays: [{ z0: z - 4, z1: z - 2, road: 1, segs: [[X0, X1, X0]], skip: (x) => T.XS.some((X) => Math.abs(x - (O.x + X)) < 7) }], paves: [[z - 6.5, z - 4, 'stoep'], [z + 4, z + 6.5, 'stoep']], walk: [z - 5.2, z + 5.2] }; });
+    return parkDefs;
+  }
+  const mouth = (x) => CROSS.some((X) => Math.abs(x - X) < 6);
+  parkDefs = [
+    { name: 'the Kipkruidenkade', x0: -340, x1: 220, rate: 2.5, lanes: [RC - 3, RC + 3], zebras: [[-19.6, -16.4]], walk: [RC - 6.2, RC + 9.4],
+      bays: [{ z0: RC - 5, z1: RC - 3, road: 1, segs: KADE_SEGS, skip: mouth }, { z0: RC + 3, z1: RC + 5, road: -1, segs: KADE_SEGS }],
+      paves: [[-7, RC - 5.1, 'stoep'], [RC + 5.15, RC + 7.6, 'fietspad'], [RC + 7.6, RC + 10.9, 'stoep']] },
+    { name: 'the Komijnstraat', x0: -334, x1: 214, rate: 1.5, lanes: [BZ.road, BZ.pS], walk: [-59.3, -48.8],
+      bays: [{ z0: BZ.bay, z1: BZ.road, road: 1, segs: [[-340, -220, -340], [-220, -100, -220], [-100, 100, -100], [100, 220, 100]], skip: (x) => CROSS.some((X) => Math.abs(x - X) < 10) }],
+      paves: [[BZ.pN, BZ.bay, 'stoep'], [BZ.pS, BZ.wall, 'stoep']] },
+  ];
+  return parkDefs;
+}
+function parkPrivates() {
+  const out = [{ x0: LOT.x0, x1: LOT.x1, z0: -15.2, z1: -8.2 }]; // Eddy & Zn's own lot
+  const T = wijk && wijk.active ? wijk.town : null;
+  if (T && T.shops) for (const q of Object.values(T.shops)) if (q && q.kerb) out.push({ x0: q.kerb.x - 6.5, x1: q.kerb.x + 6.5, z0: q.kerb.z - 1.6, z1: q.kerb.z + 1.6 }); // laden en lossen at the customers' doors
+  return out;
+}
+function makeHandhaver() { // a handhaver of the gemeente: navy uniform, a cap, a yellow scanner in the hand
+  const p = makePerson({ head: { skin: SKINS[Math.floor(Math.random() * SKINS.length)], hair: '#2a2a2a', brow: '#222', hairLine: 88, sideLine: 116, backLine: 150, mouth: 'flat', iris: '#3a3a3a' }, capColor: 0x1d2a44, front: '#1d2a44', shirt: 0x1d2a44, pants: 0x1a1e28, shoes: 0x111111, belly: 0.5, skin: 0xe0b090 });
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.17, 0.04), lam({ color: 0xffd23a })); pad.position.set(0, -0.62, 0.08); p.userData.arms[1].add(pad);
+  return p;
+}
+parkeren = createParkeren({ THREE, scene, fiets, player, state, streets: parkStreets, privates: parkPrivates, makeHandhaver, animate: (q, v, dt) => animate(q, v, dt), personSay: (q, t, c) => personBubble(q, t, c, 'Handhaving'),
+  toast: (t, h, d) => toast(t, h, d), ticket: (w) => garage.addTicket(w), cjib: (amt, label) => { bills.parkFine(amt, label); if (stats) stats.add('fines', amt); }, pay: (n) => { const q = Math.min(Math.max(0, state.money), n); if (q > 0) addMoney(-q); return q; },
+  note: (k, d) => { if (world) world.note(k, d); }, hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day, paused: () => !!(mission && mission.active) || state.inDialogue || state.inPC || isPaused() || transit.busy,
+  clamped: () => !!garage.ensure().clamp, clampTarget: () => (oofVeh && oof.visible && !oofVeh.B.on ? oofVeh : null) });
 function openDriveTick(dt) {
   if (!oofVeh || tripOn()) return;
   if (tutorial.active() && tutorial.at('raid') && !tutRoute && buurt && roam) { tutRoute = true; const c = roam.chunks.find((q) => q.joint === 'spekbuurt'); if (c) buurt.setPoint(c.door.x, c.door.z + 0.6, 'Spekbuurt'); }

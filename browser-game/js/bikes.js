@@ -242,6 +242,7 @@ export function createFiets(deps) {
     const touch = document.body.classList.contains('touch');
     if (deps.toast && !v.quiet) deps.toast(v.kind === 'car' ? `IN DE ${String(v.name || 'auto').toUpperCase()}` : 'OP DE FIETS', v.kind === 'car' ? (touch ? 'GAS, REM and the bar to steer. UITSTAPPEN to get out.' + (v.own ? '' : ' It is not yours: people notice.') : 'W gas · S brake / reverse · A/D steer · H horn · E get out.' + (v.own ? '' : ' It is not yours: people notice.')) : touch ? 'TRAP to pedal, REM to brake, slide on the bar to steer. AFSTAPPEN to get off.' : 'W pedal · S brake · A/D steer · H bell · E get off.', 3);
     if (v !== own && !v.own && deps.onBorrow) deps.onBorrow(v);
+    if (deps.onMount) deps.onMount(v);
   }
   function dismount() {
     if (!B.on || (cur.locked && cur.locked())) return; // the Oofmobiel on a trip: no stepping out half-way (js/rit.js)
@@ -301,6 +302,12 @@ export function createFiets(deps) {
       thr += tp.gas - tp.rev; st += tp.steer; const pad = padInput(); if (pad) { thr += pad.thr; st += pad.st; }
       thr = Math.max(-1, Math.min(1, thr)); st = Math.max(-1, Math.min(1, st));
     }
+    // (2026-12-05, "make driving smoother") the hands and the foot take a moment: a key press winds the wheel in over ~0.2 s and
+    // lets it spring back a little faster, the gas comes in over ~0.15 s; the brake bites at once. Analogue sticks and the
+    // touch bar are already gradual, so they are smoothed less. Frame-rate independent (1 - e^-kt).
+    { const sm = cur.sm || (cur.sm = { st: 0, thr: 0 }), back = Math.abs(st) < Math.abs(sm.st) || st * sm.st < 0, ks = car ? (back ? 11 : 6.5) : (back ? 14 : 9);
+      sm.st += (st - sm.st) * (1 - Math.exp(-ks * dt)); if (Math.abs(sm.st) < 0.002 && !st) sm.st = 0; st = sm.st;
+      const kt = thr < sm.thr ? (thr < 0 ? 30 : 12) : 7; sm.thr += (thr - sm.thr) * (1 - Math.exp(-kt * dt)); if (Math.abs(sm.thr) < 0.002 && !thr) sm.thr = 0; thr = sm.thr; }
     $('ftsL').classList.toggle('on', st > 0.1); $('ftsR').classList.toggle('on', st < -0.1);
     const stand = !car && (keys.ShiftLeft || keys.ShiftRight), vmax = stand ? 9.5 : k.vmax;
     // cruise control (js/rit.js sets cur.cruise): the pedal holds the speed when your foot is off it, the brake switches it off
@@ -310,7 +317,10 @@ export function createFiets(deps) {
     if (thr > 0) B.v += (B.v < 0 ? 10 : k.acc * thr * (k.curve ? Math.max(-0.6, 1 - (Math.max(0, B.v) / vmax) ** k.curve) : 1 - Math.max(0, B.v) / vmax)) * dt; // curve: a stronger engine that pulls nearly to the top
     else if (thr < 0) B.v = B.v > 0.3 ? B.v - k.brake * gm * dt : Math.max(k.rev, B.v - 3 * dt); // brake, then back up
     else B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (car ? 3.2 : 1.1) * dt); // roll out (a car: engine braking, 2026-11-30, so it stops where you lift off)
-    B.h += st * k.turn * (0.45 + 0.55 * gm) * Math.min(1, Math.abs(B.v) / k.grip) * Math.sign(B.v || 1) * dt;
+    // (2026-12-05) speed-sensitive steering: full lock at parking speed, a calmer wheel the faster you go, so a van at 60 on
+    // the kade sways into a bend instead of snapping round (the yaw rate falls off past ~30 km/u)
+    const hs = car ? 1 / (1 + Math.max(0, Math.abs(B.v) - 8.5) / 15) : 1;
+    B.h += st * k.turn * hs * (0.45 + 0.55 * gm) * Math.min(1, Math.abs(B.v) / k.grip) * Math.sign(B.v || 1) * dt;
     if (gm < 0.95 && Math.abs(B.v) > 6) { slide += (st * (1 - gm) * Math.abs(B.v) * 0.5 - slide) * Math.min(1, dt * 2); } else slide *= Math.max(0, 1 - dt * 3); // it keeps going where it was going
     const fx = Math.sin(B.h), fz = Math.cos(B.h), p = new THREE.Vector3(B.x + (fx * B.v - fz * slide) * dt, 0, B.z + (fz * B.v + fx * slide) * dt);
     const before = p.clone();
@@ -330,7 +340,7 @@ export function createFiets(deps) {
     if (deps.onMove && moved > 0) deps.onMove(cur, moved, Math.abs(B.v));
     B.lean += ((car ? 0 : -st * Math.min(1, Math.abs(B.v) / 5) * 0.28) - B.lean) * Math.min(1, dt * 6);
     place(); if (car && cur.ground) settle(dt);
-    if (car) { const acc = (B.v - (B.pv ?? B.v)) / Math.max(dt, 1e-3); B.pv = B.v; B.pitch = (B.pitch || 0) + ((Math.max(-0.05, Math.min(0.05, acc * 0.006))) - (B.pitch || 0)) * Math.min(1, dt * 8); B.roll = (B.roll || 0) + ((st * Math.min(1, Math.abs(B.v) / 12) * 0.045) - (B.roll || 0)) * Math.min(1, dt * 6); if (!cur.ground) { ro.rotateX(B.roll); ro.rotateZ(B.pitch); } } // the body dips when it brakes, squats when it pulls away and leans in a bend
+    if (car) { const acc = (B.v - (B.pv ?? B.v)) / Math.max(dt, 1e-3); B.pv = B.v; B.acc = (B.acc || 0) + (acc - (B.acc || 0)) * (1 - Math.exp(-dt * 10)); B.pitch = (B.pitch || 0) + ((Math.max(-0.05, Math.min(0.05, B.acc * 0.006))) - (B.pitch || 0)) * (1 - Math.exp(-dt * 7)); B.roll = (B.roll || 0) + ((st * Math.min(1, Math.abs(B.v) / 12) * 0.045) - (B.roll || 0)) * Math.min(1, dt * 6); if (!cur.ground) { ro.rotateX(B.roll); ro.rotateZ(B.pitch); } } // the body dips when it brakes, squats when it pulls away and leans in a bend
     if (ro.userData.wheels) for (const w of ro.userData.wheels) if (w.parent) w.rotation.z -= B.v * dt / w.userData.r;
     const pedalling = !car && thr > 0 && B.v > -0.1; if (pedalling) B.phase += dt * (3 + B.v * 1.1) * (stand ? 1.25 : 1);
     if (ro.userData.crank && ro.userData.crank.parent) ro.userData.crank.rotation.z = -B.phase;
