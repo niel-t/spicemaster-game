@@ -128,7 +128,7 @@ export function createLoods(deps) {
     ew(HALL.z0, -0.8); ew(4.4, HALL.z1);
     box(0.15, H - 3.6, 5.2, lam({ map: hiT }), HALL.x1, 3.6 + (H - 3.6) / 2, 1.8, east);
     const roll = canvasTex(64, 256, (g, w, h) => { for (let y = 0; y < h; y += 8) { g.fillStyle = y % 16 ? '#8c9298' : '#a8aeb4'; g.fillRect(0, y, w, 8); } });
-    box(0.1, 3.6, 5.2, lam({ map: roll }), HALL.x1 + 0.05, 1.8, 1.8, east);
+    hall.userData.roll = box(0.1, 3.6, 5.2, lam({ map: roll }), HALL.x1 + 0.05, 1.8, 1.8, east); // the dock door: js/johan.js rolls it up for the Miata
     // the cutaway south wall: a low strip, the door back into the shed in the middle
     const a0 = DX - 0.8 - HALL.x0, a1 = HALL.x1 - DX - 0.8;
     box(a0, 0.6, 0.15, mt(0x5a7088), HALL.x0 + a0 / 2, 0.3, HALL.z1, hall); box(a1, 0.6, 0.15, mt(0x5a7088), HALL.x1 - a1 / 2, 0.3, HALL.z1, hall);
@@ -645,7 +645,8 @@ export function createLoods(deps) {
   return {
     setMill, MILL_DEF, millSol: () => shedSol.mill, millAt: () => [mill.position.x, mill.position.z], HALL, workRooms, workStations, hallAt: [HX, HZ], forkJob, rackPick,
     UPGRADES, ensure, boost, has, stage, naknikCap, html, bind, update, apply, order, finish, buyDeal, rollDeals, enterHall, leaveHall, getOn, getOff, forkAction,
-    inside: () => inHall, driving: () => F.drive, fork: F, auto: A, nightShift, spots: () => SPOTS, bays, refreshSlots,
+    inside: () => inHall, dockDoor: (k) => { const r = hall.userData.roll; r.position.y = 1.8 + k * 3.1; r.scale.y = 1 - k * 0.9; }, // 0 shut .. 1 rolled up
+    driving: () => F.drive, fork: F, auto: A, nightShift, spots: () => SPOTS, bays, refreshSlots,
     camFocus: (p) => p.clone(), loaded: () => { F.drive = false; F.carry = null; carried.visible = false; apply(); },
   };
 }
