@@ -18,6 +18,9 @@ const JOBS = {
   bug: { name: 'Afluisteren', rank: 2, pay: 600, text: 'Plant two bugs on their phones. The Fluisteraar pays W 600 and you get two free floor plans.' },
   stroom: { name: 'Stroomstoring', rank: 3, needs: 'nv', text: 'Blackout all night: no lights anywhere, guards with torches. Every crate counts double.' },
   spook: { name: 'Spookcontract', rank: 4, pay: 3000, text: 'A ghost contract: in and out with no alarm and no kills (a slaapgreep is fine). W 3,000 on top.' },
+  // faction jobs (per-act extras, 2026-12-05): only on that faction's joints, once their nights open halfway through the act
+  kas: { name: 'Daktuin', faction: 'noshgey', rank: 1, pay: 600, text: 'Their rooftop greenhouse grows heirloom seeds under glass. Take both trays: Ome Joop plants them on his volkstuin (12 kg Bio zaatar each) and a defector at the Albert Kuip pays W 600 a tray. Watch the fietskoerier: he patrols fast.' },
+  ruim: { name: 'Smokkelruim', faction: 'abdavissies', rank: 2, pay: 500, text: "A smuggler's chest, padlocked. One guard carries the keys on his belt: put him to sleep, take the keys, carry out both bundles. Each is 2 crates of dock spice, and De Fluisteraar pays W 500 for its manifest." },
 };
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
 const PLAN_COST = 150, HOT_DAYS = 3, FENCE = 75;
@@ -26,6 +29,7 @@ const LOOT = { lampas: { name: 'Lampas spice', fence: 75, cool: null }, noshgey:
 const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const FNAME = { lampas: 'Lampas', noshgey: 'Noshgey Kariot', abdavissies: 'Abdavissies', paravim: 'Paravim' };
+const TIPPER = { noshgey: 'Shooki', abdavissies: 'De Fluisteraar' }; // who tips you off about their nights (Kevin only knows the Lampas)
 
 // deps: state, econ, garage, addMoney(n, el), toast, save(), levels() -> [{ id, name, faction, owned, unlocked }],
 //       go(id, heistOpts) starts the mission, closePC()
@@ -47,18 +51,25 @@ export function createHeists(deps) {
     const d = day(), r = rng32(hashStr(`heist#${d}`));
     h.day = d; h.targets = [];
     if (!h.done.tutorial) h.targets.push({ id: 'spekbuurt', tutorial: true, title: "Dad's old grill", note: "The Lampas keep Freddy Sr.'s old döner grill in their Spekbuurt storeroom. Get it back. No safe, just the grill and whatever crates you can carry.", faction: 'lampas' });
-    const lv = (deps.levels ? deps.levels() : []).filter((l) => l.unlocked && (h.done.tutorial || l.id !== 'spekbuurt'));
+    const lv = (deps.levels ? deps.levels() : []).filter((l) => l.unlocked && (h.done.tutorial || l.id !== 'spekbuurt') && (!deps.nightsOpen || deps.nightsOpen(l.faction))); // per-act extras: Noshgey / dock nights open halfway through their act
     const pool = lv.filter((l) => !l.owned).length ? lv.filter((l) => !l.owned) : lv;
     const pick = pool.slice(); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
     const t0 = new Date(), date = `${t0.getFullYear()}-${String(t0.getMonth() + 1).padStart(2, '0')}-${String(t0.getDate()).padStart(2, '0')}`;
     if (h.done.tutorial && lv.length) { const dl = lv[hashStr(`nachtklus#${date}`) % lv.length]; h.targets.push({ id: dl.id, title: `${dl.name} (daily)`, faction: dl.faction, safe: true, daily: date, note: `Today's daily Nachtklus, the same for everyone: the safe holds double. Your best haul today: ${fmt((h.dailyBest[date] || 0))}.` }); }
-    const kinds = Object.keys(JOBS).filter((k) => k !== 'kratten'), rest = pick.filter((l) => !h.targets.some((t) => t.id === l.id));
+    const kinds = Object.keys(JOBS).filter((k) => k !== 'kratten' && !JOBS[k].faction), rest = pick.filter((l) => !h.targets.some((t) => t.id === l.id));
     for (const l of rest.slice(0, 2)) h.targets.push({ id: l.id, title: l.name, faction: l.faction, safe: true, kind: 'kratten', note: `${FNAME[l.faction] || 'Rival'} back rooms at night: spice crates and a safe.${l.owned ? ' (Yours by day, but they sneak stock back in at night.)' : ''}` });
     const nSpecial = rank() >= 3 ? 2 : 1, near = kinds.filter((k) => JOBS[k].rank <= rank() + 1); // the next tier shows up locked, as a teaser
     let added = 0;
     if (h.done.tutorial && near.length) for (const l of rest.slice(2).concat(rest.slice(0, 2))) { // one special job a night, two for a Kruidenbaron and up
       if (added >= nSpecial) break; const k = near[Math.floor(r() * near.length)]; if (h.targets.some((t) => t.kind === k)) continue;
       h.targets.push({ id: l.id, title: `${l.name} · ${JOBS[k].name}`, faction: l.faction, kind: k, safe: k === 'stroom' || k === 'spook', note: JOBS[k].text }); added++;
+    }
+    if (h.done.tutorial) for (const [k, J] of Object.entries(JOBS)) { // a faction job most nights (always the first time), on one of that faction's joints
+      if (!J.faction) continue; const fl = lv.filter((l) => l.faction === J.faction); if (!fl.length) continue; fl.sort((a, b) => hashStr(`${k}#${d}#${a.id}`) - hashStr(`${k}#${d}#${b.id}`));
+      if ((h.firstSeen || {})[k] && r() > 0.6) continue;
+      const l = fl.find((x) => !h.targets.some((t) => t.id === x.id)) || fl[0];
+      h.targets = h.targets.filter((t) => !(t.id === l.id && !t.daily)); h.targets.push({ id: l.id, title: `${l.name} · ${J.name}`, faction: l.faction, kind: k, safe: true, note: `${TIPPER[J.faction] ? `${TIPPER[J.faction]}'s tip. ` : ''}${J.text}` });
+      h.firstSeen = h.firstSeen || {}; if (!h.firstSeen[k]) h.firstSeen[k] = d;
     }
   }
   function cap() { const h = ensure(), c = deps.garage ? deps.garage.stats().cargo : 300; return 2 + (h.tools.bag ? 1 : 0) + (c >= 800 ? 2 : c >= 550 ? 1 : 0); }
@@ -113,9 +124,17 @@ export function createHeists(deps) {
     if (t.kind === 'recept' && res.book) { deps.addMoney(JOBS.recept.pay); h.books = (+h.books || 0) + 1; lines.push(`Kevin takes the ${FNAME[t.faction] || 'rival'} recipe book: +${fmt(JOBS.recept.pay)}. "Bro, they put cinnamon in everything."`); }
     if (t.kind === 'bug' && res.bugsOf && res.bugs >= res.bugsOf) { deps.addMoney(JOBS.bug.pay); h.freePlans += 2; h.susp[t.faction] = Math.max(0, (h.susp[t.faction] || 0) - 1); lines.push(`Both bugs are live: +${fmt(JOBS.bug.pay)} and 2 free floor plans. You hear them plan their guard rota, so they're less on edge.`); }
     else if (t.kind === 'bug' && res.bugs) lines.push(`Only ${res.bugs} of ${res.bugsOf} bugs planted: the Fluisteraar pays for both or nothing.`);
+    if (t.kind === 'kas' && res.seeds) {
+      const e = econ.ensure(), kg = 12 * res.seeds, k = 'zaatar:bio'; e.stock[k] = +((e.stock[k] || 0) + kg).toFixed(2); deps.addMoney(JOBS.kas.pay * res.seeds);
+      lines.push(`${res.seeds} tray(s) of heirloom seeds: Ome Joop plants them on his volkstuin (+${kg} kg Bio zaatar in stock) and the Albert Kuip defector pays +${fmt(JOBS.kas.pay * res.seeds)}. ${res.seeds >= (res.seedsOf || 2) ? '"Organic, fair-trade and stolen. Very on-brand."' : 'He wanted both trays.'}`);
+    } else if (t.kind === 'kas') lines.push('No seeds tonight. The Noshgey will post about it anyway.');
+    if (t.kind === 'ruim' && res.smokkel) {
+      h.hot.push({ n: 2 * res.smokkel, day: day(), f: 'abdavissies' }); deps.addMoney(JOBS.ruim.pay * res.smokkel);
+      lines.push(`${res.smokkel} bundle(s) of smokkelwaar: ${2 * res.smokkel} hot crates of dock spice, and De Fluisteraar pays +${fmt(JOBS.ruim.pay * res.smokkel)} for the manifest${res.smokkel > 1 ? 's' : ''}. (whispers) "Now I know which ships to watch."`);
+    } else if (t.kind === 'ruim') lines.push('The smuggler\'s chest stayed shut. The keys are still on that belt.');
     if (t.kind === 'spook') { if (res.ghost && !res.failed && !res.kills && (res.crates || res.cash || res.book)) { deps.addMoney(JOBS.spook.pay); lines.push(`Ghost contract done: +${fmt(JOBS.spook.pay)}. "Like you were never there," says the voice on the phone.`); } else lines.push('The ghost contract is blown. No bonus tonight.'); }
     if (res.kos) lines.push(`${res.kos} guard(s) wake up tomorrow with a headache and no idea what happened.`);
-    const got = res.crates || res.cash || res.grill || res.book || (t.kind === 'bug' && res.bugs);
+    const got = res.crates || res.cash || res.grill || res.book || res.seeds || res.smokkel || (t.kind === 'bug' && res.bugs);
     if (econ.addRep && got) econ.addRep(res.loud ? 60 : t.kind === 'spook' && !res.failed ? 300 : 150);
     if (res.grill) {
       h.done.tutorial = true; const e = econ.ensure(); e.machines.grill = (e.machines.grill || 0) + 1;
@@ -124,7 +143,9 @@ export function createHeists(deps) {
     }
     if (res.loud) {
       const e = econ.ensure();
-      if (t.faction === 'lampas' && !state.act1) { e.heat.lampas = Math.min(100, (e.heat.lampas || 0) + 20); lines.push('It got loud: Lampas heat +20.'); } else lines.push('It got loud. They will remember this.');
+      if (t.faction === 'lampas' && !state.act1) { e.heat.lampas = Math.min(100, (e.heat.lampas || 0) + 20); lines.push('It got loud: Lampas heat +20.'); }
+      else if ((t.faction === 'noshgey' && !state.act2) || (t.faction === 'abdavissies' && !state.act3)) { e.heat[t.faction] = Math.min(100, (e.heat[t.faction] || 0) + 15); lines.push(`It got loud: ${FNAME[t.faction]} heat +15. Enough of that and they come for your warehouse.`); } // per-act extras: loud nights feed their siege
+      else lines.push('It got loud. They will remember this.');
     } else if (got) {
       h.clean++; lines.push('Clean: nobody saw a thing, no heat.');
       if (res.ghost) { const g = Math.round(((res.cash || 0) + res.crates * 75) * 0.5 / 10) * 10; h.ghosts = (+h.ghosts || 0) + 1; if (g) deps.addMoney(g); if (econ.addRep) econ.addRep(100); lines.push(`GHOST: no alarm, nobody hurt. Bonus +${fmt(g)} and extra reputation.`); }
@@ -152,7 +173,7 @@ export function createHeists(deps) {
     out += '<table class="list" style="margin-top:8px"><tr><th>Tools from The Russian</th><th>What it does</th><th>Price</th><th></th></tr>';
     for (const T of TOOLS) out += `<tr><td><b>${T.name}</b></td><td><small>${T.text}</small></td><td>${fmt(T.price)}</td><td>${h.tools[T.id] ? '<b style="color:#070">owned</b>' : rank() < (T.rank || 0) ? `<small style="color:#888">at rank ${RANK_NAMES[T.rank]}</small>` : `<button class="b95" data-htool="${T.id}">Buy</button>`}</td></tr>`;
     out += '<tr><td colspan="4"><small>Stay in the <b>shadows</b>: in a lit room a guard spots you from far, in the dark only up close. The <b>stroomkast</b> (fuse box) near the way in cuts every light, until a guard walks over and fixes it. Come up behind a guard who hasn\'t seen you and press E for a <b>slaapgreep</b> (no kill). Guns are loud: any unsilenced shot fills the alarm; the MP5SD and the CZ suppressor (The Russian, after Kipkruidenkwartier) stay quiet. No alarm and nobody hurt is a <b>ghost</b> run: +50% on the haul.</small></td></tr>';
-    out += `<tr><td colspan="4"><small><b>Night jobs</b>: ${Object.values(JOBS).map((J) => `${J.name} (${RANK_NAMES[J.rank]}${J.needs ? ', goggles' : ''})${rank() >= J.rank ? ' ✓' : ''}`).join(' · ')}</small></td></tr>`;
+    out += `<tr><td colspan="4"><small><b>Night jobs</b>: ${Object.values(JOBS).filter((J) => !J.faction || Object.keys(h.firstSeen || {}).some((k) => JOBS[k] === J)).map((J) => `${J.name} (${RANK_NAMES[J.rank]}${J.needs ? ', goggles' : ''})${rank() >= J.rank ? ' ✓' : ''}`).join(' · ')}</small></td></tr>`;
     return out + '</table>';
   }
   function bind(body, rerender) {

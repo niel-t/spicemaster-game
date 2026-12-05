@@ -54,9 +54,12 @@ export const MILESTONES = [
   { id: 'd1', name: 'the first 3 raids', feat: ['lampas', 'express'] },
   { id: 'a1half', name: 'halfway through Act 1' },
   { id: 'act1', name: 'the end of Act 1', feat: ['bio', 'trends', 'machines', 'repair'] },
-  { id: 'a2half', name: 'halfway through Act 2', feat: ['inkoop'] },
+  // per-act extras (2026-12-05, Tristan: start slow, earn things): a first joint in an act opens its parts, halfway its night jobs and sieges
+  { id: 'a2in', name: 'a first joint on Hipsterheuvel', feat: ['a2parts'] },
+  { id: 'a2half', name: 'halfway through Act 2', feat: ['inkoop', 'a2nights'] },
   { id: 'act2', name: 'the end of Act 2', feat: ['werk'] },
-  { id: 'a3half', name: 'halfway through Act 3' },
+  { id: 'a3in', name: 'a first joint in De Duistere Dokken', feat: ['a3parts'] },
+  { id: 'a3half', name: 'halfway through Act 3', feat: ['a3nights'] },
   { id: 'act3', name: 'the end of Act 3' },
 ];
 export const FEAT_TEXT = {
@@ -64,6 +67,10 @@ export const FEAT_TEXT = {
   bio: 'Bio grade spice (5 stars, the Noshgey\'s best)', trends: 'Price trends and the Kaasland spice news',
   machines: 'Machinehandel on Kaasplaats: buy and sell shoarma machines', repair: 'The repair table: hire Werkplaats-chef Henk to fix broken machines',
   inkoop: 'A second computer in De Hal: hire Willem de Inkoper to buy your spices for you', werk: 'De Werkplaats: build machines from parts (see Monteur Mo)',
+  a2parts: 'Garage Mo has Hipsterheuvel parts: a refrigerated hold and an electric assist motor (and artisan Werkplaats parts once it opens)',
+  a2nights: 'Noshgey Kariot targets on the Plannenbord, and their Daktuin job: rare seeds from a rooftop greenhouse. Careful: the Noshgey can now come for your warehouse too',
+  a3parts: 'Garage Mo has dock parts: steel plating and smuggler\'s nitrous (and imported Werkplaats parts)',
+  a3nights: 'Abdavissies targets on the Plannenbord, and their Smokkelruim job: lift a guard\'s keys and open the smuggler\'s container. The Abdavissies can now come for your warehouse too',
 };
 const unlOf = (st) => (st && st.econ && st.econ.unl) || {};
 export const featOpen = (f, st) => MILESTONES.some((m) => (m.feat || []).includes(f) && unlOf(st)[m.id]);
@@ -331,7 +338,7 @@ export function createEconomy(deps) {
   // just opened are announced (deps.onUnlock). A save from before this has everything up to where it is, quietly.
   const ownedN = (ids) => (deps.joints ? deps.joints() : []).filter((id) => ids.includes(id)).length;
   const MS_TEST = { d1: () => !!state.district1 || !!state.act1, a1half: () => ownedN(LAMPAS_JOINTS) >= 4 || !!state.act1, act1: () => !!state.act1,
-    a2half: () => ownedN(NOSH_JOINTS) >= 5 || !!state.act2, act2: () => !!state.act2, a3half: () => ownedN(ABD_JOINTS) >= 6 || !!state.act3, act3: () => !!state.act3 };
+    a2in: () => ownedN(NOSH_JOINTS) >= 1 || !!state.act2, a2half: () => ownedN(NOSH_JOINTS) >= 5 || !!state.act2, act2: () => !!state.act2, a3in: () => ownedN(ABD_JOINTS) >= 1 || !!state.act3, a3half: () => ownedN(ABD_JOINTS) >= 6 || !!state.act3, act3: () => !!state.act3 };
   function checkUnlocks() {
     const e = ensure(), quiet = !e.unl, u = e.unl || (e.unl = {});
     u.blends = u.blends || {}; u.spices = u.spices || {};
@@ -493,7 +500,9 @@ export function createEconomy(deps) {
       for (const id of held) if (!known.includes(id)) { known.push(id); L[f.id] = (L[f.id] || 0) + 15 * mult; } // balance 2026-11-15: was +25
       L[f.id] = clamp((L[f.id] || 0) + held.length * mult - 4 + (deps.heatBias ? deps.heatBias(f.id) : 0), 0, 100); // was +2 a joint: heat sat at 100 for most of an act
       if (!held.length) continue;
-      if (L[f.id] >= 100 && deps.siege && !e.siege) { e.siege = { faction: f.id, day: e.day }; L[f.id] = 95; out.push(`The ${f.name} are massing outside your warehouse. Go home and defend it, or let them take what they want.`); continue; }
+      const siegeOK = f.id === 'noshgey' ? featOpen('a2nights', state) : f.id === 'abdavissies' ? featOpen('a3nights', state) : true; // per-act extras: halfway through the act
+      if (L[f.id] >= 100 && !siegeOK) L[f.id] = 95; // not organised enough yet to come for the warehouse
+      if (L[f.id] >= 100 && deps.siege && !e.siege && siegeOK) { e.siege = { faction: f.id, day: e.day }; L[f.id] = 95; out.push(`The ${f.name} are massing outside your warehouse. Go home and defend it, or let them take what they want.`); continue; }
       if (f.id === 'noshgey' && L.noshgey >= 50 && !Object.keys(e.bombed).length && Math.random() < 0.4) { // one campaign at a time
         const pool = activeClients().filter((c) => !e.bombed[c.id] && c.id !== 'schmatzel');
         if (pool.length) { const c = pick(pool); e.bombed[c.id] = 4; out.push(`Noshgey influencers review-bombed ${c.name}: ${pick(REVIEWS)} They pay 40% less for 4 days, or until you raid there.`); }
@@ -533,7 +542,10 @@ export function createEconomy(deps) {
   }
   function siegeResult(win) { // the warehouse defence (mission 'warehouse') is over
     const e = ensure(), sg = e.siege; if (!sg) return ''; e.siege = null; const f = sg.faction || 'lampas';
-    if (win) { e.heat[f] = clamp((e.heat[f] || 0) - 30, 0, 100); const k = key('paprika', 'lampas'); e.stock[k] = +((e.stock[k] || 0) + 20).toFixed(2); if (deps.save) deps.save(); return 'Heat -30, and they left 20 kg of Lampas paprika behind.'; }
+    if (win) { // what each faction leaves behind (per-act extras)
+      const [ing, gr, kg, txt] = f === 'noshgey' ? ['paprika', 'bio', 15, '15 kg of Bio paprika fell off their cargo bikes'] : f === 'abdavissies' ? ['kardemom', 'std', 10, 'they left 10 kg of smuggled kardemom and W 600 in a sports bag'] : ['paprika', 'lampas', 20, 'they left 20 kg of Lampas paprika behind'];
+      e.heat[f] = clamp((e.heat[f] || 0) - 30, 0, 100); const k = key(ing, gr); e.stock[k] = +((e.stock[k] || 0) + kg).toFixed(2); if (f === 'abdavissies' && deps.addMoney) deps.addMoney(600);
+      if (deps.save) deps.save(); return `Heat -30, and ${txt}.`; }
     const g = guarded(), keep = 1 - (g ? 0.1 : 0.3) * (boost().keep || 1); for (const k of Object.keys(e.stock)) { e.stock[k] = Math.floor(e.stock[k] * keep); if (!e.stock[k]) delete e.stock[k]; }
     e.heat[f] = 60; if (deps.save) deps.save();
     return `${boost().keep < 1 ? 'The steel roller door held them up. ' : ''}${g ? 'They got in, but your Naknik guard saved most of it' : 'They ran off with some of your spice'}: ${Math.round((1 - keep) * 100)}% of the spice gone.`;
