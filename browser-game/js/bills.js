@@ -21,7 +21,7 @@ export function createBills(deps) {
   const { state, econ } = deps;
   function ensure() {
     const b = state.bills && typeof state.bills === 'object' ? state.bills : (state.bills = {});
-    b.fuel = b.fuel | 0; b.ins = !!b.ins; if (!Array.isArray(b.debt)) b.debt = [];
+    b.fuel = b.fuel | 0; b.ins = !!b.ins; if (!Array.isArray(b.debt)) b.debt = []; if (!Array.isArray(b.park)) b.park = []; // (2026-12-05) park: parking fines through the CJIB (js/parkeren.js)
     return b;
   }
   const day = () => econ.ensure().day;
@@ -44,6 +44,7 @@ export function createBills(deps) {
     const b = ensure(), tier = deps.garage ? deps.garage.ensure().tier : 'blauw';
     add('brandstof', 'Brandstof', b.fuel * (FUEL[tier] || 25), `${b.fuel} drive${b.fuel === 1 ? '' : 's'} this week`);
     if (b.ins) add('verzekering', 'Verzekering', RENT.ins, 'Garage Mo, van cover');
+    if (b.park.length) out.push({ k: 'parkeren', label: 'Parkeerboetes (CJIB)', amt: b.park.reduce((a, x) => a + x.amt, 0), note: b.park.slice(-3).map((x) => x.label).join('; ') + (b.park.length > 3 ? ` +${b.park.length - 3} more` : '') });
     return out;
   }
   const total = (list) => list.reduce((a, x) => a + x.amt, 0);
@@ -57,7 +58,7 @@ export function createBills(deps) {
     for (const x of b.debt) if (!x.late && weekOf(d) > x.week + 1) { x.late = true; x.total = Math.round(x.total * 1.1 / 5) * 5; } // another week unpaid: incasso
     if ((d - 1) % 7 !== 0 || weekOf(d) <= (b.week || 0)) return;
     const wk = weekOf(d) - 1; b.week = weekOf(d);
-    const list = items(), sum = total(list); b.fuel = 0;
+    const list = items(), sum = total(list); b.fuel = 0; b.park = [];
     if (d - b.from < 7) { // the first (part) week: Pa paid it
       b.last = { week: wk, total: sum, items: list, paid: 'pa' };
       if (deps.toast) deps.toast('WEEKREKENINGEN', `Your first week of bills (${fmt(sum)}) is on Pa. "Freddy's Rule Number One: a king pays the first round. From now on the gemeente writes to you, jongen. Do not be a Frayer." Every Maandag: erfpacht, lonen, brandstof. <i>(Rekeningen on the PC)</i>`, 6);
@@ -85,6 +86,7 @@ export function createBills(deps) {
     if (deps.save) deps.save(); return true;
   }
   const drove = () => { ensure().fuel++; };
+  const parkFine = (amt, label) => { ensure().park.push({ amt, label: label || '' }); if (deps.save) deps.save(); };
   const owing = () => debtSum();
   const nextMonday = () => { const d = day(); return d + ((8 - (d % 7)) % 7 || 7); };
 
@@ -103,5 +105,5 @@ export function createBills(deps) {
   }
   function bind(body, rerender) { body.querySelectorAll('[data-billpay]').forEach((x) => x.onclick = () => { payDebt(x); rerender(); }); }
   const setIns = (on) => { ensure().ins = !!on; if (deps.save) deps.save(); };
-  return { ensure, items, onDay, payDebt, drove, owing, html, bind, setIns, insured: () => ensure().ins, weekOf, WAGE_DAY, FUEL, RENT };
+  return { ensure, items, onDay, payDebt, drove, parkFine, owing, html, bind, setIns, insured: () => ensure().ins, weekOf, WAGE_DAY, FUEL, RENT };
 }

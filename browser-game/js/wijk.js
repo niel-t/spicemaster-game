@@ -212,7 +212,7 @@ export function createWijk(deps) {
       for (const z of [zs - RW - 0.1, zs + RW + 0.1]) for (const [p, q2] of zs === SA ? segs(X0, X1, RD.rf) : [[X0, X1]]) { const q = new THREE.Mesh(new THREE.BoxGeometry(q2 - p, 0.16, 0.18), deps.kerbMat); q.position.set(O.x + (p + q2) / 2, 0.08, O.z + z); q.receiveShadow = true; g.add(q); }
       for (let x = X0 + 2; x < X1; x += 4) if (!(zs === SA && nearRot(x, RD.rf + 1))) K.box(2, 0.01, 0.12, WH, O.x + x, 0.035, O.z + zs + 1);
       for (const [p, q] of zs === SA ? segs(X0, X1, RD.rf) : [[X0, X1]]) K.box(q - p, 0.01, 0.1, WH, O.x + (p + q) / 2, 0.032, O.z + zs - RW + 2);
-      for (let x = X0 + 2.8; x < X1; x += 5.6) if (!(zs === SA && nearRot(x, RD.rf + 1))) K.box(0.1, 0.01, 1.9, WH, O.x + x, 0.032, O.z + zs - RW + 1);
+      for (let x = X0; x < X1; x += 5.6) if (!(zs === SA && nearRot(x, RD.rf + 1))) K.box(0.1, 0.01, 1.9, WH, O.x + x, 0.032, O.z + zs - RW + 1);
     }
     // the dwarsstraten: klinkers from the Lange straat to the Achterstraat
     for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) { flat(X - 3, X + 3, SZ[si] + RW, SZ[si + 1] - RW, ST.bay, 0.024, true); for (const s of [-1, 1]) flat(X + s * 4.5 - 1.5, X + s * 4.5 + 1.5, SZ[si] + RW + PV, SZ[si + 1] - RW - PV, ST.paveN, 0.014, true); }

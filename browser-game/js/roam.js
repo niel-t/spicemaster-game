@@ -59,7 +59,7 @@ export function createRoam(deps) {
       for (const z of [BZ.bay - 0.1, BZ.pS + 0.1]) for (const [p, q2] of cut(a, b, DIMS.komijn.rf, 0.5)) { const q = new THREE.Mesh(new THREE.BoxGeometry(q2 - p, 0.16, 0.18), deps.kerbMat); q.position.set((p + q2) / 2, 0.08, z); q.receiveShadow = true; g.add(q); }
       for (let x = a + 2; x < b; x += 4) if (CROSS.every((X) => Math.abs(x - X) > DIMS.komijn.rf + 1)) K.box(2, 0.01, 0.12, W, x, 0.035, (BZ.road + BZ.pS) / 2);
       for (const [p, q] of cut(a, b, DIMS.komijn.rf, 0.5)) K.box(q - p, 0.01, 0.1, W, (p + q) / 2, 0.032, BZ.road);
-      for (let x = a + 2.8; x < b; x += 5.6) if (CROSS.every((X) => Math.abs(x - X) > DIMS.komijn.rf + 1)) K.box(0.1, 0.01, 1.9, W, x, 0.032, (BZ.bay + BZ.road) / 2);
+      for (let x = a; x < b; x += 5.6) if (CROSS.every((X) => Math.abs(x - X) > DIMS.komijn.rf + 1)) K.box(0.1, 0.01, 1.9, W, x, 0.032, (BZ.bay + BZ.road) / 2);
       const km = K.build(); if (km) g.add(km);
       { const pts = []; for (let x = a + 9; x < b; x += 18) if (CROSS.every((X) => Math.abs(x - X) > 10)) pts.push([x, BZ.bay + 0.6]); deps.lampPool(pts, g); } // light under the lamps at night
       scene.add(g);
