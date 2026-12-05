@@ -51,7 +51,7 @@ body.riding #wanted{top:98px}@media (max-height:500px){body.riding #wanted{top:9
     W = 0;
   }
   function arrest() {
-    const veh = deps.riding(), stolen = !!(veh && veh.kind === 'car'), fine = 120 * W + (stolen ? 80 : 0), stars = W;
+    const veh = deps.riding(), stolen = !!(veh && veh.kind === 'car'), fine = deps.fine ? deps.fine(120 * W + (stolen ? 80 : 0)) : 120 * W + (stolen ? 80 : 0), stars = W;
     if (veh) deps.dismount();
     const paid = Math.min(state.money, fine); if (paid) deps.addMoney(-paid);
     end('arrest'); if (deps.onArrest) deps.onArrest(paid, stars); if (deps.passTime) deps.passTime(2);

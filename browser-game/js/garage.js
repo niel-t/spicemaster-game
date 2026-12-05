@@ -25,8 +25,9 @@ export const MODS = [
 ];
 const ACT_TXT = { 2: 'after a Hipsterheuvel joint', 3: 'after a dock joint' };
 const CHASE_TXT = 'once the snelweg politie has chased you';
-const CLAMP_FINE = 150, MO_CLAMP = 100;
-const TICKET = 95, CLAMP_AT = 2, COLLECT = 1.5; // a naheffingsaanslag; open tickets that bring the handhaver; the inspector's collection markup
+import { scaleFine } from './boete.js';
+const CLAMP_FINE0 = 150, MO_CLAMP = 100;
+const TICKET0 = 95, CLAMP_AT = 2, COLLECT = 1.5; // a naheffingsaanslag; open tickets that bring the handhaver; the inspector's collection markup
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
 const INSPECTOR_CASH = 8000; // he only bothers with people who carry this much
 const HIDE = 5000;
@@ -34,6 +35,7 @@ const HIDE = 5000;
 // deps: state, econ, addMoney(n, el), toast(title, text, sec), save(), onPaint(color)
 export function createGarage(deps) {
   const { state, econ } = deps;
+  const rk = () => (deps.rank ? deps.rank() : 2), TICKETf = () => scaleFine(TICKET0, rk()), CLAMPf = () => scaleFine(CLAMP_FINE0, rk()); // (2026-12-05) grow with Eddy's rank (js/boete.js)
   const rank = () => (deps.rank ? deps.rank() : 9), actLocked = (x) => !!x.act && !!deps.actOpen && !deps.actOpen(x.act), locked = (x) => rank() < (x.rank || 0) || actLocked(x);
   const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
   function ensure() {
@@ -88,12 +90,12 @@ export function createGarage(deps) {
 
   // ---- parking tickets: the scan car in a level with a paid bay (js/mission.js parking). Two open ones: the handhaver clamps.
   function addTicket(where) {
-    const v = ensure(); v.tickets.push({ amt: TICKET, day: econ.ensure().day, where: where || '' });
+    const v = ensure(); v.tickets.push({ amt: TICKETf(), day: econ.ensure().day, where: where || '' });
     const clamp = !v.clamp && v.tickets.length >= CLAMP_AT; if (clamp) v.clamp = true;
     if (deps.save) deps.save();
-    return { fine: TICKET, n: v.tickets.length, clamp };
+    return { fine: TICKETf(), n: v.tickets.length, clamp };
   }
-  const ticketSum = () => ensure().tickets.reduce((a, t) => a + (t.amt || TICKET), 0);
+  const ticketSum = () => ensure().tickets.reduce((a, t) => a + (t.amt || TICKETf()), 0);
   function payTickets(el) {
     const v = ensure(), sum = ticketSum(); if (!sum) return true;
     if (state.money < sum) { if (deps.toast) deps.toast('PARKEERBONNEN', 'Not enough Wilders for the open tickets.', 2.5); return false; }
@@ -110,7 +112,7 @@ export function createGarage(deps) {
   }
   function unclamp(how, el) { // how: 'pay' | 'mo'
     const v = ensure(); if (!v.clamp) return true;
-    const cost = how === 'mo' ? MO_CLAMP : CLAMP_FINE;
+    const cost = how === 'mo' ? MO_CLAMP : CLAMPf();
     if (state.money < cost) { if (deps.toast) deps.toast('WIELKLEM', 'Not enough Wilders. The clamp stays.', 2.5); return false; }
     const tix = how === 'pay' ? ticketSum() : 0; // the parking office wants the open tickets as well; Mo just cuts the clamp
     if (state.money < cost + tix) { if (deps.toast) deps.toast('WIELKLEM', `The parking office wants ${fmt(cost + tix)}: the clamp and your open tickets. Not enough Wilders.`, 3); return false; }
@@ -170,7 +172,7 @@ export function createGarage(deps) {
     h += '</table><table class="list" style="margin-top:8px"><tr><th>Add-on</th><th>What it does</th><th>Price</th><th></th></tr>';
     for (const M of MODS) h += `<tr><td><b>${M.name}</b></td><td><small>${M.text}</small></td><td>${fmt(M.price)}</td><td>${v.mods[M.id] ? '<b style="color:#070">fitted</b>' : M.chased && !v.chased ? `<small style="color:#888">${CHASE_TXT}</small>` : actLocked(M) ? `<small style="color:#888">${ACT_TXT[M.act]}</small>` : locked(M) ? `<small style="color:#888">at rank ${RANK_NAMES[M.rank]}</small>` : `<button class="b95" data-vanmod="${M.id}">Fit it</button>`}</td></tr>`;
     h += '</table>';
-    if (v.clamp) h += `<div class="well" style="margin-top:8px"><b style="color:#a00">Wheel clamp on the Oofmobiel.</b> <button class="b95" data-vanclamp="pay">Pay the fine (${fmt(CLAMP_FINE + ticketSum())}${ticketSum() ? ' with the tickets' : ''})</button> <button class="b95" data-vanclamp="mo">Ask Mo (${fmt(MO_CLAMP)})</button></div>`;
+    if (v.clamp) h += `<div class="well" style="margin-top:8px"><b style="color:#a00">Wheel clamp on the Oofmobiel.</b> <button class="b95" data-vanclamp="pay">Pay the fine (${fmt(CLAMPf() + ticketSum())}${ticketSum() ? ' with the tickets' : ''})</button> <button class="b95" data-vanclamp="mo">Ask Mo (${fmt(MO_CLAMP)})</button></div>`;
     { const i = h.indexOf('</div>') + 6; h = h.slice(0, i) + wearRow + h.slice(i); } // wear right under the van line
     return h;
   }
@@ -185,5 +187,5 @@ export function createGarage(deps) {
   }
   // the snelweg politie had a go (js/snelpolitie.js via main): Mo hears about it and gets the turbo in
   function chased() { const v = ensure(), first = !v.chased; v.chased = (v.chased | 0) + 1; if (deps.save) deps.save(); return first; }
-  return { chased, addWear, repair, repairCost, insured, ensure, stats, has, buyVan, buyMod, afterMission, unclamp, addTicket, payTickets, ticketSum, parkingDone, TICKET, onMarketDay, dayCheck, inspectorDue, inspectorFine, settleInspector, html, bind, CLAMP_FINE, MO_CLAMP };
+  return { chased, addWear, repair, repairCost, insured, ensure, stats, has, buyVan, buyMod, afterMission, unclamp, addTicket, payTickets, ticketSum, parkingDone, get TICKET() { return TICKETf(); }, onMarketDay, dayCheck, inspectorDue, inspectorFine, settleInspector, html, bind, get CLAMP_FINE() { return CLAMPf(); }, MO_CLAMP };
 }

@@ -319,10 +319,12 @@ export function createFiets(deps) {
     else B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (car ? 3.2 : 1.1) * dt); // roll out (a car: engine braking, 2026-11-30, so it stops where you lift off)
     // (2026-12-05) speed-sensitive steering: full lock at parking speed, a calmer wheel the faster you go, so a van at 60 on
     // the kade sways into a bend instead of snapping round (the yaw rate falls off past ~30 km/u)
-    const hs = car ? 1 / (1 + Math.max(0, Math.abs(B.v) - 8.5) / 15) : 1;
+    const hs = car ? 1 / (1 + Math.max(0, Math.abs(B.v) - 8.5) / 15) : 1, h0 = B.h;
     B.h += st * k.turn * hs * (0.45 + 0.55 * gm) * Math.min(1, Math.abs(B.v) / k.grip) * Math.sign(B.v || 1) * dt;
+    let pvx = 0, pvz = 0; // (2026-12-05) a car turns round its rear axle, not its middle: backing into a bay the tail tracks in and the nose swings, as in a real van
+    if (car && B.h !== h0) { const a = (cur.half || 2.3) * 0.55; pvx = a * (Math.sin(B.h) - Math.sin(h0)); pvz = a * (Math.cos(B.h) - Math.cos(h0)); }
     if (gm < 0.95 && Math.abs(B.v) > 6) { slide += (st * (1 - gm) * Math.abs(B.v) * 0.5 - slide) * Math.min(1, dt * 2); } else slide *= Math.max(0, 1 - dt * 3); // it keeps going where it was going
-    const fx = Math.sin(B.h), fz = Math.cos(B.h), p = new THREE.Vector3(B.x + (fx * B.v - fz * slide) * dt, 0, B.z + (fz * B.v + fx * slide) * dt);
+    const fx = Math.sin(B.h), fz = Math.cos(B.h), p = new THREE.Vector3(B.x + (fx * B.v - fz * slide) * dt + pvx, 0, B.z + (fz * B.v + fx * slide) * dt + pvz);
     const before = p.clone();
     if (car) { // (2026-11-30) the car's own footprint: a row of circles as wide as the body, end to end along its real length, instead of
       // one fat circle and two nose points (a Daf was a 4.5 m blob, a Volvo 245 lost its bumpers, and the sides let things in)

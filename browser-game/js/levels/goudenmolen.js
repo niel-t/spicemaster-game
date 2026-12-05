@@ -108,10 +108,12 @@ export default {
     const wt = canvasTex(64, 64, (g) => { g.fillStyle = '#081a2c'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(110,170,255,${0.05 + Math.random() * 0.12})`; g.fillRect(Math.random() * 64, Math.random() * 64, 6 + Math.random() * 10, 1); } });
     for (const [x0, x1] of [[OX + 1, OX + 17], [OX + 27, OX + 43]]) floorW(x0, x1, Z0 + 27, Z0 + 34, wt, 4, 0xffffff, 0.02);
     // the windmill: the cap tower with its sails turning over the whole level
-    const hub = new THREE.Group(); hub.position.set(OX + 21.5, WALL_H + 3, Z0 + 22.4); // on the south face, over the garden root.add(hub);
+    const hub = new THREE.Group(); hub.position.set(OX + 21.5, WALL_H + 3, Z0 + 22.4); root.add(hub); // on the south face, over the garden (2026-12-05: was never added, a comment had swallowed it)
     cyl(0.6, 0.6, 1.2, lam({ color: 0x4a3420 }), 0, 0, 0, hub, 12).rotation.x = Math.PI / 2;
     const sails = new THREE.Group(); sails.position.z = 0.7; hub.add(sails);
-    for (let k = 0; k < 4; k++) { const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; sails.add(arm); box(0.3, 7, 0.12, lam({ color: 0x5a3a20 }), 0, 3.8, 0, arm, false); box(1.4, 5.5, 0.05, lam({ color: 0xd8c8a0 }), 0.8, 4.2, 0.05, arm, false); }
+    // the sails stand between the camera and the mill: solid from the river road, a ghost once Eddy is inside, so they never hide the fight
+    const sailMats = [lam({ color: 0x5a3a20 }), lam({ color: 0xd8c8a0 })]; for (const m of sailMats) { m.transparent = true; m.opacity = 0.9; }
+    for (let k = 0; k < 4; k++) { const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; sails.add(arm); box(0.3, 7, 0.12, sailMats[0], 0, 3.8, 0, arm, false); box(1.4, 5.5, 0.05, sailMats[1], 0.8, 4.2, 0.05, arm, false); }
     sign('DE GOUDEN MOLEN', 6, 0.7, '#1a0e08', '#f2c14e', OX + 21.5, 2.8, Z0 + 21.02, 0, 64); neonRect(root, OX + 21.5, 2.8, 6.2, 0.85, Z0 + 21.06, 0xf2c14e);
     sign('SHOARMA · SINDS 1971', 4, 0.42, '#1a0e08', '#f3e6c8', OX + 10, 2.6, Z0 + 21.02, 0, 40);
     // the chest on its plinth, in a pillar of gold light
@@ -131,6 +133,8 @@ export default {
     let t = 0;
     return { tasks, tick(dt) {
       t += dt; for (const f of ticks) f(dt); sails.rotation.z += dt * 0.35;
+      { const P = typeof window !== 'undefined' && window.__sme && window.__sme.player, inside = P && P.position.z < Z0 + 21.5 && P.position.x > OX - 1 && P.position.x < OX + W + 1, o = inside ? 0.16 : 0.9;
+        for (const m of sailMats) { m.opacity += (o - m.opacity) * Math.min(1, dt * 4); m.depthWrite = m.opacity > 0.6; } }
       const tk = tasks[0]; if (tk.open > 0 && tk.open < 1) { tk.open = Math.min(1, tk.open + dt * 1.5); lid.rotation.x = -1.9 * tk.open; jar.position.y = 0.5 + tk.open * 0.8; }
       jar.rotation.y += dt; beam.material.opacity = 0.5 + Math.sin(t * 2) * 0.12;
     } };

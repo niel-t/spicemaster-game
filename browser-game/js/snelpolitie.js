@@ -194,7 +194,7 @@ export function createSnelPolitie(d) {
     if ((sirT -= dt) <= 0) { sirT = 0.62; const hi = Math.floor(blink / 0.62) % 2; d.beep(hi ? 587 : 440, 0.5, 'triangle', gap < 40 ? 0.03 : gap < 120 ? 0.016 : 0.006); }
     // stopped with a police car alongside: arrested
     const near = !ctx.up && act.some((u) => Math.abs(u.g.position.x - B.x) < 9 && Math.abs(u.g.position.z - B.z) < 4.5);
-    if (near && sp < 3.5) { if ((hold += dt) > 1.6) { const fine = 450 * stars; say(ARREST); on = false; for (const u of units) if (u.mode === 'chase') { u.mode = 'leave'; u.v = 0; } const st = stars; stars = 0; ctx.arrest(fine, st); return; } } else hold = Math.max(0, hold - dt * 2);
+    if (near && sp < 3.5) { if ((hold += dt) > 1.6) { const fine = Math.max(5, Math.round(450 * stars * (d.fineMul ? d.fineMul() : 1) / 5) * 5); say(ARREST); on = false; for (const u of units) if (u.mode === 'chase') { u.mode = 'leave'; u.v = 0; } const st = stars; stars = 0; ctx.arrest(fine, st); return; } } else hold = Math.max(0, hold - dt * 2);
     // out of sight: the radio debates it
     if (gap > 80 && !away && ctxT > 3) { away = true; d.rant({ nl: AWAY_NL, he: AWAY_HE }); rantT = 8; }
     if (gap < 50) away = false;

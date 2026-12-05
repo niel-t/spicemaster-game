@@ -42,6 +42,7 @@ import { createSpoed } from './spoed.js'; // spoed deliveries: load the van at t
 import { createHenk, HENK_DOOR, HENK_CAR } from './henk.js'; // Henk Cijfer's office on the kade, his Porsjee, his calls and texts
 import { createPaHuis } from './pahuis.js'; // Freddy Sr.'s house on the Komijnstraat: the bed, the televisions
 import { createStraatLeven } from './straatleven.js';
+import { scaleFine, fineMul } from './boete.js'; // (2026-12-05) fines that grow with Eddy's rank
 import { createParkeren } from './parkeren.js'; // (2026-12-05) parking in the bays, handhavers, ParkKaas
 import { LINES as VK, pick as vkPick, horn as vkHorn, conflict, near as vkNear } from './verkeer.js'; // (2026-12-05) traffic that reacts to Eddy // traffic and walkers on the Komijnstraat and in the districts
 import { createWijk } from './wijk.js';
@@ -3176,7 +3177,7 @@ function updateInspector(dt) {
 
 // ================================================================== THE MABOOTA IN PUBLIC (js/maboota.js)
 // Out on the street people notice a drawn truncheon and call it in; Wijkagent Bakker comes by the next morning.
-const law = createMabootaLaw({ callMult: () => brep.callMult(), pardon: () => brep.pardon(), onReport: (how) => { if (politie && how !== 'search' && state.cops && state.cops.reports.filter((r) => r.day === econ.ensure().day).length >= 3) politie.witness('maboota', player.position.x, player.position.z); return brep.add('kade', how === 'search' ? -6 : how === 'hit' ? -5 : -3, how === 'search' ? 'a huiszoeking at your warehouse' : how === 'hit' ? 'hit someone with the Maboota' : 'waving the Maboota around'); }, state, walkers, player, personBubble, toast, beep, econ, tips, dialogue, choice, addMoney, equip, scene, animate,
+const law = createMabootaLaw({ fine: (n) => scaleFine(n, rankNow()), callMult: () => brep.callMult(), pardon: () => brep.pardon(), onReport: (how) => { if (politie && how !== 'search' && state.cops && state.cops.reports.filter((r) => r.day === econ.ensure().day).length >= 3) politie.witness('maboota', player.position.x, player.position.z); return brep.add('kade', how === 'search' ? -6 : how === 'hit' ? -5 : -3, how === 'search' ? 'a huiszoeking at your warehouse' : how === 'hit' ? 'hit someone with the Maboota' : 'waving the Maboota around'); }, state, walkers, player, personBubble, toast, beep, econ, tips, dialogue, choice, addMoney, equip, scene, animate,
   isPublic: () => !(activists && activists.heat()) && state.step !== 'title' && !(mission && mission.active) && !tripOn() && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !isInside(player.position) && !(venues && venues.inside()) && !(henk && henk.inside()) && !(pahuis && pahuis.inside()),
   atHome: () => !!(woning && woning.inside()),
   busy: () => choiceOpen || !!inspector || !!(mission && mission.active) || tripOn() || !!(phone && phone.isOpen) || isPaused(),
@@ -3849,11 +3850,11 @@ function onSnelPolitie(kind, data) {
 // half again, a third and more double; what the wallet can't cover goes to the deurwaarder (lost all the same)
 function onFlitsboete(base) {
   const v = state.cjib || (state.cjib = { n: 0, day: 0 }), d = econ.ensure().day; if (d - v.day > 7) v.n = 0; v.n++; v.day = d;
-  const mul = v.n >= 3 ? 2 : v.n === 2 ? 1.5 : 1, amt = Math.round(base * mul), paid = Math.min(state.money, amt);
+  const mul = v.n >= 3 ? 2 : v.n === 2 ? 1.5 : 1, amt = scaleFine(base * mul, rankNow()), paid = Math.min(state.money, amt);
   if (paid) addMoney(-paid); if (stats) stats.add('fines', paid); if (brep && amt >= 600) brep.add('kade', -1, 'a huge flitsboete'); writeSave();
   return { amt, paid, mul, n: v.n };
 }
-const oofDrive = createRit({ onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
+const oofDrive = createRit({ fineMul: () => fineMul(rankNow()), onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
   makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), makeVan: () => oof.clone(true), passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt),
   get fiets() { return fiets; }, oof, oofSolid, buurt: () => buurt, setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(),
   exit: { get x() { return Math.min(213, WALK.x1 - 3); }, z: RC + 1.5 }, blockedStart: () => !!(mission && mission.active) || !!(fiets && fiets.riding()) });
@@ -3988,7 +3989,7 @@ activists = createActivists({ keepOut, bell: ringBell, knock: (vx, vz, up) => bu
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done),
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) || isPaused(),
   hidden: () => state.step === 'title' || mission.active || tripOn() || !!(woning && woning.inside()) });
-blokaas = createBlokaas({ scene, lam, box, passerBy, personBubble, animate, player, dad, state, econ, folk, addInteract, dialogue, choice, toast, beep, signTex, save: () => writeSave(),
+blokaas = createBlokaas({ fine: (n) => scaleFine(n, rankNow()), scene, lam, box, passerBy, personBubble, animate, player, dad, state, econ, folk, addInteract, dialogue, choice, toast, beep, signTex, save: () => writeSave(),
   solid, addMoney, money: () => state.money, rank: () => rankNow(), fact: (k, data) => world && world.note(k, data), wijk: () => wijk,
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
   busyAway: () => state.inDialogue || state.inPC || choiceOpen || mission.active || !!(phone && phone.isOpen) || isPaused(), // in a district (tripOn) Eddy can still talk
@@ -4086,7 +4087,7 @@ top10 = createTop10({ state, econ, stats: () => stats, world: () => world, rank:
   busy: () => state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()), openKrant: () => openPC('krant') });
 stam = createStamklanten({ state, econ, addMoney, toast, save: () => writeSave(), onServed: (n) => stats.add('stam', n), onHappy: () => brep.add('kade', 0.3) });
 klok = createKlok({ state, toast, save: () => writeSave(), running: () => !mission.active && !tripOn() && !state.inPC && !state.inDialogue && !choiceOpen && !isPaused(), onTime: (t) => { if (world) world.setTime(t); } });
-politie = createPolitie({ THREE, scene, player, state, lam, RC, lifeWin, toast, beep, dialogue, addMoney, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }),
+politie = createPolitie({ fine: (n) => scaleFine(n, rankNow()), THREE, scene, player, state, lam, RC, lifeWin, toast, beep, dialogue, addMoney, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }),
   reachable: () => player.position.z < CZ - 3.2, indoors: () => isInside(player.position) || isInShop(player.position) || !!(winkels && winkels.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()),
   paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(), busy: () => !!(mission.active || tripOn()) || state.step !== 'free', riding: () => fiets.current, dismount: () => fiets.dismount(), speedOf: () => (fiets.current ? Math.abs(fiets.state.v) : 0),
   near: (x, z, r) => walkers.some((w) => w.visible && !(w.userData.walk && w.userData.walk.home) && Math.hypot(w.position.x - x, w.position.z - z) < r),
@@ -4355,7 +4356,7 @@ function makeHandhaver() { // a handhaver of the gemeente: navy uniform, a cap, 
   const pad = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.17, 0.04), lam({ color: 0xffd23a })); pad.position.set(0, -0.62, 0.08); p.userData.arms[1].add(pad);
   return p;
 }
-parkeren = createParkeren({ THREE, scene, fiets, player, state, streets: parkStreets, privates: parkPrivates, makeHandhaver, animate: (q, v, dt) => animate(q, v, dt), personSay: (q, t, c) => personBubble(q, t, c, 'Handhaving'),
+parkeren = createParkeren({ fineMul: () => fineMul(rankNow()), THREE, scene, fiets, player, state, streets: parkStreets, privates: parkPrivates, makeHandhaver, animate: (q, v, dt) => animate(q, v, dt), personSay: (q, t, c) => personBubble(q, t, c, 'Handhaving'),
   toast: (t, h, d) => toast(t, h, d), ticket: (w) => garage.addTicket(w), cjib: (amt, label) => { bills.parkFine(amt, label); if (stats) stats.add('fines', amt); }, pay: (n) => { const q = Math.min(Math.max(0, state.money), n); if (q > 0) addMoney(-q); return q; },
   note: (k, d) => { if (world) world.note(k, d); }, hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day, paused: () => !!(mission && mission.active) || state.inDialogue || state.inPC || isPaused() || transit.busy,
   clamped: () => !!garage.ensure().clamp, clampTarget: () => (oofVeh && oof.visible && !oofVeh.B.on ? oofVeh : null) });
