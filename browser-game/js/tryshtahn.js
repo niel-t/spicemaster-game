@@ -391,7 +391,7 @@ export function createDealer(deps) {
     if (!phantom) { phantom = dressCar('rolls', deps.makeCar({ profile: PH.prof, paint: PH.paint, rand: () => 0.5, plate: 'KONING-1' })); scene.add(phantom); }
     const home = where === 'home';
     const x = home ? PODIUM.x : HIDE.x, z = home ? PODIUM.z + DZ : HIDE.z;
-    phantom.position.set(x, home ? 0.175 : 0, z); phantom.rotation.set(0, home ? -Math.PI / 2 : 0, 0); phantom.visible = where !== 'hidden'; // under the zeil only the zeil shows phantom.userData.moved = false;
+    phantom.position.set(x, home ? 0.175 : 0, z); phantom.rotation.set(0, home ? -Math.PI / 2 : 0, 0); phantom.visible = where !== 'hidden'; phantom.userData.moved = false; // under the zeil only the zeil shows
     const half = phantom.userData.half || 2.85, W = phantom.userData.width || 2.0;
     if (phantomSol) { phantomSol.off = true; phantomSol.moved = true; }
     phantomSol = home ? null : solid(x - half, x + half, z - W / 2, z + W / 2);

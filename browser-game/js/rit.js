@@ -764,7 +764,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (arrived) { ev('arrive', { t: R.t, par: PAR, bumped: R.bumped, dents: Math.round(100 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160); }
     else { ev('fail', { title }); deps.beep(160, 0.3, 'sawtooth', 0.06); }
     deps.toast(arrived ? (airG && airG.visible ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && airG && airG.visible ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
-    const J = R.job, res = { arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(airG && airG.visible), job: J };
+    const J = R.job, res = { arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(airG && airG.visible), job: J, why: arrived ? '' : title };
     const wk = WIJKEN[o.theme], home = !arrived || res.air || /kipkruiden/i.test(o.to);
     const card = home ? { kicker: arrived ? `${R.route.a} · afslag naar huis` : 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }
       : { kicker: `Afrit ${R.route.afrit} · welkom in`, title: o.to, sub: wk ? [wk.real, wk.gang && !wk.market && !wk.custom ? `${wk.gang} turf` : ''].filter(Boolean).join(' · ') : '', theme: o.airport ? 'air' : o.theme || 'lampas', art: o.to, tips: o.airport || o.theme === 'air' ? 'air' : 'wijk' };
@@ -799,16 +799,17 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     for (const c of cars) {
       const p = c.g.position; if (c.wreck) { if (p.x < B.x - 140) { c.wreck = false; p.x = B.x + 230; } continue; }
       let want = c.v;
-      for (const q of cars) if (q !== c && Math.abs(q.g.position.z - p.z) < 1.5 && q.g.position.x > p.x && q.g.position.x - p.x < c.half + q.half + 12) want = Math.min(want, (q.wreck ? 0 : q.vv) - 1);
+      const look = 12 + c.vv * 1.3; // (2026-12-05) far enough ahead to stop from 120 for a van standing on the road, not 12 m
+      for (const q of cars) if (q !== c && Math.abs(q.g.position.z - p.z) < 1.5 && q.g.position.x > p.x && q.g.position.x - p.x < c.half + q.half + look) want = Math.min(want, (q.wreck ? 0 : q.vv) - 1 - Math.max(0, c.half + q.half + 6 - (q.g.position.x - p.x)));
       if (c.lane === 1) { let tz = Z0 + LW; for (const w of works) { const d = w.g.position.x - p.x; if (d > -40 && d < 110) tz = Z0; } p.z += (tz - p.z) * Math.min(1, dt * 1.5); } // round the works and back
-      if (!R.up && Math.abs(B.z - p.z) < 1.6 && B.x > p.x && B.x - p.x < c.half + 2.6 + 10) want = Math.min(want, B.v - 1); // and for Eddy
+      if (!R.up && Math.abs(B.z - p.z) < 1.6 && B.x > p.x && B.x - p.x < c.half + 2.6 + look) want = Math.min(want, B.v - 1 - Math.max(0, c.half + 2.6 + 6 - (B.x - p.x))); // and for Eddy (and back off when too close)
       for (const u of pol.units) if (u.mode !== 'off' && Math.abs(u.g.position.z - p.z) < 1.6 && u.g.position.x > p.x && u.g.position.x - p.x < c.half + u.half + 12) want = Math.min(want, u.v - 1); // and for the politie
       c.vv += Math.max(-14 * dt, Math.min(4 * dt, Math.max(0, want) - c.vv)); p.x += c.vv * dt;
       if (p.x < B.x - 150) { p.x = B.x + 210 + Math.random() * 60; p.z = Z0 + c.lane * LW; } else if (p.x > B.x + 290) { const nx = B.x - 120 - Math.random() * 20; p.x = pol.units.some((u) => u.mode !== 'off' && Math.abs(u.g.position.x - nx) < 45) ? B.x + 210 + Math.random() * 60 : nx; p.z = Z0 + c.lane * LW; } // never drop a car on top of a police car
       if (!R.up && hitBox(p.x, p.z, c.half, 1.0, B.x, B.z, 2.3, 1.0)) { // a touch: what counts is the difference in speed
         const rel = Math.abs(B.v - c.vv), behind = B.x < p.x;
         if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.6); deps.beep(70, 0.14, 'sawtooth', 0.06);
-          if (rel > 10 && !R.over && ((R.hard = (R.hard | 0) + 1) >= 2 || pol.on)) pol.trigger('hit', polInfo()); } // twice into somebody at speed: they call it in
+          if (rel > 10 && !R.over && (behind || B.v > c.vv) && ((R.hard = (R.hard | 0) + 1) >= 2 || pol.on)) pol.trigger('hit', polInfo()); } // twice into somebody at speed: they call it in (only when it was Eddy who ran into them)
         if (Math.abs(B.z - p.z) > 1.2) B.z += Math.sign(B.z - p.z) * 6 * dt; else if (behind) { B.v = Math.min(B.v, c.vv - 1.5); B.x = Math.min(B.x, p.x - c.half - 2.35); } else { c.vv = Math.min(c.vv, B.v - 1.5); p.x = Math.min(p.x, B.x - c.half - 2.35); }
       }
     }
@@ -818,7 +819,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (!c.done && d < 0) { c.done = true; const F = flitsFine(sp * 3.6);
         if (c.dead) { if (F.fine) rant({ nl: BLIND_NL, he: BLIND_HE }); } // a banana on the lens: it sees nothing
         else if (F.fine) { const base = F.fine + (c.kind === 'bus' ? 30 : 0), r = deps.onFine ? deps.onFine(base, c.kind) : { amt: base, paid: 0, mul: 1 }; R.smart += r.amt; R.bumped++; flash.position.x = c.x; flash.material.opacity = 0.9; deps.beep(1400, 0.05, 'square', 0.05);
-          deps.toast(F.ovj ? 'FLITS! OFFICIER VAN JUSTITIE' : 'FLITS!', `Gemeten ${Math.round(sp * 3.6)}, gecorrigeerd ${F.c} km/u: ${F.over} te hard. CJIB: −W ${r.amt}${r.mul > 1 ? ` (×${r.mul}: your ${r.n === 2 ? 'second' : r.n + 'th'} this week)` : ''}${r.paid < r.amt ? `, and W ${r.amt - r.paid} goes to the deurwaarder` : ''}.${F.ovj ? ' Fifty over: that is not a boete any more, that is a court date.' : ''}`, 4.2);
+          deps.toast(F.ovj ? 'FLITS! OFFICIER VAN JUSTITIE' : 'FLITS!', `Gemeten ${Math.round(sp * 3.6)}, gecorrigeerd ${F.c} km/u: ${F.over} te hard. CJIB: −W ${r.amt}${r.mul > 1 ? ` (×${r.mul}: your ${r.n === 2 ? 'second' : r.n === 3 ? 'third' : r.n + 'th'} this week)` : ''}${r.paid < r.amt ? `, and W ${r.amt - r.paid} goes to the deurwaarder` : ''}.${F.ovj ? ' Fifty over: that is not a boete any more, that is a court date.' : ''}`, 4.2);
           if (!pol.on && (F.over > 20 || Math.random() < 0.3)) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('flits', polInfo()); }, 1200); } } }
     if (flash.material.opacity > 0) flash.material.opacity = Math.max(0, flash.material.opacity - dt * 4);
     if (rantT > 0 && (rantT -= dt) <= 0) rantEl.style.display = 'none';
@@ -851,7 +852,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (p.x < B.x - 90) p.x = B.x - 50;
     }
     // the snelweg politie: chasing, debating, arresting
-    pol.update(dt, { B, cars, works, info: polInfo(), damage, arrest: (fine, stars) => { if (deps.onPolice) try { deps.onPolice('arrest', { fine, stars }); } catch (e) { console.error(e); }
+    pol.update(dt, { B, up: R.up, cars, works, info: polInfo(), damage, arrest: (fine, stars) => { if (deps.onPolice) try { deps.onPolice('arrest', { fine, stars }); } catch (e) { console.error(e); }
       finish(false, 'OPGEPAKT', `The snelweg politie pulls you off the ${R.route.a}. Fine W ${fine}, and the trip is over.`); } });
     if (R.over) return;
     if (!R.lim && !(o.van && o.van.turbo) && vBase * 2.2 > BEGRENZER && sp > BEGRENZER - 1.5) { R.lim = true; deps.toast('BEGRENZER', "155 km/u and the Oofmobiel won't give more: the speed limiter. Garage Mo knows a guy with a turbo.", 3.4); }

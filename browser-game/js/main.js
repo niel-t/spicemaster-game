@@ -1710,6 +1710,8 @@ let toastT = 0;
 const toastQ = []; let toastAt = 0, toastLong = false;
 function toast(big, small = '', t = 2.6) {
   const now = performance.now();
+  const tk = (b) => String(b).replace(/<[^>]*>/g, '').replace(/[^a-z]/gi, '').slice(0, 7).toUpperCase(), k = tk(big); // a newer toast on the same subject supersedes a queued one (POLITIE ★★ after POLITIE!)
+  for (let i = toastQ.length - 1; i >= 0; i--) if (tk(toastQ[i][0]) === k) toastQ.splice(i, 1);
   if (toastT > 0 && toastLong && t >= 4 && now - toastAt < 1500 && toastQ.length < 3) { toastQ.push([big, small, t]); return; }
   showToast(big, small, t);
 }
@@ -1788,7 +1790,7 @@ brep = createBuurtRep({ state, econ, toast, save: () => writeSave() });
 const haggle = createHaggle({ onDeal: (who, how) => (how === 'deal' && stats && stats.add('haggles'), how === 'deal' && vandaag && vandaag.note('haggle'), brep.add('kade', how === 'caught' ? -3 : 1, how === 'caught' ? `caught telling ${who} a story` : null)), state, day: () => econ.ensure().day, toast, beep, save: () => writeSave() });
 let guide = null; // js/guide.js, set up once the street, the van and the NPCs exist
 const RAID_TIPS = ['mission', 'remix', 'heist', 'siege', 'nv', 'nade', 'plate', 'park', 'parking', 'clamp']; // tips that belong in a raid; the rest wait until Eddy is back on the street
-const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(mission.active && !RAID_TIPS.includes(k)); } catch (e) { return false; } }, away: () => { try { return !!(state.inDialogue || choiceOpen); } catch (e) { return false; } } }); // a dialogue or choice is up: the tip card waits (choiceOpen is declared further down)
+const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(mission.active && !RAID_TIPS.includes(k)) || !!(oofDrive.active && oofDrive.pol.on); } catch (e) { return false; } }, away: () => { try { return !!(state.inDialogue || choiceOpen); } catch (e) { return false; } } }); // a dialogue or choice is up: the tip card waits (choiceOpen is declared further down)
 const tutorial = createTutorial({ state, econ, toast, beep, save: () => writeSave(), dialogue, choice, objective: () => updateObjective(), guided: () => !!(guide && guide.on()), refresh: () => { if (state.inPC && pcMode === 'pc' && $('pc').style.display === 'block') renderPC(); } });
 const stall = createSpiceStall({ state, econ, haggle, addMoney, toast, save: () => writeSave() });
 const rankNow = () => rankOf(econ.ensure().rep).i;
@@ -3562,7 +3564,7 @@ function updateStreet(dt) {
     const bu = w.userData.bubble && w.userData.bubble.userData; if (bu && bu.life > 0) { bu.life -= dt; if (bu.life <= 0) w.userData.bubble.visible = false; }
     if (w.userData.down > 0 || w.userData.chasing) continue; // knocked over, or an agent running after Eddy (js/ramming.js)
     if (!u.police && !u.flee && mutterT <= 0 && !(w.userData.mutterCd > now) && w.position.distanceTo(P) < 3.4 && Math.random() < dt * 1.5) { // grumble as Eddy walks past
-      const wm = Math.random() < 0.4 && world.mutter(), fm = !wm && Math.random() < 0.6 && folk.mutter(w); if (wm) personBubble(w, wm, '#6a8ab0'); else if (fm) personBubble(w, fm.text, fm.col); else personBubble(w, gripe(MUTTERS), '#7a8a9a'); // today's weather and headline (js/kaasweer.js) mutterT = 6 + Math.random() * 6; w.userData.mutterCd = now + 30;
+      const wm = Math.random() < 0.4 && world.mutter(), fm = !wm && Math.random() < 0.6 && folk.mutter(w); if (wm) personBubble(w, wm, '#6a8ab0'); else if (fm) personBubble(w, fm.text, fm.col); else personBubble(w, gripe(MUTTERS), '#7a8a9a'); mutterT = 6 + Math.random() * 6; w.userData.mutterCd = now + 30; // today's weather and headline (js/kaasweer.js)
     }
     if (u.flee) { // running off the map; comes back later as an ordinary passer-by
       w.position.x += u.dir * 4.6 * dt; w.rotation.y = u.dir > 0 ? Math.PI / 2 : -Math.PI / 2; animate(w, 4.6, dt);
@@ -3896,7 +3898,9 @@ function afterDrive(res, id = null, k = 'lampas') {
     if (res.air) { updateObjective(); return; } // Schiptagat is part of the A4 drive now: the trip ended at its A4 oprit and Eddy is home (js/rit.js)
     if (wijk) { wijk.enter(k, { target: id, drive: true }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
     if (id) { mission.enter(id, owns(id) ? { remix: { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } } : {}); return; }
-  } else toast('BACK AT THE WAREHOUSE', 'The Oofmobiel limps home on three wheels.', 3);
+  } else if (res.why === 'OPGEPAKT') toast('BACK AT THE WAREHOUSE', 'After an hour on the hard shoulder with the snelweg politie, the Oofmobiel is allowed home. The fine is paid.', 3.4);
+  else if (res.why === 'OMGEKEERD') toast('BACK AT THE WAREHOUSE', 'Turned round and back on the kade. The trip can wait.', 3);
+  else toast('BACK AT THE WAREHOUSE', 'The Oofmobiel limps home on three wheels.', 3);
   if (res.paid) setTimeout(() => tips.show('day'), 4600); // a delivery run doesn't end the day: Eddy does, by sleeping
   writeSave(); updateObjective();
 }
