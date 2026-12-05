@@ -603,8 +603,8 @@ const CELL = {
   volvo: [0, 96, 256, 80], slats: [256, 96, 256, 80], eend: [0, 176, 256, 96], intake: [256, 176, 256, 64], black: [264, 248, 24, 24],
   ws: [512, 0, 512, 256], rw: [512, 256, 512, 256],
 };
-const AH = 640; // atlas height
-PLATE_TEXTS.forEach((_, i) => { CELL['plate' + i] = [(i % 4) * 256, 512 + (i >> 2) * 56, 256, 56]; }); CELL.glass = [4, 626, 24, 12];
+const AH = 768; // atlas height (the bottom strip, y 640+, is the side glass)
+PLATE_TEXTS.forEach((_, i) => { CELL['plate' + i] = [(i % 4) * 256, 512 + (i >> 2) * 56, 256, 56]; }); CELL.glass = [4, 626, 24, 12]; CELL.side = [0, 640, 1024, 128];
 const BADGES = ['240 GL', 'Kadett', 'Kever', '2CV', '245 DL', 'Countach', 'T3', 'Daf 33'];
 BADGES.forEach((_, i) => { CELL['badge' + i] = [(i % 2) * 256, 288 + (i >> 1) * 56, 256, 56]; });
 function cellUV(geo, cell, flip) {
@@ -655,6 +655,15 @@ function carKit(THREE, canvasTex) {
       c.strokeStyle = '#0c0d0f'; c.lineWidth = 11; c.beginPath(); c.ellipse(w * 0.7, h - 70, 52, 40, 0, 0, 7); c.stroke(); c.lineWidth = 7; c.beginPath(); c.moveTo(w * 0.7 - 50, h - 66); c.lineTo(w * 0.7 + 50, h - 66); c.stroke();
       c.fillStyle = '#0a0b0c'; rr(c, w / 2 - 34, 14, 68, 22, 5); c.fill(); c.fillStyle = '#4a6880'; c.fillRect(w / 2 - 29, 18, 58, 13);
       c.strokeStyle = '#030303'; c.lineWidth = 6; c.lineCap = 'round'; for (const x of [w * 0.08, w * 0.5]) { c.beginPath(); c.moveTo(x, h - 16); c.lineTo(x + 170, h - 30); c.stroke(); } });
+    // side glass (Tristan's "dark side windows", 2026-12-05): tinted glass with the sky and the street in it, a light
+    // diagonal sheen, and the cabin showing through: seat backs and headrests, the steering wheel rim. u runs tail → nose.
+    cell('side', (w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fb8cc'); g.addColorStop(0.18, '#6f8ca4'); g.addColorStop(0.5, '#34495c'); g.addColorStop(0.8, '#1f2c38'); g.addColorStop(1, '#26333e'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(14,20,26,.55)'; c.fillRect(0, h * 0.84, w, h * 0.16); // the door card and dash line under the glass
+      const rest = (x, s) => { c.fillStyle = 'rgba(22,28,34,.72)'; rr(c, x - 46 * s, h * 0.6, 92 * s, h * 0.5, 14 * s); c.fill(); rr(c, x - 26 * s, h * 0.3, 52 * s, h * 0.26, 10 * s); c.fill(); c.fillRect(x - 4 * s, h * 0.5, 8 * s, h * 0.12); };
+      rest(w * 0.22, 1.05); rest(w * 0.58, 1); rest(w * 0.58 - 36, 0.55); // back seat, front seat, the passenger's headrest beyond it
+      c.strokeStyle = 'rgba(16,20,24,.7)'; c.lineWidth = 7; c.beginPath(); c.ellipse(w * 0.8, h * 0.8, 16, 30, 0, 0, 7); c.stroke(); // steering wheel rim, edge on
+      c.fillStyle = 'rgba(255,255,255,.16)'; for (const [x, ww] of [[w * 0.08, 70], [w * 0.36, 26], [w * 0.47, 90], [w * 0.83, 40]]) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + ww, h); c.lineTo(x + ww + 60, 0); c.lineTo(x + 60, 0); c.closePath(); c.fill(); }
+      c.fillStyle = 'rgba(230,240,250,.22)'; c.fillRect(0, 0, w, 6); });
     pane('rw', (w, h) => { seat(w * 0.3, 150, 0.8); seat(w * 0.7, 150, 0.8); c.fillStyle = '#1a1c20'; c.fillRect(0, h - 44, w, 44); c.strokeStyle = 'rgba(190,110,60,.5)'; c.lineWidth = 1.6; for (let y = 34; y < h - 46; y += 15) { c.beginPath(); c.moveTo(22, y); c.lineTo(w - 22, y); c.stroke(); } });
   });
   // what glows: the lamp lenses, a little
@@ -680,8 +689,8 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   // side glass sits in a black rubber band (a slightly bigger, darker copy behind it)
   ext(M.glass, 0.05, M.W + 0.025, K.rubber);
   const glassOf = (pts) => { const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length; return pts.map(([x, y]) => [cx + (x - cx) * 0.94, cy + (y - cy) * 0.9]); };
-  ext(glassOf(M.glass), 0.04, M.W + 0.04, K.glass);
-  if (M.glass2) { ext(M.glass2, 0.05, M.W + 0.025, K.rubber); ext(glassOf(M.glass2), 0.04, M.W + 0.04, K.glass); }
+  ext(glassOf(M.glass), 0.04, M.W + 0.04, K.glass).userData.side = true;
+  if (M.glass2) { ext(M.glass2, 0.05, M.W + 0.025, K.rubber); ext(glassOf(M.glass2), 0.04, M.W + 0.04, K.glass).userData.side = true; }
   // B-pillar in body colour through the middle of the side glass
   const gx = M.glass.map((p) => p[0]), gy = M.glass.map((p) => p[1]), gMid = (Math.max(...gx) + Math.min(...gx)) / 2, gLow = Math.min(...gy), gTop = Math.max(...gy);
   if (!M.twoTone) box(0.1, gTop - gLow, M.W + 0.05, pm, gMid, (gTop + gLow) / 2, 0);
@@ -793,6 +802,10 @@ export function makeCar(THREE, canvasTex, opts = {}) {
     g.traverse((me) => { if (!me.isMesh || me === blob) return; const m = me.material;
       if (m === pm || m === CK.m || m.transparent || (m.map && m !== plateM)) return;
       if (m === plateM) { if (pi >= 0) { me.geometry = cellUV(me.geometry.clone(), 'plate' + pi); me.material = CK.m; } return; }
+      if (m === K.glass && me.userData.side) { // side glass: projected flat onto the printed side-window strip of the atlas
+        const geo = me.geometry = me.geometry.clone(), p = geo.attributes.position; geo.computeBoundingBox(); const bb = geo.boundingBox, [cx, cy, cw, ch] = CELL.side, sx = bb.max.x - bb.min.x || 1, sy = bb.max.y - bb.min.y || 1, uv = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++) { uv[i * 2] = (cx + 3 + (p.getX(i) - bb.min.x) / sx * (cw - 6)) / 1024; uv[i * 2 + 1] = 1 - (cy + 3 + (1 - (p.getY(i) - bb.min.y) / sy) * (ch - 6)) / AH; }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); me.material = CK.m; return; }
       if (m === K.glass) { const geo = me.geometry = me.geometry.clone(), uv = geo.attributes.uv, [cx, cy, cw, ch] = CELL.glass; if (uv) { for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + cw / 2) / 1024, 1 - (cy + ch / 2) / AH); me.material = CK.m; } return; }
       if (!m.color) return;
       tint(me, m.metalness > 0.6 ? CK.metal : CK.trim); });
