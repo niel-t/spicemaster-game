@@ -1154,7 +1154,7 @@ export function initMission(ctx) {
   // as a trap stays by the doors. The Naknikim hide under the mixing tables and get dragged off if a crew reaches them.
   // opts.defend: { faction, barricade: 'front' | 'bay' | 'side' | null, trap: same, names: [Naknik names], onEnd(result) }
   let DEF = null;
-  const DS = { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [] };
+  const DS = { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [], boxes: [] };
   const ENTRANCES = { front: { cells: [7, 15, 10, 15], drum: [11, 13] }, bay: { cells: [24, 15, 26, 15], drum: [23, 13] }, side: { cells: [29, 11, 29, 12], drum: [28, 12] } };
   const defEl = document.createElement('div');
   defEl.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;display:none;font-family:"Press Start 2P",monospace;font-size:11px;color:#fff;text-shadow:2px 2px 0 #000;text-align:center;pointer-events:none';
@@ -1162,7 +1162,8 @@ export function initMission(ctx) {
   function defendClear() {
     for (const b of DS.barr) { if (b.mesh) root.remove(b.mesh); if (b.s) b.s.off = true; if (b.cell) G[b.cell[1]][b.cell[0]] = b.cell[2] || '.'; }
     for (const n of DS.naks) root.remove(n.p);
-    Object.assign(DS, { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [] });
+    for (const e of DS.boxes || []) { if (e.userData.defBox) e.remove(e.userData.defBox); e.userData.defBox = null; }
+    Object.assign(DS, { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [], boxes: [] });
   }
   function defendSetup() {
     defendClear(); if (!DEF) { defEl.style.display = 'none'; return; }
@@ -1180,7 +1181,7 @@ export function initMission(ctx) {
     }
     // three waves: each entrance sends part of its crew every wave; the barricaded entrance's crew walks round, late
     const by = { front: [], bay: [], side: [] };
-    enemies.forEach((e, i) => { const r = e.userData.foe.spawn[4]; if (by[r]) by[r].push(i); });
+    enemies.forEach((e, i) => { const r = e.userData.foe.room; if (by[r]) by[r].push(i); }); // foe.spawn is [x, z, rot, weapon]: the entrance lives in foe.room (fix 2026-12-05: the waves were empty)
     for (let w = 0; w < 3; w++) {
       const now = [], late = [];
       for (const [name, list] of Object.entries(by)) list.forEach((i, k) => { if (k % 3 === w) (DEF.barricade === name ? late : now).push(i); });
@@ -1197,14 +1198,19 @@ export function initMission(ctx) {
   function defendActivate(i) {
     const e = enemies[i], f = e.userData.foe, sp = f.spawn;
     f.alive = true; f.down = 0; e.visible = true;
-    const fac = (DEF.faction || '').toLowerCase(); setFoeWeapon(e, fac.startsWith('abd') && sp[2] === 'bat' ? 'makarov' : sp[2]); if (fac.startsWith('nosh')) f.hp = Math.max(f.hp, 2);
-    if (DEF.barricade && sp[4] === DEF.barricade) { const alt = ENTRANCES.front.cells === ENTRANCES[DEF.barricade].cells ? 'bay' : 'front'; const c = ENTRANCES[alt].cells; e.position.set(OX + c[0] + 1, 0, Z0 + c[1] + 3); }
+    // each faction attacks its own way (per-act extras): the Noshgey send fietskoeriers (fast, 2 hits, orange delivery boxes),
+    // the Abdavissies come better armed (bats become pistols, pistols become CZs) and their last wave takes 2 hits
+    const fac = (DEF.faction || '').toLowerCase(), abd = fac.startsWith('abd'), nosh = fac.startsWith('nosh');
+    const w0 = sp[3]; setFoeWeapon(e, abd ? ({ bat: 'makarov', makarov: 'cz' })[w0] || w0 : w0);
+    if (nosh) { f.hp = Math.max(f.hp, 2); f.spdX = 1.45; if (!e.userData.defBox) { const bx = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.3), lam({ color: 0xe8862c })); bx.position.set(0, 1.2, -0.26); e.add(bx); e.userData.defBox = bx; DS.boxes.push(e); } }
+    if (abd && DS.wave >= DS.waves.length - 1) f.hp = Math.max(f.hp, 2);
+    if (DEF.barricade && f.room === DEF.barricade) { const alt = ENTRANCES.front.cells === ENTRANCES[DEF.barricade].cells ? 'bay' : 'front'; const c = ENTRANCES[alt].cells; e.position.set(OX + c[0] + 1, 0, Z0 + c[1] + 3); }
     f.state = 'search'; f.sx = OX + 10; f.sz = Z0 + 8; f.searchT = -20; f.path = null; f.wary = true;
   }
   function defendTick(dt) {
     if (!DEF || DS.over) return;
     if (P.dead) { DS.deadT += dt; if (DS.deadT > 2.5) defendEnd(false); return; }
-    if (DS.nextT > 0) { DS.nextT -= dt; if (DS.nextT <= 0) { DS.wave++; const w = DS.waves[DS.wave]; banner(`WAVE ${DS.wave + 1} OF ${DS.waves.length}`, DS.wave === 0 ? 'Here they come.' : 'More of them. Hold on.', 2.5); for (const i of w.now) defendActivate(i); for (const i of w.late) DS.pending.push({ i, t: 8 }); } }
+    if (DS.nextT > 0) { DS.nextT -= dt; if (DS.nextT <= 0) { DS.wave++; const w = DS.waves[DS.wave]; { const fc = (DEF.faction || '').toLowerCase(), first = fc.startsWith('nosh') ? 'Fietskoeriers! They ride fast and take two hits.' : fc.startsWith('abd') ? 'Smugglers with real guns. Stay behind cover.' : 'Here they come.'; banner(`WAVE ${DS.wave + 1} OF ${DS.waves.length}`, DS.wave === 0 ? first : DS.wave === DS.waves.length - 1 && fc.startsWith('abd') ? 'The heavies. Two hits each.' : 'More of them. Hold on.', 2.5); } for (const i of w.now) defendActivate(i); for (const i of w.late) DS.pending.push({ i, t: 8 }); } }
     for (const p of DS.pending) { p.t -= dt; if (p.t <= 0) { defendActivate(p.i); p.done = true; } }
     DS.pending = DS.pending.filter((p) => !p.done);
     for (const n of DS.naks) { // a crew that reaches a hiding Naknik drags him off
@@ -1373,6 +1379,7 @@ export function initMission(ctx) {
     stealthTick(dt);
     if (HS.special && !HS.special.taken) HS.special.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006) * 0.3;
     for (const dc of HS.docs || []) if (!dc.taken) dc.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006 + dc.g.position.x) * 0.3;
+    factionTick();
     heistHud();
   }
   const heistEl = document.createElement('div'); heistEl.id = 'nvHeist';
@@ -1393,6 +1400,7 @@ export function initMission(ctx) {
   }
   function heistGrab() { // E near the special item, a crate or the safe
     if (stealthUse()) return true; // takedown, bug, fuse box first: E near a dropped gun must not pick it up instead
+    { const ft = factionTarget(); if (ft) { ft.act(); return true; } } // seeds, keys, the smuggler's chest
     const near = (o, r = 1.2) => Math.hypot(o.position.x - player.position.x, o.position.z - player.position.z) < r;
     const cap = HEIST.cap || 3;
     if (HS.special && !HS.special.kind && !HS.special.taken && near(HS.special.g, 1.3)) {
@@ -1423,7 +1431,7 @@ export function initMission(ctx) {
   function heistVan() { // at the Oofmobiel: stash the bag, or drive home with the haul
     const inBag = HS.bag.filter((x) => x !== '-');
     if (inBag.length) { HS.banked.push(...inBag); HS.bag.length = 0; toast('IN THE VAN', `Stashed. ${HS.banked.length} item(s) in the Oofmobiel. Go back for more, or drive home.`, 2.5); sfx('pick'); heistHud(); return; }
-    const res = { docs: HS.banked.filter((x) => String(x).startsWith('doc:')).map((x) => x.slice(4)), crates: HS.banked.filter((x) => x === 'crate').length, grill: HS.banked.includes('grill'), book: HS.banked.includes('book'), bugs: HS.bugs.filter((b) => b.done).length, bugsOf: HS.bugs.length, kos: HS.kos, dark: HS.dark, cash: HS.cash, loud: HS.loud, alarm: Math.round(HS.alarm), kills: R.kills, ghost: !HS.loud && R.kills === 0 && HS.alarm < 35, level: LV.id, title: HEIST.title, kind: HEIST.kind || 'kratten', failed: HS.failed };
+    const res = { docs: HS.banked.filter((x) => String(x).startsWith('doc:')).map((x) => x.slice(4)), crates: HS.banked.filter((x) => x === 'crate').length, grill: HS.banked.includes('grill'), book: HS.banked.includes('book'), seeds: HS.banked.filter((x) => x === 'seeds').length, seedsOf: (HS.seeds || []).length, smokkel: HS.banked.filter((x) => x === 'smokkel').length, bugs: HS.bugs.filter((b) => b.done).length, bugsOf: HS.bugs.length, kos: HS.kos, dark: HS.dark, cash: HS.cash, loud: HS.loud, alarm: Math.round(HS.alarm), kills: R.kills, ghost: !HS.loud && R.kills === 0 && HS.alarm < 35, level: LV.id, title: HEIST.title, kind: HEIST.kind || 'kratten', failed: HS.failed };
     const done = HEIST.onEnd; exit(); if (done) setTimeout(() => done(res), 600);
   }
 
@@ -1464,6 +1472,7 @@ export function initMission(ctx) {
   function stealthClear() {
     if (HS.fuse) root.remove(HS.fuse.g); for (const b of HS.bugs) root.remove(b.g); for (const t of HS.torches) { root.remove(t, t.userData.bulb); t.geometry.dispose(); }
     HS.fuse = null; HS.bugs = []; HS.torches = []; HS.dark = false; HS.fixer = null; lightSave = null;
+    factionClear();
   }
   function makeTorches() {
     for (const e of enemies) { // a torch per guard: a warm beam on the floor, only while the power is off
@@ -1501,7 +1510,100 @@ export function initMission(ctx) {
       }
     }
     if (HEIST.blackout) setTimeout(() => { if (M.active && HEIST && HEIST.blackout && !HS.dark) powerOut(true); }, 0);
+    factionSetup();
   }
+  // ---- faction night jobs (per-act extras, 2026-12-05; js/heist.js JOBS kas / ruim)
+  //   · every Noshgey night: one guard is a fietskoerier (bike courier) with a big orange delivery box, patrolling at speed
+  //   · kas (Daktuin, Noshgey): two trays of heirloom seeds under glass cloches, one by the boss and one in a far room; a bag slot each
+  //   · ruim (Smokkelruim, Abdavissies): a padlocked smuggler's chest; one guard carries the keys (a brass ring on his belt).
+  //     Put him to sleep (or worse) and the keys drop. With them the chest opens: two bundles of smokkelwaar, a bag slot each.
+  function factionClear() {
+    for (const x of HS.fx || []) (x.parent || root).remove(x.g);
+    for (const e of enemies) { const f = e.userData.foe; f.spdX = 1; f.koerier = false; f.keys = false; }
+    HS.fx = []; HS.seeds = []; HS.keys = null; HS.box = null;
+  }
+  function factionSetup() {
+    factionClear(); if (!HEIST) return;
+    const guards = enemies.filter((e) => { const f = e.userData.foe; return f.alive && !f.boss && !f.type && e.visible; });
+    const pickG = (salt, not) => { const g = guards.filter((e) => e !== not); return g.length ? g[hashStr(`${LV.id}#${salt}#${HEIST.day || 0}`) % g.length] : null; };
+    const glowRing = (col) => { const m = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.04; return m; };
+    const bossSpot = () => { const b = enemies.find((e) => e.userData.foe.boss), src = b ? b.userData.foe.spawn : (LV.loot && LV.loot.at(-1)) || LV.start, f0 = freeNear(src[0], src[1]); return L(f0[0] + 0.5, f0[1] + 0.5); };
+    if (HEIST.faction === 'noshgey') { const c = pickG('koerier'); if (c) {
+      const f = c.userData.foe; f.spdX = 1.6; f.koerier = true;
+      const box = new THREE.Group(), bm = lam({ color: 0xe8862c }); const b = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.3), bm); box.add(b);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 0.32), lam({ color: 0x2a2420 })); lid.position.y = 0.24; box.add(lid);
+      box.position.set(0, 1.2, -0.26); c.add(box); HS.fx.push({ g: box, parent: c });
+    } }
+    if (HEIST.kind === 'kas') {
+      const spots = [bossSpot()], far = wallSpot(`${LV.id}#kas#${HEIST.day || 0}`, 10, 99, spots); if (far) spots.push(far.p);
+      const wood = lam({ color: 0x8a6a42 }), soil = lam({ color: 0x3a2618 }), leaf = lam({ color: 0x6aa83a, emissive: 0x0c1a04 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false });
+      for (const p of spots) {
+        const g = new THREE.Group(); g.position.copy(p);
+        const tbl = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.72, 0.5), wood); tbl.position.y = 0.36; g.add(tbl);
+        const tray = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.08, 0.38), soil); tray.position.y = 0.76; g.add(tray);
+        for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 5), leaf); sp.position.set(-0.24 + (i % 4) * 0.16, 0.86, -0.08 + Math.floor(i / 4) * 0.16); g.add(sp); }
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), glass); dome.scale.set(1.05, 0.75, 0.68); dome.position.y = 0.8; g.add(dome);
+        const glow = glowRing(0x8ad84a); g.add(glow); root.add(g);
+        const x = { g, glow, p: p.clone(), taken: false }; HS.fx.push(x); HS.seeds.push(x);
+      }
+    }
+    if (HEIST.kind === 'ruim') {
+      const holder = pickG('keys'), s0 = wallSpot(`${LV.id}#ruim#${HEIST.day || 0}`, 7, 99, [bossSpot()]);
+      const p = s0 ? s0.p : bossSpot(), g = new THREE.Group(); g.position.copy(p); if (s0) g.rotation.y = Math.atan2(-s0.wall[0], -s0.wall[1]);
+      const steel = new THREE.MeshStandardMaterial({ color: 0x2f5a7a, metalness: 0.45, roughness: 0.6 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.62, 0.6), steel); body.position.y = 0.31; g.add(body);
+      for (let i = -3; i <= 3; i++) { const rib = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.6, 0.62), steel); rib.position.set(i * 0.12, 0.31, 0); g.add(rib); }
+      const lidG = new THREE.Group(); lidG.position.set(0, 0.62, -0.3); g.add(lidG);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.07, 0.64), steel); lid.position.set(0, 0.035, 0.3); lidG.add(lid);
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.05), new THREE.MeshStandardMaterial({ color: 0xd8b04a, metalness: 0.8, roughness: 0.3 })); lock.position.set(0, 0.52, 0.32); g.add(lock);
+      const stencil = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.14), new THREE.MeshBasicMaterial({ map: canvasTex(128, 36, (c) => { c.fillStyle = '#e8e0c8'; c.font = 'bold 22px monospace'; c.textAlign = 'center'; c.fillText('FRAGILE', 64, 26); }), transparent: true })); stencil.position.set(0, 0.32, 0.305); g.add(stencil);
+      const goods = new THREE.Group(); goods.visible = false; g.add(goods);
+      for (let i = 0; i < 2; i++) { const bun = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.36), lam({ color: 0x6a5a3a })); bun.position.set(-0.2 + i * 0.4, 0.52, 0); goods.add(bun); }
+      const glow = glowRing(0x6ab8e8); g.add(glow); root.add(g); HS.fx.push({ g });
+      HS.box = { g, glow, lidG, lock, goods, open: false, left: 2, p: p.clone() };
+      if (holder) { holder.userData.foe.keys = true;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 6, 14), new THREE.MeshStandardMaterial({ color: 0xd8b04a, metalness: 0.9, roughness: 0.25, emissive: 0x3a2a08 })); ring.position.set(0.24, 0.92, 0.05); ring.rotation.y = Math.PI / 2;
+        holder.add(ring); HS.fx.push({ g: ring, parent: holder }); HS.keys = { holder, ring, drop: null, have: false };
+      } else HS.keys = { holder: null, drop: null, have: true }; // nobody to carry them: the chest was left open
+    }
+  }
+  function factionTick() {
+    const t = performance.now();
+    for (const x of HS.seeds) if (!x.taken) x.glow.material.opacity = 0.4 + Math.sin(t * 0.006 + x.p.x) * 0.3;
+    const B = HS.box, K = HS.keys; if (!B) return;
+    B.glow.material.opacity = (B.open && !B.left) ? 0 : 0.4 + Math.sin(t * 0.006) * 0.3;
+    if (K && K.holder && !K.drop && !K.have && !K.holder.userData.foe.alive) { // asleep or worse: the keys fall out of his pocket
+      const e = K.holder; e.remove(K.ring);
+      const g = new THREE.Group(); g.position.set(e.position.x + 0.4, 0, e.position.z + 0.2);
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 6, 14), new THREE.MeshStandardMaterial({ color: 0xd8b04a, metalness: 0.9, roughness: 0.25, emissive: 0x4a3a08 })); r.rotation.x = Math.PI / 2; r.position.y = 0.03; g.add(r);
+      const k = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.04), r.material); k.position.set(0.12, 0.03, 0); g.add(k);
+      const glow = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.4, 20), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.7, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.04; g.add(glow);
+      root.add(g); HS.fx.push({ g }); K.drop = { g, glow }; popup(g.position, 'KEYS DROPPED', '#ffd23a', true);
+    }
+    if (K && K.drop && !K.have) K.drop.glow.material.opacity = 0.4 + Math.sin(t * 0.01) * 0.3;
+  }
+  const nearP = (p, r) => Math.hypot(p.x - player.position.x, p.z - player.position.z) < r;
+  function factionTarget() { // what E would do right now: { label, act }
+    if (!M.active || !HEIST || P.dead || ARR) return null;
+    const cap = HEIST.cap || 3, full = () => HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:')).length >= cap;
+    for (const x of HS.seeds || []) if (!x.taken && nearP(x.p, 1.3)) return { o: x.g, label: 'Heirloom seeds · take the tray', act: () => {
+      if (full()) { toast('BAG FULL', 'Empty the bag in the Oofmobiel first.', 2.2); return; }
+      x.taken = true; x.g.visible = false; HS.bag.push('seeds'); popup(player.position, 'HEIRLOOM SEEDS!', '#8ad84a', true); sfx('pick'); alertNoise(player.position, 1); } };
+    const K = HS.keys, B = HS.box;
+    if (K && K.drop && !K.have && nearP(K.drop.g.position, 1.2)) return { o: K.drop.g, label: 'Keys · pick them up', act: () => { K.have = true; K.drop.g.visible = false; popup(player.position, 'GOT THE KEYS', '#ffd23a', true); beep(1500, 0.05, 'triangle', 0.04); beep(1900, 0.06, 'triangle', 0.03); } };
+    if (B && nearP(B.p, 1.4) && !(B.open && !B.left)) {
+      if (!B.open) return { o: B.g, label: K && K.have ? 'Smuggler\'s chest · unlock it' : 'Smuggler\'s chest · locked', act: () => {
+        if (!(K && K.have)) { toast('LOCKED', 'A brass padlock. One of the guards has the keys on his belt: put him to sleep and take them.', 3); beep(220, 0.08, 'square', 0.03); return; }
+        B.open = true; B.lock.visible = false; B.lidG.rotation.x = -1.9; B.goods.visible = true; alertNoise(player.position, 2); beep(700, 0.05, 'square', 0.03); setTimeout(() => beep(420, 0.12, 'triangle', 0.04), 120); popup(player.position, 'CHEST OPEN · 2 BUNDLES', '#6ab8e8', true); } };
+      return { o: B.g, label: `Smokkelwaar · take a bundle (${B.left} left)`, act: () => {
+        if (full()) { toast('BAG FULL', 'Carry it out to the Oofmobiel, then come back for the other bundle.', 2.5); return; }
+        B.left--; if (B.goods.children[B.left]) B.goods.children[B.left].visible = false; HS.bag.push('smokkel'); popup(player.position, '+1 SMOKKELWAAR (HOT)', '#6ab8e8', true); sfx('pick'); } };
+    }
+    return null;
+  }
+  addInteract({ get obj() { const t = factionTarget(); return t ? t.o : van; }, pos: () => { const t = factionTarget(); return t ? t.o.position : van.position; }, r: 1.5,
+    enabled: () => !!factionTarget(), label: () => (factionTarget() || { label: '' }).label, act: () => { const t = factionTarget(); if (t) t.act(); } });
   function setPower(off) { // dims every lamp; keeps night vision's own light boost consistent
     const nv = nvOn; if (nv) nightVision(false);
     if (off) { lightSave = { l: lights.map(([l]) => l.intensity), hemi: hemi.intensity, sun: sun.intensity }; lights.forEach(([l]) => { l.intensity = 0; }); hemi.intensity *= 0.32; sun.intensity *= 0.25; }
@@ -1593,6 +1695,8 @@ export function initMission(ctx) {
     if (k === 'bug') { const n = HS.bugs.filter((b) => b.done).length; return n >= HS.bugs.length ? 'BUGS PLANTED ✓ · BACK TO THE VAN' : `PLANT THE BUGS ${n}/${HS.bugs.length}`; }
     if (k === 'spook') return HS.failed ? '' : `GHOST CONTRACT · NO ALARM, NO KILLS${R.kills ? ' · BLOWN' : ''}`;
     if (k === 'stroom') return 'BLACKOUT · TORCHES SEE FAR';
+    if (k === 'kas') { const n = HS.banked.filter((x) => x === 'seeds').length, all = (HS.seeds || []).length; return n >= all ? 'SEEDS IN THE VAN ✓ · DRIVE HOME' : `HEIRLOOM SEEDS ${n}/${all} IN THE VAN${HS.bag.includes('seeds') ? ' · TO THE VAN' : ''}`; }
+    if (k === 'ruim') { const n = HS.banked.filter((x) => x === 'smokkel').length; return n >= 2 ? 'SMOKKELWAAR IN THE VAN ✓' : HS.box && HS.box.open ? `SMOKKELWAAR ${n}/2 IN THE VAN` : HS.keys && HS.keys.have ? 'GOT THE KEYS · OPEN THE CHEST' : 'FIND THE GUARD WITH THE KEYS'; }
     if (k === 'blokaas') { const all = (HS.docs || []).length, got = (HS.docs || []).filter((d) => d.taken).length; return HS.failed ? 'GESNAPT · TO THE VAN' : `PAPERWORK ${got}/${all}${got && HS.bag.some((x) => String(x).startsWith('doc:')) ? ' · TO THE VAN' : ''}`; }
     return HS.kos ? `SLEEPING GUARDS ${HS.kos}` : '';
   }
@@ -2615,7 +2719,7 @@ export function initMission(ctx) {
     if (P.dead && f.state === 'chase') f.state = 'idle';
     let tvx = 0, tvz = 0, face = null;
     const goTo = (x, z, sp) => { f.pathT -= dt; if (f.pathT <= 0 || !f.path || !f.path.length) { f.pathT = 0.45; f.path = path(e.position, new THREE.Vector3(x, 0, z)); }
-      if (f.path && f.path.length) { const t = f.path[0], ddx = t.x - e.position.x, ddz = t.z - e.position.z, l = Math.hypot(ddx, ddz); if (l < 0.3) f.path.shift(); else { tvx = ddx / l * sp; tvz = ddz / l * sp; face = Math.atan2(ddx, ddz); } return true; } return false; };
+      if (f.path && f.path.length) { const t = f.path[0], ddx = t.x - e.position.x, ddz = t.z - e.position.z, l = Math.hypot(ddx, ddz); if (l < 0.3) f.path.shift(); else { tvx = ddx / l * sp * (f.spdX || 1); tvz = ddz / l * sp * (f.spdX || 1); face = Math.atan2(ddx, ddz); } return true; } return false; }; // spdX: a Noshgey fietskoerier
     switch (f.state) {
       case 'idle':
         if (mate) { face = Math.atan2(mate.position.x - e.position.x, mate.position.z - e.position.z); // bickering: face each other, trade lines
@@ -2639,7 +2743,7 @@ export function initMission(ctx) {
           if (bi && (dist > 2.5 || !see)) { const ddx = bi.g.position.x - e.position.x, ddz = bi.g.position.z - e.position.z; tvx = ddx / (bd || 1) * 3.2; tvz = ddz / (bd || 1) * 3.2; face = Math.atan2(ddx, ddz);
             if (bd < 0.5) { setFoeWeapon(e, bi.id); root.remove(bi.g, bi.ring); items.splice(items.indexOf(bi), 1); f.react = 0.5; say(u.bubble, 'Hebbes!', '#ff7a1a'); } break; } }
         if (see) { face = ang;
-          if (W2.melee) { const sp = (f.weapon ? 3.6 : 3.4) * (FT ? FT.speed : 1);
+          if (W2.melee) { const sp = (f.weapon ? 3.6 : 3.4) * (FT ? FT.speed : 1) * (f.spdX || 1);
             if (dist > 0.85) { // melee Lampas path round furniture instead of running into it
               const direct = !isBlock(cellAt(e.position.x + dx / dist * 0.7, e.position.z + dz / dist * 0.7));
               if (direct) { tvx = dx / dist * sp; tvz = dz / dist * sp; } else goTo(pp.x, pp.z, sp);

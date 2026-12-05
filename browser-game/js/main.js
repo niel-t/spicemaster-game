@@ -1732,12 +1732,13 @@ const UNLOCK = {
 };
 const canDo = (k) => (k === 'rank1' ? rankNow() >= 1 : k === 'heist' ? !!(state.heists && state.heists.done && state.heists.done.tutorial) : UNLOCK[k] ? UNLOCK[k].ok() : true);
 const ws = createWorkshop({ actOpen: (n) => actOpen(n), rank: rankNow, state, econ, addMoney, toast, beep, haggle, save: () => writeSave() });
-const actOpen = (n) => (n === 2 ? NOSH.some(([, id]) => owns(id)) : n === 3 ? ABD.some(([, id]) => owns(id)) : true); // per-act extras: hold a joint in that act
+const actOpen = (n) => (n === 2 ? econ.feat('a2parts') : n === 3 ? econ.feat('a3parts') : true); // per-act extras: a first joint in that act (milestones a2in / a3in, js/economy.js)
+const actNights = (f) => (f === 'noshgey' ? econ.feat('a2nights') : f === 'abdavissies' ? econ.feat('a3nights') : true); // their night targets and sieges: halfway through the act
 const garage = createGarage({ books: () => henk, bills: () => bills, tip: (k) => tips.show(k), actOpen, rank: rankNow, state, econ, addMoney, toast, save: () => writeSave(), onPaint: (c) => paintVan(c), phone: () => phone, livery: () => liveryNow() });
 const crew = createCrew({ can: canDo, state, econ, ws, addMoney, toast, save: () => writeSave() });
 bills = createBills({ state, econ, garage, crew, loods: () => loods, woning: () => woning, rank: () => rankNow(), addMoney, toast, tip: (k) => tips.show(k), save: () => writeSave(),
   eligible: () => !!state.table && state.step === 'free' && !tutorial.active(), dayName: (d) => (world ? world.cal(d).wdName : '') });
-const heists = createHeists({ extraTarget: () => (blokaas ? blokaas.heistTarget() : null), rank: rankNow, state, econ, garage, addMoney, toast, save: () => writeSave(), closePC: () => closePC(),
+const heists = createHeists({ nightsOpen: (f) => actNights(f), extraTarget: () => (blokaas ? blokaas.heistTarget() : null), rank: rankNow, state, econ, garage, addMoney, toast, save: () => writeSave(), closePC: () => closePC(),
   levels: () => JOINTS.map(([name, id, , ok]) => ({ id, name, faction: NOSH.some((j) => j[1] === id) ? 'noshgey' : ABD.some((j) => j[1] === id) ? 'abdavissies' : PARA.some((j) => j[1] === id) ? 'paravim' : 'lampas', owned: owns(id), unlocked: typeof ok === 'function' ? !!ok() : id === 'spekbuurt' || owns('spekbuurt') })),
   go: function heistGo(id, h) { // drive there first, park round the corner, then the night begins
     if (mission.active || tripOn()) return; if (!econ.canRaid()) { raidRefused(); return; }
