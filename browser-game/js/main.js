@@ -984,9 +984,9 @@ const whPaint = {}; // floor paint that moves with its machine
   const ghost = (done, fn) => { const g = new THREE.Group(), GK = kit(); wh.add(g); fn(rectOf(liner(GK)), (t, x, z, w, ry = 0) => stencil(t, x, z, w, '#f4f2ec', g, ry)); const m = GK.build(); if (m) g.add(m); whZones.push({ g, done }); };
   const has = (id) => !!(loods && loods.has(id));
   ghost(() => !!(loods && loods.ensure().racks > 0), (r, s) => { r(WH.x0 + 0.2, -16.7, -9.65, -13.4, WHT, true); s('PALLETSTELLING', -9.3, -15.05, 2.6, Math.PI / 2); });
-  ghost(() => has('menger1'), (r, s) => { r(-3.95, -16.75, -1.6, -15.2, WHT, true); s('MENGMACHINE', -2.76, -17.3, 2.3); });
+  ghost(() => has('menger1') || has('hal'), (r, s) => { r(-3.95, -16.75, -1.6, -15.2, WHT, true); s('MENGMACHINE', -2.76, -17.3, 2.3); }); // with De Hal the machines go onto the hall floor
   ghost(() => has('molen'), (r, s) => { r(-7.25, -15.85, -5.35, -13.95, WHT, true); s('KRUIDENMOLEN', -6.3, -13.6, 2.3); });
-  ghost(() => has('inpak'), (r, s) => { r(-1.3, -8.8, WH.x1 - 0.45, -7.6, WHT, true); s('INPAKMACHINE', -0.4, -9.25, 2.1); });
+  ghost(() => has('inpak') || has('hal'), (r, s) => { r(-1.3, -8.8, WH.x1 - 0.45, -7.6, WHT, true); s('INPAKMACHINE', -0.4, -9.25, 2.1); });
   ghost(() => has('hal'), (r, s) => { r(-5.65, WH.z0 + 0.25, -3.55, -19.7, WHT, true); s('DEUR NAAR DE HAL', -4.6, -19.4, 2.6); });
   ghost(() => has('roldeur') || has('hal'), (r, s) => { s('STALEN ROLDEUR', (WH.doorX0 + WH.doorX1) / 2, WH.z1 - 0.7, 2.6); });
   // the Laadzone is only there while the trucks stop at the shed (js/goederen.js): with De Hal built the floor is free
@@ -1003,6 +1003,28 @@ const whPaint = {}; // floor paint that moves with its machine
     stencil('KOFFIE', -3.15, -9.25, 1.1, '#f4f2ec', g);
     const m = GK.build(); if (m) { m.castShadow = true; g.add(m); }
     whZones.push({ g, done: () => !has('hal'), sols: [solid(-3.85, -2.55, -7.75, -7.15), solid(-3.95, -2.35, -8.95, -8.25)] }); }
+  // With De Hal built the line stands on the hall floor (js/productie.js), so the MENGERIJ and INPAK paint in the shed go, and
+  // their floor gets a new use (2026-12-05): the old Mengerij is where the kade orders wait in rolcontainers for the 13
+  // shopkeepers of the Kipkruidenkade (js/winkels.js), and the old Inpak corner by the door holds the leeggoed: empty vaten
+  // going back to the Groothandel, the steekwagen and a spare pallet truck.
+  for (const k of ['mixer', 'pack']) whZones.push({ g: whPaint[k], done: () => has('hal') });
+  { const g = new THREE.Group(), GK = kit(), ln = liner(GK), rc = rectOf(ln); wh.add(g);
+    const BLUE = 0x2a5aa8, STEEL = 0x9aa2aa, DARK = 0x2a2c30;
+    // KADE-ORDERS: three rolcontainers in a row, wire cages on castors, blue bags inside with a white order slip
+    rc(-2.95, -16.95, -1.65, -14.25, Y); stencil('KADE-ORDERS', -3.65, -15.6, 2.4, '#f2c31a', g, Math.PI / 2);
+    [[-16.45, 5], [-15.6, 3], [-14.75, 6]].forEach(([z, nb], ci) => { const x = -2.3;
+      GK.box(0.8, 0.05, 0.7, STEEL, x, 0.14, z); for (const dx of [-0.34, 0.34]) for (const dz of [-0.29, 0.29]) GK.cyl(0.05, 0.05, 0.05, DARK, x + dx, 0.06, z + dz, 8, Math.PI / 2);
+      for (const dz of [-0.33, 0.33]) { for (let v = 0; v < 6; v++) GK.box(0.015, 1.55, 0.015, STEEL, x - 0.38 + v * 0.152, 0.94, z + dz); for (const hy of [0.45, 0.9, 1.35, 1.7]) GK.box(0.8, 0.015, 0.015, STEEL, x, hy, z + dz); }
+      for (let v = 0; v < 5; v++) GK.box(0.015, 1.55, 0.015, STEEL, x - 0.38, 0.94, z - 0.3 + v * 0.15); for (const hy of [0.45, 0.9, 1.35, 1.7]) GK.box(0.015, 0.015, 0.68, STEEL, x - 0.38, hy, z); // the back panel faces the wall side
+      GK.box(0.6, 0.02, 0.62, STEEL, x, 0.92, z); // the middle shelf
+      for (let b = 0; b < nb; b++) { const lv = b < 3 ? 0 : 1, sl = b % 3, by = lv ? 1.06 : 0.28, bz = z - 0.2 + sl * 0.2; GK.box(0.46, 0.26, 0.17, BLUE, x + 0.02, by, bz, (b * 0.13) % 0.2 - 0.1); GK.box(0.14, 0.1, 0.005, 0xf4f2ec, x + 0.12, by + 0.03, bz + 0.088); }
+      GK.box(0.12, 0.16, 0.005, [0xffe08a, 0xf4f2ec, 0x9ad0ff][ci], x + 0.25, 1.55, z + 0.34); }); // the shop's order slip, clipped to the cage
+    // LEEGGOED: empty vaten, lids off (a pale fibre bottom inside the rim), back to the Groothandel on the next truck; the steekwagen; a spare pallet truck
+    rc(-1.45, -8.95, WH.x1 - 0.3, -7.45, WHT); stencil('LEEGGOED', -0.35, -9.25, 1.7, '#f4f2ec', g);
+    for (const [vx, vz, st] of [[-0.95, -8.55, 2], [-0.4, -8.55, 1], [-0.95, -7.95, 1], [-0.4, -7.95, 2], [0.15, -8.55, 1]]) for (let k = 0; k < st; k++) { GK.cyl(0.27, 0.25, 0.8, [0x8a6a3a, 0x9a7a48][(k + Math.round(vx * 10)) % 2], vx, 0.4 + k * 0.12, vz, 14); GK.cyl(0.275, 0.275, 0.02, 0x6a4a26, vx, 0.8 + k * 0.12, vz, 14); GK.cyl(0.22, 0.22, 0.02, 0xc8a878, vx, 0.805 + k * 0.12, vz, 14); }
+    GK.box(0.5, 0.03, 0.18, DARK, 0.45, 0.04, -7.75); for (const dx of [-0.2, 0.2]) GK.box(0.035, 1.2, 0.035, 0xd8202a, 0.45 + dx, 0.62, -7.62, 0, -0.18); GK.box(0.44, 0.035, 0.035, 0xd8202a, 0.45, 1.18, -7.52); for (const dx of [-0.25, 0.25]) GK.cyl(0.11, 0.11, 0.06, DARK, 0.45 + dx, 0.11, -7.6, 10, 0, 0, Math.PI / 2); // the steekwagen, leaning on the front wall
+    const m = GK.build(); if (m) { m.castShadow = true; g.add(m); }
+    whZones.push({ g, done: () => !has('hal'), sols: [solid(-2.75, -1.85, -16.85, -14.35), solid(-1.25, 0.45, -8.85, -7.65)] }); }
 }
 function whZoneTick() { for (const q of whZones) { let d = false; try { d = q.done(); } catch (e) { /* the loods is not set up yet */ } if (q.g.visible === d || (q.sols && q.sols[0].off !== d)) { q.g.visible = !d; if (q.sols) for (const s of q.sols) s.off = d; } } } // every frame: six cheap checks
 const hokDoor = { leaf: null, pl: null }; // Het Hok: an open doorway while Eddy lives there, a shut storage door after the move
@@ -3664,7 +3686,7 @@ function tick(ts) {
   if (johan && !mOn) johan.update(dt);
   if (venues && !mOn) venues.update(dt);
   buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wijk && wijk.active && !mission.active ? wijk.town : null); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (top10) top10.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
-  world.update(dt, player.position, state.step !== 'title' && !mOn && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(pahuis && pahuis.inside()) && !(henk && henk.inside()) && !isInside(player.position) && !(venues && venues.inside())); // rain, snow and lightning on the street (js/kaasweer.js)
+  world.update(dt, player.position, state.step !== 'title' && !mOn && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(pahuis && pahuis.inside()) && !(henk && henk.inside()) && !isInside(player.position) && !(loods && loods.inside()) && !(venues && venues.inside())); // rain, snow and lightning on the street (js/kaasweer.js)
   { const P_ = player.position; // the song restyles inside some buildings (js/music.js setStyle), and goes back to the street version outside
     music.setStyle(mOn || tripOn() ? null : venues && venues.inClub(P_) ? 'disco' : venues && venues.inShow(P_) ? 'bollywood' : isInShop(P_) ? 'russian' : isInJoint(P_) ? 'arabic' : null); }
   if (prod && !mOn) prod.update(dt);
