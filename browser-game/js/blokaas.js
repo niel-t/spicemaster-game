@@ -513,7 +513,7 @@ export function createBlokaas(d) {
     if (got.includes('bestellingen') && econ.addRep) econ.addRep(40);
     if (res.crates) { const e = econ.ensure(), k = 'fenegriek:std'; e.stock[k] = +((e.stock[k] || 0) + res.crates * 5).toFixed(2); lines.push(`${res.crates * 5} kg of their fenegriek in your warehouse.`); }
     perks();
-    if (res.failed || res.loud) { const fine = 150; d.addMoney(-fine); lines.push(`Hans logged you at the exact minute and Conny called the police: a <b>W ${fine}</b> fine in the post.`); queue('caught'); note('caught'); }
+    if (res.failed || res.loud) { const fine = d.fine ? d.fine(150) : 150; d.addMoney(-fine); lines.push(`Hans logged you at the exact minute and Conny called the police: a <b>W ${fine}</b> fine in the post.`); queue('caught'); note('caught'); }
     else if (got.length) { if (econ.addRep) econ.addRep(80 + got.length * 20); queue('heist'); note('heist'); lines.push('Nobody saw you. Hans will find folder 4 slightly out of line in the morning.'); }
     if (!lines.length) lines.push('You drove home from Almere with nothing. The hall is still there. So are they.');
     toast(res.failed || res.loud ? 'BLOKAAS · GESNAPT' : 'BLOKAAS · INBRAAK', lines.join('<br>'), 9);

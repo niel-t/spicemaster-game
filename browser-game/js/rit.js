@@ -196,7 +196,7 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
 body.touch #ritRant{bottom:calc(196px + env(safe-area-inset-bottom));font-size:13.5px}`; document.head.appendChild(st); }
   function rant(set, extra) { const he = Math.random() < 0.4, pool = typeof set === 'object' ? (he ? set.he : set.nl) : set === 'honk' ? (he ? HONK_HE : HONK_NL) : he ? RANT_HE : RANT_NL, l = pool[Math.floor(Math.random() * pool.length)];
     rantEl.innerHTML = (Array.isArray(l) ? `<span class="he">${RLI}${l[0]}${PDI}</span><small>${l[1]} · ${l[2]}</small>` : l) + (extra ? `<small><b>${extra}</b></small>` : ''); rantEl.style.display = 'block'; rantT = 3.4; }
-  const pol = createSnelPolitie({ THREE, kit: deps.kit, lam: deps.lam, makeCar: deps.makeCar, beep: deps.beep, toast: deps.toast, rant: (set, extra) => rant(set, extra), nightK: deps.nightK, cars: () => cars, Z0, LW, SEDGE, NEDGE, X0,
+  const pol = createSnelPolitie({ fineMul: deps.fineMul, THREE, kit: deps.kit, lam: deps.lam, makeCar: deps.makeCar, beep: deps.beep, toast: deps.toast, rant: (set, extra) => rant(set, extra), nightK: deps.nightK, cars: () => cars, Z0, LW, SEDGE, NEDGE, X0,
     onPolice: (k, data) => { ev('police', { kind: k, ...data }); if (deps.onPolice) try { deps.onPolice(k, data); } catch (e) { console.error(e); } } });
   const polInfo = () => ({ B: veh.B, van: (R.opts.van && R.opts.van.name) || 'Oofmobiel', route: R.route.a, to: R.opts.to });
   // ---- cruise control and bananas (2026-11-30). C sets the cruise to the speed you are doing (+ and - change it by 5 km/u,

@@ -109,7 +109,7 @@ export function createMabootaLaw(deps) {
         deps.dialogue([[B, 'I know. Half the Kipkruidenkade called the bureau to say you’re a good lad who helps out. Mevrouw Bos even. Mevrouw Bos!'], [B, 'So: a warning, one more time. Don’t make me regret it.']], end);
       });
     } else {
-      const fine = Math.min(3000, 250 * (n - 2) + 150 * (reps.length - 1) + 200 * hits), pSearch = Math.min(0.9, 0.5 + 0.1 * (n - 3) + 0.1 * hits);
+      const fine0 = Math.min(3000, 250 * (n - 2) + 150 * (reps.length - 1) + 200 * hits), fine = deps.fine ? deps.fine(fine0) : fine0, pSearch = Math.min(0.9, 0.5 + 0.1 * (n - 3) + 0.1 * hits);
       choice(B, `Meneer Eddy. ${what[0].toUpperCase() + what.slice(1)}. I warned you twice. That is a fine of <b>${fmt(fine)}</b>.`, [`Pay ${fmt(fine)}`, 'Deny everything'], (i) => {
         if (i === 0) {
           const paid = Math.min(state.money, fine); deps.addMoney(-paid); toast('FINE PAID', `${fmt(paid)} to the gemeente. Keep the Maboota holstered in public.`, 4);

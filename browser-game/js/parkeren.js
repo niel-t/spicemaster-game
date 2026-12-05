@@ -57,6 +57,7 @@ export function createParkeren(deps) {
   }
   const hideChip = () => { if (chipT > 0) return; chip.style.display = 'none'; chipKey = ''; };
 
+  const fineOf = (k) => Math.max(5, Math.round(FINES[k] * (deps.fineMul ? deps.fineMul() : 1) / 5) * 5); // (2026-12-05) grows with Eddy's rank (js/boete.js)
   // ---- where is this car standing, and how well? v: a vehicle of the ride system (B: x, z, h; half, width)
   function judge(x, z, h, half, width) {
     const fx = Math.sin(h), fz = Math.cos(h), sx = Math.cos(h), sz = -Math.sin(h), L = half, W = width / 2;
@@ -66,22 +67,22 @@ export function createParkeren(deps) {
     const ang = Math.acos(Math.min(1, Math.abs(fx))) * 180 / Math.PI; // 0 = straight along the kerb
     for (const S of deps.streets()) {
       if (x < S.x0 || x > S.x1) continue;
-      for (const zb of S.zebras || []) if (x + 0 > zb[0] - 0.4 && x < zb[1] + 0.4 && z > S.lanes[0] - 2.2 && z < S.lanes[1] + 2.2 && xmax > zb[0] && xmin < zb[1]) return { kind: 'zebra', S, fine: FINES.zebra };
+      for (const zb of S.zebras || []) if (x + 0 > zb[0] - 0.4 && x < zb[1] + 0.4 && z > S.lanes[0] - 2.2 && z < S.lanes[1] + 2.2 && xmax > zb[0] && xmin < zb[1]) return { kind: 'zebra', S, fine: fineOf('zebra') };
       for (const bay of S.bays) {
         if (z < bay.z0 - 0.7 || z > bay.z1 + 0.7) continue;
         const sg = bay.segs.find((q) => x >= q[0] && x < q[1]); if (!sg || (bay.skip && bay.skip(x))) continue;
         const k = Math.floor((x - sg[2]) / BAY), bx0 = sg[2] + k * BAY, bx1 = bx0 + BAY;
         const overRoad = Math.max(0, bay.road > 0 ? zmax - bay.z1 : bay.z0 - zmin), overLine = Math.max(0, bx0 - xmin, xmax - bx1);
         const r = { S, bay, rect: [bx0, bx1, bay.z0, bay.z1], ang, overRoad, overLine };
-        if (ang <= 9 && overRoad <= 0.4 && overLine <= 0.3) return { ...r, kind: 'netjes', ok: true };
+        if (ang <= 10 && overRoad <= 0.6 && overLine <= 0.45) return { ...r, kind: 'netjes', ok: true }; // (2026-12-05) a little more room: a 5.2 m van in a 5.6 m bay
         if (overLine > 1.6) return { ...r, kind: 'twee', ticket: true };
         if (overRoad > 1.1) return { ...r, kind: 'insteek', ticket: true, block: overRoad > 1.6 };
-        if (ang > 9) return { ...r, kind: 'scheef', ticket: true, soft: ang <= 16 && overRoad <= 0.7 };
+        if (ang > 10) return { ...r, kind: 'scheef', ticket: true, soft: ang <= 16 && overRoad <= 0.7 };
         return { ...r, kind: overRoad > 0.4 ? 'insteek' : 'lijn', ticket: true, soft: overLine <= 0.8 && overRoad <= 0.7 };
       }
       const lap = Math.min(zmax, S.lanes[1]) - Math.max(zmin, S.lanes[0]);
-      if (lap > 0.7) return { kind: 'rijbaan', S, fine: FINES.rijbaan, block: true };
-      for (const pv of S.paves || []) if (z > pv[0] && z < pv[1]) return { kind: pv[2], S, fine: FINES[pv[2]] };
+      if (lap > 0.7) return { kind: 'rijbaan', S, fine: fineOf('rijbaan'), block: true };
+      for (const pv of S.paves || []) if (z > pv[0] && z < pv[1]) return { kind: pv[2], S, fine: fineOf(pv[2]) };
     }
     return null; // somewhere the rules don't reach (a plein, a dwarsstraat, the far quay): nobody minds
   }
