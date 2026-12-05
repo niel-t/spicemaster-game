@@ -104,7 +104,7 @@ export function createSnelPolitie(d) {
     if (!parent) return false;
     if (!on) {
       if (cool > 0 && reason !== 'ram' && reason !== 'parked') return false;
-      on = true; stars = reason === 'ram' ? 2 : 1; hold = 0; away = true; // 'away' fires only after they were close once debate = null; debateCool = 0; chatT = 7; rantT = 0; ctxT = 0;
+      on = true; stars = reason === 'ram' ? 2 : 1; hold = 0; away = true; debate = null; debateCool = 0; chatT = 7; rantT = 0; ctxT = 0; // 'away' fires only after they were close once
       vars = { van: ctx.van || 'Oofmobiel', route: ctx.route || 'A10', to: ctx.to || 'de stad' };
       const free = units.filter((u) => u.mode !== 'chase' && u !== fromU); let n = stars; if (fromU) { spawnFrom(fromU); n--; } for (let i = 0; i < n && i < free.length; i++) spawn(free[i], ctx.B);
       say(reason === 'banaan' ? BANAAN : pick(START)); d.rant({ nl: SEE_NL, he: SEE_HE }); rantT = 9;
@@ -127,7 +127,7 @@ export function createSnelPolitie(d) {
   // a patrol car waiting on the vluchtstrook this trip (or not): it joins the moment Eddy blasts past
   function park(x) { const u = units[2]; if (!u) return; u.mode = x ? 'parked' : 'off'; u.g.visible = !!x; if (x) { u.g.position.set(x, 0, SEDGE - 1.3); u.g.rotation.y = 0; u.v = 0; u.tz = u.g.position.z; } }
   function shift(dx) { for (const u of units) u.g.position.x += dx; }
-  const close = (B) => on && active().some((u) => Math.abs(u.g.position.x - B.x) < 110);
+  const close = (B) => on && active().some((u) => Math.hypot(u.g.position.x - B.x, u.g.position.z - B.z) < 110); // (2026-12-05) real distance: up the afrit and down to the town they can't follow, so it counts as gaining on them
   const hb = (ax, az, ahx, ahz, bx, bz, bhx, bhz) => Math.abs(ax - bx) < ahx + bhx && Math.abs(az - bz) < ahz + bhz;
   const laneZ = (z) => Z0 + Math.max(-1, Math.min(1, Math.round((z - Z0) / LW))) * LW;
   // ctx: { B, sp, cars, works, damage(n), arrest(fine), t }
@@ -168,7 +168,7 @@ export function createSnelPolitie(d) {
         if (alt.length) { tz = alt.sort((a, b) => Math.abs(a - B.z) - Math.abs(b - B.z))[0]; vt = Math.min(vt, bc.vv + 2 + gapA * 0.6); } else { tz = stay; vt = Math.min(vt, bc.vv - 1 + (gapA - 4) * 0.4); }
       }
       vt = Math.max(0, Math.min(VPOL, vt)); u.v += Math.max(-16 * dt, Math.min(ACC * (1 - u.v / (VPOL + 4)) * dt * 1.6, vt - u.v)); p.x += u.v * dt;
-      u.tz = tz; p.z += (tz - p.z) * Math.min(1, dt * (u.duw > 0 ? 3.2 : stopping ? 1.1 : 1.9)); // the blocker is a beat late on a swerve p.z = Math.max(Z0 - LW * 1.2, Math.min(SEDGE - 1.3, p.z)); u.g.rotation.y = -(tz - p.z) * 0.04;
+      u.tz = tz; p.z += (tz - p.z) * Math.min(1, dt * (u.duw > 0 ? 3.2 : stopping ? 1.1 : 1.9)); p.z = Math.max(Z0 - LW * 1.2, Math.min(SEDGE - 1.3, p.z)); u.g.rotation.y = -(tz - p.z) * 0.04; // the blocker is a beat late on a swerve
       u.stop.visible = stopping;
       for (const q of act0) if (q !== u && Math.abs(q.g.position.z - p.z) < 1.8 && q.g.position.x > p.x && q.g.position.x - p.x < u.half * 2 + 1.5) { u.v = Math.min(u.v, q.v - 0.5); p.x = Math.min(p.x, q.g.position.x - u.half * 2 - 1.5); } // no stacking on each other
       // the accu: 160 km/u eats it
@@ -179,7 +179,7 @@ export function createSnelPolitie(d) {
       if (hitWork && u.grace <= 0) { out(u, 'works'); continue; }
       const hc = ctx.cars.find((c) => !c.wreck && hb(p.x, p.z, u.half, 0.95, c.g.position.x, c.g.position.z, c.half, 1.0));
       if (hc) { if (u.v - hc.vv > 7 && p.x < hc.g.position.x && u.grace <= 0) { out(u, hc.truck ? 'truck' : 'car'); hc.vv *= 0.6; continue; } if (p.x < hc.g.position.x) { u.v = Math.min(u.v, hc.vv - 1); p.x = Math.min(p.x, hc.g.position.x - hc.half - u.half - 0.1); } else { hc.vv = Math.min(hc.vv, u.v - 1); hc.g.position.x = Math.min(hc.g.position.x, p.x - hc.half - u.half - 0.1); } }
-      if (hb(p.x, p.z, u.half, 0.95, B.x, B.z, 2.3, 1.0)) {
+      if (!ctx.up && hb(p.x, p.z, u.half, 0.95, B.x, B.z, 2.3, 1.0)) { // (not while Eddy crosses over them on the viaduct)
         const behind = B.x < p.x - 1.5, side = Math.abs(B.z - p.z) > 1.3;
         if (side) { B.z += Math.sign(B.z - p.z) * 7 * dt; p.z -= Math.sign(B.z - p.z) * 3 * dt; if (u.duw > 0) { u.duw = 0; ctx.damage(4); d.beep(80, 0.14, 'sawtooth', 0.05); } }
         else if (behind) { const rel = B.v - u.v; if (rel > 7) { ctx.damage(3); vars.n = u.n; if (stars < 3) say([pick(RAMMED)]); trigger('ram', ctx.info); d.rant({ nl: RAM_NL, he: SEE_HE }); } B.v = Math.min(B.v, u.v - 0.5); B.x = Math.min(B.x, p.x - u.half - 2.35); }
@@ -189,11 +189,11 @@ export function createSnelPolitie(d) {
     if (!on) return;
     const act = active(); if (!act.length) { end('allout'); return; }
     ctxT += dt;
-    const gap = Math.min(...act.map((u) => Math.abs(B.x - u.g.position.x)));
+    const gap = Math.min(...act.map((u) => Math.hypot(B.x - u.g.position.x, B.z - u.g.position.z))); // (2026-12-05) not just along the road: off at the afrit he gets away from them
     // the siren: the Dutch two-tone, louder close by
     if ((sirT -= dt) <= 0) { sirT = 0.62; const hi = Math.floor(blink / 0.62) % 2; d.beep(hi ? 587 : 440, 0.5, 'triangle', gap < 40 ? 0.03 : gap < 120 ? 0.016 : 0.006); }
     // stopped with a police car alongside: arrested
-    const near = act.some((u) => Math.abs(u.g.position.x - B.x) < 9 && Math.abs(u.g.position.z - B.z) < 4.5);
+    const near = !ctx.up && act.some((u) => Math.abs(u.g.position.x - B.x) < 9 && Math.abs(u.g.position.z - B.z) < 4.5);
     if (near && sp < 3.5) { if ((hold += dt) > 1.6) { const fine = 450 * stars; say(ARREST); on = false; for (const u of units) if (u.mode === 'chase') { u.mode = 'leave'; u.v = 0; } const st = stars; stars = 0; ctx.arrest(fine, st); return; } } else hold = Math.max(0, hold - dt * 2);
     // out of sight: the radio debates it
     if (gap > 80 && !away && ctxT > 3) { away = true; d.rant({ nl: AWAY_NL, he: AWAY_HE }); rantT = 8; }

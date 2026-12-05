@@ -94,7 +94,7 @@ export function createTips(d) {
     if (!el) build();
     cur = k; life = 9 + t[1].replace(/<[^>]+>/g, '').length / 14; // reading time
     el.querySelector('.st-title').textContent = t[0]; el.querySelector('.st-text').innerHTML = touchWords((isTouchUI() && TOUCH_TIPS[k]) || t[1]);
-    el.style.bottom = cardBottom() + 'px'; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    { const k2 = el.querySelector('.st-ok small'); if (k2) k2.textContent = document.body.classList.contains('riding') ? '' : '[H]'; } el.style.bottom = cardBottom() + 'px'; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     if (beep) { beep(1180, 0.05, 'square', 0.03); setTimeout(() => beep(1480, 0.06, 'square', 0.03), 90); }
   }
   const stale = (k) => k.startsWith('step:') && state.step !== k.slice(5);

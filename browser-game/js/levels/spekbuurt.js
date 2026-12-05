@@ -178,7 +178,7 @@ export default {
         ticks.push((dt, t) => { fl.rotation.y = Math.sin(t * 1.3 + x) * 0.12; }); }
     };
     for (let i = 0; i < 9; i++) gable(OX - 12 + i * 7, 16, 6.6, 6, 8 + (i * 5) % 4, [0x6a3428, 0x4a3a44, 0x7a4430, 0x5a4a50][i % 4], -1);
-    gable(OX - 4, Z0 + 9.5, 7.6, 19, 4.6, 0x6a3a30, 1, false); // the neighbour: low and flat-roofed, so it never hides the shop solid(OX - 8, OX, Z0, FZ);
+    gable(OX - 4, Z0 + 9.5, 7.6, 19, 4.6, 0x6a3a30, 1, false); solid(OX - 8, OX, Z0, FZ); // the neighbour: low and flat-roofed, so it never hides the shop
     box(14, 4.6, 19, lam({ color: 0x4a3a44 }), OX + W + 7, 2.3, Z0 + 9.5, root);
     // the shop front: name board, striped awning, HALAL boards, an A-frame on the pavement
     sign('SLAGER & SHOARMA', 7.4, 0.9, '#f2efe6', '#c8202a', OX + 5.8, 2.85, FZ + 0.03, 0, 70);
