@@ -3862,7 +3862,7 @@ loods = createLoods({ forkExtra: (t, F) => (johan ? johan.forkExtra(t, F) : null
   hideShelf: (on) => { for (const m of backShelf.meshes) m.visible = !on; backShelf.sol.off = on; backPlug.visible = !on; backPlugSolid.off = on; } });
 // ================================================================== JOHAN (js/johan.js): The Letter, the Miata, the forklift
 johan = createJohan({ THREE, scene, state, dialogue, toast, beep, save: () => writeSave(), player, loods, solid, addInteract,
-  day: () => econ.ensure().day, bubble: (p, t) => personBubble(p, t), animate: (p, dt) => animate(p, 0, dt),
+  day: () => econ.ensure().day, hour: () => (klok ? klok.hour() : 12), bubble: (p, t) => personBubble(p, t), animate: (p, dt) => animate(p, 0, dt),
   makeJohan: () => makePerson({ ps2: LOOKS.johan, headKind: 'johan', shirt: 0x1e2a4a, front: 'johan', pants: 0x1a1e2a, shoes: 0x6a3a1c, belly: 0, skin: 0xe8bc9c }) });
 { const st = oofDrive.start; oofDrive.start = (o) => st({ ...o, johan: johan.driveCue() }); }
 // ================================================================== STATIONS (js/stations.js): Henk's repair table, Willem's inkoop computer

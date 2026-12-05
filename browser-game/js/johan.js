@@ -112,7 +112,43 @@ export function createJohan(deps) {
   car.rotation.y = -Math.PI / 2; car.position.set(SPOT.x, 0, SPOT.z); // nose west: he drove in through the dock door
   const sol = deps.solid(SPOT.x - 2.05, SPOT.x + 2.05, SPOT.z - 0.88, SPOT.z + 0.88); sol.off = true;
   let johan = null, flip = null, announced = false;
-  const here = () => { const j = S(); return j.met && (!j.flipped || j.flipDay === day()) && loods.has('hal') && loods.has('heftruck') && state.step === 'free'; };
+  // He doesn't live there (Tristan 2026-12-05): every few days Johan drives in through the dock door while Eddy is in the hall,
+  // stands about for a couple of hours and drives off again, until the day the Miata ends up on its roof.
+  // S().visit = { day, h, at } : the day and hour he comes; at = 1 once he is parked (saved, so a reload keeps him there)
+  const hour = () => (deps.hour ? deps.hour() : 12);
+  const STAY = 2.5; // game hours he hangs about (an hour is ~45 s)
+  const able = () => { const j = S(); return j.met && loods.has('hal') && loods.has('heftruck') && state.step === 'free'; };
+  function plan() { // pick today's visit, if one is due
+    const j = S(), d = day(); if (j.flipped || !able()) return null;
+    if (j.visit && j.visit.day === d) return j.visit;
+    if (d < (j.nextDay | 0)) return null;
+    const h = hour(), want = 10 + Math.random() * 6; // late morning to the afternoon
+    j.visit = { day: d, h: Math.max(want, Math.min(h + 0.3, 19)), at: 0 }; return j.visit;
+  }
+  const parkedNow = () => { const j = S(), v = j.visit; return !!(v && v.day === day() && v.at && hour() < v.h + STAY); };
+  const here = () => { const j = S(); if (j.flipped) return j.flipDay === day() && able(); return able() && (parkedNow() || !!drive); };
+  // the drive in and out: hall-local waypoints, through the dock door, round the line along the south strip, nose west at the spot
+  const H0 = loods.hallAt[0], H1 = loods.hallAt[1];
+  const ROUTE = [[17, 4.0], [12.5, 4.0], [9.6, 4.2], [6.6, 6.0], [-1.5, 6.0], [-4.0, 4.2], [-5.6, 1.9], [-8.4, 1.9]].map(([x, z]) => new THREE.Vector3(H0 + x, 0, H1 + z));
+  const curve = new THREE.CatmullRomCurve3(ROUTE, false, 'centripetal', 0.5), LEN = curve.getLength();
+  let drive = null; // { dir: 1 in / -1 out, s: metres along, door }
+  function startDrive(dir) {
+    drive = { dir, s: dir > 0 ? 0 : LEN, door: 0 }; car.visible = true; sol.off = true; car.userData.driver.visible = true; ensureJohan().visible = false;
+    beep(415, 0.25, 'square', 0.03); setTimeout(() => beep(520, 0.3, 'square', 0.03), 180); // a cheeky toot-toot
+  }
+  function driveTick(dt) { // true once he is parked (in) or gone with the door shut behind him (out)
+    const d = drive, end = d.dir > 0 ? LEN : 0, left = Math.abs(end - d.s);
+    if (left > 0.001) {
+      const slow = d.dir > 0 ? 0.45 + 0.55 * Math.min(1, d.s / 3) : 1; // rolls in slowly under the door
+      const v = Math.max(1.1, Math.min(4.2, left * 0.9)) * slow;
+      d.s = Math.max(0, Math.min(LEN, d.s + d.dir * v * dt));
+      const u = d.s / LEN, p = curve.getPointAt(u), t = curve.getTangentAt(u);
+      car.position.set(p.x, 0, p.z); car.rotation.set(0, Math.atan2(t.x, t.z) + (d.dir > 0 ? 0 : Math.PI), 0); // the nose leads both ways
+    } else if (d.dir < 0) car.visible = false; // out of sight on the street
+    const arrived = left <= 0.001, want = !arrived && car.position.x > H0 + 6.5 ? 1 : 0; // the door is up while the car is near it
+    d.door = want ? Math.min(1, d.door + dt * 1.6) : Math.max(0, d.door - dt * 1.2); if (loods.dockDoor) loods.dockDoor(d.door);
+    return arrived && d.door <= 0;
+  }
   function ensureJohan() {
     if (johan) return johan;
     johan = deps.makeJohan(); johan.position.set(SPOT.x + 0.4, 0, SPOT.z + 1.6); johan.rotation.y = Math.PI; scene.add(johan); return johan;
@@ -143,7 +179,7 @@ export function createJohan(deps) {
   });
   // js/loods.js asks this while Eddy drives the heftruck with empty forks: aim the forks at the Miata and lift it
   function forkExtra(tip, F) {
-    if (!car.visible || S().flipped || flip || F.carry) return null;
+    if (!car.visible || S().flipped || flip || drive || F.carry) return null;
     const d = Math.hypot(tip.x - car.position.x, tip.z - car.position.z);
     if (d > 2.3) return null;
     return { label: 'Lift Johan\'s Miata', act: () => startFlip(F) };
@@ -155,10 +191,28 @@ export function createJohan(deps) {
     if (johan) deps.bubble(johan, 'EDDY?! WHAT ARE YOU DOING?!');
   }
   function update(dt) {
+    const j = S();
+    if (drive) { // driving in or out
+      if (driveTick(dt)) {
+        const dir = drive.dir; drive = null; car.userData.driver.visible = false;
+        if (dir > 0) { j.visit.at = 1; if (save) save(); show(true); if (johan && deps.bubble) deps.bubble(johan, 'Eddy! Nice little hall!');
+          if (!announced) { announced = true; toast('A RED MIATA IN YOUR HALL', 'Johan just drove in through the dock door to have a look. And you have a heftruck now.', 5); } }
+        else { j.visit = null; j.nextDay = day() + 3; if (save) save(); show(false); }
+      }
+      return;
+    }
+    if (!j.flipped && !flip) {
+      const v = plan();
+      if (v && !v.at && loods.inside() && !loods.driving() && hour() >= v.h && hour() < v.h + STAY) { startDrive(1); return; } // he only comes while Eddy is there to see it
+      if (v && !v.at && hour() >= v.h + STAY) { j.visit = null; j.nextDay = day() + 1; } // Eddy wasn't in: he tries another day
+      if (v && v.at && car.visible && hour() >= v.h + STAY) { // time's up: off he goes
+        if (loods.inside()) { show(false); startDrive(-1); toast('JOHAN', '"Ciao bro! Nice forklift. Shame about the driver." He roars off through the dock door.', 3.5); return; }
+        j.visit = null; j.nextDay = day() + 3; show(false); return;
+      }
+    }
     const on = here();
     if (on !== car.visible && !flip) show(on);
     if (!on) return;
-    if (loods.inside() && !announced && !S().flipped) { announced = true; toast('A RED MIATA IN YOUR HALL', 'Johan drove in through the dock door to have a look. He\'s standing next to it. And you have a heftruck now.', 5); }
     if (johan && johan.visible && deps.animate) deps.animate(johan, dt, 0);
     if (!flip) return;
     const f = flip, F = f.F; f.t += dt;
