@@ -75,11 +75,11 @@ body.riding #dstrip{display:none!important}
   const day = () => econ.ensure().day;
 
   // ================================================================ Overzicht
-  const TABS = [['vandaag', 'Vandaag'], ['klanten', 'Klanten'], ['geld', 'Geld'], ['voorraad', 'Voorraad'], ['bills', 'Rekeningen'], ['rep', 'Buurten'], ['heat', 'Bendes'], ['top10', 'Top 10'], ['stats', 'Cijfers'], ['kaart', 'Kaarten']];
+  const TABS = [['verhaal', '★ Verhaal'], ['zijklus', 'Zijklussen'], ['vandaag', 'Vandaag'], ['klanten', 'Klanten'], ['geld', 'Geld'], ['voorraad', 'Voorraad'], ['bills', 'Rekeningen'], ['rep', 'Buurten'], ['heat', 'Bendes'], ['top10', 'Top 10'], ['stats', 'Cijfers'], ['kaart', 'Kaarten']];
   const ov = document.createElement('div'); ov.id = 'ovz';
   ov.innerHTML = '<div class="ov-w" role="dialog" aria-label="Overzicht"><div class="ov-h"><b>Overzicht</b><small class="ov-k"></small><button class="smeX" title="Close (Esc)" aria-label="Close">✕</button></div><div class="ov-t"></div><div class="ov-b"></div></div>';
   document.body.appendChild(ov);
-  let tab = 'vandaag', open = false;
+  let tab = 'verhaal', open = false; // story mode (2026-12-06): Tab opens on the main story
   ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
   ov.querySelector('.smeX').onclick = () => close();
   ov.querySelector('.ov-t').addEventListener('click', (e) => { const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; render(); deps.beep && deps.beep(660, 0.03, 'triangle', 0.02); } });
@@ -104,6 +104,8 @@ body.riding #dstrip{display:none!important}
       if (dd && dd.day === day()) h += `<div class="well" style="margin-top:8px;background:#fff6e4;border-color:#e8c088"><b>Top 10 dagdoel:</b> earn ${fmt(dd.n)} today, ${dd.label}. ${dd.done ? '<span class="pos">Done.</span>' : ''} <button class="ovb" data-t10="1">Kaasland Top 10</button></div>`;
       return h;
     }
+    if (t === 'verhaal') return deps.verhaal && deps.verhaal() ? deps.verhaal().html() : '';
+    if (t === 'zijklus') return deps.verhaal && deps.verhaal() ? deps.verhaal().sideHTML() : '';
     if (t === 'geld') {
       const rows = ledger.filter((l) => l.n);
       return `<div class="well"><b>${fmt(state.money)}</b> in the bank. Where it came from and where it went lately:</div><table class="list" style="margin-top:8px"><tr><th>Day</th><th>What</th><th style="text-align:right">Wilders</th></tr>${rows.map((l) => `<tr><td>${l.day}</td><td>${esc(l.why || 'other')}${l.k > 1 ? ` <small>(${l.k}×)</small>` : ''}</td><td style="text-align:right" class="${l.n >= 0 ? 'pos' : 'neg'}">${l.n >= 0 ? '+' : '−'}${fmt(Math.abs(l.n))}</td></tr>`).join('') || '<tr><td colspan="3"><small>Nothing yet this session.</small></td></tr>'}</table>`;
@@ -130,6 +132,7 @@ body.riding #dstrip{display:none!important}
     return '';
   }
   function bind(t, b) {
+    if ((t === 'verhaal' || t === 'zijklus') && deps.verhaal && deps.verhaal()) deps.verhaal().bind(b, close, () => { tab = 'zijklus'; render(); });
     if (t === 'bills' && deps.bills()) deps.bills().bind(b, render);
     if (t === 'klanten' && deps.stam && deps.stam()) deps.stam().bind(b, render);
     b.querySelectorAll('[data-t10]').forEach((x) => x.onclick = () => { tab = 'top10'; render(); });

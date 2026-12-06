@@ -59,6 +59,7 @@ import { createWijkLeven } from './wijkleven.js'; // the districts' venues and l
 import { createMinimap } from './minimap.js'; // the round street radar
 import { createPlattegrond } from './plattegrond.js'; // the big district map with every venue, by colour // the other districts as open streets, at the end of the snelweg
 import { createRoam, CROSS, ROT_Z, KOMIJN_RING, BZ, YARD_GATE } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
+import { createVerhaal } from './verhaal.js'; // story mode: the main storyline De Gouden Mix, chapter cards, side quests (Zijklussen)
 import { createHub } from './hub.js'; // Overzicht (Tab), the day strip, where the Wilders went, NEW cards, route arrow
 import { createVandaag } from './vandaag.js'; // Shooki's three goals for today
 import { createBuurtRep } from './buurtrep.js'; // what each neighbourhood thinks of Eddy
@@ -118,6 +119,7 @@ let cjibPost = null; // js/cjibpost.js: CJIB letters and Kaasmeister
 let zaak = null, markt = null, stoep = null, imperium = null, wijk = null, wleven = null, minimap = null, plat = null, leven = null, driveWijk = null, pahuis = null, goederen = null, spoed = null; // js/wijk.js: the other districts as open streets; js/straatleven.js: their traffic
 function tripOn() { return !!(oofDrive && oofDrive.active) || !!(wijk && wijk.active); } // Eddy is away from the home streets: on the snelweg, or in another district
 let hub = null; // js/hub.js, set up after Vandaag
+let verhaal = null; // js/verhaal.js: the main story and the side quests
 let vandaag = null; // js/vandaag.js, set up last (it reads every system)
 let potjes = null; // js/potjes.js, the jar line in De Overkapping (set up after De Loods)
 let top10 = null; // js/top10.js, the weekly league (set up after Cijfers)
@@ -2006,7 +2008,7 @@ const ACT1_BONUS = 10000 * M;
 const FINALE_BONUS = 50000 * M;
 function checkFinale() { // De Gouden Mix is Eddy's: the end of the story, and New Game+ opens
   if (state.finale || !owns('goudenmolen') || (mission && mission.active)) return false;
-  state.finale = true; addMoney(FINALE_BONUS);
+  state.finale = true; addMoney(FINALE_BONUS); if (verhaal) verhaal.closing('molen');
   toast('DE GOUDEN MIX IS YOURS', `Kaasland is yours, jongen. Bonus: W ${FINALE_BONUS.toLocaleString('nl-NL')}. Thank you for playing Spice Master Eddy. New Game+ waits on the map, at De Gouden Molen.`, 12);
   [523, 659, 784, 1046, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'triangle', 0.07), i * 140));
   writeSave(); return true;
@@ -2016,7 +2018,7 @@ function startNewGamePlus() {
   state.ngp = (state.ngp || 0) + 1;
   for (const [, id] of JOINTS) if (owns(id)) mission.setOwned(id, false);
   if (state.van) { state.van.clamp = null; state.van.inspector = null; } // a clean start on the street (js/garage.js)
-  state.owned = {}; state.spekbuurt = false; state.lootTaken = {}; state.district1 = state.act1 = state.act2 = state.act3 = state.finale = state.paravim = false; state.rasCall = 0;
+  state.owned = {}; state.spekbuurt = false; state.lootTaken = {}; state.district1 = state.act1 = state.act2 = state.act3 = state.finale = state.paravim = false; state.rasCall = 0; state.verhaal = { seen: {}, settled: true }; // the chapter cards play again
   toast(`NEW GAME+ ${state.ngp}`, 'The factions are back on every corner, tougher than before. Start with Spekbuurt.', 6);
   writeSave(); updateObjective();
 }
@@ -2032,7 +2034,7 @@ function checkPara() { // Kasbah al Gara has fallen: the Paravim are settled (no
 const ACT3_BONUS = 20000 * M;
 function checkAct3() { // Kardemomdok has fallen: the Abdavissies are finished; De Abdavis's files point to De Gouden Molen
   if (state.act3 || !owns('kardemomdok') || (mission && mission.active)) return false;
-  state.act3 = true; addMoney(ACT3_BONUS);
+  state.act3 = true; addMoney(ACT3_BONUS); if (verhaal) verhaal.closing('abd');
   toast('THE ABDAVISSIES ARE FINISHED', `De Duistere Dokken are yours. Bonus: W ${ACT3_BONUS.toLocaleString('nl-NL')}. De Abdavis's files: he bought Dad's empire through the Lampas and the Noshgey, and the recipe was never his. It's in a windmill on an island in the river. Next: De Gouden Molen.`, 11);
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
@@ -2040,7 +2042,7 @@ function checkAct3() { // Kardemomdok has fallen: the Abdavissies are finished; 
 const ACT2_BONUS = 15000 * M;
 function checkAct2() { // the Commune has fallen: the Noshgey Kariot are finished, and Eddy holds his dad's first notebook page
   if (state.act2 || !owns('speltpolder') || (mission && mission.active)) return false;
-  state.act2 = true; addMoney(ACT2_BONUS);
+  state.act2 = true; addMoney(ACT2_BONUS); if (verhaal) verhaal.closing('nosh');
   if (!state.rasCall && phone) { state.rasCall = 1; phone.callRas(); } // the Paravim want their money: De Zandwijk opens
   toast('THE NOSHGEY KARIOT ARE FINISHED', `Hipsterheuvel is yours. Bonus: W ${ACT2_BONUS.toLocaleString('nl-NL')}. In the chest: a page from Dad's notebook. "De Gouden Mix begint waar de schepen aanleggen." Next: the Abdavissies in De Duistere Dokken.`, 10);
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
@@ -2068,7 +2070,7 @@ function onUnlock(o) { // js/economy.js checkUnlocks (Tristan 2026-11-29): a new
 }
 function checkAct1() { // Fort Pindasaus has fallen: the Lampas are finished (no more Lampas heat, retakes or raids)
   if (state.act1 || !owns('pindasausplein') || (mission && mission.active)) return false;
-  state.act1 = true; addMoney(ACT1_BONUS);
+  state.act1 = true; addMoney(ACT1_BONUS); if (verhaal) verhaal.closing('lampas');
   toast('THE LAMPAS ARE FINISHED', `Oud-Vettenburg is yours. Bonus: W ${ACT1_BONUS.toLocaleString('nl-NL')}. No more Lampas heat. Next: the Noshgey Kariot on Hipsterheuvel.`, 8);
   [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
@@ -2385,6 +2387,12 @@ function updateObjective() {
   if (owns('spekbuurt')) tutorial.owned('spekbuurt');
   if (state.district1 && tutorial.active()) tutorial.skip(); // never got round to Shooki's tour: it stops nagging once the district is Eddy's
   updateKangoo();
+  if (state.step === 'free' && verhaal && !tutorial.active()) { // story mode: the main story first, a side quest under it (js/verhaal.js)
+    const zk = (h) => (h ? `<div class="zk-line"><span class="zk-k">Zijklus</span>${h}</div>` : '');
+    const paStep = verhaal.now().ch.id === 'proloog';
+    const side = (venues && venues.dealer && venues.dealer.objective()) || (autobestel && autobestel.objective()) || (!paStep && freddy && freddy.objective()) || (spoed && spoed.objective()) || '';
+    setObjective(verhaal.line() + zk(side) + (state.loot ? `<div class="zk-line">Sell your ${state.loot} spice crate(s) on <b>Kaasplaats</b>.</div>` : '') + (!mission.active ? `<div id="dayplan">${econ.planLine()}</div>` : ''));
+  } else
   setObjective(((venues && venues.dealer && state.step === 'free' && venues.dealer.objective()) || (autobestel && state.step === 'free' && autobestel.objective()) || tutorial.objective() || (freddy && freddy.objective()) || (spoed && state.step === 'free' && spoed.objective()) || t || '') + (state.step === 'free' && !mission.active ? `<div id="dayplan">${econ.planLine()}</div>` : ''));
   if (state.step === 'free' && !tutorial.active()) tips.show('day');
   if (['list', 'sell', 'hire', 'russian', 'free'].includes(state.step)) tips.show('step:' + state.step);
@@ -2459,7 +2467,7 @@ function skipHiddenMatrices() {
 // Everything worth keeping lives in `state`; the world (sold junk, shutter, table, Naknikim, Freddy Sr. gone) is rebuilt from it on load.
 // Unknown fields in a save (from a newer build) are kept and written back untouched.
 const SAVE_KEY = 'spiceMasterEddy.save', SAVE_VER = 1;
-const SAVE_FIELDS = ['potjes', 'schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
+const SAVE_FIELDS = ['verhaal', 'potjes', 'schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
   // never saved before 2026-11-26 although their modules said so: gun shop buys, the weather and paper, Johan, the club, the buurt
   'mods', 'upg', 'nades', 'nadeSel', 'spares', 'gear', 'ruStock', 'weer', 'johan', 'club', 'dealer', 'buurt'];
 let saveExtra = {}, loadingSave = false, titleConfirm = false;
@@ -2541,6 +2549,7 @@ function titleMenu(confirm) {
   if (titleView === 'confirm') panel = `<div class="tpanel"><h3>Nieuw spel?</h3>Your saved game will be gone for good.</div>`;
   $('tmenu').innerHTML = panel + items.map(([t, label], i) => `<div class="mi${i === titleSel ? ' sel' : ''}" data-t="${t}"><span>${label}</span><small>${sub(t)}</small></div>`).join('');
   const m = inputMode(), info = m === 'pad' ? 'D-pad to choose · A to select · B back' : m === 'touch' ? 'Tap to choose' : '↑ ↓ to choose · Enter to select · Esc back';
+  { const tf = document.querySelector('.tfoot'), st = savedGame && savedGame.state; if (tf) tf.textContent = 'KAASLAND · ' + (!st || st.step !== 'free' ? 'PROLOOG: DE SLEUTELS VAN PA' : st.finale ? 'DE GOUDEN MIX IS VAN JOU' : st.act3 ? 'HOOFDSTUK 4: DE GOUDEN MOLEN' : st.act2 ? 'HOOFDSTUK 3: DE ABDAVISSIES' : st.act1 ? 'HOOFDSTUK 2: DE NOSHGEY KARIOT' : st.district1 ? 'HOOFDSTUK 1: DE LAMPAS' : 'PROLOOG: DE SLEUTELS VAN PA'); } // story mode: the chapter you are in
   $('tinfo').textContent = titleView === 'main' && savedGame ? `Saved ${new Date(savedGame.at || Date.now()).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${districtSummary(savedGame.state)} · ${info}` : info;
 }
 let musicPref = !(savedGame && savedGame.settings && savedGame.settings.music === false);
@@ -2577,6 +2586,7 @@ addEventListener('pagehide', () => writeSave());
 const keys = {};
 addEventListener('keydown', (e) => {
   if (state.step === 'title') { titleKey(e); return; }
+  if (verhaal && verhaal.isOpen()) { e.preventDefault(); verhaal.key(e.key.toLowerCase()); return; } // a chapter card (js/verhaal.js)
   keys[e.code] = true;
   if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
     if (state.inDialogue) { nextLine(); return; }
@@ -3774,7 +3784,7 @@ function tick(ts) {
   if (loods && !mOn) loods.update(dt);
   if (johan && !mOn) johan.update(dt);
   if (venues && !mOn) venues.update(dt);
-  buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wlevenHere()); if (imperium) imperium.update(dt); if (stoep) stoep.update(dt); if (markt) markt.update(dt); if (zaak) zaak.update(dt); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (top10) top10.update(dt); if (potjes && !mOn) potjes.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
+  buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wlevenHere()); if (imperium) imperium.update(dt); if (stoep) stoep.update(dt); if (markt) markt.update(dt); if (zaak) zaak.update(dt); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (verhaal) verhaal.update(dt); if (top10) top10.update(dt); if (potjes && !mOn) potjes.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
   world.update(dt, player.position, state.step !== 'title' && !mOn && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(zaak && zaak.inside()) && !(pahuis && pahuis.inside()) && !(henk && henk.inside()) && !isInside(player.position) && !(loods && loods.inside()) && !(venues && venues.inside())); // rain, snow and lightning on the street (js/kaasweer.js)
   { const P_ = player.position; // the song restyles inside some buildings (js/music.js setStyle), and goes back to the street version outside
     music.setStyle(mOn || tripOn() ? null : venues && venues.inClub(P_) ? 'disco' : venues && venues.inShow(P_) ? 'bollywood' : isInShop(P_) ? 'russian' : isInJoint(P_) ? 'arabic' : null); }
@@ -4076,7 +4086,7 @@ const startLevel = (id) => { if (!['russian', 'free'].includes(state.step)) stat
 const ownTerritories = (...ids) => { for (const id of ids) mission.setOwned(id); updateObjective(); writeSave(); };
 vandaag = createVandaag({ state, econ, rank: () => rankNow(), tutorial: () => tutorial.active(), unlocked: (t) => (UNLOCK[t] ? UNLOCK[t].ok() : true), klusOpen: () => !!winkels && Object.keys(winkels.JOBS).some((b) => !((state.winkels || {}).jobs || {})[b]),
   rep: (id) => brep.get(id), wear: () => garage.ensure().wear, owing: () => bills.owing(), addMoney, addRep: (n) => { econ.ensure().rep += n; if (n === 5 && stats) stats.add('goals'); }, toast, beep, save: () => writeSave(),
-  isTouch: () => document.body.classList.contains('touch'), extra: () => (top10 ? top10.vandaagHTML() : ''),
+  isTouch: () => document.body.classList.contains('touch'), extra: () => (verhaal ? `<div class="vd-story">${verhaal.line(true)}</div>` : '') + (top10 ? top10.vandaagHTML() : ''),
   hidden: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || (buurt && buurt.isOpen()) });
 const TAB_NEW = { potjes: "Eddy's Potjes: put your blends in jars and get them onto the shelves of Kaasland's supermarkets. Build the Potjeslijn in De Overkapping first.", wijzer: 'The Wegwijzer: how the whole trade fits together, with your own numbers, and what to do next.', garage: 'Garage Mo: trade up the Oofmobiel, fit add-ons, and get the wear fixed.', werk: 'The Werkplaats: buy broken machines, fix them up and sell them on.', krant: 'Krant voor het Kaasvolk: the weather, the market and the street, every morning.',
   plan: 'The Plannenbord: night jobs on rival joints, quiet ones and loud ones.', bills: 'Rekeningen: what Maandag will cost you, and any open bills.', rep: 'Buurten: what each neighbourhood thinks of you, and what that changes.',
@@ -4112,11 +4122,59 @@ function goalSpot(id) { // where a Vandaag goal happens on the street
   if (id === 'talk' && open.length) { const k = open.slice().sort((a, b) => a.p.position.distanceTo(player.position) - b.p.position.distanceTo(player.position))[0]; return { biz: k.biz }; }
   return null;
 }
+// ------------------------------------------------------------------ story mode (js/verhaal.js)
+// The opening scene of each chapter, after its chapter card. Pa says what is at stake; Eddy keeps him honest.
+const STORY_SCENES = {
+  lampas: [['Freddy Sr.', 'Oud-Vettenburg. My old streets, jongen. Every grillroom on those canals bought from me. Thirty years.'], ['Freddy Sr.', 'Then the Lampas came with their cardboard spice, half flour, half sawdust, and the joints let me go one by one. Frayers, all of them.'],
+    ['Eddy Jr.', 'So we take them back.'], ['Freddy Sr.', 'Freddy\'s Rule Number One: you do not take a street, you take a joint. Then the next one. Frietwijk first, it is the door to the rest.'], ['Freddy Sr.', 'And when you are halfway, go and see Ome Joop on his bench. He kept my notebook. He gives a page only to a man people talk about.']],
+  nosh: [['Freddy Sr.', 'The Lampas are finished. FINISHED. Come here, let me kiss you. ...On the forehead, Ahaval, I am your father.'], ['Eddy Jr.', 'And now? Pa, where is the recipe? You said every faction wants it.'],
+    ['Freddy Sr.', 'Across the river, on Hipsterheuvel. The Noshgey Kariot. Oat-milk people. They sell my paprika in a glass jar with a wooden spoon and call it "artisanal". Three times the price.'], ['Freddy Sr.', 'My first notebook page went missing the same winter I lost my last joints over there. The street says Goeroe Granola keeps it in his greenhouse at Speltpolder. Get it back.'],
+    ['Eddy Jr.', 'Then I need more spice than one warehouse can mix. Hipsterheuvel is big.'], ['Freddy Sr.', 'Now you talk like a trader. Joppiehaven first, the marina. That is where their boats come in.']],
+  abd: [['Eddy Jr.', '"De Gouden Mix begint waar de schepen aanleggen." It starts where the ships come in. Pa, that is the docks.'], ['Freddy Sr.', '...The docks. De Duistere Dokken. The Abdavissies.'],
+    ['Freddy Sr.', 'Listen to me, jongen. The Lampas are clowns and the Noshgey are children. De Abdavis is neither. Everything that comes into Kaasland from outside comes through his cranes.'], ['Eddy Jr.', 'You are scared of him.'],
+    ['Freddy Sr.', 'I am scared of nobody. I am... careful. In 1994 I went to the docks to talk business. I came home without an empire. Find out what he knows. Komijnkade first.']],
+  molen: [['Freddy Sr.', 'Thirty years I thought the Lampas beat me. Cardboard spice and cheap prices. I thought I got old.'], ['Freddy Sr.', 'It was Gerrit. My partner. My best man. He sold my joints to De Abdavis one by one and drank coffee with me every Sunday.'],
+    ['Eddy Jr.', 'And the recipe?'], ['Freddy Sr.', 'De Gouden Molen. The windmill on the island. I hid it there in \'94, the night before the docks. I told one man where. One.'], ['Freddy Sr.', 'Go to the island, Eddy. If Gerrit is there, and he will be there, you tell him Freddy sends his regards. Then bring my recipe home.']],
+};
+// The closing scene of each chapter, after the boss. Oom Gerrit, Pa's old partner, is seeded in Hoofdstuk 1, his gold waistcoat
+// turns up in Hoofdstuk 2, his name in De Abdavis's files in Hoofdstuk 3, and he waits in the mill in Hoofdstuk 4.
+const STORY_CLOSE = {
+  lampas: [['Eddy Jr.', 'Jan van Kaas said something before he went down, Pa. "We only did what we were paid for."'], ['Freddy Sr.', 'Paid? The Lampas? Those Efes could not organise a frikandel. Who paid them?'],
+    ['Eddy Jr.', 'He did not say. Only that the money came from over the river.'], ['Freddy Sr.', '...Hipsterheuvel.'],
+    ['Oom Gerrit', 'Freddy! And little Eddy! Not so little any more. I read it in the Krant: the Lampas are finished. Your father was never this good, jongen.'], ['Freddy Sr.', 'GERRIT! Ha! Thirty years and still the gold waistcoat. Eddy, this is Oom Gerrit. My partner. He held you on his knee.'],
+    ['Oom Gerrit', 'And you threw up on my waistcoat. Listen, Eddy: if your father ever tells you where he hid that famous recipe, you come to your uncle first, ja? Old men forget things. I do not.'], ['Eddy Jr.', '...Sure, Oom Gerrit.']],
+  nosh: [['Eddy Jr.', 'It was in Goeroe Granola\'s greenhouse, under the wheatgrass. A page from your notebook, Pa. "De Gouden Mix begint waar de schepen aanleggen."'], ['Freddy Sr.', 'My handwriting. I wrote that in \'94. How did a man in sandals get my notebook?'],
+    ['Eddy Jr.', 'He said they bought it. From a gentleman from the docks, together with your last joints on Hipsterheuvel. A gentleman in a gold waistcoat.'], ['Freddy Sr.', '...Lots of men wear gold.'], ['Eddy Jr.', 'Pa.'],
+    ['Freddy Sr.', 'Freddy\'s Rule Number One: you follow the page, not the waistcoat. The page says the docks. So: the docks.']],
+  abd: [['Eddy Jr.', 'De Abdavis kept everything, Pa. Every Lampas joint and every Noshgey joint that dropped you, he paid for. Look at the invoices.'], ['Freddy Sr.', 'Signed "G.". ...And this photo. De Abdavis on his boat, 1994. And next to him...'],
+    ['Eddy Jr.', 'The gold waistcoat.'], ['Freddy Sr.', 'Gerrit.']],
+  molen: [['Freddy Sr.', 'Is that it? Is that my handwriting? ...It is. Saffraan from the pier, komijn from the dock, and the one thing the Noshgey grow and never sell.'], ['Eddy Jr.', 'And Oom Gerrit?'],
+    ['Freddy Sr.', 'Gerrit is in the river, holding on to a windmill sail and shouting for his lawyer. Let him shout.'], ['Freddy Sr.', 'Come here, jongen. Freddy\'s Rule Number One. The real one, the only one I never told you: family first. The rest is spice.'],
+    ['Freddy Sr.', 'Now. A pita on the house. And then we mix De Gouden Mix together, you and me, like it should have been thirty years ago.']],
+};
+verhaal = createVerhaal({ state, econ, owns, rank: () => rankNow(), D1, LAMPAS, NOSH, ABD, PARA, FINAL, freddy: () => freddy, dialogue, toast, beep, save: () => writeSave(),
+  openMap: () => openPC('map'), route: (x, z, name) => { if (buurt) buurt.setPoint(x, z, name); },
+  busy: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()),
+  scene: (id) => STORY_SCENES[id] || null, closing: (id) => STORY_CLOSE[id] || null,
+  sides: () => { // the side quests (Zijklussen): line = what's next (null: not known yet), done = finished
+    const r = rankNow(), bl = state.blokaas && typeof state.blokaas === 'object' ? state.blokaas : {}, paraN = PARA.filter(([, id]) => owns(id)).length, dl = state.dealer || {}, ord = dl.orders || {}, hs = state.heists || {};
+    return [
+      { id: 'para', name: 'De Zandwijk: the Paravim', who: 'Ras al Gara', done: !!state.paravim, go: { map: true },
+        line: state.act2 ? (paraN ? `${paraN}/${PARA.length} Paravim places. Next: ${PARA.filter(([, id, , ok]) => !owns(id) && ok()).map(([n]) => n).join(', ') || 'Kasbah al Gara'}.` : 'Ras al Gara says Pa owes him for three shipments. Start at Couscouskade.') : null },
+      { id: 'nabil', name: 'Nabil\'s loans', who: 'Shoarma Schmatzel', done: false, line: state.step === 'free' ? (state.loan && state.loan.out ? (loanDue() ? 'Nabil has your money. Double. Go and get it.' : 'Nabil owes you. He pays back double after two more raids.') : 'Nabil at Schmatzel\'s card table wants to borrow some Wilders.') : null },
+      { id: 'blokaas', name: 'Blokaas Specijeren', who: 'Hans & Conny, Almere', done: (bl.stage | 0) >= 5, line: (bl.stage | 0) >= 1 ? ((bl.stage | 0) >= 3 ? 'You know their recipe now. Time to have it out with them in Almere.' : (bl.stage | 0) === 2 ? `They took one of your clients. Find out what is in their mix (${Object.keys(bl.clues || {}).length}/3 clues).` : 'Two people with binoculars across the street. Go and ask what they want.') : null },
+      { id: 'heist', name: 'Nachtklussen', who: 'night break-ins', done: false, line: hs.done && Object.keys(hs.done).length ? `${Object.keys(hs.done).length} done. A floor plan on the PC opens the next one.` : r >= 1 ? 'Break in at night, take the stock, sell it on Kaasplaats. Plans on the PC.' : null },
+      { id: 'dealer', name: 'Tryshtahn Auto', who: 'Tryshtahn and neef Bryan', done: false, line: r >= 2 ? `${ord.yes | 0} cars delivered to order. ${autobestel && autobestel.objective() ? 'One order is open.' : 'Ask Tryshtahn for the next one.'}` : null },
+      { id: 'spoed', name: 'Spoed runs', who: 'De Peperpijp', done: false, line: state.spoed && state.spoed.run ? 'A spoed order is waiting: load the bags and drive.' : null },
+      { id: 'potjes', name: 'Eddy\'s Potjes', who: 'the supermarkets', done: false, line: state.potjes && state.potjes.skus && state.potjes.skus.length ? 'Your jars are in the shops. Keep the shelves full.' : null },
+      { id: 'top10', name: 'Kaasland Top 10', who: 'Krant voor het Kaasvolk', done: false, line: state.top10 && state.step === 'free' ? 'Climb the weekly league: sell more kilos than the rest.' : null },
+    ];
+  } });
 hux = createHudLayout({ state, day: () => econ.ensure().day, busy: () => !!(state.inDialogue || choiceOpen),
-  tabs: () => state.step === "free" && !tutorial.active() && !mission.active && !tripOn(), todo: () => (autobestel && autobestel.objective() ? [] : pcHelp ? pcHelp.todo() : []), // driving Tryshtahn's order car: the card shows only the delivery
+  tabs: () => state.step === "free" && !tutorial.active() && !mission.active && !tripOn(), main: () => (verhaal ? verhaal.line() : ''), storyGo: () => verhaal && verhaal.go(), storyCard: () => (verhaal ? verhaal.cardHTML() : ''), todo: () => (autobestel && autobestel.objective() ? [] : pcHelp ? pcHelp.todo() : []), // driving Tryshtahn's order car: the card shows only the delivery
   vandaag: () => { if (!vandaag) return null; const v = vandaag.ensure(); return { goals: (v.goals || []).map((g) => ({ id: g.id, done: !!g.done, label: vandaag.GOALS[g.id] ? vandaag.GOALS[g.id].label(g.n) : g.id })) }; },
   goTo: (id) => hub && hub.goTo(id), toPC: () => hub && hub.goTo("order") });
-hub = createHub({ THREE, state, econ, world: () => world, bills: () => bills, brep: () => brep, vandaag: () => vandaag, winkels: () => winkels, buurt: () => buurt, openPC: (t) => { if (pcHelp && TAB_NEW[t]) pcHelp.pulseNext(t); openPC(t); }, camera, player, toast, beep, save: () => writeSave(),
+hub = createHub({ verhaal: () => verhaal, THREE, state, econ, world: () => world, bills: () => bills, brep: () => brep, vandaag: () => vandaag, winkels: () => winkels, buurt: () => buurt, openPC: (t) => { if (pcHelp && TAB_NEW[t]) pcHelp.pulseNext(t); openPC(t); }, camera, player, toast, beep, save: () => writeSave(),
   blocked: () => state.step === 'title' || state.inDialogue || choiceOpen || mission.active || tripOn() || isPaused() || (state.inPC && !hub.isOpen()),
   busy: () => state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen),
   indoors: () => isInside(player.position) || !!(winkels && winkels.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()),
@@ -4269,7 +4327,7 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
 leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCars(), low: IS_PHONE, bubble: () => bubble(), say: (a, t, c) => say(a, t, c), personSay: (p, t, c) => personBubble(p, t, c || '#9a9a9a'), beep, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
-window.__sme = { get zaak() { return zaak; }, get markt() { return markt; }, get stoep() { return stoep; }, get imperium() { return imperium; }, get potjes() { return potjes; }, get cjibPost() { return cjibPost; }, get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
+window.__sme = { get verhaal() { return verhaal; }, updateObjective: () => updateObjective(), get zaak() { return zaak; }, get markt() { return markt; }, get stoep() { return stoep; }, get imperium() { return imperium; }, get potjes() { return potjes; }, get cjibPost() { return cjibPost; }, get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
 aeroWorld = createAeroWorld({ THREE, scene, renderer, hemi, sun, water, post, busy: () => mission.active });
 // running people over (js/ramming.js). Tristan 2026-11-29: "not on everybody ... the bike lane ... the dogwalker". The vehicle is a
 // capsule from its tail to its nose, so the front wheel or the bumper hits, not only Eddy's seat; everybody on the street counts:
