@@ -62,13 +62,15 @@ export const ITEMS = [
   { id: 'medaillon', slot: 'ketting', floor: 2, brand: 'Goudsmid Brie & Zn', name: 'Gouden kruidenmedaillon', price: 95000, rank: 3, perk: { shark: 1, medic: 1 },
     desc: 'A gold chain and a medallion with a saffron crocus in enamel. Pa had a brass one.' },
 ];
-const SLOT_NAME = { bril: 'Bril', horloge: 'Horloge', ketting: 'Ketting', pak: 'Kleding' };
+const SLOT_NAME = { bril: 'Bril', horloge: 'Horloge', ring: 'Ring', ketting: 'Ketting', pak: 'Kleding' };
+const WORN = ['bril', 'horloge', 'ring', 'ketting']; // the pieces worn over any outfit (Kaassan on the Kipkruidenkade adds rings and iced pendants, js/kaassan.js)
 const CARD = [[0, 'Klant', 0], [250000, 'Kaaskorf Card', 0.05], [1000000, 'Kaaskorf Card Gold', 0.1]];
 // the Kaaskorf outfits live in the wardrobe next to Eddy's own (js/woning.js reads shop: 'kaaskorf')
 for (const it of ITEMS) if (it.slot === 'pak') OUTFITS['kk_' + it.id] = { name: it.name, shop: 'kaaskorf', desc: `${it.brand}. ${it.desc}`, perk: it.perk, paint: it.paint };
 
 // ---- the worn pieces, in the old makePerson head space (head bottom at 0, crown ~0.36, face towards +z) and arm space (hand at y -0.68)
-let accMat = null;
+let accMat = null, iceMat = null;
+export const iceMaterial = () => iceMat;
 function glassesKit(K, L, ox = 0, oy = 0, oz = 0, s = 1) {
   const y = oy + 0.156 * s, z = oz + 0.146 * s, ex = 0.057 * s, fr = L.frame, ln = L.lens == null ? 0xcfe0e8 : L.lens;
   if (L.kind === 'wrap') { K.box(0.22 * s, 0.05 * s, 0.03 * s, ln, ox, y - 0.004 * s, z); K.box(0.23 * s, 0.012 * s, 0.035 * s, fr, ox, y + 0.026 * s, z); }
@@ -81,9 +83,49 @@ function glassesKit(K, L, ox = 0, oy = 0, oz = 0, s = 1) {
   if (L.kind !== 'wrap') K.box(0.03 * s, 0.008 * s, 0.01 * s, fr, ox, y + 0.012 * s, z);
   for (const sd of [-1, 1]) K.box(0.008 * s, 0.01 * s, 0.13 * s, fr, ox + sd * (L.kind === 'wrap' ? 0.11 : 0.1) * s, y + 0.01 * s, z - 0.068 * s);
 }
-function watchKit(K, L, ox = 0, oy = 0, oz = 0) {
-  K.geo(new THREE_.TorusGeometry(0.062, 0.014, 5, 14), L.band, ox, oy, oz, Math.PI / 2);
-  K.cyl(0.034, 0.034, 0.02, L.cs, ox + 0.07, oy, oz, 12, 0, 0, Math.PI / 2); K.cyl(0.026, 0.026, 0.022, L.dial, ox + 0.073, oy, oz, 12, 0, 0, Math.PI / 2);
+// a watch on the left wrist, the face to the outside (+x). L.shape: round | oct (Koninklijke Eik) | square (Tenk) | tonneau (Rijkaard Mild);
+// L.bz: a bezel in its own colour; L.ice: a bezel set with diamonds (into the ice kit I, which shines). s scales it for a vitrine.
+export function watchKit(K, L, ox = 0, oy = 0, oz = 0, I = null, s = 1) {
+  const sh = L.shape || 'round', r = (L.r || 0.034) * s, x = ox + 0.07 * s, R = Math.PI / 2;
+  // the bracelet or strap round the wrist: flat links on a circle (not a ring), a lighter middle row on metal, the clasp underneath
+  { const BR = 0.06 * s, n = 18, metal = /^(c8ccd2|d0d4da|e8c050|e0b848|c0c4ca)$/i.test((L.band >>> 0).toString(16).padStart(6, '0')), wd = (r / s > 0.035 ? 0.044 : 0.04) * s, mid = new THREE_.Color(L.band).multiplyScalar(1.18).getHex();
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.45) continue; const ln = 2 * Math.PI * BR / n * 0.9;
+      K.box(0.009 * s, wd, ln, L.band, ox + Math.cos(a) * BR, oy, oz + Math.sin(a) * BR, -a); if (metal) K.box(0.0095 * s, wd * 0.34, ln * 0.85, mid, ox + Math.cos(a) * (BR + 0.0006 * s), oy, oz + Math.sin(a) * (BR + 0.0006 * s), -a); }
+    K.box(0.012 * s, wd * 0.8, 0.03 * s, metal ? mid : 0xc8ccd2, ox - BR - 0.002 * s, oy, oz); // the clasp / buckle
+    for (const sy of [-1, 1]) for (const sz of [-1, 1]) K.box(0.012 * s, 0.01 * s, 0.016 * s, L.cs, ox + 0.064 * s, oy + sy * wd * 0.38, oz + sz * r * 1.02); // the lugs, at 12 and 6
+    K.cyl(0.006 * s, 0.006 * s, 0.01 * s, L.cs, ox + 0.07 * s, oy + r * 1.05, oz, 8); // the crown at 3
+    if (L.chrono) for (const sz of [-1, 1]) K.cyl(0.0045 * s, 0.0045 * s, 0.01 * s, L.cs, ox + 0.07 * s, oy + r * 0.9, oz + sz * r * 0.55, 6); } // the pushers at 2 and 4
+  const face = (kk, rr, hh, c, dx) => {
+    if (sh === 'square') kk.box(hh, rr * 2.3, rr * 1.7, c, x + dx, oy, oz);
+    else if (sh === 'tonneau') kk.geo(new THREE_.CylinderGeometry(rr, rr, hh, 10), c, x + dx, oy, oz, 0, 0, R, 1, 1, 1.32);
+    else kk.cyl(rr, rr, hh, c, x + dx, oy, oz, sh === 'oct' ? 8 : 14, Math.PI / 8 * (sh === 'oct'), 0, R);
+  };
+  face(K, r, 0.02 * s, L.cs, 0);
+  if (L.ice || L.bz != null) face(L.ice && I ? I : K, r * 1.08, 0.016 * s, L.ice ? 0xf4fbff : L.bz, 0.004 * s);
+  face(K, r * 0.76, 0.022 * s, L.dial, 0.006 * s);
+  if (sh === 'oct' && L.screws !== false) for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; K.cyl(0.003 * s, 0.003 * s, 0.024 * s, 0xf2f2f2, x + 0.002 * s, oy + Math.sin(a) * r * 0.9, oz + Math.cos(a) * r * 0.9, 4, 0, 0, R); } // the screws
+  if (L.hands !== false) { K.box(0.002, r * 1.1, 0.004 * s, L.hand || 0xf4f2ec, x + 0.019 * s, oy + r * 0.3, oz); K.box(0.002, 0.004 * s, r * 0.8, L.hand || 0xf4f2ec, x + 0.019 * s, oy, oz + r * 0.3); }
+}
+// a ring on the right hand (the old hand spot, fingers down -y), the stone on the knuckle side (+z). L: { metal, stone, ct (size), wedge, signet }
+export function ringKit(K, L, ox = 0, oy = 0, oz = 0, I = null, s = 1) {
+  const y = oy - 0.03 * s, r = 0.028 * s, kk = I || K;
+  K.geo(new THREE_.TorusGeometry(r, 0.009 * s, 5, 12), L.metal, ox, y, oz, Math.PI / 2);
+  const st = (0.011 + 0.006 * Math.cbrt(L.ct || 1)) * s, sz = oz + r + st * 0.45;
+  if (L.signet) K.box(0.034 * s, 0.03 * s, 0.014 * s, L.metal, ox, y, oz + r + 0.004 * s);
+  if (L.wedge) kk.geo(wedgeGeo(), L.stone, ox, y, sz, 0, 0, 0, st * 2.4, st * 1.6, st * 1.2); // the Kaasslijpsel: a stone cut like a wedge of Gouda
+  else if (L.stone != null) kk.geo(new THREE_.OctahedronGeometry(st * (L.signet ? 0.5 : 1), 0), L.stone, ox, y, sz + (L.signet ? 0.006 * s : 0), Math.PI / 2, 0, 0, 1, 0.7, 1);
+}
+// a pendant on its chain, hung from the neck (kept under it every frame): the gold chain itself is painted on the shirt
+export function pendantKit(K, L, ox = 0, oy = -0.3, oz = 0.16, I = null, s = 1) {
+  const kk = I || K;
+  if (L.pendant === 'wedge') { K.geo(wedgeGeo(), L.stone || 0xf2c040, ox, oy, oz, 0, 0, 0, 0.075 * s, 0.06 * s, 0.03 * s); for (const [dx, dy] of [[0.012, 0.01], [0.026, -0.012], [0.004, -0.014], [0.028, 0.016]]) kk.geo(new THREE_.OctahedronGeometry(0.0055 * s, 0), 0xf4fbff, ox + dx * s, oy + dy * s, oz + 0.017 * s); /* gold, paved with ice */ K.cyl(0.006 * s, 0.006 * s, 0.03 * s, L.metal || 0xe8c050, ox, oy + 0.05 * s, oz - 0.005, 5); }
+  else if (L.pendant === 'tennis') { for (let i = -5; i <= 5; i++) { const a = i / 5 * 1.1; kk.geo(new THREE_.OctahedronGeometry(0.011 * s, 0), L.stone || 0xf4fbff, ox + Math.sin(a) * 0.075 * s, oy + 0.075 * s - Math.cos(a) * 0.075 * s, oz - (1 - Math.cos(a)) * 0.06 * s); } }
+  else { kk.geo(new THREE_.OctahedronGeometry(0.03 * s, 0), L.stone || 0xf4fbff, ox, oy, oz, 0, 0, 0, 0.8, 1.2, 0.5); K.cyl(0.006 * s, 0.006 * s, 0.03 * s, L.metal || 0xe8c050, ox, oy + 0.045 * s, oz - 0.005, 5); }
+}
+let wedgeG = null;
+function wedgeGeo() { // a unit wedge of cheese: a triangle prism, point to -x
+  if (wedgeG) return wedgeG; const sh = new THREE_.Shape(); sh.moveTo(-0.5, -0.3); sh.lineTo(0.5, -0.5); sh.lineTo(0.5, 0.5); sh.closePath();
+  wedgeG = new THREE_.ExtrudeGeometry(sh, { depth: 0.6, bevelEnabled: false }); wedgeG.translate(0, 0, -0.3); return wedgeG;
 }
 let THREE_ = null;
 
@@ -93,6 +135,7 @@ let THREE_ = null;
 export function createKaaskorf(deps) {
   const { THREE, scene, player, state } = deps; THREE_ = THREE;
   accMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.55 });
+  iceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, emissive: 0x5a6a78 }); // diamonds catch the light even in the shade
   const S = () => { const s = state.kaaskorf && typeof state.kaaskorf === 'object' ? state.kaaskorf : (state.kaaskorf = {}); s.owned = s.owned && typeof s.owned === 'object' ? s.owned : {};
     s.wear = s.wear && typeof s.wear === 'object' ? s.wear : {}; s.spent = +s.spent || 0; s.visits = s.visits | 0; return s; };
   const byId = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
@@ -103,17 +146,24 @@ export function createKaaskorf(deps) {
   const openNow = () => { const h = deps.hour() % 24; return h >= OPEN[0] && h < OPEN[1]; };
 
   // ================================================================== worn: glasses on the head, the watch on the left wrist, the chain on the shirt
-  let worn = { bril: null, horloge: null };
+  let worn = { bril: null, horloge: null, ring: null, ketting: null };
   function applyAcc(over = {}) { // over: { slot: id } shows a piece without owning it (trying it on)
     const w = S().wear, u = player.userData; if (!u || !u.head) return;
-    for (const [slot, parent] of [['bril', u.head], ['horloge', u.arms && u.arms[1]]]) {
-      if (worn[slot]) { worn[slot].parent && worn[slot].parent.remove(worn[slot]); worn[slot].geometry.dispose(); worn[slot] = null; }
+    for (const [slot, parent] of [['bril', u.head], ['horloge', u.arms && u.arms[1]], ['ring', u.arms && u.arms[0]], ['ketting', player]]) {
+      if (worn[slot]) { worn[slot].parent && worn[slot].parent.remove(worn[slot]); worn[slot].traverse((o) => { if (o.geometry) o.geometry.dispose(); }); worn[slot] = null; }
       const it = over[slot] ? byId[over[slot]] : w[slot] && owns(w[slot]) ? byId[w[slot]] : null; if (!it || !parent) continue;
-      const K = deps.kit(); if (slot === 'bril') glassesKit(K, it.look); else watchKit(K, it.look, 0, -0.6, 0.0);
-      const m = K.build(accMat); if (!m) continue; m.castShadow = false; m.receiveShadow = false; parent.add(m); worn[slot] = m;
+      if (slot === 'ketting' && !(it.look && it.look.pendant)) continue; // a plain gold chain is painted on the shirt
+      const K = deps.kit(), I = deps.kit();
+      if (slot === 'bril') glassesKit(K, it.look); else if (slot === 'horloge') watchKit(K, it.look, 0, -0.6, 0.0, I); else if (slot === 'ring') ringKit(K, it.look, 0, -0.715, 0.05, I, 0.9); else pendantKit(K, it.look, 0, PEND[0], PEND[1], I, PEND[2]);
+      const m = K.build(accMat), mi = I.build(iceMat); if (!m && !mi) continue;
+      const g = new THREE.Group(); for (const q of [m, mi]) if (q) { q.castShadow = false; q.receiveShadow = false; g.add(q); }
+      parent.add(g); worn[slot] = g;
     }
     ownSpecs(!worn.bril);
   }
+  const PEND = (() => { try { const q = new URLSearchParams(location.search).get('pend'); if (q) return q.split(',').map(Number); } catch (e) { /* plain */ } return [-0.12, 0.27, 0.95]; })(); // below and in front of the neck, size (Eddy's own space; update() keeps it under the neck)
+  const neckV = new THREE.Vector3();
+  function followNeck() { const g = worn.ketting, u = player.userData; if (!g || !u.head) return; neckV.setFromMatrixPosition(u.head.matrixWorld); player.worldToLocal(neckV); g.position.set(neckV.x, neckV.y, neckV.z); }
   // Eddy wears his own black specs (built into the head mesh, js/ps2c.js B.specs, painted from the swatch at u 172/512). Under a
   // Kaaskorf pair they would show twice, so their vertices fold into the head while the new pair is on, and come back after.
   let specs = null;
@@ -126,12 +176,12 @@ export function createKaaskorf(deps) {
     pos.needsUpdate = true;
   }
   const chain = () => { const id = S().wear.ketting; return !!(id && owns(id)); };
-  function extraPerk(k) { const w = S().wear; let n = 0; for (const slot of ['bril', 'horloge', 'ketting']) { const it = w[slot] && owns(w[slot]) && byId[w[slot]]; if (it && it.perk[k]) n += it.perk[k]; } return Math.min(2, n); }
+  function extraPerk(k) { const w = S().wear; let n = 0; for (const slot of WORN) { const it = w[slot] && owns(w[slot]) && byId[w[slot]]; if (it && it.perk[k]) n += it.perk[k]; } return Math.min(2, n); }
   function wearAcc(id, on) { const it = byId[id]; if (!it || !owns(id)) return; S().wear[it.slot] = on ? id : null; applyAcc(); if (it.slot === 'ketting') { const wo = deps.woning(); if (wo) wo.applyOutfit(); } deps.save(); }
   function accMenu() {
-    const own = ITEMS.filter((it) => it.slot !== 'pak' && owns(it.id)); if (!own.length) return deps.toast('ACCESSOIRES', 'Nothing yet. De Kaaskorf on the plein in Oude Kaaswijk sells glasses, watches and gold.', 3.5);
+    const own = ITEMS.filter((it) => it.slot !== 'pak' && owns(it.id)); if (!own.length) return deps.toast('ACCESSOIRES', 'Nothing yet. De Kaaskorf on the plein in Oude Kaaswijk sells glasses, watches and gold; Kaassan Diamonds on the Kipkruidenkade sells the big watches and the ice.', 4);
     const w = S().wear, opts = own.map((it) => `${w[it.slot] === it.id ? 'Take off' : 'Wear'}: ${it.name}`);
-    deps.choice('Eddy Jr.', 'Glasses, watch, gold. One of each at a time.', [...opts, 'Done'], (i) => { const it = own[i]; if (!it) return; wearAcc(it.id, w[it.slot] !== it.id); setTimeout(accMenu, 30); });
+    deps.choice('Eddy Jr.', 'Glasses, a watch, a ring, a chain. One of each at a time.', [...opts, 'Done'], (i) => { const it = own[i]; if (!it) return; wearAcc(it.id, w[it.slot] !== it.id); setTimeout(accMenu, 30); });
   }
 
   // ================================================================== the building on the plein
@@ -479,11 +529,16 @@ export function createKaaskorf(deps) {
     deps.addInteract({ pos: at(3, 4.0, -3.4), r: 1.6, enabled: ok(3), label: () => 'Ober Maarten · een tafel', act: waiter });
   }
   function update(dt) {
+    followNeck();
     if (front && front.portier && deps.here() === front.t && !inside) deps.animate(front.portier, 0, dt);
     if (!inside || cur < 0) return;
     const F = floors[cur]; if (F.staff) deps.animate(F.staff, 0, dt); for (const p of F.shoppers) deps.animate(p, 0, dt);
   }
   const camFocus = (p) => { const F = floors[cur]; return new THREE.Vector3(F.ox * 0.4 + p.x * 0.6, 0, (F.oz - 1.6) * 0.4 + p.z * 0.6); };
   const camHeight = () => (deps.low ? 12.5 : 11.5);
-  return { buildFront, enter, leave, update, inside: () => inside, floor: () => cur, camFocus, camHeight, applyAcc, extraPerk, chain, accMenu, owns, ITEMS, FLOORS, ride, buy, card, sale, get front() { return front; }, debugGo: (fi) => { if (!floors) buildFloors(); inside = true; prev = prev || { bounds: deps.bounds(), door: { ...front.door } }; show(fi, [0, 3, Math.PI]); } };
+  // for Kaassan Diamonds (js/kaassan.js): its pieces live in the same ITEMS and the same wardrobe, bought and sold over its own counter
+  function grant(id, on = true) { const it = byId[id] || ITEMS.find((q) => q.id === id); if (!it) return; byId[id] = it; S().owned[id] = 1; if (on) wearAcc(id, true); else deps.save(); }
+  function revoke(id) { const s = S(), it = byId[id]; if (!it) return; delete s.owned[id]; if (s.wear[it.slot] === id) { s.wear[it.slot] = null; applyAcc(); if (it.slot === 'ketting') { const wo = deps.woning(); if (wo) wo.applyOutfit(); } } deps.save(); }
+  const wornId = (slot) => { const id = S().wear[slot]; return id && owns(id) ? id : null; };
+  return { buildFront, enter, leave, update, inside: () => inside, floor: () => cur, camFocus, camHeight, applyAcc, extraPerk, chain, accMenu, owns, ITEMS, grant, revoke, wearAcc, wornId, FLOORS, ride, buy, card, sale, get front() { return front; }, debugGo: (fi) => { if (!floors) buildFloors(); inside = true; prev = prev || { bounds: deps.bounds(), door: { ...front.door } }; show(fi, [0, 3, Math.PI]); } };
 }

@@ -388,7 +388,7 @@ export function createProductie(deps) {
   [['paprika', -10.1, 6.2], ['komijn', -8.8, 6.2], ['knoflook', -10.1, 5.0]].forEach(([id, x, z]) => bigBag(id, HX + x, HZ + z, hallDress));
   palletStack(9, HX + 9.9, HZ + 6.1, hallDress); palletStack(5, HX + 8.5, HZ + 6.2, hallDress, 0.12);
   const hallDressSol = [solid(HX - 10.75, HX - 8.15, HZ + 4.45, HZ + 6.75), solid(HX + 7.85, HX + 10.55, HZ + 5.55, HZ + 6.75)]; hallDressSol.forEach((x) => { x.off = true; });
-  const shedDress = palletStack(6, -8.3, -16.35, scene); shedDress.visible = false; const shedDressSol = solid(-8.95, -7.65, -16.9, -15.8); // (2026-12-06) out of the front corner: the weeg- en zeefhoek stands there now (js/weegzeef.js) shedDressSol.off = true;
+  const shedDress = palletStack(6, -9.9, -8.05, scene); shedDress.visible = false; const shedDressSol = solid(-10.55, -9.25, -8.6, -7.5); shedDressSol.off = true; // (2026-12-06) out of the front corner: the weeg- en zeefhoek stands there now (js/weegzeef.js); later that day out from in front of the kantoor door, into the new west front corner
 
   // ================================================================== the production board on the back wall
   const boardCv = document.createElement('canvas'); boardCv.width = 640; boardCv.height = 256;
@@ -554,7 +554,8 @@ export function createProductie(deps) {
       mixers.forEach((g, i) => { g.position.set(MX, 0, MZ); setSol(mixSol[i], MX - TIER[i].rx, MX + TIER[i].rx, MZ - TIER[i].rz, MZ + TIER[i].rz); });
       table.position.set(PX, 0, PZ); mach.position.set(PX, 0, PZ); setSol(packSol, PX - 0.5, PX + 0.5, PZ - 0.85, PZ + 0.85); setSol(machSol, PX - 0.55, PX + 0.5, PZ - 1.15, PZ + 1.0); sig = '';
       mixers.forEach((g, i) => { g.visible = on && i === tr; mixSol[i].off = !(on && i === tr); });
-      dustMix.visible = dustPack.visible = hazard.visible = hood.visible = on; { const o = HOOD_AT[tr]; hood.position.set(MX + o[0], 0, MZ + o[1]); hood.scale.y = hl ? 0.94 : 1; } // over the feed point of this tier dustMix.position.set(MX, 0.05, MZ + 0.5); dustPack.position.set(PX - 0.4, 0.051, PZ); hazard.position.set(MX, 0.048, MZ); hazard.scale.set(TIER[tr].rx * 2 + 0.7, TIER[tr].rz * 2 + 0.7, 1);
+      dustMix.visible = dustPack.visible = hazard.visible = hood.visible = on; { const o = HOOD_AT[tr]; hood.position.set(MX + o[0], 0, MZ + o[1]); hood.scale.y = hl ? 0.94 : 1; } // the hood hangs over the feed point of this tier
+      dustMix.position.set(MX, 0.05, MZ + 0.5); dustPack.position.set(PX - 0.4, 0.051, PZ); hazard.position.set(MX, 0.048, MZ); hazard.scale.set(TIER[tr].rx * 2 + 0.7, TIER[tr].rz * 2 + 0.7, 1);
       hallDress.visible = hl; hallDressSol.forEach((x) => { x.off = !hl; }); shedDress.visible = on; shedDressSol.off = !on;
       table.visible = on && !mc; packSol.off = !(on && !mc); mach.visible = on && mc; machSol.off = !(on && mc); board.visible = on;
       board.position.set(...BOARD[hl ? 'hall' : 'shed']); board.scale.setScalar(hl ? 0.8 : 1); chains.position.set(board.position.x, 0, board.position.z - 0.02); chains.visible = on && hl;
