@@ -8,7 +8,7 @@
 // Each district is built the first time Eddy arrives, far from the home streets, and hidden again when he leaves.
 // While he is there main.js treats him as "away" (the same gate as a trip), so nothing at home interrupts.
 
-import { buildRotondes, DIMS } from './rotonde.js';
+import { buildRotondes, buildGiveWays, DIMS } from './rotonde.js';
 import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, letters } from './landmarks.js';
 import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
 
@@ -198,9 +198,10 @@ export function createWijk(deps) {
     t.rect = XS.length > 2 ? { ...RECT, z0: SA - RW - PV - 9.3 } : RECT; t.vanAt = { x: XS[0] + 1, z: SA + RW - 1.2 }; t.oprit = { x: XE, z: SA + 1 }; t.lines = SZ.map((zs) => ({ x0: -4, x1: XE + 4, lanes: [zs - 0.5, zs + 2.5], walks: [zs - RW - 1.3, zs + RW + 1.5] }));
     const g = new THREE.Group(), K = deps.kit(), WH = 0xf4f2ec, X0 = XS[0] - 6, X1 = XE + 6, L = X1 - X0, ZN = SZ[SZ.length - 1];
     // the dwarsstraten that run north into the first street end at a rotonde, with a plein and a landmark behind it
-    const RD = DIMS.wijk, ROT = XS.slice(1, -1), GAP = 13, nearRot = (x, m) => ROT.some((X) => Math.abs(x - X) < m);
-    const segs = (a, b, half) => { let out = [[a, b]]; for (const X of ROT) out = out.flatMap(([p, q]) => (X + half <= p || X - half >= q ? [[p, q]] : [[p, X - half], [X + half, q]])); return out.filter(([p, q]) => q - p > 2); };
-    t.lines[0].rings = ROT.map((X) => ({ x: X, z: SA })); t.spins = [];
+    // (2026-12-06 tidy: a rotonde at every other one only, 152 m apart; the ones between are plain T-junctions with haaientanden)
+    const RD = DIMS.wijk, ROT = XS.slice(1, -1), RING = ROT.filter((X, i) => i % 2 === 0), GAP = 13, nearRot = (x, m) => ROT.some((X) => Math.abs(x - X) < m), nearRing = (x, m) => RING.some((X) => Math.abs(x - X) < m);
+    const segs = (a, b, half, at = ROT) => { let out = [[a, b]]; for (const X of at) out = out.flatMap(([p, q]) => (X + half <= p || X - half >= q ? [[p, q]] : [[p, X - half], [X + half, q]])); return out.filter(([p, q]) => q - p > 2); };
+    t.lines[0].rings = RING.map((X) => ({ x: X, z: SA })); t.spins = [];
     const flat = (x0, x1, z0, z1, m, y, alongZ) => { const len = alongZ ? z1 - z0 : x1 - x0, wid = alongZ ? x1 - x0 : z1 - z0, geo = new THREE.PlaneGeometry(len, wid), uv = geo.attributes.uv, k = len / 200;
       for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k);
       const p = new THREE.Mesh(geo, m); p.rotation.x = -Math.PI / 2; if (alongZ) p.rotation.z = Math.PI / 2; p.position.set(O.x + (x0 + x1) / 2, y, O.z + (z0 + z1) / 2); p.receiveShadow = true; g.add(p); return p; };
@@ -210,17 +211,17 @@ export function createWijk(deps) {
     for (const zs of SZ) {
       flat(X0, X1, zs - RW, zs + RW, ST.road, 0.02); flat(X0, X1, zs - RW, zs - RW + 2, ST.bay, 0.022);
       flat(X0, X1, zs - RW - PV, zs - RW, ST.paveN, 0.012); flat(X0, X1, zs + RW, zs + RW + PV, ST.paveN, 0.012);
-      for (const z of [zs - RW - 0.1, zs + RW + 0.1]) for (const [p, q2] of zs === SA ? segs(X0, X1, RD.rf) : [[X0, X1]]) { const q = new THREE.Mesh(new THREE.BoxGeometry(q2 - p, 0.16, 0.18), deps.kerbMat); q.position.set(O.x + (p + q2) / 2, 0.08, O.z + z); q.receiveShadow = true; g.add(q); }
-      for (let x = X0 + 2; x < X1; x += 4) if (!(zs === SA && nearRot(x, RD.rf + 1))) K.box(2, 0.01, 0.12, WH, O.x + x, 0.035, O.z + zs + 1);
-      for (const [p, q] of zs === SA ? segs(X0, X1, RD.rf) : [[X0, X1]]) K.box(q - p, 0.01, 0.1, WH, O.x + (p + q) / 2, 0.032, O.z + zs - RW + 2);
-      for (let x = X0; x < X1; x += 5.6) if (!(zs === SA && nearRot(x, RD.rf + 1))) K.box(0.1, 0.01, 1.9, WH, O.x + x, 0.032, O.z + zs - RW + 1);
+      for (const z of [zs - RW - 0.1, zs + RW + 0.1]) for (const [p, q2] of zs === SA ? segs(X0, X1, RD.rf, RING) : [[X0, X1]]) { const q = new THREE.Mesh(new THREE.BoxGeometry(q2 - p, 0.16, 0.18), deps.kerbMat); q.position.set(O.x + (p + q2) / 2, 0.08, O.z + z); q.receiveShadow = true; g.add(q); }
+      for (let x = X0 + 2; x < X1; x += 4) if (!(zs === SA && nearRing(x, RD.rf + 1))) K.box(2, 0.01, 0.12, WH, O.x + x, 0.035, O.z + zs + 1);
+      for (const [p, q] of zs === SA ? segs(X0, X1, RD.rf, RING) : [[X0, X1]]) K.box(q - p, 0.01, 0.1, WH, O.x + (p + q) / 2, 0.032, O.z + zs - RW + 2);
+      for (let x = X0; x < X1; x += 5.6) if (!(zs === SA && nearRing(x, RD.rf + 1))) K.box(0.1, 0.01, 1.9, WH, O.x + x, 0.032, O.z + zs - RW + 1);
     }
     // the dwarsstraten: klinkers from the Lange straat to the Achterstraat
     for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) { flat(X - 3, X + 3, SZ[si] + RW, SZ[si + 1] - RW, ST.bay, 0.024, true); for (const s of [-1, 1]) flat(X + s * 4.5 - 1.5, X + s * 4.5 + 1.5, SZ[si] + RW + PV, SZ[si + 1] - RW - PV, ST.paveN, 0.014, true); }
     { const km = K.build(); if (km) g.add(km); }
     { const pts = []; for (const zs of SZ) for (let x = X0 + 9; x < X1; x += 18) pts.push([O.x + x, O.z + zs - RW + 0.6]); deps.lampPool(pts, g); } // light under the lamps at night
     // zebras where a dwarsstraat meets a long street
-    { const KZ = deps.kit(); for (const zs of SZ) for (const X of XS) if (!(zs === SA && ROT.includes(X))) for (const s of [-1, 1]) for (let q = -3; q <= 3; q++) KZ.box(1.6, 0.012, 0.42, WH, O.x + X + s * 7.2, 0.034, O.z + zs + q * 0.95 + 0.5); const km = KZ.build(); if (km) g.add(km); }
+    { const KZ = deps.kit(); for (const zs of SZ) for (const X of XS) if (!(zs === SA && RING.includes(X))) for (const s of [-1, 1]) for (let q = -3; q <= 3; q++) KZ.box(1.6, 0.012, 0.42, WH, O.x + X + s * 7.2, 0.034, O.z + zs + q * 0.95 + 0.5); const km = KZ.build(); if (km) g.add(km); }
     scene.add(g);
     // (2026-12-06) De Zandwijk is not well kept: bin bags by the kerb, an overflowing ondergrondse container with bags round it, paper,
     // cans and fast-food boxes on the pavement and in the gutter, and now and then a dumped mattress, a shopping trolley or a bike
@@ -347,7 +348,8 @@ export function createWijk(deps) {
     // the rotondes, their pleinen and the landmarks
     if (ROT.length) {
       const RG = new THREE.Group(); scene.add(RG);
-      buildRotondes(deps, ROT.map((X, i) => ({ x: O.x + X, z: O.z + SA, arms: ['e', 'w', 's'], art: (WIJK_ART[key] || [])[i] })), RD, RG);
+      buildRotondes(deps, ROT.map((X, i) => ({ x: O.x + X, z: O.z + SA, arms: ['e', 'w', 's'], art: (WIJK_ART[key] || [])[i] })).filter((r, i) => RING.includes(ROT[i])), RD, RG);
+      buildGiveWays(deps, ROT.filter((X) => !RING.includes(X)).map((X) => ({ x: O.x + X, z: O.z + SA, a: 's', u: RW + 0.35, hw: 3 })), RG); // the T-junctions between
       ROT.forEach((X, i) => {
         const kind = (WIJK_LANDMARKS[key] || [])[i], LM = LANDMARKS[kind], zf = LM && LM.wide ? -16 : -10.5;
         flat(X - GAP, X + GAP, SA - RW - PV - 9.5, SA - RW - PV, ST.paveN, 0.011); // the plein: klinkers from the pavement to the landmark

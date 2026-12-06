@@ -17,12 +17,17 @@
 // and the bikes, rf outer edge of the fietspad, rw outer edge of the pavement, hw / hwS half width of the long / side street
 // (2026-12-06 revamp: a berm splits the cars from the red fietspad ring like on a real Dutch rotonde, the fietspad crossings
 // get their blokmarkering, the druppels a lit keep-right baken, the island a mound with a hedge, and lamps stand round it)
+// (2026-12-06 tidy, Tristan: "too close together, the middle blocks the view, far too many yield signs": the island is kept
+// knee-high so you see over it, and each arm has one row of haaientanden and one sign, like a real Dutch rotonde; js/wijk.js and
+// js/roam.js only put a rotonde at every other dwarsstraat, the rest are plain T-junctions with giveWayT())
 export const DIMS = {
   wijk: { ri: 2.6, ra: 3.4, ro: 6.6, rb: 7.4, rf: 9.0, rw: 10.3, hw: 4.0, hwS: 3.0 },
   komijn: { ri: 2.0, ra: 2.7, ro: 5.6, rb: 6.3, rf: 7.7, rw: 9.0, hw: 4.0, hwS: 2.5 },
 };
 // arms: angles in the ground plane, measured anticlockwise from east when looking down with north up (z grows southwards)
 export const ARM = { e: 0, n: Math.PI / 2, w: Math.PI, s: Math.PI * 1.5 };
+// how far out along an arm (past the fietspad's outer edge) the zebra's middle lies; js/straatleven.js stops cars and walkers by it
+export const ZEBRA_U = 2.0;
 
 // how far a lane at z (in a street through the rotonde at r.x, r.z) is pushed out at x. Returns { z, slope } (dz/dx).
 // R: radius of the path round the island; L: half the length of the swerve.
@@ -71,9 +76,9 @@ export function buildRotondes(deps, list, dims, parent) {
     }
     // the island: a kerb, a grass mound with a ring of hedge, flowers, and something on top
     K.cyl(D.ri + 0.12, D.ri + 0.16, 0.24, KERB, r.x, 0.12, r.z, low ? 16 : 32);
-    K.geo(new THREE.SphereGeometry(D.ri, low ? 14 : 24, 5, 0, Math.PI * 2, 0, Math.PI / 2), GRASS, r.x, 0.18, r.z, 0, 0, 0, 1, 0.16, 1);
-    K.geo(new THREE.TorusGeometry(D.ri - 0.32, 0.26, 4, low ? 14 : 28).rotateX(Math.PI / 2), 0x2f5a26, r.x, 0.4, r.z, 0, 0, 0, 1, 1.4, 1);
-    if (!low) { const C = [0xd8202a, 0xf2c31a, 0xf4f2ec, 0xff7a3a]; for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; K.cyl(0.07, 0.05, 0.12, C[i % 4], r.x + Math.cos(a) * (D.ri - 0.75), 0.42, r.z + Math.sin(a) * (D.ri - 0.75), 5); } }
+    K.geo(new THREE.SphereGeometry(D.ri, low ? 14 : 24, 5, 0, Math.PI * 2, 0, Math.PI / 2), GRASS, r.x, 0.18, r.z, 0, 0, 0, 1, 0.07, 1); // (kept low: drivers look over it)
+    K.geo(new THREE.TorusGeometry(D.ri - 0.32, 0.2, 4, low ? 14 : 28).rotateX(Math.PI / 2), 0x2f5a26, r.x, 0.3, r.z, 0, 0, 0, 1, 0.9, 1);
+    if (!low) { const C = [0xd8202a, 0xf2c31a, 0xf4f2ec, 0xff7a3a]; for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; K.cyl(0.07, 0.05, 0.1, C[i % 4], r.x + Math.cos(a) * (D.ri - 0.75), 0.3, r.z + Math.sin(a) * (D.ri - 0.75), 5); } }
     karc(r, D.ra + 0.02, 0, Math.PI * 2, 0.08, 0xdcd8cc, 0.07); // the apron's edge
     art(K, r, D, low, THREE);
     deps.solid(r.x - D.ri * 0.78, r.x + D.ri * 0.78, r.z - D.ri * 0.78, r.z + D.ri * 0.78);
@@ -110,20 +115,20 @@ function armDress(K, SG, r, a, D, THREE, low) {
   // (incoming traffic keeps right; for an arm pointing east the incoming lane is its north half, which is +v)
   const tooth = (u, v) => { const [x, z] = P(u, v), s = new THREE.Shape(); s.moveTo(-0.24, 0); s.lineTo(0.24, 0); s.lineTo(0, 0.5); s.closePath();
     K.geo(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2), WH, x, 0.052, z, 0, th - Math.PI / 2, 0); };
-  for (let v = 0.45; v < hw - 0.2; v += 0.62) { tooth(D.ro + 0.15, v); tooth(D.rf + 0.3, v); }
+  for (let v = 0.45; v < hw - 0.2; v += 0.62) tooth(D.rf + 0.2, v); // one row, between the zebra and the fietspad crossing: give way to the bikes and the ring
   // the fietspad crossing: red right across the arm (the ring already is), and its edges marked with white blocks
   for (let v = -hw + 0.3; v < hw - 0.1; v += 0.9) for (const u of [D.rb + 0.25, D.rf - 0.25]) { const [x, z] = P(u, v); K.box(0.42, 0.012, 0.42, WH, x, 0.05, z, th); }
   // the druppel: a raised kerb island between the lanes, from the ring to past the zebra (a refuge for walkers), with the baken on its nose
-  const du = (D.ro + D.rf + 2.6) / 2, dl = (D.rf + 2.6 - D.ro) / 2; { const [x, z] = P(du, 0.1);
+  const du = (D.ro + D.rf + ZEBRA_U + 1) / 2, dl = (D.rf + ZEBRA_U + 1 - D.ro) / 2; { const [x, z] = P(du, 0.1);
     K.geo(new THREE.CylinderGeometry(1, 1, 0.16, 14), 0xd8d4ca, x, 0.08, z, 0, th, 0, dl, 1, 0.5); K.geo(new THREE.CylinderGeometry(1, 1, 0.18, 14), 0x5f8f40, x, 0.09, z, 0, th, 0, dl - 0.18, 1, 0.34);
-    const [bx, bz] = P(D.rf + 2.2, 0.1); K.cyl(0.16, 0.2, 1.0, 0xf4f2ec, bx, 0.6, bz, 10); K.cyl(0.17, 0.17, 0.12, 0x1d4fa0, bx, 1.04, bz, 10);
+    const [bx, bz] = P(D.rf + ZEBRA_U + 0.6, 0.1); K.cyl(0.16, 0.2, 1.0, 0xf4f2ec, bx, 0.6, bz, 10); K.cyl(0.17, 0.17, 0.12, 0x1d4fa0, bx, 1.04, bz, 10);
     quad(SG, THREE, bx + Math.cos(th) * 0.2, 1.38, bz - Math.sin(th) * 0.2, 0.46, 0.46, th + Math.PI / 2, 4); }
   // zebra across the whole arm, just outside the fietspad (it runs through the druppel's refuge)
-  for (let v = -hw + 0.4; v < hw - 0.2; v += 0.9) { if (Math.abs(v - 0.1) < 0.4) continue; const [x, z] = P(D.rf + 1.6, v); K.box(1.9, 0.012, 0.45, WH, x, 0.05, z, th); }
-  // blue rotonde sign over the inverted triangle, and an onderbord with the two bike arrows (fietsers hebben voorrang)
-  { const [x, z] = P(D.rf + 0.55, hw + 0.55); K.cyl(0.045, 0.045, 2.9, 0x8a8e94, x, 1.45, z, 6);
+  for (let v = -hw + 0.4; v < hw - 0.2; v += 0.9) { if (Math.abs(v - 0.1) < 0.4) continue; const [x, z] = P(D.rf + ZEBRA_U, v); K.box(1.9, 0.012, 0.45, WH, x, 0.05, z, th); }
+  // one sign on the right: the blue rotonde sign over the inverted triangle, on a post at the haaientanden
+  { const [x, z] = P(D.rf + 0.4, hw + 0.55); K.cyl(0.045, 0.045, 2.7, 0x8a8e94, x, 1.35, z, 6);
     const face = th + Math.PI / 2; // facing traffic coming in along -u
-    quad(SG, THREE, x, 2.6, z, 0.62, 0.62, face, 0); quad(SG, THREE, x, 1.92, z, 0.7, 0.62, face, 1); quad(SG, THREE, x, 1.45, z, 0.62, 0.28, face, 5); }
+    quad(SG, THREE, x, 2.42, z, 0.6, 0.6, face, 0); quad(SG, THREE, x, 1.78, z, 0.68, 0.6, face, 1); }
 }
 // the atlas, six cells side by side: D1 rotonde, B6 haaientanden triangle, a painted bike, a painted arrow, D2 keep right,
 // and the onderbord with the bike and the two arrows
@@ -158,24 +163,39 @@ function quad(SG, THREE, x, y, z, w, h, ry, cell) {
 function gquad(SG, THREE, x, z, w, h, rot, cell) {
   const g = new THREE.PlaneGeometry(w, h); cellUV(g, cell); g.rotateX(-Math.PI / 2).rotateY(rot).translate(x, 0.047, z); SG.push(g.toNonIndexed());
 }
-// something on the island: Amsterdam puts a tree, flowers or a bit of art on its rotondes
+// something on the island: Amsterdam puts low planting or a bit of art on its rotondes. (2026-12-06 tidy: all of it stays under
+// about a metre, so it never hides the other side of the ring or a cyclist behind it.)
 function art(K, r, D, low, THREE) {
   const x = r.x, z = r.z, k = r.art || 'tree';
-  if (k === 'tree') { K.cyl(0.14, 0.2, 2.6, 0x5a4636, x, 1.4, z, 7); for (const [dx, dy, dz, s] of [[0, 3.6, 0, 1.5], [0.7, 3.1, 0.4, 1.0], [-0.6, 3.2, -0.5, 1.1], [0.2, 4.4, -0.3, 0.9]]) K.geo(new THREE.IcosahedronGeometry(s, low ? 0 : 1), 0x4f7f34, x + dx, dy, z + dz); }
-  else if (k === 'xxx') { // the three crosses of Amsterdam on a red mast
-    K.cyl(0.12, 0.14, 3.4, 0xc8202a, x, 1.8, z, 8); K.box(0.5, 2.4, 0.12, 0xc8202a, x, 2.4, z);
-    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) K.box(0.08, 0.62, 0.14, 0xf4f2ec, x, 1.55 + i * 0.75, z + 0.0, 0, 0, s * 0.7); }
-  else if (k === 'tulips') { const C = [0xd8202a, 0xf2c31a, 0xff7a3a, 0xf06aa0, 0xf4f2ec]; for (let i = 0; i < (low ? 26 : 60); i++) { const a = i * 2.39996, rr = Math.sqrt(i / (low ? 26 : 60)) * (D.ri - 0.35);
-      K.cyl(0.02, 0.02, 0.36, 0x3a7a2a, x + Math.cos(a) * rr, 0.78, z + Math.sin(a) * rr, 3); K.cyl(0.07, 0.04, 0.13, C[i % C.length], x + Math.cos(a) * rr, 1.0, z + Math.sin(a) * rr, 5); } }
-  else if (k === 'obelisk') { K.box(1.7, 0.7, 1.7, 0xe8e4da, x, 0.7, z); K.box(1.3, 0.3, 1.3, 0xd8d2c4, x, 1.15, z); K.cyl(0.32, 0.62, 6.2, 0xf0ece2, x, 4.4, z, 4, 0, Math.PI / 4); K.cyl(0, 0.32, 0.6, 0xf0ece2, x, 7.8, z, 4, 0, Math.PI / 4); }
-  else if (k === 'anchor') { K.cyl(0.08, 0.08, 2.4, 0x2a2c30, x, 1.4, z, 8); K.box(1.6, 0.1, 0.1, 0x2a2c30, x, 2.3, z); K.geo(new THREE.TorusGeometry(0.75, 0.08, 6, 14, Math.PI), 0x2a2c30, x, 0.95, z, Math.PI, 0, 0); }
-  else if (k === 'palm') { // a date palm in a raised bed: a ringed, slightly bent trunk and a crown of arching, drooping fronds
-    for (let q = 0; q < 9; q++) { const t = q / 9; K.cyl(0.19 - t * 0.06, 0.22 - t * 0.06, 0.5, q % 2 ? 0x8a6a46 : 0x7a5a3c, x + t * t * 0.5, 0.75 + q * 0.47, z, 7); }
-    const tx = x + 0.5, ty = 5.0; K.geo(new THREE.IcosahedronGeometry(0.42, 0), 0x6a5a30, tx, ty, z);
-    for (let i = 0; i < (low ? 7 : 11); i++) { const a = i / (low ? 7 : 11) * Math.PI * 2 + 0.3, ca = Math.cos(a), sa = Math.sin(a), L = 0.95; let px = tx, py = ty, pz = z, p = 0.55 - (i % 3) * 0.2;
-      for (let sg = 0; sg < 3; sg++) { const dx = ca * Math.cos(p) * L, dy = Math.sin(p) * L, dz = sa * Math.cos(p) * L;
-        K.box(L + 0.05, 0.05, 0.6 - sg * 0.14, [0x4f8f3a, 0x5a9a3e, 0x6aa040][sg], px + dx / 2, py + dy / 2, pz + dz / 2, -a, 0, p); px += dx; py += dy; pz += dz; p -= 0.5; } }
-    if (!low) for (let i = 0; i < 5; i++) K.geo(new THREE.IcosahedronGeometry(0.1, 0), 0xc89a3a, tx + Math.cos(i * 1.3) * 0.3, ty - 0.35, z + Math.sin(i * 1.3) * 0.3); }
+  const bed = (n, rad, y, C) => { for (let i = 0; i < n; i++) { const a = i * 2.39996, rr = Math.sqrt(i / n) * rad; K.cyl(0.02, 0.02, 0.22, 0x3a7a2a, x + Math.cos(a) * rr, y, z + Math.sin(a) * rr, 3); K.cyl(0.07, 0.04, 0.11, C[i % C.length], x + Math.cos(a) * rr, y + 0.15, z + Math.sin(a) * rr, 5); } };
+  if (k === 'tree') { // a ring of round box shrubs and one low clipped dome in the middle
+    K.geo(new THREE.IcosahedronGeometry(0.75, low ? 0 : 1), 0x3f6f2c, x, 0.5, z, 0, 0, 0, 1, 0.55, 1);
+    for (let i = 0; i < (low ? 4 : 7); i++) { const a = i / (low ? 4 : 7) * Math.PI * 2; K.geo(new THREE.IcosahedronGeometry(0.34, 0), [0x4f7f34, 0x5a8a3a][i % 2], x + Math.cos(a) * 1.3, 0.42, z + Math.sin(a) * 1.3, i, i, 0, 1, 0.8, 1); } }
+  else if (k === 'xxx') { // the three crosses of Amsterdam on a low red plinth, lying back so drivers read it over the grass
+    K.box(2.2, 0.5, 0.7, 0xc8202a, x, 0.45, z);
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) K.box(0.07, 0.42, 0.04, 0xf4f2ec, x - 0.62 + i * 0.62, 0.47, z + 0.36, 0, 0, s * 0.78);
+    bed(low ? 10 : 22, D.ri - 0.5, 0.36, [0xd8202a, 0xf4f2ec]); }
+  else if (k === 'tulips') bed(low ? 26 : 60, D.ri - 0.35, 0.38, [0xd8202a, 0xf2c31a, 0xff7a3a, 0xf06aa0, 0xf4f2ec]);
+  else if (k === 'obelisk') { // the Nationaal Frietmonument, cut down to a knee-high stone so it stops blocking the view
+    K.box(1.5, 0.35, 1.5, 0xe8e4da, x, 0.45, z); K.cyl(0.26, 0.5, 0.55, 0xf0ece2, x, 0.9, z, 4, 0, Math.PI / 4); K.cyl(0, 0.26, 0.25, 0xf0ece2, x, 1.3, z, 4, 0, Math.PI / 4); }
+  else if (k === 'anchor') { // an old anchor lying on the grass
+    K.cyl(0.08, 0.08, 2.4, 0x2a2c30, x, 0.42, z, 8, 0, 0, Math.PI / 2); K.box(0.1, 0.1, 1.6, 0x2a2c30, x - 1.1, 0.42, z); for (const s of [-1, 1]) K.box(0.95, 0.1, 0.12, 0x2a2c30, x + 0.85, 0.42, z + s * 0.32, s * 0.75); }
+  else if (k === 'palm') { // a dwarf fan palm in a low bed: no trunk to speak of, the fronds fanning out at knee height
+    K.cyl(0.22, 0.28, 0.3, 0x7a5a3c, x, 0.4, z, 7);
+    for (let i = 0; i < (low ? 7 : 12); i++) { const a = i / (low ? 7 : 12) * Math.PI * 2; K.box(0.9, 0.04, 0.32, [0x4f8f3a, 0x5a9a3e, 0x6aa040][i % 3], x + Math.cos(a) * 0.5, 0.62 + (i % 2) * 0.08, z - Math.sin(a) * 0.5, a, 0, 0.35); }
+    bed(low ? 8 : 16, D.ri - 0.4, 0.36, [0xf2c31a, 0xff7a3a]); }
+}
+// a plain T-junction where a side street meets the main road: one row of haaientanden across the incoming lane and one
+// B6 sign on the right. list: [{ x, z, a: 'e'|'w'|'n'|'s', u: the stop line's distance from (x, z) out along the arm, hw }]
+export function buildGiveWays(deps, list, parent) {
+  const { THREE } = deps, K = deps.kit(), SG = [], WH = 0xf4f2ec, out = [];
+  for (const j of list) { const r = { x: j.x, z: j.z }, th = ARM[j.a], P = (u, v) => armPoint(r, j.a, u, v);
+    for (let v = 0.35; v < j.hw - 0.15; v += 0.62) { const [x, z] = P(j.u, v), sh = new THREE.Shape(); sh.moveTo(-0.24, 0); sh.lineTo(0.24, 0); sh.lineTo(0, 0.5); sh.closePath();
+      K.geo(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), WH, x, 0.052, z, 0, th - Math.PI / 2, 0); }
+    const [x, z] = P(j.u + 0.4, j.hw + 0.7); K.cyl(0.045, 0.045, 2.3, 0x8a8e94, x, 1.15, z, 6); quad(SG, THREE, x, 2.0, z, 0.68, 0.6, th + Math.PI / 2, 1); }
+  const km = K.build(); if (km) { parent.add(km); out.push(km); }
+  if (SG.length) { const sm = new THREE.Mesh(merge(THREE, SG), signMat(THREE)); sm.renderOrder = 2; parent.add(sm); out.push(sm); }
+  return out;
 }
 function merge(THREE, geos) {
   let n = 0; for (const g of geos) n += g.attributes.position.count;

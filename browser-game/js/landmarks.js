@@ -25,7 +25,7 @@ export const LANDMARKS = {
   noordermarkt: { name: 'Noorderkruidmarkt', real: 'Noordermarkt', blurb: 'Saturday: organic market. Monday: flea market. Every day: someone selling “artisanal” paprika at four times Eddy’s price.' },
   krul: { name: 'De Krul', real: 'a plaskrul', blurb: 'The green curly urinal of Amsterdam. One person at a time, no roof, no shame. Free since 1870.' },
   centraal: { wide: true, name: 'Centraal Frietstation', real: 'Centraal Station', blurb: 'Two towers: one tells the time, the other the wind. Trains to everywhere, frites to everyone. The Lampas run the snack bar on platform 2.' },
-  paleis: { wide: true, name: 'Paleis op de Damp', real: 'Paleis op de Dam', blurb: 'Once the city hall, now the palace. The weathervane is a ship full of spice. The obelisk on the rotonde is the Nationaal Frietmonument.' },
+  paleis: { wide: true, name: 'Paleis op de Damp', real: 'Paleis op de Dam', blurb: 'Once the city hall, now the palace. The weathervane is a ship full of spice. The knee-high stone on the rotonde is the Nationaal Frietmonument. It used to be eight metres tall, until drivers kept missing the cyclists behind it.' },
   munt: { name: 'Frietmunttoren', real: 'Munttoren', blurb: 'They minted coins here in 1673. Now it mints selfies. The carillon plays the Lampas jingle at noon.' },
   adam: { name: "A'KAAS Toren", real: "A'DAM Toren", blurb: 'Nineteen floors of offices, a club on top and a swing over the edge. Entry: one oat flat white. The view: all of Kaasland.' },
   eye: { wide: true, name: 'OOG Filmmuseum', real: 'EYE Filmmuseum', blurb: 'A white building that looks like it is about to take off. Inside: films about people opening kombucha bars in Hipsterheuvel.' },

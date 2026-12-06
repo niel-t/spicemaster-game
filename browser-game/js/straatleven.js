@@ -17,7 +17,7 @@
 // the zebra, for a cyclist on the red fietspad ring (they have right of way), and for whoever is already on the ring coming
 // from its left (Eddy's van included). Walkers on the far pavement cross the arm on the zebra, waiting for a car that is too
 // close to stop. A couple of cyclists (deps.ringBike, not on phones) ride in along an arm, round the fietspad and out again.
-import { bend, ARM, armPoint, armLocal } from './rotonde.js';
+import { bend, ARM, armPoint, armLocal, ZEBRA_U } from './rotonde.js';
 import { LINES, pick, horn, conflict, near } from './verkeer.js';
 
 export function createStraatLeven(deps) {
@@ -86,8 +86,8 @@ export function createStraatLeven(deps) {
     const arm = c.dir > 0 ? 'w' : 'e', hw = D.hw, uF = Math.abs(r.x - p.x) - c.half, E = deps.eddy(); let g = Infinity;
     const at = (stopU) => { if (uF > stopU - 0.4) g = Math.min(g, uF - stopU + 1.5); };
     for (const b of bikes) if (b.on && b.path.r === r) { const [u, v] = armLocal(r, arm, b.g.position.x, b.g.position.z); if (u > D.ro - 0.8 && u < D.rf + 1.4 && Math.abs(v) < hw + 1.8) at(D.rf + 0.45); }
-    for (const f of folk) if (f.on && f.cross && f.cross.r === r && f.cross.arm === arm) at(D.rf + 2.9);
-    { const [u, v] = armLocal(r, arm, E.x, E.z); if (!E.car && Math.abs(u - D.rf - 1.6) < 1.5 && Math.abs(v) < hw + 0.8) at(D.rf + 2.9); }
+    for (const f of folk) if (f.on && f.cross && f.cross.r === r && f.cross.arm === arm) at(D.rf + ZEBRA_U + 1.3);
+    { const [u, v] = armLocal(r, arm, E.x, E.z); if (!E.car && Math.abs(u - D.rf - ZEBRA_U) < 1.5 && Math.abs(v) < hw + 0.8) at(D.rf + ZEBRA_U + 1.3); }
     // already on the ring and coming round from the left: a car, Eddy's van, Eddy himself on the tarmac
     const onRing = (x, z, mv) => { const dx = x - r.x, dz = z - r.z, d = Math.hypot(dx, dz); if (d < D.ra || d > D.ro + 0.3 || !mv) return false; const t = Math.atan2(-dz, dx), w = Math.atan2(Math.sin(t - ARM[arm]), Math.cos(t - ARM[arm])); return w > -1.3 && w < 0.35; };
     if (onRing(E.x, E.z, !E.car || Math.abs(E.v || 0) > 0.5)) at(D.ro + 0.6);
@@ -184,7 +184,7 @@ export function createStraatLeven(deps) {
       if (f.s.rings && f.s.ring && f.s.ring.D && !f.police) { // reaching the zebra on an arm: cross to the other pavement (always from the cut-off south side, now and then from the north)
         const R = f.s.ring, D = R.D, mid = (f.s.lanes[0] + f.s.lanes[1]) / 2, south = f.z0 > mid;
         if (f.crossed && Math.abs(p.x - f.crossed.x) > 22) f.crossed = null;
-        for (const r of f.s.rings) { const xz = r.x - f.dir * (D.rf + 1.6); if (f.crossed === r || (xz - p.x) * f.dir > 0 || (xz - p.x) * f.dir < -0.6) continue;
+        for (const r of f.s.rings) { const xz = r.x - f.dir * (D.rf + ZEBRA_U); if (f.crossed === r || (xz - p.x) * f.dir > 0 || (xz - p.x) * f.dir < -0.6) continue;
           f.crossed = r; if (!(south ? (R.southTurn ? f.willCross === r : rnd() < 0.6) : !R.southTurn && rnd() < 0.3)) break;
           const zL = f.s.walks[south ? 0 : 1], b = bend(f.s.rings, xz, zL, R.walk, R.Lw);
           f.cross = { r, arm: f.dir > 0 ? 'w' : 'e', x: xz, z1: b ? b.z : zL, zL, go: false, t: 0 }; break; }

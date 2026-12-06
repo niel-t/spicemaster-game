@@ -9,7 +9,7 @@
 // the home street without one extra person or car.
 // The top-down drive, the missions and the saves are untouched: this only adds street.
 
-import { buildRotondes, DIMS } from './rotonde.js';
+import { buildRotondes, buildGiveWays, DIMS } from './rotonde.js';
 import { build as buildLandmark, LANDMARKS, KOMIJN_LANDMARKS } from './landmarks.js';
 
 const NZ = -11.0002, SZoff = 0.0002; // a hair off the home rows, so these houses stay off the buurtkaart
@@ -31,6 +31,9 @@ const offGate = (x, m) => x < YARD_GATE[0] - m || x > YARD_GATE[1] + m; // the u
 export const YARD_GATE = [20.0, 25.8]; // (2026-12-06: moved east, so the trucks pass De Vulhal) the gap in the garden wall where the laadplein behind De Hal meets the Komijnstraat (js/main.js)
 // where the dwarsstraten meet the Komijnstraat: a rotonde each (js/rotonde.js), the north row open on a plein with a landmark
 export const ROT_Z = -54, ROT_GAP = 13.5;
+// (2026-12-06 tidy, Tristan: too many, too close) only these two get a rotonde, 328 m apart; the other dwarsstraten meet the
+// Komijnstraat at a plain T-junction with haaientanden (js/rotonde.js buildGiveWays)
+export const KRING = [-224, 104];
 export const KOMIJN_RING = { car: (DIMS.komijn.ra + DIMS.komijn.ro) / 2 + 0.2, walk: (DIMS.komijn.rf + DIMS.komijn.rw) / 2, L: 8, Lw: 11, southTurn: true, D: DIMS.komijn };
 const CW = 4;
 
@@ -64,17 +67,18 @@ export function createRoam(deps) {
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k);
     const p = new THREE.Mesh(geo, m); p.rotation.x = -Math.PI / 2; if (alongZ) p.rotation.z = Math.PI / 2; p.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); p.receiveShadow = true; g.add(p); return p;
   };
-  const cut = (a, b, half, min = 3) => { let out = [[a, b]]; for (const X of CROSS) out = out.flatMap(([p, q]) => (X + half <= p || X - half >= q ? [[p, q]] : [[p, X - half], [X + half, q]])); return out.filter(([p, q]) => q - p > min); };
+  const cut = (a, b, half, min = 3, at = CROSS) => { let out = [[a, b]]; for (const X of at) out = out.flatMap(([p, q]) => (X + half <= p || X - half >= q ? [[p, q]] : [[p, X - half], [X + half, q]])); return out.filter(([p, q]) => q - p > min); };
+  const kerbCut = (a, b, south) => { let out = cut(a, b, DIMS.komijn.rf, 0.5, KRING); if (south) out = out.flatMap(([p, q]) => cut(p, q, 2.6, 0.5, CROSS.filter((X) => !KRING.includes(X)))); return out; }; // the north kerb opens only at a rotonde; the south one at every dwarsstraat
   function backSteps(S, c) {
     const { a, b, seed } = c, L = b - a, cx = (a + b) / 2, low = deps.low, ST = deps.ST, W = 0xf4f2ec;
     S.push(() => { // the Komijnstraat itself: tarmac, a parking strip on the north side, klinker pavements
       const g = new THREE.Group(), K = deps.kit(), T = deps.kit();
       flat(g, a, b, -130, -70, deps.groundMat, 0);
       flat(g, a, b, BZ.road, BZ.pS, ST.road, 0.02); flat(g, a, b, BZ.bay, BZ.road, ST.bay, 0.022); flat(g, a, b, BZ.pN, BZ.bay, ST.paveN, 0.012); flat(g, a, b, BZ.pS, BZ.wall, ST.paveN, 0.012);
-      for (const z of [BZ.bay - 0.1, BZ.pS + 0.1]) for (const [p, q2] of cut(a, b, DIMS.komijn.rf, 0.5)) { const q = new THREE.Mesh(new THREE.BoxGeometry(q2 - p, 0.16, 0.18), deps.kerbMat); q.position.set((p + q2) / 2, 0.08, z); q.receiveShadow = true; g.add(q); }
-      for (let x = a + 2; x < b; x += 4) if (CROSS.every((X) => Math.abs(x - X) > DIMS.komijn.rf + 1)) K.box(2, 0.01, 0.12, W, x, 0.035, (BZ.road + BZ.pS) / 2);
-      for (const [p, q] of cut(a, b, DIMS.komijn.rf, 0.5)) K.box(q - p, 0.01, 0.1, W, (p + q) / 2, 0.032, BZ.road);
-      for (let x = a; x < b; x += 5.6) if (CROSS.every((X) => Math.abs(x - X) > DIMS.komijn.rf + 1)) K.box(0.1, 0.01, 1.9, W, x, 0.032, (BZ.bay + BZ.road) / 2);
+      for (const z of [BZ.bay - 0.1, BZ.pS + 0.1]) for (const [p, q2] of kerbCut(a, b, z > BZ.road)) { const q = new THREE.Mesh(new THREE.BoxGeometry(q2 - p, 0.16, 0.18), deps.kerbMat); q.position.set((p + q2) / 2, 0.08, z); q.receiveShadow = true; g.add(q); }
+      for (let x = a + 2; x < b; x += 4) if (KRING.every((X) => Math.abs(x - X) > DIMS.komijn.rf + 1)) K.box(2, 0.01, 0.12, W, x, 0.035, (BZ.road + BZ.pS) / 2);
+      for (const [p, q] of cut(a, b, DIMS.komijn.rf, 0.5, KRING)) K.box(q - p, 0.01, 0.1, W, (p + q) / 2, 0.032, BZ.road);
+      for (let x = a; x < b; x += 5.6) if (KRING.every((X) => Math.abs(x - X) > DIMS.komijn.rf + 1)) K.box(0.1, 0.01, 1.9, W, x, 0.032, (BZ.bay + BZ.road) / 2);
       const km = K.build(); if (km) g.add(km);
       { const pts = []; for (let x = a + 9; x < b; x += 18) if (CROSS.every((X) => Math.abs(x - X) > 10)) pts.push([x, BZ.bay + 0.6]); deps.lampPool(pts, g); } // light under the lamps at night
       scene.add(g);
@@ -128,7 +132,8 @@ export function createRoam(deps) {
       S.push(() => { deps.solid(X + s * 4, X + s * 13, z0, z1); }); }
     S.push(() => { // the rotonde where it meets the Komijnstraat, the plein behind it and what stands there
       const g = new THREE.Group(), kind = KOMIJN_LANDMARKS[String(X)], LM = LANDMARKS[kind], zf = BZ.pN - 2.2; scene.add(g);
-      buildRotondes(deps, [{ x: X, z: ROT_Z, arms: ['e', 'w', 's'], art: ['tulips', 'xxx', 'tree', 'tulips', 'xxx'][CROSS.indexOf(X)] }], DIMS.komijn, g);
+      if (KRING.includes(X)) buildRotondes(deps, [{ x: X, z: ROT_Z, arms: ['e', 'w', 's'], art: ['tulips', 'xxx', 'tree', 'tulips', 'xxx'][CROSS.indexOf(X)] }], DIMS.komijn, g);
+      else buildGiveWays(deps, [{ x: X, z: (BZ.road + BZ.pS) / 2, a: 's', u: (BZ.pS - BZ.road) / 2 + 0.35, hw: 2.5 }], g);
       flat(g, X - ROT_GAP, X + ROT_GAP, zf - 7, BZ.pN, ST.paveN, 0.011);
       const KP = deps.kit(), TP = deps.kit(); for (const s of [-1, 1]) deps.tree(X + s * 11.6, BZ.pN - 2.5, 0.8, TP);
       const pm = KP.build(), tm = TP.build(); if (pm) g.add(pm); if (tm) { tm.castShadow = !low; g.add(tm); }
