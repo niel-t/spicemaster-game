@@ -191,12 +191,14 @@ export function createSchiptagat(C) {
     K.box(V2 - V1 + 4, 0.2, 0.3, 0xb8b4aa, xOf((V1 + V2) / 2), VUP + 0.08, KERB + 0.1); // the kerb
     for (let u = V1 + 1; u < V2; u += 3.2) K.cyl(0.11, 0.13, 0.9, 0x3a3e44, xOf(u), VUP + 0.6, KERB + 0.55, 6); // bollards
     // the canopy over the pavement: a white wing on slim steel trees
-    K.box(T1 - T0 + 16, 0.35, TZ - KERB + 3, WH, xOf((T0 + T1) / 2), VUP + 8.4, (KERB + TZ) / 2 - 0.6, 0.0, 0, 0); K.box(T1 - T0 + 16, 0.5, 0.5, 0xd8d6ce, xOf((T0 + T1) / 2), VUP + 8.2, KERB - 1.2);
-    for (let u = T0 + 6; u < T1; u += 14) { const x = xOf(u); K.cyl(0.14, 0.2, 7.0, 0xc8ccd2, x, VUP + 3.6, KERB + 1.6, 8); for (const s of [-1, 1]) K.box(0.08, 2.4, 0.08, 0xc8ccd2, x + s * 0.8, VUP + 7.6, KERB + 1.6, 0, 0, s * 0.6); }
+    const KF = deps.kit(); // what hangs over the Vertrek road and pavement: faded out while the van is under it, so the camera can see
+    KF.box(T1 - T0 + 16, 0.35, TZ - KERB + 3, WH, xOf((T0 + T1) / 2), VUP + 8.4, (KERB + TZ) / 2 - 0.6, 0.0, 0, 0); KF.box(T1 - T0 + 16, 0.5, 0.5, 0xd8d6ce, xOf((T0 + T1) / 2), VUP + 8.2, KERB - 1.2);
+    for (let u = T0 + 6; u < T1; u += 14) { const x = xOf(u); KF.cyl(0.14, 0.2, 7.0, 0xc8ccd2, x, VUP + 3.6, KERB + 1.6, 8); for (const s of [-1, 1]) KF.box(0.08, 2.4, 0.08, 0xc8ccd2, x + s * 0.8, VUP + 7.6, KERB + 1.6, 0, 0, s * 0.6); }
     // ---- the terminal: a long glass hall in the curtain-wall texture, white roof with a deep overhang, the name on top
     { const w = T1 - T0, x = xOf((T0 + T1) / 2), fa = new THREE.Mesh(new THREE.PlaneGeometry(w, 16), M.glass); fa.position.set(x, 8, TZ); fa.rotation.y = Math.PI; g.add(fa);
-      K.box(w, 16, 40, 0xe2e0d8, x, 8, TZ + 20.05); K.box(w + 12, 1.2, 48, WH, x, 16.6, TZ + 18); K.box(w + 12.4, 0.5, 1.0, 0xc8c8c4, x, 15.9, TZ - 5.6);
-      for (let i = 0; i < 5; i++) K.box(w * 0.18, 2.6 - i * 0.3, 30, 0xeef0ee, x - w * 0.36 + i * w * 0.18, 18.4 + Math.sin(i * 1.3) * 0.6, TZ + 20); // the wavy roof lights
+      K.box(w, 16, 40, 0xe2e0d8, x, 8, TZ + 20.05); KF.box(w + 12, 1.2, 48, WH, x, 16.6, TZ + 18); KF.box(w + 12.4, 0.5, 1.0, 0xc8c8c4, x, 15.9, TZ - 5.6);
+      for (let i = 0; i < 5; i++) KF.box(w * 0.18, 2.6 - i * 0.3, 30, 0xeef0ee, x - w * 0.36 + i * w * 0.18, 18.4 + Math.sin(i * 1.3) * 0.6, TZ + 20); // the wavy roof lights
+      { const fm = KF.build(); fm.material = fm.material.clone(); fm.material.transparent = true; fm.castShadow = true; g.add(fm); fig.over = fm; }
       board([['SCHIPTAGAT', 82, '#14499a']], 48, 4.6, x, 13.4, TZ - 0.15, Math.PI, '#f4f4f0', '#14499a');
       board([['✈  Kaasland Airport', 46, '#14499a']], 22, 1.6, x, 10.4, TZ - 0.15, Math.PI, '#f4f4f0', '#14499a');
       DOORS.forEach((d, i) => { K.box(5.2, 3.0, 0.2, 0x1a2a38, d.x, VUP + 1.7, TZ - 0.05); K.box(0.12, 3.0, 0.25, WH, d.x, VUP + 1.7, TZ - 0.1); board([[`VERTREK  ${i + 1}`, 64], ['Departures', 34]], 4.6, 1.3, d.x, VUP + 4.0, TZ - 0.18, Math.PI); });
@@ -237,15 +239,7 @@ export function createSchiptagat(C) {
     S(XA - 330, XA - 1, ZV - 5.1, ZV - 4.6); // nobody gets under the deck from the Vertrek plain side either
     fig.block = S(G.XC - G.RW2 - 0.5, G.XC + G.RW2 + 0.5, G.ZJ + 15, G.ZJ + 16); // Den Kaas: closed at the top
     K.box(G.RW2 * 2, 1.0, 0.4, 0xd8202a, G.XC, G.UP + 0.5, G.ZJ + 15.5); for (let i = -3; i <= 3; i++) K.box(0.6, 0.4, 0.42, WH, G.XC + i * 1.2, G.UP + 0.5, G.ZJ + 15.5);
-    // ---- what you see past the forecourt: the tower, a parking garage and a hotel between the ring road and P1, aircraft at the gates
-    { const tx = xOf(300), tz = TZ + 70; K.cyl(2.0, 2.8, 52, 0xe8e8e4, tx, 26, tz, 12); K.cyl(6.0, 3.6, 4.0, 0x2a4a66, tx, 54, tz, 14); K.cyl(6.4, 6.4, 0.6, WH, tx, 56.3, tz, 14); K.cyl(1.4, 1.4, 4, WH, tx, 58.6, tz, 8); K.cyl(0.08, 0.08, 6, 0xd8202a, tx, 63, tz, 5); S(tx - 3, tx + 3, tz - 3, tz + 3); }
-    { const x0 = XA - 132, x1 = XA - 40, z0 = ZR + 12, z1 = ZA - 12; for (let lv = 0; lv < 4; lv++) { K.box(x1 - x0, 0.5, z1 - z0, CON, (x0 + x1) / 2, 0.25 + lv * 3.2, (z0 + z1) / 2); for (let x = x0 + 2; x < x1; x += 8) K.box(0.6, 3.2, 0.6, 0xb0aca2, x, 1.6 + lv * 3.2, z1 - 0.6); } K.box(x1 - x0, 1.0, 0.3, 0x14499a, (x0 + x1) / 2, 13.2, z1 + 0.1); board([['P2  Lang Parkeren', 60, '#ffffff']], 14, 2.2, (x0 + x1) / 2, 14.6, z1 + 0.25, 0, '#14499a', '#ffffff'); S(x0, x1, z0, z1); }
-    { const x0 = XA - 320, x1 = XA - 262, z0 = ZR + 14, z1 = ZA - 14; K.box(x1 - x0, 24, z1 - z0, 0xd8d4cc, (x0 + x1) / 2, 12, (z0 + z1) / 2); for (let y = 3; y < 23; y += 3) K.box(x1 - x0 + 0.2, 1.2, z1 - z0 + 0.2, 0x3a5a78, (x0 + x1) / 2, y, (z0 + z1) / 2); board([['KAASILTON', 70, '#ffffff'], ['Schiptagat Airport Hotel', 30, '#ffffff']], 18, 3.4, (x0 + x1) / 2, 21.5, z1 + 0.12, 0, '#1a2a4a', '#ffffff'); S(x0, x1, z0, z1); }
-    flat(xOf(T1 + 40), xOf(T0 - 60), TZ + 40, TZ + 120, deps.lam({ color: 0x8a8e92 }), 0.012, false); // the platform
-    for (const [u, liv] of [[T0 + 10, 0x14a0e0], [T0 + 60, 0x14499a], [T0 + 110, 0xe8862c]]) { const px = xOf(u), pz = TZ + 62;
-      K.cyl(2.0, 2.0, 30, WH, px, 4.4, pz, 14, Math.PI / 2); K.cyl(0.3, 2.0, 4, WH, px, 4.4, pz - 17, 14, -Math.PI / 2); K.cyl(2.0, 0.6, 6, WH, px, 4.9, pz + 18, 14, Math.PI / 2);
-      K.box(30, 0.4, 5, 0xe4e6ea, px, 3.6, pz + 2, Math.PI / 2); K.box(1.0, 6.2, 5.0, liv, px, 9.0, pz + 18, Math.PI / 2); K.box(10, 0.3, 2.4, 0xe4e6ea, px, 6.2, pz + 19, Math.PI / 2); K.box(0.5, 0.5, 28, liv, px, 5.2, pz, 0);
-      for (const dx of [-6.5, 6.5]) K.cyl(1.0, 1.0, 3.4, 0x8a8e94, px + dx, 2.6, pz + 1, 12, Math.PI / 2); K.box(2.6, 3.2, 14, 0xd8d4ca, px, VUP - 1, pz - 26); }
+    airside(K, S, flat, board, post);
     // lamps along the roads, flags at the entrance, trolleys at Vertrek
     for (let x = XA - 330; x < XA; x += 24) { post(x, ZA - 5.2, 9, 0.16); K.box(1.6, 0.14, 0.4, STEEL, x, 9, ZA - 4.4); }
     for (let z = ZR + 24; z < ZS; z += 24) { post(EX + 5.6, z, 9, 0.16); K.box(0.4, 0.14, 1.6, STEEL, EX + 4.8, 9, z); }
@@ -256,6 +250,104 @@ export function createSchiptagat(C) {
     { const km = K.build(); if (km) { km.castShadow = true; km.receiveShadow = true; g.add(km); } }
     people();
     g.visible = false;
+  }
+
+  // ---- airside and landside (2026-12-06, Tristan: "the parking garage, the buildings next to it and the runway should have more
+  // details, this might become a thing later in the game"): P2 with its floors, cars, spiral ramp and roof; the Kaasilton with podium,
+  // tower and porte-cochère; the platform with stands, ground crew and three aircraft at the gates; a hangar, the fire station, a
+  // turning radar, and a real runway with its markings where a plane takes off now and then.
+  const RWZ = TZ + 178, RWW = 45, RWX0 = XW - 260, RWX1 = EX + 180; // the runway: along x behind the terminal
+  function plane(K, x, y, z, ry, liv, sc = 1, opt = {}) { // nose along +x before ry; y: the wheels
+    const c = Math.cos(ry), s = Math.sin(ry), P = (lx, lz) => [x + (lx * c + lz * s) * sc, z + (-lx * s + lz * c) * sc], WH = 0xf4f4f0, DK = 0x26303a, GR = 0x8a8e94;
+    const B = (w, h, d, col, lx, ly, lz, dry = 0, rz = 0) => { const [px, pz] = P(lx, lz); K.box(w * sc, h * sc, d * sc, col, px, y + ly * sc, pz, ry + dry, 0, rz); };
+    const Cy = (rt, rb, h, col, lx, ly, lz, seg = 12, along = true) => { const [px, pz] = P(lx, lz); if (along) K.cyl(rt * sc, rb * sc, h * sc, col, px, y + ly * sc, pz, seg, 0, ry, -Math.PI / 2); else K.cyl(rt * sc, rb * sc, h * sc, col, px, y + ly * sc, pz, seg); };
+    const FY = 4.2; // the fuselage's axis above the wheels
+    Cy(2, 2, 32, WH, 0, FY, 0, 16); Cy(0.5, 2, 5, WH, 18.5, FY, 0, 16); Cy(2, 0.5, 8, WH, -20, FY + 0.5, 0, 14); // body, nose, tail cone
+    B(26, 0.36, 4.06, DK, 0, FY + 0.65, 0); B(1.2, 0.55, 3.2, DK, 17.4, FY + 1.0, 0); B(30, 0.5, 4.08, liv, -1, FY - 0.55, 0); // window band, cockpit, cheatline
+    for (const sd of [-1, 1]) { B(8, 0.4, 16, WH, -3.7, FY - 1.2, sd * 9.5, sd * 0.42); B(4.2, 1.4, 0.3, liv, -6.5, FY - 0.5, sd * 17.3); // swept wings and winglets
+      Cy(1.15, 1.0, 4.6, 0xd8dade, 1.5, FY - 2.2, sd * 6.5, 14); Cy(0.75, 0.75, 0.3, 0x2a2e34, 3.85, FY - 2.2, sd * 6.5, 14); B(2.6, 0.9, 0.3, 0xd8dade, 0.6, FY - 1.5, sd * 6.5); // engines on pylons
+      B(4, 0.3, 6, WH, -20, FY + 0.8, sd * 3.6, sd * 0.3); }
+    B(6, 6.4, 0.4, liv, -19.5, FY + 4.4, 0, 0, 0.35); if (opt.logo !== false) B(2.2, 2.2, 0.44, 0xf2c31a, -19.6, FY + 4.6, 0); // the fin and its logo
+    for (const [lx, lz] of [[14, 0], [-2, 2.2], [-2, -2.2]]) { Cy(0.12, 0.12, FY - 1.2, GR, lx, (FY - 1.2) / 2 + 0.6, lz, 6, false); Cy(0.6, 0.6, 0.5, 0x1a1a1e, lx, 0.6, lz, 10, false); } // the gear
+  }
+  function airside(K, S, flat, board, post) {
+    const WH = 0xf4f2ec, CON = 0xc4c0b6, STEEL = 0x8a8e94, YEL = 0xf2c31a, CARS = [0x1a1c22, 0xc8102e, 0xe8e8e4, 0x2a5a9a, 0x6a6e74, 0x2a6a3a, 0xd8c8a0, 0x8a8e94];
+    const car = (x, y, z, ry, col) => { K.box(4.2, 0.8, 1.8, col, x, y + 0.6, z, ry); K.box(2.2, 0.6, 1.6, col, x, y + 1.25, z, ry); K.box(2.25, 0.4, 1.62, 0x26303a, x, y + 1.25, z, ry); };
+    // the tower (tall and thin with its wide cabin, like the one at Schiphol), with a turning radar beside it
+    { const tx = xOf(300), tz = TZ + 70; K.cyl(2.0, 2.8, 52, 0xe8e8e4, tx, 26, tz, 12); K.cyl(6.0, 3.6, 4.0, 0x2a4a66, tx, 54, tz, 14); K.cyl(6.4, 6.4, 0.6, WH, tx, 56.3, tz, 14); K.cyl(1.4, 1.4, 4, WH, tx, 58.6, tz, 8); K.cyl(0.08, 0.08, 6, 0xd8202a, tx, 63, tz, 5); S(tx - 3, tx + 3, tz - 3, tz + 3);
+      for (let i = 0; i < 6; i++) K.box(0.3, 3.4, 0.2, WH, tx + Math.cos(i * 1.047) * 5.4, 54, tz + Math.sin(i * 1.047) * 5.4, -i * 1.047); // the cabin's mullions
+      const rx = tx + 30, rz = tz + 30; K.cyl(0.5, 0.8, 14, STEEL, rx, 7, rz, 8); const rad = new THREE.Group(), kr = deps.kit(); kr.box(7, 1.6, 0.3, 0xe8e8e4, 0, 0.8, 0.6, 0, -0.3, 0); kr.box(0.6, 0.6, 1.2, STEEL, 0, 0, 0); rad.add(kr.build()); rad.position.set(rx, 14.4, rz); g.add(rad); fig.radar = rad; }
+    // ---- P2 Lang Parkeren: five open floors on a grid of columns, two-tone parapets, cars inside, a spiral ramp, lift cores, solar on the roof
+    { const x0 = XA - 132, x1 = XA - 40, z0 = ZR + 12, z1 = ZA - 12, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, FH = 3.2, NL = 5;
+      for (let lv = 0; lv <= NL; lv++) { const y = lv * FH; K.box(x1 - x0, 0.5, z1 - z0, CON, cx, y + 0.25, cz);
+        if (lv) for (const [px, pz, w, d] of [[cx, z0 + 0.2, x1 - x0, 0.3], [cx, z1 - 0.2, x1 - x0, 0.3], [x0 + 0.2, cz, 0.3, z1 - z0], [x1 - 0.2, cz, 0.3, z1 - z0]]) { K.box(w, 1.0, d, lv % 2 ? 0xb8b2a4 : 0x8a7a6a, px, y + 1.0, pz); K.box(w + 0.02, 0.12, d + 0.02, 0x5a5048, px, y + 1.5, pz); } // parapet and its rail
+        if (lv < NL) { for (let x = x0 + 1; x <= x1 - 1; x += 9) for (const z of [z0 + 1, cz, z1 - 1]) K.box(0.6, FH - 0.5, 0.6, 0xa8a49a, x, y + 0.5 + (FH - 0.5) / 2, z);
+          for (let i = 0; i < 9; i++) { const k = (lv * 7 + i * 3) % 11; if (k < 3) continue; car(x0 + 6 + i * 9.4, y + 0.5, i % 2 ? z0 + 4 : z1 - 4, Math.PI / 2, CARS[(lv * 3 + i) % CARS.length]); } // parked cars, nose in
+          K.box(x1 - x0 - 2, 0.03, 0.14, WH, cx, y + 0.52, cz - 6); K.box(x1 - x0 - 2, 0.03, 0.14, WH, cx, y + 0.52, cz + 6); } }
+      for (let x = x0 + 4; x < x1; x += 6) for (const z of [z0 + 6, z1 - 6]) K.box(4.6, 0.12, 2.4, 0x1e2e4e, x, NL * FH + 1.1, z, 0, 0.32, 0); // solar panels on the roof
+      for (const x of [x0 + 10, x1 - 10]) { K.cyl(0.12, 0.16, 6, STEEL, x, NL * FH + 3.5, cz, 6); K.box(1.2, 0.2, 0.4, STEEL, x, NL * FH + 6.5, cz); }
+      const rx = x1 + 8, rr = 7; K.cyl(1.4, 1.4, NL * FH + 1, CON, rx, (NL * FH + 1) / 2, cz, 12); // the spiral ramp: a core and a helix of slabs
+      for (let i = 0; i < NL * 10; i++) { const a = i * Math.PI / 5, y = i * FH / 10 + 0.4; K.box(4.6, 0.35, 4.2, CON, rx + Math.cos(a) * rr * 0.6, y, cz + Math.sin(a) * rr * 0.6, -a, 0, 0.12); if (i % 2 === 0) K.box(0.25, 1.0, 4.2, 0xb8b2a4, rx + Math.cos(a) * (rr + 0.4), y + 0.6, cz + Math.sin(a) * (rr + 0.4), -a); }
+      for (const [lx, lz] of [[x0 - 2.5, z0 + 6], [x0 - 2.5, z1 - 6]]) { K.box(5, NL * FH + 4, 5, 0x3a5a78, lx, (NL * FH + 4) / 2, lz); K.box(5.2, 0.5, 5.2, WH, lx, NL * FH + 4.2, lz); for (let y = 2; y < NL * FH + 3; y += FH) K.box(5.1, 0.2, 5.1, 0xd8d4cc, lx, y, lz); } // glass lift and stair cores
+      K.box(x1 - x0, 1.0, 0.3, 0x14499a, cx, NL * FH + 2.0, z1 + 0.1); board([['P2  Lang Parkeren', 60, '#ffffff']], 16, 2.4, cx, NL * FH + 3.6, z1 + 0.3, 0, '#14499a', '#ffffff');
+      board([['P2  Lang Parkeren', 52, '#ffffff'], ['VRIJ  214', 64, '#5aff7a'], ['W 4 / uur · W 30 / dag', 28, '#ffffff']], 6, 3.2, cx + 20, 3.4, z0 - 0.4, Math.PI, '#14499a', '#ffffff'); post(cx + 20, z0 - 0.3, 1.8, 0.2);
+      flat(cx - 4, cx + 4, ZR + 3, z0, deps.roadMat, 0.03); for (const dx of [-1, 1]) { K.box(0.5, 1.2, 0.5, 0xd8202a, cx + dx * 4.4, 0.6, z0 - 2); K.box(3.6, 0.1, 0.1, 0xd8202a, cx + dx * 2.4, 1.05, z0 - 2); } // the way in from the ring road, two slagbomen
+      S(x0 - 5, rx + rr + 1, z0, z1); }
+    // ---- the Kaasilton: a two-storey glass podium, a tower set back on it, floor bands and mullions, a porte-cochère facing the ring road
+    { const x0 = XA - 320, x1 = XA - 262, z0 = ZR + 14, z1 = ZA - 14, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, TH = 36;
+      const gp = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 7, z1 - z0), mats().glass); gp.position.set(cx, 3.5, cz); g.add(gp); K.box(x1 - x0 + 1, 0.6, z1 - z0 + 1, WH, cx, 7.2, cz);
+      const tx0 = x0 + 5, tx1 = x1 - 5, tz0 = z0 + 10, tz1 = z1 - 6, tcx = (tx0 + tx1) / 2, tcz = (tz0 + tz1) / 2;
+      K.box(tx1 - tx0, TH - 7, tz1 - tz0, 0x2e4a66, tcx, 7 + (TH - 7) / 2, tcz); // the glass of the tower...
+      for (let y = 9; y < TH; y += 3) K.box(tx1 - tx0 + 0.3, 0.7, tz1 - tz0 + 0.3, 0xe8e4dc, tcx, y, tcz); // ...floor bands...
+      for (let x = tx0 + 1.5; x < tx1; x += 3) for (const z of [tz0 - 0.18, tz1 + 0.18]) K.box(0.25, TH - 7, 0.2, 0xe8e4dc, x, 7 + (TH - 7) / 2, z); // ...mullions
+      for (let z = tz0 + 1.5; z < tz1; z += 3) for (const x of [tx0 - 0.18, tx1 + 0.18]) K.box(0.2, TH - 7, 0.25, 0xe8e4dc, x, 7 + (TH - 7) / 2, z);
+      K.box(tx1 - tx0 + 2, 1.2, tz1 - tz0 + 2, WH, tcx, TH + 0.6, tcz); K.box(12, 3, 8, 0x9a9690, tcx + 6, TH + 2.7, tcz); K.cyl(0.1, 0.12, 9, STEEL, tcx - 10, TH + 5.7, tcz, 6); // roof, plant room, mast
+      board([['KAASILTON', 80, '#ffffff']], 22, 3.0, tcx, TH + 2.8, tz0 - 0.5, Math.PI, '#1a2a4a', '#ffffff'); board([['KAASILTON', 70, '#ffffff'], ['Schiptagat Airport Hotel', 30, '#ffffff']], 18, 3.4, tcx, TH - 3, tz1 + 0.3, 0, '#1a2a4a', '#ffffff');
+      K.box(20, 0.6, 10, WH, cx, 5.2, z0 - 5); for (const dx of [-9, 9]) for (const dz of [-9, -1.2]) K.cyl(0.25, 0.25, 5, 0xc8ccd2, cx + dx, 2.6, z0 + dz, 8); board([['KAASILTON', 46, '#ffffff']], 7, 1.0, cx, 5.0, z0 - 10.05, Math.PI, '#1a2a4a', '#ffffff'); // the porte-cochère
+      flat(cx - 12, cx + 12, ZR + 3, z0, deps.roadMat, 0.03); for (let i = 0; i < 3; i++) { const fx = cx - 14 - i * 2.4; K.cyl(0.06, 0.07, 9, 0xc8ccd2, fx, 4.5, z0 - 2, 6); K.box(0.03, 1.1, 1.8, [0xd8202a, 0x1a2a4a, 0xf2c31a][i], fx, 8.2, z0 - 1.1); }
+      for (const dx of [-16, 16]) { K.box(3, 0.8, 3, 0x9a8a7a, cx + dx, 0.4, z0 - 3); K.geo(new THREE.SphereGeometry(1.4, 8, 6), 0x3f6a34, cx + dx, 1.6, z0 - 3); }
+      car(cx - 4, 0, z0 - 5, 0, 0x1a1c22); car(cx + 5, 0, z0 - 5, Math.PI, 0xe8e8e4);
+      S(x0, x1, z0, z1); }
+    // ---- the platform: concrete, the stands with their yellow lead-in lines, the aircraft, jetways and the crews round them
+    flat(xOf(T1 + 60), XA + 30, TZ + 40, TZ + 150, deps.lam({ color: 0x9a9c9e }), 0.012, false);
+    for (let x = xOf(T1 + 60); x < XA + 30; x += 7.5) K.box(0.08, 0.02, 110, 0x86888a, x, 0.02, TZ + 95); // expansion joints
+    [[T0 + 10, 0x14a0e0, 'D1'], [T0 + 60, 0x14499a, 'D2'], [T0 + 110, 0xe8862c, 'D3']].forEach(([u, liv, nm], i) => { const px = xOf(u), pz = TZ + 64;
+      plane(K, px, 0, pz, Math.PI / 2, liv); // nose to the terminal (north)
+      K.box(0.3, 0.02, 60, YEL, px, 0.03, pz + 4); K.box(8, 0.02, 0.3, YEL, px, 0.03, TZ + 44); board([[nm, 80, '#111111']], 2.2, 1.4, px + 6, 2.6, TZ + 41, 0, '#f6c900', '#111111'); // lead-in line, stop bar, the stand
+      K.box(2.6, 3.2, 14, 0xd8d4ca, px + 3, VUP - 1, TZ + 47); K.cyl(1.8, 1.8, 3.4, 0xc8c4ba, px + 3, VUP - 1, TZ + 54.5, 12); K.box(0.8, VUP - 2.6, 0.8, STEEL, px + 3, (VUP - 2.6) / 2, TZ + 53); // the jetway, its rotunda and leg
+      if (i === 0) { K.box(2.6, 1.4, 1.6, YEL, px - 9, 0.9, pz - 6); for (let k = 0; k < 3; k++) { K.box(2.8, 1.6, 1.6, 0x9aa0a6, px - 13 - k * 3.4, 1.1, pz - 6); K.box(2.4, 0.9, 1.5, [0x3a6aaa, 0xd8202a, 0x2a2a2e][k], px - 13 - k * 3.4, 1.9, pz - 6); } } // a tug and its baggage carts
+      if (i === 1) { K.box(9, 3, 2.6, WH, px + 10, 1.9, pz + 4); K.box(3, 2.6, 2.6, 0xd8202a, px + 15.5, 1.7, pz + 4); board([['KAASOLIE  JET A-1', 40, '#ffffff']], 7, 1.0, px + 10, 2.2, pz + 2.65, 0, '#d86a10', '#ffffff'); } // the fuel truck
+      if (i === 2) { K.box(6, 1.2, 2.4, WH, px - 10, 1.0, pz + 8); for (let k = 0; k < 8; k++) K.box(1.2, 0.2, 2.0, 0x9aa0a6, px - 9 + k * 0.8, 1.6 + k * 0.45, pz + 8); K.box(5, 3.4, 2.4, 0x2a4a8a, px - 9, 2.6, pz - 8); K.box(4, 0.3, 2.6, 0xc8ccd2, px - 6.5, 4.4, pz - 8); } // stairs and the catering truck
+    });
+    // the hangar: a barrel roof, its big doors with two open and a plane inside, and the airline on top
+    { const hx = XA - 46, hz = TZ + 82, L = 60, R = 24; K.cyl(R, R, L, 0xd8dcdf, hx, 0, hz, 18, 0, 0, Math.PI / 2); K.box(L + 0.4, 6, R * 2 + 0.4, 0xb8bcc0, hx, 3, hz);
+      for (let i = 0; i < 6; i++) K.box(0.4, 14, 7.6, i < 2 || i > 3 ? 0x6a7a8a : 0x2a2c30, hx - L / 2 - 0.25, 7, hz - R + 4 + i * 8);
+      plane(K, hx - L / 2 + 14, 0, hz, Math.PI, 0x2a7a4a, 0.85); board([['KAASLAND AIR', 90, '#14499a'], ['Maintenance · Onderhoud', 34, '#14499a']], 30, 5, hx - L / 2 - 0.5, 18, hz, -Math.PI / 2, '#f4f4f0', '#14499a'); S(hx - L / 2, hx + L / 2, hz - R, hz + R); }
+    // the fire station by the runway, and the windsock
+    { const fx = EX + 40, fz = TZ + 140; K.box(30, 8, 16, 0xe8e4dc, fx, 4, fz); for (let i = 0; i < 4; i++) K.box(5.5, 5.5, 0.2, 0xc8102e, fx - 10.5 + i * 7, 2.75, fz - 8.05); K.box(30.4, 0.6, 16.4, 0xc8102e, fx, 8.2, fz); board([['BRANDWEER', 54, '#ffffff'], ['Schiptagat', 30, '#ffffff']], 10, 2, fx, 6.6, fz - 8.2, Math.PI, '#c8102e', '#ffffff');
+      for (let i = 0; i < 2; i++) { K.box(9, 3.2, 3, 0xe8e030, fx - 8 + i * 12, 1.9, fz - 14); K.box(3, 1.4, 2.8, 0xe8e030, fx - 3.2 + i * 12, 3.9, fz - 14); }
+      K.cyl(0.08, 0.1, 7, STEEL, RWX1 - 120, 3.5, RWZ - RWW / 2 - 14, 6); for (let i = 0; i < 4; i++) K.cyl(0.55 - i * 0.1, 0.45 - i * 0.1, 0.9, i % 2 ? WH : 0xff6a1a, RWX1 - 120 + 0.5 + i * 0.9, 6.6, RWZ - RWW / 2 - 14, 8, 0, 0, Math.PI / 2); }
+    // ---- the runway: dark asphalt, white edges, centre line, piano keys and numbers at both thresholds, touchdown bars, edge lights; two taxiways in
+    { flat(RWX0, RWX1, RWZ - RWW / 2, RWZ + RWW / 2, deps.lam({ color: 0x3e4044 }), 0.014, false); flat(RWX0 - 40, RWX1 + 40, RWZ - RWW / 2 - 25, RWZ + RWW / 2 + 25, deps.lam({ color: 0x86a858 }), 0.008, false);
+      for (const z of [RWZ - RWW / 2 + 1, RWZ + RWW / 2 - 1]) H.flatLine(RWX0, z, RWX1, z, 0.9, 0.03);
+      for (let x = RWX0 + 70; x < RWX1 - 70; x += 50) H.flatLine(x, RWZ, x + 30, RWZ, 0.9, 0.03);
+      for (const [x0, d] of [[RWX0 + 6, 1], [RWX1 - 6, -1]]) { for (let k = 0; k < 8; k++) for (const sd of [-1, 1]) H.flatLine(x0, RWZ + sd * (3 + k * 2.4), x0 + d * 30, RWZ + sd * (3 + k * 2.4), 1.4, 0.03);
+        for (const off of [150, 300]) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) H.flatLine(x0 + d * off, RWZ + sd * (6 + k * 2), x0 + d * (off + 22), RWZ + sd * (6 + k * 2), 1.0, 0.03); }
+      for (const [x, ry, t] of [[RWX0 + 48, -Math.PI / 2, '09'], [RWX1 - 48, Math.PI / 2, '27']]) { const tc = cv(256, 128, (gx, w, h) => { gx.fillStyle = '#fff'; gx.font = '900 110px Arial Black, Impact, sans-serif'; gx.textAlign = 'center'; gx.textBaseline = 'middle'; gx.fillText(t, w / 2, h / 2 + 6); });
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), new THREE.MeshLambertMaterial({ map: tex(tc), transparent: true, depthWrite: false })); m.rotation.set(-Math.PI / 2, 0, ry); m.position.set(x, 0.05, RWZ); g.add(m); }
+      for (let x = RWX0; x <= RWX1; x += 60) for (const z of [RWZ - RWW / 2 - 1.5, RWZ + RWW / 2 + 1.5]) { K.box(0.3, 0.5, 0.3, 0x5a5e64, x, 0.25, z); K.box(0.36, 0.2, 0.36, 0xfff4c0, x, 0.6, z); }
+      for (const tx of [xOf(T0 + 60), XA + 10]) { flat(tx - 11, tx + 11, TZ + 150, RWZ - RWW / 2, deps.lam({ color: 0x5a5c60 }), 0.013, false); K.box(0.3, 0.02, RWZ - RWW / 2 - TZ - 150, YEL, tx, 0.03, (TZ + 150 + RWZ - RWW / 2) / 2); for (let k = 0; k < 4; k++) K.box(22, 0.02, 0.3, YEL, tx, 0.03, RWZ - RWW / 2 - 6 - k * 0.8); for (let z = TZ + 152; z < RWZ - RWW / 2; z += 30) K.box(0.3, 0.4, 0.3, 0x2a6aea, tx - 12, 0.2, z); } // taxiways, their yellow lines, holding bars, blue lights
+      for (let x = xOf(T1 + 60); x < XA + 30; x += 3) K.box(0.05, 2.4, 0.05, 0x6a6e74, x, 1.2, TZ + 151); K.box(XA + 30 - xOf(T1 + 60), 0.05, 0.05, 0x6a6e74, (xOf(T1 + 60) + XA + 30) / 2, 2.4, TZ + 151); } // the fence round the platform
+    // a plane of its own that takes off every minute or so (moved in airsideTick)
+    { const kj = deps.kit(); plane(kj, 0, 0, 0, 0, 0x14499a); const jet = new THREE.Group(); jet.add(kj.build()); jet.visible = false; g.add(jet); fig.jet = jet; fig.jetT = 8; }
+  }
+  function airsideTick(dt) {
+    if (fig.radar) fig.radar.rotation.y += dt * 1.6;
+    const J = fig.jet; if (!J) return; fig.jetT -= dt;
+    if (!J.visible) { if (fig.jetT <= 0) { J.visible = true; J.position.set(RWX1 - 40, 0, RWZ); J.rotation.set(0, Math.PI, 0); fig.jetV = 0; } return; }
+    fig.jetV = Math.min(85, fig.jetV + dt * (fig.jetV < 70 ? 3.2 : 2)); J.position.x -= fig.jetV * dt;
+    if (fig.jetV > 66) { J.rotation.z = Math.min(0.16, J.rotation.z + dt * 0.12); J.position.y += Math.sin(J.rotation.z) * fig.jetV * dt; } // rotate and climb
+    if (J.position.y > 260 || J.position.x < RWX0 - 1500) { J.visible = false; J.rotation.z = 0; J.position.y = 0; fig.jetT = 45 + Math.random() * 30; }
   }
 
   // ---- people: walkers with their cases, two BOAs, and the cars that drop people off and loop round the ring
@@ -319,7 +411,8 @@ export function createSchiptagat(C) {
     const B = veh.B, sp = Math.abs(B.v), J = R.job, vy = van.position.y;
     if (!R.airIn && B.z > G.SEDGE + 16 && B.x < EX + 30 && B.x > XW - 20) arrive();
     life.visible = !!R.airIn; for (const k of cars) if (!R.airIn) k.sol.off = true;
-    if (R.airIn) { walk(dt); boaTick(dt, B, sp, vy); traffic(dt, B, vy); }
+    if (R.airIn) { walk(dt); boaTick(dt, B, sp, vy); traffic(dt, B, vy); airsideTick(dt); }
+    { const u = uOf(B.x), under = u > T0 - 30 && u < T1 + 30 && B.z > ZV - 6 && vy > 2, m = fig.over.material, o = m.opacity + ((under ? 0.14 : 1) - m.opacity) * Math.min(1, dt * 5); m.opacity = o; m.depthWrite = o > 0.95; fig.over.castShadow = true; }
     if (fig.pa && fig.pa.visible && deps.animate) deps.animate(fig.pa, R.paWalk ? 1.6 : 0, dt);
     // the slagboom
     { const near = Math.abs(B.x - P1.bar) < 3.4 && B.z < ZA - 4.4 + 0.6 && B.z > ZA - 9.5;
