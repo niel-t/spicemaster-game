@@ -146,7 +146,10 @@ function bootStep(pct, label) {
   if (bootBar) bootBar.style.width = pct + '%'; if (bootLbl && label) bootLbl.textContent = label;
   return new Promise((r) => { let go = false; const f = () => { if (!go) { go = true; setTimeout(r, 0); } }; requestAnimationFrame(f); setTimeout(f, 120); });
 }
-function bootDone() { const el = document.getElementById('loader'); if (!el) return; if (bootBar) bootBar.style.width = '100%'; el.classList.add('done'); setTimeout(() => el.remove(), 600); }
+// the title takes input only once the whole module has run: main.js awaits between boot steps, and a key or click in one of
+// those gaps reached startGame() before camPos & co. existed (ReferenceError on slow phones, found 2026-12-06)
+let booted = false;
+function bootDone() { booted = true; const el = document.getElementById('loader'); if (!el) return; if (bootBar) bootBar.style.width = '100%'; el.classList.add('done'); setTimeout(() => el.remove(), 600); }
 
 // ------------------------------------------------------------------ renderer / scene
 const canvas = document.getElementById('game');
@@ -2744,6 +2747,7 @@ function titleMenu(confirm) {
 let musicPref = !(savedGame && savedGame.settings && savedGame.settings.music === false);
 const musicWanted = () => musicPref;
 function titleAct(t) {
+  if (!booted) return; // still loading (see bootDone)
   beep(660, 0.05, 'triangle', 0.04);
   if (t === 'cont') continueGame();
   else if (t === 'new') { if (savedGame) { titleSel = 0; titleMenu(true); } else startGame(); }
@@ -2818,6 +2822,7 @@ canvas.addEventListener('pointerdown', (e) => {
 $('title').addEventListener('click', (e) => { const t = e.target.closest('[data-t]'); if (t) titleAct(t.dataset.t); });
 $('title').addEventListener('mousemove', (e) => { const t = e.target.closest('.mi'); if (!t) return; const i = [...$('tmenu').querySelectorAll('.mi')].indexOf(t); if (i >= 0 && i !== titleSel) { titleSel = i; $('tmenu').querySelectorAll('.mi').forEach((el, k) => el.classList.toggle('sel', k === i)); } });
 function titleKey(e) {
+  if (!booted) return;
   const items = titleItems();
   if (['ArrowUp', 'KeyW'].includes(e.code)) { titleSel = (titleSel + items.length - 1) % items.length; titleMenu(); beep(700, 0.03, 'square', 0.02); return; }
   if (['ArrowDown', 'KeyS', 'Tab'].includes(e.code)) { e.preventDefault(); titleSel = (titleSel + 1) % items.length; titleMenu(); beep(700, 0.03, 'square', 0.02); return; }
