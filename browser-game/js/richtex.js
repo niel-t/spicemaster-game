@@ -203,6 +203,30 @@ export function macro(m, amt = 0.16, scale = 0.12, grime = 0) { // grime: darker
   return m;
 }
 
+// ------------------------------------------------------------------ road wear (2026-12-06 art pass): darker polished wheel paths in each
+// lane, a dirty damp gutter along both kerbs and a lighter dry crown, all from the strip's own across-the-road uv (v 0..1 kerb to kerb),
+// so one material serves the home street, the districts and the roam streets without any extra texture.
+export function roadWear(m, lanes = 2) {
+  if (!m || m.userData.road) return m;
+  m.userData.road = true;
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    sh.uniforms.uLanes = { value: lanes };
+    sh.vertexShader = 'varying float vRoadV;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvRoadV = uv.y;');
+    sh.fragmentShader = 'varying float vRoadV; uniform float uLanes;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float lv = fract(vRoadV * uLanes); // 0..1 across one lane
+        float wheel = exp(-pow((lv - 0.27) / 0.07, 2.0)) + exp(-pow((lv - 0.73) / 0.07, 2.0));
+        float edge = min(vRoadV, 1.0 - vRoadV), gutter = 1.0 - smoothstep(0.0, 0.07, edge);
+        diffuseColor.rgb *= (1.0 - wheel * 0.11) * (1.0 - gutter * 0.22);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 0.94, 1.0), gutter * 0.5); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n{ float lv2 = fract(vRoadV * uLanes); roughnessFactor *= 1.0 - 0.18 * (exp(-pow((lv2 - 0.27) / 0.07, 2.0)) + exp(-pow((lv2 - 0.73) / 0.07, 2.0))); }');
+  };
+  m.customProgramCacheKey = () => 'road' + prevKey;
+  m.needsUpdate = true;
+  return m;
+}
+
 // ------------------------------------------------------------------ PBR-ish material from a {map, normal} pair
 export function surface(pair, rx, ry, opt = {}) {
   const m = new THREE.MeshStandardMaterial({ map: texFrom(pair.map, rx, ry), color: opt.color ?? 0xffffff, roughness: opt.rough ?? 0.92, metalness: 0 });
