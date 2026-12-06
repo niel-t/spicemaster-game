@@ -30,6 +30,7 @@ export function createGuide(d) {
 #guide .g-wait{font:600 13px "Segoe UI",Tahoma,Arial,sans-serif;color:#1b7a2a;padding:4px 11px;border-radius:10px;background:linear-gradient(180deg,#f4fff0,#c9f2b8);border:1px solid #79c46a;animation:gPulse 1.4s ease-in-out infinite}
 #guide .g-skip{margin-left:auto;background:none!important;border:none!important;box-shadow:none!important;padding:2px 0!important;font:400 12px "Segoe UI",Tahoma,Arial!important;color:#3a6a8a!important;text-decoration:underline}
 #guide .g-confirm{display:none;margin-top:9px;padding-top:8px;border-top:1px solid rgba(80,150,200,.35);font-size:13px}#guide .g-confirm button{margin:6px 8px 0 0;font-size:13px;padding:4px 11px}
+#guide.g-dock{width:min(560px,calc(100vw - 16px));padding:8px 12px;gap:10px;align-items:center;transition:none}#guide.g-dock canvas{width:40px;height:40px}#guide.g-dock .g-text{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}#guide.g-dock .g-btns{margin-top:5px}
 #guide.ask .g-confirm{display:block}#guide.ask .g-btns{display:none}
 #guidering{position:fixed;z-index:35;display:none;pointer-events:none;border-radius:12px;box-shadow:0 0 0 3px #fff,0 0 0 6px #2fb4f0,0 0 22px 8px rgba(80,210,255,.85);animation:gRing 1.3s ease-in-out infinite}
 #guidedim{position:fixed;inset:0;z-index:34;display:none;pointer-events:none;background:rgba(4,24,44,.42);opacity:0;transition:opacity .2s}#guidedim.on{opacity:1}
@@ -76,7 +77,7 @@ export function createGuide(d) {
   function finish() { if (cur) G().done[cur] = true; const last = steps[steps.length - 1]; cur = null; steps = []; i = 0; hide(); if (d.save) d.save(); if (last && last.after) last.after(); }
   function skip() { const g = G(); g.off = true; confirm = false; card.classList.remove('ask'); cur = null; steps = []; hide(); if (d.onSkip) d.onSkip(); if (d.save) d.save(); }
 
-  const hide = () => { visible = false; if (card) { card.style.display = 'none'; ring.style.display = 'none'; arrow.style.display = 'none'; dimAround(null); } };
+  const hide = () => { visible = false; if (card) { card.classList.remove('g-dock'); card.style.display = 'none'; ring.style.display = 'none'; arrow.style.display = 'none'; dimAround(null); } };
   const txt = (v) => touchWords(typeof v === 'function' ? v() : v); // touch screens name the touch buttons (js/mobile.js)
   function frame(now) {
     requestAnimationFrame(frame);
@@ -139,6 +140,11 @@ export function createGuide(d) {
   // the card goes next to what it talks about, never on top of it
   function place(r) {
     const cw = card.offsetWidth, ch = card.offsetHeight, W = innerWidth, H = innerHeight, m = 14;
+    // a window is open and Shooki points at nothing in it: a compact card docked at the bottom edge; js/mobileui.js
+    // shrinks the PC / shop / Overzicht by its height so it never covers a button (UX review 2026-12)
+    const dock = !r && document.body.classList.contains('ui-modal');
+    if (dock !== card.classList.contains('g-dock')) card.classList.toggle('g-dock', dock);
+    if (dock) { const dw = card.offsetWidth, dh = card.offsetHeight; card.style.left = Math.round((W - dw) / 2) + 'px'; card.style.top = 'auto'; card.style.bottom = 'calc(8px + env(safe-area-inset-bottom))'; return; }
     let x = 16, y = H - ch - cardBottom(); // clear of the thumb controls on touch screens (js/mobile.js)
     if (r) {
       const opts = [[r.right + m, r.top], [r.left - cw - m, r.top], [r.left, r.bottom + m], [r.left, r.top - ch - m]];

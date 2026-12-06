@@ -34,7 +34,7 @@ html.hux #toast{top:156px!important;left:50%!important;transform:translateX(-50%
 html.hux #toast::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:14px;background:linear-gradient(180deg,rgba(110,72,42,.72),rgba(46,28,14,.86));border:1px solid rgba(255,226,170,.3);box-shadow:0 4px 18px rgba(0,0,0,.35)}
 html.hux #toast{background:none!important;-webkit-text-fill-color:#ffd36b!important;color:#ffd36b!important;filter:none!important;text-shadow:0 1px 2px rgba(0,0,0,.85)!important}
 html.hux #toast small{display:block;font:500 13.5px/1.35 Rubik,Arial,sans-serif!important;color:#f3e6c8!important;margin-top:3px;letter-spacing:0;text-transform:none}
-html.hux body.inraid #toast{top:52px!important}
+html.hux body.inraid #toast{top:52px!important;bottom:auto!important} /* only the top edge in a raid: a phone rule also set the bottom edge and stretched the toast into a tall empty panel */
 @media (max-width:600px) and (orientation:portrait){html.hux #toast{top:auto!important;bottom:calc(250px + env(safe-area-inset-bottom))!important;font-size:16px!important;max-width:92vw}html.hux #toast small{font-size:12.5px!important}html.hux #objective{font-size:13px!important;max-width:58vw!important}html.hux #income{display:none!important}}
 @media (max-width:600px) and (orientation:portrait){html.hux body:has(#guide[style*="flex"]) #toast{bottom:auto!important;top:calc(150px + env(safe-area-inset-top))!important}} /* Shooki's tutorial card owns the bottom of an upright phone: the toast moves up under the objective instead of hiding behind it */
 @media (max-height:500px){html.hux #toast{top:10px!important;font-size:15px!important;max-width:50vw}html.hux #toast small{font-size:11.5px!important}html.hux #objective .ob-main{-webkit-line-clamp:2}}
@@ -52,7 +52,7 @@ html.hux body.inraid #toast{top:52px!important}
   html.hux #objective .hx-tabs{margin-bottom:4px}html.hux #objective .hx-tabs button{font-size:9.5px;padding:3px 7px}
   html.hux #objective #dayplan{font-size:11px!important}
   html.hux #toast{top:auto!important;bottom:calc(64px + env(safe-area-inset-bottom))!important;max-width:min(52vw,440px);font-size:15px!important;padding:6px 14px 7px}
-  html.hux body.touch #shookitip{top:auto!important;bottom:calc(60px + env(safe-area-inset-bottom))!important;width:min(400px,calc(100vw - 340px))!important;padding:7px 10px!important;font-size:12.5px!important;gap:8px!important}
+  html.hux body.touch:not(.ui-modal) #shookitip{top:auto!important;bottom:calc(60px + env(safe-area-inset-bottom))!important;width:min(400px,calc(100vw - 340px))!important;padding:7px 10px!important;font-size:12.5px!important;gap:8px!important}
   html.hux body.touch #shookitip .st-av img{width:38px!important;height:38px!important}
   html.hux body.touch #shookitip .st-title{font-size:14px!important;margin:0 0 2px!important}
   html.hux body.touch #shookitip .st-text{-webkit-line-clamp:3!important}
@@ -179,13 +179,14 @@ html.hux body.hux-compact #objective .rs{min-width:0}
 html.hux body.hux-compact #money{font-size:17px!important;top:calc(6px + env(safe-area-inset-top))!important}
 html.hux body.hux-compact #toast{font-size:13px!important;padding:5px 14px 6px!important;max-width:min(48vw,400px)!important;bottom:calc(58px + env(safe-area-inset-bottom))!important}
 html.hux body.hux-compact #toast small{font-size:11.5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px!important}
-html.hux body.hux-compact.touch #shookitip:not(.st-open){top:calc(6px + env(safe-area-inset-top))!important;bottom:auto!important;left:calc(min(46vw,380px) + 22px)!important;transform:none!important;max-width:calc(100vw - min(46vw,380px) - 190px)!important;width:auto!important;padding:4px 12px 4px 4px!important;border-radius:999px!important;align-items:center!important;cursor:pointer;gap:7px!important}
-html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-text,html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-btns{display:none!important}
-html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-av img{width:28px!important;height:28px!important}
-html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-title{font-size:12.5px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-from{font-size:9.5px!important}
-html.hux body.hux-compact.touch #shookitip:not(.st-open) .st-from span:after{content:' · tik om te lezen'}
-html.hux body.hux-compact.touch #shookitip.st-open .st-text{-webkit-line-clamp:unset!important;display:block!important;max-height:42vh;overflow:auto}
+html.hux body.hux-compact.inraid #toast{top:auto!important} /* a phone on its side in a raid: only the bottom edge, low between the sticks (the raid rule's top edge stretched it) */
+html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open){top:calc(6px + env(safe-area-inset-top))!important;bottom:auto!important;left:calc(min(46vw,380px) + 22px)!important;transform:none!important;max-width:calc(100vw - min(46vw,380px) - 190px)!important;width:auto!important;padding:4px 12px 4px 4px!important;border-radius:999px!important;align-items:center!important;cursor:pointer;gap:7px!important}
+html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-text,html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-btns{display:none!important}
+html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-av img{width:28px!important;height:28px!important}
+html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-title{font-size:12.5px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-from{font-size:9.5px!important}
+html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-from span:after{content:' · tik om te lezen'}
+html.hux body.hux-compact.touch:not(.ui-modal) #shookitip.st-open .st-text{-webkit-line-clamp:unset!important;display:block!important;max-height:42vh;overflow:auto}
 html.hux body.hux-compact #nvHud{transform:scale(.78);transform-origin:left bottom}
 html.hux body.hux-compact.in-mission #nvHud .w:last-child{display:none}
 html.hux body.hux-compact #nvPark{transform:scale(.8);transform-origin:left top}
