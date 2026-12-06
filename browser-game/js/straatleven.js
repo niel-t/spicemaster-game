@@ -48,7 +48,7 @@ export function createStraatLeven(deps) {
   function dress(q) {
     if (!pools.base) pools.base = folk.filter((f) => !f.police).map((f) => f.p);
     if (!q || !deps.quarterFolk) return pools.base;
-    if (!pools[q]) { const ps = []; for (let i = 0; i < pools.base.length; i++) { const p = deps.quarterFolk(q, i); if (!p) return pools.base; p.visible = false; deps.scene.add(p); ps.push(p); } pools[q] = ps; }
+    if (!pools[q]) { const ps = []; for (let i = 0; i < pools.base.length; i++) { const p = deps.quarterFolk(q, i); if (p) { p.visible = false; deps.scene.add(p); } ps.push(p || pools.base[i]); } pools[q] = ps; } // (null: one of the usual walkers mixes in)
     return pools[q];
   }
   function set(list) {
