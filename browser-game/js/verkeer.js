@@ -1,3 +1,4 @@
+import { horn as carHorn } from './carsound.js';
 // Verkeer dat terugpraat (2026-12-05, Tristan: "traffic reacts to the player"). The street's drivers, cyclists and walkers
 // notice Eddy: they brake when he pulls out or comes the wrong way down their lane, honk when he blocks them (short at
 // first, then the long angry one), squeeze round a van that is not moving, shout back when he leans on his claxon, stop
@@ -28,6 +29,7 @@ export const LINES = {
 
 // a car horn somewhere in the street: louder close by, each car its own pitch, the long one when they've had enough
 export function horn(beep, d, long = false, hz = 1) {
+  if (carHorn) return carHorn(d, { long, hz }); // a real car horn (js/carsound.js); the beeps below only if audio never got bound
   const v = 0.045 * Math.max(0, 1 - d / 48); if (v < 0.004 || !beep) return;
   const a = 415 * hz, b = 349 * hz;
   if (long) { beep(a, 0.9, 'square', v); beep(b, 0.9, 'square', v * 0.8); return; }

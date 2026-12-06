@@ -18,7 +18,7 @@ const PLOT = { x0: -33.5, x1: 11.5, z0: -37.4, z1: -21.2 }; // the bouwkavel: fo
 const VUL = { x0: 11.15, x1: 18.6, z0: -44.5, z1: -31.0 }; // (the lane east of it, x 18.6..26, stays free for the trucks) // De Vulhal (world coords): the jar line's annex on the north end of the truck yard (js/potjes.js builds it)
 const HALL = { x0: -11, x1: 11, z0: -7, z1: 7, h: 4.8 }, TENT = { x0: -33, x1: -11, z0: -8.7, z1: 7 };
 // rack bays: shed (1), hall (6, along the north wall), tent (6, along its north wall). [x, z, rotY] of the bay centre, world coords
-const BAYS = [[-10.3, -15.05, Math.PI / 2],
+const BAYS = [[-13.3, -15.05, Math.PI / 2], // (x was -10.3: the west wall moved 3 m out for the kantoor, 2026-12-06)
   ...[0, 1, 2, 3, 4, 5].map((i) => [HX + HALL.x0 + 1.0 + 1.35 + i * 2.75, HZ + HALL.z0 + 0.65, 0]),
   ...[0, 1, 2, 3, 4, 5].map((i) => [HX + TENT.x0 + 1.5 + 1.35 + i * 2.75, HZ + TENT.z0 + 0.65, 0]),
   [-7.0, -7.82, Math.PI]]; // 13: the Voorraadrek along the shed's front wall, on the old Laadzone (its own upgrade, not a 'rek')
