@@ -2713,7 +2713,10 @@ function skipHiddenMatrices() {
 const SAVE_KEY = 'spiceMasterEddy.save', SAVE_VER = 1;
 const SAVE_FIELDS = ['voorraad', 'kaassan', 'kaaskorf', 'verhaal', 'potjes', 'schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
   // never saved before 2026-11-26 although their modules said so: gun shop buys, the weather and paper, Johan, the club, the buurt
-  'mods', 'upg', 'nades', 'nadeSel', 'spares', 'gear', 'ruStock', 'weer', 'johan', 'club', 'dealer', 'buurt'];
+  'mods', 'upg', 'nades', 'nadeSel', 'spares', 'gear', 'ruStock', 'weer', 'johan', 'club', 'dealer', 'buurt',
+  // (2026-12-06) also never saved: Henk's texts and books, the once-a-day records (a reload no longer gives the day's
+  // shop visit, market stall, round, buurt chats or imperium news again), the last raid the economy and Freddy read, two HUD memories
+  'henk', 'zaak', 'markt', 'stoep', 'wijkleven', 'imperium', 'lastRaid', 'hud', 'pcHelp'];
 let saveExtra = {}, loadingSave = false, titleConfirm = false;
 function readSave() { // the home district was renamed from De Natte Worst (2026-11): old saves carry the old name in news and turf text; Oud-Vettenburg became Oude Kaaswijk (2026-12), ids like 'vettenburg' stay
   try { let raw = localStorage.getItem(SAVE_KEY); if (!raw) return null; raw = raw.replace(/(De |de )?Natte Worst/g, 'Kipkruidenkwartier').replace(/Oud-Vettenburg/g, 'Oude Kaaswijk').replace(/OUD-VETTENBURG/g, 'OUDE KAASWIJK').replace(/Vettenburgerweg/g, 'Kaaswijkerweg'); const d = JSON.parse(raw); return d && typeof d === 'object' && d.state && typeof d.state === 'object' ? d : null; }
