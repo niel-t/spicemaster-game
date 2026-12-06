@@ -5,6 +5,7 @@
 // Ome Joop, Shooki and the rest get a word from him (chime() adds his line to their dialogue).
 // state.freddy = { called, back, follow, met: { who: true }, said: { key: n }, day }
 import { createPortraits } from './portrait.js';
+import { M } from './schaal.js'; // (2026-12-06) fixed money x M: Pa's "in the bank" and "thin wallet" remarks and his duty-free gift scale with it
 
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -149,7 +150,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   function home() { // the Oofmobiel is back on its parking, with Pa in it
     const again = (F().trips | 0) > 0 && F().housed;
     d.afterDrive(); F().back = true; F().follow = true; F().day = d.econ.ensure().day; F().welcome = !again;
-    if (again) { appear(true); d.addMoney(200); d.save(); d.objective(); dialogue([['Freddy Sr.', rnd(['Duty-free, jongen. Two hundred florins of it. Do not ask what, sell it.', 'I brought you a fridge magnet and W 200 I won at the hotel bingo. The lady who called the numbers gave me extra numbers. You understand.', 'Costa del Kaas was the same as always. Warm, loud, and the shoarma is cardboard. Here: your share of the buffet money.', 'Three nights, four phone numbers, W 200 from a man who bet I could not do the limbo. He was a Frayer. Take it.'])], ['Freddy Sr.', 'Now drive past the house. I have to check the bed.']], () => toast('PA IS HOME', '+W 200 from his suitcase. He rides along again.', 4)); return; }
+    if (again) { appear(true); d.addMoney(200 * M); d.save(); d.objective(); dialogue([['Freddy Sr.', rnd(['Duty-free, jongen. Two thousand florins of it. Do not ask what, sell it.', 'I brought you a fridge magnet and W 2.000 I won at the hotel bingo. The lady who called the numbers gave me extra numbers. You understand.', 'Costa del Kaas was the same as always. Warm, loud, and the shoarma is cardboard. Here: your share of the buffet money.', 'Three nights, four phone numbers, W 2.000 from a man who bet I could not do the limbo. He was a Frayer. Take it.'])], ['Freddy Sr.', 'Now drive past the house. I have to check the bed.']], () => toast('PA IS HOME', '+W 2.000 from his suitcase. He rides along again.', 4)); return; }
     appear(true); d.save(); d.objective();
     if (d.paHouse) { d.paHouse(); toast('PA IS HOME', 'First stop: his own house on the <b>Komijnstraat</b>, one street behind the kade. Follow the arrow and go in with him.', 6.5); }
     else welcome();
@@ -253,7 +254,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   function review() { // how is Eddy doing? Good news first, then the bad. Then, if there was bad news: a roast and a pita
     const e = d.econ.ensure(), good = [], bad = [];
     const n = state.naknik || 0; if (n >= 3) good.push(`${n} Naknikim stirring the pot. I had one, and it was me. A very handsome one.`); else bad.push(n ? `${n === 1 ? 'One Naknik' : 'Two Naknikim'}? The joints want more spice than that. Even Nabil had two, and Nabil is a Hamor.` : 'No Naknikim? Who mixes the spice, the ducks? Ahaval.');
-    if (state.money >= 10000) good.push(`W ${state.money.toLocaleString('nl-NL')} in the bank. Do not show Nabil. Do not show women either, they should love you for the face.`); else if (state.money < 500) bad.push('Your wallet is thinner than Lampas spice, jongen. And Lampas spice is cardboard.');
+    if (state.money >= 10000 * M) good.push(`W ${state.money.toLocaleString('nl-NL')} in the bank. Do not show Nabil. Do not show women either, they should love you for the face.`); else if (state.money < 500 * M) bad.push('Your wallet is thinner than Lampas spice, jongen. And Lampas spice is cardboard.');
     const heat = (e.heat && e.heat.lampas) || 0; if (heat >= 70) bad.push('The Lampas are furious. Every Tolaat of them knows the Oofmobiel by now.'); else if (heat < 30) good.push('The Lampas are quiet. Too quiet. Enjoy it.');
     if (state.act1) good.push('Oude Kaaswijk is ours again. The old centre, Eddy. MY old centre. Every girl there still remembers my name.'); else if (state.district1) good.push('Kipkruidenkwartier is yours. Every joint, every street. Gold, jongen. Next: Oude Kaaswijk.');
     if (state.loan && state.loan.out) bad.push(`You lent Nabil W ${state.loan.amount}? ...He will pay. He always pays. A Hamor who pays is still a Hamor. Do not be a Frayer twice.`);

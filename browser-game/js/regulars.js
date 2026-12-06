@@ -11,6 +11,7 @@
 // Spots are on the home street (main.js coordinates: shop fronts at z -6.5, road -3.4..6.6, south walk to ~12, canal 12.9..20.4,
 // Kipkruidenkade from 22). State lives in state.vaste = { day, used: { key: day }, haring }.
 import { mk } from './buurtfolk.js';
+import { M } from './schaal.js'; // (2026-12-06) fixed money x M: Bram's tin run
 
 export const REG_FACES = {
   'Tante Truus': './assets/face_truus.jpg', 'De Haringman': './assets/face_haring.jpg', 'Bram met de Bakfiets': './assets/face_bram.jpg',
@@ -148,7 +149,7 @@ export function createRegulars(deps) {
       if (usedToday('bram')) return say(r, ['She slept the whole way. You\'re a hero. Same time tomorrow?']);
       const shops = deps.shopSpots ? deps.shopSpots() : []; const to = shops.length ? pick(shops) : null;
       if (!to) return say(r, [pick(r.hi)]);
-      deps.choice(r.name, `${pick(r.hi)} Can you take this spice tin to <b>${to.name}</b>? If I ride over there she wakes up. You have <b>60 seconds</b>. W 120.`, ['Give me the tin', 'Not now'], (i) => {
+      deps.choice(r.name, `${pick(r.hi)} Can you take this spice tin to <b>${to.name}</b>? If I ride over there she wakes up. You have <b>60 seconds</b>. W 1.200.`, ['Give me the tin', 'Not now'], (i) => {
         if (i !== 0) return; use('bram'); job = { to, t: 60 }; if (deps.point) deps.point(to.x, to.z, to.name);
         deps.toast('THE SPICE TIN', `Run it to ${to.name}. 60 seconds.`, 2.2);
       });
@@ -205,8 +206,8 @@ export function createRegulars(deps) {
     if (!job || deps.busy()) return;
     job.t -= dt;
     if (Math.hypot(player.position.x - job.to.x, player.position.z - job.to.z) < 2.6) {
-      const to = job.to; job = null; if (deps.clearPoint) deps.clearPoint(); deps.addMoney(120); deps.rep(3, 'ran Bram\'s spice tin');
-      deps.dialogue([[to.name, 'The tin from Bram? Thank you, schat.'], ['Bram met de Bakfiets (telefoon)', 'She\'s still asleep! You legend. W 120 is on its way.']]); return;
+      const to = job.to; job = null; if (deps.clearPoint) deps.clearPoint(); deps.addMoney(120 * M); deps.rep(3, 'ran Bram\'s spice tin');
+      deps.dialogue([[to.name, 'The tin from Bram? Thank you, schat.'], ['Bram met de Bakfiets (telefoon)', 'She\'s still asleep! You legend. W 1.200 is on its way.']]); return;
     }
     if (job.t <= 0) { job = null; if (deps.clearPoint) deps.clearPoint(); deps.dialogue([['Bram met de Bakfiets (telefoon)', 'She\'s awake. She\'s screaming. I\'m screaming. Keep the tin, Eddy. Never mind.']]); return; }
     if (Math.ceil(job.t) !== Math.ceil(job.t + dt) && Math.ceil(job.t) % 10 === 0) deps.toast(`${Math.ceil(job.t)} S`, `The tin to ${job.to.name}`, 1.2);

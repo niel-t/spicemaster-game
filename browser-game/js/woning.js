@@ -544,7 +544,7 @@ export function createWoning(deps) {
 
   // ================================================================== sleeping and the morning visitors (Neon Vice MORNING)
   const MORNING = [
-    { who: 'Schmatzel', good: 1, msg: "Eddy! I brought leftover shoarma. And this envelope: for the spice you forgot to charge me last week. Don't argue.", fx: () => { deps.addMoney(300); return '+W 300'; } },
+    { who: 'Schmatzel', good: 1, msg: "Eddy! I brought leftover shoarma. And this envelope: for the spice you forgot to charge me last week. Don't argue.", fx: () => { deps.addMoney(300 * M); return '+W 3.000'; } }, // payment for spice: x M like all trade money
     { who: 'Cousin Shooki', good: 1, msg: 'Remember the five hundred from 2019? Here. With interest. No interest. Here.', fx: () => { deps.addMoney(500); return '+W 500'; } },
     { who: 'Nabil', good: 1, need: () => !!state.metNabil, msg: 'Card night was good to me, habibi. Your share. Tell nobody.', fx: () => { deps.addMoney(400); return '+W 400'; } },
     { who: 'A crate on the doorstep', good: 1, msg: 'No note. A crate of Lampas spice, "slightly borrowed". Somebody likes you.', fx: () => { state.loot = (state.loot || 0) + 1; return '+1 crate of Lampas spice (sell it on Kaasplaats)'; } },
@@ -646,7 +646,7 @@ export function createWoning(deps) {
     const knacks = Object.keys(PERKS).filter((k) => e.perks[k]).map((k) => `${PERKS[k].name} ${ro[e.perks[k]]}`).join(' · ') || 'none yet';
     h += `</table><div class="well" style="margin-top:8px"><b>Eddy</b><br>Knacks: <b>${knacks}</b><br><small>${taken < lv ? 'A new knack is waiting: close the Kaasdows to pick it.' : `Next knack at ${repFor(lv + 1)} rep (now ${rep}).`}</small><br>`;
     h += 'Total from knacks, outfit and furniture: ' + Object.keys(PERKS).map((k) => [k, perk(k)]).filter(([, n]) => n).map(([k, n]) => `${PERKS[k].name} ${n}`).join(' · ') + '<br>';
-    h += `Kruidenblikken found: <b>${Object.keys(state.tins).length}</b> <small>(one hidden in every raid level, worth W 400 each)</small></div>`;
+    h += `Kruidenblikken found: <b>${Object.keys(state.tins).length}</b> <small>(one hidden in every raid level, worth W 4.000 each)</small></div>`;
     h += '<table class="list" style="margin-top:6px"><tr><th>Outfit</th><th></th></tr>';
     for (const [k, o] of Object.entries(OUTFITS)) {
       if (o.shop && !outfitOK(k)) continue; // (De Kaaskorf clothes show up once bought)

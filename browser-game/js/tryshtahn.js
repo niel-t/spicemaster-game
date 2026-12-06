@@ -32,6 +32,7 @@ import { logoImages } from './buurtlogos.js';
 import { hex01 } from './characters.js';
 import { kit, mergeStatic } from './richtex.js';
 import { PORSJEE } from './henk.js';
+import { M } from './schaal.js'; // (2026-12-06) fixed money x M: the Keuring and Deurwaarder rewards
 
 export const PLOT = { x0: 52, x1: 80, z0: -36, z1: -6.5 };
 // The garage is drawn in its own frame (the numbers below) and stands DZ metres further towards the street, its facade on
@@ -489,16 +490,16 @@ export function createDealer(deps) {
   function keurEnd(win) {
     KEUR.on = false; const s = ST(); setT(T_HOME.x, T_HOME.z, T_HOME.ry);
     if (win) {
-      s.s = 2; s.d = day(); s.keurDone = 1; save(); addMoney(600);
+      s.s = 2; s.d = day(); s.keurDone = 1; save(); addMoney(600 * M);
       dialogue([
         ['Inspecteur Van Dalen', 'Kombi: in order. Zuidwester: in order. The Phantom... also in order. That surprises me, meneer Tryshtahn. Professionally.'],
         ['Tryshtahn', 'Everything here is in order, inspecteur. Have another stroopwafel. Take the bag. Take two bags.'],
         ['Inspecteur Van Dalen', '...I will see myself out. Goedemiddag.'],
         ['Tryshtahn', 'EDDY. My brother. My hero. Where were they?'],
         ['Eddy Jr.', 'Everywhere. Your filing system is a crime scene.'],
-        ['Tryshtahn', 'It is a system! Nobody can find anything, so nobody can take anything. Here. Six hundred. A local would get twelve hundred, but a local would not have found them.'],
+        ['Tryshtahn', 'It is a system! Nobody can find anything, so nobody can take anything. Here. Six thousand. A local would get twelve thousand, but a local would not have found them.'],
         ['Tryshtahn', 'And because you are family now, almost: the financing department is OPEN. You want a car, you buy a car. Immigrant price, of course. Family is family, policy is policy.'],
-      ], () => { inspector.visible = false; toast('KEURING GESLAAGD', `+${fmt(600)}. Tryshtahn now sells you cars: talk to him at the desk, bought cars wait at the kerb out front.`, 5); text(['Eddy', 'die inspecteur belde net', 'hij wil een Kadett kopen', 'ik zei immigrantenprijs', 'hij komt uit Zwolle', 'hij betaalde']); refresh(); });
+      ], () => { inspector.visible = false; toast('KEURING GESLAAGD', `+${fmt(600 * M)}. Tryshtahn now sells you cars: talk to him at the desk, bought cars wait at the kerb out front.`, 5); text(['Eddy', 'die inspecteur belde net', 'hij wil een Kadett kopen', 'ik zei immigrantenprijs', 'hij komt uit Zwolle', 'hij betaalde']); refresh(); });
     } else {
       s.keurFail = day(); save();
       dialogue([
@@ -590,8 +591,8 @@ export function createDealer(deps) {
       ['Deurwaarder Dekker', 'There is a podium. With a velvet rope. And a sign that says "tijdelijk uitverkocht".'],
       ['Tryshtahn', 'Decoration. Very Amsterdam School. Ask my neef, he has a diploma in podiums.'],
       ['Deurwaarder Dekker', '...I will be back, meneer Tryshtahn. Deurwaarders always come back. It is the only thing we enjoy.'],
-      ['Tryshtahn', 'Goedemorgen! Drive safe! Mind the bollards! ...Eddy. EDDY. Did you see his face? Here. Two thousand. A local would get four. A local would also be in prison.'],
-    ], () => { bailiff.visible = false; setT(T_HOME.x, T_HOME.z, T_HOME.ry); addMoney(2000); s.d = day(); save(); toast('DE DEURWAARDER', `+${fmt(2000)}. The Phantom stays under its zeil at your kerb for now.`, 4); refresh(); });
+      ['Tryshtahn', 'Goedemorgen! Drive safe! Mind the bollards! ...Eddy. EDDY. Did you see his face? Here. Twenty thousand. A local would get forty. A local would also be in prison.'],
+    ], () => { bailiff.visible = false; setT(T_HOME.x, T_HOME.z, T_HOME.ry); addMoney(2000 * M); s.d = day(); save(); toast('DE DEURWAARDER', `+${fmt(2000 * M)}. The Phantom stays under its zeil at your kerb for now.`, 4); refresh(); });
   }
   function ereScene() {
     const s = ST();
