@@ -88,7 +88,7 @@ export function klinker(tone = 'red') {
 export function asphalt(tint = 'grey') {
   return once('asphalt' + tint, () => {
     const S = Math.round(512 * RES), rand = rng(tint === 'grey' ? 3 : 5), N = fbm(S, rand, 5, 4), H = new Float32Array(S * S);
-    const base = tint === 'grey' ? [70, 70, 74] : [150, 62, 50]; // grey road, red fietspad
+    const base = tint === 'grey' ? [70, 70, 74] : [138, 64, 52]; // grey road, red fietspad (a weathered brick red, not signal red)
     const map = canvasOf(S, (d) => {
       for (let i = 0; i < S * S; i++) {
         const n = N[i], gr = rand(), stone = gr > 0.93 ? (rand() - 0.3) * 70 : 0, v = (n - 0.5) * 34 + stone + (gr - 0.5) * 16;
@@ -98,10 +98,10 @@ export function asphalt(tint = 'grey') {
     });
     const g = map.getContext('2d');
     // patches: slightly darker newer squares of tar
-    if (tint === 'grey') for (let i = 0; i < 2; i++) { const w = (50 + rand() * 90) * RES * 2, h = (30 + rand() * 50) * RES * 2, x = rand() * S, y = rand() * S; g.fillStyle = 'rgba(18,18,22,.1)'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(10,10,12,.16)'; g.lineWidth = 1.5; g.strokeRect(x, y, w, h); }
+    // (patches and long cracks are decals now, placed at random along the road: in the tile they repeated every 6 m)
     // tar-sealed cracks: dark glossy wiggles
     g.lineCap = 'round';
-    for (let i = 0; i < (tint === 'grey' ? 3 : 1); i++) {
+    for (let i = 0; i < (tint === 'grey' ? 1 : 1); i++) {
       let x = rand() * S, y = rand() * S, a = rand() * 6.3; g.strokeStyle = 'rgba(16,16,18,.3)'; g.lineWidth = (1 + rand() * 1.2) * RES * 2; g.beginPath(); g.moveTo(x, y);
       for (let k = 0; k < 9; k++) { a += (rand() - 0.5) * 0.9; x += Math.cos(a) * 7 * RES * 2; y += Math.sin(a) * 7 * RES * 2; g.lineTo(x, y); }
       g.stroke();
@@ -163,6 +163,14 @@ export function decal(kind) {
       g.fillStyle = '#4a4640'; g.beginPath(); g.arc(0, 0, 60, 0, 7); g.fill(); g.fillStyle = '#3a2a1c'; g.beginPath(); g.arc(0, 0, 16, 0, 7); g.fill();
       g.strokeStyle = '#1e1c1a'; g.lineWidth = 3; for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; g.beginPath(); g.moveTo(Math.cos(a) * 20, Math.sin(a) * 20); g.lineTo(Math.cos(a) * 56, Math.sin(a) * 56); g.stroke(); }
       for (const r of [28, 42]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.lineWidth = 4; g.strokeStyle = '#56524a'; g.stroke(); }
+    } else if (kind === 'patch') { // a newer square of tar where the road was opened up: darker, crisp sealed edges
+      const P = [[14 + rand() * 8, 30 + rand() * 6], [112 - rand() * 8, 32 + rand() * 6], [114 - rand() * 6, 96 - rand() * 8], [16 + rand() * 6, 98 - rand() * 6]];
+      g.beginPath(); P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fillStyle = 'rgba(20,20,24,.11)'; g.fill(); g.strokeStyle = 'rgba(8,8,10,.22)'; g.lineWidth = 2; g.stroke();
+      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(${rand() < 0.5 ? '10,10,12' : '90,90,96'},${0.1 + rand() * 0.15})`; g.fillRect(18 + rand() * 92, 34 + rand() * 60, 1.5, 1.5); }
+    } else if (kind === 'crack') { // tar-sealed crack: a glossy dark wiggle with branches
+      g.lineCap = 'round'; g.strokeStyle = 'rgba(12,12,14,.32)';
+      const run = (x, y, a, n, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < n; k++) { a += (rand() - 0.5) * 0.9; x += Math.cos(a) * 7; y += Math.sin(a) * 7; g.lineTo(x, y); if (w > 1.2 && rand() < 0.12) { g.stroke(); run(x, y, a + (rand() < 0.5 ? 1 : -1), 4, w * 0.6); g.lineWidth = w; g.beginPath(); g.moveTo(x, y); } } g.stroke(); };
+      run(8, 64, (rand() - 0.5) * 0.4, 16, 1.8);
     } else if (kind === 'leaves') { // fallen linden leaves in saffron and turmeric
       for (let i = 0; i < 38; i++) { const x = rand() * 128, y = rand() * 128; g.save(); g.translate(x, y); g.rotate(rand() * 6.3); g.fillStyle = ['#d89a2a', '#e8b84a', '#b8782a', '#8a9a3a', '#c8602a'][i % 5]; g.globalAlpha = 0.7 + rand() * 0.3; g.beginPath(); g.ellipse(0, 0, 5, 3, 0, 0, 7); g.fill(); g.restore(); }
     }
@@ -269,6 +277,14 @@ export function kit() {
     tmp.position.set(x, y, z); tmp.rotation.set(rx, ry, rz); tmp.scale.set(sx, sy, sz); tmp.updateMatrix();
     const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(tmp.matrix); col.set(color);
     const n = g.attributes.position.count, c = new Float32Array(n * 3);
+    if (geo.userData.canopy) { // leaf mass, painted like a spotprent: dark hollow underneath, sunlit crown, smooth across facets
+      const nr = g.attributes.normal, ps = g.attributes.position;
+      for (let i = 0; i < n; i++) {
+        const ny = nr.getY(i), lit = Math.max(0, nr.getX(i) * 0.35 + ny * 0.8 + nr.getZ(i) * 0.25), w = Math.sin(ps.getX(i) * 2.1 + ps.getZ(i) * 1.7) * 0.04;
+        const v = 0.58 + lit * 0.55 + w, sun = Math.max(0, ny - 0.55) * 0.5; // the top catches warm light
+        c[i * 3] = col.r * v + sun * 0.16; c[i * 3 + 1] = col.g * v + sun * 0.1; c[i * 3 + 2] = col.b * v * 0.92;
+      }
+    } else
     for (let i = 0; i < n; i++) { const v = 0.92 + ((i * 2654435761) % 97) / 97 * 0.16 * (geo.userData.jitter || 0); c[i * 3] = col.r * v; c[i * 3 + 1] = col.g * v; c[i * 3 + 2] = col.b * v; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     parts.push(g);
@@ -304,7 +320,7 @@ export function blobGeo(seed = 1, detail = 1) {
     }
     const nr = g.attributes.normal; // soft shading: normals from the sphere direction, not the facets
     for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3(p.getX(i), p.getY(i) / 0.9, p.getZ(i)).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
-    g.userData.jitter = 1; return g;
+    g.userData.jitter = 1; g.userData.canopy = true; return g;
   });
 }
 
