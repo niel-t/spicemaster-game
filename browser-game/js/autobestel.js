@@ -1,3 +1,4 @@
+import { M } from './schaal.js'; // (2026-12-06) fixed money x M: order pay (the rescale missed this file)
 // Tryshtahn's bestellingen (Tristan 2026-11-29): the car man at the east end of the kade has a side business. Once Eddy
 // is a Kruidenhandelaar, Tryshtahn asks him for specific cars: a model, a colour, and where he saw it parked. Eddy finds
 // it, "borrows" it like any parked car (js/bikes.js, the police in js/politie.js take it from there), drives it onto the
@@ -24,6 +25,7 @@ const TIERS = [
   { models: [[0, 'Volvo 240'], [4, 'Volvo 245'], [6, 'VW T3']], local: 1800, alarm: 0.5, back: true },
   { models: [[5, 'Countach']], local: 4800, alarm: 1, back: true },
 ];
+for (const t of TIERS) if (t) t.local *= M;
 const COLS = [['red', 0xc8102e, 'rode'], ['cream', 0xf2e8c8, 'crème'], ['blue', 0x1f4fa0, 'blauwe'], ['green', 0x2f6a3a, 'groene'], ['yellow', 0xe8b020, 'gele'], ['black', 0x1a1a1a, 'zwarte'], ['orange', 0xff7a3a, 'oranje'], ['pink', 0xff8fb8, 'roze'], ['silver', 0xd8d8d8, 'zilveren'], ['purple', 0x7a2a5a, 'paarse']];
 const CLIENTS = ['a dentist from Amstelveen', 'a hockey dad from Het Gooi', 'a Belgian, do not ask', 'an influencer from Oud-Zuid', 'a man who only gives me his first name', 'a film student, he needs it for one scene', 'a collector in Wassenaar, very particular', 'my cousin. Do not tell him I charge him'];
 const KADE = [['uitjesbuurt', 'Uitjesbuurt', -340, -220], ['spekbuurt', 'Spekbuurt', -220, -100], ['kroketkade', 'Kroketkade', 100, 220]];
@@ -117,7 +119,7 @@ export function createAutoBestel(deps) {
       ['Eddy Jr.', 'You want me to steal cars.'],
       ['Tryshtahn', 'Borrow! Long-term. You drive it into my werkplaats, in the yellow box, I pay cash. No paperwork. For once in my life, no paperwork.'],
       ['Eddy Jr.', 'How much?'],
-      ['Tryshtahn', 'For a local, eight hundred for a little Daf. For you... immigrant rate. Four hundred. Very standard.'],
+      ['Tryshtahn', 'For a local, eight thousand for a little Daf. For you... immigrant rate. Four thousand. Very standard.'],
       ['Eddy Jr.', 'Of course it is.'],
     ], () => deps.choice('Tryshtahn', 'So? You want the first order?', ['Deal. Which car?', 'Not now.'], (i) => {
       if (i !== 0) { deps.dialogue([['Tryshtahn', 'Think about it. The offer stands. The price also stands. The price always stands.']]); return; }

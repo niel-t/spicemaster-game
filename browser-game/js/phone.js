@@ -335,11 +335,11 @@ export function initPhone(d) {
       } }] };
     },
     fluist() {
-      return { t: 'De Fluisteraar', items: [{ l: 'Gerucht', r: 'W50', act: () => {
+      return { t: 'De Fluisteraar', items: [{ l: 'Gerucht', r: 'W 500', act: () => {
         const e = econ.ensure();
         if (e.whisperDay === e.day) return say(`(fluistert) ${econ.rumour()}.`);
-        if (state.money < 50) return say('(fluistert) Vijftig. Niet negenenveertig.');
-        d.addMoney(-50); e.whisperDay = e.day; d.save(); say(`(fluistert) ${econ.rumour()}.`);
+        if (state.money < 500) return say('(fluistert) Vijfhonderd. Niet vierhonderdnegenennegentig.');
+        d.addMoney(-500); // the same rumour De Fluisteraar sells under the bridge for 50 x M (js/npcs.js) e.whisperDay = e.day; d.save(); say(`(fluistert) ${econ.rumour()}.`);
       } }] };
     },
     razim() {

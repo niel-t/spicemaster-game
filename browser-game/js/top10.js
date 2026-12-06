@@ -8,7 +8,7 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 // Bitterbalbuurt cellar; and a handful of made-up traders up and down the country, each with their own reasons to move.
 // Every trading day has a Dagdoel: the kilos Eddy needs to sell today to pass the trader above him by Zondag (or to keep
 // the one below him off). Hit it for a small payout; hit all seven for a bonus on Maandag.
-// Climbing pays: a one-off reward the first time he reaches the Top 10, Top 5, Top 3 and #1, W 100 for every place
+// Climbing pays: a one-off reward the first time he reaches the Top 10, Top 5, Top 3 and #1, W 1.000 for every place
 // gained, and while he is in the published list the clients pay a little more (the Top 10 sticker on the van).
 // Shooki and Pa (Freddy Sr.) have something to say about it every Maandag; Pa also has words for open bills.
 // state.top10 = { seed, kg: { w, n, day, today }, week, pub, table: [{ id, s, pos, prev, why }], pos, best, hist: [{ w, pos, s }], got: {}, dd, hits: { w, n } }
@@ -304,7 +304,7 @@ export function createTop10(deps) {
     else h += '<div class="well" style="margin-top:8px">The first list with your name in it comes out on Maandag.</div>';
     const st = stickerOf(s.pos);
     h += `<table class="list" style="margin-top:10px"><tr><th>Klimmen</th><th style="text-align:right"></th></tr>${MILES.map((M) => `<tr><td>${s.got[M.k] ? '★' : '☆'} <b>${M.name}</b> <small>(reach number ${M.pos})</small></td><td style="text-align:right">${s.got[M.k] ? `<small>week ${s.got[M.k]}</small>` : `${fmt(M.w)} + reputation`}</td></tr>`).join('')}
-      <tr><td>Every place gained on Maandag</td><td style="text-align:right">${fmt(100)}</td></tr><tr><td>In the Top 10: the sticker on the van</td><td style="text-align:right">${st > 1 ? `<b class="pos">clients +${Math.round((st - 1) * 100)}% now</b>` : '+2% to +6%'}</td></tr></table>`;
+      <tr><td>Every place gained on Maandag</td><td style="text-align:right">${fmt(100 * M)}</td></tr><tr><td>In the Top 10: the sticker on the van</td><td style="text-align:right">${st > 1 ? `<b class="pos">clients +${Math.round((st - 1) * 100)}% now</b>` : '+2% to +6%'}</td></tr></table>`;
     if (s.hist.length > 1) h += `<div class="well" style="margin-top:8px"><small><b>Your weeks:</b> ${s.hist.map((x) => `wk ${x.w}: #${x.pos}`).join(' · ')}${s.best ? ` · best ever #${s.best}` : ''}</small></div>`;
     return h;
   }

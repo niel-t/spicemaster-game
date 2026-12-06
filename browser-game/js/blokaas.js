@@ -437,13 +437,13 @@ export function createBlokaas(d) {
       ['Eddy Jr.', 'This ends today.'],
     ], () => {
       const money = d.money();
-      choice('Blokaas Specijeren', 'Conny has her notebook out. Hans has his hand on his wallet, out of habit.', ['Tip off the Krant: the Ve-tsin', `Buy their Almere clients (W 750)${money < 750 ? ' · not enough' : ''}`, 'Not today'], (i) => {
+      choice('Blokaas Specijeren', 'Conny has her notebook out. Hans has his hand on his wallet, out of habit.', ['Tip off the Krant: the Ve-tsin', `Buy their Almere clients (W 7.500)${money < 750 * M ? ' · not enough' : ''}`, 'Not today'], (i) => {
         if (i === 0) {
           dialogue([['Eddy Jr.', 'I have Conny\'s shopping list. Five kilo of Ve-tsin. The Krant voor het Kaasvolk will love it.'], [CONNY, 'Dat durf je niet. Na alles wat wij hebben meegemaakt.'], ['Eddy Jr.', 'It is free publicity, Conny. You love free.'], [HANS, 'Dat is waar. Conny, pak de fietsen.']], () => settle('exposed'));
         } else if (i === 1) {
           if (money < 750 * M) { toast('NOT ENOUGH WILDERS', 'W 7.500. Hans can smell exactly how much you have, and it is less.', 3.5); return; }
           d.addMoney(-750 * M);
-          dialogue([['Eddy Jr.', 'Seven hundred and fifty Wilders. For your client list here in Almere, and you stay out of Kipkruidenkwartier.'], [HANS, '...Contant?'], ['Eddy Jr.', 'Contant.'], [CONNY, 'Zevenhonderdvijftig... Voor alles wat wij hebben moeten doorstaan? Nou ja. Hans, tel het.'], [HANS, 'Zevenhonderdvijftig. Klopt. Afgesproken. Geen verrekijker binnen vijfhonderd meter.'], [CONNY, '(zachtjes) Een operakijker is geen verrekijker, Hans.']], () => settle('bought'));
+          dialogue([['Eddy Jr.', 'Seven thousand five hundred Wilders. For your client list here in Almere, and you stay out of Kipkruidenkwartier.'], [HANS, '...Contant?'], ['Eddy Jr.', 'Contant.'], [CONNY, 'Zevenduizend vijfhonderd... Voor alles wat wij hebben moeten doorstaan? Nou ja. Hans, tel het.'], [HANS, 'Zevenduizend vijfhonderd. Klopt. Afgesproken. Geen verrekijker binnen vijfhonderd meter.'], [CONNY, '(zachtjes) Een operakijker is geen verrekijker, Hans.']], () => settle('bought'));
         }
       });
     });
@@ -451,7 +451,7 @@ export function createBlokaas(d) {
   function settle(how) {
     const s = S(); s.stage = 5; s.how = how; s.ends = day();
     if (how === 'exposed') { econ.addRep(150); toast('BLOKAAS EXPOSED', 'Tomorrow\'s Krant has their Ve-tsin on the front page. +150 reputation. They will still come and look, now and then. Looking is free.', 7); }
-    else { econ.addRep(60); toast('BLOKAAS BOUGHT OFF', 'Their Almere snackbars buy from you now: <b>+W 60 every market day</b>. They promised: no binoculars within 500 metres.', 7); }
+    else { econ.addRep(60); toast('BLOKAAS BOUGHT OFF', 'Their Almere snackbars buy from you now: <b>+W 600 every market day</b>. They promised: no binoculars within 500 metres.', 7); }
     queue(how); note(how);
     if (d.route) d.route(null);
     d.save();
@@ -487,8 +487,8 @@ export function createBlokaas(d) {
   // stayed out late spying on Eddy's warehouse.
   const DOCS = [
     { id: 'recepten', name: 'Receptenmap', col: 0xc8302a, prize: 'Their whole recipe book: your <b>Polder Shoarma</b> gets the full treatment and sells for more.' },
-    { id: 'leveranciers', name: 'Leverancierslijst', col: 0x2a5aa0, prize: 'Their supplier: <b>Groothandel De Zuinige Vaart</b>. You buy fenegriek direct now: 45 kg a day, cheaper, and no more moaning.' },
-    { id: 'klanten', name: 'Klantenbak', col: 0x2a8a4a, prize: 'Their customer cards: three Almere snackbars switch to you, <b>+W 50 every market day</b>.' },
+    { id: 'leveranciers', name: 'Leverancierslijst', col: 0x2a5aa0, prize: 'Their supplier: <b>Groothandel De Zuinige Vaart</b>. You buy fenegriek direct now: 450 kg a day, cheaper, and no more moaning.' },
+    { id: 'klanten', name: 'Klantenbak', col: 0x2a8a4a, prize: 'Their customer cards: three Almere snackbars switch to you, <b>+W 500 every market day</b>.' },
     { id: 'bestellingen', name: 'Map "EDDY (TE VEEL!)"', col: 0xe8a33d, prize: 'Every order you ever placed, with Conny\'s comments in the margin. "Te veel." "Veel te veel." "Waarom wij?" Shooki will love it.' },
     { id: 'logboek', name: "Hans' spotterslogboek", col: 0x5a5a5a, prize: "Hans's plane-spotting log, 1987 to now: every registration that ever landed at Lelystad. Worthless. You read it all the way home anyway." },
   ];
