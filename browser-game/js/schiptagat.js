@@ -42,7 +42,13 @@ export function createSchiptagat(C) {
   const AK = bez([XWL, ZS], [XWL, ZS + 10], [XWL - 6, ZA], [XWL - 16, ZA]); // right to Aankomst
   const VK = bez([XE, ZS], [XE, ZS + 24], [XE - 8, ZV], [XA, ZV]); // on to Vertrek
   const CR = bez([XW + 1.75, ZR + 18], [XW + 1.75, ZR + 6], [XW + 8, ZR], [XW + 18, ZR]); // the exit road's right lane onto the ring
-  const VL = H.lineOf([[XA, ZV], [XA - 340, ZV]]);
+  const VL = H.lineOf([[XA, ZV], [XA - 334, ZV]]);
+  // (2026-12-06, Tristan) the way out: no plain any more. Aankomst bends north into the right lane, Vertrek swings round outside it into
+  // the left lane, and both run on side by side into the two-lane exit road with a dashed line between them: a weefvak, so a car from
+  // Vertrek can weave right for the ring road while one from Aankomst weaves left for the A4
+  const ZX = ZA - 16; // where the two exit lanes have become the exit road
+  const AX = bez([XA - 334, ZA], [XW + 10, ZA], [XW + 1.75, ZA - 5], [XW + 1.75, ZX]);
+  const VX = bez([XA - 334, ZV], [XW + 6, ZV], [XW - 1.75, ZV - 12], [XW - 1.75, ZX]);
   const OP = bez([XW - 2.2, ZR + 18], [XW - 2.2, ZR - 8], [XW - 12, OPRIT.z], [OPRIT.x + 2, OPRIT.z]); // straight on at the fork: up to the A4, merging west // the Vertrek road, west (its left is the terminal side)
   const pad = (a0, a1) => (s, Q) => lerp(a0, a1, ss(s / Q.L));
 
@@ -103,9 +109,10 @@ export function createSchiptagat(C) {
     g.add(H.band(CR, y0, (s) => pad(1.75, 3)(s, CR), (s) => pad(2.65, 3)(s, CR), roadM, 0.035));
     g.add(H.band(VL, yV, () => 5.0, () => 4.6, roadM, 0.035));
     flat(EX - 4.4, EX + 4.4, ZR + 19.5, ZS + 0.5, roadM, 0.033); // the airport road, two lanes
-    flat(XA - 336, XA - 1.5, ZA - 4.4, ZA + 4.4, roadM, 0.033); // Aankomst
-    flat(XW - 4.4, XA - 334, ZA - 4.4, KERB, roadM, 0.032); // the plain at the west end where both come down
-    flat(XW - 4.4, XW + 4.4, ZR + 17.5, ZA - 4.2, roadM, 0.031); // the exit road, north
+    flat(XA - 334.5, XA - 1.5, ZA - 4.4, ZA + 4.4, roadM, 0.033); // Aankomst
+    g.add(H.band(AX, y0, (s) => pad(4.4, 1.75)(s, AX), (s) => pad(4.4, 2.65)(s, AX), roadM, 0.034)); // the exit lane from Aankomst (right)
+    g.add(H.band(VX, y0, (s) => pad(5.0, 2.65)(s, VX), (s) => pad(4.6, 1.75)(s, VX), roadM, 0.033)); // and the one from Vertrek (left)
+    flat(XW - 4.4, XW + 4.4, ZR + 17.5, ZX + 0.5, roadM, 0.031); // the exit road, north
     g.add(H.band(OP, y0, () => 2.3, () => 2.5, roadM, 0.03)); // on to the A4 oprit
     flat(XW + 17.5, EX - 33.5, ZR - 3, ZR + 3, roadM, 0.03); // the ring road along the top
     // ---- paint: edge lines, lane lines, arrows, the gore at every split, haaientanden where you give way, the words
@@ -118,11 +125,11 @@ export function createSchiptagat(C) {
     st(VL, yV, () => -4.3); st(VL, yV, () => 4.7, 0, VL.L); H.dashes(VL, yV, () => 1.0, 0.15, 4, VL.L - 6, 3, 6); // north edge, the kerb lane's line, the lane line
     H.flatLine(EX + 4.1, ZR + 20, EX + 4.1, ZS, 0.15); H.flatLine(EX - 4.1, ZR + 20, EX - 4.1, ZS, 0.15); for (let z = ZR + 22; z < ZG - 4; z += 9) H.flatLine(EX, z, EX, z + 3, 0.15); H.flatLine(EX, ZG - 4, EX, ZS, 0.15); // the lanes: dashed, then solid before the split
     for (let x = XA - 330; x < XA - 4; x += 12) H.flatLine(x, ZA, x + 3, ZA, 0.15); H.flatLine(XA - 334, ZA - 4.1, XA - 2, ZA - 4.1, 0.15); H.flatLine(XA - 334, ZA + 4.1, XA - 2, ZA + 4.1, 0.15);
-    H.flatLine(XW - 4.1, ZR + 18, XW - 4.1, ZA - 4.4, 0.15); H.flatLine(XW + 4.1, ZR + 22, XW + 4.1, ZA - 4.4, 0.15); for (let z = ZR + 24; z < ZA - 6; z += 9) H.flatLine(XW, z, XW, z + 3, 0.15);
+    st(AX, y0, (s) => -pad(4.4, 2.65)(s, AX) + 0.3); st(VX, y0, (s) => pad(5.0, 2.65)(s, VX) - 0.3); st(VX, y0, (s) => -pad(4.6, 1.75)(s, VX) + 0.3, 0, VX.L * 0.55); st(AX, y0, (s) => pad(4.4, 1.75)(s, AX) - 0.3, 0, AX.L * 0.45); // outer edges, and the gore between the two until they meet
+    H.flatLine(XW - 4.1, ZR + 18, XW - 4.1, ZX, 0.15); H.flatLine(XW + 4.1, ZR + 22, XW + 4.1, ZX, 0.15); for (let z = ZR + 24; z < ZX + 4; z += 5) H.flatLine(XW, z, XW, z + 2.4, 0.3); // the weefvak: short fat dashes, weave as you like
     st(OP, y0, () => 2.0); st(OP, y0, () => -2.2, 8, OP.L); H.flatLine(XW + 17.5, ZR - 2.7, EX - 34, ZR - 2.7, 0.15); H.flatLine(XW + 17.5, ZR + 2.7, EX - 34, ZR + 2.7, 0.15);
     for (const [x, z, tx, tz, t] of [[XWL, ZG - 12, 0, 1, 1], [XE, ZG - 12, 0, 1, 0], [XWL, ZG + 8, 0, 1, 1], [XE, ZG + 8, 0, 1, 0], [XW + 2.2, ZR + 32, 0, -1, 1], [XW - 2.2, ZR + 32, 0, -1, 0], [XW + 40, ZR, 1, 0, 0], [XW + 160, ZR, 1, 0, 0], [XW + 280, ZR, 1, 0, 0], [XA - 40, ZA - 2, -1, 0, 0], [XA - 40, ZA + 2, -1, 0, 0], [XA - 300, ZA - 2, -1, 0, 0]])
       H.arrow(x, 0.06, z, tx, tz, t);
-    for (let v = -4; v <= 4; v += 0.6) H.haai(XA - 336, 0.06, ZV + v * 0.6, -1, 0); // Vertrek gives way coming down onto the plain
     for (let v = -2.6; v <= 2.6; v += 0.6) H.haai(EX - 30 + v * 0.0, 0.06, ZR + v, 1, 0); // the ring gives way to the afrit before it joins
     // the gores: a verdrijvingsvlak of white diagonals where the airport road splits
     for (let z = ZS + 2; z < ZS + 16; z += 2.2) H.flatLine(EX - 0.9, z, EX + 0.9, z + 1.6, 0.3);
@@ -185,7 +192,7 @@ export function createSchiptagat(C) {
     board([['A4  ↑', 54, '#ffffff'], ['A10 · Kaasland · Kipkruidenkwartier', 22, '#ffffff']], 4.6, 1.8, XW - 6.4, 2.8, ZR + 24, 0, '#14499a', '#ffffff'); post(XW - 6.4, ZR + 23.9, 2.0);
     board([['↱  SCHIPTAGAT', 42], ['Vertrek · Aankomst · nog een rondje', 22]], 4.6, 1.8, XW + 7.4, 2.8, ZR + 24, 0); post(XW + 7.4, ZR + 23.9, 2.0);
     board([['A4  oprit', 70, '#ffffff'], ['Kaasland · A10', 40, '#ffffff']], 5.4, 2.0, OPRIT.x + 14, 3.2, OPRIT.z - 3.6, Math.PI / 2, '#14499a', '#ffffff'); post(OPRIT.x + 14.1, OPRIT.z - 3.6, 2.2);
-    for (const [x, z, ry] of [[XW + 6, ZA - 8, Math.PI], [XW + 60, ZR - 4.2, 0], [XW + 200, ZR - 4.2, 0], [EX - 40, ZR - 4.2, 0]]) { board([['→', 70, '#ffffff']], 1.4, 0.5, x, 2.0, z, ry, '#14499a', '#ffffff'); post(x, z + (ry ? 0.05 : -0.05), 1.75, 0.08); } // eenrichtingsweg
+    for (const [x, z, ry] of [[XW + 6.4, ZX - 4, 0], [XW + 60, ZR - 4.2, 0], [XW + 200, ZR - 4.2, 0], [EX - 40, ZR - 4.2, 0]]) { board([['→', 70, '#ffffff']], 1.4, 0.5, x, 2.0, z, ry, '#14499a', '#ffffff'); post(x, z + (ry ? 0.05 : -0.05), 1.75, 0.08); } // eenrichtingsweg
     // ---- P1 Kort Parkeren: tarmac, white bays, the fence, the slagboom and its ticket machine
     flat(P1.x0, P1.x1, P1.z0, P1.z1, roadM, 0.018); flat(P1.bar - 3, P1.bar + 3, P1.z1, ZA - 4.4, roadM, 0.019);
     for (let x = P1.x0 + 3; x < P1.x1 - 2; x += 2.8) for (const z of [P1.z0 + 2.6, P1.z0 + 12.6]) H.flatLine(x, z - 2.3, x, z + 2.3, 0.1, 0.035);
@@ -242,9 +249,9 @@ export function createSchiptagat(C) {
   function laps() {
     if (LAP) return LAP;
     const pts = (Q, a = 0, b = Q.L, step = 3) => { const o = []; for (let s = a; s <= b; s += step) { const p = H.rampAt(Q, s); o.push([p.x, p.z]); } return o; };
-    const ring = [[XA - 344, ZA - 1], [XW + 1.75, ZA - 7], ...pts(CR, 0, CR.L, 2), [EX - 40, ZR], ...pts(RM, 0, RM.L, 2)];
-    const V = [[XWL, ZR + 24], [XE, ZR + 40], [XE, ZS], ...pts(VK, 0, VK.L, 2), [xOf(30), ZV - 2.2], [xOf(KR.u0 - 14), ZV - 2.2], [xOf(KR.u0), KR.z], [xOf(KR.u1), KR.z], [xOf(KR.u1 + 14), ZV - 2.2], [xOf(V3 + 4), ZV - 2.2], [XA - 340, ZV - 2.2], ...ring];
-    const A = [[XWL, ZR + 24], [XWL, ZS], ...pts(AK, 0, AK.L, 2), [xOf(T0 - 16), ZA - 2.2], [xOf(T0 - 4), SV.z], [xOf(T1), SV.z], [xOf(T1 + 12), ZA - 2.2], ...ring];
+    const ring = [...pts(CR, 0, CR.L, 2), [EX - 40, ZR], ...pts(RM, 0, RM.L, 2)];
+    const V = [[XWL, ZR + 24], [XE, ZR + 40], [XE, ZS], ...pts(VK, 0, VK.L, 2), [xOf(30), ZV - 2.2], [xOf(KR.u0 - 14), ZV - 2.2], [xOf(KR.u0), KR.z], [xOf(KR.u1), KR.z], [xOf(KR.u1 + 14), ZV - 2.2], [xOf(V3 + 4), ZV - 2.2], ...pts(VX, 0, VX.L, 2), [XW - 1.75, ZX - 6], [XW + 1.75, ZR + 30], ...ring];
+    const A = [[XWL, ZR + 24], [XWL, ZS], ...pts(AK, 0, AK.L, 2), [xOf(T0 - 16), ZA - 2.2], [xOf(T0 - 4), SV.z], [xOf(T1), SV.z], [xOf(T1 + 12), ZA - 2.2], ...pts(AX, 0, AX.L, 2), [XW + 1.75, ZR + 30], ...ring];
     const close = (P) => H.lineOf([...P, P[0]]);
     const LV = close(V), LA = close(A), stopAt = (Q, x0, x1) => { let best = 0; for (let s = 0; s < Q.L; s += 1) { const p = H.rampAt(Q, s); if (p.x < x0 && p.x > x1) { best = s; break; } } return best; };
     return (LAP = { V: LV, A: LA, kr0: stopAt(LV, xOf(KR.u0 + 8), xOf(KR.u1)), sv0: stopAt(LA, xOf(T0 + 4), xOf(T1)) });
