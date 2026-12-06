@@ -20,7 +20,7 @@ export const WIJKEN = {
   docks: { name: 'De Duistere Dokken', real: 'het Oosterdok', gang: 'Abdavissies', seed: 37, at: 2, colors: [0x3a4450, 0x4a4038, 0x2e3a44, 0x5a5048, 0x38424a], brick: true, tree: 0,
     signs: ['SCHEEPSHANDEL', 'HAVENCAFE HET ANKER', 'VISHAL', 'TOUW & ZEIL', 'DOUANE', 'CONTAINERVERHUUR', 'ZEEMANSHUIS', 'KRAANVERHUUR'] },
   sand: { name: 'De Zandwijk', real: 'Amsterdam-West', gang: 'Paravim', seed: 53, at: 3, colors: [0xe8d2a0, 0xf2ead8, 0xd8a868, 0xc87848, 0xf0dcb0], ground: 0xd8b878, tree: 0,
-    signs: SAND_SIGNS, cycle: true }, // (2026-12-06) a shoarma zaak on every corner, each with its own logo (js/shoarma.js), in turn up the street
+    signs: SAND_SIGNS, cycle: true, flats: true, messy: true }, // (2026-12-06) 90s galerijflats, not well kept, rubbish on the street // (2026-12-06) a shoarma zaak on every corner, each with its own logo (js/shoarma.js), in turn up the street
   // De Peperpijp (2026-11-27): no gang, no joints. The old quarter round the Albert Kuipmarkt, off the A10 at S109, where the
   // spoed customers have their kitchens (js/spoed.js). Always open: Eddy drives the bags here and unloads at the kerb.
   pijp: { name: 'De Peperpijp', real: 'De Pijp', market: true, gang: 'customers', seed: 89, at: 5, colors: [0x8a4a3a, 0x9a5a44, 0x6a3a30, 0x7a4a38, 0xa0644a], brick: true, tree: 1,
@@ -222,6 +222,28 @@ export function createWijk(deps) {
     // zebras where a dwarsstraat meets a long street
     { const KZ = deps.kit(); for (const zs of SZ) for (const X of XS) if (!(zs === SA && ROT.includes(X))) for (const s of [-1, 1]) for (let q = -3; q <= 3; q++) KZ.box(1.6, 0.012, 0.42, WH, O.x + X + s * 7.2, 0.034, O.z + zs + q * 0.95 + 0.5); const km = KZ.build(); if (km) g.add(km); }
     scene.add(g);
+    // (2026-12-06) De Zandwijk is not well kept: bin bags by the kerb, an overflowing ondergrondse container with bags round it, paper,
+    // cans and fast-food boxes on the pavement and in the gutter, and now and then a dumped mattress, a shopping trolley or a bike
+    // without wheels. All in the stretch's kit mesh (no extra draw calls); only the container and the big junk are solid.
+    const rubbish = (K, sa, zs, ok) => { let s = (sa * 31 + zs * 7 + W.seed) | 0; const r = () => { s = (s * 16807) % 2147483647; if (s <= 0) s += 2147483646; return s / 2147483647; };
+      const BAG = [0x1a1c1e, 0x22262a, 0x2a2a2a, 0x3a4a5a, 0xd8d0b0], LIT = [0xf2f0ea, 0xe8dcc0, 0xd84a3a, 0xc8c8c8, 0x3a6aa8, 0xe8b020, 0xc87a3a];
+      for (const side of [-1, 1]) {
+        const zk = zs + side * (RW + 0.45), zw = zs + side * (RW + PV * 0.5);
+        for (let i = 0; i < (low ? 12 : 26); i++) { const x = sa + r() * 40; if (!ok(x)) continue; const z = zs + side * (RW + 0.2 + r() * (PV - 0.4)), c = LIT[(r() * LIT.length) | 0]; // litter on the pavement
+          if (r() < 0.7) K.box(0.24 + r() * 0.26, 0.014, 0.18 + r() * 0.2, c, O.x + x, 0.03, O.z + z, r() * 3); else K.cyl(0.035, 0.035, 0.12, c, O.x + x, 0.04, O.z + z, 6, 0, 0, Math.PI / 2); }
+        for (let i = 0; i < (low ? 4 : 8); i++) { const x = sa + r() * 40; if (!ok(x)) continue; K.box(0.2, 0.012, 0.15, LIT[(r() * LIT.length) | 0], O.x + x, 0.03, O.z + zs + side * (RW - 0.3), r() * 3); } // in the gutter
+        for (let cl = 0; cl < 2; cl++) if (r() < 0.75) { const x = sa + 4 + r() * 32; if (ok(x)) for (let i = 0, n = 2 + ((r() * 4) | 0); i < n; i++) K.geo(deps.blobGeo ? deps.blobGeo(i % 4 + 1, 0) : new THREE.IcosahedronGeometry(1, 0), BAG[(r() * BAG.length) | 0], O.x + x + (i - n / 2) * 0.42 + r() * 0.1, 0.24, O.z + zk + (r() - 0.5) * 0.3, r(), r() * 3, 0, 0.3, 0.3 + r() * 0.08, 0.28); } // bin bags by the kerb
+      }
+      if (r() < 0.6) { const x = sa + 8 + r() * 24, z = zs + RW + PV * 0.55; if (ok(x)) { // an ondergrondse container, full, bags piled round it
+        K.cyl(0.42, 0.42, 1.05, 0x5a6a5a, O.x + x, 0.52, O.z + z, 10); K.box(0.36, 0.16, 0.36, 0x3a4a3a, O.x + x, 1.1, O.z + z); K.cyl(0.46, 0.46, 0.04, 0x8a8e94, O.x + x, 0.02, O.z + z, 10);
+        for (let i = 0; i < 5; i++) { const a = r() * Math.PI * 2; K.geo(deps.blobGeo ? deps.blobGeo(i % 4 + 1, 0) : new THREE.IcosahedronGeometry(1, 0), BAG[i % BAG.length], O.x + x + Math.cos(a) * 0.75, 0.22, O.z + z + Math.sin(a) * 0.55, r(), a, 0, 0.3, 0.28, 0.28); }
+        deps.solid(O.x + x - 0.5, O.x + x + 0.5, O.z + z - 0.5, O.z + z + 0.5); } }
+      const junk = r(); if (junk < 0.45) { const x = sa + 6 + r() * 28, z = zs - RW - PV + 0.7; if (ok(x)) { // the big stuff, against the house fronts
+        if (junk < 0.18) { K.box(1.9, 0.9, 0.22, 0xe8dcc8, O.x + x, 0.45, O.z + z - 0.3, 0, -0.18); K.box(1.7, 0.6, 0.02, 0xc8b898, O.x + x, 0.5, O.z + z - 0.18, 0, -0.18); deps.solid(O.x + x - 1, O.x + x + 1, O.z + z - 0.5, O.z + z); } // a mattress
+        else if (junk < 0.32) { K.box(0.9, 0.5, 0.55, 0xa8aeb4, O.x + x, 0.62, O.z + z); K.box(0.9, 0.04, 0.55, 0x8a8e94, O.x + x, 0.36, O.z + z); for (const dx of [-0.38, 0.38]) for (const dz of [-0.22, 0.22]) K.cyl(0.07, 0.07, 0.04, 0x1a1a1a, O.x + x + dx, 0.07, O.z + z + dz, 8, Math.PI / 2); K.box(0.04, 0.04, 0.6, 0xd84a3a, O.x + x - 0.48, 0.95, O.z + z); deps.solid(O.x + x - 0.5, O.x + x + 0.5, O.z + z - 0.3, O.z + z + 0.3); } // a shopping trolley
+        else { K.box(1.1, 0.05, 0.05, 0x3a5a8a, O.x + x, 0.55, O.z + z, 0, 0, 0.3); K.box(0.6, 0.05, 0.05, 0x3a5a8a, O.x + x - 0.1, 0.4, O.z + z, 0, 0, -0.9); K.cyl(0.33, 0.33, 0.03, 0x1a1a1a, O.x + x + 0.5, 0.34, O.z + z, 12, Math.PI / 2); K.box(0.25, 0.05, 0.1, 0x1a1a1a, O.x + x - 0.4, 0.72, O.z + z); } // half a bike, chained to nothing
+      } }
+    };
     // lamps, trees and Amsterdammertjes, a stretch at a time so what is off screen is not drawn
     for (let sa = X0; sa < X1; sa += 40) {
       const K2 = deps.kit(), T2 = deps.kit(), inS = (x) => x >= sa && x < sa + 40;
@@ -229,12 +251,13 @@ export function createWijk(deps) {
         for (let x = X0 + 9; x < X1; x += 18) if (inS(x) && !(zs === SA && nearRot(x, 11))) { deps.lamp(O.x + x, O.z + zs - RW - 0.5, K2); }
         if (W.tree !== 0) for (let x = X0 + 5; x < X1; x += W.tree === 2 ? 9 : 14) if (inS(x) && XS.every((X) => Math.abs(x - X) > 7) && !(zs === SA && nearRot(x, 10))) deps.tree(O.x + x, O.z + zs + RW + 0.9, 0.8, T2);
         for (let x = X0 + 1.4; x < X1; x += 2.8) if (inS(x) && XS.every((X) => Math.abs(x - X) > 6.4) && !(zs === SA && nearRot(x, 9.4))) deps.bollard(O.x + x, O.z + zs + RW + 0.25, K2);
+        if (W.messy) rubbish(K2, sa, zs, (x) => inS(x) && XS.every((X) => Math.abs(x - X) > 7) && !(zs === SA && nearRot(x, 12)));
       }
       const km = K2.build(), tm = T2.build(); if (km) scene.add(km); if (tm) { tm.castShadow = !low; scene.add(tm); }
     }
     // houses. Rows facing south (their fronts to the camera) carry the joints and the shops.
     const jl = deps.joints(key), spots = [];
-    const opt = (k) => (W.colors ? { color: W.colors[(k * 7 + W.seed) % W.colors.length], brick: !!W.brick } : {});
+    const opt = (k) => (W.colors ? { color: W.colors[(k * 7 + W.seed) % W.colors.length], brick: !!W.brick, ...(W.flats ? { flat: true } : {}) } : {}); // (De Zandwijk: worn galerijflats, main.js flatFacade)
     const row = (x0, x1, zc, facing, seed, shops) => {
       const j = shops && jrow.get(x0 + '|' + zc);
       if (!j) { run(x0, x1, zc, facing, seed, shops); return; }
@@ -264,7 +287,7 @@ export function createWijk(deps) {
         const want = Math.floor(n * free.length / Math.max(1, jl.length)), ok = (r) => r && !r.used && j.size && r[1] - r[0] >= j.size.W;
         let r = null; for (let d = 0; d < free.length && !r; d++) r = ok(free[want + d]) ? free[want + d] : ok(free[want - d]) ? free[want - d] : null;
         if (r) { r.used = true; jrow.set(r[0] + '|' + r[2], j); t.fit = (t.fit || 0) + 1; } else loose.push(j); }); }
-    const jointBlock = (j, r0, zc, seed) => { const S = j.size, o2 = { color: JCOL[j.n % JCOL.length], brick: true, mi: j.n + W.seed };
+    const jointBlock = (j, r0, zc, seed) => { const S = j.size, o2 = { color: JCOL[j.n % JCOL.length], brick: true, mi: j.n + W.seed, ...(W.flats ? { flat: true } : {}) };
       let wm = (S.sx + 0.72) / 0.95, left = 0; if (wm > 10 || wm < 5) { wm = 7; left = Math.max(0, S.sx + 0.72 - 0.95 * wm); } // the door house: its door lands on r0 + sx, the level's front door
       let x = r0, k = 0; const put = (w, sign) => { const h = { x: x + w / 2, w, k: k++, zc, facing: 0 }; place(h, sign, true, o2); x += w; return h; };
       if (left > 0) for (const w of left < 9 ? [left] : deps.spanWidths(left, seed)) put(w, null);
