@@ -1,4 +1,4 @@
-import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
+import { K, M as MX } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Spice Master Eddy: the mission engine. Each level (js/levels/*.js) is data plus a decorate() hook; this file builds it and runs it.
 // Levels are built the way Neon Vice builds its levels: a 1 m cell grid (walls, glass, doors, furniture) that drives collision,
 // cover, line of sight and pathing.
@@ -1800,7 +1800,7 @@ export function initMission(ctx) {
   }
   // ================================================================== KRUIDENBLIK (Neon Vice hidden stash): one of Dad's old spice tins per level
   // Seeded per level, so it's always in the same spot: a reachable floor cell against a wall, far from the front door. Only visible up close.
-  const TIN_PAY = 400 * M;
+  const TIN_PAY = 400 * MX;
   let tin = null;
   function placeTin() {
     if (tin) { root.remove(tin.g); tin = null; }
@@ -2234,7 +2234,7 @@ export function initMission(ctx) {
     R.results = true; setOwned(LV.id); state.lastRaid = { id: LV.id, remix: !!REMIX, grade: null }; state.raids = (state.raids || 0) + 1;
     if (!REMIX) setLootTaken(LV.id, lootCrates.map((l, i) => (l.taken ? i : -1)).filter((i) => i >= 0));
     const ratio = R.score / ((R.foes || enemies.length) * 700), gr = ratio > 3 ? 'S' : ratio > 2.2 ? 'A+' : ratio > 1.6 ? 'A' : ratio > 1.1 ? 'B' : ratio > 0.7 ? 'C' : 'D';
-    const pay = Math.round(R.score / 100 * (REMIX ? REMIX.m.pay : 1) * (1 + 0.1 * pk('shark'))) * 10 * M; R.pay = pay; R.grade = gr; // (2026-12-06) x M: the score's "+W" popups are now what it pays
+    const pay = Math.round(R.score / 100 * (REMIX ? REMIX.m.pay : 1) * (1 + 0.1 * pk('shark'))) * 10 * MX; R.pay = pay; R.grade = gr; // (2026-12-06) x M: the score's "+W" popups are now what it pays
     // personal bests per level (shown on the map); remixes count too
     state.best = state.best && typeof state.best === 'object' ? state.best : {};
     const prev = state.best[LV.id], isBest = !prev || R.score > prev.score;
@@ -2518,7 +2518,7 @@ export function initMission(ctx) {
   }
   function fleeStart() { // the results are closed: the getaway clock starts (not on a revisit, a Nachtklus or a defence)
     if (HEIST || DEF || R.revisit || R.flee) return;
-    const cr = lootCrates.filter((l) => l.c.visible && !l.taken).length; R.flee = { t: FLEE_T + 5 * cr, bonus: Math.min(400 * M, Math.max(150 * M, Math.round((R.pay || 0) * 0.12 / 10) * 10)) };
+    const cr = lootCrates.filter((l) => l.c.visible && !l.taken).length; R.flee = { t: FLEE_T + 5 * cr, bonus: Math.min(400 * MX, Math.max(150 * MX, Math.round((R.pay || 0) * 0.12 / 10) * 10)) };
   }
   function fleePay() {
     const fl = R.flee; if (!fl || fl.done) return; fl.done = true; sirenEl.style.display = 'none';

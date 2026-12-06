@@ -118,7 +118,7 @@ export function createWoning(deps) {
   // ================================================================== 3D: the three rooms
   const corrT = canvasTex(128, 32, (g, w, h) => { for (let x = 0; x < w; x++) { const v = 200 + Math.round(55 * Math.cos(x / w * Math.PI * 16)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, h); } }); corrT.wrapS = corrT.wrapT = THREE.RepeatWrapping;
   const fadeTo = (fn) => transit.go(fn, { label: 'Thuis', theme: 'room' }); // js/transit.js: cover, build, warm, lift
-  const M = {}; const mt = (c) => M[c] || (M[c] = lam({ color: c }));
+  const MC = {}; const mt = (c) => MC[c] || (MC[c] = lam({ color: c }));
   const plankTex = (base, line, herring) => { const t = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h); g.strokeStyle = line; g.lineWidth = 3;
     if (herring) { for (let y = -w; y < h + w; y += 32) for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 32, y + 32); g.lineTo(x + 64, y); g.stroke(); } }

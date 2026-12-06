@@ -49,7 +49,7 @@ const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron',
 export function createLoods(deps) {
   const { THREE, scene, box, cyl, lam, canvasTex, signTex, solid, player, state, econ, keys, virt } = deps;
   const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
-  const M = {}; const mt = (c, o) => { const k = c + (o ? JSON.stringify(o) : ''); return M[k] || (M[k] = lam({ color: c, ...(o || {}) })); };
+  const MC = {}; const mt = (c, o) => { const k = c + (o ? JSON.stringify(o) : ''); return MC[k] || (MC[k] = lam({ color: c, ...(o || {}) })); };
   const G = {}; const geo = (k, f) => G[k] || (G[k] = f());
   const day = () => econ.ensure().day;
 

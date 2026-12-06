@@ -103,7 +103,7 @@ export function createHenk(deps) {
 
   // ---------------------------------------------------------------- the room
   let room = null, inside = false, t = 0, typeT = 0;
-  const M = {}; const mt = (c, o) => M[c] || (M[c] = deps.lam({ color: c, ...(o || {}) }));
+  const MC = {}; const mt = (c, o) => MC[c] || (MC[c] = deps.lam({ color: c, ...(o || {}) }));
   const fadeTo = (fn) => transit.go(fn, { label: 'Cijfer & Co', theme: 'room' }); // js/transit.js: cover, build, warm, lift
   let seed = 11; const r01 = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
