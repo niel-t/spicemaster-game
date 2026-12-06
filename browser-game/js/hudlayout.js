@@ -36,6 +36,7 @@ html.hux #toast{background:none!important;-webkit-text-fill-color:#ffd36b!import
 html.hux #toast small{display:block;font:500 13.5px/1.35 Rubik,Arial,sans-serif!important;color:#f3e6c8!important;margin-top:3px;letter-spacing:0;text-transform:none}
 html.hux body.inraid #toast{top:52px!important}
 @media (max-width:600px) and (orientation:portrait){html.hux #toast{top:auto!important;bottom:calc(250px + env(safe-area-inset-bottom))!important;font-size:16px!important;max-width:92vw}html.hux #toast small{font-size:12.5px!important}html.hux #objective{font-size:13px!important;max-width:58vw!important}html.hux #income{display:none!important}}
+@media (max-width:600px) and (orientation:portrait){html.hux body:has(#guide[style*="flex"]) #toast{bottom:auto!important;top:calc(150px + env(safe-area-inset-top))!important}} /* Shooki's tutorial card owns the bottom of an upright phone: the toast moves up under the objective instead of hiding behind it */
 @media (max-height:500px){html.hux #toast{top:10px!important;font-size:15px!important;max-width:50vw}html.hux #toast small{font-size:11.5px!important}html.hux #objective .ob-main{-webkit-line-clamp:2}}
 /* a phone on its side (Tristan 2026-11-29: "focus on that one more, this is how you play"): the top row is area + clock, the card
    stays narrow, messages sit low in the middle above the pill bar, Shooki is compact, and in a raid the score shrinks to the
