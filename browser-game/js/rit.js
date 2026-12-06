@@ -1,3 +1,4 @@
+import { crash as crashSound } from './carsound.js'; // car-into-car crunches
 import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // De rit (2026-11-26, free roaming step 2): every drive in the Oofmobiel is driven in 3D, in the same world and with
 // the same pedals as the borrowed cars (js/bikes.js). It replaces the top-down drive (the old js/drive.js).
@@ -722,7 +723,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (p.x < B.x - 150) { p.x = B.x + 210 + Math.random() * 60; p.z = Z0 + c.lane * LW; } else if (p.x > B.x + 290) { const nx = B.x - 120 - Math.random() * 20; p.x = pol.units.some((u) => u.mode !== 'off' && Math.abs(u.g.position.x - nx) < 45) ? B.x + 210 + Math.random() * 60 : nx; p.z = Z0 + c.lane * LW; } // never drop a car on top of a police car
       if (!R.up && hitBox(p.x, p.z, c.half, 1.0, B.x, B.z, 2.3, 1.0)) { // a touch: what counts is the difference in speed
         const rel = Math.abs(B.v - c.vv), behind = B.x < p.x;
-        if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.6); deps.beep(70, 0.14, 'sawtooth', 0.06);
+        if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.6); crashSound(rel);
           if (rel > 10 && !R.over && (behind || B.v > c.vv) && ((R.hard = (R.hard | 0) + 1) >= 2 || pol.on)) pol.trigger('hit', polInfo()); } // twice into somebody at speed: they call it in (only when it was Eddy who ran into them)
         if (Math.abs(B.z - p.z) > 1.2) B.z += Math.sign(B.z - p.z) * 6 * dt; else if (behind) { B.v = Math.min(B.v, c.vv - 1.5); B.x = Math.min(B.x, p.x - c.half - 2.35); } else { c.vv = Math.min(c.vv, B.v - 1.5); p.x = Math.min(p.x, B.x - c.half - 2.35); }
       }
@@ -742,7 +743,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       for (const f of far) { const q = f.g.position; let v = f.v;
         if (R.west && !R.up && Math.abs(q.z - B.z) < 1.7 && q.x > B.x && q.x - B.x < 16) v = Math.min(v, Math.max(0, -vx - 1));
         f.vv = (f.vv ?? f.v) + Math.max(-14 * dt, Math.min(4 * dt, v - (f.vv ?? f.v))); q.x -= f.vv * dt;
-        if (R.west && !R.up && hitBox(q.x, q.z, 2.2, 1.0, B.x, B.z, 2.3, 1.0)) { const rel = Math.abs(-vx - f.vv); if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; damage((rel - 2) * 1.6); deps.beep(70, 0.14, 'sawtooth', 0.06); } q.x = Math.max(q.x, B.x + 4.6); f.vv = Math.min(f.vv, Math.max(0, -vx)); }
+        if (R.west && !R.up && hitBox(q.x, q.z, 2.2, 1.0, B.x, B.z, 2.3, 1.0)) { const rel = Math.abs(-vx - f.vv); if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; damage((rel - 2) * 1.6); crashSound(rel); } q.x = Math.max(q.x, B.x + 4.6); f.vv = Math.min(f.vv, Math.max(0, -vx)); }
         if (q.x < B.x - 160) { q.x = B.x + 330 + Math.random() * 120; f.vv = f.v; } else if (q.x > B.x + 520) q.x = B.x + 300; } }
     for (const h of spinners) h.rotation.x += dt * 1.1;
     { const on = Math.floor(R.t * 2.2) % 2 === 0; for (const q of blinkA) q.visible = on; for (const q of blinkB) q.visible = !on; } // amber, left right left right
@@ -762,7 +763,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       const hitWork = works.some((w) => hitBox(p.x, p.z, 2.1, 0.9, w.g.position.x + 18.5, w.g.position.z, 14.5, 1.4) || hitBox(p.x, p.z, 2.1, 0.9, w.g.position.x + 0.4, w.g.position.z, 4.2, 1.2)), hitCar = cars.find((c) => !c.wreck && hitBox(p.x, p.z, 2.1, 0.9, c.g.position.x, c.g.position.z, c.half, 1.0) && g.v - c.vv > 4);
       if (hitWork || hitCar) { g.dead = true; if (g.g.userData.paint) g.g.userData.paint.color.setHex(0x3a2a20); R.wrecked++; ev('wreck'); deps.toast('WRAK!', `One of theirs is done. +W ${BOUNTY}.`, 1.8); deps.beep(90, 0.3, 'sawtooth', 0.07);
         if (!pol.on && Math.random() < 0.5) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('wreck', polInfo()); }, 1800); continue; } // a wreck on the A10 brings blue lights
-      if (!R.up && hitBox(p.x, p.z, 2.1, 0.9, B.x, B.z, 2.3, 1.0)) { damage(8); ev('crash'); B.v = Math.min(veh.k.vmax, B.v + 2.5); g.cool = 2.4; p.x -= 5; deps.beep(70, 0.16, 'sawtooth', 0.06); }
+      if (!R.up && hitBox(p.x, p.z, 2.1, 0.9, B.x, B.z, 2.3, 1.0)) { damage(8); ev('crash'); B.v = Math.min(veh.k.vmax, B.v + 2.5); g.cool = 2.4; p.x -= 5; crashSound(10); }
       if (p.x < B.x - 90) p.x = B.x - 50;
     }
     // the snelweg politie: chasing, debating, arresting
