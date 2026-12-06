@@ -4044,7 +4044,7 @@ function tick(ts) {
   ui.income.textContent = state.naknik || econ.helpKg() ? `${state.naknik ? `${state.naknik} Naknik${state.naknik === 1 ? '' : 'im'}` : 'Your own hands'} · mixing ${econ.dayKg()} kg a market day` : ''; // (the old W 30 / 6 sec timer is gone)
   // money counter
   if (state.shown !== state.money) { const d = state.money - state.shown; state.shown += Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) * dt * 4)); if (Math.sign(state.money - state.shown) !== Math.sign(d)) state.shown = state.money; }
-  ui.money.textContent = 'W ' + String(Math.max(0, state.shown)).padStart(7, '0');
+  { const t = 'W ' + Math.max(0, state.shown).toLocaleString('nl-NL'); if (ui.money.textContent !== t) ui.money.textContent = t; } // W 14.345, like every other amount in the game (playtest 2026-12-06: "W 0014345" read as odd)
   // shutter
   shutterOpen += (shutterTarget - shutterOpen) * Math.min(1, dt * 1.5);
   shutter.position.y = 1.7 + shutterOpen * 3.1; shutter.scale.y = 1 - shutterOpen * 0.9;
