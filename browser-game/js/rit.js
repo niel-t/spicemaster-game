@@ -1,4 +1,5 @@
 import { crash as crashSound } from './carsound.js'; // car-into-car crunches
+import { trackEngine } from './enginesound.js'; // the trucks and the coach rumble (cars are tracked by vehicles.js)
 import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // De rit (2026-11-26, free roaming step 2): every drive in the Oofmobiel is driven in 3D, in the same world and with
 // the same pedals as the borrowed cars (js/bikes.js). It replaces the top-down drive (the old js/drive.js).
@@ -161,7 +162,7 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
       const m = K.build(); m.castShadow = true; g.add(m); livery(g, 'KAASMELK', 'Vers van de polder', '#e8ecf0', '#1a6ab8', 6.5, 1.3, cx, 2.55, 1.24); }
     else { const cc = [0xc8402a, 0x2a5a9a, 0xe8a020, 0x3a7a4a][i % 4]; K.box(L - 0.3, 2.6, 2.44, cc, cx, 2.55, 0); for (let rx = x0 + 0.5; rx < x1 - 0.3; rx += 0.42) for (const s of [1, -1]) K.box(0.16, 2.4, 0.05, cc, rx, 2.55, s * 1.245); K.box(L - 0.2, 0.14, 2.5, 0x4a4e54, cx, 1.28, 0); K.box(L - 0.2, 0.12, 2.5, 0x4a4e54, cx, 3.88, 0); rearEnd(K, g, x0 + 0.1, 3.85);
       const m = K.build(); m.castShadow = true; g.add(m); livery(g, ['KAASLINE', 'DOKKEN LLOYD', 'ABDAVISSIES & CO', 'CMA KGM'][i % 4], null, '#' + cc.toString(16).padStart(6, '0'), '#ffffff', 5.5, 1.3, cx, 3.0, 1.275); }
-    return { g, half: 8.3 };
+    trackEngine(g, 'truck'); return { g, half: 8.3 };
   }
   function makeCoach() { // a touring car: the Kaasliner to Costa del Kaas
     const g = new THREE.Group(), K = deps.kit(), L = 12, c = 0xf4f2ec;
@@ -171,7 +172,7 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
     K.box(0.3, 0.4, 2.52, 0x2a2e34, L / 2 - 0.1, 0.72, 0); K.box(0.3, 0.4, 2.52, 0x2a2e34, -L / 2 + 0.1, 0.72, 0); K.box(1.6, 0.3, 1.2, 0xd8d4cc, -3, 3.8, 0); wheelSet(K, [4.1, -3.3, -4.5], 1.1, 0.5);
     const m = K.build(); m.castShadow = true; g.add(m); tail(g, -L / 2 - 0.03, 1.15, [0.95, -0.95], 0.4, 0.3);
     livery(g, 'KAASLINER', 'Costa del Kaas · elke vrijdag', '#f4f2ec', '#ff8a1c', 6, 0.62, -0.4, 1.72, 1.268);
-    return { g, half: 6.1 };
+    trackEngine(g, 'truck'); return { g, half: 6.1 };
   }
   function makeCaravanCombo() { // a family car towing the sleurhut: where there is a Dutch motorway, there is a caravan
     const g = new THREE.Group(), car = deps.makeCar({ model: 2 }), ch = car.userData.half; car.position.x = 3.4; g.add(car);

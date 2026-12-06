@@ -10,6 +10,7 @@
 
 // ---------------------------------------------------------------- shared helpers and materials (built once per THREE)
 import { liveryTex, cargoTex, BIZ } from './livery.js';
+import { trackEngine, engineFor } from './enginesound.js'; // engine noise for every car that drives (2026-12-07)
 import { IS_PHONE } from './mobile.js'; // (2026-11-30) phones get coarser van bodies: the Oofmobiel was ~85k triangles on its own
 import { mergeStatic } from './richtex.js'; // street cars collapse to one mesh per material (phones drew ~75 meshes per car) // printed van liveries (Eddy & Zn, Eddy's, Shooki Koerier, street businesses)
 let K = null;
@@ -505,7 +506,7 @@ export function makeOofmobiel(THREE, canvasTex) {
   const roofM = vinylM(THREE, liveryTex(canvasTex, 'zn', 'roof'));
   { const rd = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.42), roofM); rd.rotation.x = -Math.PI / 2; rd.rotation.z = -Math.PI / 2; rd.position.set(0, 1.95 + bs + 0.03, -0.85); T.skin(add(rd)); }
   g.userData.paint = blue; g.userData.livery = { sides, roof: roofM, id: 'zn', toJSON: () => null }; // toJSON: clone() copies userData through JSON
-  g.userData.half = 2.55; g.userData.width = S.W;
+  g.userData.half = 2.55; g.userData.width = S.W; g.userData.eng = 't5'; // the five-cylinder TDI (js/enginesound.js): only ever driven by Eddy, so not tracked as traffic
   mergeVan(g, THREE, canvasTex);
   return g;
 }
@@ -582,7 +583,7 @@ export function makeKangoo(THREE, canvasTex, opts = {}) {
   { const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.16), roofM); rd.rotation.x = -Math.PI / 2; rd.rotation.z = -Math.PI / 2; rd.position.set(0, 1.76 + bs + 0.02, -0.8); T.skin(add(rd)); }
   body.rotation.y = Math.PI / 2; // nose +x
   g.userData.paint = white; g.userData.livery = { sides, roof: roofM, id: opts.livery || 'shooki', toJSON: () => null };
-  g.userData.half = 2.18; g.userData.width = S.W; g.userData.model = 'Kangoo';
+  g.userData.half = 2.18; g.userData.width = S.W; g.userData.model = 'Kangoo'; trackEngine(g, 'diesel4'); // a 1.5 dCi
   mergeVan(g, THREE, canvasTex);
   return g;
 }
@@ -711,7 +712,9 @@ function fiveCalls(THREE, canvasTex, g, pm, blob, pt) { // a street car is five 
       tint(me, m.metalness > 0.6 ? CK.metal : CK.trim); });
   }
 
-export function makeCar(THREE, canvasTex, opts = {}) {
+// every street car is tracked for its engine noise (js/enginesound.js): the type comes from the model's name
+export function makeCar(THREE, canvasTex, opts = {}) { const g = makeCar0(THREE, canvasTex, opts); return trackEngine(g, g.userData.eng || engineFor(g.userData.model)); }
+function makeCar0(THREE, canvasTex, opts = {}) {
   if (opts.profile === KANGOO) return makeKangoo(THREE, canvasTex, opts); // Shooki's Kangoo has its own detailed van model
   kit(THREE, canvasTex);
   const rand = opts.rand || Math.random;

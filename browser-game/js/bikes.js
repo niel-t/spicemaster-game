@@ -313,6 +313,7 @@ export function createFiets(deps) {
     const stand = !car && (keys.ShiftLeft || keys.ShiftRight), vmax = stand ? 9.5 : k.vmax;
     // cruise control (js/rit.js sets cur.cruise): the pedal holds the speed when your foot is off it, the brake switches it off
     const cc = cur.cruise; if (cc && cc.on) { if (thr < -0.05) { cc.on = false; if (cc.off) cc.off('rem'); } else if (thr < 0.05) thr = Math.max(0, Math.min(1, (cc.v - B.v) * 0.7 + 0.12)); }
+    B.thr = thr; // the pedal (cruise included), for the engine sound (js/enginesound.js)
     // a hill (cur.ground: the road's height under the van): gravity along the slope, before the roll-out so a van stands still on a ramp
     if (cur.ground && cur.gnd) B.v -= 9.81 * Math.sin(cur.gnd.pt) * dt;
     if (thr > 0) B.v += (B.v < 0 ? 10 : k.acc * thr * (k.curve ? Math.max(-0.6, 1 - (Math.max(0, B.v) / vmax) ** k.curve) : 1 - Math.max(0, B.v) / vmax)) * dt; // curve: a stronger engine that pulls nearly to the top

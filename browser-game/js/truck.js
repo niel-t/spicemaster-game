@@ -1,3 +1,4 @@
+import { trackEngine } from './enginesound.js';
 // A 7.5-tonne box truck with a tail lift, built to be looked at from behind and above (js/goederen.js first, 2026-11-27):
 // a cab-over cab with windscreen, door glass, doors with steps and handles, big mirrors on arms, grille and lamps; a hollow
 // plywood-lined box with lashing rails and a strip light; the rear frame with the shutter rolled up, lamps, chevrons and an
@@ -113,6 +114,7 @@ const { THREE } = deps; mats(THREE);
     else { P.box(0.9, 0.5, 1.0, 0x2f62b8, px, py + 0.42, pz); P.box(0.9, 0.06, 1.0, 0xf4f2ec, px, py + 0.7, pz); P.box(0.92, 0.5, 0.04, 0xf4f2ec, px, py + 0.42, pz, 0, 0, 0); }
     const pm = P.build(); pm.castShadow = true; g.add(pm); load.push(pm); }
   stickers(deps, o, g, X0, X1, W, Y0, Y1);
+  trackEngine(g, 'truck'); // a diesel six with a turbo (js/enginesound.js)
   return { g, load };
 }
 

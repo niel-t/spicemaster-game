@@ -15,6 +15,7 @@ import { createPost } from './post.js';
 import { LOW as RICH_LOW, klinker, asphalt as asphaltTex, surface, macro, clapTexture, hardsteen, decal, mergeStatic, kit, kitMat, blobGeo, rng, rippleNormal, roadWear } from './richtex.js'; // richer street surfaces, trees, roofs and street furniture
 import { createAeroWorld } from './aeroworld.js'; // the Aero setting's 3D look: clear sky, glossy canal, glass shop signs
 import { bindAudio, horn as carHorn, crash as carCrash2 } from './carsound.js'; // real car horns and crash sounds
+import { bindEngines, engines, engineFor } from './enginesound.js'; // the van's five-cylinder diesel and every car's engine (2026-12-07)
 import { makeBikeModel, createFiets, BIKE_PAINT } from './bikes.js'; // Dutch street bikes + Eddy's own omafiets to ride
 import { makePS2Person, ps2Animate, installCharacters, lookFromPerson, LOOKS, stats as charStats, repaint } from './characters.js';
 import { createWoning } from './woning.js'; // Eddy's homes, furniture, morning visitors, knacks and outfits (from Neon Vice, in spice colours)
@@ -2006,6 +2007,7 @@ function refreshPCMoney() {
 }
 let actx = null;
 bindAudio(() => (actx = actx || new (window.AudioContext || window.webkitAudioContext)())); // car horns and crashes (js/carsound.js)
+bindEngines(() => (actx = actx || new (window.AudioContext || window.webkitAudioContext)())); // engine noise (js/enginesound.js)
 function beep(freq, dur, type = 'square', vol = 0.05) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -3989,9 +3991,10 @@ const occl = new THREE.Raycaster(), occlNear = [];
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let incomeT = 0, lastStep = state.step, titleSkip = 0;
 let rafLast = 0, dtEase = 0;
+const earV = { x: 0, z: 0, px: 0, pz: 0 }; // how fast the listener moves (doppler, js/enginesound.js)
 function tick(ts) {
   autoQ.tick(performance.now(), isPaused() || state.step === 'title' || transit.busy); // frames behind a loading cover don't judge the quality
-  if (isPaused()) { clock.getDelta(); rafLast = ts || 0; post.render(scene, camera); balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
+  if (isPaused()) { engines.silence(); clock.getDelta(); rafLast = ts || 0; post.render(scene, camera); balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
   // (the drive is part of this world now: js/rit.js runs below, with everything else)
   if (state.step !== lastStep) { lastStep = state.step; writeSave(); }
   let dt = Math.min(clock.getDelta(), 0.05);
@@ -4174,6 +4177,13 @@ function tick(ts) {
   { const vc = venues && venues.cam && !mOn ? venues.cam() : null; if (vc) { camPos.copy(vc.pos); camLook.copy(vc.look); } } // Club Monique's privé booth: close-up shots (js/venues.js)
   if (kaassan && !mOn) kaassan.cam(dt, camPos, camLook); // Kaassan: the close look at a piece on its tray (js/kaassanview.js)
   camera.position.copy(camPos); camera.lookAt(camLook);
+  { // engines (js/enginesound.js): Eddy's own at the wheel, the nearest running cars around where he is
+    const cur = fiets && fiets.current, B = fiets && fiets.state, inCar = cur && cur.kind === 'car' && B && B.on;
+    const ex = inCar ? B.x : player.position.x, ez = inCar ? B.z : player.position.z, ce = camera.matrixWorld.elements;
+    earV.x = (ex - earV.px) / Math.max(dt, 1e-3); earV.z = (ez - earV.pz) / Math.max(dt, 1e-3); earV.px = ex; earV.pz = ez; if (Math.hypot(earV.x, earV.z) > 70) earV.x = earV.z = 0;
+    if (state.step === 'title') engines.silence();
+    else engines.update(dt, { ear: { x: ex, z: ez }, earV, right: { x: ce[0], z: ce[2] }, drive: inCar ? { obj: cur.obj, type: cur.obj.userData.eng || engineFor(cur.obj.userData.model || cur.name), v: B.v, thr: B.thr || 0 } : null });
+  }
   if (sun.shadow.autoUpdate || (++shadowTick & 1)) { sun.position.set(player.position.x - 18, 30, player.position.z + 14); sun.target.position.copy(player.position); sun.shadow.needsUpdate = true; } // (the light only moves when its map is redrawn, so shadows never swim)
   if (aeroWorld) aeroWorld.tick(dt);
   clutter.visible = post.mode !== 'simple'; // Simpel: no street clutter (js/richtex.js)
