@@ -32,7 +32,7 @@ import { logoImages } from './buurtlogos.js';
 import { hex01 } from './characters.js';
 import { kit, mergeStatic } from './richtex.js';
 import { PORSJEE } from './henk.js';
-import { M } from './schaal.js'; // (2026-12-06) fixed money x M: the Keuring and Deurwaarder rewards
+import { M as MX } from './schaal.js'; // (2026-12-06) fixed money x M (named MX here: M is the car model in this file): rewards and car prices
 
 export const PLOT = { x0: 52, x1: 80, z0: -36, z1: -6.5 };
 // The garage is drawn in its own frame (the numbers below) and stands DZ metres further towards the street, its facade on
@@ -383,6 +383,7 @@ export function createDealer(deps) {
     { id: 'zuid', name: 'Zuidwester 911', paint: 0xc81e1e, plate: 'TA-91-ZW', others: 24000, prof: prof.zuid, x: 67.6, say: 'The Zuidwester. German engineering, Kaasland paperwork. Zero to frikandel in four seconds.' },
     { id: 'rolls', name: 'Koninklijke Phantom (gold)', paint: 0xd8b040, others: 250000, prof: prof.rolls, gold: true, say: 'The Phantom. Solid gold paint. The King of Kaasland has one. Well. Had one. Now I have it.' },
   ];
+  for (const c of MODELS) c.others *= MX; // car prices x M like Mo's vans (missed by the 2026-12-06 rescale): Kombi W 50.000, Zuidwester W 240.000, the Phantom W 2,5 miljoen
   const cars = [];
   const goldify = (c) => { if (c.userData.paint) { c.userData.paint.emissive = new THREE.Color(0x4a3400); c.userData.paint.color.setHex(0xe8c048); } };
   for (const M of MODELS.slice(0, 2)) { const spin = new THREE.Group(); spin.position.set(M.x, 0.15, -25.3); inner.add(spin); const c = dressCar(M.id, deps.makeCar({ profile: M.prof, paint: M.paint, rand: () => 0.5, plate: M.plate })); c.rotation.y = -Math.PI / 2; spin.add(c); cars.push({ ...M, z: -25.3, spin }); }
@@ -421,7 +422,7 @@ export function createDealer(deps) {
   const occ = OWN_BAYS.map((b, i) => { const c = deps.makeCar({ model: i ? 6 : 3, paint: i ? 0xf2e8c8 : 0x1f4fa0 }); c.position.set(b.x, 0, b.z); c.rotation.y = i ? Math.PI : 0; scene.add(c); return c; });
   const occSol = OWN_BAYS.map((b, i) => { const c = occ[i], h = c.userData.half || 2.3, w = (c.userData.width || 1.8) / 2; return solid(b.x - h, b.x + h, b.z - w, b.z + w); });
   const priceCard = (txt, sub) => tex(256, 128, (g, w, h) => { g.fillStyle = '#fbf3dc'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1c2a5a'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#c8102e'; g.textAlign = 'center'; g.font = '900 38px Arial Black, Arial'; g.fillText(txt, w / 2, 62); g.fillStyle = '#1c2a5a'; g.font = 'italic 700 16px Georgia, serif'; g.fillText(sub, w / 2, 100); });
-  const cards = OWN_BAYS.map((b, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: priceCard(i ? 'W 3.950*' : 'W 1.450*', '*immigrant: dubbel') })); m.position.set(b.x + (i ? -1.2 : 1.2), 0.6, -4.3); m.rotation.x = -0.5; m.scale.set(1.25, 1.25, 1); scene.add(m); return m; }); // a card on the pavement by each occasion
+  const cards = OWN_BAYS.map((b, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: priceCard(i ? 'W 39.500*' : 'W 14.500*', '*immigrant: dubbel') })); m.position.set(b.x + (i ? -1.2 : 1.2), 0.6, -4.3); m.rotation.x = -0.5; m.scale.set(1.25, 1.25, 1); scene.add(m); return m; }); // a card on the pavement by each occasion
 
   // ================================================================== people
   const tryshtahn = deps.makePerson(deps.LOOK_T, 1.08); scene.add(tryshtahn);
@@ -490,7 +491,7 @@ export function createDealer(deps) {
   function keurEnd(win) {
     KEUR.on = false; const s = ST(); setT(T_HOME.x, T_HOME.z, T_HOME.ry);
     if (win) {
-      s.s = 2; s.d = day(); s.keurDone = 1; save(); addMoney(600 * M);
+      s.s = 2; s.d = day(); s.keurDone = 1; save(); addMoney(600 * MX);
       dialogue([
         ['Inspecteur Van Dalen', 'Kombi: in order. Zuidwester: in order. The Phantom... also in order. That surprises me, meneer Tryshtahn. Professionally.'],
         ['Tryshtahn', 'Everything here is in order, inspecteur. Have another stroopwafel. Take the bag. Take two bags.'],
@@ -499,7 +500,7 @@ export function createDealer(deps) {
         ['Eddy Jr.', 'Everywhere. Your filing system is a crime scene.'],
         ['Tryshtahn', 'It is a system! Nobody can find anything, so nobody can take anything. Here. Six thousand. A local would get twelve thousand, but a local would not have found them.'],
         ['Tryshtahn', 'And because you are family now, almost: the financing department is OPEN. You want a car, you buy a car. Immigrant price, of course. Family is family, policy is policy.'],
-      ], () => { inspector.visible = false; toast('KEURING GESLAAGD', `+${fmt(600 * M)}. Tryshtahn now sells you cars: talk to him at the desk, bought cars wait at the kerb out front.`, 5); text(['Eddy', 'die inspecteur belde net', 'hij wil een Kadett kopen', 'ik zei immigrantenprijs', 'hij komt uit Zwolle', 'hij betaalde']); refresh(); });
+      ], () => { inspector.visible = false; toast('KEURING GESLAAGD', `+${fmt(600 * MX)}. Tryshtahn now sells you cars: talk to him at the desk, bought cars wait at the kerb out front.`, 5); text(['Eddy', 'die inspecteur belde net', 'hij wil een Kadett kopen', 'ik zei immigrantenprijs', 'hij komt uit Zwolle', 'hij betaalde']); refresh(); });
     } else {
       s.keurFail = day(); save();
       dialogue([
@@ -569,7 +570,7 @@ export function createDealer(deps) {
       ['Tryshtahn', 'Tomorrow at eight o\'clock a deurwaarder comes. Meneer Dekker. Very serious man. He takes the Phantom, he takes my turntables, he takes my good stroopwafels.'],
       ['Eddy Jr.', 'So you want me to steal your own car.'],
       ['Tryshtahn', 'Borrow! From myself! Drive her out of the showroom, out of the glass doors, down the kade to your warehouse. Park her at your kerb. Bryan has a zeil, he "borrowed" it. Nobody looks for a golden Phantom outside a spice shed.'],
-      ['Tryshtahn', 'Two thousand, when the deurwaarder has been and gone. A local would get four. But a local has no warehouse with such an ugly kerb.'],
+      ['Tryshtahn', 'Twenty thousand, when the deurwaarder has been and gone. A local would get forty. But a local has no warehouse with such an ugly kerb.'],
     ], () => choice('Tryshtahn', 'So? You take her?', ['Give me the keys.', 'Not now.'], (i) => {
       if (i !== 0) { ST().phantomAsked = 1; save(); return dialogue([['Tryshtahn', 'Eddy. Eight o\'clock. Tomorrow. My Phantom. Think about it fast.']]); }
       K3.drive = true; ST().phantomGo = day(); save(); adoptPhantom();
@@ -592,7 +593,7 @@ export function createDealer(deps) {
       ['Tryshtahn', 'Decoration. Very Amsterdam School. Ask my neef, he has a diploma in podiums.'],
       ['Deurwaarder Dekker', '...I will be back, meneer Tryshtahn. Deurwaarders always come back. It is the only thing we enjoy.'],
       ['Tryshtahn', 'Goedemorgen! Drive safe! Mind the bollards! ...Eddy. EDDY. Did you see his face? Here. Twenty thousand. A local would get forty. A local would also be in prison.'],
-    ], () => { bailiff.visible = false; setT(T_HOME.x, T_HOME.z, T_HOME.ry); addMoney(2000 * M); s.d = day(); save(); toast('DE DEURWAARDER', `+${fmt(2000 * M)}. The Phantom stays under its zeil at your kerb for now.`, 4); refresh(); });
+    ], () => { bailiff.visible = false; setT(T_HOME.x, T_HOME.z, T_HOME.ry); addMoney(2000 * MX); s.d = day(); save(); toast('DE DEURWAARDER', `+${fmt(2000 * MX)}. The Phantom stays under its zeil at your kerb for now.`, 4); refresh(); });
   }
   function ereScene() {
     const s = ST();
@@ -610,16 +611,16 @@ export function createDealer(deps) {
   // ================================================================== talking to Tryshtahn
   function firstVisit() {
     dialogue([
-      ['Tryshtahn', 'My friend! Kaasland Kombi, full tank, new mats, five thousand Wilders. Special price. Today only.'],
-      ['Customer', 'Deal! Five thousand. Here you go.'],
+      ['Tryshtahn', 'My friend! Kaasland Kombi, full tank, new mats, fifty thousand Wilders. Special price. Today only.'],
+      ['Customer', 'Deal! Fifty thousand. Here you go.'],
       ['Tryshtahn', 'Pleasure doing business! Drive safe, my brother, may your parking always be free!'],
       ['Eddy Jr.', 'Hi. I\'ll take one of those Kombis too.'],
-      ['Tryshtahn', 'Ah! Welcome, welcome! The Kombi, for you... ten thousand Wilders.'],
-      ['Eddy Jr.', 'He just paid five thousand. I heard it. I was standing right here.'],
+      ['Tryshtahn', 'Ah! Welcome, welcome! The Kombi, for you... a hundred thousand Wilders.'],
+      ['Eddy Jr.', 'He just paid fifty thousand. I heard it. I was standing right here.'],
       ['Tryshtahn', 'Yes, but he is from here. You are an immigrant to Kaasland. Immigrant price. Very standard. Everybody knows.'],
       ['Eddy Jr.', 'I was BORN on this street! My dad\'s shop is two hundred metres that way!'],
-      ['Tryshtahn', 'Exactly what an immigrant would say. Ten thousand. And I am being generous, because I like your face.'],
-    ], () => { D().seen = 1; D().seenDay = day(); buyer.visible = false; save(); toast('TRYSHTAHN AUTO', 'The customer drove off in his W 5,000 Kombi. Your price: W 10,000. The guy in the pink blazer by the Zuidwester is Bryan, his neef. He actually sells the cars.', 5); });
+      ['Tryshtahn', 'Exactly what an immigrant would say. A hundred thousand. And I am being generous, because I like your face.'],
+    ], () => { D().seen = 1; D().seenDay = day(); buyer.visible = false; save(); toast('TRYSHTAHN AUTO', 'The customer drove off in his W 50.000 Kombi. Your price: W 100.000. The guy in the pink blazer by the Zuidwester is Bryan, his neef. He actually sells the cars.', 5); });
   }
   function talk() {
     const s = ST();
