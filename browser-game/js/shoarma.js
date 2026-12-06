@@ -14,57 +14,33 @@
 //   buurtMoskee() a small neighbourhood mosque in a row of shops (the big one is a landmark, js/landmarks.js 'moskee')
 // The Paravim clan itself stays what it was (js/mission.js, the levels): the hot-headed faction. The street is not.
 import { mk } from './buurtfolk.js';
-import { PORSJEE } from './henk.js';
 
 // ---------------------------------------------------------------- what is parked and driving here (Tristan 2026-12-06: "they all have fancy
-// SUVs and sports cars, all detailed models")
-// Side profiles for js/vehicles.js makeCar (x forward, y up) with M.fancy (clean paint, body-colour bumpers, no stripes) and an
-// extra(c) that adds what makes each one that car: roof rails and running boards, a spare wheel on the back door, quad exhausts,
-// a light bar across the tail, daytime running lights, a glass roof, splitters, diffusers and spoilers. makeCar merges the extras
-// with the rest, so a fancy car is the same five draw calls as a Kadett.
-const mat = (c, color, metal = 0.1, rough = 0.5) => new c.THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough });
-function trim(c, o) {
-  const { box, cyl, K, pm, L, Lb, top, W, noseX, tailX } = c, RED = mat(c, 0xd8141c), WHITE = mat(c, 0xf4f8ff), mid = (L - Lb) / 2;
-  for (const z of o.ex || []) { cyl(0.05, 0.055, 0.18, K.chrome, 10, -Lb - 0.03, o.exY || 0.3, z, 'x'); cyl(0.036, 0.036, 0.185, K.black, 8, -Lb - 0.032, o.exY || 0.3, z, 'x'); } // exhaust tips
-  if (o.bar) box(0.03, 0.05, W - 0.56, RED, tailX(o.bar) - 0.012, o.bar, 0); // a light bar across the tail
-  if (o.drl) for (const s of [1, -1]) { box(0.05, 0.075, 0.44, K.lens, noseX(o.drl) + 0.0, o.drl, s * (W / 2 - 0.32)); box(0.03, 0.02, 0.44, WHITE, noseX(o.drl - 0.06) + 0.006, o.drl - 0.06, s * (W / 2 - 0.32)); } // slim LED headlamps with a running-light strip
-  if (o.bar) for (const s of [1, -1]) box(0.05, 0.085, 0.42, RED, tailX(o.bar) - 0.004, o.bar, s * (W / 2 - 0.3)); // and slim tail lamps
-  if (o.pano) { box(o.pano[1], 0.014, W * 0.56, K.black, o.pano[0], top + 0.008, 0); box(o.pano[1] - 0.1, 0.02, W * 0.5, K.glass, o.pano[0], top + 0.012, 0); } // a glass roof
-  if (o.rails) for (const s of [1, -1]) { box(o.rails[1], 0.035, 0.045, K.chrome, o.rails[0], top + 0.07, s * (W / 2 - 0.17)); for (const e of [-0.45, 0.45]) box(0.08, 0.07, 0.045, K.chrome, o.rails[0] + e * o.rails[1], top + 0.035, s * (W / 2 - 0.17)); }
-  if (o.steps) for (const s of [1, -1]) box(L + Lb - 2.3, 0.05, 0.17, K.chrome, mid, 0.37, s * (W / 2 + 0.05)); // running boards
-  if (o.flares) for (const wx of [L - 0.72, -Lb + 0.72]) for (const s of [1, -1]) { const fl = new c.THREE.Mesh(new c.THREE.TorusGeometry(o.flares + 0.1, 0.045, 6, 14, Math.PI), K.black); fl.position.set(wx, o.flares, s * (W / 2 + 0.01)); c.g.add(fl); } // black wheel-arch flares
-  if (o.split) { box(0.16, 0.03, W - 0.16, K.black, L + 0.06, 0.29, 0); for (const s of [1, -1]) box(0.05, 0.14, 0.42, K.black, noseX(0.44) + 0.004, 0.44, s * (W / 2 - 0.36)); } // splitter and intakes
-  if (o.diff) { box(0.1, 0.13, W - 0.5, K.black, -Lb - 0.03, 0.31, 0); for (let i = -2; i <= 2; i++) box(0.14, 0.11, 0.02, K.steel, -Lb - 0.04, 0.3, i * 0.2); } // diffuser fins
-  if (o.lip) box(0.16, 0.035, W - 0.24, o.lipBlack ? K.black : pm, o.lipX ?? -Lb + 0.12, o.lip, 0); // a spoiler lip on the tail (or the roof's edge)
-  if (o.vents) for (const s of [1, -1]) box(0.5, 0.02, 0.14, K.black, o.vents[0], o.vents[1], s * 0.34); // bonnet vents
-  if (o.side) for (const s of [1, -1]) box(o.sideBig ? 0.55 : 0.3, o.sideBig ? 0.26 : 0.16, 0.02, K.black, o.side, o.sideBig ? 0.56 : 0.62, s * (W / 2 + 0.006)); // side intakes
-  if (o.ind) for (const s of [1, -1]) box(0.16, 0.06, 0.09, K.amber, o.ind[0], o.ind[1], s * (W / 2 - 0.2)); // the G's indicators on top of the wings
-  if (o.strip) for (const s of [1, -1]) box(L + Lb - 1.9, 0.07, 0.03, K.black, mid, o.strip, s * (W / 2 + 0.012)); // and its rubbing strip
-  if (o.star) { cyl(0.1, 0.1, 0.02, K.chrome, 18, noseX(o.star) + 0.02, o.star, 0, 'x'); cyl(0.07, 0.07, 0.024, K.black, 14, noseX(o.star) + 0.02, o.star, 0, 'x'); cyl(0.02, 0.02, 0.03, K.chrome, 6, noseX(o.star) + 0.022, o.star, 0, 'x'); }
-  if (o.spare) { cyl(0.37, 0.37, 0.2, K.black, 18, -Lb - 0.13, 1.08, 0, 'x'); cyl(0.31, 0.31, 0.03, K.chrome, 18, -Lb - 0.235, 1.08, 0, 'x'); cyl(0.12, 0.12, 0.035, K.black, 12, -Lb - 0.24, 1.08, 0, 'x'); }
-  if (o.frog) for (const s of [1, -1]) { cyl(0.13, 0.13, 0.05, K.chrome, 14, 1.74, 0.74, s * 0.58, 'x'); cyl(0.105, 0.105, 0.06, K.lens, 12, 1.75, 0.74, s * 0.58, 'x'); } // the 911's round lamps
-  if (o.ledbar) box(0.06, 0.05, W * 0.6, WHITE, L - 1.0, top + 0.05, 0); // a light bar on the roof
-}
-// The shapes (Tristan 2026-12-06: "more shapes like the actual cars"): each side profile follows the car it is a parody of.
-// Points run rear-bottom, front-bottom, then up the nose and back over the bonnet, windscreen, roof and tail.
+// SUVs and sports cars ... the Paravim like Mercedes models and Audi ... remodel, these don't look like cars")
+// Lofted models for js/vehicles.js makeLoftCar (M.loft): the outline of each from tail to nose (top), the bottom of its side glass
+// (belt), where the axles sit, where the screens lie, and a face. Parody names, no real badges: the Sterrenklasse cars have a plain
+// round badge in the grille, the Ringkaas cars three rings.
+const LOFT = { loft: true, fancy: true };
 export const FANCY_CARS = [
-  // the G: a box. Upright grille, flat bonnet, a windscreen that hardly leans, a flat roof, a vertical back door with the spare wheel on it
-  { n: 'Geländekaas G63', W: 1.98, r: 0.05, wr: 0.42, tum: 0.03, taper: [0.07, 0.05], fancy: true, lights: 'round', body: [[-2.3, 0.5], [2.3, 0.5], [2.34, 1.12], [2.2, 1.2], [1.25, 1.26], [0.98, 1.98], [-2.22, 2.0], [-2.3, 1.2]], glass: [[1.08, 1.3], [0.92, 1.9], [-2.1, 1.92], [-2.16, 1.3]],
-    d: { ws: [4, 5], rw: [7, 6, 0.3, 0.92], hood: [3, 4], grille: 'slats', gw: 0.9, gh: 0.3, gy: 0.86 }, extra: (c) => trim(c, { ex: [0.6, 0.75, -0.6, -0.75], exY: 0.44, rails: [-0.6, 2.8], steps: 1, flares: 0.44, spare: 1, star: 0.86, ind: [2.0, 1.25], strip: 1.02 }) },
-  // the Range: a long clamshell bonnet, a raked screen, a roof that falls gently to the back, a sloping tailgate, short overhangs
-  { n: 'Rangekaas Sport', W: 2.0, r: 0.12, wr: 0.42, tum: 0.12, fancy: true, lights: 'none', body: [[-2.4, 0.45], [2.35, 0.45], [2.45, 0.95], [2.3, 1.1], [1.15, 1.2], [0.35, 1.74], [-1.7, 1.68], [-2.3, 1.3], [-2.45, 1.05]], glass: [[1.05, 1.24], [0.36, 1.67], [-1.68, 1.62], [-2.2, 1.26]],
-    d: { ws: [4, 5], rw: [7, 6, 0.1, 0.9], hood: [3, 4], grille: 'slats', gw: 1.1, gh: 0.16, gy: 0.84 }, extra: (c) => trim(c, { ex: [0.6, -0.6], exY: 0.38, bar: 0.92, drl: 0.82, pano: [-0.65, 1.6], rails: [-0.65, 1.7], flares: 0.44, vents: [1.7, 1.17], side: 1.0, lip: 1.71, lipX: -1.72, lipBlack: 1, diff: 1 }) },
-  // the Urus: a wedge on big wheels. A low pointed nose, a steep screen, the roof peaks early and falls away in a fastback to a high, short tail
-  { n: 'Uruskaas', W: 2.02, r: 0.1, wr: 0.43, tum: 0.14, fancy: true, lights: 'none', body: [[-2.4, 0.42], [2.45, 0.42], [2.55, 0.78], [2.2, 0.98], [1.2, 1.12], [0.2, 1.6], [-0.7, 1.62], [-2.05, 1.25], [-2.45, 1.15]], glass: [[1.05, 1.15], [0.2, 1.54], [-0.7, 1.56], [-1.8, 1.27]],
-    d: { ws: [4, 5], rw: [7, 6, 0.1, 0.85], hood: [3, 4], boot: [8, 7], grille: 'intake', gw: 1.4, gh: 0.26, gy: 0.56 }, extra: (c) => trim(c, { ex: [0.5, 0.64, -0.5, -0.64], exY: 0.36, bar: 1.02, drl: 0.7, pano: [-0.25, 0.7], flares: 0.45, split: 1, diff: 1, lip: 1.19, vents: [1.7, 1.07], side: -1.2 }) },
-  // the 911: Henk's shape, the round lamps on the wings and the engine at the back
-  { ...PORSJEE, n: 'Porsjee 911 Turbo', fancy: true, extra: (c) => trim(c, { ex: [0.3, 0.42, -0.3, -0.42], exY: 0.28, bar: 0.68, frog: 1, split: 1, diff: 1, flares: 0.34 }) },
-  // the Lambo: one line from the tip of the nose to the top of the screen, the cabin far forward, a flat engine deck, a chopped tail
-  { n: 'Lambokaas', W: 2.02, r: 0.05, wr: 0.35, tum: 0.2, taper: [0.24, 0.08], fancy: true, lights: 'none', body: [[-2.2, 0.25], [2.2, 0.25], [2.4, 0.42], [1.2, 0.72], [0.1, 1.12], [-0.6, 1.12], [-1.5, 0.9], [-2.25, 0.82]], glass: [[1.0, 0.78], [0.1, 1.07], [-0.55, 1.07], [-0.95, 0.9]],
-    d: { ws: [3, 4], rw: [6, 5, 0.2, 0.8, 0.8], louvre: true, hood: [2, 3], grille: 'intake', gw: 1.3, gh: 0.1, gy: 0.34 }, extra: (c) => trim(c, { ex: [0.12, 0.26, -0.12, -0.26], exY: 0.42, bar: 0.7, drl: 0.37, split: 1, diff: 1, side: -1.1, sideBig: 1, flares: 0.35, lip: 0.86 }) },
-  // the GT: a bonnet that goes on for ever, the cabin sitting on the back wheels, a fastback, a stub of a tail
-  { n: 'Kaas GT', W: 1.96, r: 0.14, wr: 0.36, tum: 0.16, taper: [0.2, 0.14], fancy: true, lights: 'none', body: [[-2.25, 0.28], [2.4, 0.28], [2.55, 0.6], [2.2, 0.78], [0.2, 0.92], [-0.55, 1.28], [-1.15, 1.28], [-2.0, 0.98], [-2.3, 0.88]], glass: [[0.05, 0.96], [-0.55, 1.23], [-1.12, 1.23], [-1.75, 0.99]],
-    d: { ws: [4, 5], rw: [7, 6, 0.1, 0.9], hood: [3, 4], boot: [8, 7], grille: 'slats', gw: 1.0, gh: 0.2, gy: 0.48 }, extra: (c) => trim(c, { ex: [0.4, 0.54, -0.4, -0.54], exY: 0.28, bar: 0.78, drl: 0.52, split: 1, diff: 1, lip: 0.93, vents: [1.3, 0.87], side: 1.1, star: 0.48, flares: 0.37 }) },
+  // Mercedes-like: the big saloon, the G, the long-bonnet coupé
+  { ...LOFT, n: 'Sterrenklasse S63', W: 1.95, wr: 0.36, axles: [1.62, -1.5], face: 'merc', chromeLine: true, top: [[-2.6, 0.98], [-2.0, 1.04], [-1.25, 1.4], [-0.2, 1.48], [0.45, 1.44], [1.25, 1.02], [2.3, 0.92], [2.6, 0.78]], belt: [[-2.0, 1.03], [1.25, 1.0]],
+    ws: [0.45, 1.25], rw: [-2.0, -1.25], pano: [-0.9, 0.3], pillars: [-0.25, -1.2], ex: [0.5, 0.64, -0.5, -0.64], gw: 1.0, gh: 0.26 },
+  { ...LOFT, n: 'Geländekaas G63', W: 1.98, wr: 0.42, sill: 0.48, axles: [1.5, -1.45], face: 'g', tum: 0.04, taper: [0.05, 0.03], smooth: 0.03, crown: 0.012, top: [[-2.3, 1.98], [0.98, 1.98], [1.22, 1.3], [2.22, 1.22], [2.3, 1.14]], belt: [[-2.3, 1.3], [1.22, 1.27]],
+    ws: [0.98, 1.22], pillars: [-0.2, -1.3], ex: [0.62, 0.76, -0.62, -0.76], gy: 0.9, gh: 0.3, gw: 0.9, hy: 0.92, rails: [-2.0, 0.7], steps: true, spare: true, strip: 1.04, plateY: 0.62 },
+  { ...LOFT, n: 'Kaas GT', W: 1.96, wr: 0.36, sill: 0.28, axles: [1.75, -1.5], face: 'amg', doors: 2, tum: 0.18, taper: [0.2, 0.14], top: [[-2.3, 0.88], [-2.0, 0.98], [-1.15, 1.27], [-0.55, 1.28], [0.2, 0.93], [2.2, 0.82], [2.5, 0.64]], belt: [[-2.0, 0.97], [0.2, 0.92]],
+    ws: [-0.55, 0.2], rw: [-2.0, -1.15], pillars: [-0.75], ex: [0.4, 0.54, -0.4, -0.54], gw: 1.0, gh: 0.2, gy: 0.5, hy: 0.62, bar: true, vents: 1.3, sideVent: 1.05, lip: [-2.2, 0.93, 0.8] },
+  // Audi-like: the fast estate, the coupé SUV, the mid-engined one
+  { ...LOFT, n: 'Ringkaas RS6', W: 1.95, wr: 0.37, axles: [1.6, -1.5], face: 'audi', mirrors: 'black', top: [[-2.5, 1.02], [-2.25, 1.36], [-1.9, 1.46], [-0.2, 1.48], [0.5, 1.42], [1.3, 1.0], [2.3, 0.9], [2.5, 0.74]], belt: [[-2.3, 1.03], [1.3, 0.99]],
+    ws: [0.5, 1.3], rw: [-2.5, -2.22], pillars: [-0.3, -1.35], ex: [0.62, -0.62], gw: 1.05, gh: 0.34, gy: 0.58, hy: 0.78, bar: true, rails: [-1.8, 0.2], lip: [-2.2, 1.44, 0.7], lipBlack: true, intakes: true },
+  { ...LOFT, n: 'Ringkaas RSQ8', W: 2.0, wr: 0.42, sill: 0.42, axles: [1.6, -1.5], face: 'audi', mirrors: 'black', top: [[-2.5, 1.2], [-2.1, 1.5], [-1.2, 1.7], [-0.1, 1.72], [0.55, 1.66], [1.3, 1.18], [2.3, 1.08], [2.5, 0.92]], belt: [[-2.15, 1.22], [1.3, 1.17]],
+    ws: [0.55, 1.3], rw: [-2.5, -2.1], pano: [-1.0, 0.4], pillars: [-0.3, -1.3], ex: [0.62, -0.62], gw: 1.15, gh: 0.4, gy: 0.74, hy: 0.98, bar: true, lip: [-2.05, 1.52, 0.7], lipBlack: true, intakes: true },
+  { ...LOFT, n: 'Ringkaas R8', W: 1.98, wr: 0.35, sill: 0.26, axles: [1.5, -1.4], face: 'audi', doors: 2, tum: 0.2, taper: [0.2, 0.1], top: [[-2.2, 0.88], [-1.6, 0.98], [-0.75, 1.2], [0.0, 1.22], [0.95, 0.84], [1.9, 0.74], [2.25, 0.56]], belt: [[-1.6, 0.97], [0.95, 0.83]],
+    ws: [0.0, 0.95], rw: [-1.6, -0.75], pillars: [-0.3], ex: [0.5, -0.5], gw: 1.1, gh: 0.2, gy: 0.4, hy: 0.56, bar: true, blade: -0.7, intakes: true },
+  // and the two the street would not do without
+  { ...LOFT, n: 'Kaasrover Sport', W: 2.0, wr: 0.42, sill: 0.44, axles: [1.55, -1.5], face: 'rover', mirrors: 'black', tum: 0.12, top: [[-2.45, 1.12], [-2.3, 1.32], [-1.75, 1.68], [0.3, 1.76], [1.15, 1.22], [2.25, 1.14], [2.4, 0.98]], belt: [[-2.3, 1.3], [1.15, 1.2]],
+    ws: [0.3, 1.15], rw: [-2.3, -1.75], pano: [-1.2, 0.1], pillars: [-0.35, -1.35], ex: [0.6, -0.6], gw: 1.1, gh: 0.16, gy: 0.9, hy: 1.02, bar: true, lip: [-1.72, 1.7, 0.7], lipBlack: true, sideVent: 1.0, vents: 1.7 },
+  { ...LOFT, n: 'Uruskaas', W: 2.02, wr: 0.43, sill: 0.4, axles: [1.7, -1.55], face: 'wedge', tum: 0.16, taper: [0.18, 0.1], top: [[-2.45, 1.16], [-2.05, 1.26], [-0.7, 1.62], [0.2, 1.6], [1.2, 1.12], [2.2, 1.0], [2.55, 0.8]], belt: [[-2.05, 1.25], [1.2, 1.1]],
+    ws: [0.2, 1.2], rw: [-2.05, -0.9], pillars: [-0.25, -1.1], ex: [0.5, 0.64, -0.5, -0.64], hy: 0.72, lampH: 0.06, bar: true, lip: [-2.3, 1.2, 0.8], vents: 1.7 },
 ];
 export const FANCY_PAINT = [0xf2f2f0, 0xa8aeb4, 0x1a1c20, 0xc8102e, 0x5a626c, 0xe8b820, 0xf2f2f0, 0x1f4a8a, 0x4a5a3a, 0xe87a1a, 0x1a1c20]; // white, silver, black, gunmetal; a red, a yellow, a blue, a matte green and an orange
 

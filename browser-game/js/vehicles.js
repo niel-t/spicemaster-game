@@ -689,11 +689,29 @@ function carKit(THREE, canvasTex) {
   return K.car;
 }
 
+// a street car is five draw calls (shared by makeCar and makeLoftCar)
+function fiveCalls(THREE, canvasTex, g, pm, blob, pt) { // a street car is five draw calls: paint, trim, bright metal, the printed atlas and its shadow blob. Every plain part is
+    // recoloured per vertex into the shared trim or metal material; side glass and the plates move onto the atlas.
+    const CK = carKit(THREE, canvasTex), col = new THREE.Color(), pi = PLATE_TEXTS.indexOf(pt), plateM = K.plate(pt);
+    const tint = (me, mat) => { const geo = me.geometry = me.geometry.clone(), n = geo.attributes.position.count, a = new Float32Array(n * 3); col.copy(me.material.color); for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); me.material = mat; };
+    g.traverse((me) => { if (!me.isMesh || me === blob) return; const m = me.material;
+      if (m === pm || m === CK.m || m.transparent || (m.map && m !== plateM)) return;
+      if (m === plateM) { if (pi >= 0) { me.geometry = cellUV(me.geometry.clone(), 'plate' + pi); me.material = CK.m; } return; }
+      if (m === K.glass && me.userData.side) { // side glass: projected flat onto the printed side-window strip of the atlas
+        const geo = me.geometry = me.geometry.clone(), p = geo.attributes.position; geo.computeBoundingBox(); const bb = geo.boundingBox, [cx, cy, cw, ch] = CELL.side, sx = bb.max.x - bb.min.x || 1, sy = bb.max.y - bb.min.y || 1, uv = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++) { uv[i * 2] = (cx + 3 + (p.getX(i) - bb.min.x) / sx * (cw - 6)) / 1024; uv[i * 2 + 1] = 1 - (cy + 3 + (1 - (p.getY(i) - bb.min.y) / sy) * (ch - 6)) / AH; }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); me.material = CK.m; return; }
+      if (m === K.glass) { const geo = me.geometry = me.geometry.clone(), uv = geo.attributes.uv, [cx, cy, cw, ch] = CELL.glass; if (uv) { for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + cw / 2) / 1024, 1 - (cy + ch / 2) / AH); me.material = CK.m; } return; }
+      if (!m.color) return;
+      tint(me, m.metalness > 0.6 ? CK.metal : CK.trim); });
+  }
+
 export function makeCar(THREE, canvasTex, opts = {}) {
   if (opts.profile === KANGOO) return makeKangoo(THREE, canvasTex, opts); // Shooki's Kangoo has its own detailed van model
   kit(THREE, canvasTex);
   const rand = opts.rand || Math.random;
   const M = opts.profile || CAR_MODELS[opts.model >= 0 ? opts.model : Math.floor(rand() * CAR_MODELS.length)];
+  if (M.loft) return makeLoftCar(THREE, canvasTex, M, opts); // the remodelled fancy cars: a lofted body, not an extruded profile
   const g = new THREE.Group(), pm = opts.lampas ? paintM(THREE, 0xff7a1a).clone() : paintM(THREE, opts.paint ?? 0xb8b2a2); // Lampas get their own paint (it turns black when wrecked)
   const box = (w, h, d, m, x, y, z, shadow) => boxIn(THREE, g, w, h, d, m, x, y, z, shadow);
   const ext = (pts, r, depth, m, bevel, y = 0) => {
@@ -815,21 +833,7 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   }
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(L + Lb + 0.6, M.W + 0.5), K.blob); blob.rotation.x = -Math.PI / 2; blob.position.set((L - Lb) / 2, 0.025, 0); g.add(blob);
   g.userData.half = Math.max(L, Lb) + 0.08; g.userData.width = M.W; g.userData.model = M.n; g.userData.paint = pm;
-  { // a street car is five draw calls: paint, trim, bright metal, the printed atlas and its shadow blob. Every plain part is
-    // recoloured per vertex into the shared trim or metal material; side glass and the plates move onto the atlas.
-    const CK = carKit(THREE, canvasTex), col = new THREE.Color(), pi = PLATE_TEXTS.indexOf(pt), plateM = K.plate(pt);
-    const tint = (me, mat) => { const geo = me.geometry = me.geometry.clone(), n = geo.attributes.position.count, a = new Float32Array(n * 3); col.copy(me.material.color); for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); me.material = mat; };
-    g.traverse((me) => { if (!me.isMesh || me === blob) return; const m = me.material;
-      if (m === pm || m === CK.m || m.transparent || (m.map && m !== plateM)) return;
-      if (m === plateM) { if (pi >= 0) { me.geometry = cellUV(me.geometry.clone(), 'plate' + pi); me.material = CK.m; } return; }
-      if (m === K.glass && me.userData.side) { // side glass: projected flat onto the printed side-window strip of the atlas
-        const geo = me.geometry = me.geometry.clone(), p = geo.attributes.position; geo.computeBoundingBox(); const bb = geo.boundingBox, [cx, cy, cw, ch] = CELL.side, sx = bb.max.x - bb.min.x || 1, sy = bb.max.y - bb.min.y || 1, uv = new Float32Array(p.count * 2);
-        for (let i = 0; i < p.count; i++) { uv[i * 2] = (cx + 3 + (p.getX(i) - bb.min.x) / sx * (cw - 6)) / 1024; uv[i * 2 + 1] = 1 - (cy + 3 + (1 - (p.getY(i) - bb.min.y) / sy) * (ch - 6)) / AH; }
-        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); me.material = CK.m; return; }
-      if (m === K.glass) { const geo = me.geometry = me.geometry.clone(), uv = geo.attributes.uv, [cx, cy, cw, ch] = CELL.glass; if (uv) { for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + cw / 2) / 1024, 1 - (cy + ch / 2) / AH); me.material = CK.m; } return; }
-      if (!m.color) return;
-      tint(me, m.metalness > 0.6 ? CK.metal : CK.trim); });
-  }
+  fiveCalls(THREE, canvasTex, g, pm, blob, pt);
   if (M.fancy) { // (2026-12-06, "make them look more like cars") seen from above a real car is not a rectangle: the nose and the tail
     // draw in from the wheels on. Everything but the wheels follows the same curve, so lamps, bumpers and glass stay on the skin.
     const xf = L - 0.72, xr = -Lb + 0.72, kf = M.taper ? M.taper[0] : 0.17, kr = M.taper ? M.taper[1] : 0.13;
@@ -842,5 +846,114 @@ export function makeCar(THREE, canvasTex, opts = {}) {
     for (const o of g.children) { if (!o.isMesh || o === blob) continue;
       if (!o.userData.merged) { o.updateMatrix(); o.geometry = o.geometry.clone().applyMatrix4(o.matrix); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); }
       const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > gLow) p.setZ(i, p.getZ(i) * (1 - tk * Math.min(1, (y - gLow) / span))); } p.needsUpdate = true; } }
+  return g;
+}
+
+// ---------------------------------------------------------------- lofted cars (2026-12-06, Tristan: "remodel, these don't look like cars")
+// The street cars above are a side profile pushed through the width of the car: fine for a Kadett at street-camera distance, but
+// a slab from any other angle. A lofted car is built the way a clay model is: cross-sections every 8 cm from tail to nose, each
+// one a real car section (a crowned roof, glass leaning in to it, a shoulder, a side that bulges and tucks under to the sill),
+// with the plan drawing in at both ends and the sill cut away in a real arch over each wheel. The model gives the outline:
+//   top   [[x, y], ...] the silhouette from tail to nose (boot, rear window, roof, windscreen, bonnet), x forward
+//   belt  [[x, y], ...] the bottom of the side glass, from the base of the rear window to the base of the windscreen
+//   axles [front x, rear x], wr wheel radius, W width, sill, tum (how much the cabin leans in), taper [nose, tail], smooth
+//   ws / rw [x0, x1] where the windscreen and the rear window lie on the outline, pillars [x, ...], pano [x0, x1]
+//   face  'merc' | 'amg' | 'audi' | 'rover' | 'g' | 'wedge' the grille and lamps, plus the flags used below
+// Same five draw calls as any street car (fiveCalls), same userData.
+function loftShape(THREE, M) {
+  const tp = M.top, Lb = -tp[0][0], L = tp[tp.length - 1][0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lin = (pts, x) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 0; i < pts.length - 1; i++) if (x <= pts[i + 1][0]) { const a = pts[i], b = pts[i + 1]; return a[1] + (b[1] - a[1]) * ((x - a[0]) / ((b[0] - a[0]) || 1)); } return pts[pts.length - 1][1]; };
+  const sm = M.smooth ?? 0.09, topY = (x) => { let s = 0; for (let k = -2; k <= 2; k++) s += lin(tp, clamp(x + k * sm / 2, -Lb, L)); return s / 5; };
+  const beltY = (x) => lin(M.belt, x), cab0 = M.belt[0][0], cab1 = M.belt[M.belt.length - 1][0];
+  const [xf, xr] = M.axles, Ra = M.wr + 0.08, sill = M.sill ?? 0.32, [kf, kr] = M.taper || [0.15, 0.11], tum = M.tum ?? 0.14;
+  const botY = (x) => { let y = sill; for (const xa of [xf, xr]) { const d = Math.abs(x - xa); if (d < Ra) y = Math.max(y, M.wr + Math.sqrt(Ra * Ra - d * d)); }
+    if (x > xf + Ra) y = sill - 0.04 + 0.16 * ((x - xf - Ra) / Math.max(0.1, L - xf - Ra)) ** 2; else if (x < xr - Ra) y = sill - 0.02 + 0.18 * ((xr - Ra - x) / Math.max(0.1, xr - Ra + Lb)) ** 2; return y; };
+  const hw = (x) => { const u = x > xf ? clamp((x - xf) / (L - xf), 0, 1) : x < xr ? -clamp((xr - x) / (xr + Lb), 0, 1) : 0; return M.W / 2 * (1 - (u > 0 ? kf : kr) * u * u); };
+  // one half section at x, from the middle of the roof round the side to the middle of the floor: 11 points [z, y]
+  const section = (x) => {
+    const yT = topY(x), w = hw(x), inCab = x > cab0 && x < cab1, yB = inCab ? Math.min(beltY(x), yT) : yT, h = yT - yB, cab = h > 0.02, f = clamp(h / 0.35, 0, 1);
+    const wT = cab ? w * (1 - tum * f) : w * 0.985, cr = M.crown ?? 0.03, P = [[0, yT + cr], [wT * 0.55, yT + cr * 0.7], [wT - 0.14, yT + cr * 0.12], [wT - 0.03, yT - 0.07]];
+    if (cab) P.push([w * 0.975 - 0.01, yB + 0.015], [w * 0.985, yB - 0.04]); else P.push([w * 0.985 - 0.005, yT - 0.12], [w * 0.99, yT - 0.18]);
+    const ys = P[5][1], yb = Math.min(botY(x), ys - 0.06), sp = ys - yb;
+    P.push([w, ys - sp * 0.3], [w * 0.995, ys - sp * 0.65], [w * 0.97, yb + Math.min(0.05, sp * 0.15)], [w * 0.9, yb], [0, yb]);
+    const d = Math.min(x + Lb, L - x); if (d < 0.16) { const e = (1 - d / 0.16) ** 2, my = (yT + yb) / 2; for (const q of P) { q[0] *= 1 - 0.1 * e; q[1] = my + (q[1] - my) * (1 - 0.08 * e); } } // the corners of the nose and the tail are rounded off
+    return { P, cab, h, yT, yB, yb, w, wT };
+  };
+  const xs = []; for (let x = -Lb; x < L - 0.001; x += 0.08) xs.push(x); xs.push(L, xf - Ra, xf + Ra, xr - Ra, xr + Ra, xf, xr); xs.sort((a, b) => a - b);
+  const X = xs.filter((x, i) => i === 0 || x - xs[i - 1] > 0.012), S = X.map(section), N = 20;
+  // the skin: a ring of 20 points per station (the half section and its mirror), a fan closing each end
+  const pos = [], idx = [];
+  for (let i = 0; i < X.length; i++) { const P = S[i].P; for (let j = 0; j <= 10; j++) pos.push(X[i], P[j][1], P[j][0]); for (let j = 9; j >= 1; j--) pos.push(X[i], P[j][1], -P[j][0]); }
+  for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < N; j++) { const a = i * N + j, b = i * N + (j + 1) % N, c = a + N, d = b + N; idx.push(a, b, c, b, d, c); }
+  for (const [i, flip] of [[0, false], [X.length - 1, true]]) { const P = S[i].P, ci = pos.length / 3; pos.push(X[i] + (flip ? 0.03 : -0.03), (P[0][1] + P[10][1]) / 2, 0); for (let j = 0; j < N; j++) { const a = i * N + j, b = i * N + (j + 1) % N; if (flip) idx.push(ci, b, a); else idx.push(ci, a, b); } }
+  const body = new THREE.BufferGeometry(); body.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); body.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); body.setIndex(idx); body.computeVertexNormals();
+  // the glass, a skin's width off the body: side windows between the pillars, the screens and a glass roof across the top
+  const gp = [], gi = [], quad = (a, b, c, d) => { const n = gp.length / 3; gp.push(...a, ...b, ...c, ...d); gi.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); };
+  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], pil = M.pillars || [], sideAt = (i) => { const s = S[i]; if (!s.cab || s.h < 0.12 || X[i] < cab0 + 0.1 || X[i] > cab1 - 0.06 || pil.some((q) => Math.abs(X[i] - q) < 0.05)) return null; const a = mix(s.P[4], s.P[3], 0.06), b = mix(s.P[4], s.P[3], 0.86); return [a, b]; };
+  for (let i = 0; i < X.length - 1; i++) { const a = sideAt(i), b = sideAt(i + 1); if (!a || !b) continue; for (const sd of [1, -1]) { const o = 0.011 * sd, A0 = [X[i], a[0][1], a[0][0] * sd + o], A1 = [X[i], a[1][1], a[1][0] * sd + o], B0 = [X[i + 1], b[0][1], b[0][0] * sd + o], B1 = [X[i + 1], b[1][1], b[1][0] * sd + o]; if (sd > 0) quad(A0, B0, A1, B1); else quad(B0, A0, B1, A1); } }
+  const across = (range, pts, lift) => { if (!range) return; for (let i = 0; i < X.length - 1; i++) { if (X[i] < range[0] + 0.03 || X[i + 1] > range[1] - 0.03) continue;
+    const row = (k) => { const P = S[k].P, r = []; for (let j = pts; j >= 1; j--) r.push([X[k], P[j][1] + lift, -(j === 2 ? P[2][0] - 0.04 : P[j][0])]); r.push([X[k], P[0][1] + lift, 0]); for (let j = 1; j <= pts; j++) r.push([X[k], P[j][1] + lift, j === 2 ? P[2][0] - 0.04 : P[j][0]]); return r; };
+    const r0 = row(i), r1 = row(i + 1); for (let j = 0; j < r0.length - 1; j++) quad(r0[j], r0[j + 1], r1[j], r1[j + 1]); } };
+  across(M.ws, 2, 0.012); across(M.rw, 2, 0.012); across(M.pano, 1, 0.014);
+  const glass = new THREE.BufferGeometry(); glass.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); glass.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(gp.length / 3 * 2), 2)); glass.setIndex(gi); glass.computeVertexNormals();
+  return { body, glass, topY, beltY, botY, hw, L, Lb, xf, xr, Ra, sill, cab0, cab1 };
+}
+function makeLoftCar(THREE, canvasTex, M, opts = {}) {
+  const rand = opts.rand || Math.random, g = new THREE.Group(), pm = paintM(THREE, opts.paint ?? 0x1a1c20), F = loftShape(THREE, M), { topY, beltY, botY, hw, L, Lb, xf, xr, Ra, sill } = F, W = M.W;
+  const mat = (color, metal = 0.1, rough = 0.5) => new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough }), RED = mat(0xd8141c), WHITE = mat(0xf4f8ff), DARK = mat(0x24272b, 0.2, 0.6);
+  const box = (w, h, d, m, x, y, z, ry = 0, rz = 0) => { const b = boxIn(THREE, g, w, h, d, m, x, y, z); b.rotation.set(0, ry, rz); return b; };
+  const cyl = (rt, rb, h, m, seg, x, y, z, axis) => { const c = cylIn(THREE, rt, rb, h, m, seg); if (axis === 'x') c.rotation.z = Math.PI / 2; else if (axis === 'z') c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+  { const b = new THREE.Mesh(F.body, pm); b.castShadow = true; b.receiveShadow = true; g.add(b); g.add(new THREE.Mesh(F.glass, K.glass)); }
+  // under the skin: the wheel houses, so nobody looks through the arches; black sills; a lip round every arch
+  for (const xa of [xf, xr]) { box(Ra * 2 - 0.02, M.wr + Ra - 0.08 - sill, hw(xa) * 2 - 0.34, K.black, xa, (M.wr + Ra - 0.08 + sill) / 2, 0);
+    for (const sd of [1, -1]) { const lip = new THREE.Mesh(new THREE.TorusGeometry(Ra + 0.005, 0.034, 6, 16, Math.PI), M.archPaint ? pm : K.black); lip.position.set(xa, M.wr, sd * (hw(xa) * 0.985)); g.add(lip);
+      const w = alloyWheel(THREE, M.wr, sd); w.position.set(xa, M.wr, sd * (hw(xa) - 0.13)); g.add(w); } }
+  for (const sd of [1, -1]) box(xf - xr - Ra * 2 - 0.04, 0.08, 0.05, K.black, (xf + xr) / 2, sill + 0.03, sd * (W / 2 * 0.955));
+  box(xf - xr - Ra * 2, 0.1, W - 0.5, K.black, (xf + xr) / 2, sill + 0.02, 0); // the floor
+  // doors: shut lines, handles, mirrors on the cabin's front corners
+  const yBm = beltY((F.cab0 + F.cab1) / 2), doorX = [F.cab1 - 0.3, ...(M.pillars || []).slice(0, M.doors === 2 ? 1 : 2)];
+  for (const sd of [1, -1]) { for (const x of doorX) box(0.014, beltY(x) - sill - 0.16, 0.014, K.black, x, (beltY(x) + sill) / 2, sd * (hw(x) + 0.002));
+    for (const x of doorX.slice(1)) box(0.17, 0.032, 0.03, M.handles === 'body' ? pm : K.chrome, x + 0.22, beltY(x) - 0.13, sd * (hw(x) * 0.992 + 0.012));
+    const mx = F.cab1 - 0.22; box(0.2, 0.11, 0.2, M.mirrors === 'black' ? K.black : pm, mx, beltY(mx) + 0.07, sd * (hw(mx) + 0.07)); box(0.012, 0.085, 0.16, K.chrome, mx - 0.105, beltY(mx) + 0.07, sd * (hw(mx) + 0.07)); box(0.05, 0.04, 0.1, K.black, mx + 0.02, beltY(mx) + 0.02, sd * (hw(mx) - 0.01));
+    if (M.chromeLine) box(F.cab1 - F.cab0 - 0.3, 0.022, 0.02, K.chrome, (F.cab0 + F.cab1) / 2, yBm - 0.005, sd * (W / 2 * 0.985 + 0.004)); }
+  // the nose
+  const nT = topY(L), nB = botY(L), nW = hw(L) * 0.9, face = M.face || 'merc', gy = M.gy ?? (nT + nB) / 2 + 0.06, gh = M.gh ?? Math.min(0.3, (nT - nB) * 0.42), gw = M.gw ?? 0.95, nx = L + 0.012, hy = M.hy ?? nT - 0.12;
+  if (face !== 'wedge') { box(0.06, gh, gw, K.black, nx - 0.02, gy, 0); // the grille, in its frame
+    for (const [yy, hh] of [[gy + gh / 2, 0.022], [gy - gh / 2, 0.022]]) box(0.065, hh, gw + 0.03, K.chrome, nx - 0.018, yy, 0); for (const sd of [1, -1]) box(0.065, gh, 0.022, K.chrome, nx - 0.018, gy, sd * (gw / 2 + 0.005)); }
+  if (face === 'merc') { for (const dy of [-0.07, 0.07]) box(0.066, 0.02, gw - 0.04, K.chrome, nx - 0.015, gy + dy, 0); cyl(0.085, 0.085, 0.03, K.chrome, 18, nx + 0.004, gy, 0, 'x'); cyl(0.062, 0.062, 0.034, K.black, 14, nx + 0.006, gy, 0, 'x'); cyl(0.02, 0.02, 0.04, K.chrome, 8, nx + 0.008, gy, 0, 'x'); }
+  else if (face === 'amg' || face === 'g') { for (let z = -gw / 2 + 0.07; z < gw / 2 - 0.03; z += 0.085) box(0.066, gh - 0.04, 0.018, K.chrome, nx - 0.015, gy, z); cyl(0.08, 0.08, 0.03, K.chrome, 18, nx + 0.006, gy, 0, 'x'); cyl(0.058, 0.058, 0.034, K.black, 14, nx + 0.008, gy, 0, 'x'); }
+  else if (face === 'audi') { for (let k = 0; k < 4; k++) box(0.064, 0.012, gw - 0.06, DARK, nx - 0.016, gy - gh / 2 + (k + 1) * gh / 5, 0); for (let k = -1; k <= 1; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.009, 5, 14), K.chrome); r.rotation.y = Math.PI / 2; r.position.set(nx + 0.014, gy + gh * 0.22, k * 0.075); g.add(r); } }
+  else if (face === 'rover') { box(0.066, 0.02, gw - 0.04, K.chrome, nx - 0.015, gy, 0); box(0.03, 0.05, 0.9, K.chrome, nx - 0.06, nT - 0.03, 0); }
+  box(0.06, Math.max(0.1, (gy - gh / 2 - nB) * 0.7), W * 0.62, K.black, nx - 0.03, nB + Math.max(0.1, (gy - gh / 2 - nB) * 0.7) / 2 + 0.03, 0); // the lower intake
+  for (const sd of [1, -1]) { const z = sd * (nW - 0.2);
+    if (face === 'g') { cyl(0.115, 0.115, 0.06, K.chrome, 16, nx - 0.01, hy, z, 'x'); cyl(0.092, 0.092, 0.07, K.lens, 14, nx - 0.004, hy, z, 'x'); box(0.16, 0.06, 0.09, K.amber, L - 0.32, nT + 0.06, sd * (hw(L - 0.3) - 0.2)); }
+    else { box(0.1, M.lampH ?? 0.085, 0.4, K.lens, nx - 0.05, hy, z, -sd * 0.12); box(0.04, 0.018, 0.4, WHITE, nx - 0.012, hy - (M.lampH ?? 0.085) / 2 - 0.012, z, -sd * 0.12); box(0.11, (M.lampH ?? 0.085) + 0.03, 0.42, K.black, nx - 0.07, hy, z, -sd * 0.12); }
+    if (face === 'wedge' || M.intakes) box(0.07, 0.16, 0.46, K.black, nx - 0.03, nB + 0.14, sd * (nW - 0.3)); }
+  box(0.18, 0.03, W * 0.8, K.black, L + 0.02, nB + 0.015, 0); // a splitter
+  { const pt = opts.plate || PLATE_TEXTS[Math.floor(rand() * PLATE_TEXTS.length)]; g.userData.pt = pt;
+    const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.1), K.plate(pt)); pf.rotation.y = Math.PI / 2; pf.position.set(L + 0.05, nB + 0.2, 0); g.add(pf);
+    const tT0 = topY(-Lb), pb = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.1), K.plate(pt)); pb.rotation.y = -Math.PI / 2; pb.position.set(-Lb - 0.05, M.plateY ?? (tT0 + botY(-Lb)) / 2 - 0.02, 0); g.add(pb); }
+  // the tail
+  const tT = topY(-Lb), tB = botY(-Lb), tW = hw(-Lb) * 0.9, ty = M.ty ?? tT - 0.13, tx = -Lb - 0.012;
+  for (const sd of [1, -1]) { if (face === 'g') { box(0.06, 0.2, 0.1, RED, tx + 0.02, 0.86, sd * (tW - 0.05)); } else { box(0.1, 0.085, 0.44, RED, tx + 0.04, ty, sd * (tW - 0.22), sd * 0.1); box(0.11, 0.11, 0.46, K.black, tx + 0.06, ty, sd * (tW - 0.22), sd * 0.1); } }
+  if (M.bar) box(0.05, 0.03, tW * 2 - 0.8, RED, tx + 0.016, ty, 0);
+  box(0.06, 0.16, W * 0.7, K.black, tx + 0.03, tB + 0.1, 0); for (let i = -2; i <= 2; i++) box(0.1, 0.12, 0.018, K.steel, tx + 0.02, tB + 0.1, i * 0.16); // the diffuser
+  for (const z of M.ex || [0.55, -0.55]) { cyl(0.05, 0.056, 0.16, K.chrome, 10, tx + 0.0, tB + 0.11, z, 'x'); cyl(0.036, 0.036, 0.165, K.black, 8, tx - 0.002, tB + 0.11, z, 'x'); }
+  cyl(0.05, 0.05, 0.02, K.chrome, 14, tx - 0.004, ty + (face === 'g' ? 0.5 : 0.14), 0, 'x'); // a badge
+  // what makes it that car
+  const top = (x) => topY(x) + (M.crown ?? 0.03);
+  if (M.rails) for (const sd of [1, -1]) { const [x0, x1] = M.rails, xm = (x0 + x1) / 2, z = sd * (hw(xm) * (1 - (M.tum ?? 0.14)) - 0.16); box(x1 - x0, 0.03, 0.04, K.chrome, xm, top(xm) + 0.05, z); for (const x of [x0 + 0.1, x1 - 0.1]) box(0.08, 0.06, 0.04, K.chrome, x, top(x) + 0.025, z); }
+  if (M.lip) box(0.16, 0.035, hw(M.lip[0]) * 2 * (M.lip[2] ?? 0.8), M.lipBlack ? K.black : pm, M.lip[0], M.lip[1], 0);
+  if (M.wingY) { box(0.34, 0.04, W * 0.86, K.black, -Lb + 0.2, M.wingY, 0); for (const z of [-0.5, 0.5]) box(0.06, M.wingY - tT + 0.02, 0.05, K.black, -Lb + 0.24, (M.wingY + tT) / 2, z); }
+  if (M.steps) for (const sd of [1, -1]) box(xf - xr - Ra * 2 + 0.2, 0.05, 0.16, K.chrome, (xf + xr) / 2, sill - 0.02, sd * (W / 2 + 0.03));
+  if (M.spare) { cyl(0.37, 0.37, 0.2, K.black, 18, -Lb - 0.12, 1.1, 0, 'x'); cyl(0.31, 0.31, 0.03, K.chrome, 18, -Lb - 0.225, 1.1, 0, 'x'); cyl(0.12, 0.12, 0.035, K.black, 12, -Lb - 0.23, 1.1, 0, 'x'); box(0.02, 0.5, W * 0.6, K.glass, -Lb - 0.012, 1.62, 0); }
+  if (M.strip) for (const sd of [1, -1]) box(xf - xr - Ra * 2 + 0.1, 0.07, 0.03, K.black, (xf + xr) / 2, M.strip, sd * (W / 2 + 0.006));
+  if (M.blade) for (const sd of [1, -1]) box(0.34, beltY(M.blade) - sill - 0.1, 0.02, DARK, M.blade, (beltY(M.blade) + sill) / 2 + 0.03, sd * (hw(M.blade) + 0.006), 0, -0.2); // the R8's side blade
+  if (M.vents) for (const sd of [1, -1]) box(0.5, 0.02, 0.14, K.black, M.vents, top(M.vents) + 0.004, sd * 0.36);
+  if (M.sideVent) for (const sd of [1, -1]) { box(0.3, 0.1, 0.02, K.black, M.sideVent, (beltY(M.sideVent) + sill) / 2 + 0.16, sd * (hw(M.sideVent) + 0.004)); box(0.3, 0.02, 0.024, K.chrome, M.sideVent, (beltY(M.sideVent) + sill) / 2 + 0.16, sd * (hw(M.sideVent) + 0.005)); }
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(L + Lb + 0.6, W + 0.5), K.blob); blob.rotation.x = -Math.PI / 2; blob.position.set((L - Lb) / 2, 0.025, 0); g.add(blob);
+  g.userData.half = Math.max(L, Lb) + 0.08; g.userData.width = W; g.userData.model = M.n; g.userData.paint = pm;
+  fiveCalls(THREE, canvasTex, g, pm, blob, g.userData.pt);
+  pm.userData.mergeKey = pm.uuid; mergeStatic(g);
   return g;
 }
