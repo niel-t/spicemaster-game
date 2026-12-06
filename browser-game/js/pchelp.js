@@ -139,16 +139,17 @@ export function createPcHelp(deps) {
   function refreshBar(el, tab) { const l = live(tab), lv = el.querySelector('.lv'); if (!lv) return; lv.style.display = l ? '' : 'none'; if (l) { lv.textContent = l.t; lv.className = 'lv' + (l.warn ? ' w' : ''); } }
   // ------------------------------------------------------------------ desktop icons
   function iconInfo(id) { const a = APP[id], l = live(id); return { tip: a ? a[0] : '', live: l ? l.t : '', warn: !!(l && l.warn), badge: (l && l.badge) || '' }; }
-  let tipEl = null;
+  let tipEl = null, tipArmed = true, tipFrom = null; // after a click, no hover tip until the mouse really moves (playtest 2026-12-06: the tip sat over the window that had just opened)
+  addEventListener('mousemove', (e) => { if (!tipArmed && tipFrom && Math.hypot(e.clientX - tipFrom[0], e.clientY - tipFrom[1]) > 6) tipArmed = true; }, { passive: true });
   function hoverIcons(root, progs) { // a hover card on mouse, badges for everyone
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.id = 'kdtip'; document.body.appendChild(tipEl); }
     const els = root.querySelectorAll('.icon');
     els.forEach((d, i) => {
       const p = progs[i]; if (!p) return; const inf = iconInfo(p.id);
       if (inf.badge) { const g = d.querySelector('.g'); if (g && !g.querySelector('.bdg')) g.insertAdjacentHTML('beforeend', `<b class="bdg">${inf.badge}</b>`); }
-      d.onmouseenter = () => { if (document.body.classList.contains('touch')) return; const f = iconInfo(p.id); if (!f.tip) return; tipEl.innerHTML = `<b>${p.label}</b><br>${f.tip}${f.live ? `<div class="l${f.warn ? ' w' : ''}">${f.live}</div>` : ''}`; const r = d.getBoundingClientRect(); tipEl.style.display = 'block'; const w = tipEl.offsetWidth; tipEl.style.left = Math.min(innerWidth - w - 8, r.right + 6) + 'px'; tipEl.style.top = Math.max(8, Math.min(innerHeight - tipEl.offsetHeight - 50, r.top)) + 'px'; };
+      d.onmouseenter = () => { if (document.body.classList.contains('touch') || !tipArmed) return; const f = iconInfo(p.id); if (!f.tip) return; tipEl.innerHTML = `<b>${p.label}</b><br>${f.tip}${f.live ? `<div class="l${f.warn ? ' w' : ''}">${f.live}</div>` : ''}`; const r = d.getBoundingClientRect(); tipEl.style.display = 'block'; const w = tipEl.offsetWidth; tipEl.style.left = Math.min(innerWidth - w - 8, r.right + 6) + 'px'; tipEl.style.top = Math.max(8, Math.min(innerHeight - tipEl.offsetHeight - 50, r.top)) + 'px'; };
       d.onmouseleave = () => { tipEl.style.display = 'none'; };
-      d.addEventListener('click', () => { tipEl.style.display = 'none'; });
+      d.addEventListener('click', (e) => { tipEl.style.display = 'none'; tipArmed = false; tipFrom = [e.clientX, e.clientY]; });
     });
   }
   const hideTip = () => { if (tipEl) tipEl.style.display = 'none'; };

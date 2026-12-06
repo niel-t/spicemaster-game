@@ -55,13 +55,13 @@ export function createTutorial(d) {
   }
   const isNew = (id) => !!(T() && T().seen[id] === false);
   const markNew = (id) => { const t = T(); if (t && t.seen[id] === undefined) { t.seen[id] = false; if (save) save(); } }; // a tab unlocked later (Werkplaats, Garage, Plannenbord)
-  const objective = () => (state.step === 'free' && step() ? `<span style="color:#ffd36b">TUTORIAL ${T().n + 1}/${STEPS.length}</span> · ${step().obj}` : null);
+  const objective = () => (state.step === 'free' && step() ? `<span style="color:#ffd36b">${d.guided && d.guided() ? 'SPICE TRADE' : `TUTORIAL ${T().n + 1}/${STEPS.length}`}</span> · ${step().obj}` : null); // Shooki's card counts the steps when he guides: one counter on screen (playtest 2026-12-06)
   // Shooki's first talk: the starter sack, or skip the tour
   function shooki(after) {
     dialogue([
       ['Shooki', 'Cousin! Eddy! Tante Gerda said you took over the warehouse. Respect, bro.'],
       ['Eddy Jr.', 'Shooki? Last time I saw you, you were selling ringtones.'],
-      ['Shooki', 'Ringtones were the future, bro. Now spice is the future. Look, I brought you something: a sack of paprika, knoflook and komijn. Enough for thirty kilo Kip Shoarma.'],
+      ['Shooki', 'Ringtones were the future, bro. Now spice is the future. Look, I brought you something: a sack of paprika, knoflook and komijn. Enough for three hundred kilo Kip Shoarma.'],
       ['Shooki', 'Your Naknik mixes it, Shoarma Schmatzel buys it, you get Wilders. That\'s the whole trade, bro. Want me to show you on the PC?'],
     ], () => {
       giveSack();
@@ -76,7 +76,7 @@ export function createTutorial(d) {
   // what Shooki says while the tour runs
   const shookiTip = () => ({
     beurs: 'The Kruidenbeurs, bro. On the PC at the back. Prices move every market day, buy low. What you order comes in two days.',
-    meng: 'Now the Mengkamer. Your Naknik mixes ten kilo a night. Kip Shoarma is already picked.',
+    meng: 'Now the Mengkamer. Your Naknik mixes a hundred kilo a night. Kip Shoarma is already picked.',
     raid: 'Time to work. The Oofmobiel is out front. Spekbuurt, Lampas butcher, a whole crew inside. Sneak up behind them, bro, E for a takedown. Go.',
     rapport: 'The Dagrapport, bro. On the PC. See who paid you.',
     jobs: 'Klusbord! I put jobs there. Every day, new ones.',

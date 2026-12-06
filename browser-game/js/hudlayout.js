@@ -14,8 +14,8 @@ export function createHudLayout(deps) {
 html.hux #objective{font-size:15px!important;line-height:1.3;max-width:380px;cursor:pointer}
 html.hux #objective .ob-main{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 html.hux #objective.ob-open .ob-main{display:block}
-html.hux #objective #dayplan{font-size:12px!important;font-weight:400;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
-html.hux #objective.ob-open #dayplan{white-space:normal}
+html.hux #objective #dayplan{font-size:12px!important;font-weight:400;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:.9}
+html.hux #objective.ob-open #dayplan{display:block}
 html.hux #objective .ob-more{display:none;font-size:10.5px;font-weight:400;opacity:.6;margin-top:2px}
 html.hux #objective.ob-long .ob-more{display:block}html.hux #objective.ob-open .ob-more{display:none}
 html.hux #kit{display:none!important}

@@ -308,7 +308,7 @@ export function createEconomy(deps) {
     const t = today();
     if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day`;
     if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${Object.keys(t.did).map((k) => DID[k] + ' ✓').join(', ')}${t.did.rit ? '' : ' · a delivery run still fits'} · <i>sleep to end the day</i>`;
-    return `<b>Day ${t.day}</b> · Free: a raid, or warehouse work and deliveries · ${restOK() ? 'a rest day is allowed' : `next rest day: day ${restNext()}`}`;
+    return `<b>Day ${t.day}</b> · Free: a raid, or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
   }
   function planHTML() { // the "Vandaag" box on the Dagrapport and Kruidenbeurs
     const t = today(), arr = ensure().inbound.filter((o) => o.day === t.day + 1);
