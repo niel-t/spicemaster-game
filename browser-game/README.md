@@ -165,7 +165,7 @@ The loop every feature should feed. Settled by the team on 2026-12-06 (`docs/dec
 | which PC tab opens when | `js/main.js` `LATER` and `UNLOCK` |
 | balance check (grade per client and blend, daily trade profit, the smallest news swing that flips a mix) | `tools/econ-sim.mjs` |
 
-**Balance today** (`tools/econ-sim.mjs`, end of District 1, control 70, all orders filled): daily trade profit about W 15.700 (W 18.400 after Act 1). Lampas grade ignores the spice news (approved 2026-12-06), but never costs more than Standaard, and news swings run 30–55%. With the daily drift, Kip's best mix changes about one market day in 28; a single news swing on its own doesn't flip a mix.
+**Balance today** (`tools/econ-sim.mjs`, end of District 1, control 70, all orders filled): daily trade profit about W 15.600 (W 18.300 after Act 1). Lampas grade ignores the spice news (approved 2026-12-06), but never costs more than Standaard, and news swings run 30–55%. A komijn drop of 35% is enough to flip Kip from Lampas + Standaard to Standaard; with the daily drift that happens about one market day in 7.
 
 ## Spice economy (gang-wars layer, step 1 of 6)
 Design: the *Gang Wars Economy* proposal (Claude Doc linked from the project). Code: `js/economy.js`, saved in `state.econ`.
