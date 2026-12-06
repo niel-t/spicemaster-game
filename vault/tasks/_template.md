@@ -1,6 +1,6 @@
 ---
 status: todo
-owner: designer
+owner: lead-designer
 priority: medium
 ---
 # Task title

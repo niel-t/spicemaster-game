@@ -4,7 +4,7 @@ Shared workspace for working with several Claude agents on Spicemaster. Plain ma
 
 ## Layout
 - `context/`  – what agents must read first. Points at the existing `docs/` and `browser-game/README.md`.
-- `agents/`   – one note per role: job, rules, where it writes.
+- `agents/`   – one note per role: job, rules, where it writes. Start with `agents/TEAM.md`.
 - `tasks/`    – one note per task; status is in the frontmatter.
 - `outputs/`  – agent results, one subfolder per role.
 - `inbox/`    – quick capture; the planner turns items into tasks.
