@@ -117,7 +117,7 @@ export function createKaasMap() {
 <g class="km-roadnames">${ROAD_LABELS.map(([n], i) => `<text dy="3.4"><textPath href="#kmRd${i}" startOffset="50%" text-anchor="middle">${esc(n)}</textPath></text>`).join('')}</g>
 <g class="km-canalnames">${CANAL_NAMES.map((n, i) => `<text dy="3.4"><textPath href="#kmCn${i}" startOffset="50%" text-anchor="middle">${esc(n)}</textPath></text>`).join('')}</g>
 <text class="km-gracht" dy="2.6"><textPath href="#kmGracht" startOffset="50%" text-anchor="middle">${G.GRACHT.name}</textPath></text>
-<g class="km-afrit">${G.AFRITS.map((a) => { const [x, y] = a.pts[0]; return `<g transform="translate(${x + (a.home ? -16 : 16)},${y + (a.home ? -4 : 9)})"><title>${a.home ? 'A10 oprit' : `Afrit ${a.id}`} · ${a.to}</title><rect x="-13" y="-7" width="26" height="14" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.4"/><text y="3.6" text-anchor="middle" font-size="9.5" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${a.id}</text></g>`; }).join('')}</g>
+<g class="km-afrit">${G.RING_EXITS.filter((e) => e.kind === 'S').map((e) => { const [ex, ey] = e.at, dx = ex - 600, dy = ey - 390, l = Math.hypot(dx, dy) || 1, x = ex + dx / l * 17, y = ey + dy / l * 13; return `<g class="${e.dest ? 'km-ax-on' : 'km-ax'}" transform="translate(${x},${y})"><title>Afrit ${e.id} · ${e.to || e.name}${e.home ? ' (your oprit)' : ''}</title><rect x="-13" y="-7" width="26" height="14" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.4"/><text y="3.6" text-anchor="middle" font-size="9.5" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${e.id}</text></g>`; }).join('')}</g>
 <text class="km-water"><textPath href="#kmRiver" startOffset="50%" text-anchor="middle">D e   K a a s</textPath></text>
 ${o.almere && o.almere.known ? almereSVG() : ''}
 <path class="km-route-case" d="" fill="none"/><path class="km-route" d="" fill="none"/>
@@ -203,7 +203,7 @@ ${o.almere && o.almere.known ? almereSVG() : ''}
     function frame(r) { const [x0, y0, x1, y1] = bboxOf(r); flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(vw / ((x1 - x0) * s0), vh / ((y1 - y0) * s0)) * 0.92); }
     function drawRoute(t) {
       if (!t) { rt.setAttribute('d', ''); rtc.setAttribute('d', ''); return; }
-      const d = 'M' + route([t.x, t.y], t.region).pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d);
+      const d = 'M' + route([t.x, t.y], t.air ? 'air' : t.region).pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d);
     }
     function select(n) {
       sel = n === 'Kipkruidenkwartier' ? null : n;
@@ -212,9 +212,9 @@ ${o.almere && o.almere.known ? almereSVG() : ''}
       const t = sel && cur.terr.find((x) => x.n === sel);
       if (t && t.almere) {
         ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-blk">${STLABEL.blk}</span><small>Rival spice mixer · Almere-Buiten · about 38 min drive (A10, A1, then the A6 over the IJmeer)</small>`;
-        if (cur.van) { const r = route(G.NODES.re.slice(0, 2), 'abd').pts.concat(G.HIGHWAYS.find((h) => h.id === 'A6').pts, [G.ALMERE.hal]); const d = 'M' + r.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d); } else drawRoute(null);
+        if (cur.van) { const a6 = G.HIGHWAYS.find((h) => h.id === 'A6').pts, r = route(a6[0], 'almere').pts.concat(a6, [G.ALMERE.hal]); const d = 'M' + r.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d); } else drawRoute(null);
       } else if (t) {
-        const r = route([t.x, t.y], t.region);
+        const r = route([t.x, t.y], t.air ? 'air' : t.region);
         ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-${t.st}">${STLABEL[t.st]}</span><small>${ACT[t.region].tag} · ${esc(ACT[t.region].name)} · ${Math.max(1, Math.round(r.km * 2.2))} min drive (${r.km.toFixed(1).replace('.', ',')} km${r.via ? ` via ${esc(r.via)}` : ''})${t.st === 'locked' ? `<br>Opens after ${esc(PARENT[t.n] || 'the one before it')}.` : ''}</small>`;
         drawRoute(cur.van ? t : null);
         if (t.para) { const pi = root.querySelector('#pininfo'); if (pi) pi.innerHTML = `${PARA_TEXT[t.n] || ''}<br><i>Paravim turf. Opens once the Noshgey Kariot are beaten.</i>`; }

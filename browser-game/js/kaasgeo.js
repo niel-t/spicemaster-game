@@ -65,12 +65,6 @@ Object.assign(PLACES, { Uitjesbuurt: onStreet(-150, 2), Spekbuurt: onStreet(-78,
 // De Peperpijp (2026-12-06): the old quarter round the Albert Kuipmarkt (js/wijk.js WIJKEN.pijp), between the Ringweg and the
 // A10 south of the canal ring, off the A10 at afrit S109. No gang, no joints: the spoed customers (js/spoed.js).
 export const PIJP = { poly: [[476, 606], [560, 600], [664, 597], [690, 628], [668, 664], [560, 666], [478, 668], [462, 640]], market: [[494, 634], [560, 628], [652, 622]], label: [570, 652] };
-// afritten and opritten on the A10 the game drives (js/rit.js ROUTES): where they leave the ring and the road they take in
-export const AFRITS = [
-  { id: 'S109', to: 'De Peperpijp', pts: [[535, 669], [548, 646], [560, 629]] },
-  { id: 'S100', to: 'Oude Kaaswijk', pts: [[744, 708], [722, 650], [700, 580]] },
-  { id: 'A10', to: 'Kipkruidenkwartier', home: true, pts: [onStreet(STREET.u1, STREET.v), [452, 610], [446, 650], [440, 677]] },
-];
 // Schiptagat, the little airport south of Kaaspark (Freddy Sr. flies back from Costa del Kaas here, js/freddy.js)
 export const AIRPORT = { x: 584, y: 736, w: 112, h: 58, pin: [636, 750] };
 export const ACT_AT = { start: [250, 770], lampas: [600, 560], nosh: [690, 112], abd: [980, 785], para: [150, 528] };
@@ -105,7 +99,7 @@ export const ROADS = [
 
 // the snelwegen (2026-11-26), after Amsterdam's: the A10 ring round the whole city and the motorways that leave it.
 // js/rit.js drives them (the A8 for Hipsterheuvel, the A1 for the docks, the A5 for De Zandwijk, the A4 for Schiptagat,
-// afrit S100 of the ring for Oude Kaaswijk); the painter and the map draw them here. shield: where the number sits.
+// afrit S108 of the ring for Oude Kaaswijk; since 2026-12-06 RING_EXITS below decides each trip's exit and distance); the painter and the map draw them here. shield: where the number sits.
 export const HIGHWAYS = [
   { id: 'A10', ring: true, pts: [[120, 118], [330, 48], [620, 30], [900, 40], [1120, 96], [1190, 220], [1192, 470], [1130, 640], [990, 722], [820, 742], [700, 690], [600, 668], [470, 670], [380, 690], [300, 722], [190, 742], [70, 690], [30, 560], [24, 400], [40, 240]], shields: [[470, 38], [1192, 345], [905, 734], [27, 480]] },
   { id: 'A8', pts: [[620, 30], [632, 8], [640, -30]], shields: [[658, 14]] },
@@ -117,6 +111,48 @@ export const HIGHWAYS = [
   // the A6 (2026-11-28): off the A1 just past the city, over De Lange Polderbrug across the IJmeer to Almere (js/blokaas.js)
   { id: 'A6', pts: [[1214, 506], [1250, 470], [1286, 430], [1318, 392], [1352, 360]], shields: [[1262, 432]], bridge: [[1222, 498], [1300, 414]] },
 ];
+// The A10 ring controls the drive (2026-12-06, Tristan: "make the ring control the locations where you need to drive off").
+// Every exit sits at a point on the A10 polyline, in clockwise order from the north-west: numbered afritten S101..S116 and
+// the knooppunten where a motorway leaves. Each trip (js/rit.js ROUTES) leaves at its own exit; the drive's length, its
+// gantry signs and the map's route all come from the ring distance between Eddy's oprit (S110) and that exit.
+const A10 = HIGHWAYS[0].pts, A10_CUM = [0]; for (let i = 1; i <= A10.length; i++) { const p = A10[i - 1], q = A10[i % A10.length]; A10_CUM.push(A10_CUM[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])); }
+export const RING_LEN = A10_CUM[A10.length]; // map units round the ring (x5 m)
+export function ringAt(sv) { sv = ((sv % RING_LEN) + RING_LEN) % RING_LEN; let i = 1; while (A10_CUM[i] < sv) i++; const p = A10[i - 1], q = A10[i % A10.length], f = (sv - A10_CUM[i - 1]) / (A10_CUM[i] - A10_CUM[i - 1]); return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; }
+export function ringS(x, y) { let best = 1e9, bs = 0; for (let i = 1; i <= A10.length; i++) { const p = A10[i - 1], q = A10[i % A10.length], dx = q[0] - p[0], dy = q[1] - p[1], ll = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / ll)), d = (p[0] + dx * t - x) ** 2 + (p[1] + dy * t - y) ** 2; if (d < best) { best = d; bs = A10_CUM[i - 1] + t * Math.sqrt(ll); } } return bs; }
+// kind 'S': an afrit (to: where it goes, road: the connector into town); 'K': a knooppunt (hw: the motorway that leaves)
+export const RING_EXITS = [
+  { id: 'S101', kind: 'S', name: 'Kaas-Noordwest', at: [225, 83] },
+  { id: 'Kp. Kaasplein', kind: 'K', hw: 'A8', name: 'Knooppunt Kaasplein', at: [620, 30], dest: ['nosh'] },
+  { id: 'S102', kind: 'S', name: 'Speltpolder', at: [900, 40] },
+  { id: 'S103', kind: 'S', name: 'Kaasbaai', at: [1158, 160] },
+  { id: 'Kp. Watergraafskaas', kind: 'K', hw: 'A1', name: 'Knooppunt Watergraafskaas', at: [1192, 470], dest: ['docks', 'almere'] },
+  { id: 'S104', kind: 'S', name: 'Kaneelhaven', at: [1161, 555] },
+  { id: 'S105', kind: 'S', name: 'Kardemom', at: [1062, 681] },
+  { id: 'S106', kind: 'S', name: 'Smokkelsloot', at: [930, 729] },
+  { id: 'Kp. Amstelkaas', kind: 'K', hw: 'A2', name: 'Knooppunt Amstelkaas', at: [820, 742] },
+  { id: 'S107', kind: 'S', name: 'Halve Kip', at: [748, 712] },
+  { id: 'S108', kind: 'S', name: 'Centrum', to: 'Oude Kaaswijk', at: [660, 679], road: [[650, 650], [612, 596]], dest: ['lampas'] },
+  { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [600, 668], dest: ['air'] },
+  { id: 'S109', kind: 'S', name: 'Kaas-Zuid', to: 'De Peperpijp', at: [535, 669], road: [[548, 646], [560, 629]], dest: ['pijp'] },
+  { id: 'S110', kind: 'S', name: 'Kipkruidenkwartier', to: 'Kipkruidenkwartier', at: [440, 677], home: true, road: [[446, 650], [452, 610], onStreet(STREET.u1, STREET.v)], dest: ['home'] },
+  { id: 'S111', kind: 'S', name: 'Kipkruidenpark', at: [245, 732] },
+  { id: 'S112', kind: 'S', name: 'Uitjes-Zuid', at: [92, 712] },
+  { id: 'Kp. Westpoort', kind: 'K', hw: 'A5', name: 'Knooppunt Westpoort', at: [24, 400], dest: ['sand'] },
+  { id: 'S113', kind: 'S', name: 'Zandwijk-Noord', at: [32, 300] },
+  { id: 'S114', kind: 'S', name: 'Joppiehaven', at: [70, 170] },
+].map((e) => ({ ...e, s: ringS(e.at[0], e.at[1]) }));
+export const HOME_EXIT = RING_EXITS.find((e) => e.home);
+export const exitFor = (key) => RING_EXITS.find((e) => e.dest && e.dest.includes(key)) || RING_EXITS.find((e) => e.id === 'S108');
+// the way round the ring from Eddy's oprit to an exit: the shorter direction, the distance, and the exits passed on the way
+export function ringTrip(key, from = 'home') {
+  const to = exitFor(key), a = (from === 'home' ? HOME_EXIT : exitFor(from)).s, cw = ((to.s - a) % RING_LEN + RING_LEN) % RING_LEN, ccw = RING_LEN - cw, dir = cw <= ccw ? 1 : -1, d = Math.min(cw, ccw);
+  const passed = RING_EXITS.filter((e) => e !== to && e.s !== a && (dir > 0 ? ((e.s - a + RING_LEN) % RING_LEN) < cw : ((a - e.s + RING_LEN) % RING_LEN) < ccw)).sort((p, q) => (dir > 0 ? ((p.s - a + RING_LEN) % RING_LEN) - ((q.s - a + RING_LEN) % RING_LEN) : ((a - p.s + RING_LEN) % RING_LEN) - ((a - q.s + RING_LEN) % RING_LEN)));
+  const pts = []; for (let k = 0; k <= d; k += 6) pts.push(ringAt(a + dir * k)); pts.push(ringAt(a + dir * d));
+  return { exit: to, dir, km: d * M_PER_UNIT / 1000, passed, pts, toward: (passed[0] || to) };
+}
+// the afrit roads the painter draws (S108 Oude Kaaswijk, S109 De Peperpijp, S110 home)
+export const AFRITS = RING_EXITS.filter((e) => e.road).map((e) => ({ id: e.id, to: e.to, home: !!e.home, pts: [e.at, ...e.road] }));
+
 // Almere (2026-11-28): the polder town east of the city, across the IJmeer, where Blokaas Specijeren has its hall. Off the
 // painted picture (that ends at x 1200; beyond it the map is water), so kaasmap.js draws it as vectors when it is known.
 // Straight polder roads, the Weerwater, and the bedrijventerrein De Zuinige Vaart.
@@ -136,7 +172,20 @@ export function bboxOf(r) {
 }
 
 // shortest way over the main roads, from the warehouse to a place; returns the polyline, km and the main road
-export function route(to, region) {
+const DRIVE_KEY = { lampas: 'lampas', nosh: 'nosh', abd: 'docks', para: 'sand', fin: 'nosh', air: 'air', pijp: 'pijp', almere: 'almere' };
+export function route(to, region) { // places on Eddy's own street go by road; everything else is a drive over the A10 (ringTrip)
+  const key = DRIVE_KEY[region]; if (key) return ringRoute(to, key);
+  return streetRoute(to, region);
+}
+export function ringRoute(to, key) {
+  const T = ringTrip(key), e = T.exit, len = (p) => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
+  const out = [HOME, ...HOME_EXIT.road.slice().reverse(), ...T.pts];
+  let tail = [];
+  if (e.road) tail = e.road; // a knooppunt: off the ring there, then into the district
+  const pts = [...out, ...tail, to];
+  return { pts, km: len(pts) * M_PER_UNIT / 1000, via: `A10 ${e.kind === 'K' ? `→ ${e.hw}` : `afrit ${e.id}`}`, ring: T };
+}
+function streetRoute(to, region) {
   const len = (p) => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
   const adj = {}; for (const r of ROADS) { const d = len(r.pts); (adj[r.a] = adj[r.a] || []).push([r.b, d, r, false]); (adj[r.b] = adj[r.b] || []).push([r.a, d, r, true]); }
   const want = region === 'fin' ? 'nosh' : region;
