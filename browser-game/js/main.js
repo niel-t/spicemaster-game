@@ -148,6 +148,9 @@ function bootStep(pct, label) {
   if (bootBar) bootBar.style.width = pct + '%'; if (bootLbl && label) bootLbl.textContent = label;
   return new Promise((r) => { let go = false; const f = () => { if (!go) { go = true; setTimeout(r, 0); } }; requestAnimationFrame(f); setTimeout(f, 120); });
 }
+// main.js awaits between boot steps, so its listeners are live while later declarations (camPos, camLook…) are still in
+// their temporal dead zone. Title input waits for this flag: an early N/J used to throw in startGame.
+let bootReady = false;
 function bootDone() { const el = document.getElementById('loader'); if (!el) return; if (bootBar) bootBar.style.width = '100%'; el.classList.add('done'); setTimeout(() => el.remove(), 600); }
 
 // ------------------------------------------------------------------ renderer / scene
@@ -2845,6 +2848,7 @@ function titleMenu(confirm) {
 let musicPref = !(savedGame && savedGame.settings && savedGame.settings.music === false);
 const musicWanted = () => musicPref;
 function titleAct(t) {
+  if (!bootReady) return; // still loading (see bootReady)
   beep(660, 0.05, 'triangle', 0.04);
   if (t === 'cont') continueGame();
   else if (t === 'new') { if (savedGame) { titleSel = 0; titleMenu(true); } else startGame(); }
@@ -2919,6 +2923,7 @@ canvas.addEventListener('pointerdown', (e) => {
 $('title').addEventListener('click', (e) => { const t = e.target.closest('[data-t]'); if (t) titleAct(t.dataset.t); });
 $('title').addEventListener('mousemove', (e) => { const t = e.target.closest('.mi'); if (!t) return; const i = [...$('tmenu').querySelectorAll('.mi')].indexOf(t); if (i >= 0 && i !== titleSel) { titleSel = i; $('tmenu').querySelectorAll('.mi').forEach((el, k) => el.classList.toggle('sel', k === i)); } });
 function titleKey(e) {
+  if (!bootReady) return;
   const items = titleItems();
   if (['ArrowUp', 'KeyW'].includes(e.code)) { titleSel = (titleSel + items.length - 1) % items.length; titleMenu(); beep(700, 0.03, 'square', 0.02); return; }
   if (['ArrowDown', 'KeyS', 'Tab'].includes(e.code)) { e.preventDefault(); titleSel = (titleSel + 1) % items.length; titleMenu(); beep(700, 0.03, 'square', 0.02); return; }
@@ -4880,5 +4885,6 @@ await bootStep(90, 'Warming up the grill…');
 // if that style is on) and with and without the sun's shadows: storm clouds and nightfall switch those off, and each
 // switch used to recompile the whole street mid-game.
 try { if (aeroWorld) aeroWorld.tick(0); await post.warm(scene, camera); const sh = sun.castShadow; sun.castShadow = !sh; await post.warm(scene, camera); sun.castShadow = sh; } catch (e) { console.warn('shader warm-up skipped', e); }
+bootReady = true;
 bootDone();
 tick();
