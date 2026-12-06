@@ -7,12 +7,12 @@ import { paintKaasland } from './kaasaerial.js';
 import * as G from './kaasgeo.js';
 
 const ACTS = [
-  { r: 'start', name: 'Kipkruidenkwartier', tag: 'Prologue', faction: 'Lampas', heat: 'lampas', open: () => true, need: '' },
-  { r: 'lampas', name: 'Oud-Vettenburg', tag: 'Act 1', faction: 'Lampas', heat: 'lampas', open: (d) => d.district1, need: 'Take all of Kipkruidenkwartier first' },
-  { r: 'nosh', name: 'Hipsterheuvel', tag: 'Act 2', faction: 'Noshgey Kariot', heat: 'noshgey', open: (d) => d.act1, need: 'Beat the Lampas in Oud-Vettenburg first' },
-  { r: 'abd', name: 'De Duistere Dokken', tag: 'Act 3', faction: 'Abdavissies', heat: 'abdavissies', open: (d) => d.act2, need: 'Beat the Noshgey Kariot first' },
-  { r: 'para', name: 'De Zandwijk', tag: 'Paravim', faction: 'Paravim', heat: 'paravim', open: (d) => d.act2, need: 'Beat the Noshgey Kariot first' },
-  { r: 'fin', name: 'De Gouden Molen', tag: 'Finale', faction: 'everyone', heat: null, open: (d) => d.act3, need: 'Beat the Abdavissies first' },
+  { r: 'start', name: 'Kipkruidenkwartier', tag: 'Proloog', faction: 'Lampas', heat: 'lampas', open: () => true, need: '' },
+  { r: 'lampas', name: 'Oud-Vettenburg', tag: 'Hoofdstuk 1', faction: 'Lampas', heat: 'lampas', open: (d) => d.district1, need: 'Take all of Kipkruidenkwartier first' },
+  { r: 'nosh', name: 'Hipsterheuvel', tag: 'Hoofdstuk 2', faction: 'Noshgey Kariot', heat: 'noshgey', open: (d) => d.act1, need: 'Beat the Lampas in Oud-Vettenburg first' },
+  { r: 'abd', name: 'De Duistere Dokken', tag: 'Hoofdstuk 3', faction: 'Abdavissies', heat: 'abdavissies', open: (d) => d.act2, need: 'Beat the Noshgey Kariot first' },
+  { r: 'para', name: 'De Zandwijk', tag: 'Zijklus · Paravim', faction: 'Paravim', heat: 'paravim', open: (d) => d.act2, need: 'Beat the Noshgey Kariot first' },
+  { r: 'fin', name: 'De Gouden Molen', tag: 'Hoofdstuk 4', faction: 'everyone', heat: null, open: (d) => d.act3, need: 'Beat the Abdavissies first' },
 ];
 const ACT = Object.fromEntries(ACTS.map((a) => [a.r, a]));
 const PARENT = { // shown on the place card: "opens after ..."

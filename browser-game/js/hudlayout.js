@@ -93,11 +93,12 @@ html.hux body.hux-tabs #vandaag{display:none!important}
   function setOpen(on) { if (!obj) return; obj.classList.toggle('hx-open', on); openT = on ? 7 : 0; }
   if (obj) obj.addEventListener('click', (e) => {
     if (compact() && !obj.classList.contains('hx-open')) { e.stopPropagation(); setOpen(true); return; } // first tap opens, the next ones act
-    if (compact() && !e.target.closest('[data-hxt],[data-hxg],[data-hxn]')) { e.stopPropagation(); setOpen(false); return; } // a tap on the open card (not a tab or a line) folds it
+    if (compact() && !e.target.closest('[data-hxt],[data-hxg],[data-hxn],[data-vh]')) { e.stopPropagation(); setOpen(false); return; } // a tap on the open card (not a tab or a line) folds it
     if (compact()) openT = 7;
     if (obj.querySelector('.rs')) { if (compact()) { e.stopPropagation(); setOpen(false); } return; } // a raid's step list
     const tb = e.target.closest('[data-hxt]'); if (tb) { e.stopPropagation(); H().tab = tb.dataset.hxt; if (H().tab === 'verhaal') H().seen = story; render(true); return; }
     const g = e.target.closest('[data-hxg]'); if (g) { e.stopPropagation(); if (deps.goTo) deps.goTo(g.dataset.hxg); return; }
+    const sv = e.target.closest('[data-vh]'); if (sv) { e.stopPropagation(); if (deps.storyGo) deps.storyGo(); return; } // the main story line: show the way
     const n = e.target.closest('[data-hxn]'); if (n) { e.stopPropagation(); if (deps.toPC) deps.toPC(n.dataset.hxn); return; }
     if (!obj.querySelector('.ob-main')) return; e.stopPropagation(); obj.classList.toggle('ob-open');
   });
@@ -110,6 +111,7 @@ html.hux body.hux-tabs #vandaag{display:none!important}
     return card();
   }
   let plan = '';
+  const VH_LINE = /<div class="vh-line"[\s\S]*?<\/span><\/div>/; // the main story line inside the objective (js/verhaal.js line())
   const plainStory = () => story.replace(/<[^>]+>/g, '').trim();
   function card() {
     const h = H(); let tab = ['nu', 'vandaag', 'verhaal'].includes(h.tab) ? h.tab : 'nu';
@@ -120,11 +122,12 @@ html.hux body.hux-tabs #vandaag{display:none!important}
     let body = '';
     if (tab === 'nu') {
       const td = (deps.todo ? deps.todo() : []).slice(0, 2);
-      body = td.length ? td.map(([t, s]) => `<div class="hx-li" data-hxn="${t}"><span class="d"></span><span>${s}</span></div>`).join('') : `<div class="ob-main">${story || 'Nothing urgent. Take a joint, or let the Naknikim work.'}</div>`;
+      const mainLine = deps.main ? deps.main() : ''; // story mode: the main story is always the first line (js/verhaal.js)
+      body = mainLine + (td.length ? td.map(([t, s]) => `<div class="hx-li" data-hxn="${t}"><span class="d"></span><span>${s}</span></div>`).join('') : `<div class="ob-main">${(mainLine ? story.replace(VH_LINE, '') : story) || 'Nothing urgent. Take a joint, or let the Naknikim work.'}</div>`);
       body += plan;
     } else if (tab === 'vandaag') {
       body = goals.map((g) => `<div class="hx-li${g.done ? ' ok' : ''}" data-hxg="${g.id}"><span class="d"></span><span>${g.label}</span>${g.pay && !g.done ? `<small>+W ${g.pay}</small>` : ''}</div>`).join('') + `<div class="hx-note">${done === goals.length ? 'Klaar voor vandaag. New ones tomorrow.' : `All three: a bonus. ${document.body.classList.contains('touch') ? 'Tap' : 'Click'} one for a route.`}</div>`;
-    } else { h.seen = story; body = `<div class="ob-main">${story}</div>${more()}`; }
+    } else { h.seen = story; const sc = deps.storyCard ? deps.storyCard() : ''; body = sc ? `${sc}<div class="ob-main">${story.replace(VH_LINE, '')}</div>` : `<div class="ob-main">${story}</div>${more()}`; }
     const ar = document.getElementById('area'), ds = document.querySelector('#dstrip .d1'), where = `${ar ? ar.textContent : ''}${ds ? ' · ' + ds.textContent : ''}`;
     return `<div class="hx-where">${where}</div><div class="hx-tabs">${T('nu', 'Nu')}${goals.length ? T('vandaag', `Vandaag ${done}/${goals.length}`) : ''}${T('verhaal', 'Verhaal', storyNew ? '<i></i>' : '')}</div>${body}`;
   }
