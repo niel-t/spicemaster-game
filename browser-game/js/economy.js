@@ -387,7 +387,8 @@ export function createEconomy(deps) {
     const g = INGREDIENTS.find((x) => x.id === id), gr = GRADES.find((x) => x.id === gradeId);
     const disc = clamp(deps.discount ? deps.discount() : 0, 0, 0.3);
     const bram = gradeId === 'bio' && has('vasteklant') && trustOf('bram') >= 70 ? 0.75 : 1;
-    return Math.max(1, Math.round(g.base * effMult(id, gradeId) * gr.mult * (1 - disc) * bram));
+    const p = Math.max(1, Math.round(g.base * effMult(id, gradeId) * gr.mult * (1 - disc) * bram));
+    return gradeId === 'lampas' ? Math.min(p, price(id, 'std')) : p; // (approved 2026-12-06) a big drop in the news: the Lampas sellers match Standaard, never dearer
   }
   const key = (id, gradeId) => `${id}:${gradeId}`;
   const stockOf = (id, gradeId) => ensure().stock[key(id, gradeId)] || 0;
