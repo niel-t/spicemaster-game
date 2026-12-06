@@ -12,7 +12,7 @@ python -m http.server 8765
 Then open http://localhost:8765
 
 ## Play online
-**GitHub Pages:** https://niel-t.github.io/spicemaster-game/ (from `niel-t/spicemaster-game`, deployed by `.github/workflows/pages.yml` on every push to `claude/neon-vice-mechanics`).
+**GitHub Pages:** https://niel-t.github.io/spicemaster-game/ (from `niel-t/spicemaster-game`, deployed by `.github/workflows/pages.yml` on every push to `main`).
 
 GitLab Pages publishes the game on every push to `claude/neon-vice-mechanics` (and to the default branch once merged):
 https://srk7630145.gitlab.io/spice-master-eddy/ — works on PC, phone and tablet, controller included.
@@ -68,7 +68,7 @@ On phones the page can't zoom or scroll, it respects notches (safe areas) and th
 | `js/gunshop.js` | Pandjeshuis Spasibo: The Russian's shop as Neon Vice's catalogue (sections, stat bars, attachments, ammo, bigger stashes, vest / plate carrier, deals and exclusives per market day, sell back at 40%) |
 | `js/gunaudio.js` + `assets/audio/guns.mp3` | Neon Vice's real gun recordings (CC0, Free Firearm Sound Library, see `assets/audio/CREDITS.md`): shots, reload steps, dry clicks. Falls back to the synth sounds until loaded |
 | `js/mission.js` | Mission engine (Neon Vice rules): builds the chosen level on a 1 m cell grid, Lampas AI, weapons, kit, kluis, HUD, results. Only one level is in the scene at a time |
-| `js/levels/*.js` | One file per mission: grid layout, rooms + floors, doors, glass, furniture, spawns (incl. boss), loot, entry point, van arrival, texts, bounds, mood lighting and unique props (`decorate`). `spekbuurt.js`, `kroketkade.js`, `uitjesbuurt.js` |
+| `js/levels/*.js` | One file per mission: grid layout, rooms + floors, doors, glass, furniture, spawns (incl. boss), loot, entry point, van arrival, texts, bounds, mood lighting and unique props (`decorate`). 43 levels, registered in `LEVELS` in `js/mission.js` (Spekbuurt, Kroketkade and Uitjesbuurt are District 1); `intros.js`, `story.js`, `noshgey.js` and `docks.js` hold the dossiers, story props and the faction joints |
 | `js/economy.js` | The spice economy: market days, the Kruidenbeurs (prices, news, trends), warehouse stock. main.js creates it (`econ`), shows its PC tab and calls `econ.update()` in the hub loop |
 | `js/rit.js` | The Oofmobiel drive between districts, in 3D in the same world: the home street to the A10 oprit, the snelweg (ring and district motorways, trucks, roadworks, flitsers, rival rammers, the snelweg politie in `js/snelpolitie.js`), the afrit and the yellow ring. Same `start()` / `onDone()` contract as the old top-down `js/drive.js` it replaced |
 | `js/vehicles.js` | Shared vehicle models: the Oofmobiel (blue T5-style van) and the eight street cars, with physically based paint, glass, rubber and chrome. Used by the hub (`car()` in main.js, the parked van), the missions (garage cars, the drive-in van) and the Oofmobiel drive |
@@ -99,7 +99,7 @@ Drive the Oofmobiel to a territory from the map (needs a weapon). Each one is a 
 2. **Kroketkade** (Mission 2): a brick corner snackbar on a rainy quay jutting into the canal: the shop, a checkered kitchen, storeroom, staff room and a purple garage with its roller shutter open onto the quay. 16 Lampas, the frituurbaas in the garage.
 3. **Uitjesbuurt** (Mission 3): a white brick corner snackbar with a terrace on a street of canal houses. Down the stairs: a vaulted onion cellar with a glowing oven and, behind a hidden opening, the lieutenant's gambling den. 16 Lampas.
 
-Own all three: **KIPKRUIDENKWARTIER IS YOURS**, a W 5.000 bonus, and the Lampas territories on the map turn to "next" (Oude Kaaswijk; Frietwijk is the first Lampas mission).
+Own all three: **KIPKRUIDENKWARTIER IS YOURS**, a W 50.000 bonus (`DISTRICT_BONUS`), and the Lampas territories on the map turn to "next" (Oude Kaaswijk; Frietwijk is the first Lampas mission).
 Progress is saved per level (`state.owned`, `state.lootTaken`); old saves with `state.spekbuurt` are migrated.
 
 To add a mission: copy a file in `js/levels/`, add it to `LEVELS` in `js/mission.js`, and launch it with `mission.enter(id)`.
@@ -145,10 +145,10 @@ The loop every feature should feed. Settled by the team on 2026-12-06 (`docs/dec
 **PC tabs and the loop** (what opens when: `js/main.js` `LATER`/`UNLOCK`, `js/economy.js` `MILESTONES`):
 | loop step | tab | opens |
 |---|---|---|
-| buy | Kruidenbeurs | with the mixing table |
+| buy | Kruidenbeurs | Shooki's tour, right after Chapter 0 (talk to him outside the warehouse); at once if you skip the tour or on an old save |
 | store | De Loods | with the mixing table |
-| mix | Mengkamer | with the mixing table |
-| sell | Dagrapport | with the mixing table |
+| mix | Mengkamer | the tour's next step, after the Kruidenbeurs |
+| sell | Dagrapport | in the tour, after the first raid |
 | extra money | Klusbord, Kaasplaats | Klusbord in the tour; Kaasplaats in Chapter 0 |
 | grow | Map of Kaasland, Naknik Uitzendbureau, My Wilders | Chapter 0 |
 | raid (night) | Plannenbord | Kipkruidenkwartier taken |
@@ -171,8 +171,8 @@ The loop every feature should feed. Settled by the team on 2026-12-06 (`docs/dec
 
 ## Spice economy (gang-wars layer, step 1 of 6)
 Design: the *Gang Wars Economy* proposal (Claude Doc linked from the project). Code: `js/economy.js`, saved in `state.econ`.
-- **Market days:** one passes after every outing (a cleared mission, i.e. `state.raids` going up, or an Oofmobiel drive), the same clock Nabil uses. Idling in the warehouse never costs anything.
-- **Kruidenbeurs** (PC icon `%`, appears once the mixing table is bought): the spices of every open recipe (6 on the open market, the rest from the gangs) in 3 grades (Lampas ★, Standaard ★★★, Bio ★★★★★). Prices drift every day (random walk pulled back to base), news events push one spice up or down 30-55% for 2-3 days (`NEWS_MIN`/`NEWS_MAX`; Lampas grade ignores the news but is never dearer than Standaard), and the trend column shows the last 8 days. Dock spices (kurkuma, kaneel, kardemom, saffraan) come through the Abdavissies with a few kilos of supply a day.
+- **Market days:** a market day is a raid day or a work day (`docs/decisions.md`): a raid takes the whole day and ends it, warehouse work and delivery runs share a work day, and a day with nothing done (a rest day) is allowed once every `REST_EVERY` = 3 market days. Nabil's loans run on the same clock.
+- **Kruidenbeurs** (PC icon `%`; Shooki's tour opens it right after Chapter 0, or at once with the tour skipped): the spices of every open recipe (6 on the open market, the rest from the gangs) in 3 grades (Lampas ★, Standaard ★★★, Bio ★★★★★). Prices drift every day (random walk pulled back to base), news events push one spice up or down 30-55% for 2-3 days (`NEWS_MIN`/`NEWS_MAX`; Lampas grade ignores the news but is never dearer than Standaard), and the trend column shows the last 8 days. Dock spices (kurkuma, kaneel, kardemom, saffraan) come through the Abdavissies with a few kilos of supply a day.
 - **Stock:** 2.000 kg in the home warehouse (pallet places of 200 kg); sell back at 70%. Lampas spice crates from missions can be unpacked into 100 kg of Lampas-grade stock (or still sold on Kaasplaats).
 - **Home turf discount:** 3% per owned Kipkruidenkwartier territory, +6% once the whole district is yours.
 - **Mengkamer** (PC icon `B`, step 2): pick the one blend the Naknikim mix tonight (Kip Shoarma at the start; the other recipes open with the story, see `BLENDS`/`MILESTONES`). Each Naknik mixes 100 kg per market day from stock, using grades cheapest or best first; quality = the average stars of the spices used, and a Naknik sometimes wastes a little. Blends sell to the Groothandel (up to 400 kg a day, price = value x (0.3 + 0.08 x stars)).

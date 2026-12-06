@@ -1,5 +1,5 @@
 ---
-status: review
+status: done
 owner: qa-tester
 priority: medium
 ---
@@ -19,3 +19,6 @@ Run the smoke test from agents/qa-tester.md on main, on desktop and a phone view
 
 ## Result
 [[outputs/qa-tester/qa-baseline-smoke-test-report]] · bugs: [[outputs/qa-tester/bugs/portrait-shooki-tip-covers-touch-buttons]] · [[outputs/qa-tester/bugs/readme-drive-hook-outdated]] · [[outputs/qa-tester/bugs/kruidenbeurs-hidden-until-tutorial]]
+
+## Review (2026-12-06, Claude for the human)
+Accepted. All three bugs are closed: the portrait tip (#19, plus the tap-to-read and open-card fixes in this review), the drive hook (#37, `__sme.driveNow()`), and the Kruidenbeurs gating (docs; the game is right). Smoke steps 3 and 5 are updated. Not covered yet, as the report says: the street leg, a real park in the ring, a full clear by hand, gamepad, audio and real phones. That's the next run, on the Pixel / OnePlus Pad.

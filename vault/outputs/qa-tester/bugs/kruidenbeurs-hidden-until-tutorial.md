@@ -1,5 +1,7 @@
 # Kruidenbeurs icon doesn't appear when the mixing table is bought (the docs and smoke test say it should)
 
+> **Resolved (2026-12-06): docs fixed, the game is right.** The Kruidenbeurs, Mengkamer and Dagrapport open in Shooki's tour (js/tutorial.js `TOUR_TABS`), on purpose. The README's PC-tab table and Spice economy line now say so, and smoke test step 3 already waits for the tour.
+
 - **Severity:** minor (docs and test plan vs game; very likely the game works as intended)
 - **Device + browser + input:** desktop 1280x720, headless Chromium 158.0.8127.88 (Playwright 1.63.0), keyboard + mouse
 - **Branch or commit:** `feature/agent-vault` @ b39d0da (game code the same as `840efd0`) *(commit ids from before the 2026-12-06 history rewrite: they no longer exist)*

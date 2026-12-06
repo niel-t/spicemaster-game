@@ -1,5 +1,7 @@
 # Phone portrait: Shooki's "First raid" tip covers WISSEL / RELOAD / ACTIE, and a RELOAD tap hits "no more tips"
 
+> **Fixed (2026-12-06).** In a raid on an upright phone the tip is now a "tap to read" bubble at the top (js/mobileui.js), clear of WISSEL / RELOAD / ACTIE. Two follow-ups found while re-testing are fixed too: the bubble couldn't be tapped at all on touch (index.html lets touches through the tip; the bubble now takes them, on phones held either way), and once opened the card reached down over WISSEL with "no more tips" on it. The opened card now stays above the touch buttons. Checked on iPhone 13 emulation, portrait and landscape.
+
 - **Severity:** minor. The tip can be closed, but while it is open RELOAD can't be used in portrait, and a player who taps RELOAD turns off every future tip by accident.
 - **Device + browser + input:** Playwright `iPhone 13` emulation, **portrait** 390x664 CSS px (isMobile, hasTouch), headless Chromium 158.0.8127.88, touch input (taps through Playwright / CDP touch events). Landscape (664x390) is **not** affected: there the compact HUD (`html.hux`, `body.hux-compact`) folds the tip into a one-line "TIK OM TE LEZEN" pill at the top.
 - **Branch or commit:** `feature/agent-vault` @ b39d0da (game code the same as `840efd0`) *(commit ids from before the 2026-12-06 history rewrite: they no longer exist)*
