@@ -697,7 +697,7 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   const g = new THREE.Group(), pm = opts.lampas ? paintM(THREE, 0xff7a1a).clone() : paintM(THREE, opts.paint ?? 0xb8b2a2); // Lampas get their own paint (it turns black when wrecked)
   const box = (w, h, d, m, x, y, z, shadow) => boxIn(THREE, g, w, h, d, m, x, y, z, shadow);
   const ext = (pts, r, depth, m, bevel, y = 0) => {
-    const geo = new THREE.ExtrudeGeometry(roundShape(THREE, pts, r), { depth, bevelEnabled: !!bevel, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 4, curveSegments: 8 });
+    const geo = new THREE.ExtrudeGeometry(roundShape(THREE, pts, r), { depth, bevelEnabled: !!bevel, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 4, curveSegments: M.fancy ? 12 : 8 });
     geo.translate(0, y, -depth / 2); const me = new THREE.Mesh(geo, m); me.castShadow = true; me.receiveShadow = true; g.add(me); return me;
   };
   const xs = M.body.map((p) => p[0]), L = Math.max(...xs), Lb = -Math.min(...xs), top = Math.max(...M.body.map((p) => p[1]));
@@ -705,7 +705,7 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   // side glass sits in a black rubber band (a slightly bigger, darker copy behind it)
   ext(M.glass, 0.05, M.W + 0.025, K.rubber);
   const glassOf = (pts) => { const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length; return pts.map(([x, y]) => [cx + (x - cx) * 0.94, cy + (y - cy) * 0.9]); };
-  if (M.fancy) ext(glassOf(M.glass), 0.04, M.W + 0.04, K.privacy || (K.privacy = new THREE.MeshStandardMaterial({ color: 0x0c1016, roughness: 0.1, metalness: 0.9 }))); // privacy glass: dark and glossy
+  if (M.fancy) ext(glassOf(M.glass), 0.04, M.W + 0.04, K.glass); // privacy glass: plain dark, nothing showing through
   else ext(glassOf(M.glass), 0.04, M.W + 0.04, K.glass).userData.side = true;
   if (M.glass2) { ext(M.glass2, 0.05, M.W + 0.025, K.rubber); ext(glassOf(M.glass2), 0.04, M.W + 0.04, K.glass).userData.side = true; }
   // B-pillar in body colour through the middle of the side glass
@@ -727,7 +727,8 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   // ---- real windows, lamps, grille and shut lines, printed from the car atlas (carKit) and laid on the body's own faces
   const C = carKit(THREE, canvasTex), cen = [(L - Lb) / 2, 0.8], nB = M.body.length;
   // a quad lying on the body edge i → j (i the lower or front end), between t0 and t1 of its length, lifted off the skin
-  const slab = (i, j, t0, t1, wB, wT, cell, zc = 0, flip = false, lift = 0.064) => {
+  const bz = 0.06; // how far the body's rounded edge stands off its profile
+  const slab = (i, j, t0, t1, wB, wT, cell, zc = 0, flip = false, lift = bz + 0.004) => {
     const a = M.body[i], b = M.body[j], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
     let nx = uy, ny = -ux; if (nx * ((a[0] + b[0]) / 2 - cen[0]) + ny * ((a[1] + b[1]) / 2 - cen[1]) < 0) { nx = -nx; ny = -ny; }
     const h = len * (t1 - t0), tm = (t0 + t1) / 2, geo = new THREE.PlaneGeometry(1, 1), p = geo.attributes.position;
@@ -739,7 +740,7 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   };
   const face = (cell, w, h, x, y, z, dir, flip) => { const me = new THREE.Mesh(cellUV(new THREE.PlaneGeometry(w, h), cell, flip), C.m); me.rotation.y = dir * Math.PI / 2; me.position.set(x, y, z); g.add(me); return me; };
   const edgeX = (a, b, y) => a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, (y - a[1]) / ((b[1] - a[1]) || 1)));
-  const noseX = (y) => edgeX(M.body[1], M.body[2], y) + 0.062, tailX = (y) => edgeX(M.body[0], M.body[nB - 1], y) - 0.062;
+  const noseX = (y) => edgeX(M.body[1], M.body[2], y) + bz + 0.002, tailX = (y) => edgeX(M.body[0], M.body[nB - 1], y) - bz - 0.002;
   const D = M.d;
   if (D) {
     const soft = M.r > 0.25, gw = M.W - 0.3;
@@ -798,7 +799,7 @@ export function makeCar(THREE, canvasTex, opts = {}) {
       else if (r2 < 0.6) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.55, 4), K.black); a.position.set(rx0 + 0.15, top + 0.27, M.W / 2 - 0.25); a.rotation.z = 0.35; g.add(a); }
     }
   }
-  if (M.extra) M.extra({ THREE, g, box, K, pm, L, Lb, top, W: M.W, gLow, gTop, gMid, noseX, tailX, face, cyl: (rt, rb, h, m, seg, x, y, z, axis) => { const c = cylIn(THREE, rt, rb, h, m, seg); if (axis === 'x') c.rotation.z = Math.PI / 2; else if (axis === 'z') c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; } }); // model extras, merged with the rest below
+  if (M.extra) M.extra({ THREE, g, box, K, pm, L: L + bz - 0.06, Lb: Lb + bz - 0.06, top: top + bz - 0.06, W: M.W, gLow, gTop, gMid, noseX, tailX, face, cyl: (rt, rb, h, m, seg, x, y, z, axis) => { const c = cylIn(THREE, rt, rb, h, m, seg); if (axis === 'x') c.rotation.z = Math.PI / 2; else if (axis === 'z') c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; } }); // model extras, merged with the rest below
   if (M.wing) { box(0.5, 0.06, M.W, pm, -Lb + 0.25, 1.1, 0); for (const zz of [-0.7, 0.7]) box(0.08, 0.25, 0.06, pm, -Lb + 0.25, 0.97, zz); }
   if (opts.lampas) { // Lampas chase car: black racing stripes and a big L on the roof
     for (const s of [-1, 1]) box(L + Lb - 0.4, 0.02, 0.14, K.black, (L - Lb) / 2, top + 0.075, s * 0.22);
@@ -829,6 +830,13 @@ export function makeCar(THREE, canvasTex, opts = {}) {
       if (!m.color) return;
       tint(me, m.metalness > 0.6 ? CK.metal : CK.trim); });
   }
+  if (M.fancy) { // (2026-12-06, "make them look more like cars") seen from above a real car is not a rectangle: the nose and the tail
+    // draw in from the wheels on. Everything but the wheels follows the same curve, so lamps, bumpers and glass stay on the skin.
+    const xf = L - 0.72, xr = -Lb + 0.72, kf = M.taper ? M.taper[0] : 0.17, kr = M.taper ? M.taper[1] : 0.13;
+    for (const o of g.children) { if (!o.isMesh || o === blob) continue;
+      o.updateMatrix(); const geo = o.geometry = o.geometry.clone().applyMatrix4(o.matrix); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix();
+      const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), t = x > xf ? Math.min(1, (x - xf) / 0.85) : x < xr ? -Math.min(1, (xr - x) / 0.85) : 0; if (t) p.setZ(i, p.getZ(i) * (1 - (t > 0 ? kf : kr) * t * t)); }
+      p.needsUpdate = true; geo.computeVertexNormals(); } }
   pm.userData.mergeKey = pm.uuid; mergeStatic(g); // the paint stays its own material: wrecks blacken it and the drive repaints it
   { const tk = M.tum ?? 0.1, span = Math.max(0.1, top - gLow); // tumblehome: real cars are narrower at the roof than at the doors
     for (const o of g.children) { if (!o.isMesh || o === blob) continue;
