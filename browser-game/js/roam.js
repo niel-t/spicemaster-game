@@ -48,7 +48,7 @@ export function createRoam(deps) {
     get lm() { const x = player.position.x, X = CROSS.reduce((b, q) => (Math.abs(q - x) < Math.abs(b - x) ? q : b), CROSS[0]); return lmAt(X); } };
   // where Eddy is: the kade of a buurt, the Komijnstraat (or null on the home street, which has its own shopkeepers)
   const townAt = (x, z) => { if (x < CHUNKS[0].a || x > CHUNKS[CHUNKS.length - 1].b) return null; if (z < -40) return komijnTown; const c = chunks.find((q) => x >= q.a && x < q.b); return c ? c.town : null; };
-  const venueAt = (town, sign, x, z, face = 1) => { if (deps.venue && sign) deps.venue(town, sign, { x, z, face }); };
+  const venueAt = (town, sign, x, z, face = 1, dep = 1.9) => { if (deps.venue && sign) deps.venue(town, sign, { x, z, face, dep }); }; // dep: room for a terrace on that pavement (js/stoep.js)
   const LOCAL_FREE = (x, c, far) => CROSS.every((X) => Math.abs(x - X) > 7) && (!c || ((far ? c.vxF : [c.door.x, ...c.vxN]).every((v) => Math.abs(x - v) > 3.2))); // not in front of a door or a dwarsstraat
   // ---- the grid behind the kade (Tristan 2026-11-26: "complete open world ... you can only drive one street"):
   // the Komijnstraat runs parallel to the kade, one block north, and five dwarsstraten join the two, so the buurten
@@ -86,7 +86,7 @@ export function createRoam(deps) {
     });
     const gsp = []; // the Komijnstraat's stokrozen (js/stoep.js)
     { let k = 0; for (const [p0, q0] of cut(a, b, ROT_GAP, 1)) { let x = p0; for (const w of deps.spanWidths(q0 - p0, seed + 11 + k)) { const xx = x + w / 2, kk = k; if ((kk * 5 + seed) % 3 === 0 && x + w < q0 - 1) gsp.push([x + w, kk + seed]); // the north side: houses and corner shops (open where a rotonde is)
-      S.push(() => { const sg = kk % 4 === 1 ? KOMIJN_SIGNS[Math.floor((xx - CHUNKS[0].a) / 26) % KOMIJN_SIGNS.length] : null; deps.house(xx, BZ.house, w, 9, 9 + ((kk + seed) % 4) * 1.1, 0, kk + seed + 6, sg, low ? { simple: true } : {}); venueAt(komijnTown, sg, xx + (w * 0.9 / 2 - 0.72), BZ.house + 4.5 + 0.6); }); x += w; k++; } } }
+      S.push(() => { const sg = kk % 4 === 1 ? KOMIJN_SIGNS[Math.floor((xx - CHUNKS[0].a) / 26) % KOMIJN_SIGNS.length] : null; deps.house(xx, BZ.house, w, 9, 9 + ((kk + seed) % 4) * 1.1, 0, kk + seed + 6, sg, low ? { simple: true } : {}); venueAt(komijnTown, sg, xx + (w * 0.9 / 2 - 0.72), BZ.house + 4.5 + 0.6, 1, 1.0); }); x += w; k++; } } }
     if (deps.geveltuin) S.push(() => deps.geveltuin(gsp, BZ.house + 4.5, 1));
     const gate = ([p, q]) => (YARD_GATE[1] <= p || YARD_GATE[0] >= q ? [[p, q]] : [[p, YARD_GATE[0]], [YARD_GATE[1], q]].filter(([u, v]) => v - u > 1));
     for (const [p0, q0] of cut(a, b, 13, 1).flatMap(gate)) for (let p = p0; p < q0; p += 50) S.push(() => { // the south side: the back of the kade's gardens, a long brick wall with garage doors and gates, trees over it
