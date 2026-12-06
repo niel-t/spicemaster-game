@@ -6,13 +6,41 @@
 // its (made-up) transport firm, with the stickers real Dutch trucks carry: the firm's website and phone along the box, the
 // erkend-transporteur badge, a "Hoe rij ik?" number, the dode-hoek warning on the rear corners and the 80 speed disc.
 // o: { col (box colour), bg, fg (livery colours, css), who (firm), line (strapline), rear (name over the shutter), plate,
-//      freight: 'vats' | 'bags' | 'cartons', lift: 'down' | 'up', web, phone, addr, cab (cab colour, optional), eco (sticker text) }
+//      freight: 'vats' | 'bags' | 'cartons', lift: 'down' | 'up', web, phone, addr, cab (cab colour, optional), eco (sticker text), logo (LOGOS key) }
 let glassT, glassM, lampM, bayLightM;
 function mats(THREE) { if (glassM) return;
   glassT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#9fc4de'); gr.addColorStop(0.35, '#4a6f8c'); gr.addColorStop(1, '#12202c'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); x.fillStyle = 'rgba(255,255,255,.28)'; x.beginPath(); x.moveTo(8, 64); x.lineTo(22, 64); x.lineTo(50, 0); x.lineTo(36, 0); x.fill(); x.fillStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.moveTo(30, 64); x.lineTo(36, 64); x.lineTo(64, 6); x.lineTo(64, 0); x.lineTo(58, 0); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(); // the sky in the windows
 glassM = new THREE.MeshStandardMaterial({ map: glassT, roughness: 0.08, metalness: 0.35, envMapIntensity: 1.4 });
 lampM = new THREE.MeshBasicMaterial({ color: 0xfff2c8 }); bayLightM = new THREE.MeshBasicMaterial({ color: 0xfff6dc });
 }
+
+
+// the firms' logos, drawn on a canvas around (x, y) with radius r. All made up.
+export const LOGOS = {
+  // Groothandel Peper & Zn: a black peppercorn with a green leaf in a cream roundel, "& ZN" on a ribbon
+  peper: (c, x, y, r) => { c.fillStyle = '#fff4e0'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.lineWidth = r * 0.08; c.strokeStyle = '#7a3a0a'; c.stroke();
+    c.fillStyle = '#2a1a12'; c.beginPath(); c.arc(x - r * 0.12, y + r * 0.08, r * 0.42, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(x - r * 0.26, y - r * 0.06, r * 0.12, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#4a2a1a'; c.lineWidth = r * 0.03; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x - r * 0.12, y + r * 0.08, r * (0.14 + k * 0.06), -0.6 + k * 0.4, 0.4 + k * 0.4); c.stroke(); }
+    c.fillStyle = '#3a9a3a'; c.beginPath(); c.ellipse(x + r * 0.34, y - r * 0.38, r * 0.3, r * 0.14, -0.7, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#c2141e'; c.fillRect(x - r * 0.8, y + r * 0.5, r * 1.6, r * 0.32); c.fillStyle = '#fff'; c.font = `bold ${r * 0.26}px Georgia`; c.textAlign = 'center'; c.fillText('PEPER & ZN', x, y + r * 0.75); },
+  // Kaasland Koerier: a cheese wedge with wings and speed lines, in a yellow disc
+  koerier: (c, x, y, r) => { c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.lineWidth = r * 0.08; c.strokeStyle = '#0a2a6a'; c.stroke();
+    c.strokeStyle = '#0a2a6a'; c.lineWidth = r * 0.07; c.lineCap = 'round'; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(x - r * 0.85, y - r * 0.15 + k * r * 0.22); c.lineTo(x - r * 0.45, y - r * 0.15 + k * r * 0.22); c.stroke(); }
+    c.fillStyle = '#f6a01a'; c.beginPath(); c.moveTo(x - r * 0.35, y + r * 0.4); c.lineTo(x + r * 0.6, y - r * 0.3); c.lineTo(x + r * 0.62, y + r * 0.4); c.closePath(); c.fill(); c.strokeStyle = '#0a2a6a'; c.lineWidth = r * 0.05; c.stroke();
+    c.fillStyle = '#d88a10'; for (const [dx, dy, rr] of [[0.25, 0.18, 0.08], [0.45, 0.05, 0.06], [0.1, 0.3, 0.05]]) { c.beginPath(); c.arc(x + r * dx, y + r * dy, r * rr, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x + r * 0.2, y - r * 0.35, r * 0.3, r * 0.12, -0.5, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#0a2a6a'; c.lineWidth = r * 0.04; c.stroke(); },
+  // Eddy's Kruiden: the saffron lozenge with the red chilli, from Dad's spice sacks
+  eddy: (c, x, y, r) => { c.fillStyle = '#f4b81a'; c.strokeStyle = '#ffffff'; c.lineWidth = r * 0.1; c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = '#7a1712'; c.lineWidth = r * 0.04; c.beginPath(); c.moveTo(x, y - r * 0.84); c.lineTo(x + r * 0.84, y); c.lineTo(x, y + r * 0.84); c.lineTo(x - r * 0.84, y); c.closePath(); c.stroke();
+    c.fillStyle = '#d6201a'; c.beginPath(); c.ellipse(x - r * 0.05, y - r * 0.3, r * 0.34, r * 0.15, -0.6, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#2f8a3a'; c.lineWidth = r * 0.08; c.beginPath(); c.moveTo(x + r * 0.22, y - r * 0.5); c.lineTo(x + r * 0.36, y - r * 0.6); c.stroke();
+    c.fillStyle = '#7a1712'; c.fillRect(x - r * 0.95, y + r * 0.02, r * 1.9, r * 0.32); c.fillStyle = '#ffe9a8'; c.font = `bold ${r * 0.26}px Georgia`; c.textAlign = 'center'; c.fillText("EDDY'S", x, y + r * 0.27); },
+};
+// a Kaasland number plate: yellow, with the blue KL strip on the left
+function plateTex(deps, txt) { return deps.canvasTex(256, 56, (c) => { c.fillStyle = '#f4c81c'; c.fillRect(0, 0, 256, 56); c.fillStyle = '#1a3a9a'; c.fillRect(0, 0, 34, 56); c.fillStyle = '#ffd23a'; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; c.beginPath(); c.arc(17 + Math.cos(a) * 8, 18 + Math.sin(a) * 8, 1.6, 0, Math.PI * 2); c.fill(); } c.fillStyle = '#fff'; c.font = 'bold 14px Arial'; c.textAlign = 'center'; c.fillText('KL', 17, 48); c.fillStyle = '#111'; c.font = 'bold 40px Arial'; c.fillText(txt, 146, 43); c.strokeStyle = '#111'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 253, 53); }); }
+// the side of the box: the logo, the firm's name big, the strapline, a stripe in the second colour
+function sideTex(deps, o) { return deps.canvasTex(1024, 360, (c) => { c.fillStyle = o.bg; c.fillRect(0, 0, 1024, 360); c.fillStyle = o.fg; c.fillRect(0, 300, 1024, 18);
+  (LOGOS[o.logo] || LOGOS.eddy)(c, 170, 165, 125);
+  c.fillStyle = o.fg; c.textAlign = 'left'; c.font = 'bold 84px Arial'; c.fillText(o.who.toUpperCase(), 330, 160, 670); c.font = 'italic 40px Georgia'; c.fillText(o.line, 334, 228, 660); }); }
 
 export function makeBoxTruck(deps, o) {
 const { THREE } = deps; mats(THREE);
@@ -66,12 +94,12 @@ const { THREE } = deps; mats(THREE);
   for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.86, 0.62, 0.03), glassM, 2.66, 2.26, s * 1.135); add(new THREE.BoxGeometry(0.035, 0.16, 0.3), lampM, 3.765, 1.05, s * 0.95); }
   add(new THREE.BoxGeometry(3.6, 0.03, 0.14), bayLightM, (X0 + X1) / 2, Y1 - T - 0.03, 0);
   // the firm on both sides, over the cab doors and on the rear header; a Kaasland plate
-  const tex = deps.signTex([{ t: C.who.toUpperCase(), size: 46 }, { t: o.line, size: 24, color: C.fg }], C.bg, C.fg, 512, 180), lm = deps.lam({ map: tex });
+  const lm = deps.lam({ map: sideTex(deps, o) });
   for (const s of [-1, 1]) { const p = add(new THREE.PlaneGeometry(4.5, 1.58), lm, (X0 + X1) / 2, 2.2, s * (W / 2 + 0.006), s < 0 ? Math.PI : 0); p.receiveShadow = true; }
-  const small = deps.lam({ map: deps.signTex([{ t: C.who.split(' ')[0].toUpperCase(), size: 60 }], '#f2f2ee', C.bg, 256, 80) });
-  for (const s of [-1, 1]) add(new THREE.PlaneGeometry(0.8, 0.25), small, 2.6, 1.5, s * 1.157, s < 0 ? Math.PI : 0);
+  const small = deps.lam({ map: deps.canvasTex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); (LOGOS[o.logo] || LOGOS.eddy)(c, 64, 64, 58); }), transparent: true }); // the logo on the cab doors
+  for (const s of [-1, 1]) add(new THREE.PlaneGeometry(0.34, 0.34), small, 2.62, 1.38, s * 1.158, s < 0 ? Math.PI : 0);
   add(new THREE.PlaneGeometry(1.5, 0.2), deps.lam({ map: deps.signTex([{ t: o.rear, size: 44 }], C.bg, C.fg, 512, 68) }), X0 - 0.065, Y1 - 0.02, 0, -Math.PI / 2);
-  add(new THREE.PlaneGeometry(0.5, 0.11), deps.lam({ map: deps.signTex([{ t: o.plate, size: 46 }], '#f4c81c', '#111111', 256, 56) }), X0 - 0.075, 0.5, 0, -Math.PI / 2);
+  const plm = deps.lam({ map: plateTex(deps, o.plate) }); add(new THREE.PlaneGeometry(0.52, 0.114), plm, X0 - 0.075, 0.5, 0, -Math.PI / 2); add(new THREE.PlaneGeometry(0.52, 0.114), plm, 3.795, 0.58, 0, Math.PI / 2); // number plates, rear and front
   // freight that stays in the bay: stacked deep against the bulkhead, strapped, with a hand pallet truck
   { const F = deps.kit(), vat = (x, y, z, c) => F.cyl(0.21, 0.21, 0.66, c, x, y, z, 10), bag = (x, y, z) => { F.box(0.86, 0.46, 0.96, 0x2f62b8, x, y, z); F.box(0.86, 0.05, 0.96, 0xf4f2ec, x, y + 0.25, z); };
     for (const [x, z] of [[1.05, -0.6], [1.05, 0.6], [-0.15, -0.6]]) { F.box(1.0, 0.12, 1.1, 0xb08a5a, x, Y0 + 0.1, z); if (kind === 'in') { for (const [dx, dz] of [[-0.25, -0.27], [0.25, -0.27], [-0.25, 0.27], [0.25, 0.27]]) { vat(x + dx, Y0 + 0.5, z + dz, 0xc8a05a); if (x > 0.5) vat(x + dx, Y0 + 1.18, z + dz, 0xb88a48); } } else { bag(x, Y0 + 0.4, z); if (x > 0.5) bag(x, Y0 + 0.92, z); } }
@@ -108,7 +136,7 @@ function stickers(deps, o, g, X0, X1, W, Y0, Y1) {
     put(door, 0.82, 0.31, 2.62, 1.77, s * 1.163, side(s));
   }
   // on the roof, for the view from above: the firm's name big, and its fleet number
-  const roof = cv(512, 192, (c) => { c.fillStyle = o.bg; c.fillRect(0, 0, 512, 192); c.fillStyle = o.fg; c.fillRect(0, 150, 512, 42); c.font = 'bold 58px Arial'; c.textAlign = 'center'; c.fillText(o.who.toUpperCase(), 256, 92, 490); c.fillStyle = o.bg; c.font = 'bold 26px Arial'; c.fillText(`${o.web}  ·  ${o.plate}`, 256, 180); });
+  const roof = cv(512, 192, (c) => { c.fillStyle = o.bg; c.fillRect(0, 0, 512, 192); c.fillStyle = o.fg; c.fillRect(0, 160, 512, 14); (LOGOS[o.logo] || LOGOS.eddy)(c, 86, 86, 70); c.fillStyle = o.fg; c.font = 'bold 50px Arial'; c.textAlign = 'left'; c.fillText(o.who.toUpperCase(), 172, 100, 330); });
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0 - 0.3, W - 0.3), deps.lam({ map: roof })); m.rotation.x = -Math.PI / 2; m.position.set((X0 + X1) / 2, Y1 + 0.035, 0); g.add(m); }
   // the rear: dode-hoek warnings on both corners, the 80 disc, "Hoe rij ik?"
   const dode = cv(128, 128, (c) => { c.fillStyle = '#f6d21a'; c.beginPath(); c.moveTo(64, 6); c.lineTo(124, 118); c.lineTo(4, 118); c.closePath(); c.fill(); c.strokeStyle = '#111'; c.lineWidth = 6; c.stroke(); c.fillStyle = '#111'; c.fillRect(30, 70, 34, 26); c.beginPath(); c.arc(84, 98, 10, 0, Math.PI * 2); c.arc(46, 102, 7, 0, Math.PI * 2); c.fill(); c.font = 'bold 13px Arial'; c.textAlign = 'center'; c.fillText('DODE HOEK', 64, 62); });

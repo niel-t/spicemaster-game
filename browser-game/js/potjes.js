@@ -522,7 +522,7 @@ export function createPotjes(deps) {
   }
   fillKast();
   // ---- the distribution truck at Laadplaats 2: parked along the east wall, curtain open, mornings and late afternoons
-  const truck = makeBoxTruck({ THREE, kit: deps.kit, signTex: deps.signTex, lam: deps.lam, canvasTex: deps.canvasTex }, { col: 0xf4f2ec, cab: 0xc2412d, bg: '#c2412d', fg: '#ffe9a8', who: "Eddy's Kruiden", line: 'potjes voor heel Kaasland', rear: "EDDY'S KRUIDEN", plate: 'EK-77-PJ', freight: 'cartons', lift: 'up',
+  const truck = makeBoxTruck({ THREE, kit: deps.kit, signTex: deps.signTex, lam: deps.lam, canvasTex: deps.canvasTex }, { col: 0xf4f2ec, cab: 0xc2412d, bg: '#c2412d', fg: '#ffe9a8', who: "Eddy's Kruiden", line: 'potjes voor heel Kaasland', rear: "EDDY'S KRUIDEN", plate: 'EK-77-PJ', logo: 'eddy', freight: 'cartons', lift: 'up',
     web: 'www.eddyskruiden.kl', phone: '020 - KRUIDEN', addr: 'Kipkruidenkade, Kaasland', hoe: '0800-EDDYJR', eco: 'Rijdt op', eco2: 'shoarmavet' }).g;
   truck.position.set(21.05, 0, -39.9); truck.rotation.y = -Math.PI / 2; truck.visible = false; G.add(truck); // cab south, its side to the loading door
   const truckSol = deps.solid(19.85, 22.25, -43.6, -35.3); truckSol.off = true;
