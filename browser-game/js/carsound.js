@@ -1,7 +1,8 @@
 // Car sounds (Tristan 2026-12-06: "the cars that horn should be an actual horn, the bump into another should be a crash sound").
 //   horn(d, opt)   a real two-tone electric car horn: two buzzy discs a major third apart through a horn-shaped band-pass,
 //                  each car its own pitch (opt.hz), the long angry one (opt.long), quieter further off (d metres from Eddy).
-//   crash(power, d) a car-into-car crash, built like a real one (see render()): three loudness tiers, three takes each. power is the closing speed in m/s (2 a nudge, 15 a proper smash).
+//   crash(power, d) a car-into-car crash: a real CC0 recording (assets/audio/crash.mp3), softer and duller for a nudge or far off;
+//                  render() builds a stand-in if the file won't load. power is the closing speed in m/s (2 a nudge, 15 a proper smash).
 // Everything is synthesised with Web Audio (no sample files), on the game's one AudioContext: main.js calls bindAudio(getCtx)
 // once, and every module imports horn()/crash() from here.
 const fade = (d, far) => Math.max(0, 1 - (d || 0) / far);
@@ -95,19 +96,27 @@ export function createCarSound(getCtx) {
   function warm() { const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200)); let n = 0;
     const step = () => { if (n >= 3 * TAKES) return; try { take(n % 3); } catch (e) { return; } n++; idle(step, { timeout: 4000 }); };
     setTimeout(() => idle(step, { timeout: 4000 }), 6000); }
+  // the real thing (Tristan 2026-12-06 picked it): "Crash.wav" by CogFireStudios, freesound.org/s/420356, CC0 (assets/audio/CREDITS.md).
+  // Decoded on a throwaway offline context so it is ready before the game's AudioContext exists; the rendered crash above
+  // is only the stand-in if the file can't be loaded.
+  let real = null;
+  try { fetch('./assets/audio/crash.mp3').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .then((a) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(a)).then((b) => { real = b; }).catch(() => warm()); } catch (e) { /* no fetch: the stand-in */ }
   function crash(power = 6, d = 0) {
     const ac = ctx(); if (!ac) return;
-    const k = Math.min(1, Math.max(0.1, power / 14)), vol = (0.18 + 0.32 * k) * fade(d, 60); if (vol < 0.006) return;
+    const k = Math.min(1, Math.max(0.1, power / 14)), vol = (real ? 0.25 + 0.6 * k : 0.18 + 0.32 * k) * fade(d, 60); if (vol < 0.006) return;
     const now = ac.currentTime; if (now - lastCrash < 0.12) return; lastCrash = now;
-    const src = ac.createBufferSource(), g = ac.createGain(), lp = ac.createBiquadFilter();
-    src.buffer = pick(k < 0.35 ? 0 : k < 0.75 ? 1 : 2); src.playbackRate.value = 0.9 + Math.random() * 0.2;
-    lp.type = 'lowpass'; lp.frequency.value = 18000 * Math.max(0.25, fade(d, 60)); // further off, duller
-    g.gain.value = vol; src.connect(lp).connect(g).connect(ac.destination); src.start(now + 0.003);
+    const src = ac.createBufferSource(), g = ac.createGain(), lp = ac.createBiquadFilter(), t = now + 0.003;
+    lp.type = 'lowpass'; lp.frequency.value = 18000 * Math.max(0.25, fade(d, 60)) * (real && k < 0.35 ? 0.4 : 1); // further off, duller; a nudge is a duller knock
+    if (real) { src.buffer = real; src.playbackRate.value = (k < 0.35 ? 1.08 : k > 0.75 ? 0.9 : 1) * (0.95 + Math.random() * 0.1); // a heavier hit sounds a touch lower
+      g.gain.setValueAtTime(vol, t); if (k < 0.35) { g.gain.setValueAtTime(vol, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7); } } // a nudge: just the hit, not the glass
+    else { src.buffer = pick(k < 0.35 ? 0 : k < 0.75 ? 1 : 2); src.playbackRate.value = 0.9 + Math.random() * 0.2; g.gain.value = vol; }
+    src.connect(lp).connect(g).connect(ac.destination); src.start(t);
   }
   return { horn, crash, warm };
 }
 
 let shared = null;
-export function bindAudio(getCtx) { shared = createCarSound(getCtx); shared.warm(); }
+export function bindAudio(getCtx) { shared = createCarSound(getCtx); }
 export const horn = (d, opt) => { if (shared) shared.horn(d, opt); };
 export const crash = (power, d) => { if (shared) shared.crash(power, d); };
