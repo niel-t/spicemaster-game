@@ -110,7 +110,7 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
   function hud() {
     const o = R.opts, rt = R.route, kmh = Math.round(Math.abs(veh.B.v) * 3.6);
     const where = R.phase === 'street' ? `oprit <span class="an">A10</span> ${Math.max(0, Math.round(deps.exit.x - veh.B.x))} m`
-      : R.west ? `<span class="an">${rt.a}</span> the other way · knooppunt ${Math.max(0, Math.round(veh.B.x - TURN_X))} m`
+      : R.west ? `<span class="an">${rt.a}</span> the other way · knooppunt ${Math.max(0, Math.round(veh.B.x - turnX()))} m`
       : R.airIn && sch ? sch.hud()
       : veh.B.z > ZJ + 6 && Math.abs(veh.B.x - XC) < 12 ? `down to <b>${o.to}</b> · ${Math.max(0, Math.round(PARK.z - veh.B.z))} m`
       : R.up || veh.B.z > SEDGE + 1 ? `afrit ${rt.afrit}: at the top <b>right</b> ${o.to} · <b>left</b> over the snelweg, back the other way`
@@ -384,8 +384,8 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     { const g = makeWorks(); strip.add(g); works.push({ g, sol: deps.solid(0, 0, 0, 0), sol2: deps.solid(0, 0, 0, 0) }); }
     for (let i = 0; i < 2; i++) { const g = deps.makeCar({ paint: 0xff7a1a, lampas: true, model: 0 }); strip.add(g); gang.push({ g, on: false, dead: false, v: 0, cool: 0 }); }
     // what the van can't drive through: the middenberm rail, the grass beyond the vluchtstrook and the uitvoegstrook, the far side, the start
-    for (const s of [deps.solid(X0 - 60, XC - RW2 - 0.6, NEDGE - 1, NEDGE + 0.2), deps.solid(XC + RW2 + 0.6, X0 + LEN + 60, NEDGE - 1, NEDGE + 0.2), (verge[0] = deps.solid(X0 - 60, X0 + EXIT0, SEDGE, SEDGE + 30)), (verge[1] = deps.solid(X0 + EXIT0, RX0 - 3, SEDGE + 1.7, SEDGE + 30)),
-      deps.solid(X0 - 8, X0 - 7, FEDGE, SEDGE), deps.solid(X0 - 60, RX0 - 3, FEDGE - 0.7, FEDGE - 0.1)]) sols.push(s);
+    for (const s of [(cross.median = deps.solid(X0 - 60, XC - RW2 - 0.6, NEDGE - 1, NEDGE + 0.2)), deps.solid(XC + RW2 + 0.6, X0 + LEN + 60, NEDGE - 1, NEDGE + 0.2), (verge[0] = deps.solid(X0 - 60, X0 + EXIT0, SEDGE, SEDGE + 30)), (verge[1] = deps.solid(X0 + EXIT0, RX0 - 3, SEDGE + 1.7, SEDGE + 30)),
+      deps.solid(X0 - 8, X0 - 7, FEDGE, SEDGE), (cross.fedge = deps.solid(X0 - 60, RX0 - 3, FEDGE - 0.7, FEDGE - 0.1))]) sols.push(s);
     buildRamps();
     pol.build(strip); // the snelweg politie: three Kaasla's, hidden until somebody calls it in
     strip.visible = false; solidsOff(true);
@@ -521,10 +521,21 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   // one way round and out on the ring road back to the entrance or onto the A4 oprit home
   const isAir = () => !!(R.opts && (R.opts.airport || R.opts.theme === 'air'));
   const flushPaint = (K) => { if (!paintPos.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(paintPos, 3)); const nn = new Float32Array(paintPos.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); K.geo(g, W_, 0, 0, 0); paintPos.length = 0; };
-  let sch = null; const verge = []; // the fields south of the snelweg are closed off, but for Schiptagat's ring road and oprit
+  let sch = null; const verge = [], cross = {}; // the fields south of the snelweg are closed off, but for Schiptagat's ring road and oprit
   const schip = () => sch || (sch = createSchiptagat({ THREE, deps, strip, R, state, pol, veh: () => veh, finish: (a, t, s) => finish(a, t, s),
-    help: { band, stripe, dashes, flatLine, arrow, haai, lineOf, rampAt, flushPaint }, geo: { RAMP_S, RX0, SEDGE, XC, ZJ, UP, RW2 } }));
-  function airShow(on) { for (const v of verge) v.maxz = SEDGE + (on ? 4.5 : 30); if (!on && !sch) return; schip().show(on); ring.visible = !on; }
+    help: { band, bank, stripe, dashes, flatLine, arrow, haai, lineOf, rampAt, rail, flushPaint }, geo: { RAMP_S, RX0, SEDGE, NEDGE, FEDGE, RZN, XC, ZJ, UP, RW2, X0 },
+    crossOff: (off) => { for (const s of [cross.median, cross.fedge, cross.fedgeE, verge[0]]) if (s) s.off = off; } }));
+  const turnX = () => (sch && sch.on ? X0 + 200 : TURN_X); // (2026-12-06) on an airport trip the flyover lands west of the usual knooppunt, so it is further on
+  // the knooppunt after the flyover: home, or round again for another go at Schiptagat (the return loop)
+  function airKnoop(B) {
+    const J = R.job, waiting = J && J.kind === 'pickup' && !J.aboard;
+    deps.choice('Knooppunt A4 / A10', waiting ? `${J.who} is still waiting at Schiptagat. Home without him, or turn round for another go?` : 'Home along the A10, or turn round for another lap of Schiptagat?', ['Home · A10 Kipkruidenkwartier', 'Keren · terug naar Schiptagat'], (i) => {
+      if (i === 0) { R.asking = false; finish(true); return; }
+      fadeTo(() => { R.t += 15; R.west = false; R.asking = false; R.airIn = false; setLevel(false); B.x = X0 + EXIT0 - 300; B.z = Z0 + LW; B.h = Math.PI / 2; B.v = 18; Object.assign(veh.k, { vmax: hwTop(), turn: 0.95, grip: 9 }); pol.shift(B.x - turnX());
+        const Bu = deps.buurt(); if (Bu) Bu.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); deps.toast('GEKEERD', `Round the knooppunt and back on the A4: 15 seconds. Afrit ${R.route.afrit}, keep right for Schiptagat.`, 3); deps.snapCam(); }); });
+  }
+  function airShow(on) { for (const v of verge) v.maxz = SEDGE + (on ? 4.5 : 30);
+    if (on) { const xf = schip().XF; if (!cross.fedgeE) { cross.fedgeE = deps.solid(xf - 95, RX0 - 3, FEDGE - 0.7, FEDGE - 0.1); sols.push(cross.fedgeE); } cross.fedge.maxx = xf - 175; cross.fedgeE.off = false; } else if (cross.fedgeE) { cross.fedge.maxx = RX0 - 3; cross.fedgeE.off = true; } if (!on && !sch) return; schip().show(on); ring.visible = !on; }
   function setLevel(up) { R.up = up; for (const q of upSols) q.off = !R.active || !up; for (const q of lowSols) q.off = !R.active || up; }
   function solidsOff(off) { if (off) { for (const q of [...upSols, ...lowSols]) q.off = true; } else setLevel(!!R.up); for (const s of sols) s.off = off; for (const w of works) { w.sol.off = off; w.sol2.off = off; } for (const c of cams) if (c.sol) c.sol.off = off; }
   // a blue ANWB sign: lines of [text, size, colour]
@@ -542,7 +553,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   function dress(key) {
     if (scenery) { strip.remove(scenery); scenery.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
     scenery = new THREE.Group(); strip.add(scenery); spinners.length = 0;
-    const T = R.route, o = R.opts, K = deps.kit(), to = String(o.to), AIRW = isAir() ? schip().XW - 20 : 1e9; let s = 11 + key.length * 17; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    const T = R.route, o = R.opts, K = deps.kit(), to = String(o.to), AIRW = isAir() ? schip().XW - 20 : 1e9, XFL = isAir() ? schip().XF : -1e9; let s = 11 + key.length * 17; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
     const gr = new THREE.Mesh(new THREE.PlaneGeometry(LEN + 300, 440), deps.lam({ color: T.ground })); gr.rotation.x = -Math.PI / 2; gr.position.set(X0 + LEN / 2, 0, Z0 + 80); gr.receiveShadow = true; scenery.add(gr);
     // the signs: the ring, the knooppunt, the afrit
     gantry(K, X0 + 70, [[['A10', 44, '#ff5a6a'], ['Ring Kaasland', 34]], [[T.a, 44, '#ff5a6a'], [T.via, 34], [to, 30, '#ffe14a']]], ['100', '100', '100']);
@@ -600,8 +611,8 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (T.props === 'polder') K.box(LEN + 200, 0.05, 60, 0x5a8aa0, X0 + LEN / 2, 0.03, SEDGE + 130);
     if (T.props === 'air' || T.props === 'sand' || T.props === 'docks' || T.props === 'polder') for (const [tx, tz] of [[X0 + 200, SEDGE + 60], [X0 + 430, SEDGE + 78], [X0 + 640, SEDGE + 64]].filter(([tx]) => tx < AIRW)) turbine(tx, tz); // wind turbines, turning
     // sound barriers behind the far carriageway, and lamp masts in the middenberm
-    for (let x = X0 - 40, i = 0; x < RX0 - 12; x += 8, i++) K.box(7.8, 3.6, 0.3, i % 2 ? 0x5a8a6a : 0x4a7a5a, x + 4, 1.8, FEDGE - 1.0);
-    for (let x = X0 + 20; x < X0 + LEN; x += 45) { K.cyl(0.1, 0.18, 12, 0x8a8e94, x, 6, NEDGE - 0.6, 8); for (const s of [1, -1]) { K.box(0.2, 0.12, 3.6, 0x8a8e94, x, 11.9, NEDGE - 0.6 + s * 1.7, 0, s * -0.12, 0); K.box(0.5, 0.12, 0.9, 0xfff4d0, x, 11.95, NEDGE - 0.6 + s * 3.5); } } // double-armed masts, one arm over each carriageway
+    for (let x = X0 - 40, i = 0; x < RX0 - 12; x += 8, i++) if (x + 8 < XFL - 182 || x > XFL + 8) K.box(7.8, 3.6, 0.3, i % 2 ? 0x5a8a6a : 0x4a7a5a, x + 4, 1.8, FEDGE - 1.0);
+    for (let x = X0 + 20; x < X0 + LEN; x += 45) { if (Math.abs(x - XFL) < 9) continue; K.cyl(0.1, 0.18, 12, 0x8a8e94, x, 6, NEDGE - 0.6, 8); for (const s of [1, -1]) { K.box(0.2, 0.12, 3.6, 0x8a8e94, x, 11.9, NEDGE - 0.6 + s * 1.7, 0, s * -0.12, 0); K.box(0.5, 0.12, 0.9, 0xfff4d0, x, 11.95, NEDGE - 0.6 + s * 3.5); } } // double-armed masts, one arm over each carriageway
     const m = K.build(); if (m) { m.castShadow = true; m.receiveShadow = true; scenery.add(m); }
   }
   function layout() { // a different motorway every trip: where the works are and how the traffic is spread
@@ -644,7 +655,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       Object.assign(veh.k, { vmax: hwTop(), acc: o.van && o.van.turbo ? 11 : 7.5, curve: 3, turn: 0.95, grip: 9 }); // the motorway: top gear, an engine that pulls hard right up to it (curve), and steering that changes lanes instead of spinning the van
       veh.B.x = X0 + 4; veh.B.z = Z0 + LW; veh.B.h = Math.PI / 2; veh.B.v = 18; veh.gnd = null; van.position.set(veh.B.x, 0, veh.B.z);
       const air = isAir(); airShow(air); R.job = air ? (o.job || (deps.airJob && deps.airJob()) || null) : null; R.airIn = false; if (air) schip().start(R.job);
-      deps.setBounds({ x0: X0 - 6, x1: X0 + LEN + 19, z0: ZJN - 6, z1: air ? Math.max(PARK.z + 4, schip().TZ + 2) : PARK.z + 4 }); R.up = false; R.west = false; R.asking = false; setLevel(false);
+      deps.setBounds({ x0: X0 - 6, x1: X0 + LEN + 19, z0: air ? Math.min(ZJN - 6, schip().FLYZ - 10) : ZJN - 6, z1: air ? Math.max(PARK.z + 4, schip().TZ + 2) : PARK.z + 4 }); R.up = false; R.west = false; R.asking = false; setLevel(false);
       const B = deps.buurt(); if (B) { if (air) B.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); else B.setPoint(PARK.x, PARK.z, o.to); }
       R.phase = 'ring'; deps.snapCam();
       if (air) deps.toast('A10 → A4', `Schiptagat: afrit ${R.route.afrit}, on the right at the end. Keep <b>right</b> where the afrit splits and you roll straight into the airport. Trucks keep right, the works close a lane, and there is a flitspaal at 120.`, 4.4); else deps.toast(R.route.a === 'A10' ? 'A10 RING' : `A10 → ${R.route.a}`, `${o.to}: afrit ${R.route.afrit}, on the right at the end. Up the ramp, then right for the town (left takes you over the snelweg and back). Trucks keep right, the works close a lane, and there is a flitspaal at 120.`, 4);
@@ -766,9 +777,9 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     // else the ground decides (js/bikes.js puts the van on groundAt and tilts it with the slope)
     { const inDeck = Math.abs(B.x - XC) < RW2 + 1.2 && B.z > DECKA - 0.5 && B.z < DECKB + 0.5;
       if (!inDeck) { const up = groundAt(B.x, B.z) > 2.5; if (up !== R.up) setLevel(up); }
-      if (!R.west && B.z < NEDGE - 1 && !R.up) { R.west = true; deps.toast('DE ANDERE KANT OP', `Back the other way on the ${R.route.a}. At the knooppunt you can turn round, or call it a day and go home.`, 3.6); const Bu = deps.buurt(); if (Bu) Bu.setPoint(TURN_X, NEDGE - 6.5, 'knooppunt'); }
-      if (R.west && B.z > NEDGE + 0.5) { R.west = false; const Bu = deps.buurt(); if (Bu) Bu.setPoint(PARK.x, PARK.z, o.to); }
-      if (R.west && !R.asking && B.x < TURN_X) { R.asking = true; B.v = 0;
+      if (!R.west && B.z < NEDGE - 1 && B.z > FEDGE - 4 && !R.up) { R.west = true; deps.toast('DE ANDERE KANT OP', `Back the other way on the ${R.route.a}. At the knooppunt you can turn round, or call it a day and go home.`, 3.6); const Bu = deps.buurt(); if (Bu) Bu.setPoint(turnX(), NEDGE - 6.5, 'knooppunt'); }
+      if (R.west && B.z > NEDGE + 0.5) { R.west = false; const Bu = deps.buurt(); if (Bu) { if (sch && sch.on) Bu.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); else Bu.setPoint(PARK.x, PARK.z, o.to); } }
+      if (R.west && !R.asking && B.x < turnX()) { R.asking = true; B.v = 0; if (sch && sch.on) { airKnoop(B); return; }
         deps.choice('Knooppunt', `${R.route.a}, the other way. Turn round and try afrit ${R.route.afrit} again, or give up and drive home?`, [`Turn round to ${o.to}`, 'Go home'], (i) => {
           if (i === 1) { finish(false, 'OMGEKEERD', `You turned round and drove home. ${o.to} will have to wait.`); return; }
           fadeTo(() => { R.t += 15; R.west = false; R.asking = false; setLevel(false); B.x = X0 + EXIT0 - 300; B.z = Z0 + LW; B.h = Math.PI / 2; B.v = 18; Object.assign(veh.k, { vmax: hwTop(), turn: 0.95, grip: 9 }); pol.shift(B.x - TURN_X); const Bu = deps.buurt(); if (Bu) Bu.setPoint(PARK.x, PARK.z, o.to); deps.toast('GEKEERD', `Round the knooppunt and back on the ${R.route.a}: 15 seconds. Afrit ${R.route.afrit}, on the right.`, 3); deps.snapCam(); }); }); }
