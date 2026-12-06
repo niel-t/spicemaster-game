@@ -34,7 +34,7 @@ body.touch #touchUI .tp[data-k=pause]{min-width:44px;font-size:13px}
 
 /* ---------- Shooki's tips and the guide while a window is open (any input): docked at the bottom edge, and the window
    shrinks by --dockH so nothing in it is covered. The street toast waits until the window closes (main.js pauses it) ---------- */
-body.ui-modal #toast{visibility:hidden!important}
+body.ui-modal #toast:not([data-in-win="1"]){visibility:hidden!important} /* only a toast left over from before the window opened; one fired inside it (a button's result, an error) shows */
 body.ui-modal #shookitip{bottom:calc(8px + var(--dockG,0px) + env(safe-area-inset-bottom))!important;top:auto!important;left:50%!important;transform:translateX(-50%)!important;max-width:calc(100vw - 16px)}
 body.ui-modal #shookitip{padding:8px 12px!important;width:min(560px,calc(100vw - 16px))!important}
 body.ui-modal #shookitip .st-av{display:none}
