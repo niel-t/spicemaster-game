@@ -265,7 +265,7 @@ export function createLoods(deps) {
   const tableSol = [solid(HX - 7.9, HX - 5.1, HZ + 2.85, HZ + 4.35), solid(HX - 23.4, HX - 20.6, HZ + 2.85, HZ + 4.35)]; tableSol.forEach((s) => { s.off = true; });
   // Naknik spots: 3 in the shed (main.js), 2 at the hall table, 2 at the tent table (world coords + the table they face)
   // the jar line's vullers (js/potjes.js): four south of the belt, four north (the Avondploeg). [x, z, faceX, faceZ, 'jar']
-  const JAR_SPOTS = [[-27.4, -1.2], [-25.5, -1.2], [-22.6, -1.2], [-17.0, -1.2], [-25.5, -3.2], [-23.6, -3.2], [-19.6, -3.2], [-16.2, -3.2]].map(([x, z]) => [HX + x, HZ + z, HX + x, HZ - 2.2, 'jar']);
+  const JAR_SPOTS = [[-27.4, -1.2], [-25.5, -1.2], [-22.6, -1.2], [-17.0, -1.2], [-25.5, -3.5], [-23.6, -3.5], [-19.6, -3.5], [-16.2, -3.5]].map(([x, z]) => [HX + x, HZ + z, HX + x, HZ - 2.2, 'jar']);
   const SPOTS = [[HX - 6.5, HZ + 4.6, HX - 6.5, HZ + 3.6], [HX - 4.85, HZ + 3.6, HX - 6.5, HZ + 3.6], [HX - 22, HZ + 4.6, HX - 22, HZ + 3.6], [HX - 20.35, HZ + 3.6, HX - 22, HZ + 3.6]];
 
   // ---- the loading dock (upgrade): bumpers, a leveller plate and dock lights

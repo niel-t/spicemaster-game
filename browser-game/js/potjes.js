@@ -158,7 +158,7 @@ export function createPotjes(deps) {
     if (state.money < c.fee) return `The listing fee is ${fmt(c.fee)}.`;
     deps.addMoney(-c.fee, el); P.list[id] = { on: true, day: day(), short: 0 };
     deps.toast(`IN DE SCHAPPEN BIJ ${c.name.toUpperCase()}`, `${c.who}: ${LISTED[id]} From tonight the jars go out to ${c.stores} store${c.stores > 1 ? 's' : ''}.`, 7);
-    news(9, `Eddy's kruiden now at ${c.name}`, `The jars of the Kipkruidenkade boy are on the shelves of ${c.stores} ${c.name} store${c.stores > 1 ? 's' : ''}. "${c.slogan}," says ${c.who.replace(/^\S+ /, '')}, "and now with shoarma."`);
+    news(9, `Eddy's kruiden now at ${c.name}`, `The jars of the Kipkruidenkade boy are on the shelves of ${c.stores} ${c.name} store${c.stores > 1 ? 's' : ''}. "${/[.!?]$/.test(c.slogan) ? c.slogan : c.slogan + '.'} And now with shoarma," says ${c.who.replace(/^\S+ /, '')}.`);
     deps.save(); return null;
   }
   function campaign(id, cid, el) {
@@ -237,7 +237,7 @@ export function createPotjes(deps) {
   }
 
   // ------------------------------------------------------------------ the Krant
-  function stories(d) { const P = ensure(); return P.news.filter((n) => n.d === d).map(({ p, head, body }) => ({ p, head, body })); }
+  function stories(d) { const P = ensure(); return P.news.filter((n) => n.d === d).sort((a, b) => b.p - a.p).slice(0, 2).map(({ p, head, body }) => ({ p, head, body })); } // two a day at most
 
   // ------------------------------------------------------------------ the PC program: Eddy's Potjes
   const CSS = `<style>
@@ -393,7 +393,7 @@ export function createPotjes(deps) {
   ban.position.set(-21.5, 3.9, Z); g.add(ban);
   for (const dx of [-2.8, 2.8]) deps.box(0.02, 1.4, 0.02, dark, -21.5 + dx, 5.0, Z, g, false);
   // the Avondploeg: anti-fatigue mats on the far side and a second stack of trays
-  for (const x of [-25.5, -23.6, -19.6, -16.2]) deps.box(0.8, 0.02, 0.6, mt(0x2a2a2a), x, 0.012, Z - 1.05, shift2, false);
+  for (const x of [-25.5, -23.6, -19.6, -16.2]) deps.box(0.8, 0.02, 0.6, mt(0x2a2a2a), x, 0.012, Z - 1.3, shift2, false);
   for (const x of [-27.4, -25.5, -22.6, -17.0]) deps.box(0.8, 0.02, 0.6, mt(0x2a2a2a), x, 0.012, Z + 1.0, g, false);
   // jars on the belt: glass, spice and a lid, as instances; spice shows after the doser, lids after the capper, labels after the labeller
   const N = 52, SP = (X1 - X0) / N;
