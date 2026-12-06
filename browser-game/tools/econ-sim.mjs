@@ -1,9 +1,9 @@
 // Economy balance check: reads the real numbers from js/economy.js and reports, for the end of District 1, what each
-// grade earns per client and per blend, whether a 40% news swing changes a choice, and the daily trade profit against the
+// grade earns per client and per blend, whether the biggest news swing (NEWS_MAX) changes a choice, and the daily trade profit against the
 // rules before 2026-12-06 (spice / SPICE_COST, everyone paying 0.6 + 0.15 x stars, news moving every grade).
 //   node tools/econ-sim.mjs            (from browser-game/)
 // Assumptions (edit below): every client at trust 80, turf joints at control 70, all orders filled, no events or haggling.
-import { INGREDIENTS, GRADES, BLENDS, CLIENTS, SPICE_COST, qualityPay } from '../js/economy.js';
+import { INGREDIENTS, GRADES, BLENDS, CLIENTS, SPICE_COST, qualityPay, NEWS_MIN, NEWS_MAX } from '../js/economy.js';
 
 const CONTROL = 70, OWNED = ['schmatzel', 'spekbuurt', 'kroketkade', 'uitjesbuurt', 'bram'];
 const OPEN_BLENDS = ['kip', 'lams', 'slager']; // open by the end of District 1 (kebab comes with Act 2: Uitjesbuurt takes Kip)
@@ -45,12 +45,12 @@ for (const open of [['lampas', 'std'], ['lampas', 'std', 'bio']]) {
     for (const [b, x] of Object.entries(ch)) console.log(`  ${b.padEnd(7)} (${x.who}) ${x.rows.map(([n, p]) => `${n} ${W(p)}`).join(' | ')}  -> ${x.best[0]}`);
     profit[R.name] = Object.values(ch).reduce((a, x) => a + x.best[1], 0);
     const flips = [];
-    for (const sp of Object.keys(base)) for (const f of [1.4, 0.6]) { const s = blendChoices(R, open, { [sp]: f }); for (const b in s) if (s[b].best[0] !== ch[b].best[0]) flips.push(`${sp} ${f > 1 ? '+' : '-'}40%: ${b} -> ${s[b].best[0]}`); }
-    let least = null; // the smallest one-spice swing that changes a blend's best mix (news runs 25-45%)
+    for (const sp of Object.keys(base)) for (const f of [1 + NEWS_MAX, 1 - NEWS_MAX]) { const s = blendChoices(R, open, { [sp]: f }); for (const b in s) if (s[b].best[0] !== ch[b].best[0]) flips.push(`${sp} ${f > 1 ? '+' : '-'}${Math.round(NEWS_MAX * 100)}%: ${b} -> ${s[b].best[0]}`); }
+    let least = null; // the smallest one-spice swing that changes a blend's best mix (news runs NEWS_MIN-NEWS_MAX)
     for (let f = 0.05; f <= 0.9 && !least; f += 0.05) for (const sp of Object.keys(base)) for (const m of [1 + f, 1 - f]) { if (least) break; const s = blendChoices(R, open, { [sp]: m }); for (const b in s) if (!least && s[b].best[0] !== ch[b].best[0]) least = `${sp} ${m > 1 ? '+' : '-'}${Math.round(f * 100)}%: ${b} -> ${s[b].best[0]}`; }
     console.log(`  smallest one-spice swing that flips a mix: ${least || 'none up to 90%'}`);
     const perClient = new Set(clients.map((c) => open.map((g) => [g, payKg(R, c, grade[g].stars) - costKg(R, c.b, [[g, 1]])]).sort((a, b) => b[1] - a[1])[0][0]));
-    console.log(`  best grade per client: ${[...perClient].join(', ')} · best mix per blend: ${[...new Set(Object.values(ch).map((x) => x.best[0]))].join(', ')} · a 40% news swing flips: ${flips.length ? flips.join('; ') : 'nothing'}`);
+    console.log(`  best grade per client: ${[...perClient].join(', ')} · best mix per blend: ${[...new Set(Object.values(ch).map((x) => x.best[0]))].join(', ')} · the biggest news swing (${Math.round(NEWS_MAX * 100)}%) flips: ${flips.length ? flips.join('; ') : 'nothing'}`);
   }
   const [a, b] = Object.values(profit); console.log(`\n  daily trade profit (best choices, all orders filled): ${W(a)} before, ${W(b)} now (${((b / a - 1) * 100).toFixed(0)}%)`);
 }
