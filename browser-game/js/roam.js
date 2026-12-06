@@ -121,7 +121,7 @@ export function createRoam(deps) {
     const ST = deps.ST, z0 = BZ.wall, z1 = -15.5;
     S.push(() => { // a dwarsstraat: one lane of klinkers between two narrow pavements, from the kade to the Komijnstraat
       const g = new THREE.Group(), K = deps.kit();
-      flat(g, X - 2.5, X + 2.5, BZ.pS, deps.RC - 5.0, ST.bay, 0.024, true);
+      flat(g, X - 2.5, X + 2.5, BZ.pS, deps.RC - 5.0, ST.road, 0.024, true); // (2026-12-07: tarmac like the rest of the city, not klinkers)
       for (const s of [-1, 1]) { flat(g, X + s * 3.25 - 0.75, X + s * 3.25 + 0.75, z0, -7, ST.paveN, 0.014, true); const q = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, -7 - z0), deps.kerbMat); q.position.set(X + s * 2.5, 0.08, (z0 - 7) / 2); g.add(q); }
       for (let z = z0 + 6; z < -9; z += 14) deps.lamp(X - 3.3, z, K);
       for (let z = z0 + 2; z < -8; z += 2.6) deps.bollard(X + 2.75, z, K);

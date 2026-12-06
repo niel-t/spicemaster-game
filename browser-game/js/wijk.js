@@ -216,8 +216,29 @@ export function createWijk(deps) {
       for (const [p, q] of zs === SA ? segs(X0, X1, RD.rf, RING) : [[X0, X1]]) K.box(q - p, 0.01, 0.1, WH, O.x + (p + q) / 2, 0.032, O.z + zs - RW + 2);
       for (let x = X0; x < X1; x += 5.6) if (!(zs === SA && nearRing(x, RD.rf + 1))) K.box(0.1, 0.01, 1.9, WH, O.x + x, 0.032, O.z + zs - RW + 1);
     }
-    // the dwarsstraten: klinkers from the Lange straat to the Achterstraat
-    for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) { flat(X - 3, X + 3, SZ[si] + RW, SZ[si + 1] - RW, ST.bay, 0.024, true); for (const s of [-1, 1]) flat(X + s * 4.5 - 1.5, X + s * 4.5 + 1.5, SZ[si] + RW + PV, SZ[si + 1] - RW - PV, ST.paveN, 0.014, true); }
+    // the dwarsstraten from the Lange straat to the Achterstraat. (2026-12-07, Tristan: "the stone roads should be more in line
+    // with the rest of the city and clearly show a path with stuff on the walkway") Tarmac like the long streets, a dashed middle
+    // line, kerbs, and a klinker pavement on each side with Amsterdammertjes along the kerb, lamps, lindens, bikes against the
+    // garden wall, a kliko or a planter now and then
+    const DW = 3, DS = deps.kit(), DT = deps.kit(), dLamps = [];
+    const bike = (x, z, col) => { for (const dz of [-0.52, 0.52]) DS.geo(new THREE.TorusGeometry(0.32, 0.035, 4, low ? 8 : 12), 0x1e2024, x, 0.34, z + dz, 0, Math.PI / 2, 0);
+      DS.box(0.05, 0.05, 0.95, col, x, 0.62, z); DS.box(0.05, 0.42, 0.05, col, x, 0.48, z - 0.1, 0, -0.35); DS.box(0.05, 0.4, 0.05, col, x, 0.5, z + 0.42, 0, 0.3); DS.box(0.08, 0.05, 0.22, 0x1e2024, x, 0.84, z - 0.18); DS.box(0.5, 0.04, 0.04, 0x2a2c30, x, 0.9, z + 0.5); };
+    for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) {
+      const za = SZ[si] + RW, zb = SZ[si + 1] - RW, pa = za + PV, pb = zb - PV, seed = W.seed + X + si * 7;
+      flat(X - DW, X + DW, za, zb, ST.road, 0.024, true);
+      for (const s of [-1, 1]) { flat(X + s * 4.5 - 1.5, X + s * 4.5 + 1.5, pa, pb, ST.paveN, 0.014, true);
+        const q = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, pb - pa), deps.kerbMat); q.position.set(O.x + X + s * (DW + 0.05), 0.08, O.z + (pa + pb) / 2); q.receiveShadow = true; g.add(q); }
+      for (let z = pa + 1; z < pb - 1; z += 4) K.box(0.12, 0.01, 2, WH, O.x + X, 0.036, O.z + z + 1); // the dashed middle line
+      for (const s of [-1, 1]) { const xk = X + s * (DW + 0.35), xw = X + s * 5.55; let k = 0;
+        for (let z = pa + 1.6; z < pb - 1.4; z += low ? 5.2 : 2.6) { k++; const tree = k % 5 === 3, lmp = k % 10 === (s > 0 ? 7 : 2);
+          if (tree) deps.tree(O.x + xk + s * 0.25, O.z + z, 0.7, DT); else if (lmp) { deps.lamp(O.x + xk + s * 0.15, O.z + z, DS); dLamps.push([O.x + xk, O.z + z]); } else deps.bollard(O.x + xk, O.z + z, DS); }
+        // against the garden wall: a few bikes, a kliko, a planter with flowers
+        if (!low) for (let z = pa + 3, i = 0; z < pb - 3; z += 3.7, i++) { const r = (seed * 31 + i * 17 + (s > 0 ? 5 : 0)) % 7;
+          if (r < 3) for (let b = 0; b < 1 + (r % 2); b++) bike(O.x + xw - s * b * 0.05, O.z + z + b * 0.55, [0x1a3a6a, 0x2a2a2a, 0x8a1a1a, 0x2f5a34, 0xe8e4da][(i + b + seed) % 5]);
+          else if (r === 3) { DS.box(0.6, 1.0, 0.7, (i % 2 ? 0x2a4a2a : 0x2a2c30), O.x + xw, 0.5, O.z + z); DS.box(0.64, 0.06, 0.74, 0x1a1c20, O.x + xw, 1.03, O.z + z); }
+          else if (r === 4) { DS.box(0.5, 0.45, 1.4, 0x7a5a3a, O.x + xw, 0.23, O.z + z); for (let f = 0; f < 6; f++) DS.geo(new THREE.IcosahedronGeometry(0.16, 0), [0xd8202a, 0xf2c31a, 0x4a7a30][f % 3], O.x + xw, 0.55, O.z + z - 0.55 + f * 0.22); } } }
+    }
+    { const dm = DS.build(), dt = DT.build(); if (dm) { dm.castShadow = !low; g.add(dm); } if (dt) { dt.castShadow = !low; g.add(dt); } if (dLamps.length) deps.lampPool(dLamps, g); }
     { const km = K.build(); if (km) g.add(km); }
     { const pts = []; for (const zs of SZ) for (let x = X0 + 9; x < X1; x += 18) pts.push([O.x + x, O.z + zs - RW + 0.6]); deps.lampPool(pts, g); } // light under the lamps at night
     // zebras where a dwarsstraat meets a long street
