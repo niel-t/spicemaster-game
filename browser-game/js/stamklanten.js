@@ -4,7 +4,7 @@
 // Eddy sets (goedkoop / gewoon / duur). Good spice at a fair price earns hearts: more kilos, a tip, and at five hearts
 // they send a friend. Dust at a silly price loses hearts; at zero they stay away for a few days.
 // state.stam = { price: 0|1|2, open, r: { [id]: { h, q, p, day, say, away, n, miss } } }
-import { BLENDS } from './economy.js';
+import { BLENDS, qualityPay } from './economy.js';
 
 export const REGS = [
   { id: 'sjaan', name: 'Tante Sjaan', likes: 'kip', taste: 2, purse: 'krap', kg: 1, bio: 'Three floors up, forty years on the Kipkruidenkade.' },
@@ -53,7 +53,7 @@ export function createStamklanten(deps) {
       r.miss = 0;
       const b = e.blends[bid], B = BLENDS.find((x) => x.id === bid), want = g.kg + (r.h >= 4 ? 1 : 0), kg = Math.min(want, Math.floor(b.kg)), q = b.q;
       b.kg = +(b.kg - kg).toFixed(2); if (b.kg <= 0.001) delete e.blends[bid];
-      let pay = Math.round(B.value * (0.6 + 0.15 * q) * kg * P.m), dh = 0, say;
+      let pay = Math.round(B.value * qualityPay('market', q) * kg * P.m) /* the same quality curve as the market (js/economy.js QUALITY_PAY); was the old 0.6 + 0.15 x stars */, dh = 0, say;
       if (Math.round(q) >= g.taste + 1) { dh += 0.5; say = pick(GOOD); } else if (Math.round(q) >= g.taste) { dh += 0.25; say = pick(OK); } else { dh -= 0.75; say = pick(BAD); } // trust comes slowly and goes quickly
       if (s.price === 2 && g.purse !== 'ruim') { dh -= g.purse === 'krap' ? 1 : 0.5; say = pick(DEAR); }
       else if (s.price === 0 && g.purse !== 'ruim' && dh >= 0) { dh += 0.25; if (g.purse === 'krap') say = pick(CHEAP); }
@@ -84,5 +84,11 @@ export function createStamklanten(deps) {
     return h;
   }
   function bind(body, rerender) { body.querySelectorAll('[data-stamprice]').forEach((b) => b.onclick = () => { S().price = +b.dataset.stamprice; if (deps.save) deps.save(); rerender(); }); }
-  return { onDay, html, bind, ensure: S, maxHearts, known, REGS };
+  // kg the regulars take on an average market day, by the blend they like (the Mengkamer's capacity line, js/economy.js)
+  function expectKg() {
+    const out = {}; if (!state.table || state.step !== 'free') return out;
+    for (const g of known()) { const r = R(g.id); if (r.away > 0) continue; const p = Math.min(1, 0.42 + r.h * 0.1); /* the same chance onDay() uses */ out[g.likes] = (out[g.likes] || 0) + p * (g.kg + (r.h >= 4 ? 1 : 0)); }
+    return out;
+  }
+  return { onDay, html, bind, ensure: S, maxHearts, known, REGS, expectKg };
 }

@@ -2,7 +2,7 @@
 
 - **Severity:** minor (docs / test tooling; the game itself works)
 - **Device + browser + input:** any. Found on desktop 1280x720, headless Chromium 158.0.8127.88 (Playwright 1.63.0), keyboard and test hooks.
-- **Branch or commit:** `feature/agent-vault` @ b39d0da (game code the same as `840efd0`, no `browser-game/` changes in between)
+- **Branch or commit:** `feature/agent-vault` @ b39d0da (game code the same as `840efd0`, no `browser-game/` changes in between) *(commit ids from before the 2026-12-06 history rewrite: they no longer exist)*
 
 ## Steps to reproduce
 1. Serve `browser-game/` and open http://localhost:8765, click NEW GAME.

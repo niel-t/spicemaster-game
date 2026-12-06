@@ -13,9 +13,9 @@ Shared workspace for working with several Claude agents on Spicemaster. Plain ma
 ## Rules for all agents
 1. Read `context/about.md` and your own `agents/<role>.md` first.
 2. Only take tasks whose `owner` is your role. To start, set `status: in-progress`.
-3. Write results only to `outputs/<role>/`. Do NOT edit `docs/`, `browser-game/` or another role's files unless the task says so. Instead, propose the change in your output.
+3. Write results to `outputs/<role>/`, and task notes in `tasks/` (status, `## Result`, `## Question`, new tasks your role may create). Do NOT edit `docs/`, `browser-game/` or another role's files unless the task says so. Instead, propose the change in your output.
 4. When done, set `status: review` and link your output under `## Result`.
-5. Anything that settles a design question goes to `docs/decisions.md` only after the human approves it (see CONTRIBUTING.md).
+5. Anything that settles a design question goes to `docs/decisions.md` only after a human approves it in the pull request review (CONTRIBUTING.md: the other person reviews before merging).
 6. If blocked or unsure, set `status: blocked` and write the question under `## Question`.
 7. Never commit keys, tokens or `.env` files.
 

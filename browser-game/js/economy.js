@@ -31,7 +31,7 @@ for (const g of INGREDIENTS) if (g.supply) g.supply *= K; // daily lots of the s
 // Economy tuning (2026-12-06, lead designer review priority 2: make buying a real decision). Spice used to be only ~18% of
 // what a client pays, so the best grade always won and the news hardly mattered. SPICE_COST raises every base price
 // (spice is now ~35% of a Standaard Kip sale) and QUALITY_PAY below lets each client pay for quality its own way.
-// Checked with a 10-day District 1 simulation: daily trade profit about -10% (tools/econ-sim.mjs), and the best grade differs per client and blend.
+// Checked with a one-day District 1 calculation (tools/econ-sim.mjs): daily trade profit about -10%, and the best grade differs per client and blend.
 export const SPICE_COST = 2;
 for (const g of INGREDIENTS) if (!g.fixedBase) g.base = Math.round(g.base * SPICE_COST * 10) / 10;
 export const GRADES = [
@@ -398,7 +398,7 @@ export function createEconomy(deps) {
   const blendOf = (id) => ensure().blends[id] || { kg: 0, q: 0 };
 
   // the Naknikim mix today's order: PER_NAKNIK kg each, as far as the stock reaches. Grades are used cheapest
-  // or best first (the player's policy); quality = the average stars of what went in. Now and then one messes up.
+  // or best first, or spread evenly over the grades in stock (the player's policy); quality = the average stars of what went in. Now and then one messes up.
   function mix() {
     const e0 = ensure(); { const cur = BLENDS.find((x) => x.id === e0.order); if (cur && !blendOpen(cur)) e0.order = 'kip'; } // a recipe that isn't open (an old save): back to Kip
     const e = e0, n = mixers(), b = BLENDS.find((x) => x.id === e.order), help = helpKg();
@@ -410,6 +410,13 @@ export function createEconomy(deps) {
     let starKg = 0, used = 0;
     for (const [id, w] of Object.entries(b.mix)) {
       let need = kg * w / 10;
+      if (e.policy === 'spread') { // every grade in proportion to what's on the shelf: the same stars night after night (half Lampas,
+        // half Standaard gives a steady 2★ instead of 1★ one night and 3★ the next; review of #23)
+        const tot = GRADES.reduce((a, gr) => a + (e.stock[key(id, gr.id)] || 0), 0);
+        for (const gr of GRADES) { const k = key(id, gr.id), take = tot ? Math.min(e.stock[k] || 0, need * (e.stock[k] || 0) / tot) : 0; if (take <= 0) continue;
+          e.stock[k] = +(e.stock[k] - take).toFixed(2); if (e.stock[k] <= 0.001) delete e.stock[k]; starKg += take * gr.stars; used += take; }
+        continue;
+      }
       for (const gr of order) {
         const k = key(id, gr.id), take = Math.min(need, e.stock[k] || 0);
         if (take <= 0) continue;
@@ -802,13 +809,19 @@ export function createEconomy(deps) {
   function capacityHTML() {
     const e = ensure(), want = {};
     for (const c of activeClients()) if (!e.pause[c.id]) { const b = blendFor(c); want[b] = (want[b] || 0) + orderKg(c); }
+    // also the joints taken in Acts 1-3, Hakan's phone order and the walk-in regulars (an average day): they buy from the same
+    // shelves after the clients, so leaving them out said "You keep up" while they went home with nothing (review of #24)
+    const js = deps.joints ? deps.joints() : [];
+    for (const g of DISTRICT_SALES) { const n = js.filter((id) => g.ids.includes(id)).length; if (n) want[g.blend] = (want[g.blend] || 0) + n * DISTRICT_KG; }
+    if (e.phoneOrder) want.kip = (want.kip || 0) + e.phoneOrder.kg;
+    if (deps.regularsKg) for (const [id, k] of Object.entries(deps.regularsKg() || {})) if (k > 0) want[id] = (want[id] || 0) + Math.round(k);
     const total = Object.values(want).reduce((a, k) => a + k, 0); if (!total) return '';
     const b = BLENDS.find((x) => x.id === e.order) || BLENDS[0], crew = mixers() || helpKg() ? dayKg() : 0;
     let spice = crew; for (const [id, w] of Object.entries(b.mix)) spice = Math.min(spice, Math.floor(have(id) * 10 / w));
     const tonight = Math.max(0, spice), shelf = Object.keys(want).reduce((a, id) => a + Math.floor(blendOf(id).kg || 0), 0), short = total - tonight - shelf;
     const pct = (k) => Math.max(0, Math.min(100, Math.round(k / total * 100)));
     const why = !crew ? 'No Naknikim mixing: hire one at the Uitzendbureau.' : spice < crew ? `Spice runs out first: your Naknikim could mix ${crew} kg, the shelves hold enough ${b.name} spice for ${spice} kg. Order on the Kruidenbeurs.` : short > 0 ? `Your Naknikim are the limit: hire more at the Uitzendbureau (rank permitting), or buy a warehouse for room for two more.` : 'You keep up. Spare blend goes to the Groothandel in the Mengkamer.';
-    const per = Object.entries(want).map(([id, k]) => `${BLENDS.find((x) => x.id === id).name} ${k} kg`).join(' · ');
+    const per = Object.entries(want).map(([id, k]) => `${(BLENDS.find((x) => x.id === id) || { name: id }).name} ${k} kg`).join(' · ');
     return `<div class="well" style="margin-bottom:8px"><b>Capacity · tonight against tomorrow's orders</b><br>
       You mix <b>${tonight} kg</b> ${b.name} tonight${shelf ? ` and have <b>${shelf} kg</b> on the shelves` : ''}. Clients want <b>${total} kg</b> a day${Object.keys(want).length > 1 ? ` (${per}; the Naknikim mix one blend a night)` : ''}.
       <div style="height:10px;margin:5px 0 3px;background:#ddd;border:1px solid #888;display:flex"><i style="width:${pct(tonight)}%;background:#3a8a2a"></i><i style="width:${Math.min(pct(shelf), 100 - pct(tonight))}%;background:#9ac87a"></i></div>
@@ -1000,7 +1013,7 @@ export function createEconomy(deps) {
       Stock: <b>${placesUsed()} / ${places()} pallet places</b> · ${stockTotal()} / ${cap()} kg (vaten of spice + bags of blend, ${PLACE_KG} kg a pallet)<br>
       <small>Quality = the average stars of the spices that went in. Lampas grade makes ★ blends, Bio makes ★★★★★.</small></div>`;
     if (e.lastMix) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>Last night:</b> ${e.lastMix.kg ? `${e.lastMix.kg} kg ${e.lastMix.name} ${stars(Math.round(e.lastMix.q))}` : `no ${e.lastMix.name}, ${e.lastMix.why}`}${e.lastMix.oops ? `<br><i>Naknik: "${e.lastMix.oops}"</i>` : ''}</div>`;
-    h += `<div style="margin-bottom:6px">Grades: <button class="b95" data-pol="cheap" ${on(e.policy === 'cheap')}>Cheapest first</button> <button class="b95" data-pol="best" ${on(e.policy === 'best')}>Best first</button></div>`;
+    h += `<div style="margin-bottom:6px">Grades: <button class="b95" data-pol="cheap" ${on(e.policy === 'cheap')}>Cheapest first</button> <button class="b95" data-pol="best" ${on(e.policy === 'best')}>Best first</button> <button class="b95" data-pol="spread" ${on(e.policy === 'spread')} title="Every grade in proportion to your stock: the same stars every night">Spread evenly</button></div>`;
     h += '<table class="list"><tr><th>Blend</th><th>Per 10 kg</th><th>Can mix now</th><th>Order</th></tr>';
     for (const b of BLENDS) {
       if (!blendOpen(b)) continue; // recipes that aren't unlocked yet are simply not on the PC (Tristan 2026-11-29)

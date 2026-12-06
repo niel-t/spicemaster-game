@@ -10,7 +10,7 @@ How it was run: a Claude agent in the qa-tester role played from the title scree
 - **Confirmed in the screenshots:** the "Sell all (0/6)" counter stays at 0 while items sell; Shooki's bubble and leftover toasts cover buttons; the guide arrow sits on the top-left clock bar; two step counters at once ("TUTORIAL 2/7" and "SPICE TRADE 2/21"); the Day line is cut off.
 - **Confirmed in the code:** Shooki says the 300 kg starter sack is "enough for thirty kilo", and his tour says "Your Naknik mixes ten kilo a night" (`js/tutorial.js` lines 64 and 79). Both missed the ×10 bulk rescale; they should say three hundred and a hundred.
 - **Still valid despite the slow browser:** the design point. Chapter 0 asks the player to sell junk, buy the table, hire a Naknik, see Dad, ride to The Russian and see Shooki before the trade is explained, and no market day passes in that time, so the money counter never moves after hiring. The player's first suggestion (show a first blend sale soon after hiring) is worth the lead designer's look.
-- **The Russian's portrait is a photograph of a person**, unlike every other (cartoon) portrait. If it is a real person, make sure they are fine with it being on the public GitHub Pages site.
+- **The Russian's portrait is a photograph of a person**, unlike every other (cartoon) portrait. If it is a real person, make sure they are fine with it being on the public GitHub Pages site. *(Fixed 2026-12-06: replaced with a drawn portrait in the same style as the others, PR #32, and the photo was removed from the repository history.)*
 
 ## The tester's report
 
@@ -64,7 +64,7 @@ So far Eddy has made money only by selling his dad's old shoarma equipment on th
 3. **The Sell button moves after each sale.** The Kaasplaats table reflows, and with one row left the Sell button jumped left, so my click at the same spot missed. Shot: `shots/042-sold.png`. Also, the tutorial chip "Sell all (0/6)" stayed at 0/6 while I sold: `shots/041-sell1.png`.
 4. **Popups cover the button you need.** When "Buy mixing table" opened, a desktop tooltip plus the leftover "ALL SOLD!" toast covered the Buy button until I moved the mouse (`shots/045-buytable.png`). The Shooki bubble covered Wim's hire button (`shots/048-naknik.png`).
 5. **Bike clips through things.** While riding, Eddy appeared see-through inside the "Altijd Open" shop front. Shot: `shots/074-bike7.png`.
-6. **The Russian's portrait looks like a real photo of a person**, while every other portrait is a cartoon. It stands out. Shots: `shots/079-rus1.png`, `shots/084-rus6.png`.
+6. **The Russian's portrait looks like a real photo of a person**, while every other portrait is a cartoon. It stands out. Shots: `shots/079-rus1.png`, `shots/084-rus6.png` (not committed). *(Fixed 2026-12-06: replaced with a drawn portrait in the same style as the others, PR #32, and the photo was removed from the repository history.)*
 7. **Odd holster banner.** "Maboota out in public: press 1 to holster" appeared inside the shop the moment he handed me the stick (`shots/084-rus6.png`).
 8. **Guide arrow on top of the HUD.** In the last few minutes the blue guide arrow sat on the top-left clock/location bar instead of in the world (`shots/101-back1.png` to `shots/105-final.png`).
 9. **Two counters.** "TUTORIAL 1/7" vs "SPICE TRADE 1/21", plus the truncated Day 1 text (`shots/085-postshop.png`).
@@ -104,7 +104,7 @@ So far Eddy has made money only by selling his dad's old shoarma equipment on th
 - 16: objective "Visit The Russian: go inside Pandjeshuis Spasibo, east end of the street."
 - 16-21: Found "Eddy's omafiets" bike by the van, E to ride (W pedal/Shift stand on pedals). Rode east past "Altijd Open" shop to Pandjeshuis Spasibo; bike goes through NPCs/ghosted through a shop front (074 shows Eddy semi-transparent inside the Altijd Open awning). Inside pawn shop: guns on the wall, The Russian behind counter. shots 066-078.
 - 21-23: The Russian dialogue: gives "Maboota" (a stick: "never runs out of bullets"), warns police dislike sticks in public. Opened his gun shop (Handguns, SMG & Rifles, ... "Sell to the Russian"): Makarov W1.750 ... M16 W7.750, many locked "after Act 2/3". Tutorial reached 20/20: "Guns only work on missions; in the street you have the stick." shots 079-084.
-  - Odd: The Russian's portrait is a photo-like realistic face; every other portrait is a cartoon (079, 084).
+  - Odd: The Russian's portrait is a photo-like realistic face; every other portrait is a cartoon (079, 084). Fixed since (PR #32).
   - Odd: banner "Maboota out in public: press 1 to holster" shown right as it's given, inside the shop.
 - 23: END OF CHAPTER 0 'You're armed. Next: take Spekbuurt from the Lampas.' New clock HUD 'Maandag 08:01 day 1 Zonnig 12 Herfst'. Objective 'TUTORIAL 1/7 Cousin Shooki waiting outside the warehouse' while Shooki bubble says 'SPICE TRADE 1/21' (two different counters). Day 1 line: 'Free: a raid, or warehouse work and deliveries · a rest day is...' (truncated). shot 085
 - 23-25: leaving pawn shop took ~2 min: door had closed behind me ('[E] Open the door'), then door swung open to one side and blocked me. shots 086-090
@@ -112,4 +112,4 @@ So far Eddy has made money only by selling his dad's old shoarma equipment on th
 - 27-30: Shooki: "Go to the PC at the back. Open the Kruidenbeurs." Objective TUTORIAL 2/7. Walked back (Shooki follows me), got stuck on warehouse front wall beside the roller door (103), got in through the Laadzone at 29.7. A blue guide arrow sits on top of the HUD clock/location bar top-left instead of pointing in the world (101-105). Stopped at 30.1 min, inside warehouse, not yet at the PC. Money stayed W 14.345 from min 13 to 30 although HUD says "1 Naknik · mixing 100 kg a market day"; I never saw a blend sale. shots 100-105.
 
 ## Screenshots kept
-`screenshots/first-30-min/`: kaasplaats-sell-all-counter, popups-cover-buy-button, two-step-counters, guide-arrow-on-hud, russian-photo-portrait. The other 100 stayed in the session scratchpad.
+`screenshots/first-30-min/`: kaasplaats-sell-all-counter, popups-cover-buy-button, two-step-counters, guide-arrow-on-hud, russian-portrait-before-fix (the photo has since been painted over with the drawing). The other 100, including every `shots/NNN-*.png` named above, were not committed.
