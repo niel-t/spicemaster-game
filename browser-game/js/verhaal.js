@@ -25,8 +25,8 @@ const listN = (a) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')}
 export const CHAPTERS = [
   { id: 'proloog', n: 0, title: 'Proloog', name: 'De sleutels van Pa', where: 'Kipkruidenkwartier',
     stake: 'Pa hands you the keys to his old warehouse, full of junk, and one secret: somewhere in Kaasland is the recipe for De Gouden Mix.' },
-  { id: 'lampas', n: 1, title: 'Hoofdstuk 1', name: 'De Lampas', where: 'Oud-Vettenburg', faction: 'Lampas', boss: 'Jan van Kaas',
-    stake: 'The Lampas pushed Pa off his own streets with cheap, diluted spice. Take Oud-Vettenburg back, joint by joint, and win his old customers home.' },
+  { id: 'lampas', n: 1, title: 'Hoofdstuk 1', name: 'De Lampas', where: 'Oude Kaaswijk', faction: 'Lampas', boss: 'Jan van Kaas',
+    stake: 'The Lampas pushed Pa off his own streets with cheap, diluted spice. Take Oude Kaaswijk back, joint by joint, and win his old customers home.' },
   { id: 'nosh', n: 2, title: 'Hoofdstuk 2', name: 'De Noshgey Kariot', where: 'Hipsterheuvel', faction: 'Noshgey Kariot', boss: 'Goeroe Granola',
     stake: 'Across the river, the Noshgey Kariot sell bio spice at three times the price. Somewhere on their island is the first page of Pa\'s recipe.' },
   { id: 'abd', n: 3, title: 'Hoofdstuk 3', name: 'De Abdavissies', where: 'De Duistere Dokken', faction: 'Abdavissies', boss: 'De Abdavis',

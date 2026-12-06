@@ -62,7 +62,7 @@ const CONS = {
   watch: ['prijs (tijdelijk)', 'neef zegt echt maar het is mijn neef', 'waterdicht? weet niet', 'vrouw'],
 };
 const bullets = (xs) => xs.map((x) => '• ' + x).join('\n');
-const PLACES = ['Purmerend', 'Zaandam', 'Almere-Buiten', 'Hoofddorp', 'Lelystad', 'Diemen', 'Spijkenisse', 'Kipkruidenkwartier', 'Oud-Vettenburg'];
+const PLACES = ['Purmerend', 'Zaandam', 'Almere-Buiten', 'Hoofddorp', 'Lelystad', 'Diemen', 'Spijkenisse', 'Kipkruidenkwartier', 'Oude Kaaswijk'];
 
 // what McWey texts before a link
 const LINK_INTRO = [

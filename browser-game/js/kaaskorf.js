@@ -1,5 +1,5 @@
 // De Kaaskorf (2026-12-06, Tristan: "in the city centre, build De Kaaskorf, a parody of De Bijenkorf"). Kaasland's grand
-// warenhuis on the plein in Oud-Vettenburg (= het Centrum, the Dam), across the first street from the bandstand, between
+// warenhuis on the plein in Oude Kaaswijk (= het Centrum, the Dam), across the first street from the bandstand, between
 // Kaas Centraal and the Paleis. The building takes the real one on the Dam as its model: a 1914 Renaissance-style store,
 // a cream stone plinth with tall shop windows, red-brown brick floors between stone pilasters, a cornice, a slate mansard
 // with dormers, and a corner tower with a green copper dome on the Damrak side. Only the name and the logo are ours:
@@ -129,7 +129,7 @@ export function createKaaskorf(deps) {
   function extraPerk(k) { const w = S().wear; let n = 0; for (const slot of ['bril', 'horloge', 'ketting']) { const it = w[slot] && owns(w[slot]) && byId[w[slot]]; if (it && it.perk[k]) n += it.perk[k]; } return Math.min(2, n); }
   function wearAcc(id, on) { const it = byId[id]; if (!it || !owns(id)) return; S().wear[it.slot] = on ? id : null; applyAcc(); if (it.slot === 'ketting') { const wo = deps.woning(); if (wo) wo.applyOutfit(); } deps.save(); }
   function accMenu() {
-    const own = ITEMS.filter((it) => it.slot !== 'pak' && owns(it.id)); if (!own.length) return deps.toast('ACCESSOIRES', 'Nothing yet. De Kaaskorf on the plein in Oud-Vettenburg sells glasses, watches and gold.', 3.5);
+    const own = ITEMS.filter((it) => it.slot !== 'pak' && owns(it.id)); if (!own.length) return deps.toast('ACCESSOIRES', 'Nothing yet. De Kaaskorf on the plein in Oude Kaaswijk sells glasses, watches and gold.', 3.5);
     const w = S().wear, opts = own.map((it) => `${w[it.slot] === it.id ? 'Take off' : 'Wear'}: ${it.name}`);
     deps.choice('Eddy Jr.', 'Glasses, watch, gold. One of each at a time.', [...opts, 'Done'], (i) => { const it = own[i]; if (!it) return; wearAcc(it.id, w[it.slot] !== it.id); setTimeout(accMenu, 30); });
   }
@@ -449,7 +449,7 @@ export function createKaaskorf(deps) {
         if (i === 0) deps.dialogue([['Yvette van Dam', 'Glasses here on the ground floor, from Brillenhuis Van Oog to Gorgonzola Milano. Herenmode on the first: Atelier Pecorino does the suits. Watches and gold on the second, behind the glass. And lunch on the roof, with the whole plein at your feet.'], ['Yvette van Dam', 'Spend a quarter of a million with us and you get the Kaaskorf Card: 5% off. A million, and it turns gold: 10%, and the champagne upstairs is on the house.'], ['Eddy Jr.', '(A million. On clothes. Pa wore the same jacket from 1987 to 2019.)']]);
         else if (i === 1) accMenu();
         else if (i === 2) { const d = deps.day() | 0; if (s.spritz === d) return deps.dialogue([['Yvette van Dam', 'You already smell of Eau de Komijn, meneer. Any more and the dogs follow you home.']]); s.spritz = d; deps.save();
-          deps.dialogue([['Yvette van Dam', pick(['Eau de Komijn, by Maison Saffraan. Top notes of cumin, a heart of leather, and underneath... the warehouse, somehow.', 'Kardemom Noir. Very exclusive. We sell four bottles a year, three to the same man.', 'Our bestseller: Oud-Vettenburg pour Homme. Frituur and old money.'])], ['Eddy Jr.', pick(['(I smell like Pa\'s spice rack. In a good way.)', '(Shooki is going to sniff me and say nothing. That means it is good.)'])]]); }
+          deps.dialogue([['Yvette van Dam', pick(['Eau de Komijn, by Maison Saffraan. Top notes of cumin, a heart of leather, and underneath... the warehouse, somehow.', 'Kardemom Noir. Very exclusive. We sell four bottles a year, three to the same man.', 'Our bestseller: Oude Kaaswijk pour Homme. Frituur and old money.'])], ['Eddy Jr.', pick(['(I smell like Pa\'s spice rack. In a good way.)', '(Shooki is going to sniff me and say nothing. That means it is good.)'])]]); }
       });
   }
   function waiter() {

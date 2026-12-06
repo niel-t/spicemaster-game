@@ -1,4 +1,4 @@
-// Act 1, the night raid: Loempialaan (Oud-Vettenburg). De Hoge Loempia, Lowie Loempia's Lampas tower: a shoarma joint at street
+// Act 1, the night raid: Loempialaan (Oude Kaaswijk). De Hoge Loempia, Lowie Loempia's Lampas tower: a shoarma joint at street
 // level and four storeys on top of it (Tristan 2026-11-29). Cousin Shooki got in through the basement the night before and cut
 // every wire in the building, so the whole tower is dark. Every Lampas walks around with a torch, and the torch is how he sees:
 // outside the beam he only notices Eddy when they bump into each other. Eddy has Shooki's night-vision goggles (N).
@@ -156,7 +156,7 @@ export default {
   ],
   loot: [[1.5, 55.5], [29.5, 48.5], [5.5, 35.5], [1.5, 21.5], [29.5, 9.5]], // cell
   text: {
-    area: 'OUD-VETTENBURG · LOEMPIALAAN',
+    area: 'OUDE KAASWIJK · LOEMPIALAAN',
     banner: ['DE HOGE LOEMPIA', 'Shooki cut the power. Press N for night vision. Stay out of the torch beams.'],
     objective: 'Take <b>De Hoge Loempia</b>, floor by floor, in the dark. They only see you <b>in their torch beam</b>: press <b>N</b> for night vision and stay out of it. Lowie Loempia is in the <b>penthouse</b>. Grab the <b>money bags</b> (E). <span style="color:#ffd36b">Leave nobody standing.</span>',
     objectiveOwned: 'Loempialaan is <b>yours</b>. The tower is dark and empty. Drive home in the <b>Oofmobiel</b>.',

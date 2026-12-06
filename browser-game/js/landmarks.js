@@ -2,7 +2,7 @@
 // stylised take on a real building at the end of a dwarsstraat, where the street opens on a rotonde (js/rotonde.js).
 //
 //   Kipkruidenkwartier  = de Jordaan / Westelijke grachtengordel   Westerkruidkerk, Haringpoort, Noorderkruidmarkt
-//   Oud-Vettenburg      = het Centrum (Damrak, de Dam)             Centraal Frietstation, Paleis op de Damp, Frietmunttoren
+//   Oude Kaaswijk      = het Centrum (Damrak, de Dam)             Centraal Frietstation, Paleis op de Damp, Frietmunttoren
 //   Hipsterheuvel       = Amsterdam-Noord (NDSM, Overhoeks)        A'KAAS Toren, OOG Filmmuseum, NDSMoothie-werf
 //   De Duistere Dokken  = Oosterdok / Oostelijk Havengebied        NEEMO, Kruidvaartmuseum + De Kaneel, Molen De Gierige
 //   De Zandwijk         = West (Westerpark, Spaarndammerbuurt)     Moskee Al-Nour, Het Woestijnschip, Ten Dadelmarkt (+ Westershishafabriek, unused)

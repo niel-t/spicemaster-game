@@ -1,4 +1,4 @@
-// Act 1, mission 2: Sauzenbuurt (Oud-Vettenburg, the west quay). Sausfabriek Het Dunne Sausje: a stepped-gable shoarma shop on the
+// Act 1, mission 2: Sauzenbuurt (Oude Kaaswijk, the west quay). Sausfabriek Het Dunne Sausje: a stepped-gable shoarma shop on the
 // canal, with the Lampas' dilution kitchen behind and below it. Level data for the mission engine (js/mission.js); see spekbuurt.js
 // for the coordinate conventions. Built after the concept art (01_Act1_Sauzenbuurt): a rainy quay with vans, a narrow brick shop with
 // a green "Halal Shoarma" sign, and a yellow-tiled factory full of steel kettles, pipes, flour sacks, spice drums and sauce bottles,
@@ -118,7 +118,7 @@ export default eastSide({
   ],
   loot: [[1.5, 2.5], [37.5, 3.5], [33.5, 10.5], [37.5, 23.5], [12.5, 23], [29.5, 2.5]], // cell
   text: {
-    area: 'OUD-VETTENBURG · SAUZENBUURT',
+    area: 'OUDE KAASWIJK · SAUZENBUURT',
     banner: ['HET DUNNE SAUSJE', 'Sauzenbuurt. Where the Lampas water down the sauce.'],
     objective: 'Shut down <b>Het Dunne Sausje</b>: kick over the <b>four dilution kettles</b> (E) and clear out the Lampas. The sauce workers in blue caps aren\'t Lampas; they\'ll run. <span style="color:#ffd36b">Sausmeester Mayo-Mo watches from his glass office.</span>',
     objectiveOwned: 'Sauzenbuurt is <b>yours</b>. No more watery garlic sauce. Drive home in the <b>Oofmobiel</b>.',

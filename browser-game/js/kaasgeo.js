@@ -1,7 +1,7 @@
 // The geography of Kaasland, for the Map of Kaasland (kaasmap.js) and its painter (kaasaerial.js).
 // A Dutch river city laid out from scratch, in a 1200x800 map space (north is up):
 //   - De Kaas, a river across the top third, widening east into the Kaasbaai with the windmill island
-//   - Oud-Vettenburg (Act 1, Lampas): a half-ring of canals around the old centre on the south bank
+//   - Oude Kaaswijk (Act 1, Lampas): a half-ring of canals around the old centre on the south bank
 //   - Kipkruidenkwartier (home): the 19th-century grid south-west of the canal ring
 //   - Hipsterheuvel (Act 2, Noshgey Kariot): villas and gardens on the north bank, farmland further east
 //   - De Duistere Dokken (Act 3, Abdavissies): harbour basins, sheds and container yards in the south-east
@@ -74,7 +74,7 @@ export const NODES = {
 const R = (a, b, name, o = {}) => ({ a, b, name, ...o });
 export const ROADS = [
   R('rw', 'rsw', 'Ringweg', { ring: [178, 150] }), R('rsw', 'rs', 'Ringweg', { ring: [150, 90] }), R('rs', 'rse', 'Ringweg', { ring: [90, 30] }), R('rse', 're', 'Ringweg', { ring: [30, 2] }),
-  R('home', 'rsw', 'Vettenburgerweg'), R('home', 's1', 'Kipkruidenlaan'), R('s1', 'rs', 'Kipkruidenlaan'), R('home', 's2', 'Eddystraat'), R('s2', 'p1', 'Duinweg'), R('p1', 's3', 'Duinweg'), R('s3', 'rw', 'Kasbahkade'),
+  R('home', 'rsw', 'Kaaswijkerweg'), R('home', 's1', 'Kipkruidenlaan'), R('s1', 'rs', 'Kipkruidenlaan'), R('home', 's2', 'Eddystraat'), R('s2', 'p1', 'Duinweg'), R('p1', 's3', 'Duinweg'), R('s3', 'rw', 'Kasbahkade'),
   R('rw', 'wbs', 'Frietkade'), R('wbs', 'ow', 'Sauslaan'), R('rsw', 'ow', 'Frietstraat'), R('ow', 'c', 'Frietstraat'), R('rs', 'os', 'Mayolaan'), R('os', 'c', 'Mayolaan'), R('rse', 'oe', 'Bitterbalstraat'), R('oe', 'c', 'Bitterbalstraat'),
   R('wbs', 'nwb', 'Westerbrug', { bridge: 1 }), R('c', 'nc', 'Kaasbrug', { bridge: 1 }), R('re', 'neb', 'Oosterbrug', { bridge: 1 }),
   R('n1', 'n2', 'Hipsterlaan'), R('n2', 'n3', 'Hipsterlaan'), R('n3', 'n4', 'Avocadoweg'), R('n4', 'n5', 'Oatlaan'), R('n5', 'n6', 'Speltdijk'), R('n3', 'n7', 'Akkerweg'),
@@ -85,7 +85,7 @@ export const ROADS = [
 
 // the snelwegen (2026-11-26), after Amsterdam's: the A10 ring round the whole city and the motorways that leave it.
 // js/rit.js drives them (the A8 for Hipsterheuvel, the A1 for the docks, the A5 for De Zandwijk, the A4 for Schiptagat,
-// afrit S100 of the ring for Oud-Vettenburg); the painter and the map draw them here. shield: where the number sits.
+// afrit S100 of the ring for Oude Kaaswijk); the painter and the map draw them here. shield: where the number sits.
 export const HIGHWAYS = [
   { id: 'A10', ring: true, pts: [[120, 118], [330, 48], [620, 30], [900, 40], [1120, 96], [1190, 220], [1192, 470], [1130, 640], [990, 722], [820, 742], [700, 690], [600, 668], [470, 670], [380, 690], [300, 722], [190, 742], [70, 690], [30, 560], [24, 400], [40, 240]], shields: [[470, 38], [1192, 345], [905, 734], [27, 480]] },
   { id: 'A8', pts: [[620, 30], [632, 8], [640, -30]], shields: [[658, 14]] },

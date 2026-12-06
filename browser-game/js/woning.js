@@ -3,7 +3,7 @@ import { transit } from './transit.js';
 // Eddy's woning: homes, furniture, morning visitors, knacks (perks) and outfits.
 // The systems come from Neon Vice (safehouses + furniture catalogue, morning events, RPG perks, suits); the look is Spice Master's:
 // saffron, turmeric, paprika, cumin brown, cardamom green and cream, copper and kilims instead of neon and marble.
-// Three homes: Het Hok (the back room of the warehouse, free), the Bovenwoning in Oud-Vettenburg and the Grachtenpand on the Herengracht.
+// Three homes: Het Hok (the back room of the warehouse, free), the Bovenwoning in Oude Kaaswijk and the Grachtenpand on the Herengracht.
 // Het Hok is part of the street map: a lean-to on the shed's east wall, behind the parking, that Eddy walks into through a door in the shed.
 // Once Eddy buys a real house, Het Hok becomes storage (+80 kg) and he drives the Oofmobiel to visit his home (the van map has a Home button);
 // those two homes are rooms built far from the street (z = ROOM_Z), reached with a fade.
@@ -524,7 +524,7 @@ export function createWoning(deps) {
   function wardrobe() {
     const keys = Object.keys(OUTFITS).filter(outfitOK);
     const acc = deps.accMenu && deps.hasAcc && deps.hasAcc();
-    if (keys.length < 2 && !acc) return deps.toast('WARDROBE', 'Just the blue shirt for now. New clothes come with a bigger name (rank), or from De Kaaskorf in Oud-Vettenburg.', 3);
+    if (keys.length < 2 && !acc) return deps.toast('WARDROBE', 'Just the blue shirt for now. New clothes come with a bigger name (rank), or from De Kaaskorf in Oude Kaaswijk.', 3);
     const opts = keys.slice(0, 10);
     deps.choice('Eddy Jr.', 'What do I wear today?<br><small>' + opts.map((k) => `<b>${OUTFITS[k].name}</b>: ${OUTFITS[k].desc}`).join('<br>') + '</small>', [...opts.map((k) => OUTFITS[k].name + (ensure().outfit === k ? ' (on)' : '')), ...(acc ? ['Glasses, watch, gold...'] : [])], (i) => { if (i < opts.length) wear(opts[i]); else if (acc) deps.accMenu(); });
   }

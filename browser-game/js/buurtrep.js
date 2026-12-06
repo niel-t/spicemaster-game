@@ -16,7 +16,7 @@ export const BUURTEN = [
   { id: 'spekbuurt', name: 'Spekbuurt', what: 'butchers, the paid parking and Manager Kees', clients: ['spekbuurt', 'bram'], heat: 'lampas' },
   { id: 'kroketkade', name: 'Kroketkade', what: 'the quay with the snackbars and the fish stores', clients: ['kroketkade'], heat: 'lampas' },
   { id: 'uitjesbuurt', name: 'Uitjesbuurt', what: 'onion cellars and Mevrouw Ui', clients: ['uitjesbuurt'], heat: 'lampas' },
-  { id: 'vettenburg', name: 'Oud-Vettenburg', what: 'the Lampas joints you took', group: 'Oud-Vettenburg', heat: 'lampas', show: (st) => !!st.district1 },
+  { id: 'vettenburg', name: 'Oude Kaaswijk', what: 'the Lampas joints you took', group: 'Oude Kaaswijk', heat: 'lampas', show: (st) => !!st.district1 },
   { id: 'hipster', name: 'Hipsterheuvel', what: 'oat milk, beards, the Noshgey Kariot', group: 'Hipsterheuvel', heat: 'noshgey', show: (st) => !!st.act1 },
   { id: 'dokken', name: 'De Duistere Dokken', what: 'the Abdavissies\' docks', group: 'Dokken', heat: 'abdavissies', show: (st) => !!st.act2 },
   { id: 'zandwijk', name: 'De Zandwijk', what: 'the Paravim souk', group: 'Zandwijk', heat: 'paravim', show: (st) => !!st.act2 },

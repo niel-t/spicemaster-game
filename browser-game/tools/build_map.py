@@ -48,7 +48,7 @@ TERR_LABELS = {
 }
 TITLES = [  # (title, subtitle, centre, region)
     ('NOSHGEY KARIOT TERRITORY', 'Hipsterheuvel', (500, 101), 'nosh'),
-    ('LAMPAS TERRITORY', 'Oud-Vettenburg', (475, 254), 'lampas'),
+    ('LAMPAS TERRITORY', 'Oude Kaaswijk', (475, 254), 'lampas'),
     ('ABDAVISSIES TERRITORY', 'De Duistere Dokken', (754, 363), 'abd'),
     ('KIPKRUIDENKWARTIER', 'Home base', (292, 407), 'start'),
 ]

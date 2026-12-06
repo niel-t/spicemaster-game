@@ -1,4 +1,4 @@
-// Act 1 finale: Pindasausplein (Oud-Vettenburg, the south-west pier). Fort Pindasaus: the Lampas headquarters on a fortified pier.
+// Act 1 finale: Pindasausplein (Oude Kaaswijk, the south-west pier). Fort Pindasaus: the Lampas headquarters on a fortified pier.
 // Level data for the mission engine (js/mission.js); see spekbuurt.js for the coordinate conventions. Built after the concept art
 // (01_Act1_Pindasausplein): a stormy pier with watchtowers and searchlights, sandbag walls, barbed wire and armed guards, a little
 // "Halal Shawarma" kiosk at the gate, a factory hall with giant mixing hoppers, and Jan van Kaas's red office upstairs.
@@ -116,13 +116,13 @@ export default eastSide({
   ],
   loot: [[2.5, 3.5], [29.5, 1.5], [24.5, 18], [46, 2.5], [46, 18], [45.5, 30.5], [1.5, 22.5], [33.5, 22]], // cell
   text: {
-    area: 'OUD-VETTENBURG · PINDASAUSPLEIN',
+    area: 'OUDE KAASWIJK · PINDASAUSPLEIN',
     banner: ['FORT PINDASAUS', 'Pindasausplein. The Lampas headquarters. Jan van Kaas is home.'],
     objective: 'Storm <b>Fort Pindasaus</b>: cross the yard (<b>stay out of the searchlights</b>), clear the hopper factory, and take down <b>Jan van Kaas</b> in his office. <span style="color:#ffd36b">This ends the Lampas.</span>',
     objectiveOwned: 'Pindasausplein is <b>yours</b>. The Lampas are finished. Drive home in the <b>Oofmobiel</b>.',
     objectiveCleared: '<b style="color:#6ed36e">Fort Pindasaus has fallen.</b> Grab any spice crates (E), then drive home in the <b>Oofmobiel</b>.',
     resultsTitle: 'THE LAMPAS ARE FINISHED',
-    resultsHint: 'Jan van Kaas is down and Oud-Vettenburg is yours. Grab the spice crates (E), then drive home.',
+    resultsHint: 'Jan van Kaas is down and Oude Kaaswijk is yours. Grab the spice crates (E), then drive home.',
     ownedBanner: ['PINDASAUSPLEIN IS YOURS', 'Grab the spice crates, then drive home in the Oofmobiel.'],
     bossDown: ['JAN VAN KAAS IS DOWN', 'The Lampas are finished.'],
     tips: ['A searchlight beam on you brings every guard in the yard. Watch the beams and move between them, or skip the yard: a ledge along the east side of the pier leads to the barracks\' water gate.', 'Sandbags stop bullets. Barbed wire does not, but you can\'t walk through it.', 'Jan van Kaas takes five hits. Use the factory door or the barracks to reach his office.'],

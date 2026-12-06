@@ -1,4 +1,4 @@
-// Act 1, mission 3: Knoflooksteeg (Oud-Vettenburg). Afhaalluik De Knoflookbol, a takeaway hatch in a narrow alley, and the
+// Act 1, mission 3: Knoflooksteeg (Oude Kaaswijk). Afhaalluik De Knoflookbol, a takeaway hatch in a narrow alley, and the
 // Lampas gambling dens hidden in the back alley behind it. Level data for the mission engine (js/mission.js); see spekbuurt.js for
 // the coordinate conventions. Built after the concept art (01_Act1_Knoflooksteeg): a dark street of canal houses, a hatch under a
 // striped awning with a döner, and behind the wall a cluttered back alley (cables, bins, crates) that links three dens: a poker
@@ -118,7 +118,7 @@ export default eastSide({
   ],
   loot: [[2.5, 9.5], [7.5, 2.5], [25.5, 1.5], [15.5, 18], [38, 14.5], [36.5, 22.5]], // cell
   text: {
-    area: 'OUD-VETTENBURG · KNOFLOOKSTEEG',
+    area: 'OUDE KAASWIJK · KNOFLOOKSTEEG',
     banner: ['DE KNOFLOOKBOL', 'Knoflooksteeg. Dark alley, three dens, one card shark.'],
     objective: 'Take <b>De Knoflookbol</b> and the dens behind it. The back alley is dark and <b>gunfire carries</b>: go quiet and the other dens won\'t hear you. De Kaartgever deals in the poker room. <span style="color:#ffd36b">Leave nobody standing.</span>',
     objectiveOwned: 'Knoflooksteeg is <b>yours</b>. The dens are shut. Drive home in the <b>Oofmobiel</b>.',

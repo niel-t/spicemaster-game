@@ -1,4 +1,4 @@
-// Act 1, mission 1: Frietwijk (Oud-Vettenburg). Friettent De Vette Hap, the Lampas' busiest snack corner, on a rainy plaza.
+// Act 1, mission 1: Frietwijk (Oude Kaaswijk). Friettent De Vette Hap, the Lampas' busiest snack corner, on a rainy plaza.
 // Level data for the mission engine (js/mission.js); see spekbuurt.js for the coordinate conventions. Built after the concept art
 // (01_Act1_Frietwijk): a corner snackbar with a fries sign and terrace tables on the plaza, a small shop with a counter and
 // menu boards, then a huge open kitchen divided by glass partitions (four döner spits, fry stations, steel prep islands),
@@ -163,13 +163,13 @@ export default {
   ],
   loot: [[13.5, 4.5], [8.5, 7.5], [22.5, 1.5], [27.5, 6.5], [44, 3.5], [36.5, 20], [2.5, 3.5]], // cell
   text: {
-    area: 'OUD-VETTENBURG · FRIETWIJK',
+    area: 'OUDE KAASWIJK · FRIETWIJK',
     banner: ['FRIETTENT DE VETTE HAP', 'Frietwijk. The Lampas fry everything here, even the books.'],
     objective: 'Take <b>Friettent De Vette Hap</b> from the Lampas. The kitchen is all glass: <b>they can see you coming</b>, and you can see them. Friet-Fred runs it from the back office. <span style="color:#ffd36b">Leave nobody standing.</span>',
-    objectiveOwned: 'Frietwijk is <b>yours</b>. Your first foothold in Oud-Vettenburg. Drive home in the <b>Oofmobiel</b>.',
+    objectiveOwned: 'Frietwijk is <b>yours</b>. Your first foothold in Oude Kaaswijk. Drive home in the <b>Oofmobiel</b>.',
     objectiveCleared: '<b style="color:#6ed36e">Frietwijk is yours.</b> Grab any spice crates (E), then drive home in the <b>Oofmobiel</b>.',
     resultsTitle: 'FRIETWIJK TAKEN',
-    resultsHint: 'Your first joint in Oud-Vettenburg. The Lampas heartland just got smaller. Grab the spice crates (E), then drive home.',
+    resultsHint: 'Your first joint in Oude Kaaswijk. The Lampas heartland just got smaller. Grab the spice crates (E), then drive home.',
     ownedBanner: ['FRIETWIJK IS YOURS', 'Grab the spice crates, then drive home in the Oofmobiel.'],
     bossDown: ['FRIET-FRED IS DOWN', 'Fried.'],
     tips: ['The kitchen is glass: the Lampas see you through every partition. Use the steel islands and the fry line for cover.', 'Three ways in: the front door, the PERSONEEL door at the end of the terrace, and the quiet one: up the dark side alley to the delivery door.', 'The office window looks onto the kitchen. Friet-Fred will see you coming.', 'Knock a Lampas into the fry line: deep fried. Mind your own fingers.'],
