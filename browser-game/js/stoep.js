@@ -42,21 +42,44 @@ export function createStoep(deps) {
   const flowerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, color: 0xe8628a });
   const used = (id) => { const d = deps.day(); if (!state.stoep || state.stoep.day !== d) state.stoep = { day: d, done: {} }; return !!state.stoep.done[id]; };
 
-  // ---- a bench against the facade at a café or snack place (v: a wijkleven venue; face: +1 the facade looks +z, -1 it looks -z)
-  function add(v, face = 1) {
+  // ---- a terrace on the stoep at a café or snack place (v: a wijkleven venue; face: +1 the facade looks +z, -1 it looks -z;
+  // dep: how far out from the facade it may come, so the walkers keep their pavement). Left of the door, clear of it: bistro
+  // tables with chairs round them, a planter at each end, a parasol over every table that opens when people sit in the sun.
+  const PARA = [[0xf4f2ec, 0xc8402a], [0x2f6a3a, 0xf4f2ec], [0x1f4fa0, 0xf4f2ec], [0xc8402a, 0xf2c31a]];
+  function add(v, face = 1, dep = 1.9) {
     if (!v || !/^(cafe|eten)$/.test(v.kind)) return null;
-    const F = v.z - face * 0.6, bx = v.x - 1.95 * face, K = deps.kit(), g = new THREE.Group(); g.position.set(bx, 0, F); g.rotation.y = face > 0 ? 0 : Math.PI; scene.add(g);
-    const WOOD = 0x8a5a32, IRON = 0x1e3a2a;
-    K.box(1.7, 0.06, 0.4, WOOD, 0, 0.45, 0.3); K.box(1.7, 0.36, 0.05, WOOD, 0, 0.72, 0.1); // seat and back against the wall
-    for (const s of [-0.78, 0.78]) { K.box(0.05, 0.45, 0.38, IRON, s, 0.22, 0.3); K.box(0.05, 0.6, 0.05, IRON, s, 0.62, 0.12); }
-    K.cyl(0.2, 0.2, 0.03, 0xe8e2d0, 1.15, 0.6, 0.32, 14); K.cyl(0.025, 0.025, 0.6, IRON, 1.15, 0.3, 0.32, 6); K.cyl(0.14, 0.14, 0.02, IRON, 1.15, 0.01, 0.32, 10); // the bistro table at the end
-    K.cyl(0.16, 0.12, 0.3, 0xb8643a, -1.15, 0.15, 0.22, 10); for (let i = 0; i < 5; i++) K.box(0.09, 0.09, 0.09, i % 2 ? 0xd8202a : 0x3a6a2a, -1.15 + Math.cos(i * 1.3) * 0.08, 0.36 + (i % 2) * 0.05, 0.22 + Math.sin(i * 1.3) * 0.08); // geraniums
+    const F = v.z - face * 0.6, cx = v.x - 2.1 * face, g = new THREE.Group(); g.position.set(cx, 0, F); g.rotation.y = face > 0 ? 0 : Math.PI; scene.add(g);
+    const K = deps.kit(), IRON = 0x24302a, TOP = 0xe8e2d0, CHAIR = [0xc8402a, 0x2f6a3a, 0x3a3a3a, 0x8a5a32][(v.id.length) % 4];
+    const narrow = dep < 1.5, tables = narrow ? [[-1.2, 0.5], [0.6, 0.5]] : [[-1.2, 1.0], [0.55, 1.0]], seats = [];
+    const chair = (x, z, ry) => { const fx = Math.sin(ry), fz = Math.cos(ry); K.box(0.4, 0.04, 0.4, CHAIR, x, 0.45, z); K.box(0.4, 0.42, 0.04, CHAIR, x - fx * 0.2, 0.68, z - fz * 0.2, ry); for (const [a, b] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) K.box(0.03, 0.45, 0.03, IRON, x + a, 0.22, z + b); seats.push({ x, z, ry }); };
+    for (const [tx, tz] of tables) {
+      K.cyl(0.32, 0.32, 0.03, TOP, tx, 0.74, tz, 16); K.cyl(0.03, 0.03, 0.72, IRON, tx, 0.37, tz, 6); K.cyl(0.2, 0.2, 0.02, IRON, tx, 0.01, tz, 12);
+      K.cyl(0.03, 0.03, 0.09, 0xf2c31a, tx + 0.08, 0.8, tz, 6); K.cyl(0.035, 0.03, 0.1, 0xf4f2ec, tx - 0.1, 0.81, tz + 0.05, 6); // a glass of beer and a koffie
+      if (narrow) { chair(tx - 0.55, tz, Math.PI / 2); chair(tx + 0.55, tz, -Math.PI / 2); } else { chair(tx, tz - 0.55, 0); chair(tx, tz + 0.55, Math.PI); chair(tx + 0.58, tz, -Math.PI / 2); }
+    }
+    for (const ex of [-2.1, 1.2]) { K.box(0.5, 0.42, 0.42, 0x6a4a2a, ex, 0.21, narrow ? 0.3 : 0.45); K.geo(new THREE.IcosahedronGeometry(0.28, 0), 0x3a6a2a, ex, 0.6, narrow ? 0.3 : 0.45); } // planters with buxus
     const m = K.build(); if (m) { m.castShadow = !deps.low; g.add(m); }
-    const b = { v, g, face, people: [], want: 0, id: `stoep:${v.id}` };
+    // parasols: a pole always, the canopy open or folded
+    const pc = PARA[(v.id.length * 3) % PARA.length], paras = [];
+    for (const [tx, tz] of tables) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.3, 6), new THREE.MeshLambertMaterial({ color: 0xe8e2d0 })); pole.position.set(tx, 1.15, tz); g.add(pole);
+      const R = narrow ? 0.7 : 0.9, cm = new THREE.MeshLambertMaterial({ color: pc[0], side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }), rm = new THREE.MeshLambertMaterial({ color: pc[1], side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false });
+      const open = new THREE.Mesh(new THREE.ConeGeometry(R, 0.35, 8, 1, true), cm); open.position.set(tx, 2.45, tz); g.add(open);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.01, R + 0.01, 0.1, 8, 1, true), rm); rim.position.set(tx, 2.25, tz); g.add(rim); // see-through when Eddy comes close, so the people under it show
+      const shut = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 1.1, 6), new THREE.MeshLambertMaterial({ color: pc[0] })); shut.position.set(tx, 1.75, tz); g.add(shut);
+      paras.push({ open, rim, shut });
+    }
+    const b = { v, g, face, F, dep: narrow ? 1.0 : dep, cx, people: [], want: 0, seats, paras, id: `stoep:${v.id}`, on: true };
     benches.push(b);
-    deps.addInteract({ pos: () => new THREE.Vector3(bx, 0, F + face * 1.3), r: 1.4, enabled: () => g.visible && b.people.filter((p) => p.visible).length >= 2 && !deps.busy(),
+    deps.addInteract({ pos: () => new THREE.Vector3(cx, 0, F + face * (b.dep + 0.5)), r: 1.6, enabled: () => g.visible && b.on && b.people.filter((p) => p.visible).length >= 2 && !deps.busy(),
       label: () => (used(b.id) ? 'Terras · proost' : 'Terras · geef een rondje (W 25)'), act: () => round(b) });
     return b;
+  }
+  // the walkers' lane past a terrace: out round it (main.js asks this for every walker on the kade and the quay)
+  function lane(x, z) {
+    for (const b of benches) { if (!b.on || !b.g.visible) continue; if (Math.abs(x - b.cx) > 4.6) continue;
+      const edge = b.F + b.face * (b.dep + 0.45); if (b.face > 0 ? z < edge && z > b.F : z > edge && z < b.F) return edge; }
+    return null;
   }
   function round(b) {
     if (used(b.id)) { deps.dialogue([['Het terras', pick(['Proost, Eddy!', 'Op Freddy\'s zoon!', 'Weer eentje? Nee hoor, morgen weer.'])]]); return; }
@@ -75,11 +98,12 @@ export function createStoep(deps) {
     let base = night ? 1.2 : (w.id === 'zon' || w.id === 'hitte' ? 2.6 : 1.6) * w.out;
     if (w.id === 'vorst' || w.id === 'sneeuw') base = 0.9;
     const luck = ((b.v.id.length * 31 + hb * 17 + deps.day() * 7) % 10) / 10;
-    return Math.max(0, Math.min(deps.low ? 1 : 2, Math.floor(base + luck - 0.4)));
+    return Math.max(0, Math.min(deps.low ? 2 : 4, Math.floor(base * 1.6 + luck - 0.3)));
   }
   function seat(b, i) {
+    const order = [0, 3, 1, 4, 2, 5], st = b.seats[order[i] % b.seats.length];
     const p = deps.makePerson(SITTERS[(b.v.id.length + i * 2) % SITTERS.length]); b.g.add(p); deps.sit(p, 0.47);
-    p.position.set(-0.45 + i * 0.75, 0, 0.36); p.rotation.y = 0; p.visible = false; p.userData.cupPh = i * 2.1; b.people.push(p); return p;
+    p.position.set(st.x - Math.sin(st.ry) * 0.05, 0, st.z - Math.cos(st.ry) * 0.05); p.rotation.y = st.ry; p.visible = false; p.userData.cupPh = i * 2.1; b.people.push(p); return p;
   }
 
   // ---- geveltuintjes: stokrozen in a strip against the facade, from x0 to x1 at the facade line z (face as above)
@@ -109,7 +133,9 @@ export function createStoep(deps) {
         const d = Math.hypot(b.g.position.x - P.x, b.g.position.z - P.z);
         b.near = d < 55 && !hide; b.g.visible = d < 95 && !hide;
         if (!b.g.visible) continue;
-        b.want = wantAt(b);
+        const h = deps.hour(); b.on = b.v.kind === 'eten' ? h >= 11 && h < 24 : h >= 9 && h < 26.5; // outside the hours the terrace is stacked inside
+        b.want = b.on ? wantAt(b) : 0; for (let k = 0; k < b.g.children.length; k++) b.g.children[k].visible = b.on || b.g.children[k].isSkinnedMesh;
+        const w = deps.weather(), sunny = b.want > 0 && !(h >= 21 || h < 7) && w.wet < 0.5; for (const q of b.paras) { q.open.visible = q.rim.visible = b.on && sunny; q.shut.visible = b.on && !sunny; }
         while (b.near && b.people.length < b.want && built < 1) { seat(b, b.people.length); built++; } // one new person a tick: no hitch
         b.people.forEach((p, i) => { p.visible = i < b.want; });
       }
@@ -117,8 +143,9 @@ export function createStoep(deps) {
     for (const b of benches) {
       if (!b.near) continue;
       for (const p of b.people) if (p.visible) { deps.animate(p, 0, dt); const u = p.userData; u.cupPh += dt; if (u.arms && u.arms[1]) u.arms[1].rotation.x = -0.9 - Math.max(0, Math.sin(u.cupPh * 0.7)) * 0.6; }
+      { const d = Math.hypot(b.g.position.x - P.x, b.g.position.z - P.z), op = d < 4 ? 0.22 : d < 9 ? 0.22 + (d - 4) / 5 * 0.5 : 0.72; for (const q of b.paras) { q.open.material.opacity = op; q.rim.material.opacity = Math.min(1, op + 0.1); } }
       if (sayCd <= 0 && !deps.busy()) { const p = b.people.find((q) => q.visible); if (p && Math.hypot(b.g.position.x - P.x, b.g.position.z - P.z) < 3.6) { sayCd = 11; const h = deps.hour(), w = deps.weather(); deps.say(p, pick(h >= 22 || h < 6 ? CHAT.nacht : CHAT[w.id] || CHAT.bewolkt), '#6a8ab0'); } }
     }
   }
-  return { add, geveltuin, update, get benches() { return benches; }, get gardens() { return gardens; } };
+  return { add, lane, geveltuin, update, get benches() { return benches; }, get gardens() { return gardens; } };
 }
