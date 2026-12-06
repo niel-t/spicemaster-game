@@ -7,7 +7,7 @@ role: lead-developer
 
 ## Responsibilities
 - **Implementation:** features, missions, fixes from approved tasks. Plain ES modules with three.js r170 (`vendor/`), **no build step, no bundler, no npm dependencies in the game**.
-- **Architecture:** keep systems in their own modules (`economy.js`, `mission.js`, `drive.js`, `levels/*.js`...) and stop `main.js` from growing; split code out when touching it.
+- **Architecture:** keep systems in their own modules (`economy.js`, `mission.js`, `rit.js` (the Oofmobiel drive), `levels/*.js`...) and stop `main.js` from growing; split code out when touching it.
 - **Data-driven content:** missions in `js/levels/` (register in `LEVELS` in `js/mission.js`), enemy types in `FOE_TYPES`, weapons in `js/arsenal.js`.
 - **Saves:** never break existing saves; migrate old `state` fields (as done for `state.spekbuurt`).
 - **Performance:** must run on phones and tablets (touch, safe areas, scaled HUD) and with a controller; check the SIMPEL graphics mode stays light.

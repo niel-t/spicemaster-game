@@ -193,6 +193,10 @@ export function createGunShop({ mission, state, $, addMoney, beep, save, kitText
     for (const b of $('gsTabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === q.sec);
     $('gsCard').innerHTML = card(q);
     const r = $('gsList').querySelector('.gsR.sel'); if (r && !keep) r.scrollIntoView({ block: 'nearest' });
+    { // phone: the tabs are one sideways-scrolling row; keep the active one in view when ← → change section (only the row scrolls, not the page)
+      const bar = $('gsTabs'), t = bar.querySelector('button.on');
+      if (t && bar.scrollWidth > bar.clientWidth) { const l = t.offsetLeft - bar.offsetLeft, rgt = l + t.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (rgt > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = rgt - bar.clientWidth + 8; }
+    }
   }
   const pay = (n, el) => { if (state.money < n) { sfx('no'); say(RU_POOR); return false; } addMoney(-n, el); return true; };
   const done = (t) => { sfx('buy'); save(); kitText(); render(true); if (t) say(t); };

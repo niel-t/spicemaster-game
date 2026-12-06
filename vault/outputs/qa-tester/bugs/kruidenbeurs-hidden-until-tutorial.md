@@ -2,7 +2,7 @@
 
 - **Severity:** minor (docs and test plan vs game; very likely the game works as intended)
 - **Device + browser + input:** desktop 1280x720, headless Chromium 158.0.8127.88 (Playwright 1.63.0), keyboard + mouse
-- **Branch or commit:** `feature/agent-vault` @ b39d0da (game code the same as `840efd0`)
+- **Branch or commit:** `feature/agent-vault` @ b39d0da (game code the same as `840efd0`) *(commit ids from before the 2026-12-06 history rewrite: they no longer exist)*
 
 ## Steps to reproduce
 1. New game. Talk to Freddy Sr. (E), list the 6 junk items (E at each), log in to the PC (E), sell all 6 on Kaasplaats.

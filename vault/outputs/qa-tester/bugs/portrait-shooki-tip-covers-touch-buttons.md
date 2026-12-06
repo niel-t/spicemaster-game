@@ -2,7 +2,7 @@
 
 - **Severity:** minor. The tip can be closed, but while it is open RELOAD can't be used in portrait, and a player who taps RELOAD turns off every future tip by accident.
 - **Device + browser + input:** Playwright `iPhone 13` emulation, **portrait** 390x664 CSS px (isMobile, hasTouch), headless Chromium 158.0.8127.88, touch input (taps through Playwright / CDP touch events). Landscape (664x390) is **not** affected: there the compact HUD (`html.hux`, `body.hux-compact`) folds the tip into a one-line "TIK OM TE LEZEN" pill at the top.
-- **Branch or commit:** `feature/agent-vault` @ b39d0da (game code the same as `840efd0`)
+- **Branch or commit:** `feature/agent-vault` @ b39d0da (game code the same as `840efd0`) *(commit ids from before the 2026-12-06 history rewrite: they no longer exist)*
 
 ## Steps to reproduce
 1. Open the game on a phone (or iPhone 13 emulation) in portrait. Start a new game with touch and get to Spekbuurt (in the test: `__sme.startLevel('spekbuurt')` with a Makarov in the loadout).

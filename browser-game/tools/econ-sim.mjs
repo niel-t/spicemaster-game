@@ -3,6 +3,8 @@
 // rules before 2026-12-06 (spice / SPICE_COST, everyone paying 0.6 + 0.15 x stars, news moving every grade). Now Lampas ignores the news but never costs more than Standaard.
 //   node tools/econ-sim.mjs            (from browser-game/)
 // Assumptions (edit below): every client at trust 80, turf joints at control 70, all orders filled, no events or haggling.
+// A half-and-half mix (e.g. lampas+std) is what the Mengkamer's "Spread evenly" grade setting makes; Cheapest/Best first use up one grade at a time.
+// Not covered: a different grade per spice (e.g. Lampas komijn only), which the player can also stock.
 import { INGREDIENTS, GRADES, BLENDS, CLIENTS, SPICE_COST, qualityPay, NEWS_MIN, NEWS_MAX } from '../js/economy.js';
 
 const CONTROL = 70, OWNED = ['schmatzel', 'spekbuurt', 'kroketkade', 'uitjesbuurt', 'bram'];

@@ -21,13 +21,13 @@ Task: [[tasks/qa-baseline-smoke-test]] · Role: [[agents/qa-tester]] · Date: 20
 
 ## Environment
 - Game: `browser-game/` served with `python3 -m http.server 8765`, http://localhost:8765
-- Repo: branch `feature/agent-vault`, `git rev-parse --short HEAD` = **b39d0da** at report time (840efd0 when the run started; the commits in between are vault-only, with no `browser-game/` changes, so the game code is the same as `main`)
+- Repo: branch `feature/agent-vault`, `git rev-parse --short HEAD` = **b39d0da** at report time (ids from before the 2026-12-06 history rewrite; they no longer exist) (840efd0 when the run started; the commits in between are vault-only, with no `browser-game/` changes, so the game code is the same as `main`)
 - Browser: headless Chromium **158.0.8127.88** (Playwright 1.63.0, Node 22.23.5), `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`. WebGL rendered correctly, at about **2.5 fps** (software rendering).
 - Viewports (deviceScaleFactor 1):
   - Desktop 1280x720, keyboard + mouse
   - Playwright `iPhone 13` landscape: 664x390 viewport, isMobile, hasTouch, iPhone user agent, touch input
   - Playwright `iPhone 13` portrait: 390x664, same as above. This is Chromium with an iPhone profile, not real iOS Safari / WebKit.
-- Scripts: `/tmp/claude-0/s/069239291650/scratchpad/qa/` (`desktop.js` real-input Chapter 0, `rest.js` title / Kruidenbeurs / pause, `m2.js` mission + drive, `street.js` street driving). Not committed.
+- Scripts (in a session scratchpad, not committed; gone now): `qa/` (`desktop.js` real-input Chapter 0, `rest.js` title / Kruidenbeurs / pause, `m2.js` mission + drive, `street.js` street driving). Not committed.
 
 ## How each step was driven
 - **Movement:** walking with WASD at 2.5 fps is too slow to script, so Eddy was teleported next to each target (`__sme.player.position.set`). The **interaction itself** was always the real key or tap (E / Space / F / R / Backspace / P, clicks, taps on the touch buttons, a CDP touch drag on the right thumbstick).
