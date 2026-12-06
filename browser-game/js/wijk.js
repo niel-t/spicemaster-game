@@ -17,13 +17,13 @@ export const WIJKEN = {
     signs: ['FRITUUR DE VETTE HAP', 'CAFE HET VETTE VARKEN', 'GOKHAL JACKPOT', 'SLAGERIJ VAN KAAS', 'TABAK & LOTTO', 'SNACKBAR OUD-VET', 'KROEG DE LAMP', 'PATAT SPECIAAL'] },
   nosh: { name: 'Hipsterheuvel', real: 'Amsterdam-Noord', gang: 'Noshgey Kariot', seed: 23, at: 1, colors: [0xf2c8d0, 0xcfe8d8, 0xf6e7b0, 0xc8dcf2, 0xe8d0f0, 0xf4d4b8], tree: 2,
     signs: ['HAVERMELKBAR', 'YOGA & KOMBUCHA', 'FIETSCAFE DE KETTING', 'VINTAGE', 'BARBIER BAARD', 'PLANTENWINKEL', 'BROODJE AVOCADO', 'COWORKING'] },
-  docks: { name: 'De Duistere Dokken', real: 'het Oosterdok', gang: 'Abdavissies', seed: 37, at: 2, colors: [0x3a4450, 0x4a4038, 0x2e3a44, 0x5a5048, 0x38424a], brick: true, tree: 0,
+  docks: { name: 'De Duistere Dokken', real: 'het Oosterdok', gang: 'Abdavissies', seed: 37, at: 2, colors: [0x3a4450, 0x4a4038, 0x2e3a44, 0x5a5048, 0x38424a], brick: true, old: 'pakhuis', tree: 0,
     signs: ['SCHEEPSHANDEL', 'HAVENCAFE HET ANKER', 'VISHAL', 'TOUW & ZEIL', 'DOUANE', 'CONTAINERVERHUUR', 'ZEEMANSHUIS', 'KRAANVERHUUR'] },
   sand: { name: 'De Zandwijk', real: 'Amsterdam-West', gang: 'Paravim', seed: 53, at: 3, colors: [0xe8d2a0, 0xf2ead8, 0xd8a868, 0xc87848, 0xf0dcb0], ground: 0xd8b878, tree: 0,
     signs: SAND_SIGNS, cycle: true, flats: true, messy: true }, // (2026-12-06) 90s galerijflats, not well kept, rubbish on the street // (2026-12-06) a shoarma zaak on every corner, each with its own logo (js/shoarma.js), in turn up the street
   // De Peperpijp (2026-11-27): no gang, no joints. The old quarter round the Albert Kuipmarkt, off the A10 at S109, where the
   // spoed customers have their kitchens (js/spoed.js). Always open: Eddy drives the bags here and unloads at the kerb.
-  pijp: { name: 'De Peperpijp', real: 'De Pijp', market: true, gang: 'customers', seed: 89, at: 5, colors: [0x8a4a3a, 0x9a5a44, 0x6a3a30, 0x7a4a38, 0xa0644a], brick: true, tree: 1,
+  pijp: { name: 'De Peperpijp', real: 'De Pijp', market: true, gang: 'customers', seed: 89, at: 5, colors: [0x8a4a3a, 0x9a5a44, 0x6a3a30, 0x7a4a38, 0xa0644a], brick: true, old: 'pijp', tree: 1,
     shops: ['Grillroom Zuid', 'Restaurant De Lepel', 'Kapsalon King', 'Snackbar Bij Henk', 'Eetcafé Het Kuipje', 'Toko Sranang', 'Shoarma Ferdinand Bol', 'Nachtwinkel Abdel'],
     signs: ['ALBERT KUIPMARKT', 'BRUIN CAFE DE ZWAAN', 'FIETSENMAKER', 'STROOPWAFELS', 'HARING & ZO', 'BLOEMEN', 'KAPPER', 'SIGARENMAGAZIJN'],
     intro: 'Albert Kuipmarkt, terrasjes, bakfietsen. Your spoed customers have their kitchens here. The A10 oprit is at the east end of this street.' },
@@ -45,7 +45,7 @@ const SA = SZ[0], PLEIN = [0, 1]; // strip, block
 //       signTex, addInteract, toast, dialogue, choice, setBounds, snapCam, setArea, makeVan, fadeTo(fn, hold, card), route(x, z, label) / route(null),
 //       joints(key) -> [{ name, id, open(), owned(), retaken() }], raid(id), clientLine(id), goHome(), dismount(), busy(), low,
 //       adoptVan(van, solid) -> the ride system's vehicle, mount(v), riding() -> vehicle | null, isOpen(key), trip({ from, to, theme, onDone })
-const RING_WIJK = { car: (DIMS.wijk.ra + DIMS.wijk.ro) / 2 + 0.2, walk: (DIMS.wijk.rf + DIMS.wijk.rw) / 2, L: 10, Lw: 13 };
+const RING_WIJK = { car: (DIMS.wijk.ra + DIMS.wijk.ro) / 2 + 0.2, walk: (DIMS.wijk.rf + DIMS.wijk.rw) / 2, L: 10, Lw: 13, D: DIMS.wijk }; // (D: the rotonde's own measures, for who gives way where: js/straatleven.js)
 export function createWijk(deps) {
   const { THREE, scene, player } = deps;
   const towns = {};
@@ -257,7 +257,7 @@ export function createWijk(deps) {
     }
     // houses. Rows facing south (their fronts to the camera) carry the joints and the shops.
     const jl = deps.joints(key), spots = [];
-    const opt = (k) => (W.colors ? { color: W.colors[(k * 7 + W.seed) % W.colors.length], brick: !!W.brick, ...(W.flats ? { flat: true } : {}) } : {}); // (De Zandwijk: worn galerijflats, main.js flatFacade)
+    const opt = (k) => (W.colors ? { color: W.colors[(k * 7 + W.seed) % W.colors.length], brick: !!W.brick, ...(W.flats ? { flat: true } : {}), ...(W.old ? { old: W.old } : {}) } : {}); // (De Zandwijk: worn galerijflats, main.js flatFacade)
     const row = (x0, x1, zc, facing, seed, shops) => {
       const j = shops && jrow.get(x0 + '|' + zc);
       if (!j) { run(x0, x1, zc, facing, seed, shops); return; }

@@ -156,6 +156,19 @@ const B = {
     geo(new T.CylinderGeometry(10, 10, 52, h.low ? 10 : 18, 1, true, Math.PI / 2, Math.PI).rotateZ(Math.PI / 2), 0x8a9aa6, 0, 3.5, -20);
     for (let x = -24; x <= 24; x += h.low ? 12 : 6) geo(new T.TorusGeometry(10, 0.18, 4, h.low ? 10 : 18, Math.PI), 0x4a5058, x, 3.5, -20, 0, Math.PI / 2, 0);
     h.sign([['CENTRAAL FRIETSTATION', 54]], 9, 1.0, 0, 7.9, 1.13, '#1a1a1a', '#e8c868');
+    // (2026-12-06) the Cuypers dressing: stone pilasters and arches round the windows, gilded panels under them, quoins on the
+    // towers, pinnacles on every corner, a golden wind dial on the east tower and a gilded rose in the middle gable
+    const { K, X, Z, low } = h;
+    for (const s of [-1, 1]) { const x = s * 14.5, st = low ? 3.45 : 2.3;
+      for (let d = -7.5; d <= 7.51; d += 3.75) bx(0.4, 11.6, 0.3, STONE, x + d, 0, 0.25);
+      if (!low) for (let r = 0; r < 3; r++) for (let wx = x - 7 + st / 2; wx <= x + 7 - st / 2 + 0.01; wx += st) { geo(new T.TorusGeometry(0.72, 0.13, 3, 8, Math.PI), STONE, wx, 1.2 + r * 4.2 + 2.6, 0.12); K.box(0.9, 0.42, 0.08, r ? GOLD : STONE2, X + wx, 1.2 + r * 4.2 - 0.42, Z + 0.1); }
+      for (const d of [-7.4, 7.4]) { cy(0, 0.32, 1.8, SLATE, x + d, 12, -0.1, 4, 0, Math.PI / 4); geo(new T.SphereGeometry(0.16, 6, 4), GOLD, x + d, 13.95, -0.1); } }
+    geo(new T.CylinderGeometry(1.3, 1.3, 0.2, low ? 10 : 18).rotateX(Math.PI / 2), GOLD, 0, 16.8, 0.98); geo(new T.CylinderGeometry(0.85, 0.85, 0.22, low ? 8 : 14).rotateX(Math.PI / 2), 0xd8202a, 0, 16.8, 1.0);
+    for (const sx of [-1, 0, 1]) { cy(0, 0.3, 1.6, STONE2, sx * 6.8, sx ? 15 : 19, 0.7, 4, 0, Math.PI / 4); geo(new T.SphereGeometry(0.15, 6, 4), GOLD, sx * 6.8, sx ? 16.7 : 20.7, 0.7); }
+    for (const s of [-1, 1]) { const x = s * 5.6;
+      if (!low) for (let y = 0.6; y < 23.5; y += 1.2) for (const cx of [-1, 1]) { const long = Math.round(y / 1.2) % 2; K.box(long ? 0.9 : 0.5, 0.55, 0.12, STONE, X + x + cx * (2.3 - (long ? 0.45 : 0.25)), y, Z + 1.45); }
+      for (const cx of [-1.8, 1.8]) for (const cz of [-0.9 - 1.8, -0.9 + 1.8]) { cy(0, 0.25, 1.5, SLATE, x + cx, 27.2, cz, 4, 0, Math.PI / 4); geo(new T.SphereGeometry(0.12, 6, 4), GOLD, x + cx, 28.8, cz); } }
+    { const wx = 5.6; geo(new T.TorusGeometry(0.8, 0.07, 4, 16), 0x1a1a1a, wx, 22.2, 1.62); K.box(1.9, 0.12, 0.06, 0x1a1a1a, X + wx, 22.2, Z + 1.64, 0, 0, 0.6); } // the wind dial: its pointer, not hands
   },
   paleis(h) {
     const { bx, cy, wins, pediment, geo, T, K, X, Z } = h;
@@ -170,6 +183,15 @@ const B = {
     geo(new T.SphereGeometry(2.7, h.low ? 8 : 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), COPPER, 0, 27.2, cz, 0, 0, 0, 1, 1.25, 1); cy(0.6, 0.7, 1.6, STONE2, 0, 30.4, cz, 8); cy(0, 0.7, 0.8, COPPER, 0, 32, cz, 8);
     K.box(1.6, 0.4, 0.4, GOLD, X, 33.3, Z + cz); K.box(0.06, 1.1, 0.06, GOLD, X, 33.9, Z + cz); K.box(0.7, 0.5, 0.04, GOLD, X + 0.1, 34.0, Z + cz);
     h.sign([['PALEIS OP DE DAMP', 56]], 6.4, 0.75, 0, 9.35, 0.95, '#eae2ce', '#3a2a1a');
+    // (2026-12-06) Van Campen's classicism: a rusticated ground floor, two orders of pilasters, stone surrounds round every window,
+    // a sculpted pediment with gilded figures, and Atlas with the world on his shoulders up on top
+    const low = h.low;
+    for (let y = 2.0; y < 8.6; y += 0.75) K.box(36.1, 0.07, 0.06, 0xbcae90, X, y, Z + 0.03);
+    for (const [x0, x1] of [[-17.8, -6.6], [6.6, 17.8]]) for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / (low ? 3 : 5)) { bx(0.55, 7.2, 0.28, STONE2, x, 9.6, 0.28); bx(0.7, 0.3, 0.36, STONE2, x, 16.8, 0.32); }
+    if (!low) for (const [x0, x1, wd, st, wh, zf] of [[-18, -6.5, 1.0, 2.2, 2.6, 0], [6.5, 18, 1.0, 2.2, 2.6, 0], [-6, 6, 1.1, 2.4, 2.8, 0.6]]) for (let r = 0; r < 3; r++) for (let x = x0 + st / 2; x <= x1 - st / 2 + 0.01; x += st) { const y = 2.4 + r * 4.6; K.box(wd + 0.34, 0.16, 0.14, STONE2, X + x, y + wh + 0.16, Z + zf + 0.1); K.box(wd + 0.4, 0.12, 0.2, STONE2, X + x, y - 0.08, Z + zf + 0.12); if (r === 1) { const ps = new T.Shape(); ps.moveTo(-0.75, 0); ps.lineTo(0.75, 0); ps.lineTo(0, 0.45); ps.closePath(); geo(new T.ExtrudeGeometry(ps, { depth: 0.18, bevelEnabled: false }), STONE2, x, y + wh + 0.26, zf); } }
+    for (let i = 0; i < (low ? 3 : 7); i++) { const fx = -4.2 + i * 1.4, fh = 1.0 + (1 - Math.abs(fx) / 5) * 1.4; K.box(0.5, fh, 0.25, i % 2 ? GOLD : 0xd8ccb0, X + fx, 18.5 + fh / 2, Z + 1.0); K.geo(new T.SphereGeometry(0.2, 6, 4), i % 2 ? GOLD : 0xd8ccb0, X + fx, 18.7 + fh, Z + 1.0); }
+    cy(0.35, 0.45, 1.6, STONE2, 0, 21.8, 0.4, 8); geo(new T.SphereGeometry(0.28, 8, 6), STONE2, 0, 23.7, 0.4); geo(new T.SphereGeometry(0.85, low ? 8 : 12, 8), GOLD, 0, 24.7, 0.4); // Atlas and his globe
+    for (const sx of [-1, 1]) { cy(0.3, 0.38, 1.4, STONE2, sx * 6.0, 18.4, 0.5, 8); geo(new T.SphereGeometry(0.24, 8, 6), STONE2, sx * 6.0, 20.05, 0.5); }
   },
   munt(h) {
     const { bx, cy, roof, wins, clock, geo, T, K, X, Z } = h;
