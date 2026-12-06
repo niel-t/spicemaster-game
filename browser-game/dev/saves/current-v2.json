@@ -1,0 +1,424 @@
+{
+ "name": "current-v2",
+ "about": "A save written by this build (format v2, after the rescale).",
+ "expect": {
+  "v": 2,
+  "money": 25000,
+  "owned": [
+   "spekbuurt"
+  ],
+  "pistol": "makarov",
+  "schaal": 2,
+  "henkHas": "Kipkruidenkwartier",
+  "stoepUsed": "cafe"
+ },
+ "save": {
+  "v": 2,
+  "state": {
+   "kaaskorf": {
+    "owned": {},
+    "wear": {},
+    "spent": 0,
+    "visits": 0
+   },
+   "potjes": {
+    "skus": [],
+    "jars": {},
+    "aw": 5,
+    "list": {},
+    "camps": [],
+    "reserve": 250,
+    "hist": [],
+    "total": {
+     "jars": 0,
+     "pay": 0
+    },
+    "news": []
+   },
+   "schaal": 2,
+   "post": {
+    "cases": [],
+    "mail": [],
+    "seq": 0
+   },
+   "stations": {
+    "repair": {
+     "table": false,
+     "henk": false,
+     "q": []
+    },
+    "inkoop": {
+     "pc": false,
+     "willem": false,
+     "on": true,
+     "grade": "std",
+     "max": 1500,
+     "skip": true,
+     "log": null
+    }
+   },
+   "blokaas": {
+    "stage": 0,
+    "clues": {},
+    "due": {},
+    "sms": []
+   },
+   "inricht": {
+    "shed": {},
+    "hall": {},
+    "eff": 1
+   },
+   "spoed": {
+    "run": null,
+    "shooki": null
+   },
+   "goed": {
+    "in": null,
+    "out": null
+   },
+   "step": "free",
+   "money": 25000,
+   "table": false,
+   "naknik": 0,
+   "mapSeen": false,
+   "kit": [
+    "maboota",
+    "makarov"
+   ],
+   "metRussian": true,
+   "raids": 1,
+   "loan": {
+    "amount": 10000,
+    "out": false,
+    "at": 0
+   },
+   "metNabil": false,
+   "metSchmatzel": false,
+   "owned": {
+    "spekbuurt": true
+   },
+   "lootTaken": {
+    "spekbuurt": [
+     0,
+     2
+    ]
+   },
+   "ammo": {},
+   "pool": {
+    "22": 0,
+    "338": 0,
+    "357": 0,
+    "556": 0,
+    "762": 0,
+    "9mm": 0,
+    "12ga": 0,
+    "50ae": 0
+   },
+   "loadout": {
+    "guns": [
+     {
+      "id": "makarov",
+      "ammo": 8
+     },
+     null
+    ],
+    "melee": null,
+    "vest": 0,
+    "armour": null,
+    "helmet": false
+   },
+   "stash": [],
+   "econ": {
+    "day": 1,
+    "raidsSeen": 0,
+    "mult": {
+     "paprika": 1,
+     "komijn": 1,
+     "knoflook": 1,
+     "koriander": 1,
+     "peper": 1,
+     "uienpoeder": 1,
+     "kurkuma": 1,
+     "kaneel": 1,
+     "kardemom": 1,
+     "saffraan": 1,
+     "raselhanout": 1,
+     "sumak": 1,
+     "zaatar": 1,
+     "harissa": 1,
+     "fenegriek": 1
+    },
+    "hist": {
+     "paprika": [
+      1
+     ],
+     "komijn": [
+      1
+     ],
+     "knoflook": [
+      1
+     ],
+     "koriander": [
+      1
+     ],
+     "peper": [
+      1
+     ],
+     "uienpoeder": [
+      1
+     ],
+     "kurkuma": [
+      1
+     ],
+     "kaneel": [
+      1
+     ],
+     "kardemom": [
+      1
+     ],
+     "saffraan": [
+      1
+     ],
+     "raselhanout": [
+      1
+     ],
+     "sumak": [
+      1
+     ],
+     "zaatar": [
+      1
+     ],
+     "harissa": [
+      1
+     ],
+     "fenegriek": [
+      1
+     ]
+    },
+    "stock": {},
+    "supply": {
+     "kurkuma": 400,
+     "kaneel": 300,
+     "kardemom": 150,
+     "saffraan": 30,
+     "raselhanout": 200,
+     "sumak": 250,
+     "zaatar": 250,
+     "harissa": 300,
+     "fenegriek": 120
+    },
+    "news": [],
+    "blends": {},
+    "order": "kip",
+    "policy": "cheap",
+    "wholesaleLeft": 400,
+    "trust": {},
+    "owed": [],
+    "cards": [],
+    "pause": {},
+    "report": null,
+    "jobs": null,
+    "event": null,
+    "wh": {},
+    "rep": 0,
+    "ideas": {},
+    "repairs": [],
+    "machines": {},
+    "installed": {},
+    "offers": null,
+    "inbound": [],
+    "express": false,
+    "today": {
+     "day": 1,
+     "plan": null,
+     "did": {}
+    },
+    "heat": {
+     "lampas": 0
+    },
+    "control": {},
+    "retaken": {},
+    "turfNews": [],
+    "razMeet": {
+     "day": 1,
+     "st": null,
+     "n": 0,
+     "bags": {},
+     "joint": null,
+     "calm": false,
+     "paid": false
+    }
+   },
+   "freddy": {
+    "called": false,
+    "back": false,
+    "follow": true,
+    "met": {},
+    "said": {}
+   },
+   "van": {
+    "tier": "blauw",
+    "mods": {},
+    "fines": 0,
+    "wear": 0,
+    "tickets": [],
+    "seenDay": 1
+   },
+   "crew": [],
+   "crewDay": 1,
+   "eddy": {
+    "home": 0,
+    "homes": [
+     0
+    ],
+    "furn": {
+     "0": {},
+     "1": {},
+     "2": {}
+    },
+    "glob": {},
+    "perks": {},
+    "outfit": "eigen",
+    "station": 0,
+    "mornDay": -1
+   },
+   "tins": {},
+   "tut": {
+    "n": 0,
+    "done": false,
+    "seen": {}
+   },
+   "tips": {
+    "told": {
+     "start": true
+    },
+    "off": false
+   },
+   "loods": {
+    "built": {},
+    "racks": 0,
+    "job": null,
+    "dock": [],
+    "deals": {
+     "day": 1,
+     "offers": [
+      {
+       "id": "paprika",
+       "name": "Paprika",
+       "kg": 500,
+       "off": 0.3,
+       "sold": false,
+       "who": "a closing Lampas depot"
+      },
+      {
+       "id": "paprika",
+       "name": "Paprika",
+       "kg": 500,
+       "off": 0.35,
+       "sold": false,
+       "who": "Groothandel Peper & Zn"
+      }
+     ]
+    }
+   },
+   "guide": {
+    "done": {},
+    "off": false
+   },
+   "activists": {
+    "due": {},
+    "said": {}
+   },
+   "klok": {
+    "h": 8
+   },
+   "mods": {},
+   "upg": {},
+   "nades": {
+    "flash": 0,
+    "smoke": 0,
+    "he": 0
+   },
+   "spares": 0,
+   "gear": {},
+   "weer": {
+    "seed": 81031121,
+    "facts": []
+   },
+   "johan": {
+    "drives": 0
+   },
+   "club": {
+    "visits": 0,
+    "dances": 0
+   },
+   "dealer": {
+    "story": {
+     "s": 0,
+     "d": 0,
+     "owned": []
+    },
+    "orders": {
+     "yes": 0,
+     "n": 0,
+     "cur": null,
+     "next": 0,
+     "local": 0
+    }
+   },
+   "markt": {
+    "day": 1,
+    "rent": false,
+    "sold": 0,
+    "kg": 0,
+    "n": 0,
+    "shut": false
+   },
+   "listed": [],
+   "sold": [],
+   "spekbuurt": true,
+   "prod": {
+    "day": 1,
+    "vat": 0,
+    "sc": 0,
+    "out": 0,
+    "ship": 0,
+    "mix": 0,
+    "belt": 0,
+    "eddy": 0,
+    "pep": 0
+   },
+   "cops": {
+    "reports": [],
+    "visits": 0,
+    "lastVisit": -1
+   },
+   "vandaag": {
+    "goals": [],
+    "streak": 0
+   },
+   "henk": {
+    "sms": [
+     {
+      "t": "Boekhouding Kipkruidenkwartier klopt. Oude Kaaswijk volgt."
+     }
+    ],
+    "unread": 1
+   },
+   "stoep": {
+    "day": 1,
+    "done": {
+     "cafe": 1
+    }
+   },
+   "wijkleven": {
+    "day": 1,
+    "used": {},
+    "gok": 0
+   }
+  },
+  "settings": {
+   "music": true
+  }
+ }
+}
