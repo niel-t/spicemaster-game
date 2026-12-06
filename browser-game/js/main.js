@@ -325,7 +325,7 @@ function strip(z0, z1, m, y = 0.02) {
   p.rotation.x = -Math.PI / 2; p.position.set(0, y, (z0 + z1) / 2); p.receiveShadow = true; scene.add(p); return p;
 }
 const wetMats = []; // tarmac, klinkers and kerbs that go dark and shiny in the rain (js/kaasweer.js)
-wetMats.push(strip(RC - ROAD.lane, RC + ROAD.lane, surface(asphaltTex('grey'), 22 * SXK, 1.6, { color: 0xc4c2c0, rough: 0.88, nscale: 0.6, macroAmt: 0.12 })).material); // aggregate, tar-sealed cracks, patches (js/richtex.js)
+wetMats.push(strip(RC - ROAD.lane, RC + ROAD.lane, surface(asphaltTex('grey'), 22 * SXK, 0.94, { color: 0xc4c2c0, rough: 0.88, nscale: 0.6, macroAmt: 0.12 })).material); // aggregate, tar-sealed cracks, patches (js/richtex.js)
 // parking bays: grey klinkers in herringbone (like the Drive street photos) with white bay lines
 const bayMat = surface(klinker('grey'), 70 * SXK, 1, { rough: 0.9, nscale: 1.1, macroAmt: 0.16 });
 strip(ROAD.pN, RC - ROAD.lane, bayMat, 0.022); strip(RC + ROAD.lane, ROAD.pS, bayMat, 0.022); wetMats.push(bayMat);
@@ -342,7 +342,7 @@ wetMats.push(kerbMat);
 // pavements
 for (const [z0, z1] of [[-7, RC - 5.2], [ROAD.bike1, ROAD.walk1]]) wetMats.push(strip(z0, z1, macro(pbr('tiles_stone.jpg', 46 * SXK, (z1 - z0) / 3, 0xc9c4ba, 0.85, 0.6), 0.15, 0.1), 0.012).material);
 // fietspad: red asphalt with a dashed white centre line and bike symbols
-wetMats.push(strip(ROAD.bike0, ROAD.bike1, surface(asphaltTex('red'), 28 * SXK, 0.6, { color: 0xe0b0a4, rough: 0.85, nscale: 0.5, macroAmt: 0.1 }), 0.016).material);
+wetMats.push(strip(ROAD.bike0, ROAD.bike1, surface(asphaltTex('red'), 28 * SXK, 0.6, { color: 0xb89488, rough: 0.85, nscale: 0.5, macroAmt: 0.1 }), 0.016).material);
 for (let x = -SX + 4; x < SX - 4; x += 3) box(1.2, 0.01, 0.1, mat.white, x, 0.03, (ROAD.bike0 + ROAD.bike1) / 2, scene, false);
 const bikeSym = canvasTex(128, 128, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 7; for (const x of [34, 94]) { g.beginPath(); g.arc(x, 82, 22, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(34, 82); g.lineTo(58, 50); g.lineTo(94, 50); g.lineTo(94, 82); g.moveTo(58, 50); g.lineTo(70, 82); g.lineTo(94, 50); g.moveTo(52, 40); g.lineTo(66, 40); g.moveTo(94, 50); g.lineTo(88, 34); g.stroke(); });
 for (let x = -SX + 10; x < SX - 10; x += 20) for (const [z, r] of [[RC + 5.8, 0], [RC + 7.0, Math.PI]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), lam({ map: bikeSym, transparent: true })); p.rotation.set(-Math.PI / 2, 0, r - Math.PI / 2); p.position.set(x, 0.034, z); scene.add(p); }
@@ -376,7 +376,7 @@ function tree(x, z, s = 1, TK = treeKit) { // TK: another kit for a free-roaming
   TK.cyl(0.24 * s, 0.26 * s, 0.12, 0x4a3a2c, x, 0.06, z, 9); // root flare
   for (const a of [0.5, 2.6, 4.4]) TK.cyl(0.05 * s, 0.08 * s, 1.3 * s, bark, x + Math.cos(a) * 0.3 * s, 2.6 * s, z + Math.sin(a) * 0.3 * s, 6, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
   const greens = [0x4f7a34, 0x5f8a3c, 0x46703a, 0x6a9442, 0x3e6230], autumn = Math.abs(Math.round(x)) % 4 === 2; // the odd tree already turning turmeric
-  const blobs = [[0, 3.35, 0, 1.35], [0.85, 3.05, 0.3, 0.95], [-0.8, 3.1, -0.25, 1.0], [0.2, 3.0, -0.85, 0.9], [-0.25, 3.15, 0.85, 0.92], [0.1, 4.05, 0.1, 0.9], [0.6, 3.75, -0.5, 0.7]];
+  const blobs = [[0, 3.35, 0, 1.35], [0.85, 3.05, 0.3, 0.95], [-0.8, 3.1, -0.25, 1.0], [0.2, 3.0, -0.85, 0.9], [-0.25, 3.15, 0.85, 0.92], [0.1, 4.05, 0.1, 0.9], [0.6, 3.75, -0.5, 0.7], [-0.6, 3.8, 0.45, 0.72], [0.95, 3.5, -0.2, 0.62], [-0.95, 3.45, 0.6, 0.6]]; // a round linden crown of overlapping clumps
   blobs.forEach(([bx, by, bz, br], i) => {
     const c = autumn && i === 4 ? 0xa89a3a : greens[Math.floor(r() * greens.length)];
     TK.geo(blobGeo(1 + (i % 4), 2), c, x + bx * s * 0.8, by * s * 0.95, z + bz * s * 0.8, r() * 3, r() * 3, 0, br * s * 0.82, br * s * 0.74, br * s * 0.82);
@@ -439,7 +439,7 @@ function palm(x, z, s = 1) {
   solid(x - 0.22, x + 0.22, z - 0.22, z + 0.22);
 }
 const ballGeoP = new THREE.SphereGeometry(1, 10, 8);
-for (let x = -54; x <= 54; x += 12) if (Math.abs(x - 14) > 3) (Math.abs(x / 12) % 2 === 0.5 || x === -6 || x === 30 ? palm : tree)(x, ROAD.bike1 + 0.45, x % 24 === 6 ? 1.05 : 0.9);
+for (let x = -54; x <= 54; x += 12) if (Math.abs(x - 14) > 3) tree(x, ROAD.bike1 + 0.45, x % 24 === 6 ? 1.05 : 0.9); // lindens only: an Amsterdam gracht has no palms (Paravim keeps its own)
 { const tm = treeKit.build(); if (tm) scene.add(tm); }
 
 // ------------------------------------------------------------------ houses (Amsterdam-style gables)
@@ -452,7 +452,7 @@ const brickMats = [
   pbr('brick_red2.jpg', 2, 3, 0x8a7a76),
 ];
 // Dutch 80s Neon Vice: Zaanse wooden houses (clapboard, white trim, pointed / bell gables, orange tiles) painted in Vice pastels
-const VICE = [0x23a07a, 0x2fb8b0, 0xff8fb8, 0x9a86e0, 0x4f9ee0, 0xffb48a, 0x7ad8b0, 0xffd86a, 0x1f7a5e, 0x6ac0ff];
+const VICE = [0x2f5a3c, 0x3e6b48, 0xc89a3a, 0xe6d8b8, 0x7a2a22, 0x6a4a2a, 0x7a8a4a, 0xd8962a, 0x4a5a64, 0xd8a830]; // Zaans groen, ochre, cream, ox-blood, cumin, cardamom, saffron, slate (was Vice pastels)
 const NEON = [0xe8862c, 0xf2c14e, 0xffe14a, 0x8fbf4a];
 const clapTex = clapTexture(1, 3); // painted boards with wood grain, butt joints and chipped edges (js/richtex.js)
 
@@ -480,12 +480,11 @@ function neonRect(g, x, y, w, h, z, c) { neonTube(g, x - w / 2, y - h / 2, x + w
 const BLADES = ['SNACK', 'VIDEO', 'DISCO', 'FRITES', 'HOTEL', 'KAAS', 'BIER', 'ARCADE', 'BINGO', 'GRILL'];
 function bladeSign(g, x, y, z, word, c) {
   const hex = '#' + c.toString(16).padStart(6, '0');
-  const t = canvasTex(96, 64 * word.length + 32, (q, w, h) => { q.fillStyle = '#140a1c'; q.fillRect(0, 0, w, h); q.strokeStyle = hex; q.lineWidth = 5; q.strokeRect(5, 5, w - 10, h - 10); q.font = '900 54px Arial Black, Arial'; q.textAlign = 'center'; q.shadowColor = hex; q.shadowBlur = 14; q.fillStyle = '#fff'; [...word].forEach((ch, i) => q.fillText(ch, w / 2, 70 + i * 64)); });
+  const t = canvasTex(96, 64 * word.length + 32, (q, w, h) => { q.fillStyle = '#3a2414'; q.fillRect(0, 0, w, h); q.strokeStyle = hex; q.lineWidth = 7; q.strokeRect(6, 6, w - 12, h - 12); q.strokeStyle = '#efe4c8'; q.lineWidth = 2; q.strokeRect(13, 13, w - 26, h - 26); q.font = '900 54px Georgia, serif'; q.textAlign = 'center'; q.fillStyle = '#efe4c8'; [...word].forEach((ch, i) => q.fillText(ch, w / 2, 70 + i * 64)); });
   const H = 0.42 * word.length + 0.25;
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(0.7, H), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); p.position.set(x, y, z + 0.55); p.rotation.y = Math.PI / 2; g.add(p);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(0.7, H), lam({ map: t, side: THREE.DoubleSide })); p.position.set(x, y, z + 0.55); p.rotation.y = Math.PI / 2; g.add(p);
   box(0.06, 0.06, 0.6, mat.dark, x, y + H / 2 - 0.1, z + 0.3, g, false); box(0.06, 0.06, 0.6, mat.dark, x, y - H / 2 + 0.1, z + 0.3, g, false);
-  const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, H + 0.8), glowMat(c, 0.35)); gl.position.set(x, y, z + 0.55); gl.rotation.y = Math.PI / 2; g.add(gl);
-  const gl2 = gl.clone(); gl2.rotation.y = -Math.PI / 2; g.add(gl2);
+  // (an enamel uithangbord now: painted, no neon glow)
 }
 // posters and graffiti (generated once, reused)
 const POSTERS = [
@@ -702,17 +701,14 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   roofDetail(K, w, d, h, kind === 'point' ? apex : 2.3, F, mi, !opt.simple);
   if (opt.simple) { fadeables.pop(); { const km = K.build(); if (km) g.add(km); } mergeStatic(g); return g; } // back-row filler: silhouette only
   // white bargeboards along the gable, neon tube on some houses
-  const neon = opt.neon ?? (mi % 2 === 0 ? NEON[(mi >> 1) % NEON.length] : null);
+  const neon = opt.neon ?? null; // neon only where a house asks for it (the hotel sign): the spice-trader street is painted, not lit up
   if (kind === 'point') {
     edge(g, -w / 2 - 0.1, h - 0.05, 0, h + apex + 0.08, F + 0.02, frameMat, 0.24); edge(g, 0, h + apex + 0.08, w / 2 + 0.1, h - 0.05, F + 0.02, frameMat, 0.24);
     box(0.9, 1.1, 0.06, frameMat, 0, h + apex * 0.38, F + 0.02, g, false); box(0.7, 0.9, 0.07, winMat, 0, h + apex * 0.38, F + 0.04, g, false);
     if (neon) { neonTube(g, -w / 2 + 0.25, h + 0.1, 0, h + apex - 0.3, F + 0.1, neon); neonTube(g, 0, h + apex - 0.3, w / 2 - 0.25, h + 0.1, F + 0.1, neon); }
   } else if (neon) neonTube(g, -w * 0.45, h + 0.25, w * 0.45, h + 0.25, F + 0.12, neon);
   // more Neon Vice: a neon band above the shop floor, blade signs, glowing window outlines
-  const n2 = NEON[(mi + 1) % NEON.length];
-  if (!opt.noDoor && mi % 3 !== 2) neonTube(g, -w / 2 + 0.2, 2.75, w / 2 - 0.2, 2.75, F + 0.12, n2);
   if (!opt.noDoor && mi % 3 === 1 && !shopSign) bladeSign(g, (mi % 2 ? 1 : -1) * (w / 2 - 0.35), 4.9, F, BLADES[mi % BLADES.length], NEON[(mi + 2) % NEON.length]);
-  if (mi % 4 === 0 && h > 6) neonRect(g, (mi % 8 ? 1 : -1) * w * 0.24, 3.4, 1.35, 1.85, F + 0.1, NEON[(mi + 3) % NEON.length]);
   // windows: white frames, glassy panes, a mullion and a sill
   const floors = Math.floor((h - 1) / 2.8);
   for (let f = 0; f < floors; f++) {
@@ -779,10 +775,10 @@ function roofDetail(K, w, d, h, R, F, mi, full) {
 // Inntel-style stack of houses: a landmark at the west end of the street
 function stackTower(x0, x1, z) {
   const W = x1 - x0, cx = (x0 + x1) / 2;
-  house(cx, z, W, 9, 6.5, 0, 0, null, { gable: 'step', color: 0x1f7a5e, neon: 0xe8862c });
-  house(cx - W * 0.24, z + 0.4, W * 0.5, 7, 4.2, 0, 1, null, { y: 6.5, gable: 'point', color: 0x4f9ee0, noDoor: true, neon: 0xf2c14e });
-  house(cx + W * 0.26, z - 0.5, W * 0.48, 7, 5.6, 0, 3, null, { y: 6.5, gable: 'bell', color: 0x2fb8b0, noDoor: true });
-  house(cx + 0.3, z + 0.2, W * 0.62, 6, 3.6, 0, 6, null, { y: 12.4, gable: 'point', color: 0x7ad8b0, noDoor: true, neon: 0xffe14a });
+  house(cx, z, W, 9, 6.5, 0, 0, null, { gable: 'step', color: 0x2f5a3c, neon: 0xe8862c });
+  house(cx - W * 0.24, z + 0.4, W * 0.5, 7, 4.2, 0, 1, null, { y: 6.5, gable: 'point', color: 0xc89a3a, noDoor: true });
+  house(cx + W * 0.26, z - 0.5, W * 0.48, 7, 5.6, 0, 3, null, { y: 6.5, gable: 'bell', color: 0x3e6b48, noDoor: true });
+  house(cx + 0.3, z + 0.2, W * 0.62, 6, 3.6, 0, 6, null, { y: 12.4, gable: 'point', color: 0xe6d8b8, noDoor: true });
   const hs = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.8), lam({ map: signTex([{ t: 'HOTEL KAASLAND', size: 40 }], '#1e120a', '#a9c46a'), emissive: 0x204050 }));
   hs.position.set(cx, 5.6, z + 4.55); scene.add(hs);
   solid(x0, x1, z - 4.5, z + 4.5);
@@ -812,7 +808,7 @@ const PS = { x0: 20, x1: 28, z0: -15.5, z1: -6.5, h: 4.8, doorX0: 23.2, doorX1: 
 nx = LOT.x1;
 for (const [a, b] of [[LOT.x1, PS.x0], [PS.x1, DEALER.x0], [DEALER.x1, SX]]) for (const w of spanWidths(b - a, hi)) { // the dealership plot (js/venues.js) breaks the row
   if (nx < a) nx = a;
-  house(nx + w / 2, -11, w, 9, 9 + (hi % 4) * 1.1, 0, hi, hi === 7 ? 'BITTERBAL & ZO' : bizSign('ne', hi), hi === 9 ? { gable: 'point', color: 0x23a07a, clock: true, neon: null } : {}); solid(nx, nx + w, -15.5, -6.5);
+  house(nx + w / 2, -11, w, 9, 9 + (hi % 4) * 1.1, 0, hi, hi === 7 ? 'BITTERBAL & ZO' : bizSign('ne', hi), hi === 9 ? { gable: 'point', color: 0x3e6b48, clock: true, neon: null } : {}); solid(nx, nx + w, -15.5, -6.5);
   if (hi === 4 || hi === 6) HOME_DOORS[hi === 4 ? 1 : 2] = { x: nx + w / 2 + w * 0.28, z: -6.5, facade: true, stand: { x: nx + w / 2 + w * 0.28, z: -5.8 }, face: 0 }; // Eddy's woning (js/woning.js): the street door
   nx += w; hi++;
 }
@@ -1130,6 +1126,7 @@ if (!RICH_LOW) for (let x = -SX + 2.4; x <= SX - 2.4; x += 2.4) {
 for (let x = -SX + 4, k = 0; x < SX - 4; x += 11, k++) for (const z of [RC - 4.9, RC + 4.9]) decals.push(['gully', x + (k % 2) * 3, z, 0.95, 0]);
 for (const [x, z] of [[-44, RC - 1.5], [-26, RC + 1.4], [-4, RC - 1.5], [24, RC + 1.4], [41, RC - 1.5], [58, RC + 1.5]]) decals.push(['manhole', x, z, 0.9, x]);
 { const r = rng(5); for (let x = -SX + 4; x < SX - 4; x += 5.6) for (const z of [RC - 4, RC + 4]) if (r() < 0.45) decals.push(['oil', x + 2.8 + (r() - 0.5), z + (r() - 0.5) * 0.4, 1.3 + r() * 0.9, r() * 6]); }
+{ const r = rng(17); for (let x = -SX + 6; x < SX - 6; x += 4 + r() * 9) { const z = RC + (r() - 0.5) * 4.6; decals.push([r() < 0.4 ? 'patch' : 'crack', x, z, 1.6 + r() * 1.8, r() < 0.5 ? r() * 0.3 : Math.PI / 2 + (r() - 0.5) * 0.3]); } } // road wear at random, never in a repeating tile
 function flushDecals() { // one merged quad mesh per decal texture
   const by = {}; for (const d of decals) (by[d[0]] = by[d[0]] || []).push(d); decals.length = 0;
   for (const [kind, list] of Object.entries(by)) {
@@ -2610,6 +2607,9 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 let zoom = 1;
+// street camera: height and set-back per unit of zoom. 2026-12-06 art pass: a lower angle (55° instead of 64°) so the gables,
+// shop fronts and trees read as buildings, not roofs. ?cam=12.5,6 restores the old look for comparisons.
+const CAM_H = (() => { try { const q = new URLSearchParams(location.search).get('cam'); if (q) return q.split(',').map(Number); } catch (e) { /* plain */ } return [12.4, 8.8]; })();
 addEventListener('wheel', (e) => { if (!state.inPC) zoom = Math.max(0.6, Math.min(1.6, zoom + Math.sign(e.deltaY) * 0.08)); }, { passive: true });
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => {
@@ -3829,7 +3829,7 @@ function tick(ts) {
   // camera: Neon Vice-style high top-down, eased
   easeLookAhead(dt);
   const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : IS_PHONE && !oofDrive.active ? 1.0 + Math.min(0.4, carV / 40) : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * (1 - Math.exp(-dt * 1.6)); // a car pulls the camera back, more at speed (less on a phone in town: half the draw calls, 2026-11-30)
-  const off = new THREE.Vector3(0, 12.5 * zoom * driveZoom, 6 * zoom * driveZoom);
+  const off = new THREE.Vector3(0, CAM_H[0] * zoom * driveZoom, CAM_H[1] * zoom * driveZoom);
   if (oofDrive.active && fiets && fiets.current) { // a trip in the Oofmobiel: the camera sits behind the van and turns with it, so the road ahead is up the screen (also on an upright phone)
     const hh = fiets.current.B.h; chaseH += Math.atan2(Math.sin(hh - chaseH), Math.cos(hh - chaseH)) * Math.min(1, dt * 2.6);
     chaseLow += ((BOUNDS.cur ? 1 : 0) - chaseLow) * Math.min(1, dt * 1.5); // on the snelweg the camera drops behind the van: the road runs to the horizon and the blue signs can be read
@@ -3842,7 +3842,7 @@ function tick(ts) {
   } else { chaseH = Math.PI; chaseLow = 0; }
   if (mOn || BOUNDS.cur || state.step === 'title') { camFlip = false; flipA = 0; } else if (!camFlip && player.position.z > CZ + 1.2) camFlip = true; else if (camFlip && player.position.z < CZ - 1.2) camFlip = false;
   flipA += ((camFlip ? Math.PI : 0) - flipA) * Math.min(1, dt * 2.2);
-  if (flipA > 0.002) off.set(Math.sin(flipA) * 6 * zoom, 12.5 * zoom, Math.cos(flipA) * 6 * zoom); // swing round the east side to face the far quay
+  if (flipA > 0.002) off.set(Math.sin(flipA) * CAM_H[1] * zoom, CAM_H[0] * zoom, Math.cos(flipA) * CAM_H[1] * zoom); // swing round the east side to face the far quay
   if (inside || inShop || inJ) off.set(0, 14 * zoom, 4.5 * zoom);
   if (loods && loods.inside()) off.set(0, 16 * zoom, 5.5 * zoom); // De Hal is big
   const rc = roomCam(), wf = rc ? rc.camFocus(player.position) : null; // in Eddy's woning or a shop: frame the room, follow Eddy a little
@@ -3868,7 +3868,7 @@ function tick(ts) {
   occlNear.length = 0; for (const g of fadeables) { const e = g.matrixWorld.elements; if (Math.abs(e[12] - player.position.x) < 45 && Math.abs(e[14] - player.position.z) < 45) occlNear.push(g); } // only the houses near Eddy can stand between him and the camera
   const hits = new Set(); for (const h of occl.intersectObjects(occlNear, true)) { let o = h.object; while (o && !o.userData.fade) o = o.parent; if (o) hits.add(o); }
   for (const g of fadeables) {
-    const tgt = g.userData.cut && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30 ? 0.1 : hits.has(g) || (false && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30) ? 0.22 : 1; // cut: a row with its back to the camera (js/wijk.js) opens up along the whole stretch Eddy is on
+    const tgt = g.userData.cut && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30 ? 0 : hits.has(g) || (false && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30) ? 0.14 : 1; // cut: a row with its back to the camera (js/wijk.js) opens up along the whole stretch Eddy is on; 2026-12-06 it goes fully clear (its shadow stays): a 10% ghost of a whole row read as a smear over the street
     if (Math.abs(g.userData.fade - tgt) > 0.01) {
       g.userData.fade += (tgt - g.userData.fade) * Math.min(1, dt * 8);
       g.traverse((c) => { if (c.isMesh) { c.material.opacity = g.userData.fade * (c.material.userData.baseOp ?? 1); c.material.depthWrite = g.userData.fade > 0.95 && c.material.userData.baseOp === undefined; } });
@@ -3880,7 +3880,7 @@ function tick(ts) {
   balloons.sync(state.step === 'title' ? null : scene, camera);
   requestAnimationFrame(tick);
 }
-camPos.copy(player.position).add(new THREE.Vector3(0, 12.5, 6)); camLook.copy(player.position);
+camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0], CAM_H[1])); camLook.copy(player.position);
 updateObjective();
 mission = initMission({ tod: () => (klok ? klok.tod() : null), onEvent: (t, x) => { if (freddy) freddy.onMission(t, x); if (t === 'results' && stats) { stats.add('raids'); stats.add('kos', (x && x.kills) || 0); if (x && /^S/.test(x.grade || '')) stats.add('sGrades'); } if (t === 'results' && vandaag) vandaag.note('raid', x && x.grade); if (t === 'results' && state.lastRaid && brep) brep.raid(state.lastRaid.id, x && x.grade, { vettenburg: LAMPAS.map((j) => j[1]), hipster: NOSH.map((j) => j[1]), dokken: ABD.map((j) => j[1]), zandwijk: PARA.map((j) => j[1]) }); }, score, musicOn: () => music.on, perk: (k) => (woning ? woning.perk(k) : 0) + (k === 'medic' && regulars && regulars.haringOn() ? 2 : 0) /* a broodje haring (js/regulars.js): faster healing this raid */, THREE, scene, camera, player, state, box, cyl, lam, solid, solids, collide, makePerson, animate, toast, beep, addMoney,
   neonTube, neonRect, signTex, canvasTex, car, $, maboota, equip, swing, bubble, say, addInteract, clearPlayerSplats, sun, hemi, canvas,
@@ -4022,7 +4022,7 @@ HOME_DOORS[2] = { x: -262, z: -6.42, facade: true, stand: { x: -262, z: -5.7 }, 
 woning = createWoning({ paper: { ok: () => UNLOCK.krant.ok(), unread: () => world.unread(), open: () => openPC('krant') }, placeKluis: (x, z) => mission.placeKluis(x, z), endDay: () => endDay(), hokDoor: (open) => { hokDoorSolid.off = open; hokDoor.leaf.visible = !open; hokDoor.pl.material.map = open ? hokDoor.plOpen : hokDoor.plShut; hokDoor.pl.material.needsUpdate = true; },
   vanStand: () => ({ x: oof.position.x, z: oof.position.z + 1.9 }), THREE, scene, box, cyl, lam, canvasTex, signTex, solid, solids, addInteract, player, state, econ, rankOf, addMoney, toast, dialogue, choice, beep, music, repaint,
   save: () => writeSave(), setBounds: (b) => { BOUNDS.cur = b; }, openPC: (tab) => openPC(tab), doors: HOME_DOORS,
-  snapCam: () => { const inH = roomCam(), k = inH ? [inH.camHeight(), inH.camHeight() * 0.43] : [12.5, 6], f = inH ? inH.camFocus(player.position) : player.position.clone(); camPos.copy(f).add(new THREE.Vector3(0, k[0] * zoom, k[1] * zoom)); camLook.copy(f).setY(0.8); }, inWarehouse: () => isInside(player.position), blocked: () => mission.active,
+  snapCam: () => { const inH = roomCam(), k = inH ? [inH.camHeight(), inH.camHeight() * 0.43] : [CAM_H[0], CAM_H[1]], f = inH ? inH.camFocus(player.position) : player.position.clone(); camPos.copy(f).add(new THREE.Vector3(0, k[0] * zoom, k[1] * zoom)); camLook.copy(f).setY(0.8); }, inWarehouse: () => isInside(player.position), blocked: () => mission.active,
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) });
 woning.loaded();
 { const start0 = oofDrive.start; oofDrive.start = (o) => { const ev0 = o.onEvent; o = { ...o, onEvent: (t, x) => { if (ev0) ev0(t, x); if (freddy) freddy.driveEvent(t, x); } }; const r = start0(o); /* Pa in the passenger seat */ setTimeout(() => tips.show('drive'), 1200); return r; }; }
@@ -4331,7 +4331,7 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
 leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCars(), low: IS_PHONE, bubble: () => bubble(), say: (a, t, c) => say(a, t, c), personSay: (p, t, c) => personBubble(p, t, c || '#9a9a9a'), beep, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
-window.__sme = { get verhaal() { return verhaal; }, updateObjective: () => updateObjective(), get zaak() { return zaak; }, get markt() { return markt; }, get stoep() { return stoep; }, get imperium() { return imperium; }, get potjes() { return potjes; }, get cjibPost() { return cjibPost; }, get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, 12.5 * zoom, 6 * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
+window.__sme = { get verhaal() { return verhaal; }, updateObjective: () => updateObjective(), get zaak() { return zaak; }, get markt() { return markt; }, get stoep() { return stoep; }, get imperium() { return imperium; }, get potjes() { return potjes; }, get cjibPost() { return cjibPost; }, get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0] * zoom, CAM_H[1] * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
 aeroWorld = createAeroWorld({ THREE, scene, renderer, hemi, sun, water, post, busy: () => mission.active });
 // running people over (js/ramming.js). Tristan 2026-11-29: "not on everybody ... the bike lane ... the dogwalker". The vehicle is a
 // capsule from its tail to its nose, so the front wheel or the bumper hits, not only Eddy's seat; everybody on the street counts:

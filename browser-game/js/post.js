@@ -17,34 +17,60 @@ void main(){ vec3 c = texture2D(tSrc, vUv).rgb * 0.227;
   c += (texture2D(tSrc, vUv + uDir * 1.385).rgb + texture2D(tSrc, vUv - uDir * 1.385).rgb) * 0.316;
   c += (texture2D(tSrc, vUv + uDir * 3.231).rgb + texture2D(tSrc, vUv - uDir * 3.231).rgb) * 0.070;
   gl_FragColor = vec4(c, 1.0); }`;
-const FINAL = `uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uSat; uniform float uVig; uniform float uRetro; varying vec2 vUv;
+// Spotprent ink (2026-12-06): the world gets the same pen line as the caricature cast. Edges come from the depth buffer: 1/z is
+// affine in the stored depth and flat on every plane, so its Laplacian is ~0 on walls, roads and roofs and spikes at silhouettes and
+// creases. Lines are cumin-ink brown, thinner and lighter with distance, and fade out before the fog so far streets stay soft.
+const FINAL = `uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tDepth; uniform float uBloom; uniform float uSat; uniform float uVig; uniform float uRetro;
+uniform float uInk; uniform float uPaper; uniform vec2 uTexel; uniform float uNear; uniform float uFar; varying vec2 vUv;
+float iz(vec2 uv){ float d = texture2D(tDepth, uv).x; return (uFar - (uFar - uNear) * d) / (uNear * uFar); }
+float ink(){
+  float c = iz(vUv); if (c <= 1.0 / uFar * 1.001) return 0.0; // sky / nothing drawn
+  vec2 o = uTexel;
+  float a = iz(vUv + vec2(o.x, 0.0)), b = iz(vUv - vec2(o.x, 0.0)), e = iz(vUv + vec2(0.0, o.y)), f = iz(vUv - vec2(0.0, o.y));
+  float lap = abs(a + b + e + f - 4.0 * c) / c;               // creases and silhouettes
+  float sil = max(max(abs(a - c), abs(b - c)), max(abs(e - c), abs(f - c))) / c; // depth jumps
+  float z = 1.0 / c, fade = 1.0 - smoothstep(35.0, 110.0, z);
+  return clamp(smoothstep(0.004, 0.022, lap) + smoothstep(0.03, 0.12, sil), 0.0, 1.0) * fade * uInk;
+}
 float bayer(vec2 p){ vec2 q = mod(floor(p), 4.0); int i = int(q.x + q.y * 4.0);
   float m[16]; m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;
   for (int k = 0; k < 16; k++) if (k == i) return m[k] / 16.0; return 0.0; }
 void main(){
-  vec3 c = texture2D(tScene, vUv).rgb + texture2D(tBloom, vUv).rgb * uBloom;
+  vec3 c = texture2D(tScene, vUv).rgb;
+  if (uInk > 0.0) { float k = ink(); c = mix(c, vec3(0.06, 0.04, 0.028) * (0.5 + 0.5 * c), k * 0.9); }
+  c += texture2D(tBloom, vUv).rgb * uBloom;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uSat);
   c *= vec3(1.05, 1.0, 0.88); c += vec3(0.010, 0.005, 0.0) * (1.0 - l); // Spice Master grade: warm saffron light, cumin shadows
   vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.5;
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  if (uInk > 0.0) { // newsprint grade: blacks lift to cumin ink, whites settle on cream paper, a fixed paper tooth
+    vec3 g = gl_FragColor.rgb; float gl = dot(g, vec3(0.299, 0.587, 0.114));
+    g = mix(vec3(gl), g, 0.92);
+    g = mix(vec3(0.09, 0.06, 0.045), vec3(1.0, 0.975, 0.92), g);
+    float p = fract(sin(dot(floor(gl_FragCoord.xy / uPaper), vec2(12.9898, 78.233))) * 43758.5453);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, g * (0.985 + p * 0.03), uInk);
+  }
   if (uRetro > 0.5) { gl_FragColor.rgb = floor(gl_FragColor.rgb * 31.0 + bayer(gl_FragCoord.xy / 2.0)) / 31.0; }
 }`;
 
+const INK = (() => { try { const q = new URLSearchParams(location.search).get('ink'); if (q !== null) return +q; const v = localStorage.getItem('spiceMasterEddy.ink'); return v === null ? 1 : +v; } catch (e) { return 1; } })();
 function load() { try { const m = localStorage.getItem(KEY); return GFX_MODES.includes(m) ? m : defaultGfx(); } catch (e) { return defaultGfx(); } } // phones start light (js/mobile.js)
 
 export function createPost(renderer) {
   let mode = load();
   const opts = { type: THREE.HalfFloatType, depthBuffer: false };
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: msaaSamples() });
+  rt.depthTexture = new THREE.DepthTexture(1, 1); rt.depthTexture.type = THREE.UnsignedIntType; // read by the ink pass (resolved from MSAA)
   const bA = new THREE.WebGLRenderTarget(1, 1, opts), bB = new THREE.WebGLRenderTarget(1, 1, opts);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), qs = new THREE.Scene();
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
   const mk = (fs, uniforms, toneMapped = false) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, toneMapped });
   const brightM = mk(BRIGHT, { tSrc: { value: null }, uTh: { value: 0.85 } });
   const blurM = mk(BLUR, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
-  const finalM = mk(FINAL, { tScene: { value: rt.texture }, tBloom: { value: bA.texture }, uBloom: { value: 0.9 }, uSat: { value: 1.12 }, uVig: { value: 0.55 }, uRetro: { value: 0 } }, true);
+  const finalM = mk(FINAL, { tScene: { value: rt.texture }, tBloom: { value: bA.texture }, uBloom: { value: 0.9 }, uSat: { value: INK > 0 ? 1.04 : 1.12 }, uVig: { value: 0.55 }, uRetro: { value: 0 },
+    tDepth: { value: rt.depthTexture }, uInk: { value: INK }, uPaper: { value: 1 }, uTexel: { value: new THREE.Vector2() }, uNear: { value: 0.5 }, uFar: { value: 300 } }, true);
   const size = new THREE.Vector2(); let w = 0, h = 0, m0 = '';
   function fit() {
     renderer.getDrawingBufferSize(size);
@@ -56,6 +82,8 @@ export function createPost(renderer) {
     rt.texture.minFilter = rt.texture.magFilter = retro ? THREE.NearestFilter : THREE.LinearFilter; rt.texture.needsUpdate = true;
     const bw = Math.max(8, w >> 2), bh = Math.max(8, h >> 2); bA.setSize(bw, bh); bB.setSize(bw, bh);
     finalM.uniforms.uRetro.value = retro ? 1 : 0;
+    const px = retro ? 1 : Math.max(1.25, Math.min(2.2, renderer.getPixelRatio() * 1.1)); // line width ~1 css px
+    finalM.uniforms.uTexel.value.set(px / rt.width, px / rt.height); finalM.uniforms.uPaper.value = Math.max(1, renderer.getPixelRatio());
   }
   function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qs, cam); }
   return {
@@ -78,7 +106,9 @@ export function createPost(renderer) {
         blurM.uniforms.tSrc.value = bA.texture; blurM.uniforms.uDir.value.set(1.5 / bA.width, 0); pass(blurM, bB);
         blurM.uniforms.tSrc.value = bB.texture; blurM.uniforms.uDir.value.set(0, 1.5 / bA.height); pass(blurM, bA);
       }
+      finalM.uniforms.uNear.value = camera.near; finalM.uniforms.uFar.value = camera.far;
       pass(finalM, null);
     },
+    get ink() { return finalM.uniforms.uInk.value; }, set ink(v) { finalM.uniforms.uInk.value = v; },
   };
 }
