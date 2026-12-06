@@ -10,6 +10,7 @@
 //   Extra bestelling    when the zaak is busy he buys a few bags on the spot from the warehouse, and trusts Eddy more
 //   Kom terug           when he went back to the Lampas: a free sack to taste wins him back (the order stops pausing)
 // The room is one shared interior built once and moved behind the joint Eddy walks into (like the canal shops, js/winkels.js).
+// deps (2026-12-06, js/razmeet.js): reserved(j) -> chair indices kept free, onEnter(j, room) -> true when Razim sits there, onLeave()
 // deps: THREE, scene, player, state, econ, kit(), makePerson(look), sit(p, y), animate(p, v, dt), say(p, t, c), addInteract,
 //       dialogue, choice, toast, beep, addMoney, busy(), setBounds(b), bounds(), snapCam(), hour(), day(), mood(id) (js/imperium.js),
 //       blendOf(id) -> blend id the joint buys, rep(jid, d, why), save(), low
@@ -129,16 +130,17 @@ export function createZaak(deps) {
       // who is eating: as many as the queue outside would be, two to five
       const m = deps.mood(j.id), n = m.k === 'away' ? 1 : m.tr >= 70 ? 5 : m.tr >= 45 ? 4 : 2;
       while (room.diners.length < (deps.low ? 3 : 5)) { const p = deps.makePerson(DINE[room.diners.length % DINE.length]); deps.sit(p, 0.47); p.visible = false; room.g.add(p); room.diners.push(p); }
-      room.diners.forEach((p, i) => { const c = room.chairs[(i * 2 + (j.id.length % 2) + Math.floor(i / 3)) % room.chairs.length]; p.position.set(c.x, 0, c.z); p.rotation.y = c.ry; p.visible = i < Math.min(n, room.diners.length); });
+      const res = deps.reserved ? deps.reserved(j) : [], free = room.chairs.filter((c, k) => !res.includes(k)); // (2026-12-06) Razim's table stays free for him and Eddy (js/razmeet.js)
+      room.diners.forEach((p, i) => { const c = free[(i * 2 + (j.id.length % 2) + Math.floor(i / 3)) % free.length]; p.position.set(c.x, 0, c.z); p.rotation.y = c.ry; p.visible = i < Math.min(n, room.diners.length); });
       player.position.set(j.x + 3.6, 0, j.z - BACK + RD / 2 - 0.6); player.rotation.y = Math.PI;
       deps.setBounds({ x0: j.x - RW / 2 + 0.35, x1: j.x + RW / 2 - 0.35, z0: j.z - BACK - RD / 2 + 0.3, z1: j.z - BACK + RD / 2 - 0.2 });
-      deps.snapCam(); deps.toast(ow.sign, `${j.name}. ${ow.name}, from ${ow.from}, behind the counter.`, 3);
+      deps.snapCam(); const raz = deps.onEnter ? deps.onEnter(j, room) : false; deps.toast(ow.sign, raz ? `${j.name}. Razim waves from the table by the window.` : `${j.name}. ${ow.name}, from ${ow.from}, behind the counter.`, 3);
     }, { label: ow.sign, theme: 'room' });
   }
   function leave() {
     if (!inside) return; const p = prev;
     deps.beep(990, 0.08, 'sine', 0.03);
-    transit.go(() => { inside = null; room.g.visible = false; room.light.intensity = 0; deps.setBounds(p ? p.bounds : null); if (p) player.position.set(p.door.x, 0, p.door.z + 1.1); player.rotation.y = 0; prev = null; deps.snapCam(); });
+    transit.go(() => { if (deps.onLeave) deps.onLeave(); inside = null; room.g.visible = false; room.light.intensity = 0; deps.setBounds(p ? p.bounds : null); if (p) player.position.set(p.door.x, 0, p.door.z + 1.1); player.rotation.y = 0; prev = null; deps.snapCam(); });
   }
   function talk() {
     const { j, ow } = inside, nm = ow.name.split(' ')[0] === 'Abu' ? ow.name : ow.name.split(' ')[0], m = deps.mood(j.id), E = 'Eddy Jr.';
