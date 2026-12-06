@@ -30,8 +30,8 @@ export function createGoederen(deps) {
   // hollow, with a plywood-lined bay, lashing rails, a strip light and freight deep inside under a rolled-up shutter.
   // ---- the trucks: the shared 7.5-tonne box truck (js/truck.js) in the two firms' liveries
   const LIVERY = {
-    in: { freight: 'vats', line: 'specerijen · groot en klein', rear: 'PEPER & ZN', plate: 'BX-PP-88', web: 'www.peperenzn.kl', phone: '020 - 744 37 37', addr: 'Komijnkade 12, Kaasland', hoe: '0800-PEPERZN', eco: 'Rijdt op', eco2: 'frituurvet' },
-    out: { freight: 'bags', line: 'vandaag besteld, vandaag geladen', rear: 'KAASLAND KOERIER', plate: 'KK-01-RR', web: 'www.kaaslandkoerier.kl', phone: '088 - KOERIER', addr: 'Distributiecentrum Schiptagat', hoe: '0800-KOERIER', eco: '100% groene', eco2: 'kilometers*' },
+    in: { logo: 'peper', freight: 'vats', line: 'specerijen · groot en klein', rear: 'PEPER & ZN', plate: 'BX-PP-88', web: 'www.peperenzn.kl', phone: '020 - 744 37 37', addr: 'Komijnkade 12, Kaasland', hoe: '0800-PEPERZN', eco: 'Rijdt op', eco2: 'frituurvet' },
+    out: { logo: 'koerier', freight: 'bags', line: 'vandaag besteld, vandaag geladen', rear: 'KAASLAND KOERIER', plate: 'KK-01-RR', web: 'www.kaaslandkoerier.kl', phone: '088 - KOERIER', addr: 'Distributiecentrum Schiptagat', hoe: '0800-KOERIER', eco: '100% groene', eco2: 'kilometers*' },
   };
   function truck(kind) {
     const t = makeBoxTruck({ THREE, kit: deps.kit, signTex: deps.signTex, lam: deps.lam || ((o) => new THREE.MeshLambertMaterial(o)), canvasTex: deps.canvasTex }, { ...KIND[kind], ...LIVERY[kind] });
