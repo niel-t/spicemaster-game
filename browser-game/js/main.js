@@ -616,7 +616,16 @@ function shopfront(g, K, w, F, mi, shopSign, col) {
     const awn = box(SW, 0.06, 0.85, lam({ map: awnT }), 0, top - 0.16, F + 0.9, g); awn.rotation.x = 0.45; // short and steep, so the glass still shows from above
   }
   if (seg.length && look.props) look.props(K, g, S, seg);
+  // crates, buckets, tyres and poles stand out on the pavement past the house's wall solid: give each window section its own
+  // block so Eddy (and his bike) bump into them instead of riding through the fruit and into the glass (playtest 2026-12-06,
+  // Eddy inside the Altijd Open front). The door stays clear: its "Naar binnen" spot is right in front of it.
+  const out = b && PROPS_OUT[b.id];
+  if (out && g.parent === scene) { g.updateMatrixWorld(true); const v = new THREE.Vector3();
+    for (const sg of seg) { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [lx, lz] of [[sg.x - sg.wd / 2, F], [sg.x + sg.wd / 2, F], [sg.x - sg.wd / 2, F + out], [sg.x + sg.wd / 2, F + out]]) { v.set(lx, 0, lz).applyMatrix4(g.matrixWorld); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); }
+      solid(x0, x1, z0, z1).props = b.id; } }
 }
+const PROPS_OUT = { avond: 1.22, fiets: 1.25, bloem: 1.25, bitterbal: 0.9, kapsalon: 0.75 }; // metres the props reach past the wall (see SHOPLOOK)
 function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = facing; scene.add(g);
   g.userData.fade = 1; fadeables.push(g);
@@ -3414,7 +3423,7 @@ function updateInspector(dt) {
 // ================================================================== THE MABOOTA IN PUBLIC (js/maboota.js)
 // Out on the street people notice a drawn truncheon and call it in; Wijkagent Bakker comes by the next morning.
 const law = createMabootaLaw({ fine: (n) => scaleFine(n, rankNow()), callMult: () => brep.callMult(), pardon: () => brep.pardon(), onReport: (how) => { if (politie && how !== 'search' && state.cops && state.cops.reports.filter((r) => r.day === econ.ensure().day).length >= 3) politie.witness('maboota', player.position.x, player.position.z); return brep.add('kade', how === 'search' ? -6 : how === 'hit' ? -5 : -3, how === 'search' ? 'a huiszoeking at your warehouse' : how === 'hit' ? 'hit someone with the Maboota' : 'waving the Maboota around'); }, state, walkers, player, personBubble, toast, beep, econ, tips, dialogue, choice, addMoney, equip, scene, animate,
-  isPublic: () => !(activists && activists.heat()) && state.step !== 'title' && !(mission && mission.active) && !tripOn() && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !isInside(player.position) && !(venues && venues.inside()) && !(henk && henk.inside()) && !(pahuis && pahuis.inside()) && !(kaaskorf && kaaskorf.inside()) && !(kaassan && kaassan.inside()),
+  isPublic: () => !(activists && activists.heat()) && state.step !== 'title' && !(mission && mission.active) && !tripOn() && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !isInside(player.position) && !isInShop(player.position) && !(venues && venues.inside()) && !(henk && henk.inside()) && !(pahuis && pahuis.inside()) && !(kaaskorf && kaaskorf.inside()) && !(kaassan && kaassan.inside()),
   atHome: () => !!(woning && woning.inside()),
   busy: () => choiceOpen || !!inspector || !!(mission && mission.active) || tripOn() || !!(phone && phone.isOpen) || isPaused(),
   touch: () => document.body.classList.contains('touch'),
