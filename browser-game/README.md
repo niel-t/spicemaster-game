@@ -119,7 +119,7 @@ Once Kipkruidenkwartier is yours, open the van map (get in the Oofmobiel), click
 The loop every feature should feed. Settled by the team on 2026-12-06 (`docs/decisions.md`): **the game starts action-first and turns into a trading game.** Raids win the turf; trade earns the money; by the end of the game the money is the point.
 
 **One market day** (a raid day *or* a work day, never both: `REST_EVERY` = 3 allows one rest day in three):
-1. **Buy** spice on the Kruidenbeurs. It arrives in `ORDER_DAYS` = 2 days (express: next morning, +25%). Choose a grade: Lampas (×0.6 price, 1★), Standaard (×1, 3★), Bio (×1.8, 5★).
+1. **Buy** spice on the Kruidenbeurs. It arrives in `ORDER_DAYS` = 2 days (express: next morning, +25%). Choose a grade: Lampas (×0.6 price, 1★, never moved by the news), Standaard (×1, 3★), Bio (×1.8, 5★).
 2. **Store** it in De Loods: pallet places of `PLACE_KG` = 200 kg, `STOCK_CAP` = 2.000 kg at home, more with racking and Panden.
 3. **Mix**: the Naknikim mix **one blend a night**, `PER_NAKNIK` = 100 kg each. Quality = the average stars of the spice used.
 4. **Sell**: each joint you own is a client that takes its daily order from your blend stock and pays `value × qualityPay(kind, stars) × control`. Spare blend goes to the Groothandel (`WHOLESALE_KG` = 400 kg a day at `value × (0.3 + 0.08 × stars)`).
@@ -163,9 +163,9 @@ The loop every feature should feed. Settled by the team on 2026-12-06 (`docs/dec
 | starter sack (300 kg for Kip Shoarma) | `js/tutorial.js` `STARTER` |
 | week-one goals, daily goal pay | `js/vandaag.js` |
 | which PC tab opens when | `js/main.js` `LATER` and `UNLOCK` |
-| balance check (grade per client and blend, daily trade profit, news swings) | `tools/econ-sim.mjs` |
+| balance check (grade per client and blend, daily trade profit, the smallest news swing that flips a mix) | `tools/econ-sim.mjs` |
 
-**Balance today** (`tools/econ-sim.mjs`, end of District 1, control 70, all orders filled): daily trade profit about W 15.700 (W 18.400 after Act 1). A ±40% news swing on one spice does not flip any mix choice yet (open design question, see PR #23).
+**Balance today** (`tools/econ-sim.mjs`, end of District 1, control 70, all orders filled): daily trade profit about W 15.700 (W 18.400 after Act 1). Lampas grade ignores the spice news (approved 2026-12-06), so a swing can push a blend a grade down or up: the smallest one-spice swing that flips a mix is a 50% komijn drop (Kip goes from Lampas + Standaard to Standaard).
 
 ## Spice economy (gang-wars layer, step 1 of 6)
 Design: the *Gang Wars Economy* proposal (Claude Doc linked from the project). Code: `js/economy.js`, saved in `state.econ`.
