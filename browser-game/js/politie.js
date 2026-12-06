@@ -53,9 +53,9 @@ body.riding #wanted{top:98px}@media (max-height:500px){body.riding #wanted{top:9
   function arrest() {
     const veh = deps.riding(), stolen = !!(veh && veh.kind === 'car'), fine = deps.fine ? deps.fine(120 * W + (stolen ? 80 : 0)) : 120 * W + (stolen ? 80 : 0), stars = W;
     if (veh) deps.dismount();
-    const paid = Math.min(state.money, fine); if (paid) deps.addMoney(-paid);
+    const letter = !!deps.letter; let paid = fine; if (letter) deps.letter(fine, stolen ? 'Aanhouding: joyriding in een andermans auto' : 'Aanhouding in de wijk'); else { paid = Math.min(state.money, fine); if (paid) deps.addMoney(-paid); } // (2026-12-05) the CJIB sends a letter (js/cjibpost.js)
     end('arrest'); if (deps.onArrest) deps.onArrest(paid, stars); if (deps.passTime) deps.passTime(2);
-    deps.dialogue([['Agent De Vries', stolen ? 'Uitstappen, meneer. Dat is niet uw auto. Dat weet u, dat weet ik, en de eigenaar weet het ook.' : 'Meneer. Blijft u even staan. We hebben meldingen.'], ['Eddy Jr.', '...Het was heel even.'], ['Agent De Vries', `${fmt(fine)} boete${paid < fine ? `. U heeft ${fmt(paid)}? Dan nemen we dat` : ''}. En twee uur op het bureau voor de papieren. Fijne dag verder.`]]);
+    deps.dialogue([['Agent De Vries', stolen ? 'Uitstappen, meneer. Dat is niet uw auto. Dat weet u, dat weet ik, en de eigenaar weet het ook.' : 'Meneer. Blijft u even staan. We hebben meldingen.'], ['Eddy Jr.', '...Het was heel even.'], ['Agent De Vries', `${fmt(fine)} boete${letter ? ', die krijgt u thuis van het CJIB' : paid < fine ? `. U heeft ${fmt(paid)}? Dan nemen we dat` : ''}. En twee uur op het bureau voor de papieren. Fijne dag verder.`]]);
   }
   function update(dt) {
     if (deps.paused && deps.paused()) return; // a conversation, the PC, the pause menu: the chase waits
