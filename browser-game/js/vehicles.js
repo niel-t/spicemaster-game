@@ -619,8 +619,8 @@ const CELL = {
   volvo: [0, 96, 256, 80], slats: [256, 96, 256, 80], eend: [0, 176, 256, 96], intake: [256, 176, 256, 64], black: [264, 248, 24, 24],
   ws: [512, 0, 512, 256], rw: [512, 256, 512, 256],
 };
-const AH = 768; // atlas height (the bottom strip, y 640+, is the side glass)
-PLATE_TEXTS.forEach((_, i) => { CELL['plate' + i] = [(i % 4) * 256, 512 + (i >> 2) * 56, 256, 56]; }); CELL.glass = [4, 626, 24, 12]; CELL.side = [0, 640, 1024, 128];
+const AH = 1024; // atlas height (the strip at y 640-768 is the side glass, below it the windscreen with prayer beads)
+PLATE_TEXTS.forEach((_, i) => { CELL['plate' + i] = [(i % 4) * 256, 512 + (i >> 2) * 56, 256, 56]; }); CELL.glass = [4, 626, 24, 12]; CELL.side = [0, 640, 1024, 128]; CELL.wsB = [0, 768, 512, 256];
 const BADGES = ['240 GL', 'Kadett', 'Kever', '2CV', '245 DL', 'Countach', 'T3', 'Daf 33'];
 BADGES.forEach((_, i) => { CELL['badge' + i] = [(i % 2) * 256, 288 + (i >> 1) * 56, 256, 56]; });
 function cellUV(geo, cell, flip) {
@@ -667,10 +667,15 @@ function carKit(THREE, canvasTex) {
       const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5f7f9c'); g.addColorStop(0.3, '#22364a'); g.addColorStop(0.7, '#0c141c'); g.addColorStop(1, '#10161c'); c.fillStyle = g; c.fillRect(0, 0, w, h); fn(w, h);
       c.fillStyle = 'rgba(255,255,255,.1)'; for (const [x, ww] of [[w * 0.12, 60], [w * 0.3, 22], [w * 0.7, 40]]) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + ww, h); c.lineTo(x + ww + 110, 0); c.lineTo(x + 110, 0); c.closePath(); c.fill(); } c.restore(); });
     const seat = (x, y, s) => { c.fillStyle = '#4a4e58'; rr(c, x - 44 * s, y, 88 * s, 150 * s, 16 * s); c.fill(); c.fillStyle = '#5c616c'; rr(c, x - 26 * s, y - 40 * s, 52 * s, 34 * s, 9 * s); c.fill(); c.fillStyle = '#1c1e21'; c.fillRect(x - 5 * s, y - 8 * s, 10 * s, 10 * s); };
-    pane('ws', (w, h) => { seat(w * 0.3, 118, 1); seat(w * 0.7, 118, 1); c.fillStyle = '#1c1f23'; c.fillRect(0, h - 62, w, 62); c.fillStyle = '#3a3e46'; c.fillRect(0, h - 62, w, 5);
+    const wsIn = (w, h) => { seat(w * 0.3, 118, 1); seat(w * 0.7, 118, 1); c.fillStyle = '#1c1f23'; c.fillRect(0, h - 62, w, 62); c.fillStyle = '#3a3e46'; c.fillRect(0, h - 62, w, 5);
       c.strokeStyle = '#0c0d0f'; c.lineWidth = 11; c.beginPath(); c.ellipse(w * 0.7, h - 70, 52, 40, 0, 0, 7); c.stroke(); c.lineWidth = 7; c.beginPath(); c.moveTo(w * 0.7 - 50, h - 66); c.lineTo(w * 0.7 + 50, h - 66); c.stroke();
       c.fillStyle = '#0a0b0c'; rr(c, w / 2 - 34, 14, 68, 22, 5); c.fill(); c.fillStyle = '#4a6880'; c.fillRect(w / 2 - 29, 18, 58, 13);
-      c.strokeStyle = '#030303'; c.lineWidth = 6; c.lineCap = 'round'; for (const x of [w * 0.08, w * 0.5]) { c.beginPath(); c.moveTo(x, h - 16); c.lineTo(x + 170, h - 30); c.stroke(); } });
+      c.strokeStyle = '#030303'; c.lineWidth = 6; c.lineCap = 'round'; for (const x of [w * 0.08, w * 0.5]) { c.beginPath(); c.moveTo(x, h - 16); c.lineTo(x + 170, h - 30); c.stroke(); } };
+    pane('ws', wsIn);
+    // (2026-12-06) the same windscreen with prayer beads hanging from the mirror (De Zandwijk's cars, makeLoftCar)
+    pane('wsB', (w, h) => { wsIn(w, h); const bx = w / 2 + 6, by = 36; c.strokeStyle = 'rgba(20,16,12,.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx, by + 10); c.stroke();
+      for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2, x = bx + Math.sin(a) * 15, y = by + 52 - Math.cos(a) * 42; c.fillStyle = k % 11 === 0 ? '#e8c46a' : '#8a4a22'; c.beginPath(); c.arc(x, y, k % 11 === 0 ? 4.6 : 3.6, 0, 7); c.fill(); c.fillStyle = 'rgba(255,230,190,.55)'; c.beginPath(); c.arc(x - 1, y - 1, 1.2, 0, 7); c.fill(); }
+      c.fillStyle = '#e8c46a'; c.beginPath(); c.arc(bx, by + 99, 4.6, 0, 7); c.fill(); c.strokeStyle = '#2f6a4a'; c.lineWidth = 2; for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(bx, by + 103); c.lineTo(bx + k * 2.4, by + 124); c.stroke(); } }); // a gold bead and a green tassel at the bottom
     // side glass (Tristan's "dark side windows", 2026-12-05): tinted glass with the sky and the street in it, a light
     // diagonal sheen, and the cabin showing through: seat backs and headrests, the steering wheel rim. u runs tail → nose.
     cell('side', (w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fb8cc'); g.addColorStop(0.18, '#6f8ca4'); g.addColorStop(0.5, '#34495c'); g.addColorStop(0.8, '#1f2c38'); g.addColorStop(1, '#26333e'); c.fillStyle = g; c.fillRect(0, 0, w, h);
@@ -888,22 +893,27 @@ function loftShape(THREE, M) {
   for (const [i, flip] of [[0, false], [X.length - 1, true]]) { const P = S[i].P, ci = pos.length / 3; pos.push(X[i] + (flip ? 0.03 : -0.03), (P[0][1] + P[10][1]) / 2, 0); for (let j = 0; j < N; j++) { const a = i * N + j, b = i * N + (j + 1) % N; if (flip) idx.push(ci, b, a); else idx.push(ci, a, b); } }
   const body = new THREE.BufferGeometry(); body.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); body.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); body.setIndex(idx); body.computeVertexNormals();
   // the glass, a skin's width off the body: side windows between the pillars, the screens and a glass roof across the top
-  const gp = [], gi = [], quad = (a, b, c, d) => { const n = gp.length / 3; gp.push(...a, ...b, ...c, ...d); gi.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); };
+  let gp = [], gi = [], gu = []; const quad = (a, b, c, d, uv) => { const n = gp.length / 3; gp.push(...a, ...b, ...c, ...d); gi.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); if (uv) gu.push(...uv); else gu.push(0, 0, 0, 0, 0, 0, 0, 0); };
+  const take = () => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(gu, 2)); q.setIndex(gi); q.computeVertexNormals(); gp = []; gi = []; gu = []; return q; };
   const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], pil = M.pillars || [], sideAt = (i) => { const s = S[i]; if (!s.cab || s.h < 0.12 || X[i] < cab0 + 0.1 || X[i] > cab1 - 0.06 || pil.some((q) => Math.abs(X[i] - q) < 0.05)) return null; const a = mix(s.P[4], s.P[3], 0.06), b = mix(s.P[4], s.P[3], 0.86); return [a, b]; };
   for (let i = 0; i < X.length - 1; i++) { const a = sideAt(i), b = sideAt(i + 1); if (!a || !b) continue; for (const sd of [1, -1]) { const o = 0.011 * sd, A0 = [X[i], a[0][1], a[0][0] * sd + o], A1 = [X[i], a[1][1], a[1][0] * sd + o], B0 = [X[i + 1], b[0][1], b[0][0] * sd + o], B1 = [X[i + 1], b[1][1], b[1][0] * sd + o]; if (sd > 0) quad(A0, B0, A1, B1); else quad(B0, A0, B1, A1); } }
-  const across = (range, pts, lift) => { if (!range) return; for (let i = 0; i < X.length - 1; i++) { if (X[i] < range[0] + 0.03 || X[i + 1] > range[1] - 0.03) continue;
+  const side = take();
+  // a screen is printed from the car atlas (cell: the windscreen with its seats, wheel and mirror; the heated rear window), top at the roof
+  const across = (range, pts, lift, cell, roofFwd) => { if (!range) return; const cu = (k, j, n) => { if (!cell) return [0, 0]; const [cx, cy, cw, ch] = CELL[cell], m = 3, u = j / n, t = (X[k] - range[0]) / (range[1] - range[0]), v = roofFwd ? 1 - t : t; return [(cx + m + u * (cw - 2 * m)) / 1024, 1 - (cy + m + v * (ch - 2 * m)) / AH]; };
+    for (let i = 0; i < X.length - 1; i++) { if (X[i] < range[0] + 0.03 || X[i + 1] > range[1] - 0.03) continue;
     const row = (k) => { const P = S[k].P, r = []; for (let j = pts; j >= 1; j--) r.push([X[k], P[j][1] + lift, -(j === 2 ? P[2][0] - 0.04 : P[j][0])]); r.push([X[k], P[0][1] + lift, 0]); for (let j = 1; j <= pts; j++) r.push([X[k], P[j][1] + lift, j === 2 ? P[2][0] - 0.04 : P[j][0]]); return r; };
-    const r0 = row(i), r1 = row(i + 1); for (let j = 0; j < r0.length - 1; j++) quad(r0[j], r0[j + 1], r1[j], r1[j + 1]); } };
-  across(M.ws, 2, 0.012); across(M.rw, 2, 0.012); across(M.pano, 1, 0.014);
-  const glass = new THREE.BufferGeometry(); glass.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); glass.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(gp.length / 3 * 2), 2)); glass.setIndex(gi); glass.computeVertexNormals();
-  return { body, glass, topY, beltY, botY, hw, L, Lb, xf, xr, Ra, sill, cab0, cab1 };
+    const r0 = row(i), r1 = row(i + 1), n = r0.length - 1; for (let j = 0; j < n; j++) quad(r0[j], r0[j + 1], r1[j], r1[j + 1], [...cu(i, j, n), ...cu(i, j + 1, n), ...cu(i + 1, j, n), ...cu(i + 1, j + 1, n)]); } };
+  across(M.ws, 2, 0.012, M.beads === false ? 'ws' : 'wsB', false); across(M.rw, 2, 0.012, 'rw', true); const screens = take();
+  across(M.pano, 1, 0.014); const glass = take();
+  return { body, glass, side, screens, topY, beltY, botY, hw, L, Lb, xf, xr, Ra, sill, cab0, cab1 };
 }
 function makeLoftCar(THREE, canvasTex, M, opts = {}) {
   const rand = opts.rand || Math.random, g = new THREE.Group(), pm = paintM(THREE, opts.paint ?? 0x1a1c20), F = loftShape(THREE, M), { topY, beltY, botY, hw, L, Lb, xf, xr, Ra, sill } = F, W = M.W;
   const mat = (color, metal = 0.1, rough = 0.5) => new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough }), RED = mat(0xd8141c), WHITE = mat(0xf4f8ff), DARK = mat(0x24272b, 0.2, 0.6);
   const box = (w, h, d, m, x, y, z, ry = 0, rz = 0) => { const b = boxIn(THREE, g, w, h, d, m, x, y, z); b.rotation.set(0, ry, rz); return b; };
   const cyl = (rt, rb, h, m, seg, x, y, z, axis) => { const c = cylIn(THREE, rt, rb, h, m, seg); if (axis === 'x') c.rotation.z = Math.PI / 2; else if (axis === 'z') c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
-  { const b = new THREE.Mesh(F.body, pm); b.castShadow = true; b.receiveShadow = true; g.add(b); g.add(new THREE.Mesh(F.glass, K.glass)); }
+  { const b = new THREE.Mesh(F.body, pm); b.castShadow = true; b.receiveShadow = true; g.add(b); if (F.glass.attributes.position.count) g.add(new THREE.Mesh(F.glass, K.glass));
+    const sg = new THREE.Mesh(F.side, K.glass); sg.userData.side = true; g.add(sg); if (F.screens.attributes.position.count) g.add(new THREE.Mesh(F.screens, carKit(THREE, canvasTex).m)); } // side glass and screens show the cabin (the car atlas), the glass roof is plain
   // under the skin: the wheel houses, so nobody looks through the arches; black sills; a lip round every arch
   for (const xa of [xf, xr]) { box(Ra * 2 - 0.02, M.wr + Ra - 0.08 - sill, hw(xa) * 2 - 0.34, K.black, xa, (M.wr + Ra - 0.08 + sill) / 2, 0);
     for (const sd of [1, -1]) { const lip = new THREE.Mesh(new THREE.TorusGeometry(Ra + 0.005, 0.034, 6, 16, Math.PI), M.archPaint ? pm : K.black); lip.position.set(xa, M.wr, sd * (hw(xa) * 0.985)); g.add(lip);
