@@ -322,6 +322,11 @@ export function createNaknikWork(deps) {
 
     if (!W.plan.length) {
       if (!atHome) { W.plan = [{ go: { x: home.x, z: home.z, fx: bowlOf(n).x, fz: bowlOf(n).z, home: true } }]; }
+      else if (u.jar) { // a vuller at the jar line (js/potjes.js): stays at his station, hands busy at the belt
+        face(n, u.face[0], u.face[1], dt);
+        const run = !deps.jarRun || deps.jarRun();
+        setPose(W, run ? (Math.sin(W.ph * 0.42 + (u.phase || 0)) > 0.15 ? 'pack' : 'mid') : 'none'); animate(n, 0, dt); W.t = rnd(2, 5);
+      }
       else { // stir at the table
         face(n, u.face[0], u.face[1], dt);
         setPose(W, 'stir'); animate(n, 0, dt);
