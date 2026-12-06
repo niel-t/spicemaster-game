@@ -31,7 +31,7 @@ for (const g of INGREDIENTS) if (g.supply) g.supply *= K; // daily lots of the s
 // Economy tuning (2026-12-06, lead designer review priority 2: make buying a real decision). Spice used to be only ~18% of
 // what a client pays, so the best grade always won and the news hardly mattered. SPICE_COST raises every base price
 // (spice is now ~35% of a Standaard Kip sale) and QUALITY_PAY below lets each client pay for quality its own way.
-// Checked with a 10-day District 1 simulation: daily trade profit about -12%, and the best grade differs per blend.
+// Checked with a 10-day District 1 simulation: daily trade profit about -10% (tools/econ-sim.mjs), and the best grade differs per client and blend.
 export const SPICE_COST = 2;
 for (const g of INGREDIENTS) if (!g.fixedBase) g.base = Math.round(g.base * SPICE_COST * 10) / 10;
 export const GRADES = [
