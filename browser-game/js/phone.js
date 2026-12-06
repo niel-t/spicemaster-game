@@ -140,7 +140,7 @@ export function initPhone(d) {
     ['can i come to the warehouse', 'i\'ll bring knoflooksaus', 'the good one', 'i\'m coming', 'ok i\'m not coming. shoarma?'],
     ['eddy what is a Naknik', 'Shooki told me but i didn\'t understand', 'do they eat shoarma'],
     ['eddy quick question', 'shoarma?', 'that was the question'],
-    ['eddy i priced your warehouse', 'W 40.000', 'i\'d pay 38', 'cash', 'shoarma first though'],
+    ['eddy i priced your warehouse', 'W 400.000', 'i\'d pay 380', 'cash', 'shoarma first though'],
     ['shoarma at Schmatzel is W 7,50', 'i got it for 6', 'ask me how', 'everybody has a price eddy'],
     ['make it rain tonight?', 'i mean shoarma', 'i always mean shoarma'],
     ['bro i got a new phone', 'it\'s the same phone', 'but i put a sticker on it', 'shoarma to celebrate?'],
@@ -293,10 +293,10 @@ export function initPhone(d) {
     },
     groot() {
       const e = econ.ensure(), items = econ.BLENDS.filter((b) => econ.blendOf(b.id).kg >= 1).map((b) => ({ l: b.name, r: `W${econ.wholesalePrice(b.id)}`, act: () => {
-        const r = econ.sellBlend(b.id, Math.min(10, Math.floor(econ.blendOf(b.id).kg)));
+        const r = econ.sellBlend(b.id, Math.min(100, Math.floor(econ.blendOf(b.id).kg)));
         say(r.ok ? `Shooki: "Gedaan bro." ${r.kg}kg +W${r.pay}` : r.why);
       } }));
-      return { t: 'Shooki > Groothandel', items: items.length ? items : [{ l: '(geen blends)' }], foot: `10 kg per keer, nog ${e.wholesaleLeft} kg` };
+      return { t: 'Shooki > Groothandel', items: items.length ? items : [{ l: '(geen blends)' }], foot: `100 kg per keer, nog ${e.wholesaleLeft} kg` };
     },
     beurs() {
       const items = [

@@ -11,9 +11,9 @@
 // Naknikim sulk (mood drops, so they nap) until they get their money.
 // state.bills = { from, week, fuel, ins, debt: [{ week, total, items, late }], last: { week, total, items, paid } }
 
-const WAGE_DAY = 18; // W per Naknik per day
+const WAGE_DAY = 150; // W per Naknik per day (2026-12-06: a real day's pay, next to bulk kilos at real prices; was 18)
 const FUEL = { blauw: 25, zilver: 32, reus: 45 };
-const RENT = { loods: 100, hal: 160, tent: 140, pand: 70, boven: 55, gracht: 160, ins: 40 };
+const RENT = { loods: 900, hal: 1400, tent: 1200, pand: 600, boven: 350, gracht: 1400, ins: 250 }; // a week (2026-12-06: real Amsterdam money; was 100/160/140/70/55/160/40)
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
 // deps: state, econ, garage, loods(), woning(), crew, rank(), addMoney(n, el), toast(t, txt, s), tip(k), save(), eligible(), dayName(d)

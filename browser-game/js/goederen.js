@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Goederenverkeer (Tristan 2026-11-27): now that the day has hours, goods come and go in timeslots.
 //   INKOMEND  09:00 - 11:30  the Groothandel's truck with the spice orders that are due today. The kilos are on the
 //                            truck until it is unloaded: only then are they on the shelves (js/economy.js dockIn/receive).
@@ -11,7 +12,7 @@
 // state.goed = { day, in: job | null, out: job | null, lastNight }, job = { st: 'due' | 'here' | 'done', prog, kg, night }
 
 export const SLOTS = { in: [9, 11.5], out: [16, 18.5], night: [5.5, 7.5] };
-const WACHTGELD = 30, NACHT = 40, STEPS = 6;
+const WACHTGELD = 30 * M, NACHT = 40 * M, STEPS = 6;
 
 // deps: THREE, scene, player, state, econ, klok, kit, lam, signTex, solid, addInteract, toast, beep, addMoney, dialogue, phone(),
 //       naknik() -> how many are employed, hal() -> De Hal is built, inHall() -> Eddy is in it, front: { x, z }, dock: { x, z },
@@ -123,8 +124,8 @@ export function createGoederen(deps) {
   function finish(k, byEddy) {
     const j = G()[k], K = KIND[k]; j.st = 'done'; let bonus = 0, got = 0;
     if (k === 'in') got = econ.receive ? econ.receive() : 0;
-    if (j.night) bonus += NACHT; else if (j.hand >= 3) bonus += 10; // the driver tips a man who carries his own vaten
-    if (k === 'out') bonus += Math.min(40, Math.round(j.kg * 0.2)); // on time: the joints pay the freight
+    if (j.night) bonus += NACHT; else if (j.hand >= 3) bonus += 10 * M; // the driver tips a man who carries his own vaten
+    if (k === 'out') bonus += Math.min(40 * M, Math.round(j.kg * 0.2)); // on time: the joints pay the freight
     if (bonus) deps.addMoney(bonus);
     deps.toast(k === 'in' ? 'GELOST' : 'GELADEN', k === 'in' ? `${Math.round(got || j.kg)} kg on the shelves.${bonus ? ` +W ${bonus}${j.night ? ' night bonus' : ' from the driver'}.` : ''}` : `${Math.round(j.kg)} kg of blend on its way to the joints. +W ${bonus}${j.night ? ' with the night bonus' : ' freight'}.`, 4.5);
     deps.beep(523, 0.12, 'triangle', 0.05); setTimeout(() => deps.beep(784, 0.2, 'triangle', 0.05), 140);

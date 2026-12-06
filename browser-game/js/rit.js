@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // De rit (2026-11-26, free roaming step 2): every drive in the Oofmobiel is driven in 3D, in the same world and with
 // the same pedals as the borrowed cars (js/bikes.js). It replaces the top-down drive (the old js/drive.js).
 //   1. De straat: Eddy pulls out of his parking at the warehouse and drives the home street east, through Kroketkade,
@@ -20,7 +21,7 @@
 import { createSnelPolitie } from './snelpolitie.js';
 import { transit } from './transit.js';
 import { WIJKEN } from './wijk.js';
-const PAR = 75, BOUNTY = 50, BASE_PAY = 250;
+const PAR = 75, BOUNTY = 50 * M, BASE_PAY = 250 * M;
 // (2026-11-30) flitsboetes that hurt, the CJIB way: the measured speed minus the meetcorrectie (3 km/u, 3 % above 100), then
 // the tariff for how far over 120 it is. Past 50 over it is the officier van justitie, not a tariff. A flitsbus adds its kosten.
 const FLITS_T = [[5, 45], [10, 120], [15, 210], [20, 290], [25, 380], [30, 470], [40, 650], [50, 950]];
@@ -760,7 +761,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   function giveUp() { if (!R.active || R.over) return; deps.choice('Eddy Jr.', 'Turn the Oofmobiel round and go home? The trip is lost.', ['Omkeren', 'Keep driving'], (i) => { if (i === 0) finish(false, 'OMGEKEERD', 'Back to the warehouse.'); }); }
   function finish(arrived, title, sub) {
     if (R.over) return; R.over = true;
-    const o = R.opts, pay = !arrived ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round((PAR - R.t) * 3))) + (R.bonus | 0); // the flitsboetes went to the CJIB on the spot (deps.onFine)
+    const o = R.opts, pay = !arrived ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round((PAR - R.t) * 3 * M))) + (R.bonus | 0); // the flitsboetes went to the CJIB on the spot (deps.onFine)
     if (arrived) { ev('arrive', { t: R.t, par: PAR, bumped: R.bumped, dents: Math.round(100 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160); }
     else { ev('fail', { title }); deps.beep(160, 0.3, 'sawtooth', 0.06); }
     deps.toast(arrived ? (airG && airG.visible ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && airG && airG.visible ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);

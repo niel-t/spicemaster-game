@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // The people of Kipkruidenkwartier who give Eddy Jr. ideas for the spice war.
 // Each one turns up when the story is ready for them, talks in their own voice and writes an idea into the
 // Ideeënboek (js/economy.js IDEAS), which unlocks or improves an economy system. Original parody characters,
@@ -96,7 +97,7 @@ export function initNpcs(d) {
         meet('bram');
         dialogue([
           ['Slager Bram', 'You\'re Eddy\'s boy? Your father\'s lamb spice made grown men cry. My men cried. I cried.'],
-          ['Slager Bram', 'Bring me 10 kg of Lams Shoarma. Three stars, no Lampas flour. Then we talk business.'],
+          ['Slager Bram', 'Bring me 100 kg of Lams Shoarma. Three stars, no Lampas flour. Then we talk business.'],
         ]);
       },
     },
@@ -159,10 +160,10 @@ export function initNpcs(d) {
         const e = econ.ensure();
         const offer = () => {
           if (e.whisperDay === e.day) return dialogue([['De Fluisteraar', `(whispers) Already told you. ${econ.rumour()}.`]]);
-          choice('De Fluisteraar', '(whispers) Fifty Wilders and you hear what happens on the market tomorrow.', ['Pay W 50', 'Not now'], (i) => {
+          choice('De Fluisteraar', '(whispers) Five hundred Wilders and you hear what happens on the market tomorrow.', ['Pay W 500', 'Not now'], (i) => {
             if (i !== 0) return dialogue([['De Fluisteraar', '(whispers) Your loss.']]);
-            if (state.money < 50) return dialogue([['De Fluisteraar', '(whispers) Fifty. Not forty-nine.']]);
-            addMoney(-50); e.whisperDay = e.day; d.save();
+            if (state.money < 50 * M) return dialogue([['De Fluisteraar', '(whispers) Five hundred. Not four hundred ninety-nine.']]);
+            addMoney(-50 * M); e.whisperDay = e.day; d.save();
             dialogue([['De Fluisteraar', `(whispers) ${econ.rumour()}.`]]);
           });
         };
@@ -186,7 +187,7 @@ export function initNpcs(d) {
       talk() {
         const offer = () => {
           const e = econ.ensure();
-          choice('Kevin', `"${econ.kevinTip()}" ${e.kevinBribe ? 'And your next retake is a quiet night, like we said.' : 'W 300 and I tell the boys the next job is cancelled. Half of them stay home.'}`, e.kevinBribe ? ['Thanks, Kevin', 'Bye'] : ['Pay W 300', 'Not now'], (i) => {
+          choice('Kevin', `"${econ.kevinTip()}" ${e.kevinBribe ? 'And your next retake is a quiet night, like we said.' : 'W 3.000 and I tell the boys the next job is cancelled. Half of them stay home.'}`, e.kevinBribe ? ['Thanks, Kevin', 'Bye'] : ['Pay W 3.000', 'Not now'], (i) => {
             if (e.kevinBribe || i !== 0) return;
             const m = econ.bribeKevin(); dialogue([['Kevin', m || 'Nice. Your next retake: half the crew stays home. You never saw me.']]);
           });

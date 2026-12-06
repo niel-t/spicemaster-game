@@ -1,4 +1,5 @@
 import { transit } from './transit.js';
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // De Loods: Eddy's warehouse grows in three stages, after the Drive concept art (02_Warehouse): Stage 01 is Dad's shed on the street,
 // Stage 02 a steel portal hall knocked through the back wall, Stage 03 a big tent hall (De Overkapping) for a real trader.
 // Every upgrade costs Wilders and takes market days to build (one builder crew at a time: Bouwbedrijf Gerrit & Zonen).
@@ -8,7 +9,7 @@ import { transit } from './transit.js';
 
 const C = { blue: 0x2a5aa8, orange: 0xe8742a, pallet: 0xc49a62, slat: 0x8a6438, steel: 0x3a3e44, cream: 0xf2ead8, saffron: 0xf2b21a, paprika: 0xc2412d, cumin: 0x7a4a22, cardamom: 0x8aa04a, turmeric: 0xe2a21a };
 const ING_COL = { paprika: 0xc2412d, komijn: 0x8a5a2a, knoflook: 0xe8e0c8, koriander: 0x9aa04a, kurkuma: 0xe2a21a, kaneel: 0xa0562a, kardemom: 0x7a9a4a, saffraan: 0xe86a1a, peper: 0x3a3430, uienpoeder: 0xe8d8a8, zaatar: 0x6a7a3a, sumak: 0x8a2a3a, raselhanout: 0xb0622a, harissa: 0xd0301a, fenegriek: 0xc8a040 };
-const PALLET_KG = 50, RACK_KG = 120;
+const PALLET_KG = 50 * K, RACK_KG = 120 * K; // a pallet of 500 kg, a rack bay of 1.200 kg
 const HX = 0, HZ = -28.4; // the hall stands on the plot behind the shed (Tristan 2026-11-15), reached through a doorway in the shed's back wall
 const SHED_BACK = -21; // the shed's back wall (js/main.js WH.z0)
 const DX = -4.6; // x of the doorway / corridor between the shed and the hall
@@ -25,20 +26,21 @@ const LEVELS = [0.12, 1.5, 2.9]; // beam heights (pallet bottom)
 
 export const UPGRADES = [
   { id: 'rek', name: 'Palletstelling', what: `One bay of pallet racking: blue uprights, orange beams, 6 pallet places. ${RACK_KG} kg of vaten and bags.`, days: 1, rank: 0, repeat: true },
-  { id: 'menger1', name: 'Mengmachine', what: 'The little kuipmenger makes way for a big electric drum mixer: the Naknikim tip their vaten in and it does the stirring. 15 kg per Naknik a market day instead of 10.', cost: 1500, days: 2, rank: 1, need: ['junk'] },
-  { id: 'inpak', name: 'Inpakmachine', what: 'An automatic bagging line instead of the packing table: it fills, seals and labels the blue bags and rolls them out on a belt. Nobody stands scooping any more: +5 kg per Naknik a market day.', cost: 3000, days: 2, rank: 1, need: ['menger1'] },
+  { id: 'menger1', name: 'Mengmachine', what: 'The little kuipmenger makes way for a big electric drum mixer: the Naknikim tip their vaten in and it does the stirring. 150 kg per Naknik a market day instead of 100.', cost: 1500, days: 2, rank: 1, need: ['junk'] },
+  { id: 'inpak', name: 'Inpakmachine', what: 'An automatic bagging line instead of the packing table: it fills, seals and labels the blue bags and rolls them out on a belt. Nobody stands scooping any more: +50 kg per Naknik a market day.', cost: 3000, days: 2, rank: 1, need: ['menger1'] },
   { id: 'roldeur', name: 'Stalen roldeur + camera', what: 'A steel roller door and a camera over the entrance. A raid on the warehouse steals half as much.', cost: 1800, days: 1, rank: 1, need: ['junk'] },
   { id: 'kavel', name: 'Bouwkavel', what: 'The empty plot behind the shed, TE KOOP for years. Buy it and the warehouse can grow onto it: De Hal first, De Overkapping later.', cost: 2500, days: 1, rank: 1, need: ['junk'] },
-  { id: 'hal', name: 'De Hal', what: 'A steel portal hall on the plot, through a new doorway in the shed\'s back wall: room for 6 racking bays, a dock door and a second mixing table. The production line moves onto the hall floor: mixer, packing, pallets in and out. 5 pallet places on the floor (+100 kg).', cost: 6000, days: 3, rank: 1, need: ['kavel', 'rek', 'menger1'], stage: 2 },
+  { id: 'hal', name: 'De Hal', what: 'A steel portal hall on the plot, through a new doorway in the shed\'s back wall: room for 6 racking bays, a dock door and a second mixing table. The production line moves onto the hall floor: mixer, packing, pallets in and out. 5 pallet places on the floor (+1.000 kg).', cost: 6000, days: 3, rank: 1, need: ['kavel', 'rek', 'menger1'], stage: 2 },
   { id: 'heftruck', name: 'Heftruck', what: 'A second-hand forklift for the hall. Buy bulk pallet deals (30% under the Kruidenbeurs) and rack them yourself. A Naknik on it keeps the line going: pallets of vaten from the racking to the mixer, full pallets of bags to the dock.', cost: 2500, days: 1, rank: 1, need: ['hal'] },
   { id: 'voorrek', name: 'Voorraadrek bij de deur', what: `With the trucks at the dock of De Hal, the old Laadzone inside the shed door is free floor. A bay of racking along the front wall, beside the new door: 6 more pallet places (+${RACK_KG} kg), the first thing you see when you walk in.`, cost: 900, days: 1, rank: 1, need: ['hal'] },
   { id: 'tafel2', name: 'Tweede mengtafel', what: 'A second mixing table in the hall: room for 2 more Naknikim at home.', cost: 2500, days: 2, rank: 1, need: ['hal'] },
   { id: 'molen', name: 'Kruidenmolen', what: 'A stone spice mill: the Naknikim grind everything fresh. Blends come out half a star better.', cost: 3500, days: 2, rank: 2, need: ['menger1'] },
-  { id: 'menger2', name: 'Industriële menger', what: 'A stainless ribbon blender replaces the drum mixer: 20 kg per Naknik a day, and half the mistakes.', cost: 5000, days: 3, rank: 2, need: ['menger1', 'hal'] },
-  { id: 'menger3', name: 'De Reuzenmenger', what: 'A two-thousand-litre paddle mixer with a loading platform, second-hand from a stroopwafel factory. 30 kg per Naknik a day.', cost: 9000, days: 3, rank: 3, need: ['menger2'] },
-  { id: 'dock', name: 'Laadperron', what: 'A proper loading dock with a leveller and dock lights: the Groothandel buys 40 kg more a day, and three pallet deals a day instead of two.', cost: 4000, days: 2, rank: 2, need: ['heftruck'] },
-  { id: 'tent', name: 'De Overkapping', what: 'A huge tent hall on the west side of the hall: 6 more racking bays, a third mixing table (2 more Naknikim), 10 more pallet places on the floor (+200 kg). Eddy\'s is a real groothandel now.', cost: 15000, days: 4, rank: 3, need: ['hal', 'dock'], stage: 3 },
+  { id: 'menger2', name: 'Industriële menger', what: 'A stainless ribbon blender replaces the drum mixer: 200 kg per Naknik a day, and half the mistakes.', cost: 5000, days: 3, rank: 2, need: ['menger1', 'hal'] },
+  { id: 'menger3', name: 'De Reuzenmenger', what: 'A two-thousand-litre paddle mixer with a loading platform, second-hand from a stroopwafel factory. 300 kg per Naknik a day.', cost: 9000, days: 3, rank: 3, need: ['menger2'] },
+  { id: 'dock', name: 'Laadperron', what: 'A proper loading dock with a leveller and dock lights: the Groothandel buys 400 kg more a day, and three pallet deals a day instead of two.', cost: 4000, days: 2, rank: 2, need: ['heftruck'] },
+  { id: 'tent', name: 'De Overkapping', what: 'A huge tent hall on the west side of the hall: 6 more racking bays, a third mixing table (2 more Naknikim), 10 more pallet places on the floor (+2.000 kg). Eddy\'s is a real groothandel now.', cost: 15000, days: 4, rank: 3, need: ['hal', 'dock'], stage: 3 },
 ];
+for (const u of UPGRADES) if (u.cost) u.cost *= M; // builders, machines and plots at trader prices
 const NEED_TEXT = { kavel: 'buy the Bouwkavel first', junk: "sell all of Dad's junk first", rek: 'needs a Palletstelling', menger1: 'needs the Mengmachine', menger2: 'needs the Industriële menger', hal: 'needs De Hal', heftruck: 'needs the Heftruck', dock: 'needs the Laadperron' };
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
 
@@ -59,10 +61,10 @@ export function createLoods(deps) {
   const has = (id) => !!ensure().built[id] || (id === 'kavel' && !!ensure().built.hal); // halls built before the plot existed own it
   const stage = () => (has('tent') ? 3 : has('hal') ? 2 : 1);
   const bayLimit = () => STAGE_BAYS[stage() - 1];
-  const rackCost = () => 600 + 350 * ensure().racks;
+  const rackCost = () => (600 + 350 * ensure().racks) * M;
   const naknikCap = () => 3 + (has('tafel2') ? 2 : 0) + (has('tent') ? 2 : 0);
   function boost() {
-    return { cap: (has('hal') ? 100 : 0) + (has('tent') ? 200 : 0) + ensure().racks * RACK_KG + (has('voorrek') ? RACK_KG : 0), mix: ((has('menger3') ? 3 : has('menger2') ? 2 : has('menger1') ? 1.5 : 1) + (has('inpak') ? 0.5 : 0)) * (deps.layoutEff ? deps.layoutEff() : 1), /* x how short Eddy's layout makes the walk (js/inrichten.js) */ care: has('menger2') ? 0.5 : 1, q: has('molen') ? 0.5 : 0, sell: has('dock') ? 40 : 0, keep: has('roldeur') ? 0.5 : 1 };
+    return { cap: (has('hal') ? 100 * K : 0) + (has('tent') ? 200 * K : 0) + ensure().racks * RACK_KG + (has('voorrek') ? RACK_KG : 0), mix: ((has('menger3') ? 3 : has('menger2') ? 2 : has('menger1') ? 1.5 : 1) + (has('inpak') ? 0.5 : 0)) * (deps.layoutEff ? deps.layoutEff() : 1), /* x how short Eddy's layout makes the walk (js/inrichten.js) */ care: has('menger2') ? 0.5 : 1, q: has('molen') ? 0.5 : 0, sell: has('dock') ? 40 * K : 0, keep: has('roldeur') ? 0.5 : 1 };
   }
 
   // ================================================================== shared props
@@ -526,7 +528,7 @@ export function createLoods(deps) {
     const L = ensure(), d = day(); if (L.deals && L.deals.day === d) return L.deals;
     const n = has('dock') ? 3 : 2, pool = econ.INGREDIENTS.filter((g) => (!g.supply || (g.id === 'kurkuma' || g.id === 'kaneel')) && econ.ingOpen(g)); // only spices Eddy's recipes use (2026-11-29)
     let s = d * 7919 + 13; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    const offers = []; for (let k = 0; k < n; k++) { const g = pool[Math.floor(r() * pool.length)]; const kg = g.supply ? 30 : PALLET_KG; offers.push({ id: g.id, name: g.name, kg, off: 0.25 + Math.round(r() * 2) * 0.05, sold: false, who: ['Van Kruidenburg', 'a closing Lampas depot', 'an Abdavissies smuggler', 'Groothandel Peper & Zn'][Math.floor(r() * 4)] }); }
+    const offers = []; for (let k = 0; k < n; k++) { const g = pool[Math.floor(r() * pool.length)]; const kg = g.supply ? 30 * K : PALLET_KG; offers.push({ id: g.id, name: g.name, kg, off: 0.25 + Math.round(r() * 2) * 0.05, sold: false, who: ['Van Kruidenburg', 'a closing Lampas depot', 'an Abdavissies smuggler', 'Groothandel Peper & Zn'][Math.floor(r() * 4)] }); }
     return (L.deals = { day: d, offers });
   }
   const dealPrice = (o) => Math.round(econ.price(o.id, 'std') * (1 - o.off) * o.kg);

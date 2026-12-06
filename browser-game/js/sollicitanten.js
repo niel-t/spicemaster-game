@@ -30,7 +30,8 @@ const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul
 const hx = (n) => '#' + n.toString(16).padStart(6, '0');
 const shade = (n, k) => { const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * k)))); return `rgb(${c})`; };
 
-export const feeOf = (c) => 90 + 40 * (c.skill + c.tempo + c.ethic);
+import { M } from './schaal.js';
+export const feeOf = (c) => (90 + 40 * (c.skill + c.tempo + c.ethic)) * M; // the uitzendbureau's fee (2026-12-06: x M)
 export const DEFAULT_LOOK = { skin: 0xd8a07a, hair: 0x1d1510, hs: 'normal', hat: 'beanie', hatC: 0xe8a33d, shirt: 0xa9c46a, body: 'stocky', scale: 0.68 };
 
 // the 3D figure: Naknik look C (dungarees, N badge) with this one's own skin, hair, hat, tee and build
@@ -111,7 +112,7 @@ export function createSollicitanten(deps) {
       const n = Math.max(2, (rank >= 2 ? 4 : 3) + (deps.extra ? deps.extra() : 0)); // the buurt's word: an extra candidate, or one fewer (js/buurtrep.js)
       for (let i = 0; i < n; i++) { const c = roll(S.seed + d, i, rank, used); used.add(c.name); list.push(c); }
       // the agency always sends one beginner a Hulpje can pay for
-      if (!list.some((c) => feeOf(c) <= 450)) { const c = list[list.length - 1]; while (feeOf(c) > 450) { const k = ['tempo', 'skill', 'ethic'].sort((a, b) => c[b] - c[a])[0]; c[k]--; } }
+      if (!list.some((c) => feeOf(c) <= 450 * M)) { const c = list[list.length - 1]; while (feeOf(c) > 450 * M) { const k = ['tempo', 'skill', 'ethic'].sort((a, b) => c[b] - c[a])[0]; c[k]--; } }
       S.day = d; S.list = list;
     }
     return S.list;

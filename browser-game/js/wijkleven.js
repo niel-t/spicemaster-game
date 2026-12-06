@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Wijkleven (Tristan 2026-12-04: "the venues in a district have more interactable buildings and npcs per district").
 // Every district town (js/wijk.js) used to have joint doors, a landmark plaque and shop signs you could only look at.
 // Now the signed shop fronts are venues you walk up to, and each district has its own locals standing about.
@@ -179,6 +180,7 @@ export function createWijkLeven(deps) {
   const stockOf = (id) => { const e = deps.econ.ensure(); return (e.blends[id] && e.blends[id].kg) || 0; };
   const takeBlend = (id, kg) => { const e = deps.econ.ensure(), b = e.blends[id]; if (!b || b.kg + 1e-6 < kg) return false; b.kg = +(b.kg - kg).toFixed(2); if (b.kg <= 0.001) delete e.blends[id]; return true; };
   function spotSale(name, key, kgMin, kgMax, mul, then) { // a few kilos of one blend, paid on the spot
+    kgMin *= K; kgMax *= K; // (2026-12-06) bulk: a kitchen buys bags, not scoops
     const bs = openBlends(); if (!bs.length || !state.table) return false;
     const owned = bs.filter((b) => stockOf(b.id) >= kgMin), b = owned.length && Math.random() < 0.75 ? pick(owned) : pick(bs);
     const kg = Math.max(kgMin, Math.min(kgMax, Math.floor(stockOf(b.id)) || kgMin)), price = Math.round(b.value * kg * mul / 5) * 5;

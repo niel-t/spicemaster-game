@@ -13,7 +13,7 @@ const STEPS = [
 ];
 // tabs that only show up once the tour has introduced them (the rest of the PC behaves as before)
 const TOUR_TABS = ['beurs', 'meng', 'rapport', 'jobs', 'ideas', 'werk', 'garage', 'plan', 'woning'];
-export const STARTER = { paprika: 12, knoflook: 9, komijn: 9 }; // 30 kg of Kip Shoarma (4 : 3 : 3 per 10 kg)
+export const STARTER = { paprika: 120, knoflook: 90, komijn: 90 }; // 300 kg of Kip Shoarma (4 : 3 : 3 per 10 kg); bulk since 2026-12-06
 
 export function createTutorial(d) {
   const { state, econ, toast, beep, save, dialogue, choice } = d;

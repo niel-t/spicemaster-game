@@ -1,9 +1,10 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Spoedleveringen (Tristan 2026-11-27): "for quick delivery Eddy can either drive himself and transport, or ask Shooki to
 // put in the effort. It requires you to load up the van in front of the loading dock and fill it with spices and deliver it
 // to the customer, and do the unloading there."
 //
 // A spoed job on the Klusbord is now a run, not a button:
-//   1. PACK   the kilos leave the shelf as blue bags (2,5 kg each) on a pallet at the loading door: inside the shed's roller
+//   1. PACK   the kilos leave the shelf as blue bags (25 kg each) on a pallet at the loading door: inside the shed's roller
 //             door, or at DOCK 1 of De Hal once it is built. The van backs up to that door. A goods truck on the spot comes
 //             first: the van waits on its bay until the truck has gone.
 //   2. LOAD   E at the pallet takes a bag, E at the open back doors puts it in. A Naknik comes out to help when there is one.
@@ -19,7 +20,7 @@
 //                 shooki: null | { cust, pay, back, say, n, day, reward } }
 //   ph: 'wacht' (truck on the spot) → 'laden' → 'klaar' (Eddy: get in) → 'rit' → 'lossen' (De Peperpijp); Shooki: 'laden' → his slot
 
-const BAG_KG = 2.5, SHOOKI_CUT = 0.3, SHOOKI_HOURS = 3, TICKET = 95, LAST_ORDER = 20.5;
+const BAG_KG = 25, SHOOKI_CUT = 0.3, SHOOKI_HOURS = 3, TICKET = 95, LAST_ORDER = 20.5;
 const PIJP = 'pijp';
 // the two vans in their own frame (nose +x): the back doors, the cargo opening, the box the solids use
 const VEH = {

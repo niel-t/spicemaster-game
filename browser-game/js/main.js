@@ -43,7 +43,8 @@ import { createHenk, HENK_DOOR, HENK_CAR } from './henk.js'; // Henk Cijfer's of
 import { createPaHuis } from './pahuis.js'; // Freddy Sr.'s house on the Komijnstraat: the bed, the televisions
 import { createStraatLeven } from './straatleven.js';
 import { scaleFine, fineMul } from './boete.js';
-import { createCjibPost } from './cjibpost.js'; // (2026-12-05) CJIB letters on the doormat, Kaasmeister on the phone // (2026-12-05) fines that grow with Eddy's rank
+import { createCjibPost } from './cjibpost.js';
+import { K, M, SAVE_SCALE } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M // (2026-12-05) CJIB letters on the doormat, Kaasmeister on the phone // (2026-12-05) fines that grow with Eddy's rank
 import { createParkeren } from './parkeren.js'; // (2026-12-05) parking in the bays, handhavers, ParkKaas
 import { LINES as VK, pick as vkPick, horn as vkHorn, conflict, near as vkNear } from './verkeer.js'; // (2026-12-05) traffic that reacts to Eddy // traffic and walkers on the Komijnstraat and in the districts
 import { createWijk } from './wijk.js';
@@ -1639,12 +1640,12 @@ function openShopDoor() { shopDoorTarget = 1; shopDoorSolid.off = true; beep(320
 await bootStep(56, 'Booting Kaasdows XL…');
 // ------------------------------------------------------------------ junk, desk, PC, mixing table
 const junkDefs = [
-  { id: 'doner', name: 'Döner Grill Turbo 3000', price: 650, x: -9.4, z: -9.6 },
-  { id: 'fryer', name: 'Deep fryer "De Vetput"', price: 320, x: -5.6, z: -10.6 },
-  { id: 'griddle', name: 'Griddle (rusty edges)', price: 280, x: -1.2, z: -9.8 },
-  { id: 'fridge', name: 'Shoarma display fridge (leaks a bit)', price: 540, x: -0.9, z: -14.2 },
-  { id: 'buckets', name: '14 buckets of garlic sauce (empty?)', price: 90, x: -9.6, z: -14.0 },
-  { id: 'oven', name: 'Pita oven "Vulkaan"', price: 470, x: -5.0, z: -15.0 },
+  { id: 'doner', name: 'Döner Grill Turbo 3000', price: 650 * M, x: -9.4, z: -9.6 },
+  { id: 'fryer', name: 'Deep fryer "De Vetput"', price: 320 * M, x: -5.6, z: -10.6 },
+  { id: 'griddle', name: 'Griddle (rusty edges)', price: 280 * M, x: -1.2, z: -9.8 },
+  { id: 'fridge', name: 'Shoarma display fridge (leaks a bit)', price: 540 * M, x: -0.9, z: -14.2 },
+  { id: 'buckets', name: '14 buckets of garlic sauce (empty?)', price: 90 * M, x: -9.6, z: -14.0 },
+  { id: 'oven', name: 'Pita oven "Vulkaan"', price: 470 * M, x: -5.0, z: -15.0 },
 ];
 function buildJunk(d) {
   const g = new THREE.Group(); g.position.set(d.x, 0, d.z); scene.add(g);
@@ -1704,7 +1705,7 @@ let mixSolid = null;
 const $ = (id) => document.getElementById(id);
 const ui = { money: $('money'), income: $('income'), obj: $('objective'), prompt: $('prompt'), toast: $('toast') };
 const state = { step: 'title', money: 0, shown: 0, listed: new Set(), sold: new Set(), table: false, naknik: 0, income: 0, mapSeen: false, inDialogue: false, inPC: false, kit: [], metRussian: false,
-  raids: 0, loan: { amount: 1000, out: false, at: 0 }, metNabil: false, metSchmatzel: false, armed: false };
+  raids: 0, loan: { amount: 1000 * M, out: false, at: 0 }, schaal: SAVE_SCALE, metNabil: false, metSchmatzel: false, armed: false };
 let hux = null; // js/hudlayout.js
 function setObjective(t) { ui.obj.innerHTML = hux ? hux.objective(t) : t; }
 let toastT = 0;
@@ -1771,12 +1772,12 @@ $('dialogue').addEventListener('click', nextLine);
 const BUYERS = ['Snackbar Bij Henk', 'Mo van de markt', 'Grillroom Zuid', 'Tante Gerda', 'Frituur Het Gouden Frietje', 'Restaurant De Lepel', 'Anonymous (Lampas?)', 'Kees from Spekbuurt'];
 const bids = {};
 function bidFor(d) { if (!bids[d.id]) bids[d.id] = { who: BUYERS[Math.floor(Math.random() * BUYERS.length)], amount: Math.round(d.price * (0.9 + Math.random() * 0.25) / 5) * 5 }; return bids[d.id]; }
-const TABLE_COST = 600, NAKNIK_COST = 450, NAKNIK_INCOME = 0;
+const TABLE_COST = 600 * M, NAKNIK_COST = 450 * M, NAKNIK_INCOME = 0;
 // balance 2026-11-19, the slow start: a Hulpje runs one Naknik, a Mengmeester two, a Kruidenhandelaar as many as there are tables
 const NAK_BY_RANK = [1, 2];
 const nakCap = () => Math.min(loods.naknikCap(), rankNow() < NAK_BY_RANK.length ? NAK_BY_RANK[rankNow()] : Infinity); // balance 2026-11-15: no passive timer, Naknikim earn by mixing
 let pcTab = 'sell', pcMode = 'pc';
-const LOOT_PRICE = 150;
+const LOOT_PRICE = 150 * M;
 const icons = [['wijzer', '?', 'Wegwijzer'], ['beurs', '%', 'Kruidenbeurs'], ['meng', 'B', 'Mengkamer'], ['inkoop', '€', 'Inkoop · Willem'], ['rapport', 'D', 'Dagrapport'], ['hire', 'N', 'Naknik Uitzendbureau'], ['shop', 'M', 'Buy mixing table'], ['loods', '▦', 'De Loods'], ['sell', 'K', 'Kaasplaats'], ['jobs', 'J', 'Klusbord'], ['werk', '⚙', 'Werkplaats'], ['plan', 'P', 'Plannenbord'], ['map', '⌖', 'Map of Kaasland'], ['bank', 'W', 'My Wilders'], ['bills', '€', 'Rekeningen'], ['garage', 'G', 'Garage Mo'], ['rep', '♥', 'Buurten'], ['krant', 'K', 'Krant voor het Kaasvolk'], ['buurt', 'B', 'Buurtkaart'], ['ideas', 'I', 'Ideeënboek'], ['woning', 'H', 'Woning'], ['media', '♪', 'Mediaspeler']]; // grouped: the spice chain first (Wegwijzer explains it), then extra money, then costs, then the rest
 // the spice economy (js/economy.js): market days, the Kruidenbeurs and warehouse stock. Owned territories make the home market cheaper.
 let pcHelp = null; // js/pchelp.js, set up with the Kaasdows shell
@@ -1990,8 +1991,8 @@ const ACT_JOINTS = [...LAMPAS, ...NOSH, ...ABD, ...PARA, ...FINAL]; // territori
 const actOf = (j) => (PARA.includes(j) ? { n: 'P', label: 'Paravim', where: 'De Zandwijk, Paravim turf.' } : FINAL.includes(j) ? { n: 4, where: 'An island in the river, where Dad hid the recipe.' } : ABD.includes(j) ? { n: 3, where: 'De Duistere Dokken, Abdavissies turf.' } : NOSH.includes(j) ? { n: 2, where: 'Hipsterheuvel, Noshgey Kariot turf.' } : { n: 1, where: 'Oud-Vettenburg, the Lampas heartland.' });
 const JOINTS = [...D1, ...ACT_JOINTS]; // every territory with a mission: remix raids, the daily challenge and clients use all of them
 const lampasOwned = () => LAMPAS.filter(([, id]) => owns(id)).length;
-const ACT1_BONUS = 10000;
-const FINALE_BONUS = 50000;
+const ACT1_BONUS = 10000 * M;
+const FINALE_BONUS = 50000 * M;
 function checkFinale() { // De Gouden Mix is Eddy's: the end of the story, and New Game+ opens
   if (state.finale || !owns('goudenmolen') || (mission && mission.active)) return false;
   state.finale = true; addMoney(FINALE_BONUS);
@@ -2009,7 +2010,7 @@ function startNewGamePlus() {
   writeSave(); updateObjective();
 }
 const paraNote = () => (state.paravim ? '<span style="color:#6ed36e">De Zandwijk is yours: the Paravim are settled.</span> ' : `<span style="color:#e8a33d">Side act: the Paravim in De Zandwijk${PARA.some(([, id]) => owns(id)) ? ` (${PARA.filter(([, id]) => owns(id)).length}/6): ${PARA.filter(([, id, , ok]) => !owns(id) && ok()).map(([n]) => `<b>${n}</b>`).join(', ')}` : ', starting with <b>Couscouskade</b>'}. Optional, and the toughest clan.</span> `);
-const PARA_BONUS = 25000;
+const PARA_BONUS = 25000 * M;
 function checkPara() { // Kasbah al Gara has fallen: the Paravim are settled (no more Paravim heat), and they trade with Eddy now
   if (state.paravim || !owns('kasbahalgara') || (mission && mission.active)) return false;
   state.paravim = true; addMoney(PARA_BONUS);
@@ -2017,7 +2018,7 @@ function checkPara() { // Kasbah al Gara has fallen: the Paravim are settled (no
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
 }
-const ACT3_BONUS = 20000;
+const ACT3_BONUS = 20000 * M;
 function checkAct3() { // Kardemomdok has fallen: the Abdavissies are finished; De Abdavis's files point to De Gouden Molen
   if (state.act3 || !owns('kardemomdok') || (mission && mission.active)) return false;
   state.act3 = true; addMoney(ACT3_BONUS);
@@ -2025,7 +2026,7 @@ function checkAct3() { // Kardemomdok has fallen: the Abdavissies are finished; 
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
 }
-const ACT2_BONUS = 15000;
+const ACT2_BONUS = 15000 * M;
 function checkAct2() { // the Commune has fallen: the Noshgey Kariot are finished, and Eddy holds his dad's first notebook page
   if (state.act2 || !owns('speltpolder') || (mission && mission.active)) return false;
   state.act2 = true; addMoney(ACT2_BONUS);
@@ -2061,7 +2062,7 @@ function checkAct1() { // Fort Pindasaus has fallen: the Lampas are finished (no
   [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
 }
-const DISTRICT_BONUS = 5000;
+const DISTRICT_BONUS = 5000 * M;
 const owns = (id) => !!(state.owned && state.owned[id]) || (id === 'spekbuurt' && !!state.spekbuurt);
 const d1Owned = () => D1.filter(([, id]) => owns(id)).length;
 function checkDistrict() { // all three owned: the district is yours, once
@@ -2254,12 +2255,12 @@ addInteract({ obj: oof, pos: () => oof.position, r: 4.2, enabled: () => oof.visi
 addInteract({ obj: kangoo, pos: () => kangoo.position, r: 2.6, enabled: () => kangoo.visible && !(mission && mission.active), label: () => (spoed && spoed.shookiBusy() ? "Shooki's Kangoo · loading" : "Shooki's Kangoo"), act: () => (spoed && spoed.shookiBusy()) ? toast('SHOOKI', '"Bro, hands off the Kangoo. Carry a bag if you want to help."', 2.5) : dialogue([['Eddy Jr.', 'A white Renault Kangoo. "SHOOKI KOERIER · 24/7 · FAMILIEPRIJS". There\'s a dent in the back door shaped like a bollard.'], ...(npcs && npcs.met('shooki') ? [['Shooki', ['Don\'t touch the mirror, bro. It\'s held on with tape and love.', 'Diesel, bro. It smells like money.', 'I sleep in the back sometimes. Business is business.', 'Hakan\'s kipkraud goes in the back, the rest goes on top.'][Math.floor(Math.random() * 4)]]] : [])]) });
 
 const SHOP = [
-  { id: 'makarov', name: 'Makarov PM', desc: '9mm pistol, 8 rounds. Reliable. Like Lada, but works. (Gun slot)', price: 350 },
-  { id: 'bat', name: 'Honkbalknuppel', desc: 'Baseball bat. Quiet. Very persuasive.', price: 90 },
-  { id: 'ammo', name: '9mm ammo (50)', desc: 'For the Makarov. Bullets are not included, my friend. Never.', price: 40, multi: true },
-  { id: 'vest', name: 'Kevlar vest', desc: 'Stops one bullet. Maybe two. Do not test.', price: 500 },
-  { id: 'shotgun', name: 'Sawn-off shotgun', desc: 'Two barrels, one opinion. Comes with 12 shells. (Gun slot)', price: 1400 },
-  { id: 'shells', name: 'Shotgun shells (12)', desc: 'For the sawn-off. Twelve opinions.', price: 60, multi: true },
+  { id: 'makarov', name: 'Makarov PM', desc: '9mm pistol, 8 rounds. Reliable. Like Lada, but works. (Gun slot)', price: 350 * M },
+  { id: 'bat', name: 'Honkbalknuppel', desc: 'Baseball bat. Quiet. Very persuasive.', price: 90 * M },
+  { id: 'ammo', name: '9mm ammo (50)', desc: 'For the Makarov. Bullets are not included, my friend. Never.', price: 40 * M, multi: true },
+  { id: 'vest', name: 'Kevlar vest', desc: 'Stops one bullet. Maybe two. Do not test.', price: 500 * M },
+  { id: 'shotgun', name: 'Sawn-off shotgun', desc: 'Two barrels, one opinion. Comes with 12 shells. (Gun slot)', price: 1400 * M },
+  { id: 'shells', name: 'Shotgun shells (12)', desc: 'For the sawn-off. Twelve opinions.', price: 60 * M, multi: true },
   { id: 'goldak', name: 'Golden AK-47', desc: '"For you? Later. When you are big boss."', price: 0, locked: true },
 ];
 const RU_SAY = ['Everything is quality. Everything is cash.', 'No receipts, no questions, no refunds.', 'Your father bought his first knife here. He still owes me for the sharpening.', 'Dolphins are smartest animal. After me.'];
@@ -2446,7 +2447,7 @@ function skipHiddenMatrices() {
 // Everything worth keeping lives in `state`; the world (sold junk, shutter, table, Naknikim, Freddy Sr. gone) is rebuilt from it on load.
 // Unknown fields in a save (from a newer build) are kept and written back untouched.
 const SAVE_KEY = 'spiceMasterEddy.save', SAVE_VER = 1;
-const SAVE_FIELDS = ['post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
+const SAVE_FIELDS = ['schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
   // never saved before 2026-11-26 although their modules said so: gun shop buys, the weather and paper, Johan, the club, the buurt
   'mods', 'upg', 'nades', 'nadeSel', 'spares', 'gear', 'ruStock', 'weer', 'johan', 'club', 'dealer', 'buurt'];
 let saveExtra = {}, loadingSave = false, titleConfirm = false;
@@ -2463,6 +2464,24 @@ function writeSave() {
   const d = { ...saveExtra, v: SAVE_VER, at: Date.now(), state: st, settings: { ...(saveExtra.settings || {}), music: music.on } };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); saveExtra = d; return true; } catch (e) { return false; }
 }
+// (2026-12-06) the bulk rescale (js/schaal.js): an older save's Wilders, kilos and debts are multiplied once, so the same
+// business carries on at the new size (W 12.000 and 40 kg becomes W 120.000 and 400 kg). Fines already on paper stay as they were.
+function migrateSchaal() {
+  const x = (v, f) => (typeof v === 'number' ? Math.round(v * f * 100) / 100 : v);
+  state.money = state.shown = x(state.money, M); if (state.loan) state.loan.amount = x(state.loan.amount, M);
+  const e = state.econ; if (e && typeof e === 'object') {
+    for (const k in e.stock || {}) e.stock[k] = x(e.stock[k], K);
+    for (const k in e.blends || {}) if (e.blends[k]) e.blends[k].kg = x(e.blends[k].kg, K);
+    for (const o of [...(e.inbound || []), ...(e.dockIn || [])]) o.kg = x(o.kg, K);
+    for (const o of e.owed || []) o.amount = x(o.amount, M);
+    for (const k in e.supply || {}) e.supply[k] = x(e.supply[k], K);
+    if (typeof e.wholesaleLeft === 'number') e.wholesaleLeft = x(e.wholesaleLeft, K);
+  }
+  const b = state.bills; if (b && typeof b === 'object') { for (const dbt of b.debt || []) { dbt.total = x(dbt.total, M); for (const it of dbt.items || []) it.amt = x(it.amt, M); } }
+  const p = state.prod; if (p && typeof p === 'object') for (const k of ['vat', 'mix', 'sc', 'out']) if (typeof p[k] === 'number') p[k] = x(p[k], K);
+  const L = state.loods; if (L && typeof L === 'object') for (const o of [...(L.dock || []), ...(L.deals && L.deals.offers || [])]) if (o && typeof o.kg === 'number') o.kg = x(o.kg, K);
+  state.schaal = SAVE_SCALE;
+}
 function applySave(d) {
   loadingSave = true; saveExtra = d;
   const s = d.state;
@@ -2472,8 +2491,9 @@ function applySave(d) {
   state.guide = s.guide && typeof s.guide === 'object' ? { done: { ...(s.guide.done || {}) }, off: !!s.guide.off } : { done: {}, off: false }; // Shooki's guided cards pick up wherever the save is
   state.kit = Array.isArray(s.kit) ? s.kit.slice() : []; state.ammo = { ...(s.ammo || {}) }; if (s.pool) state.pool = { ...s.pool };
   if (state.step === 'russian' && state.metRussian && state.kit.includes('maboota')) state.step = 'free'; // saved inside the Russian's shop: Chapter 0 was done (playtest 2026-11-28: it reloaded into a 'press Esc' card with no shop)
-  state.loan = { amount: 1000, out: false, at: 0, ...(s.loan || {}) };
+  state.loan = { amount: 1000 * M, out: false, at: 0, ...(s.loan || {}) };
   state.listed = new Set(s.listed || []); state.sold = new Set(s.sold || []); state.shown = state.money = +s.money || 0;
+  if ((s.schaal | 0) < SAVE_SCALE) migrateSchaal(); // a save from before the bulk rescale (2026-12-06)
   for (const j of junkDefs) { if (state.sold.has(j.id)) { j.solid.off = true; j.group.visible = false; } else if (state.listed.has(j.id)) j.tag.visible = true; }
   if (state.step !== 'talk') { shutterTarget = shutterOpen = 1; shutterSolid.off = true; }
   if (state.table) { mixTable.visible = true; if (!mixSolid) mixSolid = solid(-8.0, -3.2, -13.4, -11.8); }
@@ -3170,7 +3190,7 @@ function updateInspector(dt) {
     inspector.talked = true; animate(p, 0, dt);
     const fine = garage.inspectorFine();
     tips.show('inspector');
-    choice('Van der Belasting', `Van der Belasting, Kaasland tax office. That is a lot of cash for a man who "sells old shoarma junk". I count a fine of <b>W ${fine.toLocaleString('nl-NL')}</b>${garage.has('luik') ? ' <small>(he doesn\'t find the hidden compartment in the Oofmobiel)</small>' : ''}.`, [`Pay W ${fine.toLocaleString('nl-NL')}`, 'Slip him W 500', 'Offer a free garlic sauce'], (i) => {
+    choice('Van der Belasting', `Van der Belasting, Kaasland tax office. That is a lot of cash for a man who "sells old shoarma junk". I count a fine of <b>W ${fine.toLocaleString('nl-NL')}</b>${garage.has('luik') ? ' <small>(he doesn\'t find the hidden compartment in the Oofmobiel)</small>' : ''}.`, [`Pay W ${fine.toLocaleString('nl-NL')}`, 'Slip him W 5.000', 'Offer a free garlic sauce'], (i) => {
       const line = garage.settleInspector(['pay', 'bribe', 'saus'][i]);
       dialogue([['Van der Belasting', line]], () => { inspector.left = p.position.x > player.position.x ? 1 : -1; });
     }, null); // you don't walk away from the tax office
@@ -3928,7 +3948,7 @@ stations = createStations({ THREE, scene, box, cyl, lam, solid, signTex, addInte
     if (t === 'start') bills.drove();
     else if (t === 'arrive') garage.addWear(2 + ((x && x.dents) || 0) * 0.12);
     else if (t === 'fail') garage.addWear(12);
-    else if (t === 'canal') { garage.addWear(8); if (!garage.insured() && state.money >= 75) { addMoney(-75); toast('SLEEPDIENST', 'The tow truck wants W 75 for fishing the Oofmobiel out. Van insurance at Garage Mo covers that.', 3); } }
+    else if (t === 'canal') { garage.addWear(8); if (!garage.insured() && state.money >= 450) { addMoney(-450); toast('SLEEPDIENST', 'The tow truck wants W 450 for fishing the Oofmobiel out. Van insurance at Garage Mo covers that.', 3); } }
   } }); }; } // Johan may cut the Oofmobiel off, early game
 venues = createVenues({ renderer, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, dialogue, choice, toast, beep, addMoney, save: () => writeSave(),
   day: () => econ.ensure().day, makePerson: (look, scale) => makePerson({ ps2: look, scale }), sit, animate: (p, dt) => animate(p, 0, dt), passerBy: (seed) => passerBy(seed), makeCar: (o) => makeCar(THREE, canvasTex, o), orders: () => autobestel,

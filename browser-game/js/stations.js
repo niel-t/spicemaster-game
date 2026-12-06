@@ -12,7 +12,8 @@
 //       state, econ, loods(), addMoney, toast, beep, dialogue, choice, openPC(tab), busy() (a mission or drive is on), save()
 
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
-export const REPAIR_TABLE_COST = 1200, INKOOP_PC_COST = 2000, HENK_COST = 450, WILLEM_COST = 450, WAGE = 40, FEE = 0.05;
+import { M } from './schaal.js'; // (2026-12-06) bulk trade: fixed money x M
+export const REPAIR_TABLE_COST = 1200 * M, INKOOP_PC_COST = 2000 * M, HENK_COST = 450 * M, WILLEM_COST = 450 * M, WAGE = 220, FEE = 0.05; // WAGE: a day, real money (was 40)
 export const REPAIR_SECS = { snijder: 20, frituur: 22, oven: 25, grill: 30 };
 const QUEUE = 3; // broken machines waiting on the table at most
 export const HENK = 'Werkplaats-chef Henk', WILLEM = 'Willem de Inkoper';

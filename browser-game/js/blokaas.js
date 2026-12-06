@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Blokaas Specijeren (2026-11-28): Eddy's rival spice mixer, from Almere, across the IJmeer. Hans and Conny Blokaas run it,
 // a husband and wife who have never paid full price for anything (Tristan 2026-11-28: Hans is autistic and nearing
 // retirement; Conny always plays the victim, about the business and about her private life). Hans is precise, literal
@@ -161,8 +162,8 @@ export function createBlokaas(d) {
       if (Math.random() < 0.35) sms([rnd(SMS_ADS)]);
       if (Math.random() < 0.25) s.letter = dd;
     }
-    if (s.stage >= 5 && s.how === 'bought') { d.addMoney(60); s.paid = (s.paid || 0) + 60; } // the Almere snackbars Eddy took over pay every day
-    if (s.docs && s.docs.klanten) { d.addMoney(50); s.paid = (s.paid || 0) + 50; } // three more, from the stolen customer cards
+    if (s.stage >= 5 && s.how === 'bought') { d.addMoney(60 * M); s.paid = (s.paid || 0) + 60 * M; } // the Almere snackbars Eddy took over pay every day
+    if (s.docs && s.docs.klanten) { d.addMoney(50 * M); s.paid = (s.paid || 0) + 50 * M; } // three more, from the stolen customer cards
     d.save();
   }
 
@@ -440,8 +441,8 @@ export function createBlokaas(d) {
         if (i === 0) {
           dialogue([['Eddy Jr.', 'I have Conny\'s shopping list. Five kilo of Ve-tsin. The Krant voor het Kaasvolk will love it.'], [CONNY, 'Dat durf je niet. Na alles wat wij hebben meegemaakt.'], ['Eddy Jr.', 'It is free publicity, Conny. You love free.'], [HANS, 'Dat is waar. Conny, pak de fietsen.']], () => settle('exposed'));
         } else if (i === 1) {
-          if (money < 750) { toast('NOT ENOUGH WILDERS', 'W 750. Hans can smell exactly how much you have, and it is less.', 3.5); return; }
-          d.addMoney(-750);
+          if (money < 750 * M) { toast('NOT ENOUGH WILDERS', 'W 7.500. Hans can smell exactly how much you have, and it is less.', 3.5); return; }
+          d.addMoney(-750 * M);
           dialogue([['Eddy Jr.', 'Seven hundred and fifty Wilders. For your client list here in Almere, and you stay out of Kipkruidenkwartier.'], [HANS, '...Contant?'], ['Eddy Jr.', 'Contant.'], [CONNY, 'Zevenhonderdvijftig... Voor alles wat wij hebben moeten doorstaan? Nou ja. Hans, tel het.'], [HANS, 'Zevenhonderdvijftig. Klopt. Afgesproken. Geen verrekijker binnen vijfhonderd meter.'], [CONNY, '(zachtjes) Een operakijker is geen verrekijker, Hans.']], () => settle('bought'));
         }
       });
@@ -465,14 +466,14 @@ export function createBlokaas(d) {
   function perks() { // what the stolen paperwork changed, re-applied after loading
     const s = S(), fen = INGREDIENTS.find((g) => g.id === 'fenegriek'), pol = BLENDS.find((b) => b.id === 'polder');
     const direct = !!(s.docs && s.docs.leveranciers);
-    if (fen) { fen.supply = direct ? 45 : 12; fen.base = direct ? 5.5 : 7; fen.from = direct ? 'Groothandel De Zuinige Vaart (direct, their supplier)' : 'Blokaas Specijeren (Almere): small lots only'; }
+    if (fen) { fen.supply = (direct ? 45 : 12) * K; fen.base = direct ? 5.5 : 7; fen.from = direct ? 'Groothandel De Zuinige Vaart (direct, their supplier)' : 'Blokaas Specijeren (Almere): small lots only'; }
     if (pol && s.docs && s.docs.recepten) { pol.value = 68; pol.note = 'The full Blokaas recipe book, done honestly: real fenegriek, toasted, no Ve-tsin. Snackbars pay more for it.'; }
   }
   function onOrder(id, kg) {
     if (id !== 'fenegriek') return;
     const s = S(); if (s.docs && s.docs.leveranciers) return; // buying straight from their supplier now
     s.ordered = s.ordered && s.ordered.d === day() ? s.ordered : { d: day(), kg: 0 }; s.ordered.kg += kg;
-    if (s.ordered.kg < 10 || s.moanDay === day()) return;
+    if (s.ordered.kg < 10 * K || s.moanDay === day()) return;
     s.moanDay = day(); s.moans = (s.moans || 0) + 1;
     const t = `${10 + Math.floor(Math.random() * 7)}:${String(Math.floor(Math.random() * 60)).padStart(2, '0')}`;
     if (Math.random() < 0.5) sms([rnd(MOAN_H).replace('{kg}', Math.round(s.ordered.kg)).replace('{t}', t)], HANS); else sms([rnd(MOAN_C)], CONNY);

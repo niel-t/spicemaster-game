@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Haggling: every deal with a real person is a little fight over the price.
 // Customers in De Werkplaats always try to talk Eddy down; Eddy can hold firm, or claim the job took much longer
 // than planned to squeeze out extra (to make up for the money he lost elsewhere). At the parts counter and the
@@ -250,7 +251,7 @@ export function createSpiceStall(deps) {
     if (!h.stall || h.stall.day !== e.day) {
       let a = (e.day * 2654435761) >>> 0; const r = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
       const open = econ.INGREDIENTS.filter((g) => !g.supply && econ.ingOpen(g)), g = open[Math.floor(r() * open.length)]; // only spices Eddy's recipes use (2026-11-29)
-      const grade = r() < 0.45 && !econ.gradeLock('bio') ? 'bio' : 'std', kg = 10 + Math.floor(r() * 4) * 5;
+      const grade = r() < 0.45 && !econ.gradeLock('bio') ? 'bio' : 'std', kg = (10 + Math.floor(r() * 4) * 5) * K;
       h.stall = { day: e.day, id: g.id, grade, kg, done: false };
     }
     const s = h.stall, g = econ.INGREDIENTS.find((x) => x.id === s.id), gr = econ.GRADES.find((x) => x.id === s.grade);
