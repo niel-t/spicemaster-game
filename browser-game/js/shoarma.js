@@ -124,8 +124,8 @@ const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x 
 function shade(hex, f) { const n = parseInt(hex.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)))); return `rgb(${c[0]},${c[1]},${c[2]})`; }
 
 // ---------------------------------------------------------------- who walks in De Zandwijk
-// An Amsterdam-West crowd: clothes and skin tones are picked separately, so nothing goes with anything. (Tristan 2026-12-06: most women
-// here wear a headscarf, and only a few ordinary Kaaslanders walk among them: main.js quarterFolk leaves one walker in five to the usual pool.)
+// An Amsterdam-West crowd: clothes and skin tones are picked separately, so nothing goes with anything. (Tristan 2026-12-06: every woman
+// of the quarter wears a headscarf, and only a few ordinary Kaaslanders walk among them: main.js quarterFolk leaves one walker in five to the usual pool.)
 const SKIN = [0xf2d0b8, 0xe8c0a0, 0xd8a880, 0xc8946a, 0xb8845a, 0xa06a48, 0x8a5a3a, 0x6a4028, 0x4a2c1c];
 const HAIR = [0x1a1210, 0x2a1a10, 0x3a2a1e, 0x5a3a24, 0x8a6a40, 0xb0aaa0, 0xd8b880];
 const ROBE = [0xf4f2ec, 0xe8e0c8, 0xd8d0c0, 0x8a7a64, 0x5a4a3a, 0x3a4a5a, 0x6a6a6a, 0x2a3a4a];
@@ -145,7 +145,7 @@ export function zandLook(i) {
     return mk({ skin, hair: old ? 0xb0aaa0 : hair, hs: pick(['buzz', 'slick', 'normal', 'curly']), body, shirt: pick(TOP), jacket: sporty ? pick(TOP) : pick(JACKET), pants: sporty ? pick([0x1a1a1a, 0x2a2a30]) : pick(PANTS), shoes: pick([0x1a1a1a, 0xe8e8e8, 0x5a3a1a]),
       ...(r() < 0.35 ? { stubble: 1 } : r() < 0.2 ? { beard: hair } : {}), ...(r() < 0.15 ? { hat: pick(['ballcap', 'beanie']), hatC: pick(JACKET) } : {}), ...(r() < 0.18 ? { glasses: 1 } : {}), ...(r() < 0.12 ? { chain: 1 } : {}) });
   }
-  const scarf = r() < 0.75, longSkirt = scarf ? r() < 0.55 : r() < 0.15, shortSkirt = !longSkirt && r() < 0.18, skirt = longSkirt || shortSkirt ? pick(SKIRT) : null;
+  const scarf = true, longSkirt = scarf ? r() < 0.55 : r() < 0.15, shortSkirt = !longSkirt && r() < 0.18, skirt = longSkirt || shortSkirt ? pick(SKIRT) : null;
   return mk({ fem: 1, skin, hair: old ? 0xc8c4bc : hair, hs: pick(['long', 'big', 'normal']), body: pick(['slim', 'slim', 'normal', 'stocky']), shirt: pick(TOP), jacket: r() < 0.6 ? pick(JACKET) : pick(TOP), pants: skirt || pick(PANTS),
     shoes: pick([0x1a1a1a, 0xe8e8e8, 0x5a3a1a, 0x8a2a2a]), sleeves: scarf || r() < 0.5 ? 'long' : 'short', ...(skirt ? { skirt } : {}), ...(longSkirt ? { robe: 0.62 } : {}),
     ...(scarf ? { hat: 'hijab', hatC: pick(SCARF) } : {}), ...(r() < 0.15 ? { glasses: 1 } : {}) });
