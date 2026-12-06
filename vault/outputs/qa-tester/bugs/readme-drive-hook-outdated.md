@@ -1,5 +1,7 @@
 # README: `__sme.startDrive()` and the Oofmobiel drive section are out of date
 
+> **Fixed (2026-12-06):** the README's drive section now describes `js/rit.js` (street, snelweg, afrit), the real controls, pay and par; the layout table lists `js/rit.js`; and `__sme.driveNow()` jumps straight onto the snelweg. Smoke test step 5 uses it.
+
 - **Severity:** minor (docs / test tooling; the game itself works)
 - **Device + browser + input:** any. Found on desktop 1280x720, headless Chromium 158.0.8127.88 (Playwright 1.63.0), keyboard and test hooks.
 - **Branch or commit:** `feature/agent-vault` @ b39d0da (game code the same as `840efd0`, no `browser-game/` changes in between) *(commit ids from before the 2026-12-06 history rewrite: they no longer exist)*
