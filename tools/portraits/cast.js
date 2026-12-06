@@ -264,6 +264,17 @@ Object.assign(CAST, {
   conny: { skin: '#f2b89c', shade: '#d4967e', w: 1.05, hair: 'waves', hc: '#8e5c30', brows: 'happy', bc: '#6a4422', eyes: 'normal', iris: '#6a8a7a', mouth: 'grin', clothes: 'connyTop', extras: ['rosy', 'chain'], tint: RIVAL }, // Tristan's photo: big wavy brown hair with a side fringe, wide smile, rosy cheeks, pink floral top, silver chain
 });
 
+// ---- The Russian (2026-12-06): Pandjeshuis Spasibo. His portrait was a photograph; now he is drawn like the rest, after his 3D
+// model (characters.js 'russian'): short ginger-brown hair, a big full beard a shade redder, thin glasses, blue-grey eyes, a calm
+// smile, a big man in a black long-sleeved V-neck with chest hair, a gold chain and the little dolphin print. Cool steel backdrop.
+Object.assign(CLOTHES, {
+  ruVneck: (o) => `<path d="${BODY}" fill="#18181c" ${ST} stroke-width="4"/><path d="M30 320 q6 -40 40 -62 M226 320 q-6 -40 -40 -62" stroke="#2c2c34" stroke-width="5" fill="none"/>
+    <path d="M100 246 l28 58 l28 -58 q-28 12 -56 0z" fill="${o.shade}" ${ST} stroke-width="3.5"/><path d="M114 262 q4 6 0 12 M128 270 q-4 6 0 12 M142 262 q-4 6 0 12 M122 284 q3 5 0 10 M134 284 q-3 5 0 10" stroke="#8a4a22" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M74 264 q54 82 108 0" fill="none" stroke="#e2b84a" stroke-width="5"/><path d="M74 264 q54 82 108 0" fill="none" stroke="#8a6a1e" stroke-width="2" stroke-dasharray="3 4"/>
+    <g transform="translate(196 290) rotate(-14)"><path d="M-16 2 q8 -12 22 -8 q8 2 12 8 q-10 -2 -14 2 q-10 6 -20 -2z" fill="#6a9ab8" stroke="#0e1a24" stroke-width="2"/><path d="M0 -6 l4 -8 l4 7z M18 2 l8 -4 l-2 8z" fill="#6a9ab8" stroke="#0e1a24" stroke-width="1.5"/><circle cx="-8" cy="-1" r="1.4" fill="#0e1a24"/></g>`,
+});
+CAST.ru = { skin: '#f0c4a2', shade: '#d09c7e', w: 1.06, hair: 'short', hc: '#a0602e', brows: 'happy', bc: '#8a4a22', eyes: 'normal', iris: '#5a7a8a', glasses: 'thin', beard: 'big', brd: '#a85a28', mouth: 'smile', clothes: 'ruVneck', extras: ['wrinkles'], tint: ['#dfe6ee', '#8a9cb4', '#22303e'] };
+
 function cast(key, m, blink) {
   const c = CAST[key], H = HAIR[c.hair] || {}, id = key[0] + key.length;
   const shades = c.glasses === 'shades';
