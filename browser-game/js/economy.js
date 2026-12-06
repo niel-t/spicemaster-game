@@ -94,6 +94,8 @@ const DISTRICT_KG = 5 * K;
 export const SPOED_KLANTEN = ['Grillroom Zuid', 'Restaurant De Lepel', 'Kapsalon King', 'Snackbar Bij Henk', 'Eetcafé Het Kuipje', 'Toko Sranang', 'Shoarma Ferdinand Bol'];
 // Spice orders (Kruidenbeurs, phone, Loods pallets) arrive on the morning ORDER_DAYS market days later; express: 1 day, +EXPRESS
 export const ORDER_DAYS = 2, EXPRESS = 0.25;
+// spice news (2026-12-06, approved: a bit bigger, was 25-45%): one spice jumps or drops this much for 2-3 days. Lampas grade ignores it
+export const NEWS_MIN = 0.3, NEWS_MAX = 0.55;
 export const REST_EVERY = 3; // balance 2026-11-19: one lazy day in three, the others need an outing first
 const DISTRICT_SALES = [{ name: 'Joints in Oude Kaaswijk', ids: LAMPAS_JOINTS, blend: 'kip', pays: 'loyal' }, { name: 'Joints on Hipsterheuvel', ids: NOSH_JOINTS, blend: 'lams', pays: 'picky' }, { name: 'Joints in De Duistere Dokken', ids: ABD_JOINTS, blend: 'kebab', pays: 'haggler' }, { name: 'Joints in De Zandwijk', ids: PARA_JOINTS, blend: 'woestijn' }];
 // a spice is on the market once a recipe Eddy can make uses it (and its story gate, if any, is open)
@@ -345,7 +347,7 @@ export function createEconomy(deps) {
     const drift = {}; for (const g of INGREDIENTS) drift[g.id] = (Math.random() * 2 - 1) * 0.15;
     let news = null;
     if (Math.random() < 0.45) {
-      const g = pick(INGREDIENTS.filter((x) => ingOpen(x, state))), up = Math.random() < 0.55, size = 0.25 + Math.random() * 0.2;
+      const g = pick(INGREDIENTS.filter((x) => ingOpen(x, state))), up = Math.random() < 0.55, size = NEWS_MIN + Math.random() * (NEWS_MAX - NEWS_MIN);
       news = { id: g.id, f: up ? 1 + size : 1 - size, days: 2 + Math.floor(Math.random() * 2), text: capFirst((up ? pick(NEWS_UP) : pick(NEWS_DOWN))(g.name.toLowerCase())) };
     }
     return (e.next = { drift, news });
