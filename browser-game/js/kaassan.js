@@ -20,7 +20,7 @@ import { transit } from './transit.js';
 import { mergeStatic } from './richtex.js';
 import { mk } from './buurtfolk.js';
 import { emblem, watch2D, sparkle } from './kaassanads.js';
-import { paintPanel, makeAds, brandFonts } from './kaassancampagne.js';
+import { paintPanel, makeAds, brandFonts, paintFascia } from './kaassancampagne.js';
 
 const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -321,7 +321,38 @@ export function createKaassan(deps) {
   const LOOKAT = [ // where a shopper stands to look: [x, z, node]
     [-12.2, -3.7, 0], [-9.3, -3.7, 2], [-6.4, -3.7, 4], [-3.5, -3.7, 6], [-11.0, 0.6, 8], [-7.8, 0.6, 9], [-4.6, 0.6, 10], [0, -0.5, 12], [3.4, 1.65, 14], [6.4, 1.65, 15], [9.4, 1.65, 16], [4.9, 4.9, 21], [7.9, 4.9, 22], [5.0, -3.3, 25], [-2.2, 1.6, 11]];
   function route(a, b) { const prev = new Array(NODES.length).fill(-1), q = [a]; prev[a] = a; while (q.length) { const n = q.shift(); if (n === b) break; for (const m of ADJ[n]) if (prev[m] < 0) { prev[m] = n; q.push(m); } } const out = []; for (let n = b; n !== a && n >= 0; n = prev[n]) out.unshift(n); return out; }
-  const vitrine = (K, GL, LT, x, z, w = 2.0, d = 0.9) => { K.box(w, 1.0, d, 0x14284a, x, 0.5, z); K.box(w + 0.06, 0.05, d + 0.06, 0xd8c48a, x, 1.02, z); GL.box(w - 0.1, 0.9, d - 0.04, 0xffffff, x, 1.5, z); LT.box(w - 0.3, 0.04, d - 0.2, 0xffffff, x, 1.06, z); for (const s of [-1, 1]) K.box(0.05, 0.92, 0.05, 0xd8c48a, x + s * (w / 2 - 0.05), 1.5, z + (d / 2 - 0.03)); for (const s of [-1, 1]) { K.box(w - 0.06, 0.04, 0.04, 0xd8c48a, x, 1.96, z + s * (d / 2 - 0.03)); K.box(0.04, 0.04, d - 0.06, 0xd8c48a, x + s * (w / 2 - 0.05), 1.96, z); } };
+  // (2026-12-06, Tristan: "the shop-in-shops in Kaassan should have these, and differently styled vitrines") every house has its
+  // own corner and its own cases: Rolkaas green and gold on walnut, Patat Philippe a bell jar on a walnut column, Oude Mars Pikant
+  // an octagon in steel, Kaartier red lacquer with gold, Hutspot carbon with a yellow light line, Rijkaard Mild a tonneau in red and
+  // carbon, Kaassan white marble and brass
+  const VST = {
+    rolkaas: { base: 0x0b4a2c, trim: 0xd8b040, plate: 0x0e3a24, glass: 'box', foot: 0x4a2e1a },
+    patat: { base: 0x4a2a14, trim: 0xefe4c8, plate: 0x1a2a48, glass: 'bell' },
+    omp: { base: 0x1a1a1e, trim: 0xc8ccd2, plate: 0x101012, glass: 'oct' },
+    kaartier: { base: 0x8a1020, trim: 0xe0b848, plate: 0x5a0812, glass: 'box', foot: 0x5a0812 },
+    hutspot: { base: 0x111113, trim: 0x3a3a40, plate: 0x141416, glass: 'box', led: 0xf2c81a, foot: 0x0a0a0a },
+    rijkaard: { base: 0x1a1a1c, trim: 0xc8101c, plate: 0x8a1018, glass: 'tonneau' },
+    kaassan: { base: 0xf0ece4, trim: 0xc8a050, plate: 0x14284a, glass: 'box', foot: 0xc8a050, marble: 1 },
+  };
+  const STYLE_OF = { Rolkaas: 'rolkaas', 'Patat Philippe': 'patat', 'Oude Mars Pikant': 'omp', Kaartier: 'kaartier', Hutspot: 'hutspot', 'Rijkaard Mild': 'rijkaard', Kaassan: 'kaassan' };
+  function vitrineS(K, GL, LT, x, z, key) { // returns the half-size of what is in the way
+    const st = VST[key];
+    if (st.glass === 'box') { const w = 2.0, d = 0.9;
+      K.box(w, 0.92, d, st.base, x, 0.54, z); K.box(w + 0.08, 0.1, d + 0.08, st.foot, x, 0.05, z); K.box(w + 0.06, 0.05, d + 0.06, st.trim, x, 1.02, z); LT.box(w - 0.3, 0.04, d - 0.2, st.plate, x, 1.06, z);
+      if (st.marble) for (let i = 0; i < 4; i++) K.box(0.012, 0.6, 0.01, 0xc8c2b4, x - 0.7 + i * 0.45, 0.6, z + d / 2 + 0.005, 0, 0, 0.4 - i * 0.25); // veins in the marble
+      if (st.led) LT.box(w + 0.1, 0.03, 0.03, st.led, x, 0.12, z + d / 2 + 0.05);
+      GL.box(w - 0.1, 0.9, d - 0.04, 0xffffff, x, 1.5, z);
+      for (const s of [-1, 1]) for (const t of [-1, 1]) K.box(0.05, 0.92, 0.05, st.trim, x + s * (w / 2 - 0.05), 1.5, z + t * (d / 2 - 0.03));
+      for (const s of [-1, 1]) { K.box(w - 0.06, 0.04, 0.04, st.trim, x, 1.96, z + s * (d / 2 - 0.03)); K.box(0.04, 0.04, d - 0.06, st.trim, x + s * (w / 2 - 0.05), 1.96, z); }
+      return [w / 2, d / 2]; }
+    const seg = st.glass === 'oct' ? 8 : 18, sx = st.glass === 'tonneau' ? 1.45 : 1, r = st.glass === 'bell' ? 0.5 : 0.56;
+    const C = (kk, rt, rb, h, col, y, open = false) => kk.geo(new THREE.CylinderGeometry(rt, rb, h, seg, 1, open), col, x, y, z, 0, seg === 8 ? Math.PI / 8 : 0, 0, sx, 1, 1);
+    C(K, r, r + 0.06, 0.95, st.base, 0.5); C(K, r + 0.08, r + 0.1, 0.08, st.trim, 0.04); C(K, r + 0.05, r + 0.05, 0.06, st.trim, 1.0, true); LT.geo(new THREE.CylinderGeometry(r - 0.04, r - 0.04, 0.02, seg), st.plate, x, 1.04, z, 0, seg === 8 ? Math.PI / 8 : 0, 0, sx, 1, 1);
+    if (st.glass === 'bell') { GL.geo(new THREE.CylinderGeometry(r - 0.05, r - 0.05, 0.7, 18, 1, true), 0xffffff, x, 1.4, z); GL.geo(new THREE.SphereGeometry(r - 0.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff, x, 1.75, z); K.geo(new THREE.SphereGeometry(0.05, 8, 6), st.trim, x, 2.22, z);
+      for (let i = 0; i < 4; i++) K.box(0.02, 0.5, 0.01, st.trim, x + Math.cos(i * 1.57) * (r + 0.065), 0.55, z + Math.sin(i * 1.57) * (r + 0.065), -i * 1.57); } // fluting on the column
+    else { C(GL, r - 0.04, r - 0.04, 0.9, 0xffffff, 1.5, true); C(K, r - 0.02, r - 0.02, 0.06, st.trim, 1.96, true); if (st.glass === 'tonneau') for (const s of [-1, 1]) K.box(0.5, 0.012, 0.01, 0x3a3a3e, x + s * 0.25, 0.5, z + r + 0.005); }
+    return [r * sx, r];
+  }
   function buildRoom() {
     const g = new THREE.Group(); g.position.set(OX, 0, OZ); g.visible = false; scene.add(g);
     const K = deps.kit(), GL = deps.kit(), I = deps.kit(), M = deps.kit(), LT = deps.kit(), SH = deps.kit(), hw = RW / 2, hd = RD / 2, B = (w, h, d, c, x, y, z, ry = 0) => K.box(w, h, d, c, x, y, z, ry);
@@ -344,12 +375,12 @@ export function createKaassan(deps) {
     for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2; K.geo(new THREE.TorusGeometry(0.62, 0.035, 4, 8, 1.0), 0x8a1424, Math.cos(a) * 1.25, 0.82, -2.2 + Math.sin(a) * 1.25, 0, -a + Math.PI / 2, Math.PI); }
     // the Horlogesalon, west: a boutique per house (its panel on the back wall or a totem behind its vitrine), the watch itself big
     // and turning slowly under a beam of light in a tall glass case, Bram's desk, a row of world clocks up high
-    for (const it of KITEMS.filter((q) => q.hall === 'w')) { const [x, z] = SPOT[it.id]; vitrine(K, GL, LT, x, z); sol(x, z, 2.0, 0.9); K.box(0.6, 0.12, 0.5, 0x5a1420, x, 1.12, z); plaque(g, it.brand, x, z + 0.47); shaft(SH, x, z); }
+    for (const it of KITEMS.filter((q) => q.hall === 'w')) { const [x, z] = SPOT[it.id], [hx, hz] = vitrineS(K, GL, LT, x, z, STYLE_OF[it.brand]); sol(x, z, hx * 2, hz * 2); plaque(g, it.brand, x, z + hz + 0.02); shaft(SH, x, z); }
     B(2.6, 1.0, 0.9, 0x3a2414, -8.2, 0.5, 3.2); B(2.7, 0.06, 1.0, 0xd8c48a, -8.2, 1.03, 3.2); sol(-8.2, 3.2, 2.6, 0.9); K.cyl(0.25, 0.3, 0.5, 0x5a1420, -8.8, 0.25, 4.3, 10); K.cyl(0.25, 0.3, 0.5, 0x5a1420, -7.6, 0.25, 4.3, 10);
     for (let i = 0; i < 6; i++) { const x = -12.8 + i * 2.2, y = 4.55; K.cyl(0.26, 0.26, 0.08, 0xf4efe4, x, y, -hd + 0.08, 16, Math.PI / 2); K.cyl(0.29, 0.29, 0.06, 0x1a1a1e, x, y, -hd + 0.05, 16, Math.PI / 2); B(0.03, 0.18, 0.02, 0x1a1a1a, x, y + 0.06, -hd + 0.13); B(0.14, 0.03, 0.02, 0x1a1a1a, x + 0.06, y, -hd + 0.13); } // Amsterdam, New York, Tokyo, Dubai, Almere, Costa del Kaas
     // the Diamantzaal, east: low vitrines for the rings, busts for the pendants, Diamantina's desk by the door
-    for (const it of KITEMS.filter((q) => q.hall === 'd')) { const [x, z] = SPOT[it.id]; vitrine(K, GL, LT, x, z, 2.0, 0.9); sol(x, z, 2.0, 0.9); shaft(SH, x, z);
-      K.cyl(0.2, 0.24, 0.12, 0x14284a, x, 1.12, z, 12); K.cyl(0.21, 0.21, 0.02, 0x5a1420, x, 1.19, z, 12);
+    for (const it of KITEMS.filter((q) => q.hall === 'd')) { const [x, z] = SPOT[it.id]; vitrineS(K, GL, LT, x, z, 'kaassan'); sol(x, z, 2.0, 0.9); shaft(SH, x, z);
+      K.cyl(0.2, 0.24, 0.12, 0xc8a050, x, 1.12, z, 12); K.cyl(0.21, 0.21, 0.02, 0x14284a, x, 1.19, z, 12);
       plaque(g, it.name.split(',')[0].split('"')[0].trim().slice(0, 22), x, z + 0.47); }
     B(0.9, 1.05, 3.0, 0x14284a, 12.4, 0.52, 5.0); B(1.0, 0.06, 3.1, 0xd8c48a, 12.4, 1.06, 5.0); sol(12.4, 5.0, 0.9, 3.0);
     B(0.06, 1.5, 1.0, 0xf4efe4, 13.7, 2.4, 1.6); for (let k = 0; k < 4; k++) B(0.04, 0.05, 0.7, 0x2a2a2a, 13.66, 2.8 - k * 0.22, 1.6); // a framed certificate
@@ -365,7 +396,7 @@ export function createKaassan(deps) {
     B(3.0, 2.2, 0.4, 0x5a4a3a, 3.6, 1.1, -7.6); for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) K.cyl(0.06, 0.06, 0.04, [0xd8c48a, 0x8a8e94, 0x5a1420][(r + k) % 3], 2.4 + k * 0.45, 0.6 + r * 0.6, -7.38, 8, Math.PI / 2); // tools on the wall
     B(4.4, 0.6, 0.06, NAVY, 7.8, 2.85, -3.84); // DE SLIJPERIJ board, painted below
     { const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.5), deps.lam({ map: deps.signTex([{ t: 'DE SLIJPERIJ · SINDS 1879', size: 38 }], '#14284a', '#f4efe0', 512, 64) })); sg.position.set(7.8, 2.85, -3.8); g.add(sg); }
-    for (const [t, x, z, bg, fg] of [['HORLOGESALON', -8, -2.5, '#14284a', '#f4efe0'], ['DIAMANTZAAL', 6.4, 2.3, '#d8c48a', '#14284a']]) { K.cyl(0.04, 0.06, 2.3, 0xd8c48a, x, 1.15, z, 6); const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), deps.lam({ map: deps.signTex([{ t, size: 40 }], bg, fg, 512, 112) })); sg.position.set(x, 2.45, z + 0.05); sg.rotation.x = -0.5; g.add(sg); }
+    for (const [t, x, z, bg, fg] of [['HORLOGESALON', -8, -2.5, '#14284a', '#f4efe0']]) { K.cyl(0.04, 0.06, 2.3, 0xd8c48a, x, 1.15, z, 6); const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), deps.lam({ map: deps.signTex([{ t, size: 40 }], bg, fg, 512, 112) })); sg.position.set(x, 2.45, z + 0.05); sg.rotation.x = -0.5; g.add(sg); }
     // the boutique panels: one canvas, a tile per house (+ the floor roundel), lit like lightboxes
     const PT = deps.low ? 192 : 384, PH = Math.round(PT * 1.5), TILES = ['hutspot', 'kaartier', 'rolkaas', 'omp', 'patat', 'rijkaard', 'kaassan', 'heren', 'floor'], ROWS = 3;
     const paintTiles = (c) => TILES.forEach((k, i) => { const x0 = (i % 4) * PT, y0 = Math.floor(i / 4) * PH;
@@ -376,15 +407,32 @@ export function createKaassan(deps) {
     const ptex = deps.canvasTex(PT * 4, PH * ROWS, paintTiles); brandFonts().then(() => { const c = ptex.image && ptex.image.getContext && ptex.image.getContext('2d'); if (c) { paintTiles(c); ptex.needsUpdate = true; } });
     const PK = deps.kit(), tile = (k, w, h, x, y, z, ry = 0) => { const i = TILES.indexOf(k), geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv; const h0 = k === 'floor' ? (PH - PT) / 2 / PH : 0;
       for (let n = 0; n < uv.count; n++) uv.setXY(n, ((i % 4) + uv.getX(n)) / 4, 1 - (Math.floor(i / 4) + (uv.getY(n) ? h0 : 1 - h0)) / ROWS); PK.geo(geo, 0xffffff, x, y, z, 0, ry, 0); };
-    for (const [k, x] of [['hutspot', -12.2], ['kaartier', -9.3], ['rolkaas', -6.4], ['heren', -3.5], ['kaassan', -0.4]]) { B(2.5, 3.65, 0.1, 0xd8c48a, x, 2.15, -hd + 0.05); tile(k, 2.36, 3.5, x, 2.15, -hd + 0.12); }
+    for (const [k, x] of [['hutspot', -12.2], ['kaartier', -9.3], ['rolkaas', -6.4], ['rolkaas', -3.5], ['kaassan', -0.4]]) { B(2.5, 3.65, 0.1, 0xd8c48a, x, 2.15, -hd + 0.05); tile(k, 2.36, 3.5, x, 2.15, -hd + 0.12); }
     for (const [k, x] of [['omp', -11.0], ['patat', -7.8], ['rijkaard', -4.6]]) { B(1.95, 2.85, 0.24, 0x14140f, x, 1.43, -1.4); B(2.05, 0.12, 0.34, 0xd8c48a, x, 2.9, -1.4); tile(k, 1.78, 2.65, x, 1.45, -1.27); sol(x, -1.4, 1.95, 0.24); }
+    B(1.9, 2.85, 0.24, 0x14140f, 12.4, 1.43, 0.3); B(2.0, 0.12, 0.34, 0xc8a050, 12.4, 2.9, 0.3); tile('heren', 1.74, 2.65, 12.4, 1.45, 0.43); sol(12.4, 0.3, 1.9, 0.24); // Kaassan Heren in the diamond boutique
+    // ---- the shop-in-shops: each house its own floor, its partitions, a fascia with its name in its own type
+    const FK = ['hutspot', 'kaartier', 'rolkaas', 'omp', 'patat', 'rijkaard', 'kaassan'], FW = deps.low ? 256 : 512, FH = Math.round(FW * 0.16);
+    const paintF = (c) => FK.forEach((k, i) => paintFascia(c, k, 0, i * FH, FW, FH)), ftex = deps.canvasTex(FW, FH * FK.length, paintF);
+    brandFonts().then(() => { const c = ftex.image && ftex.image.getContext && ftex.image.getContext('2d'); if (c) { paintF(c); ftex.needsUpdate = true; } });
+    const FKT = deps.kit(), fascia = (k, w, h, x, y, z, rx = 0) => { const i = FK.indexOf(k), geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv; for (let n = 0; n < uv.count; n++) uv.setY(n, 1 - (i + (uv.getY(n) ? 0 : 1)) / FK.length); FKT.geo(geo, 0xffffff, x, y, z, rx); };
+    // along the back wall: Hutspot, Kaartier and Rolkaas, each a booth with its campaign behind the case
+    for (const [k, x0, x1, fl, wall, edge] of [['hutspot', -13.85, -10.75, 0x26262a, 0x141416, 0xf2c81a], ['kaartier', -10.75, -7.85, 0x6a1018, 0x8a1020, 0xe0b848], ['rolkaas', -7.85, -2.05, 0x0e3a24, 0x4a2e1a, 0xd8b040]]) {
+      const cx = (x0 + x1) / 2, w = x1 - x0; B(w - 0.1, 0.02, 4.45, fl, cx, 0.012, -5.62);
+      for (const px of [x0, x1]) if (px > -13.8) { B(0.14, 2.5, 2.6, wall, px, 1.25, -6.6); B(0.18, 0.08, 2.64, edge, px, 2.54, -6.6); }
+      B(w, 0.62, 0.2, 0x1a1a1e, cx, 3.78, -5.3); B(w, 0.05, 0.24, edge, cx, 3.45, -5.3); fascia(k, w - 0.2, (w - 0.2) * 0.16 > 0.52 ? 0.52 : (w - 0.2) * 0.16, cx, 3.78, -5.19); }
+    // the islands in the middle: Oude Mars Pikant, Patat Philippe and Rijkaard Mild round their totems
+    for (const [k, x, fl] of [['omp', -11.0, 0x2a2c30], ['patat', -7.8, 0x3a2414], ['rijkaard', -4.6, 0x7a0e16]]) { B(2.8, 0.02, 2.9, fl, x, 0.012, -0.5); B(2.05, 0.46, 0.3, 0x1a1a1e, x, 3.2, -1.4); fascia(k, 1.95, 0.31, x, 3.2, -1.24); }
+    // the Kaassan boutique: marble underfoot, a fascia hung from the ceiling on two rods
+    B(8.6, 0.02, 5.2, 0xe8e4dc, 6.4, 0.012, 2.25); for (let i = 0; i < 9; i++) B(0.03, 0.022, 5.2, 0xd0cabc, 2.4 + i, 0.013, 2.25);
+    K.box(6.7, 0.64, 0.1, 0x14284a, 6.4, 3.55, 2.3, 0, -0.6); K.box(6.8, 0.05, 0.16, 0xc8a050, 6.4, 3.27, 2.48, 0, -0.6); for (const s of [-1, 1]) B(0.02, 1.2, 0.02, 0x8a8e94, 6.4 + s * 3.0, 4.45, 2.2); fascia('kaassan', 6.5, 0.52, 6.4, 3.56, 2.36, -0.6); // tilted to the room
     { const geo = new THREE.PlaneGeometry(2.6, 2.6); geo.rotateX(-Math.PI / 2); const i = TILES.indexOf('floor'), uv = geo.attributes.uv, h0 = (PH - PT) / 2 / PH; for (let n = 0; n < uv.count; n++) uv.setXY(n, ((i % 4) + uv.getX(n)) / 4, 1 - (Math.floor(i / 4) + (uv.getY(n) ? h0 : 1 - h0)) / ROWS); PK.geo(geo, 0xffffff, 0, 0.03, 4.2); }
     // the video wall over the slijperij: the houses' commercials, one after the other
     B(5.9, 2.65, 0.12, 0x1a1a1e, 8.5, 2.05, -hd + 0.06); B(6.0, 0.1, 0.2, 0xd8c48a, 8.5, 3.42, -hd + 0.1);
     for (const [x, z] of [[-13.2, -6.8], [13.2, -2.6], [-13.2, 3.0]]) { K.cyl(0.32, 0.26, 0.6, 0xf4f0e6, x, 0.3, z, 10); K.geo(new THREE.IcosahedronGeometry(0.6, 0), 0x3e6a3a, x, 1.2, z, 0.3, 0.5, 0, 1, 1.25, 1); }
     const km = K.build(); if (km) { km.castShadow = !deps.low; g.add(km); }
     { const pm = PK.build(new THREE.MeshBasicMaterial({ map: ptex, toneMapped: false, color: 0xe0e0e0 })); if (pm) { pm.castShadow = false; g.add(pm); } }
-    { const lm = LT.build(new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x5a1a26, toneMapped: false })) /* velvet, lit from inside */; if (lm) { lm.castShadow = false; g.add(lm); } }
+    { const fm = FKT.build(new THREE.MeshBasicMaterial({ map: ftex, toneMapped: false, color: 0xeeeeee })); if (fm) { fm.castShadow = false; g.add(fm); } }
+    { const lm = LT.build(new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff, toneMapped: false })) /* velvet plates and light lines, lit from inside */; if (lm) { lm.castShadow = false; g.add(lm); } }
     { const sm = SH.build(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); if (sm) { sm.castShadow = false; sm.receiveShadow = false; sm.renderOrder = 5; g.add(sm); } }
     const mm = M.build(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.6 })); if (mm) { mm.castShadow = false; g.add(mm); }
     const im = I.build(iceMaterial()); if (im) { im.castShadow = false; g.add(im); }

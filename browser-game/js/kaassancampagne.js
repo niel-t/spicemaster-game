@@ -291,3 +291,15 @@ export function makeAds(deps, W, H, { fps = 8, portrait = false, order = ORDER, 
   frame();
   return { tex, tick(dt) { t += dt; acc += dt; if (acc < 1 / fps) return; acc = 0; frame(); } };
 }
+
+// ---- a boutique fascia (the shop-in-shop's name board): the house's colours, its emblem, its name in its own type
+export function paintFascia(g, key, x, y, w, h) {
+  const B = BRANDS[key]; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, B.bg); bg.addColorStop(1, B.bg2); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.strokeStyle = B.fg; g.lineWidth = Math.max(2, h * 0.04); g.strokeRect(h * 0.08, h * 0.08, w - h * 0.16, h - h * 0.16);
+  emblem(g, B.emblem, h * 0.62, h * 0.5, h * 0.55, B.fg); emblem(g, B.emblem, w - h * 0.62, h * 0.5, h * 0.55, B.fg);
+  let px = h * (key === 'kaartier' ? 0.7 : 0.48); const nm = caps(key, 'name', key === 'heren' ? 'Kaassan Heren' : key === 'kaassan' ? 'Kaassan Diamanten' : B.name); setType(g, key, 'name', px);
+  while (g.measureText(nm).width > w - h * 2.4 && px > 6) { px -= 1; setType(g, key, 'name', px); }
+  g.fillStyle = B.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nm, w / 2, h * 0.53); if ('letterSpacing' in g) g.letterSpacing = '0px';
+  g.restore();
+}
