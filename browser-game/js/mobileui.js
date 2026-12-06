@@ -49,11 +49,12 @@ body.ui-docked #ovz .ov-w{max-height:calc(100dvh - var(--dockH,0px) - 16px)}
 body.tip-up #shookitip{top:var(--tipT,172px)!important;bottom:auto!important;left:auto!important;right:var(--tipR,8px)!important;transform:none!important}
 body.tip-up #shookitip:not(.st-open){max-width:var(--tipW,calc(100vw - 140px))!important;width:auto!important;padding:4px 12px 4px 4px!important;border-radius:999px!important;align-items:center!important;cursor:pointer;gap:7px!important}
 body.tip-up #shookitip:not(.st-open) .st-text,body.tip-up #shookitip:not(.st-open) .st-btns{display:none!important}
+body.tip-up #shookitip:not(.st-open){pointer-events:auto!important} /* the bubble itself takes the tap that opens it (index.html lets touches through the tip, so "tap to read" never fired) */
 body.tip-up #shookitip:not(.st-open) .st-av img{width:28px!important;height:28px!important}
 body.tip-up #shookitip:not(.st-open) .st-title{font-size:12.5px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.tip-up #shookitip:not(.st-open) .st-from{font-size:9.5px!important}
 body.tip-up #shookitip:not(.st-open) .st-from span:after{content:' · tap to read'}
-body.tip-up #shookitip.st-open{width:min(460px,calc(100vw - 16px))!important;right:8px!important}
+body.tip-up #shookitip.st-open{width:min(460px,calc(100vw - 16px))!important;right:8px!important;box-sizing:border-box!important}
 body.tip-up #shookitip.st-open .st-text{-webkit-line-clamp:unset!important;display:block!important;max-height:40vh;overflow:auto}
 /* phone on its side: a compact card between the stick and the ACTIE button, above the pills */
 @media (max-height:500px) and (orientation:landscape){
@@ -150,6 +151,16 @@ export function initMobileUI({ state }) {
     if (!el.dataset.tipUp) { el.dataset.tipUp = '1'; el.addEventListener('click', (e) => { if (!B.classList.contains('tip-up') || el.classList.contains('st-open') || e.target.closest('button,a')) return; e.stopPropagation(); el.classList.add('st-open'); }, true); }
     const k = (el.querySelector('.st-title') || {}).textContent || ''; if (k !== tipTitle) { tipTitle = k; if (up) el.classList.remove('st-open'); }
     if (up && shown('shookitip') && !el.classList.contains('st-open')) placeTipUp(el);
+    if (up && shown('shookitip') && el.classList.contains('st-open')) placeTipOpen(el);
+  }
+  // the opened tip: its bottom stays above the touch buttons, so WISSEL / RELOAD / ACTIE stay usable and "no more tips" can't
+  // land on one of them (vault bug report portrait-shooki-tip-covers-touch-buttons)
+  function placeTipOpen(el) {
+    const btns = [...document.querySelectorAll('[id^=tb]')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height && r.top > innerHeight * 0.3);
+    const floor = btns.length ? Math.min(...btns.map((r) => r.top)) - 10 : innerHeight - 10;
+    const top = parseFloat(getComputedStyle(el).top) || 0, room = floor - top;
+    if (el.offsetHeight > room) { const nt = Math.max(8, floor - el.offsetHeight); el.style.setProperty('--tipT', nt + 'px'); document.documentElement.style.setProperty('--tipT', nt + 'px'); }
+    const tx = el.querySelector('.st-text'); if (tx) tx.style.maxHeight = Math.max(60, floor - Math.max(8, parseFloat(getComputedStyle(el).top) || 0) - (el.offsetHeight - tx.offsetHeight) - 4) + 'px';
   }
   // the first free spot next to the minimap / score card that doesn't touch the raid HUD or a touch button
   function placeTipUp(el) {
