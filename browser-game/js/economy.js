@@ -304,10 +304,13 @@ export function createEconomy(deps) {
   }
   function endDay(why) { return advance(why || 'asleep'); }
   const DID = { loods: 'warehouse work', rit: 'delivery run', levering: 'Klusbord delivery', politie: 'police search', deal: 'Klusbord deal' };
+  // (2026-12-06) why a raid can't start today, in words the player sees on the door, the map and the Plannenbord (null: it can)
+  const raidWhy = () => { if (canRaid()) return null; const did = Object.keys(today().did || {}).map((k) => DID[k] || k); return `Kan pas morgen: today is already a work day${did.length ? ` (${did.join(', ')})` : ''}, and a raid takes a whole day.`; };
+  const NEXT_DAY = 'Sleep in your bed at home, or press <b>Dag afsluiten</b> on the PC (Dagrapport), and raid tomorrow.';
   function planLine() { // one line for the HUD
     const t = today();
     if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day`;
-    if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${Object.keys(t.did).map((k) => DID[k] + ' ✓').join(', ')}${t.did.rit ? '' : ' · a delivery run still fits'} · <i>sleep to end the day</i>`;
+    if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${Object.keys(t.did).map((k) => DID[k] + ' ✓').join(', ')}${t.did.rit ? '' : ' · a delivery run still fits'} · <b>no raid today</b> · <i>sleep to end the day</i>`;
     return `<b>Day ${t.day}</b> · Free: a raid, or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
   }
   function planHTML() { // the "Vandaag" box on the Dagrapport and Kruidenbeurs
@@ -1039,5 +1042,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
+  return { machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
 }

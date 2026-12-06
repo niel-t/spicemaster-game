@@ -43,7 +43,7 @@ const SA = SZ[0], PLEIN = [0, 1]; // strip, block
 
 // deps: THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat,
 //       signTex, addInteract, toast, dialogue, choice, setBounds, snapCam, setArea, makeVan, fadeTo(fn, hold, card), route(x, z, label) / route(null),
-//       joints(key) -> [{ name, id, open(), owned(), retaken() }], raid(id), clientLine(id), goHome(), dismount(), busy(), low,
+//       joints(key) -> [{ name, id, open(), owned(), retaken() }], raid(id), raidBlock() -> why not today | null, clientLine(id), goHome(), dismount(), busy(), low,
 //       adoptVan(van, solid) -> the ride system's vehicle, mount(v), riding() -> vehicle | null, isOpen(key), trip({ from, to, theme, onDone })
 const RING_WIJK = { car: (DIMS.wijk.ra + DIMS.wijk.ro) / 2 + 0.2, walk: (DIMS.wijk.rf + DIMS.wijk.rw) / 2, L: 10, Lw: 13, D: DIMS.wijk }; // (D: the rotonde's own measures, for who gives way where: js/straatleven.js)
 export function createWijk(deps) {
@@ -283,7 +283,7 @@ export function createWijk(deps) {
     // narrow shop front any more. It gets a building as wide as its interior (the level's W), one colour from end to end, with
     // its door exactly where the level's front door is. One joint to a row of shops; a joint no row can hold keeps a shop front.
     const addJoint = (h, j) => { const door = { x: O.x + h.x + (h.w * 0.9 / 2 - 0.72), z: O.z + h.zc + 4.5 + 0.6, j, w: h.w }; t.doors.push(door);
-      deps.addInteract({ pos: () => new THREE.Vector3(door.x, 0, door.z), r: 1.6, enabled: () => T === t && !deps.busy(), label: () => `${j.name} · ${j.owned() && !j.retaken() ? 'your client' : j.open() ? 'raid this joint' : W.gang + ' turf'}`, act: () => knock(t, door) }); };
+      deps.addInteract({ pos: () => new THREE.Vector3(door.x, 0, door.z), r: 1.6, enabled: () => T === t && !deps.busy(), label: () => `${j.name} · ${j.owned() && !j.retaken() ? 'your client' : j.open() ? (deps.raidBlock && deps.raidBlock() ? 'raid kan pas morgen' : 'raid this joint') : W.gang + ' turf'}`, act: () => knock(t, door) }); };
     const JCOL = W.jointColors || [0x6a3428, 0x54404e, 0x3e5050, 0x6a5430, 0x4a3a30], jrow = new Map(), loose = [];
     // (2026-12-06) Oude Kaaswijk: the north row across the street from the plein is De Kaaskorf, the warenhuis on the Dam
     const pm = (BLK[PLEIN[1]][0] + BLK[PLEIN[1]][1]) / 2, storeSeg = W.store && deps.storeBuild ? segs(X0, X1, GAP).find(([a, b]) => a < pm && b > pm) : null, isStore = (a) => !!storeSeg && a === storeSeg[0];
@@ -388,6 +388,7 @@ export function createWijk(deps) {
     if (j.owned() && !j.retaken()) { deps.choice(j.name, `Yours, and a client of Eddy & Zn. The ${W.gang} sneak back in every night: a <b>remix raid</b> takes the whole day.`, [deps.enterJoint ? 'Naar binnen' : 'Say hello', 'Remix raid', 'Leave'], (i) => { if (i === 0 && deps.enterJoint) deps.enterJoint({ id: j.id, name: j.name, x: door.x, z: door.z }); else if (i === 0) deps.dialogue([deps.clientLine(j.id) || [j.name, 'Open for business. Your spice, our kitchen.']]); else if (i === 1) { back = { x: door.x, z: door.z + 1.0 }; deps.dismount(); deps.raid(j.id, { apply: (R) => lineUp(t, door, R) }); } }); return; }
     if (!j.open()) { deps.toast(j.name.toUpperCase(), `${W.gang} turf, and not a door you can kick in yet. Take the joints before it first.`, 3.5); return; }
     if (deps.prebuild) setTimeout(() => deps.prebuild(j.id), 60);
+    if (deps.raidBlock && deps.raidBlock()) { deps.raid(j.id); return; } // (2026-12-06) not today: the refusal box says why and how to get to tomorrow
     deps.choice('Eddy Jr.', `${j.name}. ${j.retaken() ? `The ${W.gang} took it back.` : `${W.gang} inside.`} Walk in and take it? <small>A raid takes the whole day.</small>`, ['Kick the door in', 'Not now'], (i) => { if (i === 0) { back = { x: door.x, z: door.z + 1.0 }; deps.dismount(); deps.raid(j.id, { apply: (R) => lineUp(t, door, R) }); } });
   }
   // ---- the raid in the street (2026-11-28): the joint's interior is a level that lives somewhere else (js/mission.js). When Eddy

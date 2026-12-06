@@ -153,7 +153,7 @@ export function createRoam(deps) {
     c.vxN = c.plan.north.filter((h) => h !== j && c.signs[h.k]).map((h) => h.x + (h.w * 0.9 / 2 - 0.72)); // the venue doors (js/wijkleven.js)
     c.vxF = c.plan.south.filter((h) => c.far[h.k]).map((h) => h.x - (h.w * 0.9 / 2 - 0.72));
     deps.addInteract({ pos: () => new THREE.Vector3(c.door.x, 0, c.door.z), r: 1.5, enabled: () => c.vis && c.st === 'done' && !deps.busy(),
-      label: () => (deps.razimAt && deps.razimAt(c.joint) ? `${jointName(c)} · Razim wacht binnen` : deps.owns(c.joint) ? `${jointName(c)} · your client` : `${jointName(c)} · ${c.joint === 'spekbuurt' || deps.owns('spekbuurt') ? 'raid this joint' : 'Lampas joint'}`), act: () => knock(c) });
+      label: () => (deps.razimAt && deps.razimAt(c.joint) ? `${jointName(c)} · Razim wacht binnen` : deps.owns(c.joint) ? `${jointName(c)} · your client` : `${jointName(c)} · ${c.joint === 'spekbuurt' || deps.owns('spekbuurt') ? (deps.raidBlock && deps.raidBlock() ? 'raid kan pas morgen' : 'raid this joint') : 'Lampas joint'}`), act: () => knock(c) });
   }
   const jointName = (c) => c.jointSign.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase()).replace('Snackbar Kroketkade', 'Snackbar Kroketkade');
   function knock(c) {
@@ -162,6 +162,7 @@ export function createRoam(deps) {
     if (deps.owns(c.joint) && !deps.retaken(c.joint)) { deps.choice(nm, 'Yours, and a client of Eddy & Zn. The Lampas sneak back in every night: a <b>remix raid</b> takes the whole day.', [deps.enterJoint ? 'Naar binnen' : 'Say hello', 'Remix raid', 'Leave'], (i) => { if (i === 0 && deps.enterJoint) deps.enterJoint({ id: c.joint, name: nm, x: c.door.x, z: c.door.z }); /* (2026-12-06) walk in and talk to the owner (js/zaak.js) */ else if (i === 0) { const l = deps.clientLine(c.client); deps.dialogue([l || [nm, 'Open for business. Your spice, our shoarma.']]); } else if (i === 1) { back = { x: c.door.x, z: c.door.z + 1.2 }; deps.raid(c.joint); } }); return; } // (2026-11-30) remix raids start at the door, not from the map
     if (state.step !== 'free' || !state.kit.includes('maboota')) { deps.toast(nm.toUpperCase(), 'Lampas inside. Get a weapon from The Russian first.', 3); return; }
     if (c.joint !== 'spekbuurt' && !deps.owns('spekbuurt')) { deps.toast(nm.toUpperCase(), 'Lampas turf. Take Spekbuurt first: their back office runs these streets.', 3.5); return; }
+    if (deps.raidBlock && deps.raidBlock()) { deps.raid(c.joint); return; } // (2026-12-06) not today: the refusal box says why and how to get to tomorrow
     deps.choice('Eddy Jr.', `${nm}. ${deps.retaken(c.joint) ? 'The Lampas took it back.' : 'The Lampas sell their watered-down spice here.'} Walk in and take it? <small>A raid takes the whole day.</small>`, ['Kick the door in', 'Not now'], (i) => { if (i === 0) { back = { x: c.door.x, z: c.door.z + 1.2 }; deps.raid(c.joint); } });
   }
   let back = null; // where Eddy stands again after a raid he walked into
