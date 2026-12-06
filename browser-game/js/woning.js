@@ -1,3 +1,4 @@
+import { M } from './schaal.js'; // (2026-12-06) bulk trade: fixed money x M
 import { transit } from './transit.js';
 // Eddy's woning: homes, furniture, morning visitors, knacks (perks) and outfits.
 // The systems come from Neon Vice (safehouses + furniture catalogue, morning events, RPG perks, suits); the look is Spice Master's:
@@ -11,8 +12,8 @@ import { transit } from './transit.js';
 
 export const HOMES = [
   { id: 'hok', name: 'Het Hok', price: 0, w: 6, d: 5, desc: "The back room of the warehouse. A camp bed between the paprika sacks. Dad slept here in '87." },
-  { id: 'boven', name: 'Bovenwoning', price: 8000, w: 9, d: 7, rank: 1, desc: 'Two rooms above Bakkerij Komijn on the Komijnstraat, one street behind the kade. Creaky stairs, a real bed, a window on the canal. Walk or drive there; Het Hok becomes storage.' },
-  { id: 'gracht', name: 'Grachtenpand', price: 35000, w: 12, d: 9, rank: 2, needs: 'district1', desc: 'A tall canal house on the kade in Uitjesbuurt, at the west end of Kipkruidenkwartier. A hoisting beam, high ceilings, the whole canal at your feet. Dad always wanted one.' },
+  { id: 'boven', name: 'Bovenwoning', price: 200000, w: 9, d: 7, rank: 1, desc: 'Two rooms above Bakkerij Komijn on the Komijnstraat, one street behind the kade. Creaky stairs, a real bed, a window on the canal. Walk or drive there; Het Hok becomes storage.' },
+  { id: 'gracht', name: 'Grachtenpand', price: 850000, w: 12, d: 9, rank: 2, needs: 'district1', desc: 'A tall canal house on the kade in Uitjesbuurt, at the west end of Kipkruidenkwartier. A hoisting beam, high ceilings, the whole canal at your feet. Dad always wanted one.' },
 ];
 // furniture: per home tier [name, price, desc] (null: not sold in that home). perk: the knack it gives while it stands in your home.
 // comfort makes the morning visitors friendlier. global: bought once, it follows Eddy from home to home.
@@ -39,6 +40,7 @@ export const FURN = [
   { k: 'kat', perk: 'sense', comfort: 1, global: true, t: [['Saffie the cat', 250, 'A ginger stray from the Kaasplaats. Follows you home, teaches you to move quietly.']] },
 ];
 // knacks (Neon Vice PERKS): one pick of three every time Eddy's name grows (reputation milestones)
+for (const f of FURN) for (const t of f.t) if (t) t[1] *= M; // furniture at trader prices (houses above are set by hand: real Amsterdam, scaled to the game)
 export const PERKS = {
   tough: { name: 'Taaie huid', max: 2, desc: '+1 hit you can take' },
   steady: { name: 'Vaste hand', max: 3, desc: 'Your shots spread 15% less' },

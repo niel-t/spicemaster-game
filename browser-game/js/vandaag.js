@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Vandaag (2026-11-26): three small goals from cousin Shooki every market day, so there is always an obvious next thing
 // to do among all the systems. They suit Eddy's rank (Hulpje: order spice, rack pallets, talk to the street;
 // Mengmeester: haggle, a raid, a klusje; Kruidenhandelaar and up: bigger stock, more cash, the buurt) and what is open
@@ -6,7 +7,7 @@
 // top right; on a phone it starts folded to one line.
 // state.vandaag = { day, goals: [{ id, n, base, prog, done }], bonus, streak }
 
-const RANK_PAY = [60, 120, 250, 400, 600];
+const RANK_PAY = [60, 120, 250, 400, 600].map((w) => w * M);
 // id: [rank from, label(n), n per rank, kind: 'note' (counted events) | 'poll' (a value read from the game), when(ctx)]
 const GOALS = {
   order: { r: 0, label: () => 'Order spice on the Kruidenbeurs', n: [1], kind: 'note' },
@@ -16,7 +17,7 @@ const GOALS = {
   naknik: { r: 0, label: () => 'Check on one of your Naknikim', n: [1], kind: 'note', when: (c) => (c.state.naknik | 0) > 0 },
   krant: { r: 0, label: () => 'Read the Krant voor het Kaasvolk', n: [1], kind: 'note', when: (c) => c.unlocked('krant') },
   klus: { r: 0, label: () => 'Do a klusje for a shopkeeper', n: [1], kind: 'note', when: (c) => c.klusOpen() },
-  stock: { r: 1, label: (n) => `Get ${n} kg of blends on the shelves`, n: [10, 15, 30, 50], kind: 'poll', val: (c) => Math.floor(Object.values(c.econ.ensure().blends).reduce((a, b) => a + (b.kg || 0), 0)), abs: true, grow: 5 },
+  stock: { r: 1, label: (n) => `Get ${n} kg of blends on the shelves`, n: [10, 15, 30, 50].map((n) => n * K), kind: 'poll', val: (c) => Math.floor(Object.values(c.econ.ensure().blends).reduce((a, b) => a + (b.kg || 0), 0)), abs: true, grow: 5 },
   haggle: { r: 1, label: () => 'Close a deal by haggling', n: [1], kind: 'note', when: (c) => c.unlocked('werk') },
   raid: { r: 1, label: () => 'Win a raid with a B or better', n: [1], kind: 'note', when: (c) => c.econ.canRaid ? c.econ.canRaid() !== false : true },
   cash: { r: 1, label: (n) => `Get your bank to W ${n.toLocaleString('nl-NL')}`, n: [1000, 2500, 6000, 12000, 25000], kind: 'poll', val: (c) => c.state.money, abs: true, money: true, grow: 500 },

@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // The activists (Tristan 2026-11-22): on some market days a little picket of left-wing activists sets up on the pavement of
 // Kipkruidenkwartier. A banner between two poles, a megaphone, a folding table of flyers and one very keen canvasser with a
 // clipboard who walks right up to Eddy. Eddy is not a fan. He can talk back in Dutch or in Hebrew, take a flyer, or walk on,
@@ -511,7 +512,7 @@ export function createActivists(d) {
     if (d.fact) d.fact('brawl', { how, by: B.by, tag: g.tag, name: g.name, footage: B.footage });
     if (how === 'win') { s.here = false; s.gone = true; s.backIn = 0; s.awayTill = s.day + 3; regroup(); root.visible = false; setTimeout(() => aftermath(B, g), 900); }
     else if (how === 'lose') {
-      const take = Math.min(150, Math.max(20, Math.round((d.money ? d.money() : 0) * 0.1 / 5) * 5)); if (d.knock) d.knock(0, 2.5, 5.5);
+      const take = Math.min(150 * M, Math.max(20, Math.round((d.money ? d.money() : 0) * 0.1 / 5) * 5)); if (d.knock) d.knock(0, 2.5, 5.5);
       personBubble(horn, rnd(WON), g.col, g.tag); squawk(); s.smacks = 1; regroup();
       setTimeout(() => { if (d.pass) d.pass(2); d.addMoney(-take); if (d.rep) d.rep(-2, 'beaten up by protesters');
         dialogue([['Eddy Jr.', 'Urgh. Wat... what time is it. Why is there a flyer stuck to my face.'], [g.tag, `We have held a collection for the victims of your violence. From your wallet. W ${take}. You get a receipt.`], ['Eddy Jr.', 'Kut.']],

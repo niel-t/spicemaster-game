@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Henk Cijfer's office (Tristan 2026-11-29). The bookkeeper used to stand in front of the barbershop. Now he has a pand
 // of his own on the kade: Administratiekantoor Cijfer & Co (js/buurt.js 'henk', the north-row house n 11 at x 86..93, past
 // Tryshtahn's showroom), with his Porsjee 911 at the kerb in front. Inside he sits behind a mahogany desk, typing into a
@@ -45,14 +46,14 @@ export function createHenk(deps) {
   }
 
   // ---------------------------------------------------------------- the books: what Henk charges, what it covers
-  const fee = () => Math.max(250, Math.min(1200, Math.round((250 + state.money * 0.03) / 10) * 10));
+  const fee = () => Math.max(250 * M, Math.min(1200 * M, Math.round((250 * M + state.money * 0.03) / 10) * 10));
   const covered = () => { const h = S(); return h.books != null && day() - h.books <= 7; };
   function useCover() { const h = S(); if (h.books == null) return false; h.books = null; return true; }
   function booksText() {
     const e = econ.ensure(), r = e.report, B = deps.bills && deps.bills(), owe = B ? B.items().reduce((a, x) => a + x.amt, 0) : 0, debt = B ? B.owing() : 0;
     const fine = deps.garage ? deps.garage.inspectorFine() : 0, kg = deps.stock ? deps.stock() : 0;
     return [
-      `Cash in your pocket: ${fmt(state.money)}. ${state.money > 15000 ? 'That is not a pocket, Eddy. That is a bank without a licence.' : state.money < 1000 ? 'Thin. Very thin. Like my hair.' : 'Healthy. Keep it boring.'}`,
+      `Cash in your pocket: ${fmt(state.money)}. ${state.money > 15000 * M ? 'That is not a pocket, Eddy. That is a bank without a licence.' : state.money < 1000 * M ? 'Thin. Very thin. Like my hair.' : 'Healthy. Keep it boring.'}`,
       r ? `Your last market day the clients paid ${fmt(r.paid || 0)}${r.missed ? `, and ${r.missed} went home without their spice. That is money walking away.` : '. Nobody went home empty-handed. I like that.'}` : 'No market day on the books yet. A blank page. My favourite kind, and the scariest.',
       `${kg} kg of stock on the shelves. ${owe ? `Monday the bills come: about ${fmt(owe)}.` : 'No bills waiting this week.'}${debt ? ` And ${fmt(debt)} you still owe from before. Pay it, the incasso people charge ten percent.` : ''}`,
       covered() ? 'The tax inspector? Your books are done. He can only find rounding errors. I left him one, as a gift.' : fine > 0 ? `If Van der Belasting walked in today he would write you up for about ${fmt(fine)}. I can do your books, then it's a fifth of that on the cash.` : 'If the tax inspector came today he would find nothing. Suspicious, but nothing.',
@@ -81,7 +82,7 @@ export function createHenk(deps) {
   // ---------------------------------------------------------------- the office menu
   function talk() {
     if (!met()) {
-      if (state.money < 5000) return deps.dialogue([[HENK, 'Cijfer & Co, by appointment. ...You\'re Freddy\'s boy? Eddy & Zn?'], [HENK, 'Come back when there is something to count, jongen. Five thousand Wilders in the till, then my spreadsheet gets interested.']]);
+      if (state.money < 5000 * M) return deps.dialogue([[HENK, 'Cijfer & Co, by appointment. ...You\'re Freddy\'s boy? Eddy & Zn?'], [HENK, 'Come back when there is something to count, jongen. Five thousand Wilders in the till, then my spreadsheet gets interested.']]);
       deps.meet('henk'); S().called = true;
       return deps.dialogue([
         [HENK, 'Eddy & Zn. Sit, sit. Henk Cijfer. I did your father\'s books for twenty-two years.'],
@@ -119,7 +120,7 @@ export function createHenk(deps) {
     c.fillStyle = '#e4e4e4'; c.fillRect(5, 23, w - 10, rh - 1);
     c.fillStyle = '#222'; c.font = '700 10px Tahoma, Arial'; ['', 'Post', 'Bedrag', 'Trend'].forEach((s, i) => c.fillText(s, cols[i] + 3, 22 + rh * 0.72));
     const tl = tipLine(), B = deps.bills && deps.bills(), owe = B ? B.items().reduce((a, x) => a + x.amt, 0) : 0, r = econ.ensure().report;
-    const data = [['Kas', fmt(state.money), state.money > 15000 ? '!!' : 'ok'], ['Omzet', fmt(r ? r.paid || 0 : 0), r && r.missed ? '▼' : '▲'], ['Vaste lasten', fmt(owe), 'ma'],
+    const data = [['Kas', fmt(state.money), state.money > 15000 * M ? '!!' : 'ok'], ['Omzet', fmt(r ? r.paid || 0 : 0), r && r.missed ? '▼' : '▲'], ['Vaste lasten', fmt(owe), 'ma'],
       ['Voorraad', `${deps.stock ? deps.stock() : 0} kg`, ''], [tl.name.slice(0, 12), tl.up ? 'koop' : 'wacht', tl.up ? '▲' : '▼'], ['Inspecteur', covered() ? 'geregeld' : fmt(deps.garage ? deps.garage.inspectorFine() : 0), covered() ? 'ok' : '?'],
       ['Porsjee', 'aftrekbaar', '✓'], ['1998', '#FOUT!', '']];
     c.font = '10px Tahoma, Arial';

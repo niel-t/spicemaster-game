@@ -207,9 +207,9 @@ export function lessons(c) {
     'c0:hire': [
       { pc: true, skip: () => state.table, say: () => `${W()}. Look at you. Now we make money <i>work</i>: a mixing table and a Naknik to mix spice on it.` }, // (skip once the table is bought: after a reload Shooki sent Eddy back to the PC instead of to Dad)
       { pc: true, at: () => c.icon('mixing table'), wait: () => state.table || c.tab('shop'), doing: 'Open it', say: 'First a <b>mixing table</b>. No table, no spice. Click <b>Buy mixing table</b> on the desktop.' },
-      { pc: true, at: '#tableBtn', wait: () => state.table, doing: 'Buy the table', say: 'Steel table, bowls, sacks. W 600. Buy it.' },
+      { pc: true, at: '#tableBtn', wait: () => state.table, doing: 'Buy the table', say: 'Steel table, bowls, sacks. W 6.000. Buy it.' },
       { pc: true, at: () => c.icon('Naknik'), wait: () => state.naknik > 0 || c.tab('hire'), doing: 'Open it', say: 'Now somebody to mix. Open the <b>Naknik Uitzendbureau</b>.' },
-      { pc: true, at: '#hireBtn', wait: () => state.naknik > 0, doing: 'Hire one', say: 'Pick one, bro. Every <b>Naknik</b> who climbed the stairs today has his own face, <b>Mengen</b>, <b>Tempo</b> and <b>Werkethiek</b>. He tips vaten into the mixer and fills blue bags: about 10 kg of blend a night. You can lend a hand yourself. More Naknikim come when you have a bigger name.' },
+      { pc: true, at: '#hireBtn', wait: () => state.naknik > 0, doing: 'Hire one', say: 'Pick one, bro. Every <b>Naknik</b> who climbed the stairs today has his own face, <b>Mengen</b>, <b>Tempo</b> and <b>Werkethiek</b>. He tips vaten into the mixer and fills blue bags: about 100 kg of blend a night. You can lend a hand yourself. More Naknikim come when you have a bigger name.' },
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'That\'s the PC for now. Log off with the red button bottom right, or press <b>Esc</b>.' },
       { world: c.pos.dad, wait: () => state.step === 'russian', doing: 'Talk to Dad', say: 'Your dad wants a last word before he goes. Talk to him.' },
     ],

@@ -62,7 +62,7 @@ export function createCrew(deps) {
           const id = rnd(ids); deps.ws.ensure().parts.push({ id, wear: Math.round((0.1 + Math.random() * 0.2) * 100) / 100 });
           out.push(`${m.name} brought a part for the Werkplaats. ${rnd(STORIES.part)}`);
         } else {
-          const w = Math.round((30 + m.skill * 25 + Math.random() * 40) * (0.6 + m.mood / 125) / 5) * 5;
+          const w = Math.round((30 + m.skill * 25 + Math.random() * 40) * (0.6 + m.mood / 125) * 10 / 5) * 5; // (2026-12-06) bulk prices: x10
           deps.addMoney(w); out.push(`${m.name} sold spice door to door: +W ${w}. ${rnd(STORIES.sell)}`);
         }
         m.mood = Math.min(100, m.mood + 3);

@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Nachtklussen on the Kaasdows PC: the Plannenbord lists tonight's targets (a rival joint's back rooms at night),
 // sells floor plans (show the guards' sight cones) and tools, and fences hot goods through The Russian.
 // The heist itself runs in the mission engine (mission.js, opts.heist). A clean night adds no faction heat; a loud
@@ -14,16 +15,17 @@ const TOOLS = [
 // the kinds of night job; each opens at a rank, so the Plannenbord grows with you (the slow hustle)
 const JOBS = {
   kratten: { name: 'Kratten', rank: 0, text: 'Spice crates and a safe. Carry what you can.' },
-  recept: { name: 'Receptendief', rank: 1, pay: 900, text: "Steal their recipe book from the boss's desk. Kevin pays W 900 for it, and they can't copy your blends for a while." },
-  bug: { name: 'Afluisteren', rank: 2, pay: 600, text: 'Plant two bugs on their phones. The Fluisteraar pays W 600 and you get two free floor plans.' },
+  recept: { name: 'Receptendief', rank: 1, pay: 900, text: "Steal their recipe book from the boss's desk. Kevin pays W 9.000 for it, and they can't copy your blends for a while." },
+  bug: { name: 'Afluisteren', rank: 2, pay: 600, text: 'Plant two bugs on their phones. The Fluisteraar pays W 6.000 and you get two free floor plans.' },
   stroom: { name: 'Stroomstoring', rank: 3, needs: 'nv', text: 'Blackout all night: no lights anywhere, guards with torches. Every crate counts double.' },
-  spook: { name: 'Spookcontract', rank: 4, pay: 3000, text: 'A ghost contract: in and out with no alarm and no kills (a slaapgreep is fine). W 3,000 on top.' },
+  spook: { name: 'Spookcontract', rank: 4, pay: 3000, text: 'A ghost contract: in and out with no alarm and no kills (a slaapgreep is fine). W 30.000 on top.' },
   // faction jobs (per-act extras, 2026-12-05): only on that faction's joints, once their nights open halfway through the act
   kas: { name: 'Daktuin', faction: 'noshgey', rank: 1, pay: 600, text: 'Their rooftop greenhouse grows heirloom seeds under glass. Take both trays: Ome Joop plants them on his volkstuin (12 kg Bio zaatar each) and a defector at the Albert Kuip pays W 600 a tray. Watch the fietskoerier: he patrols fast.' },
   ruim: { name: 'Smokkelruim', faction: 'abdavissies', rank: 2, pay: 500, text: "A smuggler's chest, padlocked. One guard carries the keys on his belt: put him to sleep, take the keys, carry out both bundles. Each is 2 crates of dock spice, and De Fluisteraar pays W 500 for its manifest." },
 };
+for (const g of TOOLS) g.price *= M; for (const k in JOBS) if (JOBS[k].pay) JOBS[k].pay *= M; // heist gear and job pay at trader prices
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
-const PLAN_COST = 150, HOT_DAYS = 3, FENCE = 75;
+const PLAN_COST = 150 * M, HOT_DAYS = 3, FENCE = 75 * M;
 // what a stolen crate is, per faction: what The Russian pays now, and what it becomes once it cools down
 const LOOT = { lampas: { name: 'Lampas spice', fence: 75, cool: null }, noshgey: { name: 'Bio spice', fence: 120, cool: ['paprika', 'bio', 8] }, abdavissies: { name: 'dock spice', fence: 150, cool: ['kardemom', 'std', 4] } };
 const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

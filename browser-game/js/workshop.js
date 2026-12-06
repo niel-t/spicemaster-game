@@ -1,3 +1,4 @@
+import { M } from './schaal.js'; // (2026-12-06) bulk trade: fixed money x M
 // De Werkplaats: Eddy builds and repairs shoarma machines part by part, and upgrades his own Kaasdows XL PC.
 // A machine is five slots (frame, burner, motor, core, two extras). The core decides what it is (grill, oven,
 // frituur, slicer). Parts have to fit: power budget, motor torque against spit weight, burner heat against the
@@ -65,6 +66,7 @@ export const PC_PARTS = [
   { id: 'gpu', rank: 3, name: 'Kaasdows 3D card', price: 1500, text: 'The Map of Kaasland shows your control % on every territory you hold.' },
 ];
 
+for (const p of PARTS) p.price *= M; for (const p of PC_PARTS) p.price *= M; // Werkplaats parts and PC upgrades at trader prices
 const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

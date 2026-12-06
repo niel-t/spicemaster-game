@@ -1,3 +1,4 @@
+import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // De Kaasland Top 10 (2026-11-28): a weekly league of the country's spice traders, printed in the Krant voor het Kaasvolk
 // every Maandag, next to the week's bills. Ranked on kilos sold (Tristan: "Top 10 should be based on kilos sold"): for
 // Eddy every kilo of blend that leaves the shelf for a buyer that week (clients, the district joints, Shooki's runs,
@@ -57,14 +58,16 @@ export const RIVALS = [
   { id: 'piet', name: 'Peperbaron Piet', where: 'Hoorn · big plans', base: 70, vol: 0.2,
     up: ['Piet put a second table on his market stall'], down: ['Piet spent the week on his business plan', 'Piet called himself "baron" in front of the tax man'], same: ['still a market stall, still big plans'] },
 ];
+for (const r of RIVALS) r.base *= K; // the rivals' weekly kilos, in bulk
 const MILES = [ // first time in: cash + rep
   { k: 'top10', pos: 10, w: 500, rep: 40, name: 'In de Top 10' },
   { k: 'top5', pos: 5, w: 2000, rep: 100, name: 'Top 5' },
   { k: 'top3', pos: 3, w: 5000, rep: 200, name: 'Op het podium' },
   { k: 'top1', pos: 1, w: 15000, rep: 500, name: 'Nummer één van Kaasland' },
 ];
-const DD_PAY = [60, 120, 250, 400, 600]; // the Dagdoel, by rank (same scale as Shooki's goals)
-const DD_MIN = [5, 10, 20, 35, 60]; // kg
+for (const m of MILES) m.w *= M;
+const DD_PAY = [60, 120, 250, 400, 600].map((w) => w * M); // the Dagdoel, by rank (same scale as Shooki's goals)
+const DD_MIN = [5, 10, 20, 35, 60].map((n) => n * K); // kg
 const stickerOf = (pos) => (!pos || pos > 10 ? 1 : pos === 1 ? 1.06 : pos <= 3 ? 1.04 : pos <= 5 ? 1.03 : 1.02);
 const WD_TAG = ['Krantendag', null, null, null, 'Vrijdag: the snackbars run flat out', 'Zaterdag: busiest day of the week', 'Zondag: the list closes tonight'];
 
@@ -147,7 +150,7 @@ export function createTop10(deps) {
     // rewards
     const got = [];
     for (const M of MILES) if (me.pos <= M.pos && !s.got[M.k]) { s.got[M.k] = wk; deps.addMoney(M.w); if (deps.addRep) deps.addRep(M.rep); got.push(`<b>${M.name}</b> +${fmt(M.w)}`); }
-    if (was && me.pos < was) { const w = Math.min(10, was - me.pos) * 100; deps.addMoney(w); got.push(`${was - me.pos} place${was - me.pos > 1 ? 's' : ''} up +${fmt(w)}`); }
+    if (was && me.pos < was) { const w = Math.min(10, was - me.pos) * 100 * M; deps.addMoney(w); got.push(`${was - me.pos} place${was - me.pos > 1 ? 's' : ''} up +${fmt(w)}`); }
     if (s.hits.w === wk && s.hits.n >= 7) { const w = DD_PAY[rank()] * 5; deps.addMoney(w); got.push(`all seven Dagdoelen +${fmt(w)}`); }
     const res = { wk, pos: me.pos, was, s: me.s, got, late: E.late, rows };
     s.card = res.wk; pending = res;

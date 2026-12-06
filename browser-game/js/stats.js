@@ -1,3 +1,4 @@
+import { M } from './schaal.js';
 // Cijfers en prestaties (2026-11-26): what Eddy has done so far, and a wall of prestaties to chase.
 // Counters live in state.stats.n (kg sold, Wilders earned, raids won, metres walked...), the best week in state.stats.best,
 // unlocked prestaties in state.stats.ach { id: day }. Other modules only call add(key, n) or max(key, v); the Stats tab
@@ -15,11 +16,11 @@ const ROWS = [ // [key, label, format]
 ];
 export const ACH = [
   { id: 'eerste', name: 'Eerste klant', desc: 'Deliver your first order.', w: 50, t: (n) => n.deliveries >= 1 },
-  { id: 'honderd', name: 'Honderd kilo', desc: 'Sell 100 kg of spice.', w: 100, t: (n) => n.kg >= 100 },
-  { id: 'ton', name: 'Een ton kruiden', desc: 'Sell 1.000 kg of spice.', w: 500, t: (n) => n.kg >= 1000 },
-  { id: 'tienk', name: 'Tien mille', desc: 'Earn W 10.000 in total.', w: 150, t: (n) => n.earned >= 10000 },
-  { id: 'ton2', name: 'Een ton Wilders', desc: 'Earn W 100.000 in total.', w: 750, t: (n) => n.earned >= 100000 },
-  { id: 'week', name: 'Goede week', desc: 'Earn W 5.000 in one week.', w: 200, t: (n) => n.bestWeek >= 5000 },
+  { id: 'honderd', name: 'Een ton', desc: 'Sell 1.000 kg of spice.', w: 100, t: (n) => n.kg >= 1000 },
+  { id: 'ton', name: 'Tien ton kruiden', desc: 'Sell 10.000 kg of spice.', w: 500, t: (n) => n.kg >= 10000 },
+  { id: 'tienk', name: 'Ton', desc: 'Earn W 100.000 in total.', w: 150, t: (n) => n.earned >= 100000 },
+  { id: 'ton2', name: 'Miljonair', desc: 'Earn W 1.000.000 in total.', w: 750, t: (n) => n.earned >= 1000000 },
+  { id: 'week', name: 'Goede week', desc: 'Earn W 50.000 in one week.', w: 200, t: (n) => n.bestWeek >= 50000 },
   { id: 'raid1', name: 'Deur ingetrapt', desc: 'Win your first raid.', w: 100, t: (n) => n.raids >= 1 },
   { id: 'raid10', name: 'Vaste gast bij de Lampas', desc: 'Win 10 raids.', w: 400, t: (n) => n.raids >= 10 },
   { id: 'sgrade', name: 'Stijlvol', desc: 'Get an S grade on a raid.', w: 150, t: (n) => n.sGrades >= 1 },
@@ -41,6 +42,7 @@ export const ACH = [
   { id: 'kwartier', name: 'Kipkruidenkwartier is van ons', desc: 'Take all three joints of Kipkruidenkwartier.', w: 500, t: (n, c) => c.state.district1 },
 ];
 
+for (const a of ACH) a.w *= M; // (2026-12-06) rewards at the bulk scale
 // deps: state, econ, addMoney, toast, beep, save(), jobsDone(), maxHearts(), maxRep()
 export function createStats(deps) {
   const { state } = deps;

@@ -5,17 +5,17 @@
 // you early. Cargo is shown now and caps Nachtklus hauls once those exist. Everything lives in state.van.
 
 export const VANS = [
-  { id: 'blauw', name: 'Oofmobiel', paint: 0x2c4fa6, price: 0, cargo: 300, maxV: 26, dmg: 1, note: "Dad's blue van. Rattles, but it's family." },
-  { id: 'zilver', rank: 2, name: 'Oofmobiel Zilver', paint: 0xb8bcc4, price: 6500, cargo: 550, maxV: 29, dmg: 0.75, note: 'Silver, newer, a real heater.', needs: 'act1', needsText: 'after the Lampas are finished' },
-  { id: 'reus', rank: 3, name: 'De Grijze Reus', paint: 0x5a5e66, price: 14000, cargo: 800, maxV: 32, dmg: 0.55, note: 'The grey top model. Big, fast, and it barely notices a Lampas ram.', needs: 'act2', needsText: 'after Act 2' },
+  { id: 'blauw', name: 'Oofmobiel', paint: 0x2c4fa6, price: 0, cargo: 1000, maxV: 26, dmg: 1, note: "Dad's blue van. Rattles, but it's family." },
+  { id: 'zilver', rank: 2, name: 'Oofmobiel Zilver', paint: 0xb8bcc4, price: 6500, cargo: 1500, maxV: 29, dmg: 0.75, note: 'Silver, newer, a real heater.', needs: 'act1', needsText: 'after the Lampas are finished' },
+  { id: 'reus', rank: 3, name: 'De Grijze Reus', paint: 0x5a5e66, price: 14000, cargo: 3000, maxV: 32, dmg: 0.55, note: 'The grey top model. Big, fast, and it barely notices a Lampas ram.', needs: 'act2', needsText: 'after Act 2' },
 ];
 export const MODS = [
-  { id: 'veren', rank: 2, name: 'Heavy-duty leaf springs', price: 900, text: '+150 kg cargo, and the bumper stops dragging.' },
-  { id: 'luik', rank: 2, name: 'Hidden compartment', price: 1500, text: 'Hides W 5.000 of cash from the tax inspector (and later, hot goods from an ambush).' },
+  { id: 'veren', rank: 2, name: 'Heavy-duty leaf springs', price: 900, text: '+500 kg cargo, and the bumper stops dragging.' },
+  { id: 'luik', rank: 2, name: 'Hidden compartment', price: 1500, text: 'Hides W 50.000 of cash from the tax inspector (and later, hot goods from an ambush).' },
   { id: 'chip', rank: 1, name: 'Chip tuning', price: 1200, text: '+3 top speed on every drive.' },
   { id: 'ramen', rank: 1, name: 'Tinted windows', price: 800, text: 'The Lampas spot you later: the first ambush on a drive never happens.' },
   // Act 2 (Hipsterheuvel) and Act 3 (De Duistere Dokken): Mo only gets these parts once you hold a joint there
-  { id: 'koel', act: 2, name: 'Refrigerated hold', price: 2400, text: 'Off a Noshgey oat-milk van: +100 kg cargo, and Bio spice stays fresh.' },
+  { id: 'koel', act: 2, name: 'Refrigerated hold', price: 2400, text: 'Off a Noshgey oat-milk van: +300 kg cargo, and Bio spice stays fresh.' },
   { id: 'eco', act: 2, name: 'Electric assist motor', price: 2800, text: 'Silent take-off from a hipster cargo-bike kit, scaled up: +2 top speed.' },
   { id: 'staal', act: 3, name: 'Dockside steel plating', price: 3600, text: 'Smuggler armour from Kardemomdok: rams do 30% less damage.' },
   // the snelweg politie drive electric Kaasla's capped at 160 (js/snelpolitie.js); the van has a begrenzer at 155. Mo sells
@@ -23,14 +23,16 @@ export const MODS = [
   { id: 'turbo', rank: 2, chased: true, name: 'Het Kaaskanon (turbo, begrenzer eruit)', price: 4500, text: 'Mo pulls the speed limiter and bolts on a turbo off a written-off Audi: 190+ km/u on the snelweg. The electric politie tops out at 160.' },
   { id: 'nitro', act: 3, name: "Smuggler's nitrous", price: 4200, text: 'A bottle in the back, a button on the dash: +4 top speed.' },
 ];
+for (const v of VANS) v.price *= M; for (const m of MODS) m.price *= M; // vans and Mo's parts at trader prices
 const ACT_TXT = { 2: 'after a Hipsterheuvel joint', 3: 'after a dock joint' };
 const CHASE_TXT = 'once the snelweg politie has chased you';
 import { scaleFine } from './boete.js';
+import { M } from './schaal.js'; // (2026-12-06) bulk trade: fixed money x M
 const CLAMP_FINE0 = 150, MO_CLAMP = 100;
 const TICKET0 = 95, CLAMP_AT = 2, COLLECT = 1.5; // a naheffingsaanslag; open tickets that bring the handhaver; the inspector's collection markup
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
-const INSPECTOR_CASH = 8000; // he only bothers with people who carry this much
-const HIDE = 5000;
+const INSPECTOR_CASH = 8000 * M; // he only bothers with people who carry this much
+const HIDE = 5000 * M;
 
 // deps: state, econ, addMoney(n, el), toast(title, text, sec), save(), onPaint(color)
 export function createGarage(deps) {
@@ -48,11 +50,11 @@ export function createGarage(deps) {
   const has = (id) => !!ensure().mods[id];
   function stats() {
     const V = van();
-    return { livery: deps.livery ? deps.livery() : 'zn', name: V.name, paint: V.paint, cargo: V.cargo + (has('veren') ? 150 : 0) + (has('koel') ? 100 : 0), maxV: V.maxV + (has('chip') ? 3 : 0) + (has('eco') ? 2 : 0) + (has('nitro') ? 4 : 0) - wearSlow(), wear: Math.round(ensure().wear), dmg: V.dmg * (has('staal') ? 0.7 : 1), tint: has('ramen'), hidden: has('luik') ? HIDE : 0, turbo: has('turbo') };
+    return { livery: deps.livery ? deps.livery() : 'zn', name: V.name, paint: V.paint, cargo: V.cargo + (has('veren') ? 500 : 0) + (has('koel') ? 300 : 0), maxV: V.maxV + (has('chip') ? 3 : 0) + (has('eco') ? 2 : 0) + (has('nitro') ? 4 : 0) - wearSlow(), wear: Math.round(ensure().wear), dmg: V.dmg * (has('staal') ? 0.7 : 1), tint: has('ramen'), hidden: has('luik') ? HIDE : 0, turbo: has('turbo') };
   }
   // ---- slijtage (2026-11-26): every drive wears the van a little, dents and the canal a lot. A worn van rattles (slower);
   // Mo fixes it for a price per point that grows with the van (insurance via js/bills.js halves it).
-  const WEAR_COST = { blauw: 6, zilver: 8, reus: 11 }, WEAR_RATE = { blauw: 1, zilver: 0.8, reus: 0.6 };
+  const WEAR_COST = { blauw: 6 * M, zilver: 8 * M, reus: 11 * M }, WEAR_RATE = { blauw: 1, zilver: 0.8, reus: 0.6 };
   const wearSlow = () => { const w = ensure().wear; return w >= 90 ? 6 : w >= 60 ? 3 : 0; };
   const wearWord = (w) => (w >= 90 ? 'falling apart' : w >= 60 ? 'rattling' : w >= 30 ? 'worn' : 'fine');
   function addWear(n) { const v = ensure(), before = v.wear; v.wear = Math.min(100, v.wear + n * (WEAR_RATE[v.tier] || 1));
@@ -138,14 +140,14 @@ export function createGarage(deps) {
   const inspectorDue = () => !!ensure().inspector;
   const ticketsDue = () => Math.round(ticketSum() * COLLECT / 10) * 10; // open parking tickets, plus collection costs
   const booksDone = () => { const h = deps.books && deps.books(); return !!(h && h.covered()); }; // js/henk.js: Henk did the books, the cash is accounted for
-  function inspectorFine() { const s = stats(); return Math.min(2500, Math.round(Math.max(0, state.money - s.hidden) * 0.1 * (booksDone() ? 0.2 : 1) / 10) * 10) + ticketsDue(); }
+  function inspectorFine() { const s = stats(); return Math.min(2500 * M, Math.round(Math.max(0, state.money - s.hidden) * 0.1 * (booksDone() ? 0.2 : 1) / 10) * 10) + ticketsDue(); }
   function settleInspector(how) { // how: 'pay' | 'bribe' | 'saus'; returns the line he says
     const v = ensure(); if (!v.inspector) return '';
     const books = booksDone(), fine = inspectorFine(), hadTix = v.tickets.length; v.inspector = null; v.lastInspector = econ.ensure().day;
     if (books) deps.books().useCover(); // one visit per time Henk does the books
     let line;
     if (how === 'bribe') {
-      if (state.money >= 500 && Math.random() < 0.6) { deps.addMoney(-500); line = '(pockets the envelope) I see nothing. I was never here. Lovely weather.'; }
+      if (state.money >= 500 * M && Math.random() < 0.6) { deps.addMoney(-500 * M); line = '(pockets the envelope) I see nothing. I was never here. Lovely weather.'; }
       else { deps.addMoney(-Math.min(state.money, fine * 2)); line = `A BRIBE? That's double, Mr. Eddy. ${fmt(fine * 2)}. And I'm writing it down.`; }
     } else if (how === 'saus') {
       if (Math.random() < 0.35) line = '(eats it, closes his eyes) ...Garlic. Real garlic. I will report that everything here is in order.';
@@ -160,7 +162,7 @@ export function createGarage(deps) {
   function html() {
     const v = ensure(), s = stats(), cur = van();
     const wearRow = `<div class="well" style="margin-top:8px"><b>Slijtage:</b> <span style="display:inline-block;width:120px;height:10px;border:1px solid #555;vertical-align:middle;background:linear-gradient(90deg,${v.wear >= 60 ? '#c33' : v.wear >= 30 ? '#d90' : '#3a3'} ${v.wear}%,#eee ${v.wear}%)"></span> ${Math.round(v.wear)}% · ${wearWord(v.wear)}${wearSlow() ? ` (−${wearSlow()} top speed)` : ''} <button class="b95" data-vanfix="1"${v.wear < 1 ? ' disabled' : ''}>Repair (${fmt(repairCost())})</button><br>
-      <small>Every drive wears the van; dents, a wreck or a swim in the canal wear it a lot. ${deps.bills ? `<label><input type="checkbox" data-vanins="1"${insured() ? ' checked' : ''}> Van insurance, W 40 a week on the Maandag bills: repairs half price, the canal tow is free.</label>` : ''}</small></div>`;
+      <small>Every drive wears the van; dents, a wreck or a swim in the canal wear it a lot. ${deps.bills ? `<label><input type="checkbox" data-vanins="1"${insured() ? ' checked' : ''}> Van insurance, W 250 a week on the Maandag bills: repairs half price, the canal tow is free.</label>` : ''}</small></div>`;
     let h = `<div class="well"><b>Garage Mo</b> · under the railway · "No phone. Just come by."<br>Your van: <b>${s.name}</b> · cargo <b>${s.cargo} kg</b> · top speed <b>${s.maxV}</b> · damage taken <b>${Math.round(s.dmg * 100)}%</b>${v.clamp ? ' · <b style="color:#a00">clamped!</b>' : ''}<br><small>Speed and armour count on every Oofmobiel drive. Cargo will cap what one Nachtklus can carry home. Fines paid so far: ${v.fines}.</small></div>`;
     if (v.tickets.length) h += `<div class="well" style="margin-top:8px"><b style="color:#a00">${v.tickets.length} open parking ticket${v.tickets.length > 1 ? 's' : ''}</b> (${v.tickets.map((t) => t.where || '?').join(', ')}): ${fmt(ticketSum())}. <small>At ${CLAMP_AT} open tickets a handhaver clamps the van. Leave them and Van der Belasting adds them to his bill, with ${Math.round((COLLECT - 1) * 100)}% collection costs.</small> <button class="b95" data-vantix="1">Pay the tickets</button></div>`;
     h += '<table class="list" style="margin-top:8px"><tr><th>Van</th><th>Cargo</th><th>Speed</th><th>Damage taken</th><th>Price (Mo takes yours for half)</th><th></th></tr>';

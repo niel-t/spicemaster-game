@@ -1,8 +1,8 @@
 // De productielijn (Tristan 2026-11-23): what the Naknikim do all day, made visible, and Eddy can lend a hand.
-//   OPSLAG     pallets along the shed's east wall (and on the floor of De Hal): fibre vaten of raw spice, 4 x 5 kg a pallet.
+//   OPSLAG     pallets along the shed's east wall (and on the floor of De Hal): fibre vaten of raw spice, 4 x 50 kg a pallet.
 //              One pallet place = PLACE_KG (economy.js); the stock cap IS the number of places.
 //   DE MENGER  a bakery floor mixer (kuipmenger), then a big drum mixer, a ribbon blender and De Reuzenmenger (Loods upgrades): vaten get tipped in.
-//   INPAKKEN   a packing table (later the Inpakmachine): the blend goes into blue 2.5 kg bags with a label naming the spice.
+//   INPAKKEN   a packing table (later the Inpakmachine): the blend goes into blue 25 kg bags with a label naming the spice.
 //   Bags go back onto a pallet place as finished stock.
 // The economy still does the real mixing overnight (economy.js mix()); this is the same batch, shown through the day:
 // state.prod {day, vat, sc, out, mix, belt, eddy, pep} counts today's kilos through each step, up to what tonight's mix will make.
@@ -13,7 +13,7 @@ let MX = -2.4, MZ = -15.5; // the mixer (in the shed; it moves into De Hal once 
 let PX = 0.3, PZ = -8.3; // the packing table / Inpakmachine, against the east wall by the roller door
 const SHED_SPOTS = [-15.0, -13.7, -12.4, -11.1, -9.8].map((z) => ({ x: 0.3, z, ry: Math.PI / 2, levels: 2, sx: -0.95, sz: 0 })); // east wall, stacked two high
 const LID_TURN = Math.PI / 2; // turns the lid label to read from the door side
-const VAT_KG = 5, BAG_KG = 2.5, HELP_KG = 5, HELP_MAX = 10, PEP_MAX = 5;
+const VAT_KG = 50, BAG_KG = 25, HELP_KG = 50, HELP_MAX = 100, PEP_MAX = 5; // (2026-12-06) bulk: 50 kg vaten, the 25 kg blue bags
 const ING_COL = { paprika: 0xc2412d, komijn: 0x8a5a2a, knoflook: 0xe8e0c8, koriander: 0x9aa04a, kurkuma: 0xe2a21a, kaneel: 0xa0562a, kardemom: 0x7a9a4a, saffraan: 0xe86a1a, raselhanout: 0xb0622a, sumak: 0x8a2a3a, zaatar: 0x6a7a3a, harissa: 0xd0301a, peper: 0x3a3430, uienpoeder: 0xe8d8a8, fenegriek: 0xc8a040 };
 const BLEND_COL = { kip: '#e8a01a', lams: '#9a6a2a', kebab: '#c2412d', slager: '#7a9a4a', speciaal: '#e86a1a', woestijn: '#b0622a', gouden: '#f2c21a' };
 const TIER = [ // footprint half sizes, pour height, name
@@ -473,7 +473,7 @@ export function createProductie(deps) {
   }
   function stackBag() {
     const p = P(); setHold(null); p.out += BAG_KG; deps.beep(240, 0.1, 'square', 0.03); sig = ''; layout();
-    if (p.pep < PEP_MAX && deps.pep) { p.pep++; deps.pep(1); deps.toast('ZAK OP DE PALLET', `${blend(econ.ensure().order).name}, 2,5 kg, label straight. The Naknikim see the boss work: mood up.`, 2.2); }
+    if (p.pep < PEP_MAX && deps.pep) { p.pep++; deps.pep(1); deps.toast('ZAK OP DE PALLET', `${blend(econ.ensure().order).name}, 25 kg, label straight. The Naknikim see the boss work: mood up.`, 2.2); }
     deps.save();
   }
   deps.addInteract({ pos: () => { if (!active() || hold) return far; const sp = nearSpot(vatSpots()); return sp ? V(standAt(sp).x, standAt(sp).z) : far; }, r: 1.7, enabled: () => active() && !hold && !!nearSpot(vatSpots()),
