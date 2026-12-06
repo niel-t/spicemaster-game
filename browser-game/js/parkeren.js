@@ -129,7 +129,7 @@ export function createParkeren(deps) {
     const j = c.j, where = c.name || 'Kipkruidenkwartier', st = S0();
     if (j.fine) {
       deps.cjib(j.fine, `${WHY[j.kind]} · ${where}`); st.fines++;
-      deps.toast('BEKEURING', `${fmt(j.fine)} for parking ${WHY[j.kind]} in ${where}. It comes through the CJIB, on Maandag's bills.`, 4);
+      deps.toast('BEKEURING', `${fmt(j.fine)} for parking ${WHY[j.kind]} in ${where}. The CJIB sends the letter, with W 9 administratiekosten.`, 4);
       deps.note('parkeer', { how: j.kind, where, amt: j.fine });
     }
     if (j.ticket || j.block) {

@@ -818,8 +818,8 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (!c.seen && d > 0 && d < 140) { c.seen = true; rant('see'); }
       if (!c.done && d < 0) { c.done = true; const F = flitsFine(sp * 3.6);
         if (c.dead) { if (F.fine) rant({ nl: BLIND_NL, he: BLIND_HE }); } // a banana on the lens: it sees nothing
-        else if (F.fine) { const base = F.fine + (c.kind === 'bus' ? 30 : 0), r = deps.onFine ? deps.onFine(base, c.kind) : { amt: base, paid: 0, mul: 1 }; R.smart += r.amt; R.bumped++; flash.position.x = c.x; flash.material.opacity = 0.9; deps.beep(1400, 0.05, 'square', 0.05);
-          deps.toast(F.ovj ? 'FLITS! OFFICIER VAN JUSTITIE' : 'FLITS!', `Gemeten ${Math.round(sp * 3.6)}, gecorrigeerd ${F.c} km/u: ${F.over} te hard. CJIB: −W ${r.amt}${r.mul > 1 ? ` (×${r.mul}: your ${r.n === 2 ? 'second' : r.n === 3 ? 'third' : r.n + 'th'} this week)` : ''}${r.paid < r.amt ? `, and W ${r.amt - r.paid} goes to the deurwaarder` : ''}.${F.ovj ? ' Fifty over: that is not a boete any more, that is a court date.' : ''}`, 4.2);
+        else if (F.fine) { const base = F.fine + (c.kind === 'bus' ? 30 : 0), r = deps.onFine ? deps.onFine(base, c.kind, F) : { amt: base, paid: 0, mul: 1 }; R.smart += r.amt; R.bumped++; flash.position.x = c.x; flash.material.opacity = 0.9; deps.beep(1400, 0.05, 'square', 0.05);
+          deps.toast(F.ovj ? 'FLITS! OFFICIER VAN JUSTITIE' : 'FLITS!', `Gemeten ${Math.round(sp * 3.6)}, gecorrigeerd ${F.c} km/u: ${F.over} te hard. The CJIB will send W ${r.amt}${r.mul > 1 ? ` (×${r.mul}: your ${r.n === 2 ? 'second' : r.n === 3 ? 'third' : r.n + 'th'} this week)` : ''}, plus W 9 administratiekosten.${F.ovj ? ' Fifty over: that is not a boete any more, that is a court date.' : ''}`, 4.2);
           if (!pol.on && (F.over > 20 || Math.random() < 0.3)) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('flits', polInfo()); }, 1200); } } }
     if (flash.material.opacity > 0) flash.material.opacity = Math.max(0, flash.material.opacity - dt * 4);
     if (rantT > 0 && (rantT -= dt) <= 0) rantEl.style.display = 'none';
