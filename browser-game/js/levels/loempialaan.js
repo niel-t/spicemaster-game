@@ -17,7 +17,7 @@
 //        ↑ east stairs
 //   BEGANE GROND   the shoarma shop (front door), the kitchen, the hall with the dead lift (club door)
 //
-// Money bags (E): W 1.000 to 2.000 each, one on every floor and two in the penthouse. Taken is taken: they stay gone.
+// Money bags (E): W 10.000 to 20.000 each (x10 with the 2026-12-06 rescale, like raid pay), one on every floor and two in the penthouse. Taken is taken: they stay gone.
 
 import { puddles, glowSprite, STREET_FURN } from './props.js';
 
@@ -25,7 +25,7 @@ const W = 32, H = 69;
 const CAGES = [[6, 11], [14, 19], [22, 27]]; // x of the side bars; the cages run rows 14-17, bars in front on row 17
 const DANCE = { x0: 10, x1: 21, z0: 29, z1: 34 }; // the light-up dance floor (cells)
 const BAGS = [ // [cell x, cell z, Wilders]
-  [15.5, 54.5, 1000], [23.5, 41.5, 1500], [17.5, 27.5, 1200], [28.5, 21.5, 1800], [29.5, 2.5, 2000], [12.5, 5.5, 1500],
+  [15.5, 54.5, 10000], [23.5, 41.5, 15000], [17.5, 27.5, 12000], [28.5, 21.5, 18000], [29.5, 2.5, 20000], [12.5, 5.5, 15000],
 ];
 
 export default {

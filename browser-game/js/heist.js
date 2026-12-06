@@ -20,14 +20,15 @@ const JOBS = {
   stroom: { name: 'Stroomstoring', rank: 3, needs: 'nv', text: 'Blackout all night: no lights anywhere, guards with torches. Every crate counts double.' },
   spook: { name: 'Spookcontract', rank: 4, pay: 3000, text: 'A ghost contract: in and out with no alarm and no kills (a slaapgreep is fine). W 30.000 on top.' },
   // faction jobs (per-act extras, 2026-12-05): only on that faction's joints, once their nights open halfway through the act
-  kas: { name: 'Daktuin', faction: 'noshgey', rank: 1, pay: 600, text: 'Their rooftop greenhouse grows heirloom seeds under glass. Take both trays: Ome Joop plants them on his volkstuin (12 kg Bio zaatar each) and a defector at the Albert Kuip pays W 600 a tray. Watch the fietskoerier: he patrols fast.' },
-  ruim: { name: 'Smokkelruim', faction: 'abdavissies', rank: 2, pay: 500, text: "A smuggler's chest, padlocked. One guard carries the keys on his belt: put him to sleep, take the keys, carry out both bundles. Each is 2 crates of dock spice, and De Fluisteraar pays W 500 for its manifest." },
+  kas: { name: 'Daktuin', faction: 'noshgey', rank: 1, pay: 600, text: 'Their rooftop greenhouse grows heirloom seeds under glass. Take both trays: Ome Joop plants them on his volkstuin (120 kg Bio zaatar each) and a defector at the Albert Kuip pays W 6.000 a tray. Watch the fietskoerier: he patrols fast.' },
+  ruim: { name: 'Smokkelruim', faction: 'abdavissies', rank: 2, pay: 500, text: "A smuggler's chest, padlocked. One guard carries the keys on his belt: put him to sleep, take the keys, carry out both bundles. Each is 2 crates of dock spice, and De Fluisteraar pays W 5.000 for its manifest." },
 };
 for (const g of TOOLS) g.price *= M; for (const k in JOBS) if (JOBS[k].pay) JOBS[k].pay *= M; // heist gear and job pay at trader prices
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
 const PLAN_COST = 150 * M, HOT_DAYS = 3, FENCE = 75 * M;
 // what a stolen crate is, per faction: what The Russian pays now, and what it becomes once it cools down
 const LOOT = { lampas: { name: 'Lampas spice', fence: 75, cool: null }, noshgey: { name: 'Bio spice', fence: 120, cool: ['paprika', 'bio', 8] }, abdavissies: { name: 'dock spice', fence: 150, cool: ['kardemom', 'std', 4] } };
+for (const L of Object.values(LOOT)) { L.fence *= M; if (L.cool) L.cool[2] *= K; } // (2026-12-06) the rescale scaled FENCE but this table is what pays
 const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const FNAME = { lampas: 'Lampas', noshgey: 'Noshgey Kariot', abdavissies: 'Abdavissies', paravim: 'Paravim' };
@@ -120,14 +121,14 @@ export function createHeists(deps) {
     h.runs++;
     let crates = res.crates * (t.kind === 'stroom' ? 2 : 1);
     if (res.loud && crates && !(deps.garage && deps.garage.has('luik'))) { crates--; lines.push('The Lampas rammed the van on the way home: one crate fell out the back (a hidden compartment would have kept it).'); }
-    if (crates) { h.hot.push({ n: crates, day: day(), f: t.faction }); const L = LOOT[t.faction] || LOOT.lampas; lines.push(`${crates} hot crate(s) of ${L.name} in the warehouse: The Russian buys them now for ${fmt(L.fence)} each, or wait ${HOT_DAYS} days${L.cool ? ` and they go into your stock (${L.cool[2]} kg ${L.cool[0]} each)` : ' and sell them for W 150'}.`); }
+    if (crates) { h.hot.push({ n: crates, day: day(), f: t.faction }); const L = LOOT[t.faction] || LOOT.lampas; lines.push(`${crates} hot crate(s) of ${L.name} in the warehouse: The Russian buys them now for ${fmt(L.fence)} each, or wait ${HOT_DAYS} days${L.cool ? ` and they go into your stock (${L.cool[2]} kg ${L.cool[0]} each)` : ` and sell them for ${fmt(150 * M)} on Kaasplaats`}.`); }
     if (res.cash) { deps.addMoney(res.cash); lines.push(`Safe: +${fmt(res.cash)}.`); }
-    if (t.daily) { const haul = res.cash + res.crates * 150; if (haul > (h.dailyBest[t.daily] || 0)) { h.dailyBest[t.daily] = haul; lines.push(`New best daily haul: ${fmt(haul)}.`); } }
+    if (t.daily) { const haul = res.cash + res.crates * 150 * M; if (haul > (h.dailyBest[t.daily] || 0)) { h.dailyBest[t.daily] = haul; lines.push(`New best daily haul: ${fmt(haul)}.`); } }
     if (t.kind === 'recept' && res.book) { deps.addMoney(JOBS.recept.pay); h.books = (+h.books || 0) + 1; lines.push(`Kevin takes the ${FNAME[t.faction] || 'rival'} recipe book: +${fmt(JOBS.recept.pay)}. "Bro, they put cinnamon in everything."`); }
     if (t.kind === 'bug' && res.bugsOf && res.bugs >= res.bugsOf) { deps.addMoney(JOBS.bug.pay); h.freePlans += 2; h.susp[t.faction] = Math.max(0, (h.susp[t.faction] || 0) - 1); lines.push(`Both bugs are live: +${fmt(JOBS.bug.pay)} and 2 free floor plans. You hear them plan their guard rota, so they're less on edge.`); }
     else if (t.kind === 'bug' && res.bugs) lines.push(`Only ${res.bugs} of ${res.bugsOf} bugs planted: the Fluisteraar pays for both or nothing.`);
     if (t.kind === 'kas' && res.seeds) {
-      const e = econ.ensure(), kg = 12 * res.seeds, k = 'zaatar:bio'; e.stock[k] = +((e.stock[k] || 0) + kg).toFixed(2); deps.addMoney(JOBS.kas.pay * res.seeds);
+      const e = econ.ensure(), kg = 12 * K * res.seeds, k = 'zaatar:bio'; e.stock[k] = +((e.stock[k] || 0) + kg).toFixed(2); deps.addMoney(JOBS.kas.pay * res.seeds);
       lines.push(`${res.seeds} tray(s) of heirloom seeds: Ome Joop plants them on his volkstuin (+${kg} kg Bio zaatar in stock) and the Albert Kuip defector pays +${fmt(JOBS.kas.pay * res.seeds)}. ${res.seeds >= (res.seedsOf || 2) ? '"Organic, fair-trade and stolen. Very on-brand."' : 'He wanted both trays.'}`);
     } else if (t.kind === 'kas') lines.push('No seeds tonight. The Noshgey will post about it anyway.');
     if (t.kind === 'ruim' && res.smokkel) {
@@ -150,7 +151,7 @@ export function createHeists(deps) {
       else lines.push('It got loud. They will remember this.');
     } else if (got) {
       h.clean++; lines.push('Clean: nobody saw a thing, no heat.');
-      if (res.ghost) { const g = Math.round(((res.cash || 0) + res.crates * 75) * 0.5 / 10) * 10; h.ghosts = (+h.ghosts || 0) + 1; if (g) deps.addMoney(g); if (econ.addRep) econ.addRep(100); lines.push(`GHOST: no alarm, nobody hurt. Bonus +${fmt(g)} and extra reputation.`); }
+      if (res.ghost) { const g = Math.round(((res.cash || 0) + res.crates * FENCE) * 0.5 / 10) * 10; h.ghosts = (+h.ghosts || 0) + 1; if (g) deps.addMoney(g); if (econ.addRep) econ.addRep(100); lines.push(`GHOST: no alarm, nobody hurt. Bonus +${fmt(g)} and extra reputation.`); }
     }
     if (got && t.kind !== 'bug') h.susp[t.faction] = (h.susp[t.faction] || 0) + 1;
     if (!lines.length) lines.push('You drove home with nothing. Tomorrow is another night.');
@@ -171,7 +172,7 @@ export function createHeists(deps) {
     }
     out += '</table>';
     const hot = hotCount();
-    out += `<div class="well" style="margin-top:8px"><b>Pandjeshuis Spasibo</b> · The Russian fences hot goods · Hot crates: <b>${hot}</b> ${hot ? `<button class="b95" data-hfence>Sell all for ${fmt(hotValue())}</button>` : ''}<br><small>Or wait ${HOT_DAYS} market days: Lampas crates sell for W 150 on Kaasplaats, Bio and dock-spice crates go into your warehouse stock (8 kg Bio paprika, 4 kg kardemom).</small></div>`;
+    out += `<div class="well" style="margin-top:8px"><b>Pandjeshuis Spasibo</b> · The Russian fences hot goods · Hot crates: <b>${hot}</b> ${hot ? `<button class="b95" data-hfence>Sell all for ${fmt(hotValue())}</button>` : ''}<br><small>Or wait ${HOT_DAYS} market days: Lampas crates sell for W 1.500 on Kaasplaats, Bio and dock-spice crates go into your warehouse stock (80 kg Bio paprika, 40 kg kardemom).</small></div>`;
     out += '<table class="list" style="margin-top:8px"><tr><th>Tools from The Russian</th><th>What it does</th><th>Price</th><th></th></tr>';
     for (const T of TOOLS) out += `<tr><td><b>${T.name}</b></td><td><small>${T.text}</small></td><td>${fmt(T.price)}</td><td>${h.tools[T.id] ? '<b style="color:#070">owned</b>' : rank() < (T.rank || 0) ? `<small style="color:#888">at rank ${RANK_NAMES[T.rank]}</small>` : `<button class="b95" data-htool="${T.id}">Buy</button>`}</td></tr>`;
     out += '<tr><td colspan="4"><small>Stay in the <b>shadows</b>: in a lit room a guard spots you from far, in the dark only up close. The <b>stroomkast</b> (fuse box) near the way in cuts every light, until a guard walks over and fixes it. Come up behind a guard who hasn\'t seen you and press E for a <b>slaapgreep</b> (no kill). Guns are loud: any unsilenced shot fills the alarm; the MP5SD and the CZ suppressor (The Russian, after Kipkruidenkwartier) stay quiet. No alarm and nobody hurt is a <b>ghost</b> run: +50% on the haul.</small></td></tr>';
