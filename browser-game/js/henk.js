@@ -5,7 +5,7 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 // spreadsheet. Talk to him there for tomorrow's prices, a look at the books, or to have him do the books before the tax
 // inspector comes (js/garage.js: the fine on cash drops to a fifth until the next visit).
 // He is a Shmokia contact too: call him, read his texts (bonnetjes, cash warnings, a price tip), or ask for an appointment
-// (a route to the office). First contact: once Eddy carries W 5.000 he rings and invites him over; they meet in the office.
+// (a route to the office). First contact: once Eddy carries W 50.000 (5000 x M; the call, the office marker and the door all use the same line since 2026-12-06) he rings and invites him over; they meet in the office.
 // The room is built far from the street the first time Eddy walks in, and reached with a fade (like js/pahuis.js).
 //
 // deps: THREE, scene, player, state, econ, box, cyl, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast,
@@ -82,7 +82,7 @@ export function createHenk(deps) {
   // ---------------------------------------------------------------- the office menu
   function talk() {
     if (!met()) {
-      if (state.money < 5000 * M) return deps.dialogue([[HENK, 'Cijfer & Co, by appointment. ...You\'re Freddy\'s boy? Eddy & Zn?'], [HENK, 'Come back when there is something to count, jongen. Five thousand Wilders in the till, then my spreadsheet gets interested.']]);
+      if (state.money < 5000 * M) return deps.dialogue([[HENK, 'Cijfer & Co, by appointment. ...You\'re Freddy\'s boy? Eddy & Zn?'], [HENK, 'Come back when there is something to count, jongen. Fifty thousand Wilders in the till, then my spreadsheet gets interested.']]);
       deps.meet('henk'); S().called = true;
       return deps.dialogue([
         [HENK, 'Eddy & Zn. Sit, sit. Henk Cijfer. I did your father\'s books for twenty-two years.'],
@@ -241,7 +241,7 @@ export function createHenk(deps) {
   }
   // the street side: his door, and the Porsjee at the kerb
   deps.addInteract({ pos: () => new THREE.Vector3(HENK_DOOR.x, 0, HENK_DOOR.z), r: 1.4, enabled: () => !inside && !deps.busy() && deps.ready(),
-    label: () => `Cijfer & Co · Henk's office${!met() && state.money >= 5000 ? '  (!)' : ''}`, act: enter });
+    label: () => `Cijfer & Co · Henk's office${!met() && state.money >= 5000 * M ? '  (!)' : ''}`, act: enter });
   let car = null;
   { car = makeCar(THREE, deps.canvasTex, { profile: PORSJEE, paint: 0x1f3c78, rand: () => 0.5, plate: 'HC-19-79' });
     car.position.set(HENK_CAR.x, 0, HENK_CAR.z); scene.add(car);
@@ -277,7 +277,7 @@ export function createHenk(deps) {
   const othersShowing = () => ['razsms', 'blksms', 'mcwsms'].some((id) => { const e = document.getElementById(id); return e && e.style.display !== 'none' && e.style.display !== ''; });
   function burst() {
     const s = S(), pool = [];
-    if (state.money > 15000 && !covered()) pool.push(['Eddy. Henk.', `You are walking around with ${fmt(state.money)}.`, 'My spreadsheet is sweating.', 'Come by the office. Bring the shoebox.']);
+    if (state.money > 15000 * M && !covered()) pool.push(['Eddy. Henk.', `You are walking around with ${fmt(state.money)}.`, 'My spreadsheet is sweating.', 'Come by the office. Bring the shoebox.']);
     { const t_ = tipLine(); pool.push(['From the spreadsheet:', `${t_.name} goes ${t_.up ? 'up' : 'down'} tomorrow.`, 'This is not financial advice.', 'It is, though.']); }
     pool.push(['Bonnetjes, Eddy.', 'BONNETJES.', 'Every receipt. The diesel, the coffee, the Naknikim\'s stroopwafels.']);
     const B = deps.bills && deps.bills(), owe = B ? B.items().reduce((a, x) => a + x.amt, 0) : 0;
@@ -290,7 +290,7 @@ export function createHenk(deps) {
   function introCall() {
     deps.dialogue([
       [HENK_TEL, 'Eddy & Zn? Henk Cijfer. Bookkeeper. I did your father\'s books for twenty-two years.'],
-      [HENK_TEL, 'I hear your till has five thousand Wilders in it. That is the moment a man needs a bookkeeper. Before the tax inspector finds you.'],
+      [HENK_TEL, 'I hear your till has fifty thousand Wilders in it. That is the moment a man needs a bookkeeper. Before the tax inspector finds you.'],
       [HENK_TEL, 'My office is on the kade, past Tryshtahn\'s showroom. Cijfer & Co. You can\'t miss it, there is a blue Porsjee in front of it.'],
       ['Eddy Jr.', 'A bookkeeper with a Porsjee?'],
       [HENK_TEL, 'Company car. Come by when it suits you. The coffee is bad, the advice is good.'],
@@ -315,7 +315,7 @@ export function createHenk(deps) {
     if (!deps.ready()) return;
     const s = S();
     if (!met()) { // the intro call, once a market day until it got through
-      if (state.money >= 5000 && !s.called && s.tried !== day() && !phBusy && !inside && (wait -= dt) <= 0) { s.tried = day(); wait = 20; ph.ringWith('henkhi', { name: 'Henk Cijfer', img: IMG, talk: introCall, missed: introMissed }); }
+      if (state.money >= 5000 * M && !s.called && s.tried !== day() && !phBusy && !inside && (wait -= dt) <= 0) { s.tried = day(); wait = 20; ph.ringWith('henkhi', { name: 'Henk Cijfer', img: IMG, talk: introCall, missed: introMissed }); }
       return;
     }
     if (s.day !== day()) { s.day = day(); s.burst = 0; }
