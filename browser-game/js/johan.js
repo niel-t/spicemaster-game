@@ -162,7 +162,7 @@ export function createJohan(deps) {
   const here = () => { const j = S(); if (j.flipped) return j.flipDay === day() && able(); return able() && (parkedNow() || !!drive); };
   // the drive in and out: hall-local waypoints, from the Komijnstraat through the gate of the laadplein (js/main.js), through the dock door, round the line along the south strip, nose west at the spot
   const H0 = loods.hallAt[0], H1 = loods.hallAt[1];
-  const ROUTE = [[17.5, -21.5], [17.5, -12], [17.5, -5], [16.6, 0.8], [14.6, 3.5], [12.0, 4.0], [9.6, 4.2], [6.6, 6.0], [-1.5, 6.0], [-4.0, 4.2], [-5.6, 1.9], [-8.4, 1.9]].map(([x, z]) => new THREE.Vector3(H0 + x, 0, H1 + z));
+  const ROUTE = [[23.6, -21.5], [23.6, -12], [23.4, -5], [21.6, 0.6], [17.6, 3.2], [14.6, 3.5], [12.0, 4.0], [9.6, 4.2], [6.6, 6.0], [-1.5, 6.0], [-4.0, 4.2], [-5.6, 1.9], [-8.4, 1.9]].map(([x, z]) => new THREE.Vector3(H0 + x, 0, H1 + z));
   const curve = new THREE.CatmullRomCurve3(ROUTE, false, 'centripetal', 0.5), LEN = curve.getLength();
   let drive = null; // { dir: 1 in / -1 out, s: metres along, door }
   function startDrive(dir) {

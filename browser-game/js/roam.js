@@ -26,8 +26,9 @@ const NEAR = 95, FAR_HIDE = 150;
 // and the dwarsstraten that join them (x of their centre lines; each is 8 m between the house fronts)
 export const BZ = { wall: -47.5, pS: -50, road: -56, bay: -58, pN: -60.5, house: -65 };
 export const CROSS = [-330, -224, -104, 104, 210];
-const YARD = [10.9, 26.1]; // the laadplein behind De Hal, between its fences (De Vulhal stands on its north end, js/potjes.js)
-export const YARD_GATE = [14.5, 20.5]; // the gap in the garden wall where the laadplein behind De Hal meets the Komijnstraat (js/main.js)
+const YARD = [10.9, 26.1];
+const offGate = (x, m) => x < YARD_GATE[0] - m || x > YARD_GATE[1] + m; // the uitrit of the laadplein: no tree, bollard or parked car in the trucks' way // the laadplein behind De Hal, between its fences (De Vulhal stands on its north end, js/potjes.js)
+export const YARD_GATE = [20.0, 25.8]; // (2026-12-06: moved east, so the trucks pass De Vulhal) the gap in the garden wall where the laadplein behind De Hal meets the Komijnstraat (js/main.js)
 // where the dwarsstraten meet the Komijnstraat: a rotonde each (js/rotonde.js), the north row open on a plein with a landmark
 export const ROT_Z = -54, ROT_GAP = 13.5;
 export const KOMIJN_RING = { car: (DIMS.komijn.ra + DIMS.komijn.ro) / 2 + 0.2, walk: (DIMS.komijn.rf + DIMS.komijn.rw) / 2, L: 8, Lw: 11, southTurn: true };
@@ -81,8 +82,8 @@ export function createRoam(deps) {
     for (let sa = a; sa < b; sa += 40) S.push(() => { // lamps, lindens and Amsterdammertjes, a stretch at a time (so what is off screen is not drawn)
       const K = deps.kit(), T = deps.kit(), sb = Math.min(b, sa + 40), inS = (x) => x >= sa && x < sb;
       for (let x = a + 9; x < b; x += 18) if (inS(x) && CROSS.every((X) => Math.abs(x - X) > 10)) deps.lamp(x, BZ.bay - 0.5, K);
-      for (let x = a + 4; x < b; x += 13) if (inS(x) && CROSS.every((X) => Math.abs(x - X) > 9)) deps.tree(x, BZ.pS + 0.9, 0.8, T);
-      for (let x = a + 1.4; x < b; x += 2.8) if (inS(x) && CROSS.every((X) => Math.abs(x - X) > 8.6)) deps.bollard(x, BZ.pS + 0.25, K);
+      for (let x = a + 4; x < b; x += 13) if (inS(x) && offGate(x, 1.5) && CROSS.every((X) => Math.abs(x - X) > 9)) deps.tree(x, BZ.pS + 0.9, 0.8, T);
+      for (let x = a + 1.4; x < b; x += 2.8) if (inS(x) && offGate(x, 0.4) && CROSS.every((X) => Math.abs(x - X) > 8.6)) deps.bollard(x, BZ.pS + 0.25, K);
       const km = K.build(), tm = T.build(); if (km) scene.add(km); if (tm) { tm.castShadow = !low; scene.add(tm); }
     });
     const gsp = []; // the Komijnstraat's stokrozen (js/stoep.js)

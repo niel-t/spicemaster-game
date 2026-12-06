@@ -14,7 +14,7 @@ const HX = 0, HZ = -28.4; // the hall stands on the plot behind the shed (Trista
 const SHED_BACK = -21; // the shed's back wall (js/main.js WH.z0)
 const DX = -4.6; // x of the doorway / corridor between the shed and the hall
 const PLOT = { x0: -33.5, x1: 11.5, z0: -37.4, z1: -21.2 }; // the bouwkavel: for sale at the start
-const VUL = { x0: 11.15, x1: 22.6, z0: -44.5, z1: -30.4 }; // De Vulhal (world coords): the jar line's annex on the north end of the truck yard (js/potjes.js builds it)
+const VUL = { x0: 11.15, x1: 18.6, z0: -44.5, z1: -31.0 }; // (the lane east of it, x 18.6..26, stays free for the trucks) // De Vulhal (world coords): the jar line's annex on the north end of the truck yard (js/potjes.js builds it)
 const HALL = { x0: -11, x1: 11, z0: -7, z1: 7, h: 4.8 }, TENT = { x0: -33, x1: -11, z0: -8.7, z1: 7 };
 // rack bays: shed (1), hall (6, along the north wall), tent (6, along its north wall). [x, z, rotY] of the bay centre, world coords
 const BAYS = [[-10.3, -15.05, Math.PI / 2],
@@ -269,7 +269,7 @@ export function createLoods(deps) {
   const tableSol = [solid(HX - 7.9, HX - 5.1, HZ + 2.85, HZ + 4.35), solid(HX - 23.4, HX - 20.6, HZ + 2.85, HZ + 4.35)]; tableSol.forEach((s) => { s.off = true; });
   // Naknik spots: 3 in the shed (main.js), 2 at the hall table, 2 at the tent table (world coords + the table they face)
   // the jar line's vullers (js/potjes.js): four south of the belt, four north (the Avondploeg). [x, z, faceX, faceZ, 'jar']
-  const JAR_SPOTS = [[12.85, -37.5, 0], [14.6, -37.5, 1], [17.6, -37.5, 2], [21.0, -40.35, 3], [13.4, -39.95, 0], [16.2, -39.95, 1], [18.2, -39.95, 2], [20.0, -40.35, 3]].map(([x, z, r]) => [x, z, x, -38.6, 'jar', r]); // in De Vulhal (js/potjes.js), facing the belt at z -38.6; roles 0 glass, 1 hopper, 2 boxes, 3 racking
+  const JAR_SPOTS = [[15.75, -42.0, 0], [15.85, -39.6, 1], [15.6, -36.3, 2], [13.4, -37.2, 3], [13.45, -42.0, 0], [13.45, -40.2, 1], [13.45, -38.6, 2], [16.4, -36.2, 3]].map(([x, z, r]) => [x, z, 14.6, z, 'jar', r]); // in De Vulhal (js/potjes.js), facing the belt along x 14.6; roles 0 glass, 1 hopper, 2 boxes, 3 racking
   const SPOTS = [[HX - 6.5, HZ + 4.6, HX - 6.5, HZ + 3.6], [HX - 4.85, HZ + 3.6, HX - 6.5, HZ + 3.6], [HX - 22, HZ + 4.6, HX - 22, HZ + 3.6], [HX - 20.35, HZ + 3.6, HX - 22, HZ + 3.6]];
 
   // ---- the loading dock (upgrade): bumpers, a leveller plate and dock lights
@@ -290,7 +290,7 @@ export function createLoods(deps) {
   function siteSpot(id) {
     const L = ensure();
     if (id === 'rek') { const b = BAYS[L.racks]; return b ? [b[0], b[1], Math.abs(Math.sin(b[2])) > 0.5 ? 1.4 : 3.0, Math.abs(Math.sin(b[2])) > 0.5 ? 3.0 : 1.4] : null; }
-    return { menger1: [-2.4, -15.5, 3.0, 3.0], menger2: [-2.4, -15.5, 3.0, 3.0], menger3: [-2.4, -15.5, 3.2, 3.2], inpak: [0.2, -8.6, 1.6, 2.6], molen: [-6.3, -14.9, 1.6, 1.4], roldeur: [-4.75, -7.9, 4.2, 0.9], hal: [HX - 2, HZ + 1, 12, 8], kavel: [DX - 2.6, PLOT.z1 - 3.2, 4, 1.4], heftruck: [HX + 4.5, HZ + 4.2, 3, 2], tafel2: [HX - 6.5, HZ + 3.6, 3.2, 2], dock: [HX + 9.6, HZ + 1.8, 2.4, 5.4], tent: [HX + HALL.x0 + 1, HZ, 2, 10], potjeslijn: [16.9, -37.4, 11, 14], vulautomaat: [15.2, -38.6, 3, 3], ploeg2: [16.7, -40.0, 8, 1.4], voorrek: [-7.0, -7.95, 3.0, 1.3] }[id] || null;
+    return { menger1: [-2.4, -15.5, 3.0, 3.0], menger2: [-2.4, -15.5, 3.0, 3.0], menger3: [-2.4, -15.5, 3.2, 3.2], inpak: [0.2, -8.6, 1.6, 2.6], molen: [-6.3, -14.9, 1.6, 1.4], roldeur: [-4.75, -7.9, 4.2, 0.9], hal: [HX - 2, HZ + 1, 12, 8], kavel: [DX - 2.6, PLOT.z1 - 3.2, 4, 1.4], heftruck: [HX + 4.5, HZ + 4.2, 3, 2], tafel2: [HX - 6.5, HZ + 3.6, 3.2, 2], dock: [HX + 9.6, HZ + 1.8, 2.4, 5.4], tent: [HX + HALL.x0 + 1, HZ, 2, 10], potjeslijn: [14.9, -37.7, 7.4, 13.4], vulautomaat: [14.6, -40.6, 3, 3], ploeg2: [13.45, -40.2, 1.4, 6], voorrek: [-7.0, -7.95, 3.0, 1.3] }[id] || null;
   }
   function showSite() {
     const j = ensure().job, s = j && siteSpot(j.id); site.visible = !!s; if (!s) return;
