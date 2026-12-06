@@ -363,6 +363,15 @@ export function createProductie(deps) {
   const hazTex = canvasTex(256, 256, (g) => { g.clearRect(0, 0, 256, 256); g.save(); g.beginPath(); g.rect(0, 0, 256, 256); g.rect(14, 14, 228, 228); g.clip('evenodd'); for (let i = -256; i < 512; i += 28) { g.fillStyle = '#f2b21a'; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 14, 0); g.lineTo(i + 270, 256); g.lineTo(i + 256, 256); g.fill(); g.fillStyle = '#1a1a1a'; g.beginPath(); g.moveTo(i + 14, 0); g.lineTo(i + 28, 0); g.lineTo(i + 284, 256); g.lineTo(i + 270, 256); g.fill(); } g.restore(); });
   const flat = (w, d, m, y) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); q.rotation.x = -Math.PI / 2; q.position.y = y; q.visible = false; scene.add(q); return q; };
   const dustMix = flat(5.6, 5.6, dustMat, 0.05), dustPack = flat(3.6, 3.6, dustMat, 0.051), hazard = flat(1, 1, new THREE.MeshBasicMaterial({ map: hazTex, transparent: true, depthWrite: false }), 0.048);
+  // (2026-12-06) dust extraction over the feed point: a yellow hood on a grey hose down from the roof duct, so tipping a 50 kg vat
+  // of paprika doesn't put the whole loods in a red cloud. It hangs over wherever the vaten go in (pourAt), for every mixer tier.
+  const hood = new THREE.Group(); hood.visible = false; scene.add(hood);
+  const HOOD_AT = [[0, 1.2], [0, 1.45], [-0.5, 0.95], [-0.35, 1.85]]; // per mixer tier, from the mixer's centre: the bowl's front, the drum's mouth, the feed hopper, the low hopper
+  { const hm = new THREE.MeshPhongMaterial({ color: 0xb8bcc0, shininess: 30 }), hose = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.2, 10, 1, true), hm); hose.position.y = 3.35; hood.add(hose);
+    for (let k = 0; k < 7; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.014, 4, 12), dark); r.rotation.x = Math.PI / 2; r.position.y = 2.4 + k * 0.3; hood.add(r); } // the ribs
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.34, 0.3, 14, 1, true), new THREE.MeshPhongMaterial({ color: 0xf2c31a, shininess: 40, side: THREE.DoubleSide })); cone.position.y = 2.12; hood.add(cone);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.02, 4, 18), dark); lip.rotation.x = Math.PI / 2; lip.position.y = 1.97; hood.add(lip);
+    const duct = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 1.6), mt(0x9aa0a8)); duct.position.set(0, 4.55, -0.7); hood.add(duct); }
   const bigTex = (id) => canvasTex(256, 256, (g) => { const col = '#' + (ING_COL[id] ?? 0xb08a4a).toString(16).padStart(6, '0');
     g.fillStyle = '#ece8dc'; g.fillRect(0, 0, 256, 256); g.globalAlpha = 0.16; g.strokeStyle = '#8a8474'; for (let i = 0; i < 256; i += 5) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); } g.globalAlpha = 1;
     g.fillStyle = col; g.fillRect(0, 196, 256, 22); g.fillStyle = '#1a2f6a'; g.textAlign = 'center'; g.font = '900 34px Arial'; g.fillText("EDDY'S", 128, 70); g.fillStyle = '#2a1a0e'; g.font = '900 30px Arial'; g.fillText(ingName(id).toUpperCase(), 128, 120); g.font = '700 22px Arial'; g.fillText('BIG BAG · 500 KG', 128, 160); });
@@ -379,7 +388,7 @@ export function createProductie(deps) {
   [['paprika', -10.1, 6.2], ['komijn', -8.8, 6.2], ['knoflook', -10.1, 5.0]].forEach(([id, x, z]) => bigBag(id, HX + x, HZ + z, hallDress));
   palletStack(9, HX + 9.9, HZ + 6.1, hallDress); palletStack(5, HX + 8.5, HZ + 6.2, hallDress, 0.12);
   const hallDressSol = [solid(HX - 10.75, HX - 8.15, HZ + 4.45, HZ + 6.75), solid(HX + 7.85, HX + 10.55, HZ + 5.55, HZ + 6.75)]; hallDressSol.forEach((x) => { x.off = true; });
-  const shedDress = palletStack(6, -10.25, -7.85, scene); shedDress.visible = false; const shedDressSol = solid(-10.9, -9.6, -8.4, -7.3); shedDressSol.off = true;
+  const shedDress = palletStack(6, -8.3, -16.35, scene); shedDress.visible = false; const shedDressSol = solid(-8.95, -7.65, -16.9, -15.8); // (2026-12-06) out of the front corner: the weeg- en zeefhoek stands there now (js/weegzeef.js) shedDressSol.off = true;
 
   // ================================================================== the production board on the back wall
   const boardCv = document.createElement('canvas'); boardCv.width = 640; boardCv.height = 256;
@@ -533,7 +542,7 @@ export function createProductie(deps) {
   let slow = 0, shown = -1, wasTable = null, wasMach = null, wasHall = null, run = 0;
   // ---- Inrichten (js/inrichten.js): the mixer and the packing stand where Eddy puts them
   // these move (into De Hal, or wherever Eddy puts them): js/main.js whCull must not file them under the shed's interior
-  for (const o of [...mixers, table, mach, dustMix, dustPack, hazard, board, chains]) o.userData.mobile = true;
+  for (const o of [...mixers, table, mach, dustMix, dustPack, hazard, hood, board, chains]) o.userData.mobile = true;
   function setSite(room, o) { Object.assign(SITE[room], o); wasTable = null; update(0); }
   const footprint = () => { const t = TIER[tier()]; return { mixer: [-t.rx, t.rx, -t.rz, t.rz], pack: machine() ? [-0.55, 0.5, -1.15, 1.0] : [-0.5, 0.5, -0.85, 0.85] }; };
   const standPts = () => ({ mixer: [pourAt(), scoopAt()], pack: machine() ? [{ x: PX - 1.05, z: PZ + 0.55 }, { x: PX - 0.95, z: PZ - 0.9 }] : [{ x: PX - 0.95, z: PZ }] });
@@ -545,7 +554,7 @@ export function createProductie(deps) {
       mixers.forEach((g, i) => { g.position.set(MX, 0, MZ); setSol(mixSol[i], MX - TIER[i].rx, MX + TIER[i].rx, MZ - TIER[i].rz, MZ + TIER[i].rz); });
       table.position.set(PX, 0, PZ); mach.position.set(PX, 0, PZ); setSol(packSol, PX - 0.5, PX + 0.5, PZ - 0.85, PZ + 0.85); setSol(machSol, PX - 0.55, PX + 0.5, PZ - 1.15, PZ + 1.0); sig = '';
       mixers.forEach((g, i) => { g.visible = on && i === tr; mixSol[i].off = !(on && i === tr); });
-      dustMix.visible = dustPack.visible = hazard.visible = on; dustMix.position.set(MX, 0.05, MZ + 0.5); dustPack.position.set(PX - 0.4, 0.051, PZ); hazard.position.set(MX, 0.048, MZ); hazard.scale.set(TIER[tr].rx * 2 + 0.7, TIER[tr].rz * 2 + 0.7, 1);
+      dustMix.visible = dustPack.visible = hazard.visible = hood.visible = on; { const o = HOOD_AT[tr]; hood.position.set(MX + o[0], 0, MZ + o[1]); hood.scale.y = hl ? 0.94 : 1; } // over the feed point of this tier dustMix.position.set(MX, 0.05, MZ + 0.5); dustPack.position.set(PX - 0.4, 0.051, PZ); hazard.position.set(MX, 0.048, MZ); hazard.scale.set(TIER[tr].rx * 2 + 0.7, TIER[tr].rz * 2 + 0.7, 1);
       hallDress.visible = hl; hallDressSol.forEach((x) => { x.off = !hl; }); shedDress.visible = on; shedDressSol.off = !on;
       table.visible = on && !mc; packSol.off = !(on && !mc); mach.visible = on && mc; machSol.off = !(on && mc); board.visible = on;
       board.position.set(...BOARD[hl ? 'hall' : 'shed']); board.scale.setScalar(hl ? 0.8 : 1); chains.position.set(board.position.x, 0, board.position.z - 0.02); chains.visible = on && hl;

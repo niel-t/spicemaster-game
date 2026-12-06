@@ -1,10 +1,12 @@
 // The Naknikim at work (Tristan 2026-11-15): between stints of stirring at their mixing table they run little jobs around
 // De Loods: grab a sack from the pile by the table, a dock pallet or the racking, carry it across, put it on a rack beam,
-// top up the pile, tip it into the menger, the mill or the kruidenketel, or take the big paddle and stir around the ketel.
+// top up the pile, tip it into the menger, the mill or the trilzeef, or check a sack on the floor scale before racking it
+// (2026-12-06: the kruidenketels and the big paddle are gone; at the table they scoop and weigh on a bench scale, js/weegzeef.js).
 // Paths: a coarse grid over the warehouse rooms, blocked by the game's own solids (walls, tables, racks, machines), A* plus
 // string pulling. Poses: layered on the mocap base pose through the character's ps2 `extra` hook (js/characters.js), so the
 // legs keep walking on motion capture while the arms carry, reach, pour and stir.
 import * as THREE from '../vendor/three.module.min.js';
+import { kit } from './richtex.js';
 
 const X = [1, 0, 0], Y = [0, 1, 0];
 const CELL = 0.3, PAD = 0.28, ROOM_PAD = 0.3;
@@ -48,12 +50,32 @@ export function createNaknikWork(deps) {
     const t = new THREE.Mesh(tieGeo, lam({ color: 0xc8b088 })); t.position.y = 0.15; g.add(t);
     return g;
   }
-  const paddleGeo = new THREE.CylinderGeometry(0.026, 0.026, 1, 6); paddleGeo.translate(0, -0.5, 0);
-  const bladeGeo = new THREE.BoxGeometry(0.14, 0.2, 0.03);
-  const woodMat = lam({ color: 0x8a6438 });
+  // the aluminium kruidenschep (scoop) he works the table with: a short handle and a round cup, the open end away from the fist
+  const alu = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: 0x777777, side: THREE.DoubleSide });
+  const scoopHandle = new THREE.CylinderGeometry(0.016, 0.018, 0.14, 6); scoopHandle.translate(0, -0.07, 0);
+  const scoopCup = new THREE.CylinderGeometry(0.055, 0.05, 0.13, 10, 1, true); scoopCup.translate(0, -0.205, 0);
+  const scoopBack = new THREE.CircleGeometry(0.05, 10); scoopBack.rotateX(Math.PI / 2); scoopBack.translate(0, -0.14, 0);
+  const scoopFill = new THREE.CircleGeometry(0.05, 10); scoopFill.rotateX(Math.PI / 2); scoopFill.translate(0, -0.22, 0);
+  let scoopGeo = null; // handle, cup and back as one mesh
   function makePaddle() {
-    const g = new THREE.Group(); const s = new THREE.Mesh(paddleGeo, woodMat); g.add(s); g.userData.shaft = s;
-    const b = new THREE.Mesh(bladeGeo, woodMat); g.add(b); g.userData.blade = b; return g;
+    if (!scoopGeo) { const K = kit(); for (const q of [scoopHandle, scoopCup, scoopBack]) K.geo(q, 0xd4d8dc, 0, 0, 0); scoopGeo = K.build().geometry; }
+    const g = new THREE.Group(); g.add(new THREE.Mesh(scoopGeo, alu));
+    const f = new THREE.Mesh(scoopFill, lam({ color: 0xc8641e, side: THREE.DoubleSide })); f.visible = false; g.add(f); g.userData.fill = f; return g;
+  }
+  // his own tub of spice on the table in front of him (a white HDPE kuip), and his PPE: an FFP2 dust mask and a hairnet
+  const tubGeo = new THREE.CylinderGeometry(0.11, 0.095, 0.13, 12, 1, true), tubBase = new THREE.CircleGeometry(0.095, 12), tubTopGeo = new THREE.CircleGeometry(0.1, 12), tubMat = lam({ vertexColors: true, side: THREE.DoubleSide });
+  function makeTub(col) { // one mesh: the white kuip, open, with the spice in it a little below the rim
+    const K = kit(); K.geo(tubGeo, 0xf2f0ea, 0, 0.065, 0); K.geo(tubTopGeo, col, 0, 0.115, 0, -Math.PI / 2); K.geo(tubBase, 0xe8e6e0, 0, 0.002, 0, Math.PI / 2);
+    const m = K.build(tubMat); m.receiveShadow = false; return m;
+  }
+  const maskGeo = new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), maskMat = lam({ color: 0xf6f4ee });
+  const netGeo = new THREE.SphereGeometry(0.17, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), netMat = lam({ color: 0xa8d4ff, transparent: true, opacity: 0.82 });
+  const tubs = []; // [Naknik, tub]: a Naknik the siege took leaves his tub behind, hidden
+  function dressPPE(n) {
+    const u = n.userData, hd = u.head; if (!hd || u.ppe) return; u.ppe = true;
+    const m = new THREE.Mesh(maskGeo, maskMat); m.rotation.x = Math.PI / 2; m.scale.set(1, 0.62, 0.85); m.position.set(0, deps.ppe ? deps.ppe.maskY : 0.06, deps.ppe ? deps.ppe.maskZ : 0.13); hd.add(m);
+    const look = u.ps2 && u.ps2.look; if (look && look.hat) return; // a Naknik with a hat keeps it (the hairnet is under it)
+    const h = new THREE.Mesh(netGeo, netMat); h.scale.set(1, 0.8, 1.08); h.position.set(0, deps.ppe ? deps.ppe.netY : 0.2, -0.01); hd.add(h);
   }
   // sacks left on a rack beam: they stay a while, then count as stock on the pallets
   const placed = [];
@@ -69,41 +91,8 @@ export function createNaknikWork(deps) {
     m.position.copy(from); m.scale.y = Math.max(0.05, from.y - toY); scene.add(m); streams.push({ m, t: dur, d: dur });
   }
 
-  // ---------------------------------------------------------------- the kruidenketel: a big iron pot on a gas ring
-  const swirl = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-    const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, '#e8862a'); gr.addColorStop(1, '#a8401a'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = 'rgba(255,214,140,0.55)'; g.lineWidth = 4;
-    for (let a = 0; a < 3; a++) { g.beginPath(); for (let k = 0; k < 60; k++) { const r = k * 1.05, t = k * 0.12 + a * 2.1; g.lineTo(64 + Math.cos(t) * r, 64 + Math.sin(t) * r); } g.stroke(); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
-  const ketels = (deps.ketels || []).map((k) => {
-    const g = new THREE.Group(); g.position.set(k.x, 0, k.z); g.visible = false; scene.add(g);
-    const iron = new THREE.MeshPhongMaterial({ color: 0x2a2a2c, shininess: 40 }), steel = new THREE.MeshPhongMaterial({ color: 0x6a6e74, shininess: 60 });
-    for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3, l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 0.06), steel); l.position.set(Math.cos(a) * 0.42, 0.16, Math.sin(a) * 0.42); g.add(l); }
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 20), steel); ring.rotation.x = Math.PI / 2; ring.position.y = 0.32; g.add(ring);
-    const flame = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.06, 14), new THREE.MeshBasicMaterial({ color: 0x4a7aff, transparent: true, opacity: 0.75 })); flame.position.y = 0.27; g.add(flame);
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.46, 0.62, 18, 1, true), new THREE.MeshPhongMaterial({ color: 0x2a2a2c, shininess: 40, side: THREE.DoubleSide })); pot.position.y = 0.66; pot.castShadow = true; g.add(pot);
-    const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.46, 18), iron); bottom.rotation.x = -Math.PI / 2; bottom.position.y = 0.36; g.add(bottom);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.035, 6, 24), iron); rim.rotation.x = Math.PI / 2; rim.position.y = 0.97; g.add(rim);
-    for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 5, 10, Math.PI), iron); h.position.set(s * 0.62, 0.88, 0); h.rotation.y = Math.PI / 2; h.rotation.z = s > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(h); }
-    const soup = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), new THREE.MeshLambertMaterial({ map: swirl, emissive: 0x401400 })); soup.rotation.x = -Math.PI / 2; soup.position.y = 0.88; g.add(soup);
-    const bub = [], steam = [];
-    for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshLambertMaterial({ color: 0xf0a040 })); b.visible = false; g.add(b); bub.push({ m: b, t: rnd(0, 1.5) }); }
-    for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf4efe6, transparent: true, opacity: 0, depthWrite: false })); g.add(s); steam.push({ m: s, t: i * 0.8 }); }
-    const sol = deps.solid(k.x - 0.66, k.x + 0.66, k.z - 0.66, k.z + 0.66); sol.off = true;
-    return { ...k, g, soup, bub, steam, sol, stirBy: null, spin: 0.4, area: k.area };
-  });
-  function updateKetels(dt) {
-    for (const k of ketels) {
-      const on = k.on(); if (on !== k.g.visible) { k.g.visible = on; k.sol.off = !on; }
-      if (!on || !k.g.visible) continue;
-      k.spin += ((k.stirBy ? 2.6 : 0.35) - k.spin) * Math.min(1, dt * 2);
-      k.soup.rotation.z += dt * k.spin;
-      for (const b of k.bub) { b.t -= dt; if (b.t <= 0) { b.t = rnd(0.5, 1.4); const a = rnd(0, 6.3), r = rnd(0, 0.42); b.m.position.set(Math.cos(a) * r, 0.88, Math.sin(a) * r); b.m.scale.setScalar(0.2); b.m.visible = true; } const s = Math.min(1.4, (1.4 - b.t) * 2.5); b.m.scale.setScalar(Math.max(0.2, s)); if (b.t < 0.12) b.m.visible = false; }
-      for (const s of k.steam) { s.t += dt * (k.stirBy ? 0.9 : 0.6); const u = (s.t % 3.2) / 3.2; s.m.position.set(Math.sin(s.t * 1.3) * 0.15, 1.0 + u * 1.6, Math.cos(s.t) * 0.12); s.m.scale.setScalar(0.5 + u * 1.2); s.m.material.opacity = 0.2 * Math.sin(u * Math.PI); }
-    }
-  }
+  // ---------------------------------------------------------------- the weeg- en zeefhoek (js/weegzeef.js), where the kruidenketels stood
+  const gear = deps.gear || { update() {}, stations: () => [] };
 
   // ---------------------------------------------------------------- walking grid
   let grid = null, gridAt = -1e9;
@@ -181,7 +170,7 @@ export function createNaknikWork(deps) {
 
   // ---------------------------------------------------------------- one Naknik's job
   const busy = new Map(); // station key -> Naknik
-  // his place at the table: the spots along the long side step a little closer, so the paddle reaches the bowl
+  // his place at the table: the spots along the long side step a little closer, so the scoop reaches the bowl
   const homeOf = (n) => {
     const t = n.userData.target, f = n.userData.face, dx = f[0] - t.x, dz = f[1] - t.z, d = Math.hypot(dx, dz);
     const k = Math.abs(dz) > Math.abs(dx) && d > 1 ? 0.3 / d : 0;
@@ -193,6 +182,8 @@ export function createNaknikWork(deps) {
     const W = u.work = { plan: [], step: null, path: null, t: rnd(2, 9), stir: 0, pp: { ...POSE.none }, pose: 'stir', sack: null, sackCol: pick(SPICE), tilt: 0, paddle: makePaddle(), ph: Math.random() * 6, keys: [] };
     const h = homeOf(n); u.workArea = h.z > -21 ? 'shed' : h.x < -11 ? 'tent' : 'hall';
     W.paddle.visible = false; n.add(W.paddle);
+    dressPPE(n);
+    if (!u.jar) { W.tub = makeTub(pick(SPICE)); W.tub.visible = false; scene.add(W.tub); tubs.push([n, W.tub]); }
     W.sack = new THREE.Group(); W.sack.visible = false; n.add(W.sack); W.carry = {};
     W.carry.sack = makeSack(); W.sack.add(W.carry.sack);
     for (const [k, f] of Object.entries(deps.carry || {})) { const m = f(); m.visible = false; W.sack.add(m); W.carry[k] = m; } // the production line's vat, bucket and blue bag (js/productie.js)
@@ -200,18 +191,20 @@ export function createNaknikWork(deps) {
     return W;
   }
   function poseArms(W, R, rot, lower, hinge) {
-    const P = W.pp, k = P.on, st = W.pose === 'stir' || W.pose === 'ketel' ? 1 : W.pose === 'pack' ? 0.55 : 0;
+    const P = W.pp, k = P.on, st = W.pose === 'pack' ? 0.55 : 0, dip = W.pose === 'stir' ? scoopDip(W) : 0;
     if (k > 0.02) for (const s of [-1, 1]) {
       const u = s > 0 ? 'uarmL' : 'uarmR', f = s > 0 ? 'farmL' : 'farmR', h = s > 0 ? 'handL' : 'handR';
       delete R[u]; delete R[f]; delete R[h];
-      // stirring: the paddle hand circles, the other follows half a beat behind
-      const ph = W.ph + (s > 0 ? 0.9 : 0), cx = st * Math.sin(ph) * (s > 0 ? 0.2 : 0.28), cy = st * Math.cos(ph) * 0.16;
-      lower(s, lerp(0.5, P.lo, k)); rot(u, X, (P.ax + cx) * k); rot(u, Y, -s * (P.ay + cy) * k); rot(f, hinge(s), lerp(0.25, P.el + st * Math.sin(ph + 1.2) * 0.2, k));
+      // packing: the hands circle; at the table: the scoop hand (right) dips into his tub and comes up over the bowl on the scale,
+      // the left hand steadies the tub
+      const ph = W.ph + (s > 0 ? 0.9 : 0), cx = st * Math.sin(ph) * (s > 0 ? 0.2 : 0.28), cy = st * Math.cos(ph) * 0.16, sd = s < 0 ? dip * 0.45 - 0.3 : W.pose === 'stir' ? -0.1 : 0;
+      lower(s, lerp(0.5, P.lo, k)); rot(u, X, (P.ax + cx + sd) * k); rot(u, Y, -s * (P.ay + cy - (s < 0 ? 0.2 * dip : 0)) * k); rot(f, hinge(s), lerp(0.25, P.el + st * Math.sin(ph + 1.2) * 0.2 + (s < 0 ? 0.3 * dip : 0), k));
     }
-    if (Math.abs(P.sp) > 0.005) { rot('spine', X, P.sp * 0.6); rot('chest', X, P.sp * 0.4); }
+    if (Math.abs(P.sp + 0.14 * dip) > 0.005) { rot('spine', X, (P.sp + 0.14 * dip) * 0.6); rot('chest', X, (P.sp + 0.14 * dip) * 0.4); }
     if (st && k > 0.5) rot('chest', Y, Math.sin(W.ph) * 0.12);
     if (P.cr > 0.01) { const c = P.cr; rot('thighL', X, -1.3 * c); rot('thighR', X, -1.2 * c); rot('shinL', X, 2.0 * c); rot('shinR', X, 1.9 * c); rot('footL', X, -0.7 * c); rot('footR', X, -0.7 * c); }
   }
+  const scoopDip = (W) => (1 - Math.cos(W.ph * 0.5)) / 2; // 1: the scoop down in the tub, 0: over the bowl on the scale
   const fist = new THREE.Vector3(), fist2 = new THREE.Vector3(), tmp = new THREE.Vector3();
   function hands(n) { // world positions of both fists (from last frame's pose)
     const a = n.userData.arms; a[0].updateWorldMatrix(true, false); a[1].updateWorldMatrix(true, false);
@@ -222,7 +215,7 @@ export function createNaknikWork(deps) {
   function release(W) { for (const k of W.keys) busy.delete(k); W.keys = []; }
   function reserve(W, n, key) { if (!key) return true; if (busy.has(key) && busy.get(key) !== n) return false; busy.set(key, n); W.keys.push(key); return true; }
 
-  // what this Naknik could do now: { grab: [...], store: [...], pour: [...], ketel: [...] } from the sites near him
+  // what this Naknik could do now: { grab: [...], store: [...], pour: [...], line } from the sites near him
   function options(n) {
     const S = deps.stations(n), home = homeOf(n), near = (s) => Math.hypot(s.x - home.x, s.z - home.z);
     const ok = (s) => near(s) < (s.far ? 80 : s.area === n.userData.workArea ? 30 : 16) && !(busy.has(s.key) && busy.get(s.key) !== n);
@@ -231,18 +224,18 @@ export function createNaknikWork(deps) {
     return { grab: by((s) => s.grab && !s.prod), store: by((s) => s.store && !s.prod), drop: by((s) => s.kind === 'pile'), pour: by((s) => s.pour && !s.prod), line, all: S };
   }
   const nearPick = (list, k = 3) => (list.length ? list[Math.floor(Math.random() * Math.min(k, list.length))] : null);
-  function planErrand(n) {
+  function planErrand(n, force) { // (force: a kind of errand, for the tests)
     const crew = deps.list(); // Naknikim the siege dragged off leave their spots free
     for (const [k, v] of busy) if (!crew.includes(v)) busy.delete(k);
-    for (const k of ketels) if (k.stirBy && !crew.includes(k.stirBy)) k.stirBy = null;
     const W = n.userData.work, o = options(n), home = homeOf(n), bowl = bowlOf(n);
-    const kets = ketels.filter((k) => k.g.visible && !k.stirBy && Math.hypot(k.x - home.x, k.z - home.z) < 16);
+    const gs = gear.stations().filter((q) => Math.hypot(q.scale.x - home.x, q.scale.z - home.z) < 16), free = (st) => !(busy.has(st.key) && busy.get(st.key) !== n);
+    const sieves = gs.map((q) => q.sieve).filter(free), scales = gs.map((q) => q.scale).filter(free);
     const kinds = [];
     if (o.grab.length && o.store.length) kinds.push('store', 'store');
     if (o.grab.length && o.drop.length) kinds.push('restock');
-    if (o.grab.length && (o.pour.length || kets.length)) kinds.push('feed', 'feed');
+    if (o.grab.length && (o.pour.length || sieves.length)) kinds.push('feed', 'feed');
     if (o.grab.length) kinds.push('bowl');
-    if (kets.length) kinds.push('ketel', 'ketel');
+    if (o.grab.length && o.store.length && scales.length) kinds.push('weeg', 'weeg');
     // the line comes first while today's batch isn't done: vaten into the mixer, blend into blue bags, bags onto the pallet
     const Ln = o.line, lk = [];
     if (Ln.vat && Ln.mixer) lk.push('l-vat', 'l-vat');
@@ -251,7 +244,7 @@ export function createNaknikWork(deps) {
     if (Ln.belt && Ln.out) lk.push('l-belt', 'l-belt', 'l-belt');
     if (Ln.haulA && Ln.haulB) lk.push('l-haul');
     const truck = !!(Ln.truckA && Ln.truckB); // a goods truck is in (js/goederen.js): the pallets come first
-    if ((lk.length || truck) && (truck || Math.random() < 0.8 || !kinds.length)) {
+    if (!force && (lk.length || truck) && (truck || Math.random() < 0.8 || !kinds.length)) {
       const kd = truck && (Math.random() < 0.75 || lk.length === 0) ? 'l-truck' : pick(lk), one = (a) => a[Math.floor(Math.random() * a.length)];
       const steps = kd === 'l-vat' ? [[one(Ln.vat), 'grab'], [Ln.mixer[0], 'pour']] : kd === 'l-pack' ? [[Ln.scoop[0], 'grab'], [Ln.pack[0], 'pack'], [Ln.out[0], 'drop']] : kd === 'l-feed' ? [[Ln.scoop[0], 'grab'], [Ln.hopper[0], 'pour']] : kd === 'l-haul' ? [[one(Ln.haulA), 'grab'], [one(Ln.haulB), 'drop']] : kd === 'l-truck' ? [[one(Ln.truckA), 'grab'], [one(Ln.truckB), 'drop']] : [[Ln.belt[0], 'grab'], [Ln.out[0], 'drop']];
       if (steps.every(([s]) => reserve(W, n, s.key))) {
@@ -262,15 +255,20 @@ export function createNaknikWork(deps) {
       release(W);
     }
     if (!kinds.length) return false;
-    const kind = pick(kinds), plan = [];
-    if (kind === 'ketel') { const k = pick(kets); k.stirBy = n; W.ketel = k; plan.push({ ketel: k, dur: rnd(9, 15) }); }
-    else {
+    if (force && !kinds.includes(force)) return false;
+    const kind = force || pick(kinds), plan = [];
+    if (kind === 'weeg') { // a sack onto the floor scale, read the indicator, then up onto a rack beam
+      const src = nearPick(o.grab.filter((s) => s.kind !== 'pile')), sc = pick(scales), dst = src && nearPick(o.store.filter((s) => s.key !== src.key));
+      if (!src || !dst) return false;
+      if (!reserve(W, n, src.key) || !reserve(W, n, sc.key) || !reserve(W, n, dst.key)) { release(W); return false; }
+      plan.push({ go: src }, { act: 'grab', s: src }, { go: sc }, { act: 'drop', s: sc }, { act: 'wait', s: sc, pose: 'mid', dur: rnd(1.4, 2.4) }, { act: 'grab', s: sc }, { go: dst }, { act: 'store', s: dst });
+    } else {
       let src = nearPick(o.grab.filter((s) => s.kind !== 'pile' || kind !== 'restock'));
       if (!src) return false;
       let dst = null;
       if (kind === 'store') dst = nearPick(o.store.filter((s) => s.key !== src.key));
       else if (kind === 'restock') dst = o.drop.find((s) => s.key !== src.key) || null;
-      else if (kind === 'feed') { const pool = o.pour.concat(kets.map((k) => ketelPour(k))); dst = nearPick(pool.sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z)), 2); }
+      else if (kind === 'feed') { const pool = o.pour.concat(sieves); dst = nearPick(pool.sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z)), 2); }
       else dst = { kind: 'bowl', x: home.x, z: home.z, fx: bowl.x, fz: bowl.z, h: 'mid', pour: true, ty: 1.3 };
       if (!dst) return false;
       if (!reserve(W, n, src.key) || !reserve(W, n, dst.key)) { release(W); return false; }
@@ -280,7 +278,6 @@ export function createNaknikWork(deps) {
     W.plan = plan; W.step = null;
     return true;
   }
-  const ketelPour = (k) => { const a = rnd(0, Math.PI * 2); return { kind: 'ketel', key: null, x: k.x + Math.cos(a) * 1.0, z: k.z + Math.sin(a) * 1.0, fx: k.x, fz: k.z, h: 'pour', pour: true, ty: 0.9, area: k.area }; };
 
   // at most half of a table's Naknikim (rounded up) are off on a job at once, so the bowl keeps turning
   function mayLeave(n) {
@@ -295,7 +292,7 @@ export function createNaknikWork(deps) {
   }
   function setPose(W, name) { W.pose = name; }
   function blend(W, dt) {
-    const T = POSE[W.pose === 'ketel' ? 'stir' : W.pose] || POSE.none, k = Math.min(1, dt * 7);
+    const T = POSE[W.pose] || POSE.none, k = Math.min(1, dt * 7);
     for (const key of KEYS) W.pp[key] += (T[key] - W.pp[key]) * k;
   }
 
@@ -312,6 +309,7 @@ export function createNaknikWork(deps) {
 
   function update(n, dt, napping) {
     const u = n.userData, W = init(n);
+    if (W.tub) { W.tub.visible = n.visible; if (n.visible) placeTub(n, W); }
     if (!n.visible) { reset(n); return false; }
     if (deps.frozen && deps.frozen(n)) { animate(n, 0, dt); return false; } // Eddy is talking to him
     W.ph += dt * 5.5;
@@ -352,7 +350,7 @@ export function createNaknikWork(deps) {
 
   function runPlan(n, W, dt) {
     const s = W.plan[0];
-    if (!W.step) { W.step = s; W.st = 0; if (s.go) { W.path = findPath(n.position, s.go); if (!W.path) { abort(n, W); return; } } if (s.ketel) { const k = s.ketel; W.orbit = Math.atan2(n.position.z - k.z, n.position.x - k.x); W.path = findPath(n.position, { x: k.x + Math.cos(W.orbit) * 1.0, z: k.z + Math.sin(W.orbit) * 1.0 }); if (!W.path) { abort(n, W); return; } W.circling = false; } }
+    if (!W.step) { W.step = s; W.st = 0; if (s.go) { W.path = findPath(n.position, s.go); if (!W.path) { abort(n, W); return; } } }
     W.st += dt;
     const next = () => { W.plan.shift(); W.step = null; W.path = null; };
     if (s.go) {
@@ -361,17 +359,6 @@ export function createNaknikWork(deps) {
         if (face(n, s.go.fx, s.go.fz, dt, 8) < 0.15 || W.st > 30) { if (s.go.home) { release(W); W.t = n.userData.jar ? rnd(2, 6) * pace(n).rest : rnd(7, 18) * pace(n).rest * (deps.lineBusy && deps.lineBusy() ? 0.2 : 1); } next(); }
         else animate(n, 0, dt);
       }
-      return;
-    }
-    if (s.ketel) { // stir around the ketel with the big paddle, walking slowly round it
-      const k = s.ketel;
-      if (!W.circling) { setPose(W, 'none'); if (walk(n, W, dt, 1.9)) { W.circling = true; W.st = 0; } return; }
-      setPose(W, 'ketel');
-      W.orbit += dt * 0.32;
-      const tx = k.x + Math.cos(W.orbit) * 1.0, tz = k.z + Math.sin(W.orbit) * 1.0, sp = Math.hypot(tx - n.position.x, tz - n.position.z) / Math.max(dt, 1e-3);
-      n.position.x = tx; n.position.z = tz; face(n, k.x, k.z, dt, 5);
-      animate(n, Math.min(0.45, sp), dt);
-      if (W.st > s.dur) { k.stirBy = null; W.ketel = null; next(); }
       return;
     }
     // acts at a station
@@ -390,6 +377,8 @@ export function createNaknikWork(deps) {
       if (W.st > 0.5 && W.st < 3.0) W.sack.visible = false;
       if (W.st >= 3.0 && !W.sack.visible) { W.sack.visible = true; hold(W, st.packCarry || 'zak'); if (st.onPack) st.onPack(n); }
       if (W.st > 3.5) next();
+    } else if (s.act === 'wait') { // reading the scale: a look at the indicator
+      setPose(W, s.pose || 'mid'); if (W.st > s.dur) next();
     } else if (s.act === 'pour') {
       if (W.floor) hold(W, 'vat'); // off the steekwagen: he lifts the vat to tip it
       setPose(W, W.st < 2.1 ? 'pour' : 'none');
@@ -399,7 +388,7 @@ export function createNaknikWork(deps) {
       if (W.st > 2.4) { W.poured = false; W.tilt = 0; next(); }
     } else next();
   }
-  function drop(n, W) { W.sack.visible = false; W.tilt = 0; if (W.ketel) { W.ketel.stirBy = null; W.ketel = null; } release(W); }
+  function drop(n, W) { W.sack.visible = false; W.tilt = 0; release(W); }
   function abort(n, W) { drop(n, W); W.plan = []; W.step = null; W.path = null; const home = homeOf(n); if (Math.hypot(n.position.x - home.x, n.position.z - home.z) > 0.12) { const p = findPath(n.position, home); if (p) { W.plan = [{ go: { ...home, fx: bowlOf(n).x, fz: bowlOf(n).z, home: true } }]; } else { n.position.set(home.x, 0, home.z); } } W.t = rnd(4, 8); }
   function reset(n) {
     const W = n.userData.work; if (!W) return;
@@ -408,9 +397,9 @@ export function createNaknikWork(deps) {
     W.paddle.visible = false; n.userData.body.position.y = 0; W.t = rnd(3, 9);
   }
 
-  // the sack follows both fists, the paddle runs from the paddle hand into the bowl or the ketel
+  // the sack follows both fists; at the table the scoop works between his tub and the bowl
   function props(n, W, dt) {
-    const stirring = (W.pose === 'stir' && !W.plan.length) || (W.pose === 'ketel' && W.circling);
+    const stirring = W.pose === 'stir' && !W.plan.length;
     if (!W.sack.visible && !stirring) { W.paddle.visible = false; return; }
     hands(n);
     if (W.sack.visible && W.floor) { W.sack.position.set(0, 0, W.floor); W.sack.rotation.set(0, 0, 0); W.sack.userData.set = false; } // it rolls on the floor in front of him
@@ -421,28 +410,30 @@ export function createNaknikWork(deps) {
       n.worldToLocal(tmp); W.sack.position.lerp(tmp, W.sack.userData.set ? Math.min(1, dt * 20) : 1); W.sack.userData.set = true;
       W.sack.rotation.set(-W.tilt * 1.7, 0, 0);
     } else W.sack.userData.set = false;
-    if (stirring) {
+    if (stirring) { // the scoop rides the scoop hand, its cup aimed at the tub on the way down and at the bowl on the way up
       W.paddle.visible = W.pp.on > 0.7;
-      const k = W.pose === 'ketel' ? W.ketel : null;
-      const r = k ? 0.3 : 0.18, cx = k ? k.x : bowlOf(n).x, cz = k ? k.z : bowlOf(n).z, cy = k ? 0.75 : 1.2;
-      // the blade circles in the pot; the shaft runs up to the fist
-      // the paddle rides the paddle hand (so it stays in the fist the same frame the arm moves); only its aim uses last frame's arm
       const arm = n.userData.arms[0]; if (W.paddle.parent !== arm) arm.add(W.paddle);
-      const tip = new THREE.Vector3(cx + Math.cos(W.ph) * r, cy, cz + Math.sin(W.ph) * r);
+      const dip = scoopDip(W), b = bowlOf(n), t = W.tubAt || b;
+      const tip = new THREE.Vector3(lerp(b.x, t.x, dip), lerp(1.24, 1.04, dip), lerp(b.z, t.z, dip));
       const ws = arm.getWorldScale(tmp).y || 1, inv = arm.matrixWorld.clone().invert();
-      const fl = new THREE.Vector3(0, -0.68, 0.05), tl = tip.applyMatrix4(inv), dir = tl.sub(fl), len = dir.length() * ws; dir.normalize();
-      W.paddle.scale.setScalar(1 / ws);
-      W.paddle.position.copy(fl).addScaledVector(dir, -0.14 / ws);
+      const fl = new THREE.Vector3(0, -0.68, 0.05), dir = tip.applyMatrix4(inv).sub(fl).normalize();
+      W.paddle.scale.setScalar(0.75 / ws); W.paddle.position.copy(fl);
       W.paddle.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-      W.paddle.userData.shaft.scale.y = len + 0.14; W.paddle.userData.blade.position.set(0, -(len + 0.14), 0);
+      W.paddle.userData.fill.visible = Math.sin(W.ph * 0.5) < 0; // full on the way up to the bowl
     }
   }
+  function placeTub(n, W) { // on the table between him and the bowl, a hand's width to his right
+    const h = homeOf(n), b = bowlOf(n), dx = b.x - h.x, dz = b.z - h.z, d = Math.hypot(dx, dz) || 1, fx = dx / d, fz = dz / d;
+    const r = Math.min(0.9, Math.max(0.45, d * 0.5)); // from the bowl
+    W.tubAt = { x: b.x - fx * r - fz * 0.12, z: b.z - fz * r + fx * 0.12 }; W.tub.position.set(W.tubAt.x, 0.96, W.tubAt.z);
+  }
 
-  // per frame, once: ketels, sacks left on the racks, pour streams
+  // per frame, once: the weeg- en zeefhoek, sacks left on the racks, pour streams
   function tick(dt) {
-    updateKetels(dt);
+    gear.update(dt);
+    for (const [n, t] of tubs) if (t.visible && !n.parent) t.visible = false;
     for (let i = placed.length - 1; i >= 0; i--) { placed[i].life -= dt; if (placed[i].life <= 0) { scene.remove(placed[i].s); placed.splice(i, 1); } }
     for (let i = streams.length - 1; i >= 0; i--) { const s = streams[i]; s.t -= dt; s.m.material.opacity = 0.8 * Math.min(1, s.t / 0.3); if (s.t <= 0) { scene.remove(s.m); s.m.material.dispose(); streams.splice(i, 1); } }
   }
-  return { update, reset, tick, ketels, findPath, buildGrid, busy, placed };
+  return { errand: (n, kind) => { const W = init(n); if (W.plan.length) return false; return planErrand(n, kind); }, update, reset, tick, findPath, buildGrid, busy, placed };
 }
