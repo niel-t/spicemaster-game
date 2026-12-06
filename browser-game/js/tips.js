@@ -73,7 +73,7 @@ export function createTips(d) {
     // Shooki: black tee, worn denim apron, stubble, the grin (cartoon of Tristan's photo, assets/face_shooki_sq.jpg)
     el.innerHTML = '<div class="st-av"><img src="./assets/face_shooki_sq.jpg" alt="Shooki"></div><div class="st-body"><div class="st-from">Shooki <span>· tip</span></div><div class="st-title"></div><div class="st-text"></div><div class="st-btns"><button class="st-ok">Tamam bro <small>[H]</small></button><button class="st-off">no more tips</button></div></div>';
     const css = document.createElement('style');
-    css.textContent = `#shookitip{position:fixed;left:16px;bottom:44px;z-index:9999;display:none;gap:12px;align-items:flex-start;width:min(430px,calc(100vw - 32px));padding:12px 14px;background:rgba(40,24,14,.95);border:2px solid #e8a33d;border-radius:14px 14px 14px 4px;box-shadow:0 6px 24px rgba(0,0,0,.45);color:#f3e6c8;font:400 14px/1.4 Rubik,Arial,sans-serif;animation:stIn .25s ease-out}
+    css.textContent = `#shookitip{position:fixed;left:16px;bottom:44px;z-index:61;display:none;gap:12px;align-items:flex-start;width:min(430px,calc(100vw - 32px));padding:12px 14px;background:rgba(40,24,14,.95);border:2px solid #e8a33d;border-radius:14px 14px 14px 4px;box-shadow:0 6px 24px rgba(0,0,0,.45);color:#f3e6c8;font:400 14px/1.4 Rubik,Arial,sans-serif;animation:stIn .25s ease-out}
 #shookitip .st-av img{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#b8642a;border:2px solid #e8a33d;display:block}
 #shookitip .st-from{font-weight:700;color:#e8a33d;font-size:12px;letter-spacing:.04em;text-transform:uppercase}#shookitip .st-from span{color:#c8a47a;font-weight:400}
 #shookitip .st-title{font:700 16px Rubik,Arial,sans-serif;color:#ffd36b;margin:2px 0 3px}#shookitip b{color:#fff}

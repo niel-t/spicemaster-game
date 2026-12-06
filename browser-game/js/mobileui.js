@@ -32,22 +32,37 @@ body.touch #touchUI .tp[data-k=pause]{min-width:44px;font-size:13px}
   .bz-gi span{font-size:11px!important}
 }
 
-/* ---------- Shooki's tips and the guide while a window is open: down at the bottom edge, not over the middle ---------- */
-body.touch.ui-modal #shookitip{bottom:calc(8px + env(safe-area-inset-bottom))!important;left:50%!important;transform:translateX(-50%);max-width:calc(100vw - 16px)}
-body.touch.ui-modal.pc-open #shookitip{bottom:calc(56px + env(safe-area-inset-bottom))!important}
-/* compact while a window is open: no face, the text cut to three lines (the full tip text is short anyway) */
-body.touch.ui-modal #shookitip{padding:8px 12px!important;width:min(520px,calc(100vw - 16px))!important}
-body.touch.ui-modal #shookitip .st-av{display:none}
-body.touch.ui-modal #shookitip .st-text{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-body.touch.ui-modal #shookitip .st-btns{margin-top:4px}
+/* ---------- Shooki's tips and the guide while a window is open (any input): docked at the bottom edge, and the window
+   shrinks by --dockH so nothing in it is covered. The street toast waits until the window closes (main.js pauses it) ---------- */
+body.ui-modal #toast{visibility:hidden!important}
+body.ui-modal #shookitip{bottom:calc(8px + var(--dockG,0px) + env(safe-area-inset-bottom))!important;top:auto!important;left:50%!important;transform:translateX(-50%)!important;max-width:calc(100vw - 16px)}
+body.ui-modal #shookitip{padding:8px 12px!important;width:min(560px,calc(100vw - 16px))!important}
+body.ui-modal #shookitip .st-av{display:none}
+body.ui-modal #shookitip .st-text{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+body.ui-modal #shookitip .st-btns{margin-top:4px}
+body.ui-paused #shookitip,body.ui-paused #guide{display:none!important}
+body.ui-docked #pc{bottom:var(--dockH,0px)}
+body.ui-docked #shop .gsBox{max-height:calc(100dvh - var(--dockH,0px) - 4vh - 8px)}
+body.ui-docked #ovz .ov-w{max-height:calc(100dvh - var(--dockH,0px) - 16px)}
+/* ---------- touch screens in a raid (upright phones, tablets): the tip folds into a one-line bubble under the minimap, off the WISSEL / RELOAD /
+   ACTIE buttons (QA 2026-12: tapping RELOAD hit "no more tips"); tap the bubble to read it, Tamam closes it ---------- */
+body.tip-up #shookitip{top:var(--tipT,172px)!important;bottom:auto!important;left:auto!important;right:var(--tipR,8px)!important;transform:none!important}
+body.tip-up #shookitip:not(.st-open){max-width:var(--tipW,calc(100vw - 140px))!important;width:auto!important;padding:4px 12px 4px 4px!important;border-radius:999px!important;align-items:center!important;cursor:pointer;gap:7px!important}
+body.tip-up #shookitip:not(.st-open) .st-text,body.tip-up #shookitip:not(.st-open) .st-btns{display:none!important}
+body.tip-up #shookitip:not(.st-open) .st-av img{width:28px!important;height:28px!important}
+body.tip-up #shookitip:not(.st-open) .st-title{font-size:12.5px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.tip-up #shookitip:not(.st-open) .st-from{font-size:9.5px!important}
+body.tip-up #shookitip:not(.st-open) .st-from span:after{content:' · tap to read'}
+body.tip-up #shookitip.st-open{width:min(460px,calc(100vw - 16px))!important;right:8px!important}
+body.tip-up #shookitip.st-open .st-text{-webkit-line-clamp:unset!important;display:block!important;max-height:40vh;overflow:auto}
 /* phone on its side: a compact card between the stick and the ACTIE button, above the pills */
 @media (max-height:500px) and (orientation:landscape){
   body.touch #shookitip{left:50%!important;transform:translateX(-50%);width:min(460px,calc(100vw - 330px))!important;max-height:calc(100vh - 110px);overflow:hidden}
   body.touch #shookitip .st-text{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-  body.touch.ui-modal #shookitip{width:min(560px,calc(100vw - 24px))!important;padding:6px 10px!important}
-  body.touch.ui-modal #shookitip .st-av{display:none}
-  body.touch.ui-modal #shookitip .st-text{-webkit-line-clamp:2}
-  body.touch.ui-modal #shookitip .st-btns{margin-top:3px}
+  body.ui-modal #shookitip{width:min(560px,calc(100vw - 24px))!important;padding:6px 10px!important}
+  body.ui-modal #shookitip .st-text{-webkit-line-clamp:2}
+  body.ui-modal #shookitip .st-btns{margin-top:3px}
+  #guide.g-dock canvas{display:none}#guide.g-dock .g-text{-webkit-line-clamp:2}
 }
 
 /* ---------- Overzicht ---------- */
@@ -110,7 +125,51 @@ export function initMobileUI({ state }) {
     const modal = pc || MODALS.some(shown);
     B.classList.toggle('ui-modal', modal); B.classList.toggle('pc-open', pc);
     B.classList.toggle('in-dialogue', !!state.inDialogue || shown('dialogue'));
+    B.classList.toggle('ui-paused', shown('smePause'));
+    dockTick(modal);
+    tipUpTick();
     if (modal) labelTables();
+  }
+  // room for Shooki at the bottom while a window is open: --dockG (his tutorial card) and --dockH (card + tip)
+  let dockKey = '';
+  function dockTick(modal) {
+    const g = document.getElementById('guide'), t = document.getElementById('shookitip');
+    const gh = modal && g && g.classList.contains('g-dock') && shown('guide') ? g.offsetHeight + 8 : 0;
+    const th = modal && t && shown('shookitip') ? t.offsetHeight + 8 : 0;
+    const k = gh + ',' + th; if (k === dockKey) return; dockKey = k;
+    const R = document.documentElement.style;
+    R.setProperty('--dockG', gh + 'px'); R.setProperty('--dockH', (gh || th ? gh + th + 8 : 0) + 'px');
+    B.classList.toggle('ui-docked', !!(gh || th));
+  }
+  // an upright phone in a raid: the tip is a bubble at the top until tapped (see CSS above)
+  let tipTitle = '';
+  function tipUpTick() {
+    const up = B.classList.contains('touch') && B.classList.contains('in-mission') && !B.classList.contains('hux-compact'); // phones held upright and tablets; a phone on its side has its own bubble (hudlayout.js)
+    B.classList.toggle('tip-up', up);
+    const el = document.getElementById('shookitip'); if (!el) return;
+    if (!el.dataset.tipUp) { el.dataset.tipUp = '1'; el.addEventListener('click', (e) => { if (!B.classList.contains('tip-up') || el.classList.contains('st-open') || e.target.closest('button,a')) return; e.stopPropagation(); el.classList.add('st-open'); }, true); }
+    const k = (el.querySelector('.st-title') || {}).textContent || ''; if (k !== tipTitle) { tipTitle = k; if (up) el.classList.remove('st-open'); }
+    if (up && shown('shookitip') && !el.classList.contains('st-open')) placeTipUp(el);
+  }
+  // the first free spot next to the minimap / score card that doesn't touch the raid HUD or a touch button
+  function placeTipUp(el) {
+    const W = innerWidth, h = el.offsetHeight || 44, MIN = 140;
+    const rects = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
+    const map = rects('#nvMap')[0], score = rects('#nvScore')[0];
+    const obs = rects('#objective,#nvHud,#nvScore,#nvThreat,#nvPark,#nvMap,#money,#touchUI .tp,[id^=tb]');
+    const spots = [];
+    if (map) spots.push([map.bottom + 8, W - 8], [map.top, map.left - 8]);
+    if (score) spots.push([score.top, score.left - 8], [score.bottom + 8, W - 8]);
+    spots.push([172, W - 8]);
+    for (const [t, edge] of spots) {
+      const band = obs.filter((r) => r.top < t + h && r.bottom > t);
+      if (band.some((r) => r.left < edge && r.right > edge - MIN)) continue; // something sits where the bubble would be
+      const left = Math.max(8, ...band.filter((r) => r.right <= edge - MIN).map((r) => r.right + 8));
+      if (edge - left < MIN) continue;
+      const R = document.documentElement.style;
+      R.setProperty('--tipT', Math.round(t) + 'px'); R.setProperty('--tipR', Math.round(W - edge) + 'px'); R.setProperty('--tipW', Math.round(Math.min(360, edge - left)) + 'px');
+      return;
+    }
   }
   setInterval(tick, 250);
 
