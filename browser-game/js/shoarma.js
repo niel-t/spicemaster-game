@@ -16,16 +16,47 @@
 import { mk } from './buurtfolk.js';
 import { PORSJEE } from './henk.js';
 
-// ---------------------------------------------------------------- what is parked and driving here (Tristan 2026-12-06: "have them drive fancy cars")
-// Side profiles for js/vehicles.js makeCar (x forward, y up), in the same form as the Tryshtahn showroom cars: a long saloon with a star
-// on the grille, a square G-wagen, a sports saloon and Henk's 911 shape. Black, white, silver and gunmetal, polished, chrome hubs.
+// ---------------------------------------------------------------- what is parked and driving here (Tristan 2026-12-06: "they all have fancy
+// SUVs and sports cars, all detailed models")
+// Side profiles for js/vehicles.js makeCar (x forward, y up) with M.fancy (clean paint, body-colour bumpers, no stripes) and an
+// extra(c) that adds what makes each one that car: roof rails and running boards, a spare wheel on the back door, quad exhausts,
+// a light bar across the tail, daytime running lights, a glass roof, splitters, diffusers and spoilers. makeCar merges the extras
+// with the rest, so a fancy car is the same five draw calls as a Kadett.
+const mat = (c, color, metal = 0.1, rough = 0.5) => new c.THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough });
+function trim(c, o) {
+  const { box, cyl, K, pm, L, Lb, top, W, noseX, tailX } = c, RED = mat(c, 0xd8141c), WHITE = mat(c, 0xf4f8ff), mid = (L - Lb) / 2;
+  for (const z of o.ex || []) { cyl(0.05, 0.055, 0.18, K.chrome, 10, -Lb - 0.03, o.exY || 0.3, z, 'x'); cyl(0.036, 0.036, 0.185, K.black, 8, -Lb - 0.032, o.exY || 0.3, z, 'x'); } // exhaust tips
+  if (o.bar) box(0.03, 0.05, W - 0.56, RED, tailX(o.bar) - 0.012, o.bar, 0); // a light bar across the tail
+  if (o.drl) for (const s of [1, -1]) { box(0.05, 0.075, 0.44, K.lens, noseX(o.drl) + 0.0, o.drl, s * (W / 2 - 0.32)); box(0.03, 0.02, 0.44, WHITE, noseX(o.drl - 0.06) + 0.006, o.drl - 0.06, s * (W / 2 - 0.32)); } // slim LED headlamps with a running-light strip
+  if (o.bar) for (const s of [1, -1]) box(0.05, 0.085, 0.42, RED, tailX(o.bar) - 0.004, o.bar, s * (W / 2 - 0.3)); // and slim tail lamps
+  if (o.pano) { box(o.pano[1], 0.014, W * 0.56, K.black, o.pano[0], top + 0.008, 0); box(o.pano[1] - 0.1, 0.02, W * 0.5, K.glass, o.pano[0], top + 0.012, 0); } // a glass roof
+  if (o.rails) for (const s of [1, -1]) { box(o.rails[1], 0.035, 0.045, K.chrome, o.rails[0], top + 0.07, s * (W / 2 - 0.17)); for (const e of [-0.45, 0.45]) box(0.08, 0.07, 0.045, K.chrome, o.rails[0] + e * o.rails[1], top + 0.035, s * (W / 2 - 0.17)); }
+  if (o.steps) for (const s of [1, -1]) box(L + Lb - 2.3, 0.05, 0.17, K.chrome, mid, 0.37, s * (W / 2 + 0.05)); // running boards
+  if (o.flares) for (const wx of [L - 0.72, -Lb + 0.72]) for (const s of [1, -1]) { const fl = new c.THREE.Mesh(new c.THREE.TorusGeometry(o.flares + 0.1, 0.045, 6, 14, Math.PI), K.black); fl.position.set(wx, o.flares, s * (W / 2 + 0.01)); c.g.add(fl); } // black wheel-arch flares
+  if (o.split) { box(0.16, 0.03, W - 0.16, K.black, L + 0.06, 0.29, 0); for (const s of [1, -1]) box(0.05, 0.14, 0.42, K.black, noseX(0.44) + 0.004, 0.44, s * (W / 2 - 0.36)); } // splitter and intakes
+  if (o.diff) { box(0.1, 0.13, W - 0.5, K.black, -Lb - 0.03, 0.31, 0); for (let i = -2; i <= 2; i++) box(0.14, 0.11, 0.02, K.steel, -Lb - 0.04, 0.3, i * 0.2); } // diffuser fins
+  if (o.lip) box(0.16, 0.035, W - 0.24, o.lipBlack ? K.black : pm, -Lb + 0.12, o.lip, 0); // a spoiler lip on the tail
+  if (o.vents) for (const s of [1, -1]) { box(0.5, 0.02, 0.14, K.black, o.vents[0], o.vents[1], s * 0.34); box(0.3, 0.16, 0.02, K.black, o.side || -0.7, 0.62, s * (W / 2 + 0.006)); } // bonnet vents, side intakes
+  if (o.star) { cyl(0.1, 0.1, 0.02, K.chrome, 18, noseX(o.star) + 0.02, o.star, 0, 'x'); cyl(0.07, 0.07, 0.024, K.black, 14, noseX(o.star) + 0.02, o.star, 0, 'x'); cyl(0.02, 0.02, 0.03, K.chrome, 6, noseX(o.star) + 0.022, o.star, 0, 'x'); }
+  if (o.spare) { cyl(0.37, 0.37, 0.2, K.black, 18, -Lb - 0.13, 1.08, 0, 'x'); cyl(0.31, 0.31, 0.03, K.chrome, 18, -Lb - 0.235, 1.08, 0, 'x'); cyl(0.12, 0.12, 0.035, K.black, 12, -Lb - 0.24, 1.08, 0, 'x'); }
+  if (o.frog) for (const s of [1, -1]) { cyl(0.13, 0.13, 0.05, K.chrome, 14, 1.74, 0.74, s * 0.58, 'x'); cyl(0.105, 0.105, 0.06, K.lens, 12, 1.75, 0.74, s * 0.58, 'x'); } // the 911's round lamps
+  if (o.ledbar) box(0.06, 0.05, W * 0.6, WHITE, L - 1.0, top + 0.05, 0); // a light bar on the roof
+}
+const SALOON_D = { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], boot: [7, 6] };
 export const FANCY_CARS = [
-  { n: 'Sterrenklasse S', W: 1.95, r: 0.1, wr: 0.37, chromeHub: true, lights: 'rect', body: [[-2.62, 0.33], [2.62, 0.33], [2.68, 0.84], [1.4, 0.96], [0.55, 1.44], [-1.2, 1.47], [-2.08, 1.02], [-2.68, 0.96]], glass: [[1.3, 0.98], [0.56, 1.39], [-1.15, 1.42], [-1.95, 1.02]], d: { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], boot: [7, 6] } },
-  { n: 'Geländekaas G', W: 1.96, r: 0.06, wr: 0.41, chromeHub: true, lights: 'rect', body: [[-2.32, 0.44], [2.32, 0.44], [2.38, 1.08], [1.42, 1.14], [1.18, 1.98], [-2.26, 2.0], [-2.32, 1.12]], glass: [[1.32, 1.16], [1.15, 1.9], [-2.16, 1.92], [-2.22, 1.17]], d: { ws: [3, 4], rw: [6, 5, 0.1, 0.92], hood: [2, 3], grille: 'slats', gw: 0.82, gh: 0.26 } },
-  { n: 'Kaas M5', W: 1.88, r: 0.12, wr: 0.35, chromeHub: true, lights: 'rect', body: [[-2.42, 0.3], [2.46, 0.3], [2.52, 0.78], [1.3, 0.9], [0.45, 1.36], [-1.1, 1.38], [-1.95, 0.98], [-2.47, 0.92]], glass: [[1.2, 0.92], [0.46, 1.31], [-1.06, 1.33], [-1.82, 0.98]], d: { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], boot: [7, 6] } },
-  PORSJEE,
+  { n: 'Geländekaas G63', W: 1.98, r: 0.06, wr: 0.42, tum: 0.04, fancy: true, chromeHub: true, lights: 'round', body: [[-2.32, 0.46], [2.32, 0.46], [2.38, 1.1], [1.42, 1.16], [1.2, 2.0], [-2.26, 2.02], [-2.32, 1.14]], glass: [[1.32, 1.18], [1.17, 1.92], [-2.16, 1.94], [-2.22, 1.19]],
+    d: { ws: [3, 4], rw: [6, 5, 0.1, 0.92], hood: [2, 3], grille: 'slats', gw: 0.86, gh: 0.3, gy: 0.82 }, extra: (c) => trim(c, { ex: [0.6, 0.75, -0.6, -0.75], exY: 0.42, rails: [-0.5, 2.6], steps: 1, flares: 0.44, spare: 1, star: 0.82, ledbar: 1 }) },
+  { n: 'Rangekaas Sport', W: 2.0, r: 0.14, wr: 0.42, fancy: true, chromeHub: true, lights: 'rect', body: [[-2.42, 0.42], [2.42, 0.42], [2.48, 1.02], [1.35, 1.12], [0.72, 1.78], [-1.9, 1.8], [-2.38, 1.2], [-2.48, 1.1]], glass: [[1.25, 1.14], [0.72, 1.72], [-1.85, 1.74], [-2.2, 1.2]],
+    d: { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], grille: 'slats', gw: 1.0, gh: 0.2, gy: 0.9 }, extra: (c) => trim(c, { ex: [0.6, -0.6], exY: 0.36, bar: 1.02, drl: 0.56, pano: [-0.55, 2.2], rails: [-0.6, 2.2], vents: [1.7, 1.09], side: 1.0, lip: 1.82, lipBlack: 1, diff: 1 }) },
+  { n: 'Uruskaas', W: 2.02, r: 0.12, wr: 0.43, fancy: true, chromeHub: true, lights: 'rect', body: [[-2.45, 0.4], [2.5, 0.4], [2.56, 0.92], [1.45, 1.05], [0.5, 1.6], [-0.9, 1.62], [-2.1, 1.2], [-2.5, 1.1]], glass: [[1.3, 1.07], [0.5, 1.54], [-0.9, 1.56], [-1.9, 1.2]],
+    d: { ...SALOON_D, grille: 'intake', gw: 1.3, gh: 0.26, gy: 0.5 }, extra: (c) => trim(c, { ex: [0.5, 0.64, -0.5, -0.64], exY: 0.34, bar: 0.98, drl: 0.86, pano: [-0.2, 1.2], flares: 0.45, split: 1, diff: 1, lip: 1.24, vents: [1.9, 1.0], side: -1.2 }) },
+  { ...PORSJEE, n: 'Porsjee 911 Turbo', fancy: true, extra: (c) => trim(c, { ex: [0.3, 0.42, -0.3, -0.42], exY: 0.28, bar: 0.68, frog: 1, split: 1, diff: 1 }) },
+  { n: 'Lambokaas', W: 1.98, r: 0.06, wr: 0.34, tum: 0.16, fancy: true, chromeHub: true, lights: 'none', wing: true, body: [[-2.1, 0.25], [2.1, 0.25], [2.2, 0.5], [0.6, 0.82], [-0.2, 1.12], [-1.2, 1.08], [-2.1, 0.82]], glass: [[0.5, 0.86], [-0.18, 1.08], [-1.0, 1.05], [-1.3, 0.86]],
+    d: { ws: [3, 4], rw: [6, 5, 0.2, 0.8, 0.8], louvre: true, grille: 'intake', gw: 1.3, gh: 0.1, gy: 0.36 }, extra: (c) => trim(c, { ex: [0.12, 0.26, -0.12, -0.26], exY: 0.4, bar: 0.7, drl: 0.46, split: 1, diff: 1, vents: [1.3, 0.72], side: -0.9 }) },
+  { n: 'Kaas GT', W: 1.96, r: 0.14, wr: 0.36, tum: 0.14, fancy: true, chromeHub: true, lights: 'rect', body: [[-2.2, 0.28], [2.5, 0.28], [2.56, 0.7], [0.75, 0.86], [-0.05, 1.26], [-0.9, 1.28], [-1.9, 0.95], [-2.25, 0.86]], glass: [[0.65, 0.88], [-0.05, 1.21], [-0.88, 1.23], [-1.7, 0.94]],
+    d: { ...SALOON_D, grille: 'slats', gw: 0.9, gh: 0.18, gy: 0.5 }, extra: (c) => trim(c, { ex: [0.4, 0.54, -0.4, -0.54], exY: 0.28, bar: 0.76, drl: 0.5, split: 1, diff: 1, lip: 0.94, vents: [1.6, 0.8], side: 1.1, star: 0.5 }) },
 ];
-export const FANCY_PAINT = [0x111114, 0x111114, 0xf2f2f0, 0xa8aeb4, 0x2a2e34, 0x0f1a2e];
+export const FANCY_PAINT = [0x111114, 0xf2f2f0, 0x111114, 0xa8aeb4, 0x2a2e34, 0xe8b820, 0x111114, 0xc8102e, 0x4a5a3a, 0xe87a1a, 0x0f1a2e]; // mostly black, white and grey; a yellow, a red, a matte green and an orange for the sports cars
 
 // ar: the name in Arabic (with tatweel ـ stretching a letter, as on a painted sign), top: the small word above it
 export const SHOPS = [

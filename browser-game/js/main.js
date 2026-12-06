@@ -679,8 +679,8 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   if (opt.color == null && !opt.y) return oldHouse(x, z, w, d, h, facing, mi, shopSign, opt); // the Zaanse wooden look stays for Hotel Kaasland and the clock house
   const g = new THREE.Group(); g.position.set(x, opt.y || 0, z); g.rotation.y = facing; scene.add(g);
   g.userData.fade = 1; fadeables.push(g);
-  const K = kit(); // small detail (chimney, gutters, plinth, flower boxes...) baked into one mesh at the end
-  const FL = !!opt.flat, blk = FL ? Math.abs(Math.floor((x + z * 3) / 37)) : 0; // (2026-12-06) De Zandwijk: a stretch of a worn galerijflat, one block colour every ~37 m
+  const FL = !!opt.flat, K = FL ? flatKit() : kit(), // small detail (chimney, gutters, plinth, flower boxes...) baked into one mesh at the end; a flat's kit paints with the flat atlas
+    blk = FL ? Math.abs(Math.floor((x + z * 3) / 37)) : 0; // (2026-12-06) De Zandwijk: a stretch of a worn galerijflat, one block colour every ~37 m
   if (FL) h = opt.simple ? h : 12.1;
   const col = opt.color ?? VICE[mi % VICE.length], wall = FL ? brickMats[[3, 5, 1, 2][blk % 4]] : opt.brick ? brickMats[mi % brickMats.length] : clapMat(col);
   const kind = opt.gable ?? ['point', 'bell', 'point', 'step', 'point', 'bell'][mi % 6];
@@ -777,35 +777,102 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
 // galerijflat: a tall shop plinth, three floors of front doors and windows behind concrete galleries, a flat roof with a parapet.
 // Worn: grimy streaks under the galleries, a boarded window, satellite dishes, washing, a bike and junk left on the gallery, a rusty
 // railing. Everything in the kit mesh, so a flat costs what a canal house costs.
+// (later that day: "the buildings should have more textures, details") the flat's printed detail: one atlas of sixteen cells
+// (weathered concrete, a parapet panel, four windows, two doors, a roller shutter, an air-conditioner, the bell panel, glass
+// blocks, a vent, plinth tiles), drawn light so the vertex colour tints it. Every part of a flat is in one kit mesh with this
+// material (flatKit), so the textures cost no draw call.
+const FC = { PLAIN: 0, CONC: 1, PANEL: 2, WIN_A: 3, WIN_B: 4, WIN_C: 5, BOARD: 6, DOOR_A: 7, DOOR_B: 8, SHUTTER: 9, AC: 10, BELLS: 11, BLOCKS: 12, VENT: 13, TILE: 14, WIN_D: 15 };
+let flatAt = null;
+function flatAtlas() {
+  if (flatAt) return flatAt;
+  const N = 4, S = IS_PHONE ? 128 : 256, rnd = (() => { let q = 7; return () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; })();
+  const map = canvasTex(N * S, N * S, (c) => {
+    const cell = (k, fn) => { c.save(); c.translate((k % N) * S, Math.floor(k / N) * S); c.beginPath(); c.rect(0, 0, S, S); c.clip(); c.scale(S / 256, S / 256); fn(); c.restore(); };
+    const speck = (n, a, col = '0,0,0') => { for (let q = 0; q < n; q++) { c.fillStyle = `rgba(${col},${a * rnd()})`; c.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 3, 1 + rnd() * 3); } };
+    const streak = (n, a) => { for (let q = 0; q < n; q++) { const x = rnd() * 256, l = 40 + rnd() * 180, g = c.createLinearGradient(0, 0, 0, l); g.addColorStop(0, `rgba(40,34,26,${a})`); g.addColorStop(1, 'rgba(40,34,26,0)'); c.fillStyle = g; c.fillRect(x, 0, 3 + rnd() * 10, l); } };
+    const frame = (col = '#f0ece0') => { c.fillStyle = col; c.fillRect(0, 0, 256, 256); c.fillStyle = '#b8b2a2'; c.fillRect(0, 244, 256, 12); };
+    const glass = (x, y, w, h) => { const g = c.createLinearGradient(x, y, x + w * 0.3, y + h); g.addColorStop(0, '#6f8ca4'); g.addColorStop(0.35, '#2e4254'); g.addColorStop(1, '#141c24'); c.fillStyle = g; c.fillRect(x, y, w, h);
+      c.fillStyle = 'rgba(255,255,255,.13)'; c.beginPath(); c.moveTo(x + w * 0.1, y + h); c.lineTo(x + w * 0.3, y + h); c.lineTo(x + w * 0.62, y); c.lineTo(x + w * 0.42, y); c.fill(); c.strokeStyle = '#3a3a36'; c.lineWidth = 3; c.strokeRect(x, y, w, h); };
+    cell(FC.PLAIN, () => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 256, 256); });
+    cell(FC.CONC, () => { c.fillStyle = '#eeeae0'; c.fillRect(0, 0, 256, 256); speck(900, 0.14); speck(300, 0.2, '255,255,255'); c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 2; for (const y of [64, 128, 192]) { c.beginPath(); c.moveTo(0, y); c.lineTo(256, y); c.stroke(); } streak(9, 0.3);
+      c.fillStyle = 'rgba(60,80,50,.12)'; c.beginPath(); c.ellipse(70, 230, 60, 22, 0, 0, 7); c.fill(); }); // a bit of moss at the foot
+    cell(FC.PANEL, () => { c.fillStyle = '#e6e2d6'; c.fillRect(0, 0, 256, 256); speck(500, 0.12); c.fillStyle = '#f6f2e6'; c.fillRect(14, 30, 228, 196); c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 3; c.strokeRect(14, 30, 228, 196); speck(300, 0.1); streak(7, 0.34);
+      for (const [x, y] of [[26, 42], [230, 42], [26, 214], [230, 214]]) { c.fillStyle = '#6a5a4a'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.fillStyle = 'rgba(120,70,30,.5)'; c.fillRect(x - 2, y, 4, 26); } }); // rusty bolts, weeping
+    cell(FC.WIN_A, () => { frame(); glass(16, 16, 224, 216); c.fillStyle = 'rgba(244,240,228,.86)'; c.fillRect(18, 120, 220, 110); c.strokeStyle = 'rgba(160,150,130,.5)'; c.lineWidth = 2; for (let x = 24; x < 238; x += 12) { c.beginPath(); c.moveTo(x, 122); c.lineTo(x + 3, 228); c.stroke(); } // a net curtain
+      c.fillStyle = '#3a6a34'; for (const [x, y, r] of [[60, 118, 16], [76, 104, 13], [48, 104, 11]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } c.fillStyle = '#a85a32'; c.fillRect(48, 124, 26, 18); c.fillStyle = '#f0ece0'; c.fillRect(124, 16, 8, 216); });
+    cell(FC.WIN_B, () => { frame(); glass(16, 16, 224, 216); c.fillStyle = '#d8d2c0'; for (let y = 20; y < 150; y += 11) c.fillRect(18, y, 220, 7); c.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 27; y < 150; y += 11) c.fillRect(18, y, 220, 2); c.fillStyle = '#d8d2c0'; c.save(); c.translate(60, 150); c.rotate(0.12); c.fillRect(0, 0, 150, 6); c.restore(); // blinds, one slat hanging
+      c.fillStyle = '#f0ece0'; c.fillRect(124, 16, 8, 216); });
+    cell(FC.WIN_C, () => { frame('#e8e2d0'); glass(16, 16, 224, 216); const cur = (x, w, col) => { c.fillStyle = col; c.fillRect(x, 18, w, 212); c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 3; for (let q = x + 8; q < x + w; q += 14) { c.beginPath(); c.moveTo(q, 18); c.lineTo(q - 3, 230); c.stroke(); } }; cur(18, 92, '#b8553a'); cur(150, 88, '#b8553a'); c.fillStyle = '#e8e2d0'; c.fillRect(124, 16, 8, 216); });
+    cell(FC.WIN_D, () => { frame(); glass(16, 16, 224, 216); c.fillStyle = 'rgba(250,240,200,.5)'; c.fillRect(18, 18, 220, 212); c.fillStyle = '#2a2a2a'; c.fillRect(150, 110, 60, 120); c.fillStyle = '#c8c0a8'; c.fillRect(40, 150, 80, 80); c.fillStyle = '#f0ece0'; c.fillRect(124, 16, 8, 216); c.fillStyle = '#e8b020'; c.fillRect(30, 30, 60, 40); c.fillStyle = '#2a2a2a'; c.font = '900 20px Arial'; c.fillText('TE', 36, 50); c.fillText('HUUR', 32, 68); }); // lit, a TE HUUR card in the corner
+    cell(FC.BOARD, () => { c.fillStyle = '#d8b888'; c.fillRect(0, 0, 256, 256); c.strokeStyle = 'rgba(110,70,30,.35)'; c.lineWidth = 2; for (let y = 6; y < 256; y += 9) { c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(80, y + 6 * rnd(), 170, y - 6 * rnd(), 256, y + 3); c.stroke(); } c.fillStyle = '#5a5a5a'; for (const [x, y] of [[14, 14], [242, 14], [14, 242], [242, 242], [128, 14], [128, 242]]) { c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); }
+      c.strokeStyle = '#1a1a1a'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(50, 170); c.bezierCurveTo(70, 80, 110, 200, 130, 110); c.bezierCurveTo(150, 60, 190, 190, 210, 100); c.stroke(); speck(300, 0.15); });
+    const door = (glassFn) => { c.fillStyle = '#f4f0e6'; c.fillRect(0, 0, 256, 256); c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 4; c.strokeRect(10, 6, 236, 246); glassFn(); c.fillStyle = '#c8c4b8'; c.fillRect(70, 150, 116, 12); c.fillStyle = '#2a2a2a'; c.fillRect(78, 154, 100, 4); // letterbox
+      c.fillStyle = '#d8d0b0'; c.beginPath(); c.arc(214, 136, 9, 0, 7); c.fill(); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(10, 226, 236, 26); speck(260, 0.12); streak(3, 0.2); };
+    cell(FC.DOOR_A, () => door(() => { glass(96, 20, 64, 108); c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 3; c.strokeRect(30, 172, 196, 44); }));
+    cell(FC.DOOR_B, () => door(() => { c.fillStyle = '#c4d2d8'; c.fillRect(30, 20, 196, 110); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; for (let x = 36; x < 226; x += 9) { c.beginPath(); c.moveTo(x, 22); c.lineTo(x, 128); c.stroke(); } c.strokeStyle = '#3a3a36'; c.lineWidth = 3; c.strokeRect(30, 20, 196, 110); }));
+    cell(FC.SHUTTER, () => { c.fillStyle = '#e4e2dc'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 14) { c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(0, y + 10, 256, 4); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(0, y, 256, 3); } speck(300, 0.14);
+      c.strokeStyle = '#c8102e'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(40, 190); c.bezierCurveTo(60, 90, 100, 210, 120, 120); c.bezierCurveTo(140, 70, 190, 200, 216, 110); c.stroke(); c.strokeStyle = '#1a1a1a'; c.lineWidth = 3; c.stroke(); });
+    cell(FC.AC, () => { c.fillStyle = '#f0eee8'; c.fillRect(0, 0, 256, 256); c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 4; c.strokeRect(4, 4, 248, 248); c.fillStyle = '#3a3e42'; c.beginPath(); c.arc(104, 128, 88, 0, 7); c.fill(); c.strokeStyle = '#d8d6d0'; c.lineWidth = 4; for (let r = 14; r < 88; r += 14) { c.beginPath(); c.arc(104, 128, r, 0, 7); c.stroke(); }
+      for (let a = 0; a < 6; a++) { c.beginPath(); c.moveTo(104, 128); c.lineTo(104 + Math.cos(a) * 88, 128 + Math.sin(a) * 88); c.stroke(); } c.fillStyle = 'rgba(0,0,0,.3)'; for (let y = 40; y < 220; y += 12) c.fillRect(206, y, 36, 5); streak(2, 0.3); });
+    cell(FC.BELLS, () => { c.fillStyle = '#d0d2d4'; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#6a6e72'; c.lineWidth = 5; c.strokeRect(3, 3, 250, 250); for (let r = 0; r < 4; r++) for (let q = 0; q < 2; q++) { const x = 20 + q * 116, y = 18 + r * 40; c.fillStyle = '#f6f4ea'; c.fillRect(x, y, 70, 26); c.fillStyle = '#2a2a2a'; c.fillRect(x + 6, y + 10, 30 + rnd() * 30, 4); c.fillStyle = '#3a3e42'; c.beginPath(); c.arc(x + 88, y + 13, 9, 0, 7); c.fill(); }
+      c.fillStyle = '#2a2e32'; c.fillRect(20, 184, 216, 54); c.fillStyle = '#6a6e72'; for (let x = 30; x < 230; x += 10) c.fillRect(x, 192, 4, 38); }); // the speaker grille
+    cell(FC.BLOCKS, () => { c.fillStyle = '#5a6a6a'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const g = c.createLinearGradient(x * 64, y * 64, x * 64 + 64, y * 64 + 64); g.addColorStop(0, '#d8eae8'); g.addColorStop(0.5, '#9ab8b8'); g.addColorStop(1, '#c4dcd8'); c.fillStyle = g; c.fillRect(x * 64 + 5, y * 64 + 5, 54, 54); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.strokeRect(x * 64 + 14, y * 64 + 14, 36, 36); } });
+    cell(FC.VENT, () => { c.fillStyle = '#e6e4de'; c.fillRect(0, 0, 256, 256); c.fillStyle = '#3a3e42'; for (let y = 24; y < 236; y += 22) c.fillRect(20, y, 216, 10); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 5; c.strokeRect(3, 3, 250, 250); streak(3, 0.3); });
+    cell(FC.TILE, () => { c.fillStyle = '#ece8dc'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.1})`; c.fillRect(x * 32 + 2, y * 32 + 2, 28, 28); } c.fillStyle = 'rgba(90,80,60,.35)'; for (let q = 0; q < 9; q++) c.fillRect(Math.floor(rnd() * 8) * 32, Math.floor(rnd() * 8) * 32, 32, 32); streak(4, 0.25); }); // some tiles gone
+  });
+  map.anisotropy = 4; map.generateMipmaps = true;
+  const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.82, metalness: 0.04 });
+  const uvOf = (k) => [(k % N + 0.5) / N, 1 - (Math.floor(k / N) + 0.5) / N];
+  const plain = (geo) => { const [pu, pv] = uvOf(FC.PLAIN), n = geo.attributes.position.count, a = new Float32Array(n * 2); for (let q = 0; q < n; q++) { a[q * 2] = pu; a[q * 2 + 1] = pv; } geo.setAttribute('uv', new THREE.BufferAttribute(a, 2)); return geo; };
+  const cellBox = (w, h, d, k) => { const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, cx = k % N, cy = Math.floor(k / N), m = 0.012; for (let q = 0; q < uv.count; q++) uv.setXY(q, (cx + m + uv.getX(q) * (1 - 2 * m)) / N, 1 - (cy + m + (1 - uv.getY(q)) * (1 - 2 * m)) / N); return geo; };
+  return (flatAt = { mat, plain, cellBox });
+}
+// a kit that paints with the flat atlas: box/cyl/geo are plain colour (their uv parked on the white cell), tex() is a textured box
+function flatKit() {
+  const K0 = kit(), A = flatAtlas();
+  return { box: (w, h, d, c, x, y, z, ry = 0, rx = 0, rz = 0) => K0.geo(A.plain(new THREE.BoxGeometry(w, h, d)), c, x, y, z, rx, ry, rz),
+    cyl: (rt, rb, h, c, x, y, z, seg = 8, rx = 0, ry = 0, rz = 0) => K0.geo(A.plain(new THREE.CylinderGeometry(rt, rb, h, seg)), c, x, y, z, rx, ry, rz),
+    geo: (g2, c, ...a) => K0.geo(A.plain(g2.clone()), c, ...a), tex: (w, h, d, k, c, x, y, z, ry = 0, rx = 0) => K0.geo(A.cellBox(w, h, d, k), c, x, y, z, rx, ry, 0), build: () => K0.build(A.mat) };
+}
 function flatFacade(K, g, w, d, h, F, mi, blk, shop, simple) {
   const r = (k) => Math.abs(Math.sin(mi * 12.9898 + k * 78.233 + blk * 3.1) * 43758.5453) % 1;
-  const CON = [0xb8b2a4, 0xa8a294, 0xc4bcaa, 0x9a968c][blk % 4], DIRT = 0x5a5448, FRAME = [0xe0dccf, 0x8a6a3a, 0xd8d0b8][blk % 3], GLASS = 0x2a343c;
-  K.box(w + 0.02, 0.3, d + 0.02, CON, 0, h + 0.15, 0); K.box(w + 0.02, 0.12, 0.08, DIRT, 0, h - 0.04, F + 0.03); // the roof parapet, rain streaks under it
+  const CON = [0xb8b2a4, 0xa8a294, 0xc4bcaa, 0x9a968c][blk % 4], DIRT = 0x5a5448, FRAME = [0xe0dccf, 0xc8b890, 0xd8d0b8][blk % 3], PAN = [0xb8b2a4, 0x8aa6b8, 0xc8a860, 0x9ab8a0, 0xb8b2a4][blk % 5];
+  for (let x = -w / 2; x < w / 2 - 0.01; x += w / Math.ceil(w / 2.4)) K.tex(w / Math.ceil(w / 2.4), 0.5, 0.1, FC.CONC, CON, x + w / Math.ceil(w / 2.4) / 2, h + 0.05, F + 0.03); // the roof edge: weathered concrete
+  K.box(w + 0.02, 0.3, d + 0.02, CON, 0, h + 0.15, 0);
+  if (!simple || r(40) < 0.5) { const lx = (r(41) - 0.5) * (w - 3); K.tex(2.2, 1.5, 2.4, FC.CONC, CON, lx, h + 1.05, -0.5); K.tex(0.9, 0.7, 0.06, FC.VENT, 0xd8d6d0, lx, h + 1.0, 0.72); K.cyl(0.02, 0.02, 2.2, 0x6a6e72, lx + 0.8, h + 2.6, -0.8, 4); K.box(0.6, 0.02, 0.02, 0x6a6e72, lx + 0.8, h + 3.3, -0.8); K.box(0.4, 0.02, 0.02, 0x6a6e72, lx + 0.8, h + 3.0, -0.8); } // the lift house, a vent, an aerial
+  for (let q = 0; q < 2; q++) K.tex(0.7, 0.5, 0.7, FC.VENT, 0xc8c6c0, (r(50 + q) - 0.5) * (w - 1.4), h + 0.55, -1.5 - q * 1.6); // roof vents
   if (simple) return;
-  K.box(w + 0.01, 0.35, 0.06, CON, 0, 3.85, F + 0.03); // the band over the shop plinth
+  K.tex(w + 0.01, 0.4, 0.06, FC.CONC, CON, 0, 3.82, F + 0.03); // the band over the shop plinth
+  if (!shop) { K.tex(0.34, 0.5, 0.05, FC.BELLS, 0xffffff, w * 0.28 - 0.85, 1.45, F + 0.06); if (r(60) < 0.45) K.tex(1.5, 2.1, 0.06, FC.SHUTTER, 0xc8c6c0, -w * 0.2, 1.3, F + 0.09); } // the bell panel by the door; some ground floors behind a roller shutter
+  const stair = mi % 4 === 0 && w >= 5.5 ? -w / 2 + 0.75 : null; // a stairwell lit by glass blocks on one plot in four
   for (let f = 0; f < 3; f++) {
-    const y = 4.0 + f * 2.7;
+    const y = 4.0 + f * 2.7, np = Math.ceil(w / 1.7), pw = w / np;
     K.box(w + 0.02, 0.16, 1.15, CON, 0, y, F + 0.575); K.box(w + 0.02, 0.06, 0.08, DIRT, 0, y - 0.1, F + 1.12); // the gallery floor, its dirty edge
-    if ((blk + f) % 3 === 0) { for (let x = -w / 2 + 0.2; x < w / 2; x += 0.24) K.cyl(0.018, 0.018, 0.95, 0x6a4a3a, x, y + 0.55, F + 1.1, 4); K.box(w + 0.02, 0.06, 0.08, 0x6a4a3a, 0, y + 1.04, F + 1.1); } // a rusty railing
-    else { K.box(w + 0.02, 0.9, 0.1, CON, 0, y + 0.53, F + 1.1); K.box(w + 0.02, 0.05, 0.12, 0xd8d2c4, 0, y + 1.0, F + 1.1); for (let x = -w / 2 + 0.6; x < w / 2; x += 1.9) K.box(0.18, 0.75, 0.02, DIRT, x + r(f * 3 + x) * 0.6, y + 0.5, F + 1.16); } // concrete parapet with streaks
+    for (let x = -w / 2 + 1.2; x < w / 2; x += 2.4) K.box(0.14, 0.2, 1.0, CON, x, y - 0.17, F + 0.55); // the concrete brackets under it
+    if ((blk + f) % 3 === 0) { for (let x = -w / 2 + 0.2; x < w / 2; x += 0.24) K.cyl(0.018, 0.018, 0.95, 0x6a4a3a, x, y + 0.55, F + 1.1, 4); K.box(w + 0.02, 0.06, 0.08, 0x6a4a3a, 0, y + 1.04, F + 1.1); K.box(w + 0.02, 0.04, 0.05, 0x6a4a3a, 0, y + 0.14, F + 1.1); } // a rusty railing
+    else { for (let q = 0; q < np; q++) K.tex(pw - 0.03, 0.92, 0.1, FC.PANEL, (q + f + blk) % 4 === 1 ? PAN : CON, -w / 2 + pw * (q + 0.5), y + 0.54, F + 1.1); K.box(w + 0.02, 0.05, 0.14, 0xd8d2c4, 0, y + 1.02, F + 1.1); } // parapet panels, one in four in the block's faded colour
     // the dwellings behind: a front door, a kitchen window, a living-room window; one window in a while boarded up
     let x = -w / 2 + 0.55, k = 0;
+    if (stair != null) { K.tex(1.1, 2.3, 0.06, FC.BLOCKS, 0xe8f0ee, stair, y + 1.25, F + 0.05); x = stair + 0.85; }
     while (x < w / 2 - 0.5) {
       const kind = (k + f + mi) % 3, q = r(f * 7 + k);
-      if (kind === 0 && x < w / 2 - 1.2) { K.box(0.95, 2.1, 0.06, FRAME, x + 0.48, y + 1.13, F + 0.04); K.box(0.8, 1.95, 0.07, [0x6a3a2a, 0x2a4a6a, 0x3a5a3a, 0x8a6a2a, 0x7a7a72][(k + blk) % 5], x + 0.48, y + 1.08, F + 0.05); x += 1.25; }
-      else { const ww = kind === 1 ? 0.9 : 1.4; if (x + ww > w / 2 - 0.3) break;
-        K.box(ww + 0.12, 1.3, 0.06, FRAME, x + ww / 2, y + 1.35, F + 0.04); K.box(ww, 1.18, 0.07, q < 0.12 ? 0xb89a6a : GLASS, x + ww / 2, y + 1.35, F + 0.05); // (plywood where a pane went)
-        if (q > 0.12 && q < 0.4) K.box(ww * 0.9, 0.5, 0.04, [0xe8e0d0, 0xc84a3a, 0x3a6a8a][k % 3], x + ww / 2, y + 1.68, F + 0.09); // a curtain half down
+      if (kind === 0 && x < w / 2 - 1.2) { K.box(0.98, 2.14, 0.05, FRAME, x + 0.48, y + 1.13, F + 0.035); K.tex(0.84, 2.0, 0.06, q < 0.5 ? FC.DOOR_A : FC.DOOR_B, [0x8a4a34, 0x3a6088, 0x4a7a4a, 0xb89038, 0xb8b8b0][(k + blk) % 5], x + 0.48, y + 1.08, F + 0.05);
+        K.box(0.2, 0.14, 0.03, 0xf4f0e0, x + 1.05, y + 1.75, F + 0.04); K.box(0.7, 0.03, 0.45, 0x5a4a3a, x + 0.48, y + 0.1, F + 0.3); x += 1.3; } // a house number, a doormat
+      else { const ww = kind === 1 ? 0.95 : 1.45; if (x + ww > w / 2 - 0.3) break;
+        K.tex(ww, 1.28, 0.07, q < 0.1 ? FC.BOARD : [FC.WIN_A, FC.WIN_B, FC.WIN_C, FC.WIN_D, FC.WIN_A][Math.floor(q * 49) % 5], q < 0.1 ? 0xffffff : FRAME === 0xe0dccf ? 0xffffff : 0xf0e8d8, x + ww / 2, y + 1.36, F + 0.05); K.box(ww + 0.1, 0.06, 0.16, 0xc8c2b4, x + ww / 2, y + 0.7, F + 0.1); // a window and its sill
+        if (q > 0.72 && kind === 2) K.tex(0.7, 0.5, 0.3, FC.AC, 0xe8e6e0, x + ww / 2, y + 0.38, F + 0.2); // an air-conditioner under the window
         x += ww + 0.45; }
       k++;
     }
     // what is left on the gallery: a satellite dish, washing on a rack, a bike, a plastic chair, bags of rubbish
     const t = r(f * 11 + 5), gx = -w / 2 + 0.8 + r(f + 9) * (w - 1.6);
-    if (t < 0.4) { K.cyl(0.32, 0.32, 0.05, 0xe8e8e4, gx, y + 1.35, F + 1.18, 10, Math.PI / 2 - 0.4); K.cyl(0.02, 0.02, 0.4, 0x8a8a8a, gx, y + 1.1, F + 1.2, 4); }
+    if (t < 0.4) { K.cyl(0.32, 0.32, 0.05, 0xe8e8e4, gx, y + 1.35, F + 1.18, 10, Math.PI / 2 - 0.4); K.cyl(0.02, 0.02, 0.4, 0x8a8a8a, gx, y + 1.1, F + 1.2, 4); K.box(0.03, 0.03, 0.3, 0x6a6a6a, gx, y + 1.42, F + 1.34); }
     else if (t < 0.6) { K.box(1.0, 0.04, 0.4, 0xc8c8c8, gx, y + 1.2, F + 0.8); for (let i = 0; i < 4; i++) K.box(0.2, 0.42, 0.02, [0xd84a3a, 0xf2f0ea, 0x3a6aa8, 0xe8c040][(i + f) % 4], gx - 0.36 + i * 0.24, y + 0.98, F + 0.8); }
     else if (t < 0.75) { K.cyl(0.3, 0.3, 0.03, 0x1a1a1a, gx - 0.45, y + 0.38, F + 0.7, 10, 0, Math.PI / 2, Math.PI / 2); K.cyl(0.3, 0.3, 0.03, 0x1a1a1a, gx + 0.45, y + 0.38, F + 0.7, 10, 0, Math.PI / 2, Math.PI / 2); K.box(0.95, 0.04, 0.04, 0x2a5a8a, gx, y + 0.62, F + 0.7); }
     else if (t < 0.88) { K.box(0.45, 0.06, 0.45, 0xf2f0ea, gx, y + 0.5, F + 0.6); K.box(0.45, 0.5, 0.05, 0xf2f0ea, gx, y + 0.78, F + 0.38); }
     else for (let i = 0; i < 3; i++) K.geo(blobGeo(i + 1, 0), 0x1a1c1e, gx + i * 0.3, y + 0.3, F + 0.5 + (i % 2) * 0.2, 0, i, 0, 0.3, 0.32, 0.3);
+    if (r(f * 5 + 70) < 0.5) { const px = -w / 2 + 0.6 + r(f + 71) * (w - 1.2); K.box(0.5, 0.26, 0.26, 0x8a5a3a, px, y + 1.2, F + 1.22); for (let i = 0; i < 4; i++) K.geo(blobGeo(i + 1, 0), [0xc8402e, 0xf2c14e, 0x5f8a3c, 0xe87a9a][(i + f) % 4], px - 0.18 + i * 0.12, y + 1.42, F + 1.22, 0, i, 0, 0.12, 0.12, 0.12); } // a flower box on the parapet
+    K.cyl(0.07, 0.07, 0.1, 0xf4f2e4, -w / 2 + 0.4 + r(f + 80) * (w - 0.8), y + 2.5, F + 0.6, 8); // the gallery lamp under the floor above
   }
   for (const sx of [-1, 1]) if (r(sx + 20) < 0.5) K.box(0.08, h - 4, 0.1, 0x7a7a72, sx * (w / 2 - 0.1), (h + 4) / 2, F + 0.06); // a downpipe
 }
@@ -4387,7 +4454,7 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
   fmtH: (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`, onDelivered: (who) => { if (stats) stats.add('spoed'); if (brep && who === 'eddy') brep.add('kade', 0.5); } });
 { const sc = npcs.CAST.find((c) => c.id === 'shooki'); if (sc) { const show0 = sc.show; sc.show = () => show0() && !(spoed && spoed.shookiBusy()); } } // out with the Kangoo, or carrying bags in his own figure
 leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCars(), low: IS_PHONE, bubble: () => bubble(), say: (a, t, c) => say(a, t, c), personSay: (p, t, c) => personBubble(p, t, c || '#9a9a9a'), beep, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
-  quarterCar: (q, i) => (q === 'sand' && i % 3 !== 2 ? makeCar(THREE, canvasTex, { profile: FANCY_CARS[i % FANCY_CARS.length], paint: FANCY_PAINT[(i * 5) % FANCY_PAINT.length], rand: crand }) : null), // and its own traffic: mostly fancy cars
+  quarterCar: (q, i) => (q === 'sand' ? makeCar(THREE, canvasTex, { profile: FANCY_CARS[(i * 5 + 1) % FANCY_CARS.length], paint: FANCY_PAINT[(i * 4 + 2) % FANCY_PAINT.length], rand: crand }) : null), // and its own traffic: SUVs and sports cars
   quarterFolk: (q, i) => (q === 'sand' && i % 5 !== 3 ? makePerson({ ps2: zandLook(i + 12) }) : null), // De Zandwijk dresses its own walkers (js/shoarma.js); one in five is an ordinary Kaaslander
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
