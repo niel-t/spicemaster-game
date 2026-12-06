@@ -144,11 +144,16 @@ export function createStreetFolk({ scene, lam, mat, box, beep }) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.34), [side, side, plain, plain, side, side]); m.castShadow = true;
     const g = new THREE.Group(); g.add(m); return g;
   }
+  const balloons = [];
+  // once a frame, after the walkers: a balloon whose child was not walked this frame (stayed home from the rain, knocked
+  // over, running off) hides with it instead of hanging where it was last
+  function sweep() { const now = performance.now(); for (const b of balloons) if (now - b.t > 250) b.g.visible = b.line.visible = false; }
   function helium(col) { // a party balloon on a string, tied to a child's wrist
     const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshPhongMaterial({ color: col, shininess: 90, specular: 0xffffff })); b.scale.y = 1.15; g.add(b);
     const knot = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.05, 6), b.material); knot.position.y = -0.19; knot.rotation.x = Math.PI; g.add(knot);
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xeeeeee }));
-    scene.add(g); scene.add(line); return { g, line, vy: 0 };
+    g.visible = line.visible = false; // hidden until its child walks (update() shows it, sweep() hides it again): it used to sit at the
+    scene.add(g); scene.add(line); const rec = { g, line, vy: 0, t: -1 }; balloons.push(rec); return rec; // world origin, a red ball in the road (Tristan 2026-12-06)
   }
 
   // things walked alongside (main.js moves them; they are built facing +X with the handle at -X)
@@ -275,8 +280,10 @@ export function createStreetFolk({ scene, lam, mat, box, beep }) {
       if (cp.balloon) { // bob on its string above the child's free hand
         const b = cp.balloon, kidHand = cp.obj.userData.arms[kidLeft ? 1 : 0]; kidHand.updateWorldMatrix(true, false);
         tmp.set(0, -0.7, 0.05).applyMatrix4(kidHand.matrixWorld);
+        b.t = performance.now(); const far = b.g.position.distanceToSquared(tmp) > 9; // more than 3 m off (just shown, or back after a while): snap, don't fly across the street
         const t = performance.now() / 1000, tx = tmp.x - wk.dir * (moving ? 0.25 : 0.05) + Math.sin(t * 1.3 + w.id) * 0.06, ty = tmp.y + 0.95, tz = tmp.z + Math.cos(t * 1.1) * 0.06;
         b.g.position.x += (tx - b.g.position.x) * Math.min(1, dt * 4); b.g.position.y += (ty - b.g.position.y) * Math.min(1, dt * 6); b.g.position.z += (tz - b.g.position.z) * Math.min(1, dt * 4);
+        if (far) b.g.position.set(tx, ty, tz);
         b.g.rotation.z = (b.g.position.x - tmp.x) * -0.6;
         const ap = b.line.geometry.attributes.position; ap.setXYZ(0, tmp.x, tmp.y, tmp.z); ap.setXYZ(1, b.g.position.x, b.g.position.y - 0.2, b.g.position.z); ap.needsUpdate = true;
         b.g.visible = b.line.visible = w.visible && cp.obj.visible;
@@ -328,5 +335,5 @@ export function createStreetFolk({ scene, lam, mat, box, beep }) {
   function mutter(w) { const f = w.userData.folk; return f ? { text: pick(f.a.mutters), col: f.a.col, name: '' } : null; }
   // pose(p, hands): give any person the street-folk arm poses (the activists' picket uses it); change p.userData.folk.hands later
   function pose(p, hands) { const u = p.userData; u.folk = { id: 'pose', a: { hands }, name: '', hands: hands.slice(), head: 0, tmp: null, moving: false, props: {} }; install(p); return u.folk; }
-  return { dress, update, interact, mutter, pose, hold, ARCH, SLOTS };
+  return { dress, update, sweep, interact, mutter, pose, hold, ARCH, SLOTS };
 }
