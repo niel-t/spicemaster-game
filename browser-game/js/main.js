@@ -3851,6 +3851,7 @@ function updateStreet(dt) {
     }
     if (w.userData.folk) { folkCtx.dist = w.position.distanceTo(P); folk.update(w, dt, moving || u.inPlace > 0, folkCtx); }
   }
+  folk.sweep(); // balloons of kids that weren't walked this frame hide (js/streetfolk.js)
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) flashLight.intensity = 0; }
 }
 function tickBubble(o, dt) { const b = o.userData.bubble, bu = b && b.userData; if (bu && bu.life > 0) { bu.life -= dt; if (bu.life <= 0) b.visible = false; } }
