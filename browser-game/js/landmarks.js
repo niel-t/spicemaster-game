@@ -5,7 +5,7 @@
 //   Oud-Vettenburg      = het Centrum (Damrak, de Dam)             Centraal Frietstation, Paleis op de Damp, Frietmunttoren
 //   Hipsterheuvel       = Amsterdam-Noord (NDSM, Overhoeks)        A'KAAS Toren, OOG Filmmuseum, NDSMoothie-werf
 //   De Duistere Dokken  = Oosterdok / Oostelijk Havengebied        NEEMO, Kruidvaartmuseum + De Kaneel, Molen De Gierige
-//   De Zandwijk         = West (Westerpark, Spaarndammerbuurt)     Westershishafabriek, Het Woestijnschip, Ten Dadelmarkt
+//   De Zandwijk         = West (Westerpark, Spaarndammerbuurt)     Moskee Al-Nour, Het Woestijnschip, Ten Dadelmarkt (+ Westershishafabriek, unused)
 //   De Peperpijp        = De Pijp / Museumkwartier                 Brouwerij Heinekaas, Rijkskruidmuseum, De Vette Brug
 //   Schiptagat          = Schiphol                                 the I KAASTERDAM letters on the forecourt
 //
@@ -35,6 +35,7 @@ export const LANDMARKS = {
   gooyer: { name: 'Molen De Gierige', real: 'Molen De Gooyer', blurb: 'The tallest wooden mill in the country, next to a brewery. Grinds pepper on Tuesdays, beer the rest of the week.' },
   gashouder: { wide: true, name: 'Westershishafabriek', real: 'Westergasfabriek', blurb: 'The old gasworks: the gas went, the shisha came. The round gasholder is a concert hall, the chimney a lookout for the Paravim.' },
   hetschip: { wide: true, name: 'Het Woestijnschip', real: 'Het Schip', blurb: 'Amsterdamse School: brick that waves, windows that dance and a tower that has no purpose at all. The ship of the desert, says Ras al Gara.' },
+  moskee: { wide: true, name: 'Moskee Al-Nour', real: 'the Westermoskee', blurb: 'Amsterdam brick, a dome and two minarets, built by Dutch masons from the neighbourhood. On Friday at noon the whole street goes quiet, and after the prayer every shoarma zaak on the Lange straat is full. Visitors are welcome between prayers: shoes off at the door, tea in the courtyard.' },
   dadelmarkt: { name: 'Ten Dadelmarkt', real: 'Ten Katemarkt', blurb: 'Dates, nuts, olives, fabric, phone cases. Haggle hard: the first price is for tourists from Hipsterheuvel.' },
   brouwerij: { wide: true, name: 'Brouwerij Heinekaas', real: 'the old Heineken brewery', blurb: 'The old brewery, now an “experience”. You pay twenty-five guilders to watch a kettle and get two small beers.' },
   rijks: { wide: true, name: 'Rijkskruidmuseum', real: 'Rijksmuseum', blurb: 'The Nachtwacht hangs inside, and a painting of Eddy’s great-great-grandfather selling cumin. You can cycle right through the middle.' },
@@ -44,7 +45,7 @@ export const LANDMARKS = {
 // which landmark stands at which rotonde, west to east. Phones have one fewer dwarsstraat in a district, so they get the first two.
 export const WIJK_LANDMARKS = {
   lampas: ['centraal', 'paleis', 'munt'], nosh: ['adam', 'eye', 'ndsm'], docks: ['nemo', 'scheepvaart', 'gooyer'],
-  sand: ['gashouder', 'hetschip', 'dadelmarkt'], pijp: ['brouwerij', 'rijks', 'magerebrug'],
+  sand: ['moskee', 'hetschip', 'dadelmarkt'], pijp: ['brouwerij', 'rijks', 'magerebrug'],
 };
 // the island art at those rotondes
 export const WIJK_ART = { lampas: ['xxx', 'obelisk', 'tulips'], nosh: ['tree', 'tulips', 'tree'], docks: ['anchor', 'tree', 'tulips'], sand: ['palm', 'palm', 'tulips'], pijp: ['tulips', 'xxx', 'tree'] };
@@ -273,6 +274,35 @@ const B = {
     for (let r = 0; r < 3; r++) for (let x = -6; x <= 12; x += low ? 3.6 : 1.8) { K.box(1.1, 1.6, 0.14, WIN, X + x, 2.4 + r * 3.4, Z + 0.06); K.box(1.3, 0.1, 0.2, WHITE, X + x, 1.55 + r * 3.4, Z + 0.08); }
     bx(2.4, 9, 2.4, BRICK2, 6, 12, -4.8); cy(0, 1.8, 7, BRICK2, 6, 21, -6, 4, 0, Math.PI / 4); geo(new T.SphereGeometry(0.25, 8, 6), GOLD, 6, 28.2, -6);
     h.sign([['HET WOESTIJNSCHIP', 52]], 6, 0.85, 2, 3.9, 0.08, '#2a1a10', '#e8c868');
+  },
+  // (2026-12-06) the mosque of De Zandwijk, after the Westermoskee: Amsterdamse School brick under an Ottoman dome. A tiled
+  // courtyard behind a low wall with a gate, the ablution fountain under its own little dome, the prayer hall, two minarets.
+  moskee(h) {
+    const { bx, cy, wins, K, X, Z, T, low, geo } = h, TILE = 0x2a6a8a, TILE2 = 0x4a9ab8, LEAD = 0x6a8a84, FLOOR = 0xe8e0cc;
+    // the courtyard: a low brick wall with a stone coping, a tiled floor with a blue cross pattern
+    bx(25, 0.08, 10, FLOOR, 0, 0, 0); for (const x of [-6, 6]) bx(1.2, 0.1, 10, TILE, x, 0, 0); bx(25, 0.1, 1.2, TILE, 0, 0, -4.4); bx(25, 0.1, 0.5, TILE2, 0, 0, -0.5); bx(25, 0.1, 0.5, TILE2, 0, 0, -9.3);
+    for (const s of [-1, 1]) { bx(10.3, 2.2, 0.5, BRICK2, s * 7.35, 0, 0); bx(10.5, 0.22, 0.7, STONE, s * 7.35, 2.2, 0.1); bx(0.5, 2.2, 10, BRICK2, s * 12.25, 0, 0); bx(0.7, 0.22, 10, STONE, s * 12.25, 2.2, 0); }
+    // the gate: a stone portal with a pointed arch in blue tiles
+    for (const s of [-1, 1]) bx(0.9, 6, 0.9, STONE2, s * 2.2, 0, 0.2); bx(5.3, 1.4, 0.9, STONE2, 0, 4.6, 0.2); bx(5.6, 0.3, 1.0, STONE, 0, 6.0, 0.25);
+    for (const s of [-1, 1]) bx(0.5, 3.6, 0.7, TILE, s * 1.5, 0, 0.1); bx(3.5, 1.0, 0.7, TILE, 0, 3.6, 0.1); cy(1.3, 1.3, 0.72, TILE2, 0, 2.9, -0.25, 12, Math.PI / 2); // the arch: blue tiles round the opening
+    // the ablution fountain: an eight-sided basin, eight columns, a little lead dome
+    { const fz = -5; cy(1.7, 1.8, 0.7, STONE, 0, 0, fz, 8); cy(1.45, 1.45, 0.06, TILE2, 0, 0.68, fz, 8);
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; cy(0.09, 0.09, 2.4, STONE2, Math.cos(a) * 2.2, 0.7, fz + Math.sin(a) * 2.2, 6); }
+      cy(2.5, 2.5, 0.3, STONE2, 0, 3.1, fz, 8); geo(new T.SphereGeometry(2.3, low ? 8 : 14, low ? 4 : 7, 0, Math.PI * 2, 0, Math.PI / 2), LEAD, 0, 3.4, fz); cy(0.04, 0.04, 0.8, GOLD, 0, 5.6, fz, 5); }
+    // the prayer hall: brick with stone bands, two rows of arched windows, a tiled entrance
+    const hz = -10, hd = 14; bx(20, 9.5, hd, BRICK, 0, 0, hz); for (const y of [0, 4.6, 9.3]) bx(20.2, 0.4, hd + 0.2, STONE, 0, y, hz + 0.1);
+    wins(-9.5, -3, 1.6, 2, 4.4, 2.2, 1.2, 2.4, hz, WIN, true); wins(3, 9.5, 1.6, 2, 4.4, 2.2, 1.2, 2.4, hz, WIN, true);
+    bx(5, 8.2, 0.8, STONE2, 0, 0, hz + 0.6); bx(3.4, 6.2, 0.3, TILE, 0, 0.6, hz + 0.75); bx(2.2, 4, 0.32, 0x5a3a24, 0, 0, hz + 0.8); cy(1.1, 1.1, 0.34, 0x5a3a24, 0, 3.4, hz + 0.64, 12, Math.PI / 2); cy(1.7, 1.7, 0.31, TILE2, 0, 6.0, hz + 0.6, 12, Math.PI / 2);
+    // the dome on a windowed drum, four small domes at the corners, a gold finial with a crescent
+    const dz = hz - hd / 2; cy(6.4, 6.4, 1.8, STONE2, 0, 9.5, dz, low ? 14 : 24); const nw = low ? 8 : 16; for (let i = 0; i < nw; i++) { const a = i / nw * Math.PI * 2; K.box(0.5, 1.0, 0.12, WIN, X + Math.cos(a) * 6.45, 10.4, Z + dz + Math.sin(a) * 6.45, -a + Math.PI / 2); }
+    cy(6.7, 6.7, 0.35, STONE, 0, 11.3, dz, low ? 14 : 24); geo(new T.SphereGeometry(6.2, low ? 14 : 24, low ? 6 : 10, 0, Math.PI * 2, 0, Math.PI / 2), LEAD, 0, 11.6, dz, 0, 0, 0, 1, 0.92, 1);
+    cy(0.06, 0.06, 2.2, GOLD, 0, 17.2, dz, 5); geo(new T.SphereGeometry(0.28, 8, 6), GOLD, 0, 18.0, dz); geo(new T.TorusGeometry(0.45, 0.07, 5, 12, Math.PI * 1.4), GOLD, 0, 18.9, dz, 0, 0, -Math.PI * 0.2);
+    for (const sx of [-1, 1]) for (const sz of [0, 1]) { const x = sx * 8, z = hz - 1.8 - sz * (hd - 3.6); cy(1.6, 1.6, 0.9, STONE2, x, 9.5, z, 10); geo(new T.SphereGeometry(1.55, low ? 8 : 12, low ? 4 : 6, 0, Math.PI * 2, 0, Math.PI / 2), LEAD, x, 10.4, z); cy(0.04, 0.04, 0.7, GOLD, x, 11.9, z, 5); }
+    // two minarets at the front corners: a slim shaft, a balcony with a railing, a pencil cap
+    for (const s of [-1, 1]) { const x = s * 11, z = hz - 0.9; cy(0.95, 1.05, 1.2, STONE, x, 0, z, 10); cy(0.72, 0.78, 20, STONE2, x, 1.2, z, low ? 8 : 12);
+      cy(1.25, 0.8, 0.6, STONE, x, 18.2, z, 12); cy(1.3, 1.3, 0.12, STONE, x, 18.8, z, 12); if (!low) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; cy(0.04, 0.04, 0.8, STONE, x + Math.cos(a) * 1.22, 18.9, z + Math.sin(a) * 1.22, 4); } cy(1.3, 1.3, 0.08, STONE, x, 19.7, z, 12);
+      cy(0.6, 0.66, 4, STONE2, x, 19.8, z, low ? 8 : 12); cy(0, 0.72, 4.2, LEAD, x, 23.8, z, low ? 8 : 12); cy(0.04, 0.04, 1.0, GOLD, x, 28, z, 5); geo(new T.SphereGeometry(0.16, 6, 5), GOLD, x, 28.3, z); }
+    h.sign([['MOSKEE AL-NOUR', 52], ['مسجد النور', 46]], 4.4, 1.15, 0, 5.3, 0.22, '#1f4a5a', '#f2e8c8');
   },
   dadelmarkt(h) {
     const { K, X, Z, low } = h;

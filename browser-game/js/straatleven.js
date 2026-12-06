@@ -18,7 +18,7 @@ import { LINES, pick, horn, conflict, near } from './verkeer.js';
 
 export function createStraatLeven(deps) {
   const { player } = deps;
-  const cars = [], folk = [];
+  const cars = [], folk = [], pools = {}; let quarter = null; // (2026-12-06) a quarter with its own street wardrobe (De Zandwijk) gets its own walkers, swapped in place of the usual ones
   let streets = null, built = false, seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const PAINT = [0xc8102e, 0xf2e8c8, 0x1f4fa0, 0x2f6a3a, 0xe8b020, 0xd8d8d8, 0x5ac8c0, 0x3a3a6a];
@@ -44,11 +44,20 @@ export function createStraatLeven(deps) {
     else { e.z0 = s.walks[rnd() < 0.5 ? 0 : 1] + (rnd() - 0.5) * 0.7; if (s.rings && s.ring && s.rings.some((r) => Math.abs(x - r.x) < s.ring.Lw)) { hide(e, false); return; } e.p.position.set(x, 0, e.z0); e.p.rotation.y = e.dir > 0 ? Math.PI / 2 : -Math.PI / 2; e.p.visible = true; }
   }
   function hide(e, isCar) { e.on = false; e.wait = 0.6 + rnd() * 2; if (isCar) { e.g.visible = false; e.sol.off = true; } else { e.p.visible = false; if (e.p.userData.walkBack) e.p.userData.walkBack(); } }
+  // the walkers of quarter q: deps.quarterFolk(q, i) makes one, or null when the quarter has no wardrobe of its own
+  function dress(q) {
+    if (!pools.base) pools.base = folk.filter((f) => !f.police).map((f) => f.p);
+    if (!q || !deps.quarterFolk) return pools.base;
+    if (!pools[q]) { const ps = []; for (let i = 0; i < pools.base.length; i++) { const p = deps.quarterFolk(q, i); if (!p) return pools.base; p.visible = false; deps.scene.add(p); ps.push(p); } pools[q] = ps; }
+    return pools[q];
+  }
   function set(list) {
     if (list === streets || (list && streets && list.length === streets.length && list[0].x0 === streets[0].x0 && list[0].lanes[0] === streets[0].lanes[0])) return;
     streets = list && list.length ? list : null;
     if (!built) { if (!streets) return; build(); }
     for (const c of cars) hide(c, true); for (const f of folk) hide(f, false);
+    const q = streets && streets.quarter && deps.quarterFolk ? streets.quarter : null;
+    if (q !== quarter) { const ps = dress(q); let k = 0; for (const f of folk) if (!f.police) { f.p.visible = false; f.p = ps[k++]; } quarter = q; }
     if (streets) { for (const c of cars) drop(c, true, true); for (const f of folk) drop(f, false, true); }
   }
   function update(dt) {
