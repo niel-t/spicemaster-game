@@ -35,7 +35,7 @@ for (const g of INGREDIENTS) if (g.supply) g.supply *= K; // daily lots of the s
 export const SPICE_COST = 2;
 for (const g of INGREDIENTS) if (!g.fixedBase) g.base = Math.round(g.base * SPICE_COST * 10) / 10;
 export const GRADES = [
-  { id: 'lampas', name: 'Lampas', mult: 0.6, stars: 1, note: 'cheap, diluted, smells of flour' },
+  { id: 'lampas', name: 'Lampas', mult: 0.6, stars: 1, note: 'cheap, diluted, smells of flour', news: false }, // (2026-12-06, approved) the Lampas cut it with flour whatever the news: a spike pushes you a grade down
   { id: 'std', name: 'Standaard', mult: 1, stars: 3, note: 'honest spice' },
   { id: 'bio', name: 'Bio', mult: 1.8, stars: 5, note: 'Noshgey Kariot artisanal, overpriced, very good' },
 ];
@@ -71,7 +71,7 @@ export const MILESTONES = [
   { id: 'act3', name: 'the end of Act 3' },
 ];
 export const FEAT_TEXT = {
-  lampas: 'Lampas grade spice on the Kruidenbeurs (cheap, 1 star)', express: 'Express delivery (tomorrow morning, +25%)',
+  lampas: 'Lampas grade spice on the Kruidenbeurs (cheap, 1 star, and the spice news never moves its price)', express: 'Express delivery (tomorrow morning, +25%)',
   bio: 'Bio grade spice (5 stars, the Noshgey\'s best)', trends: 'Price trends and the Kaasland spice news',
   machines: 'Machinehandel on Kaasplaats: buy and sell shoarma machines', repair: 'The repair table: hire Werkplaats-chef Henk to fix broken machines',
   inkoop: 'A second computer in De Hal: hire Willem de Inkoper to buy your spices for you', werk: 'De Werkplaats: build machines from parts (see Monteur Mo)',
@@ -380,12 +380,12 @@ export function createEconomy(deps) {
     return out;
   }
   const rumour = () => { const n = tomorrow().news; return n ? `${n.text}. ${INGREDIENTS.find((g) => g.id === n.id).name} goes ${n.f > 1 ? 'up' : 'down'} ${Math.round(Math.abs(n.f - 1) * 100)}% tomorrow` : 'Nothing. Tomorrow is a quiet day on the market'; };
-  const effMult = (id) => { const e = ensure(), n = e.news.find((x) => x.id === id); return e.mult[id] * (n ? n.f : 1) * (deps.priceBias ? deps.priceBias(id, e.day) : 1); }; // season, holidays, storms (js/kaasweer.js)
+  const effMult = (id, gradeId) => { const e = ensure(), n = e.news.find((x) => x.id === id), gr = gradeId && GRADES.find((x) => x.id === gradeId); return e.mult[id] * (n && !(gr && gr.news === false) ? n.f : 1) * (deps.priceBias ? deps.priceBias(id, e.day) : 1); }; // season, holidays, storms (js/kaasweer.js)
   function price(id, gradeId) {
     const g = INGREDIENTS.find((x) => x.id === id), gr = GRADES.find((x) => x.id === gradeId);
     const disc = clamp(deps.discount ? deps.discount() : 0, 0, 0.3);
     const bram = gradeId === 'bio' && has('vasteklant') && trustOf('bram') >= 70 ? 0.75 : 1;
-    return Math.max(1, Math.round(g.base * effMult(id) * gr.mult * (1 - disc) * bram));
+    return Math.max(1, Math.round(g.base * effMult(id, gradeId) * gr.mult * (1 - disc) * bram));
   }
   const key = (id, gradeId) => `${id}:${gradeId}`;
   const stockOf = (id, gradeId) => ensure().stock[key(id, gradeId)] || 0;
@@ -955,7 +955,7 @@ export function createEconomy(deps) {
     let h = `<div class="well" style="margin-bottom:8px"><b>Kruidenbeurs Kipkruidenkwartier</b> · Market day <b>${e.day}</b> · Balance <b data-bal>${fmt(state.money)}</b><br>
       Warehouse stock: <b>${stockTotal()} / ${cap()} kg</b>${disc > 0 ? ` · Home turf discount <b>${Math.round(disc * 100)}%</b>` : ''}<br>
       <small>${grs.length === 1 ? `Buy the ${nIng} spices your recipes need. Orders arrive on the morning <b>two days</b> later. More spices come with new recipes.` : `Prices move every market day. Orders arrive on the morning <b>two days</b> later${exp ? ` (express: tomorrow, +${Math.round(EXPRESS * 100)}%)` : ''}.${grs.some((g) => g.id === 'lampas') ? ' Lampas grade is cheap and diluted.' : ''}${grs.some((g) => g.id === 'bio') ? " Bio is the Noshgey Kariot's overpriced best." : ''} You only see the spices your recipes use.`}</small></div>`;
-    if (trends && e.news.length) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>KAASLAND SPICE NEWS</b><br>${e.news.map((n) => `· ${n.text} <b style="color:${n.f > 1 ? '#b00000' : '#007000'}">${n.f > 1 ? '▲' : '▼'} ${Math.round(Math.abs(n.f - 1) * 100)}%</b>`).join('<br>')}</div>`;
+    if (trends && e.news.length) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>KAASLAND SPICE NEWS</b><br>${e.news.map((n) => `· ${n.text} <b style="color:${n.f > 1 ? '#b00000' : '#007000'}">${n.f > 1 ? '▲' : '▼'} ${Math.round(Math.abs(n.f - 1) * 100)}%</b>`).join('<br>')}${featOpen('lampas', state) ? '<br><small>Lampas grade doesn\'t follow the news: the Lampas cut it with flour either way.</small>' : ''}</div>`;
     h += planHTML() + inboundHTML();
     if (deps.inkoopLine) { const l = deps.inkoopLine(); if (l) h += `<div class="well" style="margin-bottom:8px">${l}</div>`; }
     h += `<div style="margin-bottom:6px">Buy per click: ${BUY_STEPS.map(([q]) => q).filter((q) => !qtyLock(q)).map((q) => `<button class="b95" data-qty="${q}" ${q === qty ? 'style="font-weight:bold;border-style:inset"' : ''}>${q.toLocaleString('nl-NL')} kg</button>`).join(' ')}${exp ? ` · Delivery: <button class="b95" data-exp="0" ${!e.express ? 'style="font-weight:bold;border-style:inset"' : ''}>2 days</button> <button class="b95" data-exp="1" ${e.express ? 'style="font-weight:bold;border-style:inset"' : ''}>Express, tomorrow (+${Math.round(EXPRESS * 100)}%)</button>` : ''}</div>`;
