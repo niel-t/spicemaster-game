@@ -12,7 +12,7 @@ In development as a browser game (see `browser-game/`). The Godot prototype is k
 
 ## Scene setting
 
-**Premise.** Eddy Jr. receives a key to his father Eddy's small warehouse. Inside is a collection of old machines that his father has sold to shawarma vendors over the years. The very first task is to clear the warehouse and free up space. Eddy Jr. can sell those old machines for money using an old 90s PC, then use it to buy his first batch of supplies and tools to start mixing. 
+**Premise.** Eddy Jr. receives a key to his father Freddy Sr.'s small warehouse. Inside is a collection of old machines that his father has sold to shawarma vendors over the years. The very first task is to clear the warehouse and free up space. Eddy Jr. can sell those old machines for money using an old 90s PC, then use it to buy his first batch of supplies and tools to start mixing. 
 
 The father also knows secret recipes for shawarma and chicken spices, which butchers and shawarma shops across fictional Kaasland use. Eddy Jr. takes the van, a blue Volkswagen T5, and heads out to grow the business and take over the spice trade. All this helps you get started.
 
