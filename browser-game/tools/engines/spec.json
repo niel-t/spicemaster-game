@@ -1,0 +1,14 @@
+[
+ {"src":"679694_8284914.mp3","t0":0.0,"t1":1.7,"out":"van_start","fadeOut":0.25,"rms":-17},
+ {"src":"679693_8284914.mp3","t0":0.0,"t1":2.31,"out":"van_idle","loop":true,"xf":0.05},
+ {"src":"243783_586391.mp3","t0":134,"t1":137.2,"out":"van_1400","loop":true},
+ {"src":"243783_586391.mp3","t0":113,"t1":117,"out":"van_2900","loop":true},
+ {"src":"865222_10594370.mp3","t0":16.45,"t1":17.55,"out":"van_3700","loop":true,"xf":0.04},
+ {"src":"522225_9250976.mp3","t0":1,"t1":6,"out":"car_idle","loop":true},
+ {"src":"269771_3366749.mp3","t0":0,"t1":2.35,"out":"car_idle2","loop":true,"xf":0.05},
+ {"src":"478597_2247456.mp3","t0":2.4,"t1":4.4,"out":"sport_idle","loop":true},
+ {"src":"478597_2247456.mp3","t0":17.0,"t1":18.4,"out":"sport_rev","loop":true,"xf":0.04},
+ {"src":"186935_545448.mp3","t0":0,"t1":6,"out":"truck_idle","loop":true},
+ {"src":"637914_612689.mp3","t0":7,"t1":9.6,"out":"truck_load","loop":true},
+ {"src":"405285_7891112.mp3","t0":22,"t1":27.5,"out":"road","loop":true,"xf":0.15}
+]
