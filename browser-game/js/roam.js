@@ -40,10 +40,22 @@ export function createRoam(deps) {
   const fresh = (c) => ({ ...c, st: 'none', steps: null, objs: [], sols: [], houses: [], built: 0, total: 0, vis: false, door: null });
   const chunks = CHUNKS.map(fresh);
   const homeBack = fresh({ id: 'komijnstraat', name: 'Kipkruidenkwartier', a: -100, b: 100, seed: 17, backOnly: true }); // the Komijnstraat behind the home street
+  // (2026-12-06) each buurt is a "town" for js/wijkleven.js: its shop signs are venues, its pavements have locals, and street
+  // encounters happen there, like in the districts. The Komijnstraat behind all of them is one town of its own ('komijn').
+  const lmAt = (X) => { const LM = LANDMARKS[KOMIJN_LANDMARKS[String(X)]]; return LM ? { name: LM.name, x: X, z: BZ.pN + 0.9 } : null; };
+  for (const c of chunks) { const X = CROSS.find((q) => q > c.a && q < c.b); c.town = { key: c.id, name: c.name, roam: true, lm: X != null ? lmAt(X) : null, W: { name: c.name, get gang() { return deps.owns(c.joint) && !(deps.retaken && deps.retaken(c.joint)) ? null : 'lampas'; } } }; }
+  const komijnTown = { key: 'komijn', name: 'Komijnstraat', roam: true, W: { name: 'Komijnstraat', gang: null },
+    get lm() { const x = player.position.x, X = CROSS.reduce((b, q) => (Math.abs(q - x) < Math.abs(b - x) ? q : b), CROSS[0]); return lmAt(X); } };
+  // where Eddy is: the kade of a buurt, the Komijnstraat (or null on the home street, which has its own shopkeepers)
+  const townAt = (x, z) => { if (x < CHUNKS[0].a || x > CHUNKS[CHUNKS.length - 1].b) return null; if (z < -40) return komijnTown; const c = chunks.find((q) => x >= q.a && x < q.b); return c ? c.town : null; };
+  const venueAt = (town, sign, x, z) => { if (deps.venue && sign) deps.venue(town, sign, { x, z }); };
+  const LOCAL_FREE = (x, c, far) => CROSS.every((X) => Math.abs(x - X) > 7) && (!c || ((far ? c.vxF : [c.door.x, ...c.vxN]).every((v) => Math.abs(x - v) > 3.2))); // not in front of a door or a dwarsstraat
   // ---- the grid behind the kade (Tristan 2026-11-26: "complete open world ... you can only drive one street"):
   // the Komijnstraat runs parallel to the kade, one block north, and five dwarsstraten join the two, so the buurten
   // are blocks you can walk and drive round. Built in the same streamed steps as the kade itself.
-  const BACK_SIGNS = ['BAKKERIJ KOMIJN', 'FIETSENMAKER', 'WASSERETTE', 'AVONDWINKEL', 'CAFE DE NOOTMUSKAAT', 'KAPPER KNIP', 'TOKO PEPER', 'SNACKBAR DE HOEK', 'BLOEMEN', 'SLIJTERIJ'];
+  // (2026-12-06) the whole Komijnstraat, west to east, in 26 m stretches: every shop its own name (they are venues now, js/wijkleven.js)
+  const KOMIJN_SIGNS = ['BAKKERIJ KOMIJN', 'FIETSENMAKER JAAP', 'WASSERETTE SOP', 'AVONDWINKEL 24/7', 'CAFE DE NOOTMUSKAAT', 'KAPPER KNIP', 'TOKO PEPER', 'SNACKBAR DE HOEK', 'BLOEMEN BEP', 'SLIJTERIJ DE KURK',
+    'KAASHANDEL DE KOE', 'BROODJE BERT', 'BRUIN CAFE T SMALLE', 'BARBIER ALI', 'TOKO SAMBAL', 'DROGISTERIJ', 'HAVERMELK HUUB', 'FRITUUR KOMIJN', 'TABAK & LOTTO', 'POFFERTJES PIET', 'KRINGLOOP', 'STROOPWAFEL STIEN'];
   const GARAGE = [0x2f6a3a, 0x1f4fa0, 0x8a2a22, 0xe8e2d0, 0x3a3a3a, 0xc8a020];
   const flat = (g, x0, x1, z0, z1, m, y, alongZ) => { // a strip of street: the texture runs along its length, like the kade's
     const len = alongZ ? z1 - z0 : x1 - x0, wid = alongZ ? x1 - x0 : z1 - z0, geo = new THREE.PlaneGeometry(len, wid), uv = geo.attributes.uv, k = len / 200;
@@ -73,7 +85,7 @@ export function createRoam(deps) {
       const km = K.build(), tm = T.build(); if (km) scene.add(km); if (tm) { tm.castShadow = !low; scene.add(tm); }
     });
     { let k = 0; for (const [p0, q0] of cut(a, b, ROT_GAP, 1)) { let x = p0; for (const w of deps.spanWidths(q0 - p0, seed + 11 + k)) { const xx = x + w / 2, kk = k; // the north side: houses and corner shops (open where a rotonde is)
-      S.push(() => { deps.house(xx, BZ.house, w, 9, 9 + ((kk + seed) % 4) * 1.1, 0, kk + seed + 6, kk % 4 === 1 ? BACK_SIGNS[(kk + seed) % BACK_SIGNS.length] : null, low ? { simple: true } : {}); }); x += w; k++; } } }
+      S.push(() => { const sg = kk % 4 === 1 ? KOMIJN_SIGNS[Math.floor((xx - CHUNKS[0].a) / 26) % KOMIJN_SIGNS.length] : null; deps.house(xx, BZ.house, w, 9, 9 + ((kk + seed) % 4) * 1.1, 0, kk + seed + 6, sg, low ? { simple: true } : {}); venueAt(komijnTown, sg, xx + (w * 0.9 / 2 - 0.72), BZ.house + 4.5 + 0.6); }); x += w; k++; } } }
     const gate = ([p, q]) => (YARD_GATE[1] <= p || YARD_GATE[0] >= q ? [[p, q]] : [[p, YARD_GATE[0]], [YARD_GATE[1], q]].filter(([u, v]) => v - u > 1));
     for (const [p0, q0] of cut(a, b, 13, 1).flatMap(gate)) for (let p = p0; p < q0; p += 50) S.push(() => { // the south side: the back of the kade's gardens, a long brick wall with garage doors and gates, trees over it
       const K = deps.kit(), T = deps.kit(), q = Math.min(q0, p + 50);
@@ -91,6 +103,11 @@ export function createRoam(deps) {
     });
     S.push(() => { let k = seed; for (let x = a + 2.8; x < b - 3; x += 5.6) { k++; if ((k * 7) % (low ? 6 : 3) === 0 && CROSS.every((X) => Math.abs(x - X) > 10.5)) deps.car(x, (BZ.bay + BZ.road) / 2, null, (k % 2) * Math.PI, true); } }); // parked along the north kerb
     for (const X of CROSS) if (X > a && X < b) crossSteps(S, X, seed + Math.abs(X), low, c);
+    if (deps.locals) { // a few Komijnstraat locals on this stretch, against the garden wall, one a step
+      const n = Math.max(1, Math.round((b - a) / (low ? 110 : 60))), sp = [];
+      for (let i = 0; i < n; i++) { let x = a + (b - a) * (i + 0.5) / n; for (let t = 0; t < 8 && !(LOCAL_FREE(x) && Math.abs(((x - a - 4) % 13 + 13) % 13 - 6.5) > 1.6 && Math.abs(x - YARD_GATE[0]) > 6 && Math.abs(x - YARD_GATE[1]) > 6); t++) x += 2.3; sp.push({ x, z: BZ.wall - 0.55, face: Math.PI }); }
+      for (const q of sp) S.push(() => deps.locals(komijnTown, [q]));
+    }
   }
   function crossSteps(S, X, seed, low, c) {
     const ST = deps.ST, z0 = BZ.wall, z1 = -15.5;
@@ -129,6 +146,8 @@ export function createRoam(deps) {
     c.plan = plan(c);
     const j = c.plan.north[Math.min(c.jointAt, c.plan.north.length - 1)]; c.jointHouse = j;
     c.door = { x: j.x + (j.w * 0.9 / 2 - 0.72), z: -5.9 }; // the shopfront's door is on the right (js/main.js shopfront)
+    c.vxN = c.plan.north.filter((h) => h !== j && c.signs[h.k]).map((h) => h.x + (h.w * 0.9 / 2 - 0.72)); // the venue doors (js/wijkleven.js)
+    c.vxF = c.plan.south.filter((h) => c.far[h.k]).map((h) => h.x - (h.w * 0.9 / 2 - 0.72));
     deps.addInteract({ pos: () => new THREE.Vector3(c.door.x, 0, c.door.z), r: 1.5, enabled: () => c.vis && c.st === 'done' && !deps.busy(),
       label: () => (deps.owns(c.joint) ? `${jointName(c)} · your client` : `${jointName(c)} · ${c.joint === 'spekbuurt' || deps.owns('spekbuurt') ? 'raid this joint' : 'Lampas joint'}`), act: () => knock(c) });
   }
@@ -150,8 +169,9 @@ export function createRoam(deps) {
     for (const h of north) S.push(() => {
       const joint = h === c.jointHouse, sign = joint ? c.jointSign : c.signs[h.k] || null;
       deps.house(h.x, NZ, h.w, 9, joint ? 10.5 : 9 + ((h.k + c.seed) % 4) * 1.1, 0, h.k + c.seed, sign); deps.solid(h.x - h.w / 2, h.x + h.w / 2, -15.5, -6.5);
+      if (!joint) venueAt(c.town, sign, h.x + (h.w * 0.9 / 2 - 0.72), -5.9); // the shop is a venue (js/wijkleven.js)
     });
-    for (const h of south) S.push(() => { deps.house(h.x, deps.SROW + SZoff, h.w, 8, 9 + ((h.k + c.seed) % 4), Math.PI, h.k + c.seed + 3, c.far[h.k] || null); });
+    for (const h of south) S.push(() => { deps.house(h.x, deps.SROW + SZoff, h.w, 8, 9 + ((h.k + c.seed) % 4), Math.PI, h.k + c.seed + 3, c.far[h.k] || null); venueAt(c.town, c.far[h.k], h.x - (h.w * 0.9 / 2 - 0.72), deps.FAR.front - 0.7); });
     if (!low) { let x = c.a, i = 0; while (x < c.b) { const w = 5 + (i % 3), xx = x, ii = i; if (CROSS.every((X) => Math.abs(xx + w / 2 - X) > 13 + w / 2)) S.push(() => { deps.house(xx + w / 2, -25.5, w, 9, 10 + (ii % 4) * 1.2, 0, ii + c.seed, null, { simple: true }); }); x += w; i++; } }
     S.push(() => { // parked cars, thinner than on the home street
       let k = c.seed; for (let x = c.a + 2.8; x < c.b - 3; x += 5.6) for (const z of [deps.RC - 4, deps.RC + 4]) { k++; if ((k * 7) % (low ? 5 : 3) !== 0 || Math.abs(x - c.door.x) < 3.5 || (z < deps.RC && CROSS.some((X) => Math.abs(x - X) < 6))) continue; /* not across the mouth of a dwarsstraat */ deps.car(x, z, null, (k % 2) * Math.PI, true); }
@@ -165,6 +185,11 @@ export function createRoam(deps) {
       sg.position.set(x - c.end * 0.2, 1.6, deps.RC); sg.rotation.y = c.end > 0 ? -Math.PI / 2 : Math.PI / 2; scene.add(sg);
     });
     backSteps(S, c);
+    if (deps.locals) { // the buurt's locals: against the shop fronts on the kade and on the quay across the canal, one a step
+      const sp = [], n = low ? 3 : 5;
+      for (let i = 0; i < n; i++) { const farSide = i % 3 === 2; let x = c.a + (c.b - c.a) * (i + 0.5) / n; for (let t = 0; t < 8 && !LOCAL_FREE(x, c, farSide); t++) x += (t % 2 ? -1 : 1) * 2.9 * (t + 1); x = Math.max(c.a + 6, Math.min(c.b - 8, x)); sp.push(farSide ? { x, z: deps.FAR.front - 0.75, face: Math.PI } : { x, z: -6.05, face: 0 }); }
+      for (const q of sp) S.push(() => deps.locals(c.town, [q]));
+    }
     return S;
   }
   function buildStep(c) {
@@ -204,5 +229,5 @@ export function createRoam(deps) {
   }
   const stats = () => all.map((c) => ({ id: c.id, st: c.st, built: c.built, total: c.total, vis: c.vis, objs: c.objs.length, houses: c.houses.length }));
   function prebuild(id) { const c = all.find((q) => q.id === id); while (c && c.st !== 'done') buildStep(c); if (c) { c.vis = true; } return c; } // tests
-  return { update, chunks, regionAt, stats, prebuild, setVis };
+  return { update, chunks, regionAt, stats, prebuild, setVis, townAt, towns: () => [...chunks.map((c) => c.town), komijnTown] };
 }

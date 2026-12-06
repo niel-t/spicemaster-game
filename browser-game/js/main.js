@@ -3615,7 +3615,10 @@ function updateStreet(dt) {
         w.position.x += u.v * u.dir * dt; w.position.z += (lane - w.position.z) * Math.min(1, dt * 2);
         w.rotation.y = u.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         if (!BOUNDS.cur) { const lo = Math.max(WALK.x0 + 6, P.x - 84), hi = Math.min(WALK.x1 - 6, P.x + 84); // they turn at the ends of the street, or 84 m from Eddy, and catch up when he has walked on
-          if (u.dir > 0 ? w.position.x > hi : w.position.x < lo) { if (w.position.x > hi + 30 || w.position.x < lo - 30) w.position.x = w.position.x > hi ? hi - 2 : lo + 2; u.dir *= -1; u.wait = 0.5 + Math.random(); } }
+          const out = w.position.x > hi ? 1 : w.position.x < lo ? -1 : 0, atEnd = out > 0 ? hi >= WALK.x1 - 6.01 : lo <= WALK.x0 + 6.01;
+          if (out && (w.position.x > hi + 30 || w.position.x < lo - 30 || (!atEnd && u.dir === out))) { // (2026-12-06) left far behind: put down again on the other side of Eddy, out of view, walking his way (they used to trail at the edge, so the buurten looked empty)
+            const s2 = w.position.x > hi ? -1 : 1; w.position.x = Math.max(WALK.x0 + 6, Math.min(WALK.x1 - 6, P.x + s2 * (30 + Math.random() * 45))); u.dir = P.x > w.position.x ? 1 : -1; u.wait = Math.random() * 2;
+          } else if (u.dir > 0 ? w.position.x > hi : w.position.x < lo) { u.dir *= -1; u.wait = 0.5 + Math.random(); } }
       }
     }
     if (u.inPlace > 0) { u.inPlace -= dt; w.userData.inPlace = u.inPlace > 0; animate(w, u.v, dt); } // the jogger keeps jogging on the spot
@@ -3764,7 +3767,7 @@ function tick(ts) {
   if (loods && !mOn) loods.update(dt);
   if (johan && !mOn) johan.update(dt);
   if (venues && !mOn) venues.update(dt);
-  buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wijk && wijk.active && !mission.active ? wijk.town : null); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (top10) top10.update(dt); if (potjes && !mOn) potjes.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
+  buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wlevenHere()); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (top10) top10.update(dt); if (potjes && !mOn) potjes.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
   world.update(dt, player.position, state.step !== 'title' && !mOn && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(pahuis && pahuis.inside()) && !(henk && henk.inside()) && !isInside(player.position) && !(loods && loods.inside()) && !(venues && venues.inside())); // rain, snow and lightning on the street (js/kaasweer.js)
   { const P_ = player.position; // the song restyles inside some buildings (js/music.js setStyle), and goes back to the street version outside
     music.setStyle(mOn || tripOn() ? null : venues && venues.inClub(P_) ? 'disco' : venues && venues.inShow(P_) ? 'bollywood' : isInShop(P_) ? 'russian' : isInJoint(P_) ? 'arabic' : null); }
@@ -4129,14 +4132,21 @@ politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie'
 roam = createRoam({ lampPool, THREE, scene, player, state, streetPiece, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
   busy: () => !!(mission.active || tripOn()) || state.inDialogue || choiceOpen, SROW, RC, FAR, WALK, HOME: { x0: -70, x1: 84 }, low: IS_PHONE, snapCam: () => window.__sme.snapCam(),
   owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && (!tutorial.active() || tutorial.at('raid')) /* the first raid: Eddy drives to Spekbuurt down the kade himself */, setArea: (t) => { $('area').textContent = t; },
-  raid: (id) => raidOnFoot(id),
+  raid: (id) => raidOnFoot(id), venue: (t, sign, at) => wleven && wleven.venue(t, sign, at), locals: (t, spots) => wleven && wleven.locals(t, spots), // (2026-12-06) the buurten's shops and locals (js/wijkleven.js)
   clientLine: (cid) => { const c = CLIENTS.find((x) => x.id === cid); if (!c) return null; const b = BLENDS.find((x) => x.id === c.blend), have = Math.floor((econ.ensure().blends[c.blend] || { kg: 0 }).kg), st = brep ? brep.tierOf(brep.get(cid)).name : ''; return [c.who, `${c.kg} kg ${b ? b.name : c.blend} every market day, Eddy. ${have >= c.kg ? 'I see you have it on the shelf. Good.' : `You have ${have} kg. Don\u2019t make me call the Lampas.`}${st ? ` (The buurt: ${st}.)` : ''}`]; } });
+// the town wijkleven works in right now: a district, a buurt next to home or the Komijnstraat (js/roam.js), or none
+function wlevenHere() {
+  if (mission.active) return null;
+  if (wijk && wijk.active) return wijk.town;
+  if (!roam || state.step !== 'free' || BOUNDS.cur || tripOn()) return null; // (not state.inPC: a choice() sets it too)
+  return roam.townAt(player.position.x, player.position.z);
+}
 // the venues behind the district shop signs and the locals on their pavements (js/wijkleven.js); wijk.js calls venue() and locals() as it builds a town
 wleven = createWijkLeven({ initTex: (tx) => { try { renderer.initTexture(tx); } catch (e) { /* uploads on first draw instead */ } }, THREE, scene, player, state, econ, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
   makePerson: (look, scale) => makePerson({ ps2: look, scale }), animate: (p, dt, v) => animate(p, v || 0, dt), day: () => econ.ensure().day, hour: () => (klok ? klok.hour() : 12),
-  here: () => (wijk && wijk.active ? wijk.town : null), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), levels: () => mission.LEVELS,
+  here: () => wlevenHere(), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), levels: () => mission.LEVELS,
   rep: (id, d, why) => brep.add(id, d, why), landmark: (t) => t.lm || null, route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
-  nextJointIn: (key) => { const j = ACT_JOINTS.find((q) => wijkOf(q[1]) === key && q[3]() && !owns(q[1])); return j ? j[1] : null; } });
+  nextJointIn: (key) => { const rc = roam && roam.chunks.find((c) => c.id === key); if (rc) return owns(rc.joint) ? null : rc.joint; const j = ACT_JOINTS.find((q) => wijkOf(q[1]) === key && q[3]() && !owns(q[1])); return j ? j[1] : null; } });
 wijk = createWijk({ venue: (t, sign, at) => wleven.venue(t, sign, at), locals: (t, spots) => wleven.locals(t, spots), jointSize: (id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }, prebuild: (id) => mission.prebuild(id), shiftCam: (dx, dz) => { camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz; }, onEnter: (t) => { if (spoed) spoed.onEnter(t); if (blokaas) blokaas.onEnter(t); }, shopBuild: (key, nm, h) => !!(blokaas && blokaas.shopBuild(key, nm, h)), makePa, animate: (p, v, dt) => animate(p, v, dt), beep, airJob: () => (freddy ? freddy.airJob() : null), lampPool, THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat, signTex, addInteract, toast, dialogue, choice,
   setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), setArea: (t) => { $('area').textContent = t; }, makeVan: () => oof.clone(true), low: IS_PHONE,
   fadeTo: (fn, hold, card) => transit.go(fn, { hold, card }),
@@ -4204,6 +4214,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
       for (const b of BIZ) if (b.x0 != null && b.x1 != null) marks.push({ x: (b.x0 + b.x1) / 2, z: b.side === 'n' ? -6.2 : FAR.front - 1.2, kind: BIZK[b.kind] || 'shop' });
       if (roam) for (const c of roam.chunks) if (c.door) marks.push({ x: c.door.x, z: c.door.z, kind: owns(c.joint) ? 'jointOwned' : 'joint' });
       if (regulars) for (const r of regulars.people) marks.push({ x: r.g.position.x, z: r.g.position.z, kind: 'npc', done: true });
+      if (wleven && roam) for (const t of roam.towns()) marks.push(...wleven.marks(t.key));
       const B = oofVeh && oofVeh.B;
       return { ...home, marks, route, oprit: { x: opritX(), z: RC + 1.5, label: 'A10' }, van: B && oof.visible ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== oofVeh } : null };
     } }); }
