@@ -117,9 +117,10 @@ for (const c of CLIENTS) c.kg *= K; // a joint's daily order, in kilos of blend
 // more for Bio, a haggler stops paying extra above 2-3 stars, a picky client pays a lot for Bio. Below a client's minQ
 // it still pays half (not the loyal ones). 'market' is for buyers without a kind (district joints default, phone, spoed).
 export const QUALITY_PAY = {
-  loyal: [1.0, 1.1, 1.12, 1.16, 1.2],
-  haggler: [0.85, 1.08, 1.12, 1.17, 1.22],
-  late: [0.8, 1.06, 1.12, 1.24, 1.36],
+  // 2 stars tuned 2026-12-06 (approved): 0.01 lower for Kip's clients puts Lampas+Std and Standaard ~3% apart, so drift and news flip it about once a week
+  loyal: [1.0, 1.09, 1.12, 1.16, 1.2],
+  haggler: [0.85, 1.07, 1.12, 1.17, 1.22],
+  late: [0.8, 1.05, 1.12, 1.24, 1.36],
   picky: [0.75, 0.93, 1.12, 1.4, 1.68],
   market: [0.8, 1.06, 1.12, 1.24, 1.36],
 };
