@@ -176,7 +176,8 @@ export function createShoarmaWijk(deps) {
   const TLOOK = (i) => mk({ skin: [0xc8946a, 0xe0b090, 0xb8845a, 0xd8a880][i % 4], hair: 0x1a1210, hs: ['buzz', 'slick', 'normal'][i % 3], body: ['stocky', 'slim', 'big'][i % 3], ...(i % 2 ? { stubble: 1 } : { stache: 1 }),
     shirt: 0xf4f2ec, jacket: 0xf4f2ec, pants: 0x2a2a30, under: 0xf4f2ec, sleeves: 'short', calm: 0.6, smile: 1 });
   function build() { for (let i = 0; i < N; i++) { const p = deps.makePerson(TLOOK(i)); p.visible = false; deps.scene.add(p);
-    const apron = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.62), new THREE.MeshLambertMaterial({ color: [0xa01e1a, 0x14304a, 0x1f4a2a][i % 3], side: THREE.DoubleSide })); apron.position.set(0, 0.92, 0.16); p.add(apron);
+    if (deps.low) p.traverse((o) => { o.castShadow = false; }); // (phones: no apron, no shadow, so the two of them cost about one walker)
+    else { const apron = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.62), new THREE.MeshLambertMaterial({ color: [0xa01e1a, 0x14304a, 0x1f4a2a][i % 3], side: THREE.DoubleSide })); apron.position.set(0, 0.92, 0.16); p.add(apron); }
     const u = { p, shop: null, sayT: 2 + i * 1.7 }; touts.push(u);
     deps.addInteract({ obj: p, pos: () => p.position, r: 1.7, enabled: () => p.visible && u.shop && !deps.busy() && !deps.riding(), label: () => `${short(u.shop.s)} · hear the pitch`, act: () => pitch(u) }); } }
   function pitch(u) {
