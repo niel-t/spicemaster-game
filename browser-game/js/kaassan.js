@@ -20,7 +20,7 @@ import { transit } from './transit.js';
 import { mergeStatic } from './richtex.js';
 import { mk } from './buurtfolk.js';
 import { emblem, watch2D } from './kaassanads.js';
-import { paintPanel, makeAds } from './kaassancampagne.js';
+import { paintPanel, makeAds, brandFonts } from './kaassancampagne.js';
 
 const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -151,7 +151,8 @@ export function createKaassan(deps) {
     // shop reads as a row of big watches in colour, and at night they glow
     const WIN = ['hutspot', 'kaartier', 'rolkaas', 'kaassan', 'omp', 'patat', 'rijkaard', 'heren', 'rolkaas', 'omp'], PK = deps.kit(), wins = bays.filter((x) => !inRis(x));
     const TW = low ? 128 : 256, TH = Math.round(TW * 1.6), keys = [...new Set(WIN)];
-    const posterTex = deps.canvasTex(TW * keys.length, TH, (c) => keys.forEach((k, i) => paintPanel(c, k, i * TW, 0, TW, TH, { price: true })));
+    const paintPosters = (c) => keys.forEach((k, i) => paintPanel(c, k, i * TW, 0, TW, TH, { price: true })), posterTex = deps.canvasTex(TW * keys.length, TH, paintPosters);
+    brandFonts().then(() => { const c = posterTex.image && posterTex.image.getContext && posterTex.image.getContext('2d'); if (c) { paintPosters(c); posterTex.needsUpdate = true; } }); // again in the houses' own type once it is in
     wins.forEach((x, i) => { archWin(K, x, 0.9, 1.6, 2.5, 0.02, GLASS, LK); const k = keys.indexOf(WIN[i % WIN.length]); K.box(1.56, 2.46, 0.06, 0x14140f, x, 2.15, 0.17);
       const geo = new THREE.PlaneGeometry(1.48, 2.37), uv = geo.attributes.uv; for (let n = 0; n < uv.count; n++) uv.setX(n, (k + uv.getX(n)) / keys.length); PK.geo(geo, 0xffffff, x, 2.15, 0.21); });
     // the middle bay stands forward and rises into a gable: the doors, the roundel with the emblem, a gilded diamond on top
@@ -206,7 +207,7 @@ export function createKaassan(deps) {
       const m = kt.build(mat); if (!m) continue; m.castShadow = shadow; m.receiveShadow = kt === K; g.add(m);
     }
     { const pm = PK.build(new THREE.MeshBasicMaterial({ map: posterTex, toneMapped: false, color: 0xeeeeee })); if (pm) { pm.castShadow = false; g.add(pm); } }
-    const mupiAds = [0, 4].map((st) => makeAds(deps, low ? 160 : 240, low ? 266 : 400, { fps: low ? 3 : 6, portrait: true, start: st })); // the two mupis show different houses
+    const mupiAds = [0, 4].map((st) => makeAds(deps, low ? 160 : 240, low ? 266 : 400, { fps: low ? 2 : 6, portrait: true, start: st })); // the two mupis show different houses
     MUPI.forEach((mx, mi) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 1.86), new THREE.MeshBasicMaterial({ map: mupiAds[mi].tex, toneMapped: false })); m.position.set(mx, 1.5, MZ + 0.18); g.add(m); });
     const clockCv = document.createElement('canvas'); clockCv.width = clockCv.height = low ? 128 : 256; const clockTex = new THREE.CanvasTexture(clockCv); clockTex.colorSpace = THREE.SRGBColorSpace;
     for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), new THREE.MeshBasicMaterial({ map: clockTex, toneMapped: false })); m.position.set(CLX, 3.85, CLZ + s * 0.175); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
@@ -314,11 +315,12 @@ export function createKaassan(deps) {
     for (const [t, x, z, bg, fg] of [['HORLOGESALON', -8, -2.5, '#14284a', '#f4efe0'], ['DIAMANTZAAL', 6.4, 2.3, '#d8c48a', '#14284a']]) { K.cyl(0.04, 0.06, 2.3, 0xd8c48a, x, 1.15, z, 6); const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), deps.lam({ map: deps.signTex([{ t, size: 40 }], bg, fg, 512, 112) })); sg.position.set(x, 2.45, z + 0.05); sg.rotation.x = -0.5; g.add(sg); }
     // the boutique panels: one canvas, a tile per house (+ the floor roundel), lit like lightboxes
     const PT = deps.low ? 192 : 384, PH = Math.round(PT * 1.5), TILES = ['hutspot', 'kaartier', 'rolkaas', 'omp', 'patat', 'rijkaard', 'kaassan', 'heren', 'floor'], ROWS = 3;
-    const ptex = deps.canvasTex(PT * 4, PH * ROWS, (c) => TILES.forEach((k, i) => { const x0 = (i % 4) * PT, y0 = Math.floor(i / 4) * PH;
+    const paintTiles = (c) => TILES.forEach((k, i) => { const x0 = (i % 4) * PT, y0 = Math.floor(i / 4) * PH;
       if (k !== 'floor') return paintPanel(c, k, x0, y0, PT, PH, { price: true });
       c.save(); c.translate(x0 + PT / 2, y0 + PH / 2); c.fillStyle = '#14284a'; c.beginPath(); c.arc(0, 0, PT * 0.48, 0, 7); c.fill(); c.strokeStyle = '#d8c48a'; c.lineWidth = PT * 0.02; c.stroke(); c.beginPath(); c.arc(0, 0, PT * 0.42, 0, 7); c.stroke();
       for (let r = 0; r < 16; r++) { c.save(); c.rotate(r / 16 * Math.PI * 2); c.fillStyle = r % 2 ? '#2a4470' : '#d8c48a'; c.beginPath(); c.moveTo(0, -PT * 0.4); c.lineTo(PT * 0.03, -PT * 0.3); c.lineTo(-PT * 0.03, -PT * 0.3); c.fill(); c.restore(); }
-      c.restore(); emblem(c, 'gem', x0 + PT / 2, y0 + PH / 2 - PT * 0.02, PT * 0.42); c.fillStyle = '#f4fbff'; c.font = `700 ${Math.round(PT * 0.07)}px Georgia, serif`; c.textAlign = 'center'; c.fillText('KAASSAN · 1879', x0 + PT / 2, y0 + PH / 2 + PT * 0.24); }));
+      c.restore(); emblem(c, 'gem', x0 + PT / 2, y0 + PH / 2 - PT * 0.02, PT * 0.42); c.fillStyle = '#f4fbff'; c.font = `700 ${Math.round(PT * 0.07)}px Georgia, serif`; c.textAlign = 'center'; c.fillText('KAASSAN · 1879', x0 + PT / 2, y0 + PH / 2 + PT * 0.24); });
+    const ptex = deps.canvasTex(PT * 4, PH * ROWS, paintTiles); brandFonts().then(() => { const c = ptex.image && ptex.image.getContext && ptex.image.getContext('2d'); if (c) { paintTiles(c); ptex.needsUpdate = true; } });
     const PK = deps.kit(), tile = (k, w, h, x, y, z, ry = 0) => { const i = TILES.indexOf(k), geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv; const h0 = k === 'floor' ? (PH - PT) / 2 / PH : 0;
       for (let n = 0; n < uv.count; n++) uv.setXY(n, ((i % 4) + uv.getX(n)) / 4, 1 - (Math.floor(i / 4) + (uv.getY(n) ? h0 : 1 - h0)) / ROWS); PK.geo(geo, 0xffffff, x, y, z, 0, ry, 0); };
     for (const [k, x] of [['hutspot', -12.2], ['kaartier', -9.3], ['rolkaas', -6.4], ['heren', -3.5], ['kaassan', -0.4]]) { B(2.5, 3.65, 0.1, 0xd8c48a, x, 2.15, -hd + 0.05); tile(k, 2.36, 3.5, x, 2.15, -hd + 0.12); }

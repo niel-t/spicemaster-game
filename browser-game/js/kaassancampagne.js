@@ -160,49 +160,130 @@ function models(g, key, W, H, dx, t, land) { // places the campaign's model(s) i
   const CP = C[key], B = BRANDS[key], ms = CP.models;
   if (land) { if (ms.length === 2) { model2D(g, W * 0.64 + dx, H * 0.1, H * 1.0, ms[0], B, t); model2D(g, W * 0.87 + dx, H * 0.42, H * 0.66, ms[1], B, t); return null; } return model2D(g, W * 0.72 + dx, H * 0.06, H * 1.05, ms[0], B, t); }
   if (ms.length === 2) { model2D(g, W * 0.36 + dx, H * 0.31, H * 0.62, ms[0], B, t); model2D(g, W * 0.77 + dx, H * 0.52, H * 0.44, ms[1], B, t); return null; }
-  const hat = ms[0].outfit === 'chef' ? 0.05 : 0; return model2D(g, W * 0.5 + dx, H * (0.28 + hat), H * (0.68 - hat), ms[0], B, t);
+  const hat = ms[0].outfit === 'chef' ? 0.09 : 0; return model2D(g, W * 0.5 + dx, H * (0.28 + hat), H * (0.68 - hat), ms[0], B, t);
 }
-function header(g, B, W, H) { const band = g.createLinearGradient(0, 0, 0, H * 0.2); band.addColorStop(0, 'rgba(0,0,0,.6)'); band.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = band; g.fillRect(0, 0, W, H * 0.2);
-  emblem(g, B.emblem, W / 2, H * 0.05, W * 0.12, B.fg); g.fillStyle = B.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; fitName(g, B, B.name, W * 0.86, W * 0.13); g.fillText(B.name, W / 2, H * 0.12); }
+// ===================================================================================================== the type
+// (2026-12-06, Tristan: "the slogans more intertwined with the ads, different sizes, and the text and prices in the fonts of these
+// brands"). Each house gets an open-licence face close to its own (assets/fonts/ks-*.woff2, licences next to them):
+//   Rolkaas        Cormorant Garamond, a crisp old-style serif, caps for the name and the price, italic for the line
+//   Patat Philippe Cinzel, Roman inscription caps, widely spaced, with a Cormorant italic line
+//   Oude Mars P.   Josefin Sans, thin and very wide for the name, heavy for the one word that matters
+//   Kaartier       Great Vibes, the joined-up script, with serif caps for the price
+//   Hutspot        Michroma, wide and engineered, Rajdhani for the small print
+//   Rijkaard Mild  Orbitron Black, slanted, Rajdhani caps
+//   Kaassan        Bodoni Moda, the fashion Didone, caps for the name, italic for the line
+const FONT_FILES = [['KS Cormorant', 'ks-cormorant-700', '700', 'normal'], ['KS Cormorant', 'ks-cormorant-600i', '600', 'italic'], ['KS Cinzel', 'ks-cinzel-700', '700', 'normal'],
+  ['KS Josefin', 'ks-josefin-300', '300', 'normal'], ['KS Josefin', 'ks-josefin-700', '700', 'normal'], ['KS Vibes', 'ks-greatvibes-400', '400', 'normal'], ['KS Michroma', 'ks-michroma-400', '400', 'normal'],
+  ['KS Orbitron', 'ks-orbitron-900', '900', 'normal'], ['KS Rajdhani', 'ks-rajdhani-600', '600', 'normal'], ['KS Bodoni', 'ks-bodoni-700', '700', 'normal'], ['KS Bodoni', 'ks-bodoni-400i', '400', 'italic']];
+let fontsP = null;
+export function brandFonts() { // loads once; resolves when they are in (or failed: the canvases then fall back to Georgia/Arial)
+  if (fontsP) return fontsP;
+  if (typeof FontFace === 'undefined' || typeof document === 'undefined') return (fontsP = Promise.resolve());
+  return (fontsP = Promise.all(FONT_FILES.map(([fam, f, w, st]) => new FontFace(fam, `url(assets/fonts/${f}.woff2)`, { weight: w, style: st }).load().then((ff) => { document.fonts.add(ff); }).catch(() => {}))));
+}
+// role -> [family, weight, style, letter spacing (em), capitals, fallback]
+const SERIF = 'Georgia, "Times New Roman", serif', SANS = 'Arial, sans-serif';
+const TYPE = {
+  rolkaas: { name: ['KS Cormorant', 700, 'normal', 0.08, 1, SERIF], line: ['KS Cormorant', 600, 'italic', 0, 0, SERIF], big: ['KS Cormorant', 700, 'normal', 0.02, 1, SERIF], small: ['KS Cormorant', 700, 'normal', 0.12, 1, SERIF], price: ['KS Cormorant', 700, 'normal', 0.1, 1, SERIF] },
+  patat: { name: ['KS Cinzel', 700, 'normal', 0.12, 1, SERIF], line: ['KS Cormorant', 600, 'italic', 0, 0, SERIF], big: ['KS Cinzel', 700, 'normal', 0.06, 1, SERIF], small: ['KS Cinzel', 700, 'normal', 0.14, 1, SERIF], price: ['KS Cinzel', 700, 'normal', 0.12, 1, SERIF] },
+  omp: { name: ['KS Josefin', 300, 'normal', 0.32, 1, SANS], line: ['KS Josefin', 300, 'normal', 0.06, 0, SANS], big: ['KS Josefin', 700, 'normal', 0.02, 1, SANS], small: ['KS Josefin', 700, 'normal', 0.22, 1, SANS], price: ['KS Josefin', 700, 'normal', 0.22, 1, SANS] },
+  kaartier: { name: ['KS Vibes', 400, 'normal', 0, 0, SERIF], line: ['KS Cormorant', 600, 'italic', 0, 0, SERIF], big: ['KS Vibes', 400, 'normal', 0, 0, SERIF], small: ['KS Cormorant', 700, 'normal', 0.18, 1, SERIF], price: ['KS Cormorant', 700, 'normal', 0.14, 1, SERIF] },
+  hutspot: { name: ['KS Michroma', 400, 'normal', 0.1, 1, SANS], line: ['KS Rajdhani', 600, 'normal', 0.08, 1, SANS], big: ['KS Michroma', 400, 'normal', 0.0, 1, SANS], small: ['KS Rajdhani', 600, 'normal', 0.12, 1, SANS], price: ['KS Michroma', 400, 'normal', 0.04, 1, SANS] },
+  rijkaard: { name: ['KS Orbitron', 900, 'normal', 0.06, 1, SANS], line: ['KS Rajdhani', 600, 'normal', 0.06, 1, SANS], big: ['KS Orbitron', 900, 'italic', 0.0, 1, SANS], small: ['KS Rajdhani', 600, 'normal', 0.12, 1, SANS], price: ['KS Orbitron', 900, 'normal', 0.04, 1, SANS] },
+  kaassan: { name: ['KS Bodoni', 700, 'normal', 0.18, 1, SERIF], line: ['KS Bodoni', 400, 'italic', 0.01, 0, SERIF], big: ['KS Bodoni', 700, 'normal', 0.02, 1, SERIF], small: ['KS Bodoni', 700, 'normal', 0.24, 1, SERIF], price: ['KS Bodoni', 700, 'normal', 0.14, 1, SERIF] },
+};
+TYPE.heren = TYPE.kaassan;
+function setType(g, key, role, px) {
+  const [fam, w, st, sp, , fb] = TYPE[key][role]; g.font = `${st} ${w} ${Math.max(6, Math.round(px))}px "${fam}", ${fb}`;
+  if ('letterSpacing' in g) g.letterSpacing = `${(sp * px).toFixed(1)}px`;
+}
+const caps = (key, role, t) => (TYPE[key][role][4] ? t.toUpperCase() : t);
+// the words of each campaign, laid into the picture: some big behind the model (drawn before the figure, so the head and shoulders
+// cut into them), some small, some turned, one boxed, one bent round her head. x, y are fractions of the poster; s of its width.
+//   r: role (name/line/big/small/price)   a: align   rot: radians   behind: under the model   arc: radius (fraction of width)
+//   box: a rule round the word   stroke: an outline   c: colour
+const LAYOUT = {
+  rolkaas: [{ t: 'Een kroon', r: 'big', s: 0.21, x: 0.5, y: 0.335, behind: 1, c: '#ffffff', stroke: '#0b4a2c' }, { t: 'voor elke', r: 'line', s: 0.08, x: 0.5, y: 0.83, c: '#ffffff' }, { t: 'prestatie', r: 'big', s: 0.15, x: 0.5, y: 0.925, c: '#e8c86a' }],
+  patat: [{ t: 'Je bezit nooit écht', r: 'small', s: 0.042, x: 0.08, y: 0.235, a: 'left', c: '#efe4c8' }, { t: 'een Patat Philippe.', r: 'small', s: 0.042, x: 0.08, y: 0.28, a: 'left', c: '#efe4c8' },
+    { t: 'Je bakt hem voor', r: 'line', s: 0.075, x: 0.5, y: 0.845, c: '#ffffff' }, { t: 'de volgende generatie.', r: 'line', s: 0.088, x: 0.5, y: 0.925, c: '#efe4c8' }],
+  omp: [{ t: 'Breken', r: 'big', s: 0.25, x: 0.5, y: 0.43, behind: 1, c: 'rgba(255,255,255,.3)' }, { t: 'Wie de regels wil breken,', r: 'small', s: 0.04, x: 0.06, y: 0.865, a: 'left', c: '#ffffff' }, { t: 'moet ze eerst beheersen', r: 'small', s: 0.04, x: 0.06, y: 0.915, a: 'left', c: '#c8ccd2' }],
+  kaartier: [{ t: 'Liefde,', r: 'big', s: 0.26, x: 0.04, y: 0.6, a: 'left', rot: -0.2, c: '#ffffff', stroke: '#5a0812' }, { t: 'maar dan', r: 'line', s: 0.075, x: 0.93, y: 0.845, a: 'right', c: '#ffffff' }, { t: 'vierkant', r: 'small', s: 0.07, x: 0.93, y: 0.925, a: 'right', box: 1, c: '#e8c86a' }],
+  hutspot: [{ t: 'Hutspot', r: 'big', s: 0.24, x: 0.5, y: 0.5, behind: 1, c: 'rgba(20,20,22,.12)' }, { t: 'De kunst van het', r: 'line', s: 0.06, x: 0.5, y: 0.83, c: '#ffffff' }, { t: 'Stampen', r: 'big', s: 0.15, x: 0.5, y: 0.915, rot: -0.07, c: '#f2c81a', stroke: '#141416' }],
+  rijkaard: [{ t: 'Een raceauto', r: 'big', s: 0.12, x: 0.05, y: 0.255, a: 'left', rot: -0.09, behind: 1, c: '#ffffff' }, { t: 'voor je pols', r: 'line', s: 0.09, x: 0.95, y: 0.9, a: 'right', rot: -0.09, c: '#ffffff', stroke: '#141414' }],
+  kaassan: [{ t: 'Gesleepen aan de gracht', r: 'line', s: 0.075, x: 0.5, y: 0.41, arc: 0.36, c: '#f4fbff', stroke: '#14284a' }, { t: 'sinds 1879', r: 'small', s: 0.045, x: 0.5, y: 0.93, c: '#d8c48a' }],
+  heren: [{ t: 'Voor mannen die', r: 'line', s: 0.065, x: 0.5, y: 0.255, c: '#f4efe0' }, { t: 'Niets', r: 'big', s: 0.27, x: 0.5, y: 0.47, behind: 1, c: 'rgba(246,200,74,.8)' }, { t: 'meer hoeven te bewijzen.', r: 'line', s: 0.068, x: 0.5, y: 0.925, c: '#f4efe0' }],
+};
+function drawWord(g, key, L, x, y, px, alpha = 1, fw = 0) { // fw: the frame's width (fits the word inside it, sets the arc's radius)
+  const t = caps(key, L.r, L.t); setType(g, key, L.r, px);
+  if (fw && !L.arc) { const room = (L.a === 'left' ? 0.96 * fw - x : L.a === 'right' ? x - 0.04 * fw : 0.94 * fw) / Math.cos(L.rot || 0); let w = g.measureText(t).width; while (w > room && px > 6) { px *= 0.94; setType(g, key, L.r, px); w = g.measureText(t).width; } }
+  g.save(); g.globalAlpha *= alpha; g.textBaseline = 'middle';
+  if (L.arc) { // bent round a centre below the line
+    const R = L.arc * (fw || 300), cy = y + R; g.textAlign = 'center'; let total = 0; const ws = [...t].map((ch) => { const w = g.measureText(ch).width; total += w; return w; }); let a = -total / R / 2;
+    [...t].forEach((ch, i) => { const aa = a + ws[i] / R / 2; g.save(); g.translate(x + Math.sin(aa) * R, cy - Math.cos(aa) * R); g.rotate(aa); if (L.stroke) { g.lineWidth = px * 0.12; g.strokeStyle = L.stroke; g.strokeText(ch, 0, 0); } g.fillStyle = L.c; g.fillText(ch, 0, 0); g.restore(); a += ws[i] / R; });
+  } else {
+    g.translate(x, y); if (L.rot) g.rotate(L.rot); g.textAlign = L.a || 'center';
+    if (L.stroke) { g.lineJoin = 'round'; g.lineWidth = px * 0.1; g.strokeStyle = L.stroke; g.strokeText(t, 0, 0); }
+    g.fillStyle = L.c; g.fillText(t, 0, 0);
+    if (L.box) { const w = g.measureText(t).width, x0 = (L.a === 'right' ? -w : L.a === 'left' ? 0 : -w / 2) - px * 0.35; g.strokeStyle = L.c; g.lineWidth = Math.max(1.5, px * 0.06); g.strokeRect(x0, -px * 0.75, w + px * 0.7, px * 1.5); }
+  }
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  g.restore();
+}
+function header(g, key, W, H, alpha = 1) {
+  const B = BRANDS[key]; const band = g.createLinearGradient(0, 0, 0, H * 0.2); band.addColorStop(0, 'rgba(0,0,0,.6)'); band.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = band; g.fillRect(0, 0, W, H * 0.2);
+  g.save(); g.globalAlpha = alpha; emblem(g, B.emblem, W / 2, H * 0.045, W * 0.11, B.fg);
+  let px = W * (key === 'kaartier' ? 0.17 : 0.11); const nm = caps(key, 'name', B.name); setType(g, key, 'name', px); while (g.measureText(nm).width > W * 0.9 && px > 8) { px -= 1; setType(g, key, 'name', px); }
+  g.fillStyle = B.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nm, W / 2, H * 0.12); if ('letterSpacing' in g) g.letterSpacing = '0px'; g.restore();
+}
+function priceTag(g, key, x, y, px, txt, maxW = 0) { setType(g, key, 'price', px); if (maxW) while (g.measureText(caps(key, 'price', txt)).width > maxW && px > 6) { px *= 0.93; setType(g, key, 'price', px); } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = BRANDS[key].fg; g.fillText(caps(key, 'price', txt), x, y); if ('letterSpacing' in g) g.letterSpacing = '0px'; }
+const shade = (g, W, H, y0) => { const gr = g.createLinearGradient(0, H * y0, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.45, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,.8)'); g.fillStyle = gr; g.fillRect(0, H * y0, W, H * (1 - y0)); };
 
 // ---- a tall poster: the campaign as a print ad, into g at x, y, w, h
 export function paintPanel(g, key, x, y, w, h, o = {}) {
-  const B = BRANDS[key], t = o.t || 0;
+  const t = o.t || 0, LY = LAYOUT[key];
   g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  scene(g, C[key].scene, 0, 0, w, h, t); sparkles(g, models(g, key, w, h, 0, t, false), w * 0.04, t + 0.4); header(g, B, w, h);
-  g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(0, h * 0.85, w, h * 0.15); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = `italic 600 ${Math.round(w * 0.05)}px Georgia, serif`;
-  wrap(g, B.slogan, w * 0.9).slice(0, 2).forEach((l, i, a) => g.fillText(l, w / 2, h * (a.length > 1 ? 0.885 : 0.91) + i * w * 0.06));
-  if (o.price) { inset(g, key, w * 0.8, h * 0.69, w * 0.13, t); g.fillStyle = B.fg; g.font = `700 ${Math.round(w * 0.042)}px Arial, sans-serif`; g.fillText(`vanaf ${fmt(B.from)}`, w * 0.8, h * 0.8); }
-  g.strokeStyle = B.fg; g.lineWidth = Math.max(2, w * 0.01); g.strokeRect(w * 0.02, w * 0.02, w * 0.96, h - w * 0.04);
+  scene(g, C[key].scene, 0, 0, w, h, t);
+  for (const L of LY) if (L.behind) drawWord(g, key, L, L.x * w, L.y * h, L.s * w, 1, w);
+  sparkles(g, models(g, key, w, h, 0, t, false), w * 0.04, t + 0.4);
+  shade(g, w, h, 0.72); header(g, key, w, h);
+  for (const L of LY) if (!L.behind) drawWord(g, key, L, L.x * w, L.y * h, L.s * w, 1, w);
+  if (o.price) { inset(g, key, w * 0.82, h * 0.66, w * 0.12, t); priceTag(g, key, w * 0.8, h * 0.755, w * 0.04, `vanaf ${fmt(BRANDS[key].from)}`, w * 0.34); }
+  g.strokeStyle = BRANDS[key].fg; g.lineWidth = Math.max(2, w * 0.01); g.strokeRect(w * 0.02, w * 0.02, w * 0.96, h - w * 0.04);
   g.restore();
 }
 
 // ---- the commercials: one campaign after another, landscape (the video wall) or portrait (the mupis). The model slides in, the
-// camera eases closer, the line types itself in, the inset pops up with the price, then a cut to black and the next house.
+// camera eases closer, the big words behind the model fade up, the rest of the line comes in word block by block, the inset pops
+// up with the price in the house's own type, then a cut to black and the next house.
 export const ORDER = ['rolkaas', 'kaartier', 'patat', 'kaassan', 'omp', 'hutspot', 'heren', 'rijkaard'];
 export function makeAds(deps, W, H, { fps = 8, portrait = false, order = ORDER, start = 0 } = {}) {
   const THREE = deps.THREE, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  brandFonts();
   const SLIDE = 7; let t = start * SLIDE, acc = 1;
   function frame() {
-    const k = Math.floor(t / SLIDE) % order.length, u = (t % SLIDE) / SLIDE, key = order[k], B = BRANDS[key], lt = t % SLIDE;
-    const ease = 1 - Math.pow(1 - Math.min(1, u * 3.5), 3), zoom = 1 + u * 0.08, line = B.slogan.slice(0, Math.floor(B.slogan.length * Math.min(1, u * 2.5))), pop = u > 0.35 ? Math.min(1, (u - 0.35) * 6) : 0;
-    const foot = key === 'kaassan' ? 'GRATIS RONDLEIDING · 9-17' : `vanaf ${fmt(B.from)} · bij Kaassan`;
+    const k = Math.floor(t / SLIDE) % order.length, u = (t % SLIDE) / SLIDE, key = order[k], B = BRANDS[key], lt = t % SLIDE, LY = LAYOUT[key];
+    const ease = 1 - Math.pow(1 - Math.min(1, u * 3.5), 3), zoom = 1 + u * 0.08, pop = u > 0.35 ? Math.min(1, (u - 0.35) * 6) : 0;
+    const inAt = (i) => Math.max(0, Math.min(1, u * 7 - 0.6 - i * 0.55)); // each block of words a moment after the last
+    const price = key === 'kaassan' ? 'gratis rondleiding · 9-17' : `vanaf ${fmt(B.from)}`;
     if (portrait) {
-      g.save(); g.translate(W / 2, H / 2); g.scale(zoom, zoom); g.translate(-W / 2, -H / 2); scene(g, C[key].scene, 0, 0, W, H, lt); sparkles(g, models(g, key, W, H, (1 - ease) * W * 0.6, lt, false), W * 0.05, lt); g.restore();
-      g.globalAlpha = Math.min(1, u * 4); header(g, B, W, H); g.globalAlpha = 1;
-      if (pop) inset(g, key, W * 0.8, H * 0.68, W * 0.13 * pop, lt);
-      g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(0, H * 0.84, W, H * 0.16); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = `italic 600 ${Math.round(W * 0.055)}px Georgia, serif`;
-      wrap(g, line, W * 0.9).slice(0, 2).forEach((l, i) => g.fillText(l, W / 2, H * 0.87 + i * W * 0.065)); g.fillStyle = B.fg; g.font = `700 ${Math.round(W * 0.04)}px Arial, sans-serif`; g.fillText(foot, W / 2, H * 0.975);
+      g.save(); g.translate(W / 2, H / 2); g.scale(zoom, zoom); g.translate(-W / 2, -H / 2); scene(g, C[key].scene, 0, 0, W, H, lt);
+      LY.forEach((L, i) => { if (L.behind) drawWord(g, key, L, L.x * W, L.y * H, L.s * W * (0.9 + 0.1 * ease), inAt(i), W); });
+      sparkles(g, models(g, key, W, H, (1 - ease) * W * 0.6, lt, false), W * 0.05, lt); g.restore();
+      shade(g, W, H, 0.72); header(g, key, W, H, Math.min(1, u * 4));
+      LY.forEach((L, i) => { if (!L.behind) { const a = inAt(i); drawWord(g, key, L, L.x * W + (1 - a) * W * 0.08 * (L.a === 'right' ? 1 : -1), L.y * H, L.s * W, a, W); } });
+      if (pop) { inset(g, key, W * 0.82, H * 0.66, W * 0.12 * pop, lt); g.globalAlpha = pop; priceTag(g, key, W * 0.8, H * 0.755, W * 0.04, price, W * 0.34); g.globalAlpha = 1; }
     } else {
-      g.save(); g.translate(W * 0.7, H / 2); g.scale(zoom, zoom); g.translate(-W * 0.7, -H / 2); scene(g, C[key].scene, 0, 0, W, H, lt); sparkles(g, models(g, key, W, H, (1 - ease) * W * 0.5, lt, true), H * 0.06, lt); g.restore();
+      const U = H * 0.62; // the words keep their poster sizes relative to this
+      g.save(); g.translate(W * 0.7, H / 2); g.scale(zoom, zoom); g.translate(-W * 0.7, -H / 2); scene(g, C[key].scene, 0, 0, W, H, lt);
+      LY.forEach((L, i) => { if (L.behind) drawWord(g, key, { ...L, a: 'center', rot: 0 }, W * 0.68, H * 0.42, L.s * U * 1.25 * (0.9 + 0.1 * ease), inAt(i), L.arc ? H * 0.9 : W * 0.6); });
+      sparkles(g, models(g, key, W, H, (1 - ease) * W * 0.5, lt, true), H * 0.06, lt); g.restore();
       const side = g.createLinearGradient(0, 0, W * 0.56, 0); side.addColorStop(0, 'rgba(0,0,0,.72)'); side.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = side; g.fillRect(0, 0, W * 0.56, H);
-      g.textAlign = 'left'; g.textBaseline = 'middle'; const tx = W * 0.05;
-      g.globalAlpha = Math.min(1, u * 4); emblem(g, B.emblem, tx + H * 0.07, H * 0.16, H * 0.14, B.fg); g.fillStyle = B.fg; fitName(g, B, B.name, W * 0.42, H * 0.15); g.fillText(B.name, tx + H * 0.17, H * 0.17);
-      g.fillStyle = '#ffffff'; g.font = `600 ${Math.round(H * 0.045)}px Arial, sans-serif`; g.fillText(B.sub.toUpperCase(), tx + H * 0.17, H * 0.28); g.globalAlpha = 1;
-      g.font = `italic 600 ${Math.round(H * 0.075)}px Georgia, serif`; wrap(g, line, W * 0.42).slice(0, 3).forEach((l, n) => g.fillText(l, tx, H * 0.45 + n * H * 0.1));
-      if (pop) inset(g, key, W * 0.47, H * 0.74, H * 0.15 * pop, lt);
-      g.fillStyle = B.fg; g.font = `700 ${Math.round(H * 0.055)}px Arial, sans-serif`; g.fillText(key === 'kaassan' ? 'Gratis rondleiding door de slijperij · 9-17' : `vanaf ${fmt(B.from)} · nu bij Kaassan Diamonds`, tx, H * 0.9);
+      const tx = W * 0.05; g.save(); g.globalAlpha = Math.min(1, u * 4); emblem(g, B.emblem, tx + H * 0.07, H * 0.15, H * 0.13, B.fg);
+      let px = H * (key === 'kaartier' ? 0.2 : 0.13); const nm = caps(key, 'name', B.name); setType(g, key, 'name', px); while (g.measureText(nm).width > W * 0.4 && px > 8) { px -= 1; setType(g, key, 'name', px); }
+      g.fillStyle = B.fg; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(nm, tx + H * 0.16, H * 0.16); if ('letterSpacing' in g) g.letterSpacing = '0px'; g.restore();
+      let yy = H * 0.36; LY.forEach((L, i) => { if (L.behind) return; const px2 = L.s * U * (L.r === 'big' ? 0.8 : 1.15), a = inAt(i); yy += px2 * 0.62; drawWord(g, key, { ...L, a: 'left', arc: 0, rot: 0 }, tx + (1 - a) * -W * 0.04, yy, px2, a, W * 0.5); yy += px2 * 0.62; });
+      if (pop) { inset(g, key, W * 0.47, H * 0.74, H * 0.15 * pop, lt); g.globalAlpha = pop; priceTag(g, key, W * 0.47, H * 0.94, H * 0.055, price, W * 0.3); g.globalAlpha = 1; }
     }
     if (u < 0.05) { g.fillStyle = '#000'; g.globalAlpha = 1 - u / 0.05; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
     tex.needsUpdate = true;
