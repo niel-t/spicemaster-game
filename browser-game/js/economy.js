@@ -17,7 +17,7 @@ export const INGREDIENTS = [
   { id: 'kurkuma', name: 'Kurkuma', base: 11, supply: 40, from: 'Abdavissies (Kurkumaloods)' },
   { id: 'kaneel', name: 'Kaneel', base: 14, supply: 30, from: "Abdavissies (Kaneelsilo's)" },
   { id: 'kardemom', name: 'Kardemom', base: 28, supply: 15, from: 'Abdavissies (Kardemomdok)' },
-  { id: 'saffraan', name: 'Saffraan', base: 450, supply: 3, from: 'Abdavissies (Saffraanpier)' },
+  { id: 'saffraan', name: 'Saffraan', base: 450, supply: 3, from: 'Abdavissies (Saffraanpier)', fixedBase: true }, // already the dear one: not raised by SPICE_COST
   // the Woestijnkruiden: only the Paravim bring these, on their caravans, once Eddy has settled with Ras al Gara (gate: state.paravim)
   { id: 'raselhanout', name: 'Ras el hanout', base: 22, supply: 20, from: 'Paravim caravan (De Zandwijk)', gate: 'paravim' },
   // za'atar and sumak moved to the Noshgey's Bio "superfood" stall for the Groene Shoarma (2026-11-29), so the desert blend brings two new spices, not four
@@ -28,6 +28,12 @@ export const INGREDIENTS = [
   { id: 'fenegriek', name: 'Fenegriek', base: 7, supply: 12, from: 'Blokaas Specijeren (Almere): small lots only', gate: 'blokaasRecept' }, // js/blokaas.js raises it once Eddy has their supplier list
 ];
 for (const g of INGREDIENTS) if (g.supply) g.supply *= K; // daily lots of the scarce spices, in bulk kilos
+// Economy tuning (2026-12-06, lead designer review priority 2: make buying a real decision). Spice used to be only ~18% of
+// what a client pays, so the best grade always won and the news hardly mattered. SPICE_COST raises every base price
+// (spice is now ~35% of a Standaard Kip sale) and QUALITY_PAY below lets each client pay for quality its own way.
+// Checked with a 10-day District 1 simulation: daily trade profit about -12%, and the best grade differs per blend.
+export const SPICE_COST = 2;
+for (const g of INGREDIENTS) if (!g.fixedBase) g.base = Math.round(g.base * SPICE_COST * 10) / 10;
 export const GRADES = [
   { id: 'lampas', name: 'Lampas', mult: 0.6, stars: 1, note: 'cheap, diluted, smells of flour' },
   { id: 'std', name: 'Standaard', mult: 1, stars: 3, note: 'honest spice' },
@@ -89,7 +95,7 @@ export const SPOED_KLANTEN = ['Grillroom Zuid', 'Restaurant De Lepel', 'Kapsalon
 // Spice orders (Kruidenbeurs, phone, Loods pallets) arrive on the morning ORDER_DAYS market days later; express: 1 day, +EXPRESS
 export const ORDER_DAYS = 2, EXPRESS = 0.25;
 export const REST_EVERY = 3; // balance 2026-11-19: one lazy day in three, the others need an outing first
-const DISTRICT_SALES = [{ name: 'Joints in Oude Kaaswijk', ids: LAMPAS_JOINTS, blend: 'kip' }, { name: 'Joints on Hipsterheuvel', ids: NOSH_JOINTS, blend: 'lams' }, { name: 'Joints in De Duistere Dokken', ids: ABD_JOINTS, blend: 'kebab' }, { name: 'Joints in De Zandwijk', ids: PARA_JOINTS, blend: 'woestijn' }];
+const DISTRICT_SALES = [{ name: 'Joints in Oude Kaaswijk', ids: LAMPAS_JOINTS, blend: 'kip', pays: 'loyal' }, { name: 'Joints on Hipsterheuvel', ids: NOSH_JOINTS, blend: 'lams', pays: 'picky' }, { name: 'Joints in De Duistere Dokken', ids: ABD_JOINTS, blend: 'kebab', pays: 'haggler' }, { name: 'Joints in De Zandwijk', ids: PARA_JOINTS, blend: 'woestijn' }];
 // a spice is on the market once a recipe Eddy can make uses it (and its story gate, if any, is open)
 export const ingOpen = (g, st) => (!g.gate || !!(st && st[g.gate])) && BLENDS.some((b) => blendOpenSt(b, st) && b.mix[g.id]);
 const PER_NAKNIK = 10 * K; // kg of blend each Naknik mixes per market day
@@ -104,6 +110,19 @@ export const CLIENTS = [
   { id: 'bram', name: 'Slagerij Bram', blend: 'slager', alt: 'lams', kg: 10, minQ: 3, kind: 'picky', who: 'Slager Bram' }, // joins through Slager Bram (NPC)
 ];
 for (const c of CLIENTS) c.kg *= K; // a joint's daily order, in kilos of blend
+// What a client pays per kg, as a factor of the blend's value, at 1 to 5 stars (in between: interpolated). Was the same
+// for everyone (0.6 + 0.15 x stars), so Bio always paid best. Now the grade is a choice: a loyal corner joint pays hardly
+// more for Bio, a haggler stops paying extra above 2-3 stars, a picky client pays a lot for Bio. Below a client's minQ
+// it still pays half (not the loyal ones). 'market' is for buyers without a kind (district joints default, phone, spoed).
+export const QUALITY_PAY = {
+  loyal: [1.0, 1.1, 1.12, 1.16, 1.2],
+  haggler: [0.85, 1.08, 1.12, 1.17, 1.22],
+  late: [0.8, 1.06, 1.12, 1.24, 1.36],
+  picky: [0.75, 0.93, 1.12, 1.4, 1.68],
+  market: [0.8, 1.06, 1.12, 1.24, 1.36],
+};
+export const QUALITY_NOTE = { loyal: 'hardly pays extra for quality', haggler: 'pays little extra above 2 stars', late: 'pays a fair premium for quality', picky: 'pays a lot for Bio', market: '' };
+export function qualityPay(kind, q) { const t = QUALITY_PAY[kind] || QUALITY_PAY.market, x = Math.min(5, Math.max(1, +q || 1)) - 1, i = Math.min(3, Math.floor(x)); return t[i] + (t[i + 1] - t[i]) * (x - i); }
 const HAGGLES = [
   'Brother, this chicken spice makes my meat look sad, I no pay full today!',
   'My cousin sells paprika for half. Half! You give me discount or I call him.',
@@ -410,7 +429,8 @@ export function createEconomy(deps) {
   const addTrust = (id, d) => { const e = ensure(); e.trust[id] = clamp(trustOf(id) + d, 0, 100); };
   const controlOf = (id) => { const e = ensure(); if (NOT_TURF.includes(id)) return 100; if (e.control[id] === undefined) e.control[id] = 60; return e.control[id]; };
   const ctlMult = (id) => (NOT_TURF.includes(id) ? 1.1 : 0.5 + 0.7 * controlOf(id) / 100); // 0 control: half pay, 100: x1.2
-  const clientPrice = (blendId, q, cid) => { const b = BLENDS.find((x) => x.id === blendId), bomb = cid && ensure().bombed && ensure().bombed[cid] ? 0.6 : 1; return Math.round(b.value * (0.6 + 0.15 * q) * (cid ? ctlMult(cid) * (deps.sellBias ? deps.sellBias(cid) : 1) : 1) * bomb * 10) / 10; };
+  const kindOf = (cid) => (CLIENTS.find((c) => c.id === cid) || {}).kind || 'market';
+  const clientPrice = (blendId, q, cid, kind) => { const b = BLENDS.find((x) => x.id === blendId), bomb = cid && ensure().bombed && ensure().bombed[cid] ? 0.6 : 1; return Math.round(b.value * qualityPay(kind || kindOf(cid), q) * (cid ? ctlMult(cid) * (deps.sellBias ? deps.sellBias(cid) : 1) : 1) * bomb * 10) / 10; };
   function deliver() {
     const e = ensure(), rows = []; let paid = 0, missed = 0;
     // late payments from earlier days come in first
@@ -442,7 +462,7 @@ export function createEconomy(deps) {
       const want = n * DISTRICT_KG, bl = blendOf(g.blend).kg >= 1 ? g.blend : 'kip', have = blendOf(bl), kg = Math.min(want, Math.floor(have.kg)), bn = BLENDS.find((x) => x.id === bl).name;
       if (kg <= 0) { if (deps.onGroup) deps.onGroup(g.name, false); rows.push({ name: `${g.name} (${n} joint${n > 1 ? 's' : ''})`, want: `${want} kg ${BLENDS.find((x) => x.id === g.blend).name}`, note: 'nothing in stock: they bought elsewhere today', pay: 0 }); continue; }
       have.kg -= kg; if (have.kg <= 0) delete e.blends[bl]; else e.blends[bl] = have;
-      const pay = Math.round(clientPrice(bl, have.q, null) * kg * (deps.groupBias ? deps.groupBias(g.name) : 1)); if (deps.onGroup) deps.onGroup(g.name, kg >= want);
+      const pay = Math.round(clientPrice(bl, have.q, null, g.pays) * kg * (deps.groupBias ? deps.groupBias(g.name) : 1)); if (deps.onGroup) deps.onGroup(g.name, kg >= want);
       rows.push({ name: `${g.name} (${n} joint${n > 1 ? 's' : ''})`, want: `${want} kg ${bn}`, kg, q: have.q, note: kg < want ? `short ${want - kg} kg` : 'on time', pay }); paid += pay;
     }
     const po = e.phoneOrder; // Hakan's kipkruiden, ordered by phone yesterday: Shooki drops it off after the joints are served
@@ -788,10 +808,10 @@ export function createEconomy(deps) {
     h += `<div class="well" style="margin-bottom:8px"><b>${r ? `Day ${r.day}` : 'No report yet'}</b>${r ? ` · Paid today <b>${fmt(r.paid)}</b>${r.missed ? ` · <span style="color:#a00">${r.missed} missed</span>` : ''}` : ''}`;
     h += r && r.rows.length ? '<table class="list" style="margin-top:4px"><tr><th>Client</th><th>Order</th><th>Delivered</th><th>Paid</th><th></th></tr>' + r.rows.map((x) => `<tr><td>${x.name}</td><td>${x.want || ''}</td><td>${x.kg ? `${x.kg} kg ${stars(Math.round(x.q))}` : '-'}</td><td>${x.pay ? fmt(x.pay) : '-'}</td><td><small>${x.note}</small></td></tr>`).join('') + '</table>' : '<br>End the day (a raid, or sleep after a work day) to see who pays.';
     h += '</div>';
-    h += '<table class="list"><tr><th>Client</th><th>Wants daily</th><th>Min. quality</th><th>Pays now</th><th>Trust</th></tr>';
+    h += '<table class="list"><tr><th>Client</th><th>Wants daily</th><th>Min. quality</th><th>Pays now <small>(per grade)</small></th><th>Trust</th></tr>';
     for (const c of cl) {
       const b = BLENDS.find((x) => x.id === c.blend), t = trustOf(c.id);
-      h += `<tr><td><b>${c.name}</b><br><small>${c.who} · ${{ loyal: 'loyal, never complains', haggler: 'haggles', late: 'pays late', picky: 'picky about quality' }[c.kind]}</small></td><td>${orderKg(c)} kg ${BLENDS.find((x) => x.id === blendFor(c)).name}${machineVol(c.id) > 1 ? ` <small>(machines +${Math.round((machineVol(c.id) - 1) * 100)}%)</small>` : ''}</td><td>${stars(c.minQ)}</td><td>${fmt(clientPrice(c.blend, Math.max(1, blendOf(c.blend).q || 3), c.id))}/kg</td><td>${e.pause[c.id] ? '<span style="color:#a00">with the Lampas</span>' : `<span style="color:${t < 35 ? '#a00' : t > 70 ? '#070' : '#000'}">${t}</span>`}</td></tr>`;
+      h += `<tr><td><b>${c.name}</b><br><small>${c.who} · ${{ loyal: 'loyal, never complains', haggler: 'haggles', late: 'pays late', picky: 'picky about quality' }[c.kind]}${QUALITY_NOTE[c.kind] ? `, ${QUALITY_NOTE[c.kind]}` : ''}</small></td><td>${orderKg(c)} kg ${BLENDS.find((x) => x.id === blendFor(c)).name}${machineVol(c.id) > 1 ? ` <small>(machines +${Math.round((machineVol(c.id) - 1) * 100)}%)</small>` : ''}</td><td>${stars(c.minQ)}</td><td>${fmt(clientPrice(blendFor(c), Math.max(1, blendOf(blendFor(c)).q || 3), c.id))}/kg<br><small>${gradesOpen().map((g) => `${stars(g.stars)} ${fmt(clientPrice(blendFor(c), g.stars, c.id))}`).join(' · ')}</small></td><td>${e.pause[c.id] ? '<span style="color:#a00">with the Lampas</span>' : `<span style="color:${t < 35 ? '#a00' : t > 70 ? '#070' : '#000'}">${t}</span>`}</td></tr>`;
     }
     h += '</table>';
     if (e.owed.length) h += `<p>Owed to you: ${e.owed.map((o) => `${o.name} ${fmt(o.amount)} (in ${o.days} day${o.days > 1 ? 's' : ''})`).join(', ')}</p>`;

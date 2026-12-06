@@ -22,7 +22,7 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 import * as THREE from '../vendor/three.module.min.js';
 import { makeBikeModel } from './bikes.js';
 import { mergeStatic } from './richtex.js';
-import { INGREDIENTS, BLENDS } from './economy.js';
+import { INGREDIENTS, BLENDS, SPICE_COST } from './economy.js';
 
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const HANS = 'Hans Blokaas', CONNY = 'Conny Blokaas';
@@ -466,7 +466,7 @@ export function createBlokaas(d) {
   function perks() { // what the stolen paperwork changed, re-applied after loading
     const s = S(), fen = INGREDIENTS.find((g) => g.id === 'fenegriek'), pol = BLENDS.find((b) => b.id === 'polder');
     const direct = !!(s.docs && s.docs.leveranciers);
-    if (fen) { fen.supply = (direct ? 45 : 12) * K; fen.base = direct ? 5.5 : 7; fen.from = direct ? 'Groothandel De Zuinige Vaart (direct, their supplier)' : 'Blokaas Specijeren (Almere): small lots only'; }
+    if (fen) { fen.supply = (direct ? 45 : 12) * K; fen.base = (direct ? 5.5 : 7) * SPICE_COST; fen.from = direct ? 'Groothandel De Zuinige Vaart (direct, their supplier)' : 'Blokaas Specijeren (Almere): small lots only'; }
     if (pol && s.docs && s.docs.recepten) { pol.value = 68; pol.note = 'The full Blokaas recipe book, done honestly: real fenegriek, toasted, no Ve-tsin. Snackbars pay more for it.'; }
   }
   function onOrder(id, kg) {
