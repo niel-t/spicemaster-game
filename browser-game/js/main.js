@@ -1979,7 +1979,7 @@ function toast(big, small = '', t = 2.6) {
   if (toastT > 0 && toastLong && t >= 4 && now - toastAt < 1500 && toastQ.length < 3) { toastQ.push([big, small, t]); return; }
   showToast(big, small, t);
 }
-function showToast(big, small, t) { if (hub) hub.noteToast(big); ui.toast.innerHTML = big + (small ? `<small>${small}</small>` : ''); ui.toast.style.display = 'block'; toastT = t; toastAt = performance.now(); toastLong = t >= 4; }
+function showToast(big, small, t) { if (hub) hub.noteToast(big); ui.toast.innerHTML = big + (small ? `<small>${small}</small>` : ''); ui.toast.style.display = 'block'; ui.toast.dataset.inWin = document.body.classList.contains('ui-modal') ? '1' : ''; /* fired from inside a window (a PC button's result): it stays visible there (js/mobileui.js) */ toastT = t; toastAt = performance.now(); toastLong = t >= 4; }
 function addMoney(n, fromEl) {
   if (stats) stats.money(n);
   if (hub) hub.noteMoney(n, fromEl && fromEl.textContent ? fromEl.textContent.replace(/\s+/g, ' ').replace(/\(.*$/, '').trim().slice(0, 40) : (state.inPC && pcTab && $('pc').style.display === 'block' ? (icons.find(([id]) => id === pcTab) || [, , ''])[2] : ''));
@@ -4132,7 +4132,7 @@ function tick(ts) {
   if (current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding())) { showPrompt(current); }
   else { ui.prompt.style.display = 'none'; promptFor = null; }
   if (isTouchUI()) touchLabels(current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding()) ? current : null);
-  if (toastT > 0 && !document.body.classList.contains('ui-modal')) { toastT -= dt; if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
+  if (toastT > 0 && !(document.body.classList.contains('ui-modal') && !ui.toast.dataset.inWin)) { toastT -= dt; /* a leftover from before the window opened waits, hidden, until it closes */ if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
   // camera: Neon Vice-style high top-down, eased
   easeLookAhead(dt);
   const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : IS_PHONE && !oofDrive.active ? 1.0 + Math.min(0.4, carV / 40) : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * (1 - Math.exp(-dt * 1.6)); // a car pulls the camera back, more at speed (less on a phone in town: half the draw calls, 2026-11-30)
