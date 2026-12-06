@@ -159,18 +159,18 @@ The loop every feature should feed. Settled by the team on 2026-12-06 (`docs/dec
 | what | where |
 |---|---|
 | bulk scale (`K` kilos, `M` money, both 10) | `js/schaal.js` |
-| spices, grades, `SPICE_COST`, blends, clients, `QUALITY_PAY`, capacity, stock, ranks, milestones | `js/economy.js` (top of the file) |
+| spices, grades, `SPICE_COST`, news swings (`NEWS_MIN`/`NEWS_MAX`), blends, clients, `QUALITY_PAY`, capacity, stock, ranks, milestones | `js/economy.js` (top of the file) |
 | starter sack (300 kg for Kip Shoarma) | `js/tutorial.js` `STARTER` |
 | week-one goals, daily goal pay | `js/vandaag.js` |
 | which PC tab opens when | `js/main.js` `LATER` and `UNLOCK` |
 | balance check (grade per client and blend, daily trade profit, the smallest news swing that flips a mix) | `tools/econ-sim.mjs` |
 
-**Balance today** (`tools/econ-sim.mjs`, end of District 1, control 70, all orders filled): daily trade profit about W 15.700 (W 18.400 after Act 1). Lampas grade ignores the spice news (approved 2026-12-06), so a swing can push a blend a grade down or up: the smallest one-spice swing that flips a mix is a 50% komijn drop (Kip goes from Lampas + Standaard to Standaard).
+**Balance today** (`tools/econ-sim.mjs`, end of District 1, control 70, all orders filled): daily trade profit about W 15.700 (W 18.400 after Act 1). Lampas grade ignores the spice news (approved 2026-12-06), and news swings run 30–55%: the biggest drops on paprika or komijn flip Kip from Lampas + Standaard to Standaard, about one market day in 15 with the daily drift.
 
 ## Spice economy (gang-wars layer, step 1 of 6)
 Design: the *Gang Wars Economy* proposal (Claude Doc linked from the project). Code: `js/economy.js`, saved in `state.econ`.
 - **Market days:** one passes after every outing (a cleared mission, i.e. `state.raids` going up, or an Oofmobiel drive), the same clock Nabil uses. Idling in the warehouse never costs anything.
-- **Kruidenbeurs** (PC icon `%`, appears once the mixing table is bought): the spices of every open recipe (6 on the open market, the rest from the gangs) in 3 grades (Lampas ★, Standaard ★★★, Bio ★★★★★). Prices drift every day (random walk pulled back to base), news events push one spice up or down 25-45% for 2-3 days, and the trend column shows the last 8 days. Dock spices (kurkuma, kaneel, kardemom, saffraan) come through the Abdavissies with a few kilos of supply a day.
+- **Kruidenbeurs** (PC icon `%`, appears once the mixing table is bought): the spices of every open recipe (6 on the open market, the rest from the gangs) in 3 grades (Lampas ★, Standaard ★★★, Bio ★★★★★). Prices drift every day (random walk pulled back to base), news events push one spice up or down 30-55% for 2-3 days (`NEWS_MIN`/`NEWS_MAX`; Lampas grade ignores the news), and the trend column shows the last 8 days. Dock spices (kurkuma, kaneel, kardemom, saffraan) come through the Abdavissies with a few kilos of supply a day.
 - **Stock:** 2.000 kg in the home warehouse (pallet places of 200 kg); sell back at 70%. Lampas spice crates from missions can be unpacked into 100 kg of Lampas-grade stock (or still sold on Kaasplaats).
 - **Home turf discount:** 3% per owned Kipkruidenkwartier territory, +6% once the whole district is yours.
 - **Mengkamer** (PC icon `B`, step 2): pick the one blend the Naknikim mix tonight (Kip Shoarma at the start; the other recipes open with the story, see `BLENDS`/`MILESTONES`). Each Naknik mixes 100 kg per market day from stock, using grades cheapest or best first; quality = the average stars of the spices used, and a Naknik sometimes wastes a little. Blends sell to the Groothandel (up to 400 kg a day, price = value x (0.3 + 0.08 x stars)).
