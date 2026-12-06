@@ -388,7 +388,7 @@ export function createProductie(deps) {
   [['paprika', -10.1, 6.2], ['komijn', -8.8, 6.2], ['knoflook', -10.1, 5.0]].forEach(([id, x, z]) => bigBag(id, HX + x, HZ + z, hallDress));
   palletStack(9, HX + 9.9, HZ + 6.1, hallDress); palletStack(5, HX + 8.5, HZ + 6.2, hallDress, 0.12);
   const hallDressSol = [solid(HX - 10.75, HX - 8.15, HZ + 4.45, HZ + 6.75), solid(HX + 7.85, HX + 10.55, HZ + 5.55, HZ + 6.75)]; hallDressSol.forEach((x) => { x.off = true; });
-  const shedDress = palletStack(6, -8.3, -16.35, scene); shedDress.visible = false; const shedDressSol = solid(-8.95, -7.65, -16.9, -15.8); // (2026-12-06) out of the front corner: the weeg- en zeefhoek stands there now (js/weegzeef.js) shedDressSol.off = true;
+  const shedDress = palletStack(6, -9.9, -8.05, scene); shedDress.visible = false; const shedDressSol = solid(-10.55, -9.25, -8.6, -7.5); shedDressSol.off = true; // (2026-12-06) out of the front corner: the weeg- en zeefhoek stands there now (js/weegzeef.js); later that day out from in front of the kantoor door, into the new west front corner
 
   // ================================================================== the production board on the back wall
   const boardCv = document.createElement('canvas'); boardCv.width = 640; boardCv.height = 256;

@@ -95,6 +95,7 @@ import { createBuurt, bizSign, bizBySign, place as placeBiz, BIZ } from './buurt
 import { createHudLayout } from './hudlayout.js'; // one street HUD layout: four corners and one message lane
 import { createPcHelp } from './pchelp.js'; // "Wat kan ik hier?" on every program, icon cards and badges, the Wegwijzer
 import { createKaasdows, ICONS as KD_ICONS } from './kaasdows.js'; // the PC's desktop shell: icons, start menu, window frame, boot screen, startup chime
+import { createVoorraadbel } from './voorraadbel.js'; // Naknikim ring when a raw spice runs low (2026-12-06)
 import { createBlokaas, BLK_FACES } from './blokaas.js'; // the rivals from Almere: Hans & Conny Blokaas, binoculars across the street (2026-11-28)
 import { createActivists } from './activists.js'; // the protesters' picket on the pavement, and what Pa, Shooki and Razim think of it
 import { createStreetFolk } from './streetfolk.js'; // passers-by as archetypes: props, poses, habits, their own [E]
@@ -983,10 +984,10 @@ function spanWidths(len, k0) {
 // the far west: houses, then Club Monique (js/venues.js builds it in the gap CLUB.x0..x1), then houses up to the hotel stack
 const CLUB = { x0: -66, x1: -50 }, DEALER = { x0: 52, x1: 80 };
 { let x = -SX, k = 20; for (const [a, b] of [[-SX, CLUB.x0], [CLUB.x1, -34]]) { x = a; spanWidths(b - a, k).forEach((w) => { house(x + w / 2, -11, w, 9, 9 + (k % 4), 0, k); solid(x, x + w, -15.5, -6.5); x += w; k++; }); } }
-stackTower(-34, -26.5, -11);
-const WH_X0_GAP = -11.2;
+stackTower(-34, -28, -11); // (was -26.5: Schmatzel moved 1.5 m west when Eddy's loods grew, 2026-12-06)
+const WH_X0_GAP = -14.2; // the loods' west wall (WH.x0 -14) and a hand's width of gap
 // Shoarma Schmatzel: loyal to Freddy Sr., right next to the Hotel Kaasland stack
-const JS = { x0: -26.5, x1: -16.5, z0: -15.5, z1: -6.5, h: 4.8, doorX0: -21.6, doorX1: -20.2 };
+const JS = { x0: -28, x1: -18, z0: -15.5, z1: -6.5, h: 4.8, doorX0: -23.1, doorX1: -21.7 }; // 1.5 m west of where it stood: the Kapsalon gave the loods 3 m and needed some back (2026-12-06)
 let nx = JS.x1, hi = 3;
 for (const w of spanWidths(WH_X0_GAP - nx, hi)) { house(nx + w / 2, -11, w, 9, 9 + (hi % 3) * 1.3, 0, hi, bizSign('nw', hi)); solid(nx, nx + w, -15.5, -6.5); nx += w; hi++; }
 // east of the warehouse: Eddy's private parking (x 1..9.5), then the houses, with The Russian's pawnshop in between
@@ -1084,7 +1085,7 @@ for (const [a, b, k0] of [[-SX, -60, 40], [KAASSAN_SPAN.x1, SX, 50]]) { let x = 
 
 await bootStep(30, 'Sweeping out the warehouse…');
 // ------------------------------------------------------------------ the warehouse
-const WH = { x0: -11, x1: 1, z0: -21, z1: -7, h: 5.2, doorX0: -7, doorX1: -2.5 }; // z0 was -19: two metres deeper from the start (Tristan 2026-11-26), up to the plot
+const WH = { x0: -14, x1: 1, z0: -21, z1: -7, h: 5.2, doorX0: -7, doorX1: -2.5 }; // z0 was -19: two metres deeper from the start (Tristan 2026-11-26), up to the plot; x0 was -11: three metres wider for the kantoor (2026-12-06), taken from the Kapsalon next door
 const wh = new THREE.Group(); scene.add(wh);
 // painted corrugated sheet (generated so the colour stays bright): mint walls like the outlet sheds
 const corrTex = canvasTex(128, 32, (g, w, h) => { for (let x = 0; x < w; x++) { const v = 200 + Math.round(55 * Math.cos(x / w * Math.PI * 16)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, h); } });
@@ -1154,7 +1155,7 @@ const roofMesh = box(WH.x1 - WH.x0 + 0.8, 0.25, WH.z1 - WH.z0 + 0.8, lam({ map: 
 for (let i = 0; i < 2; i++) box(1.2, 0.5, 1.2, lam({ color: 0x8a8f94 }), WH.x0 + 3 + i * 6, WH.h + 0.45, -13, roof);
 // sawtooth front parapet (like the outlet sheds), white trim + pink neon along the teeth
 {
-  const teeth = 4, tw = (WH.x1 - WH.x0) / teeth, th = 1.6;
+  const teeth = 5, tw = (WH.x1 - WH.x0) / teeth, th = 1.6;
   const ss = new THREE.Shape(); ss.moveTo(WH.x0, 0);
   for (let i = 0; i < teeth; i++) { ss.lineTo(WH.x0 + i * tw + tw * 0.78, th); ss.lineTo(WH.x0 + (i + 1) * tw, 0); }
   const saw = new THREE.Mesh(new THREE.ExtrudeGeometry(ss, { depth: 0.3, bevelEnabled: false }), new THREE.MeshStandardMaterial({ map: corrTex, color: 0xff7a68, roughness: 0.6 }));
@@ -1168,18 +1169,18 @@ for (let i = 0; i < 2; i++) box(1.2, 0.5, 1.2, lam({ color: 0x8a8f94 }), WH.x0 +
   }
   for (const x of [WH.x0, WH.x1]) box(0.22, WH.h, 0.22, white, x, WH.h / 2, WH.z1 + 0.05, frontLow, false);
   graffiti(frontLow, -9.2, 0.75, WH.z1 + 0.17, 1, 2.6); graffiti(frontLow, -0.7, 0.75, WH.z1 + 0.17, 4, 2.0);
-  poster(frontHigh, -10.2, 2.2, WH.z1 + 0.17, 5); poster(frontHigh, -9.4, 2.25, WH.z1 + 0.17, 0, 0.05); poster(frontHigh, 0.2, 2.2, WH.z1 + 0.17, 1, -0.04);
+  poster(frontHigh, -10.2, 2.2, WH.z1 + 0.17, 5); poster(frontHigh, -12.8, 2.3, WH.z1 + 0.17, 2, 0.03); graffiti(frontLow, -12.4, 0.75, WH.z1 + 0.17, 3, 1.8); poster(frontHigh, -9.4, 2.25, WH.z1 + 0.17, 0, 0.05); poster(frontHigh, 0.2, 2.2, WH.z1 + 0.17, 1, -0.04);
   neonTube(frontHigh, WH.x0 + 0.3, 3.85, WH.doorX0 - 0.3, 3.85, WH.z1 + 0.22, 0xf2c14e); neonTube(frontHigh, WH.doorX1 + 0.3, 3.85, WH.x1 - 0.3, 3.85, WH.z1 + 0.22, 0xf2c14e);
   box(WH.x1 - WH.x0 + 0.2, 0.2, 0.25, white, (WH.x0 + WH.x1) / 2, WH.h - 0.05, WH.z1 + 0.06, frontHigh, false);
 }
 // interior lights
-const inLight1 = new THREE.PointLight(0xfff0d0, 0, 15, 1.5); inLight1.position.set(-7.5, 4.2, -14); wh.add(inLight1);
-const inLight2 = new THREE.PointLight(0xfff0d0, 0, 15, 1.5); inLight2.position.set(-2.5, 4.2, -14); wh.add(inLight2);
-for (const x of [-7.5, -2.5]) box(2.4, 0.1, 0.25, lam({ color: 0xffffff, emissive: 0xfff6d8 }), x, 4.7, -13, roof, false);
+const inLight1 = new THREE.PointLight(0xfff0d0, 0, 16, 1.5); inLight1.position.set(-9, 4.2, -15); wh.add(inLight1);
+const inLight2 = new THREE.PointLight(0xfff0d0, 0, 16, 1.5); inLight2.position.set(-3, 4.2, -14); wh.add(inLight2);
+for (const x of [-9, -3]) box(2.4, 0.1, 0.25, lam({ color: 0xffffff, emissive: 0xfff6d8 }), x, 4.7, -13, roof, false);
 // shelves along the back
 const backShelf = { meshes: [], sol: null }; // the first one makes way for the door into De Hal (js/loods.js)
 for (let i = 0; i < 2; i++) {
-  const sx = WH.x0 + 6.4 + i * 3.9, ms = [];
+  const sx = -4.6 + i * 3.9, ms = []; // (fixed x: the first one makes way for De Hal's door at x -4.6)
   ms.push(box(3.6, 0.08, 1.0, mat.wood, sx, 1.0, WH.z0 + 0.8, wh), box(3.6, 0.08, 1.0, mat.wood, sx, 2.1, WH.z0 + 0.8, wh));
   for (let k = 0; k < 4; k++) ms.push(box(0.5, 0.6, 0.5, lam({ color: [0xb08a5a, 0x9a7a4a, 0xc0a070][k % 3] }), sx - 1.3 + k * 0.85, 1.35, WH.z0 + 0.8, wh));
   const so = solid(sx - 1.8, sx + 1.8, WH.z0, WH.z0 + 1.35);
@@ -1190,6 +1191,8 @@ for (let i = 0; i < 2; i++) {
 // (OPSLAG), are mixed at the back (MENGERIJ, with the mill beside it), bagged by the door (INPAK) and go out again. The west
 // wall is for the racking, the back corner is the office, and the Naknikim have lockers. Every upgrade that is not there yet
 // has its outline and its name stencilled on the concrete in white, so Eddy can see where it will stand.
+const OFFICE = { x0: WH.x0, x1: -7.4, z0: WH.z0, z1: -17.0, doorX0: -9.4, doorX1: -8.3, h: 2.55 }; // Het Kantoor, the glazed office in the back-west corner (built at the end of this block)
+const kantoor = new THREE.Group(); scene.add(kantoor);
 const whZones = []; // { g, done() }: the outline of something still to come
 const whPaint = {}; // floor paint that moves with its machine
 {
@@ -1209,17 +1212,12 @@ const whPaint = {}; // floor paint that moves with its machine
   for (const [k, fn] of [['mixer', (r, st, g) => { r(-4.15, -17.0, -1.38, -14.25, 0xe8862c); st('MENGERIJ', -2.76, -13.9, 2.4, '#e8862c', g); }], ['pack', (r, st, g) => { r(-1.55, -9.0, WH.x1 - 0.25, -7.4, 0x3aa0ff); st('INPAK', -2.2, -8.2, 1.4, '#3aa0ff', g, Math.PI / 2); }]]) {
     const g = new THREE.Group(), PK = kit(); wh.add(g); fn(rectOf(liner(PK)), stencil, g); const m = PK.build(); if (m) g.add(m); whPaint[k] = g; }
   // INPAK: bagging by the door, so the bags leave the way the vaten came
-  // KANTOOR: the desk in the back corner on Oma's kilim, a pin board and a clock over it
-  K.box(3.6, 0.02, 2.3, 0x9a2a2a, -8.8, 0.04, -19.45); K.box(3.2, 0.022, 1.9, 0xc8a05a, -8.8, 0.041, -19.45); K.box(2.6, 0.024, 1.3, 0x7a1f24, -8.8, 0.042, -19.45); for (const dx of [-1.0, 0, 1.0]) K.box(0.5, 0.026, 0.5, 0xe8d8b0, -8.8 + dx, 0.043, -19.45, Math.PI / 4);
-  stencil('KANTOOR', -8.8, -18.05, 2.2);
-  K.box(1.7, 1.0, 0.05, 0xb08a5a, -9.1, 1.9, WH.z0 + 0.19); K.box(1.8, 0.07, 0.07, 0x5a3a22, -9.1, 2.42, WH.z0 + 0.2); for (const [dx, dy, c] of [[-0.5, 0.2, 0xf4f2ec], [0.1, 0.25, 0xffe08a], [0.5, -0.1, 0xf4f2ec], [-0.2, -0.25, 0xff9a8a], [0.55, 0.3, 0x9ad0ff]]) K.box(0.3, 0.36, 0.01, c, -9.1 + dx, 1.9 + dy, WH.z0 + 0.225);
-  K.cyl(0.24, 0.24, 0.05, 0xf4f2ec, -7.6, 2.5, WH.z0 + 0.19, 18, Math.PI / 2); K.cyl(0.27, 0.27, 0.03, 0x1a1a1a, -7.6, 2.5, WH.z0 + 0.175, 18, Math.PI / 2); K.box(0.02, 0.17, 0.01, 0x1a1a1a, -7.6, 2.57, WH.z0 + 0.225); K.box(0.12, 0.02, 0.01, 0x1a1a1a, -7.55, 2.5, WH.z0 + 0.225);
-  K.box(0.5, 1.3, 0.55, 0x8a8f94, -10.5, 0.65, -18.4); for (let i = 0; i < 3; i++) K.box(0.03, 0.04, 0.3, 0x3a3e44, -10.24, 0.3 + i * 0.42, -18.4); solid(-10.8, -10.22, -18.72, -18.08); // a filing cabinet
-  // the Naknikim's corner on the west wall: lockers, a bench, the time clock
-  for (let i = 0; i < 3; i++) { const z = -12.7 + i * 0.56; K.box(0.5, 1.9, 0.52, [0x2f62b8, 0x2a58a6, 0x2f62b8][i], -10.55, 0.95, z); for (let v = 0; v < 3; v++) K.box(0.02, 0.02, 0.3, 0x1a2a4a, -10.29, 1.6 + v * 0.07, z); K.box(0.03, 0.1, 0.04, 0xd8d8d8, -10.29, 1.0, z + 0.16); }
-  solid(-10.85, -10.27, -13.0, -11.28);
-  K.box(0.4, 0.06, 1.5, 0x7a5a3a, -10.5, 0.45, -10.4); for (const dz of [-0.6, 0.6]) K.box(0.36, 0.45, 0.06, 0x3a3e44, -10.5, 0.225, -10.4 + dz); solid(-10.8, -10.28, -11.2, -9.6);
-  K.box(0.06, 0.4, 0.3, 0x3a3e44, WH.x0 + 0.2, 1.5, -13.5); K.box(0.02, 0.12, 0.2, 0x40ff60, WH.x0 + 0.24, 1.58, -13.5); stencil('NAKNIKIM', -9.55, -12.15, 1.9, '#9ad0ff', wh, Math.PI / 2);
+  // KANTOOR: a real office now (2026-12-06), the glazed room in the back-west corner (built below, after the zones)
+  // the Naknikim's corner on the west wall: lockers, a bench, the time clock (moved with the wall, 3 m west, 2026-12-06)
+  for (let i = 0; i < 3; i++) { const z = -12.7 + i * 0.56; K.box(0.5, 1.9, 0.52, [0x2f62b8, 0x2a58a6, 0x2f62b8][i], WH.x0 + 0.45, 0.95, z); for (let v = 0; v < 3; v++) K.box(0.02, 0.02, 0.3, 0x1a2a4a, WH.x0 + 0.71, 1.6 + v * 0.07, z); K.box(0.03, 0.1, 0.04, 0xd8d8d8, WH.x0 + 0.71, 1.0, z + 0.16); }
+  solid(WH.x0 + 0.15, WH.x0 + 0.73, -13.0, -11.28);
+  K.box(0.4, 0.06, 1.5, 0x7a5a3a, WH.x0 + 0.5, 0.45, -10.4); for (const dz of [-0.6, 0.6]) K.box(0.36, 0.45, 0.06, 0x3a3e44, WH.x0 + 0.5, 0.225, -10.4 + dz); solid(WH.x0 + 0.2, WH.x0 + 0.72, -11.2, -9.6);
+  K.box(0.06, 0.4, 0.3, 0x3a3e44, WH.x0 + 0.2, 1.5, -13.5); K.box(0.02, 0.12, 0.2, 0x40ff60, WH.x0 + 0.24, 1.58, -13.5); stencil('NAKNIKIM', WH.x0 + 1.45, -12.15, 1.9, '#9ad0ff', wh, Math.PI / 2);
   // safety: a painted band round the walls, an extinguisher and a first aid box by the door, a mirror for the heftruck some day
   for (const [x0, x1] of [[WH.x0 + 0.2, -5.75], [-3.45, WH.x1 - 0.2]]) K.box(x1 - x0, 1.0, 0.04, DADO, (x0 + x1) / 2, 0.5, WH.z0 + 0.18);
   K.box(0.04, 1.0, WH.z1 - WH.z0 - 0.4, DADO, WH.x0 + 0.18, 0.5, (WH.z0 + WH.z1) / 2); for (const [z0, z1] of [[WH.z0 + 0.2, -17.2], [-16.0, WH.z1 - 0.2]]) K.box(0.04, 1.0, z1 - z0, DADO, WH.x1 - 0.18, 0.5, (z0 + z1) / 2);
@@ -1229,7 +1227,7 @@ const whPaint = {}; // floor paint that moves with its machine
   // ---- still to come: white dashed outlines with the name of the upgrade, gone once it stands there
   const ghost = (done, fn) => { const g = new THREE.Group(), GK = kit(); wh.add(g); fn(rectOf(liner(GK)), (t, x, z, w, ry = 0) => stencil(t, x, z, w, '#f4f2ec', g, ry)); const m = GK.build(); if (m) g.add(m); whZones.push({ g, done }); };
   const has = (id) => !!(loods && loods.has(id));
-  ghost(() => !!(loods && loods.ensure().racks > 0), (r, s) => { r(WH.x0 + 0.2, -16.7, -9.65, -13.4, WHT, true); s('PALLETSTELLING', -9.3, -15.05, 2.6, Math.PI / 2); });
+  ghost(() => !!(loods && loods.ensure().racks > 0), (r, s) => { r(WH.x0 + 0.2, -16.7, WH.x0 + 1.35, -13.4, WHT, true); s('PALLETSTELLING', WH.x0 + 1.7, -15.05, 2.6, Math.PI / 2); }); // js/loods.js BAYS[0], against the west wall
   ghost(() => has('menger1') || has('hal'), (r, s) => { r(-3.95, -16.75, -1.6, -15.2, WHT, true); s('MENGMACHINE', -2.76, -17.3, 2.3); }); // with De Hal the machines go onto the hall floor
   ghost(() => has('molen'), (r, s) => { r(-7.25, -15.85, -5.35, -13.95, WHT, true); s('KRUIDENMOLEN', -6.3, -13.6, 2.3); });
   ghost(() => has('inpak') || has('hal'), (r, s) => { r(-1.3, -8.8, WH.x1 - 0.45, -7.6, WHT, true); s('INPAKMACHINE', -0.4, -9.25, 2.1); });
@@ -1271,6 +1269,63 @@ const whPaint = {}; // floor paint that moves with its machine
     GK.box(0.5, 0.03, 0.18, DARK, 0.45, 0.04, -7.75); for (const dx of [-0.2, 0.2]) GK.box(0.035, 1.2, 0.035, 0xd8202a, 0.45 + dx, 0.62, -7.62, 0, -0.18); GK.box(0.44, 0.035, 0.035, 0xd8202a, 0.45, 1.18, -7.52); for (const dx of [-0.25, 0.25]) GK.cyl(0.11, 0.11, 0.06, DARK, 0.45 + dx, 0.11, -7.6, 10, 0, 0, Math.PI / 2); // the steekwagen, leaning on the front wall
     const m = GK.build(); if (m) { m.castShadow = true; g.add(m); }
     whZones.push({ g, done: () => !has('hal'), sols: [solid(-2.75, -1.85, -16.85, -14.35), solid(-1.25, 0.45, -8.85, -7.65)] }); }
+  // ---------------------------------------------------------------- Het Kantoor (Tristan 2026-12-06): a real office from day one
+  // A glazed kantoorunit in the back-west corner of the loods, on the three metres the Kapsalon gave up: white sandwich panel to
+  // hip height, glass above, aluminium posts, the door always open. Eddy's Kaasdows XL desk stays where it always stood (the
+  // tutorial points at it); next to it Shooki's desk, where he sits with his coffee whenever he is not out with the Kangoo
+  // (js/npcs.js SHOOKI_LOODS), two visitor chairs, the koffieautomaat, a filing cabinet and a plant. One kit mesh and one
+  // glass mesh: two draw calls, culled with the rest of the interior while Eddy is outside (whCull).
+  {
+    const O = OFFICE, OK = kit(), OG = kit(), PANEL = 0xeeebe2, ALU = 0xb4b8bc, KICK = 0x3a3e44, WOOD = 0xb88a5a, DARK = 0x2a2c30, GLASS = 0xcfe8f2;
+    // a run of partition from (x0, z0) to (x1, z1), straight along x or z
+    const run = (x0, z0, x1, z1) => { const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = Math.abs(alongX ? x1 - x0 : z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, T = 0.08;
+      const bx = (l, h, c, y, k = OK, t = T) => (alongX ? k.box(l, h, t, c, cx, y, cz) : k.box(t, h, l, c, cx, y, cz));
+      bx(len, 0.1, KICK, 0.05, OK, T + 0.02); bx(len, 0.8, PANEL, 0.5); bx(len, 0.06, ALU, 0.92, OK, T + 0.04); bx(len, 0.08, ALU, O.h, OK, T + 0.04); bx(len, O.h - 0.99, GLASS, (0.95 + O.h - 0.04) / 2, OG, 0.03);
+      const n = Math.max(1, Math.round(len / 1.2)); for (let i = 0; i <= n; i++) { const t = i / n; OK.box(0.07, O.h, 0.07, ALU, x0 + (x1 - x0) * t, O.h / 2, z0 + (z1 - z0) * t); }
+      solid(Math.min(x0, x1) - (alongX ? 0 : 0.06), Math.max(x0, x1) + (alongX ? 0 : 0.06), Math.min(z0, z1) - (alongX ? 0.06 : 0), Math.max(z0, z1) + (alongX ? 0.06 : 0)); };
+    run(O.x0 + 0.16, O.z1, O.doorX0, O.z1); run(O.doorX1, O.z1, O.x1, O.z1); run(O.x1, O.z0 + 0.16, O.x1, O.z1);
+    // the door frame, glass over it, and the leaf standing open against the inside of the partition
+    OK.box(O.doorX1 - O.doorX0 + 0.14, 0.12, 0.12, ALU, (O.doorX0 + O.doorX1) / 2, 2.15, O.z1); OG.box(O.doorX1 - O.doorX0, O.h - 2.25, 0.03, GLASS, (O.doorX0 + O.doorX1) / 2, (2.21 + O.h) / 2, O.z1);
+    OK.box(0.05, 2.08, 1.0, ALU, O.doorX0 + 0.06, 1.05, O.z1 - 0.55); OK.box(0.06, 0.04, 0.16, DARK, O.doorX0 + 0.11, 1.0, O.z1 - 0.95);
+    // the floor inside: grey carpet tiles over the concrete, Oma's kilim on top (it moved in from the old painted corner)
+    OK.box(O.x1 - O.x0 - 0.3, 0.012, O.z1 - O.z0 - 0.3, 0x6a6e74, (O.x0 + O.x1) / 2, 0.038, (O.z0 + O.z1) / 2);
+    OK.box(4.4, 0.02, 2.5, 0x9a2a2a, -10.8, 0.048, -19.0); OK.box(4.0, 0.022, 2.1, 0xc8a05a, -10.8, 0.05, -19.0); OK.box(3.4, 0.024, 1.5, 0x7a1f24, -10.8, 0.052, -19.0); for (const dx of [-1.2, 0, 1.2]) OK.box(0.5, 0.026, 0.5, 0xe8d8b0, -10.8 + dx, 0.054, -19.0, Math.PI / 4);
+    // the pin board (Inrichten: js/inrichten.js) over Eddy's desk, the clock
+    OK.box(1.7, 1.0, 0.05, 0xb08a5a, -9.1, 1.9, WH.z0 + 0.19); OK.box(1.8, 0.07, 0.07, 0x5a3a22, -9.1, 2.42, WH.z0 + 0.2); for (const [dx, dy, c] of [[-0.5, 0.2, 0xf4f2ec], [0.1, 0.25, 0xffe08a], [0.5, -0.1, 0xf4f2ec], [-0.2, -0.25, 0xff9a8a], [0.55, 0.3, 0x9ad0ff]]) OK.box(0.3, 0.36, 0.01, c, -9.1 + dx, 1.9 + dy, WH.z0 + 0.225);
+    OK.cyl(0.24, 0.24, 0.05, 0xf4f2ec, -10.9, 2.55, WH.z0 + 0.19, 18, Math.PI / 2); OK.cyl(0.27, 0.27, 0.03, 0x1a1a1a, -10.9, 2.55, WH.z0 + 0.175, 18, Math.PI / 2); OK.box(0.02, 0.17, 0.01, 0x1a1a1a, -10.9, 2.62, WH.z0 + 0.225); OK.box(0.12, 0.02, 0.01, 0x1a1a1a, -10.85, 2.55, WH.z0 + 0.225);
+    // Shooki's desk: a cheap beech one with two phones, a laptop, papers and the shoarma he did not finish
+    const SD = { x: -12.4, z: -19.7 };
+    OK.box(1.6, 0.05, 0.8, WOOD, SD.x, 0.75, SD.z); for (const dx of [-0.74, 0.74]) OK.box(0.05, 0.73, 0.72, 0x8a8e94, SD.x + dx, 0.37, SD.z); OK.box(1.42, 0.4, 0.03, 0x8a8e94, SD.x, 0.5, SD.z + 0.34);
+    OK.box(0.36, 0.02, 0.26, DARK, SD.x - 0.3, 0.785, SD.z - 0.02); OK.box(0.36, 0.24, 0.02, DARK, SD.x - 0.3, 0.9, SD.z + 0.12, 0, 0.3); OK.box(0.32, 0.2, 0.005, 0x3a7ad8, SD.x - 0.3, 0.9, SD.z + 0.108, 0, 0.3); // the laptop, turned to his chair
+    for (const [dx, c] of [[0.2, 0x1a1a1e], [0.36, 0xc8c8cc]]) OK.box(0.08, 0.012, 0.15, c, SD.x + dx, 0.782, SD.z + 0.05, dx * 2); // two phones, of course
+    OK.box(0.24, 0.07, 0.17, 0xf4f2ec, SD.x + 0.58, 0.81, SD.z - 0.15); OK.box(0.22, 0.02, 0.15, 0xc8783a, SD.x + 0.58, 0.85, SD.z - 0.15); // a shoarma bakje, lid open
+    for (let i = 0; i < 3; i++) OK.box(0.21, 0.01, 0.3, 0xf4f2ec, SD.x + 0.05 + i * 0.02, 0.78 + i * 0.01, SD.z - 0.18, i * 0.2);
+    solid(SD.x - 0.82, SD.x + 0.82, SD.z - 0.42, SD.z + 0.42);
+    // office chairs: a swivel one for Shooki (back to the wall, facing the room), two visitor chairs in front of his desk
+    OK.box(0.5, 0.08, 0.48, DARK, SD.x, 0.45, -20.45); OK.box(0.46, 0.55, 0.06, DARK, SD.x, 0.78, -20.69); OK.cyl(0.03, 0.03, 0.36, 0x8a8e94, SD.x, 0.24, -20.45, 6);
+    for (let k = 0; k < 5; k++) { const a = k * 1.2566; OK.box(0.05, 0.04, 0.3, 0x8a8e94, SD.x + Math.sin(a) * 0.14, 0.06, -20.45 + Math.cos(a) * 0.14, a); }
+    const visitor = (x, z) => { OK.box(0.44, 0.05, 0.42, 0xc2412d, x, 0.45, z); OK.box(0.42, 0.38, 0.04, 0xc2412d, x, 0.68, z + 0.2, 0, 0.1);
+      for (const [lx, lz] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]) OK.box(0.025, 0.45, 0.025, DARK, x + lx, 0.225, z + lz);
+      solid(x - 0.24, x + 0.24, z - 0.24, z + 0.24); };
+    visitor(-12.85, -18.7); visitor(-11.95, -18.7); // (backs to the door, facing Shooki)
+    // de koffieautomaat: a bean-to-cup machine on a low cabinet against the west wall, mugs, a red bag of Douwe Kaasberts
+    const CF = { x: WH.x0 + 0.45, z: -18.15 };
+    OK.box(0.55, 0.88, 1.2, 0xf4f2ec, CF.x, 0.44, CF.z); OK.box(0.6, 0.04, 1.26, 0x5a5e64, CF.x, 0.9, CF.z); OK.box(0.02, 0.6, 0.02, 0x8a8e94, CF.x + 0.28, 0.5, CF.z - 0.3);
+    OK.box(0.36, 0.5, 0.32, DARK, CF.x - 0.02, 1.17, CF.z - 0.25); OK.box(0.02, 0.12, 0.16, 0x9a9ea4, CF.x + 0.17, 1.28, CF.z - 0.25); OK.box(0.02, 0.05, 0.05, 0x40c0ff, CF.x + 0.17, 1.36, CF.z - 0.33); OK.box(0.12, 0.03, 0.14, 0x9a9ea4, CF.x + 0.12, 0.94, CF.z - 0.25); OK.box(0.06, 0.06, 0.06, 0x9a9ea4, CF.x + 0.12, 1.05, CF.z - 0.25); // the machine, its spout and drip tray
+    for (const [dz, c] of [[0.05, 0xf2c31a], [0.17, 0xf4f2ec], [0.29, 0x2f62b8]]) { OK.cyl(0.04, 0.035, 0.09, c, CF.x + 0.05, 0.965, CF.z + dz, 10); OK.box(0.012, 0.05, 0.02, c, CF.x + 0.1, 0.965, CF.z + dz); }
+    OK.box(0.12, 0.22, 0.17, 0xc8102e, CF.x - 0.12, 1.03, CF.z + 0.4); OK.box(0.13, 0.05, 0.12, 0xf2c31a, CF.x - 0.05, 1.05, CF.z + 0.4); // the coffee bag
+    solid(WH.x0 + 0.15, WH.x0 + 0.75, CF.z - 0.63, CF.z + 0.63);
+    // a filing cabinet next to Eddy's desk, a big plant in the corner, a framed photo of Pa on the west wall
+    OK.box(0.5, 1.3, 0.55, 0x8a8f94, -10.35, 0.65, -20.5); for (let i = 0; i < 3; i++) OK.box(0.3, 0.04, 0.03, 0x3a3e44, -10.35, 0.3 + i * 0.42, -20.21); solid(-10.62, -10.08, -20.8, -20.2);
+    OK.cyl(0.22, 0.17, 0.42, 0xc8643a, WH.x0 + 0.45, 0.21, WH.z0 + 0.45, 10); for (let k = 0; k < 7; k++) { const a = k * 0.9; OK.box(0.16, 0.9, 0.04, 0x3f7a3a, WH.x0 + 0.45 + Math.sin(a) * 0.1, 0.85 + (k % 3) * 0.12, WH.z0 + 0.45 + Math.cos(a) * 0.1, a, 0.3 * Math.cos(a), 0.3 * Math.sin(a)); } solid(WH.x0 + 0.2, WH.x0 + 0.7, WH.z0 + 0.15, WH.z0 + 0.7);
+    OK.box(0.04, 0.6, 0.5, 0x5a3a22, WH.x0 + 0.18, 1.75, -19.9); OK.box(0.01, 0.5, 0.4, 0xd8c8a0, WH.x0 + 0.205, 1.75, -19.9);
+    const om = OK.build(); if (om) { om.receiveShadow = true; kantoor.add(om); }
+    const og = OG.build(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.2, roughness: 0.08, metalness: 0.1, depthWrite: false })); if (og) { og.castShadow = og.receiveShadow = false; og.renderOrder = 2; kantoor.add(og); }
+    // plates: KANTOOR over the door, and "medewerker van de maand" (guess who) on the glass beside it
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.24), lam({ map: signTex([{ t: 'KANTOOR', size: 46 }], '#f4f2ec', '#1a1a1a', 256, 56) })); pl.position.set((O.doorX0 + O.doorX1) / 2, 2.38, O.z1 + 0.07); kantoor.add(pl);
+    const mv = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), lam({ map: signTex([{ t: 'MEDEWERKER', size: 30 }, { t: 'VAN DE MAAND', size: 24 }, { t: 'SHOOKI', size: 40, color: '#c2141e' }], '#f2ead8', '#1a1a1a', 256, 180) })); mv.position.set(O.doorX0 - 0.55, 1.45, O.z1 + 0.07); kantoor.add(mv);
+    stencil('KANTOOR', (O.doorX0 + O.doorX1) / 2, O.z1 + 0.75, 1.9);
+  }
 }
 function whZoneTick() { for (const q of whZones) { let d = false; try { d = q.done(); } catch (e) { /* the loods is not set up yet */ } if (q.g.visible === d || (q.sols && q.sols[0].off !== d)) { q.g.visible = !d; if (q.sols) for (const s of q.sols) s.off = d; } } } // every frame: six cheap checks
 const hokDoor = { leaf: null, pl: null }; // Het Hok: an open doorway while Eddy lives there, a shut storage door after the move
@@ -1980,6 +2035,7 @@ let pcHelp = null; // js/pchelp.js, set up with the Kaasdows shell
 let freddy = null; // js/freddy.js, set up once the phone exists
 let activists = null; // js/activists.js, set up after Freddy
 let blokaas = null; // js/blokaas.js, set up after the activists
+let vbel = null; // js/voorraadbel.js: low-stock calls from the Naknikim
 let npcs = null; // js/npcs.js, set up once the street and the mission engine exist
 let phone = null; // js/phone.js, Hakan's kipkraud calls
 const econ = createEconomy({ repair: () => (stations ? stations.repair() : null), inkoopLine: () => (stations ? stations.inkoopLine() : null), onUnlock: (o) => onUnlock(o), onKg: (kg) => { if (top10) top10.sold(kg); }, onBuy: (id, kg) => { if (blokaas) blokaas.onOrder(id, kg); }, onSale: (cid, ok) => brep && brep.sale(cid, ok), onGroup: (n, ok) => brep && brep.group(n, ok), sellBias: (cid) => (brep ? brep.sellBias(cid) : 1) * (blokaas ? blokaas.sellBias(cid) : 1) * (top10 ? top10.sellBias() : 1), groupBias: (n) => (brep ? brep.groupBias(n) : 1), heatBias: (f) => (brep ? brep.heatBias(f) : 0), homeCrew: () => (Array.isArray(state.crew) ? state.crew : []).filter((m, i) => m && !m.away && !(naknikim[i] && naknikim[i].userData.jar)).map((m) => ({ tempo: m.tempo, skill: m.skill, nap: m.mood < 25 })), /* the vullers at the jar line (js/potjes.js) don't mix bulk */ helpKg: () => (prod ? prod.helpKg() : 0), boost: () => { const b = loods ? loods.boost() : {}; if (woning && woning.hokStorage()) b.cap = (b.cap || 0) + 80; return b; }, state, addMoney, toast, tip: (k) => { tips.show(k); if (k === 'order' && vandaag) vandaag.note('order'); }, endDay: () => endDay(), onPlan: () => { updateObjective(); }, spoed: (j, el) => (spoed ? spoed.offer(j, el) : null), holdArrivals: () => !!goederen && state.step === 'free' && !(state.tut && !state.tut.done), onDay: (d) => { if (cjibPost) cjibPost.onDay(d); if (stations) stations.onDay(d); if (klok) klok.newDay(); if (goederen) goederen.onDay(d); if (spoed) spoed.onDay(d); if (brep) brep.onDay(d); if (bills) { bills.onDay(d); if (stats && (d - 1) % 7 === 0 && state.bills.last && state.bills.last.paid === true && state.bills.last.week === bills.weekOf(d) - 1) stats.add('billsPaid'); } if (winkels) winkels.onDay(d); if (stam) stam.onDay(d); if (top10) top10.onDay(d); if (potjes) potjes.onDay(d); if (stats) stats.onDay(d); if (ui.obj) updateObjective(); }, daily: () => { const d = dailyChallenge(); return d && { date: d.date, name: JOINTS.find(([, id]) => id === d.id)[0], mod: mission.REMIX_MODS[d.remix.mod].name, best: state.daily && state.daily.date === d.date ? state.daily.best : 0 }; }, save: () => writeSave(), siege: true, away: () => { const cr = Array.isArray(state.crew) ? state.crew : []; let n = cr.filter((c, i) => c && c.away && !(naknikim[i] && naknikim[i].userData.jar)).length; for (const m of naknikim) if (m.userData.jar) n++; return n; }, /* away on errands, and the vullers at the jar line (js/potjes.js), don't mix bulk */ extraJobs: () => (state.ws && state.ws.pc && state.ws.pc.ram ? 1 : 0), joints: () => ['schmatzel', ...JOINTS.filter(([, id]) => owns(id)).map(([, id]) => id)], discount: () => d1Owned() * 0.03 + (state.district1 ? 0.06 : 0),
@@ -2658,7 +2714,7 @@ function skipHiddenMatrices() {
 // Everything worth keeping lives in `state`; the world (sold junk, shutter, table, Naknikim, Freddy Sr. gone) is rebuilt from it on load.
 // Unknown fields in a save (from a newer build) are kept and written back untouched.
 const SAVE_KEY = 'spiceMasterEddy.save', SAVE_VER = 1;
-const SAVE_FIELDS = ['kaassan', 'kaaskorf', 'verhaal', 'potjes', 'schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
+const SAVE_FIELDS = ['voorraad', 'kaassan', 'kaaskorf', 'verhaal', 'potjes', 'schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
   // never saved before 2026-11-26 although their modules said so: gun shop buys, the weather and paper, Johan, the club, the buurt
   'mods', 'upg', 'nades', 'nadeSel', 'spares', 'gear', 'ruStock', 'weer', 'johan', 'club', 'dealer', 'buurt'];
 let saveExtra = {}, loadingSave = false, titleConfirm = false;
@@ -3856,6 +3912,7 @@ function updateStreet(dt) {
     }
     if (w.userData.folk) { folkCtx.dist = w.position.distanceTo(P); folk.update(w, dt, moving || u.inPlace > 0, folkCtx); }
   }
+  folk.sweep(); // balloons of kids that weren't walked this frame hide (js/streetfolk.js)
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) flashLight.intensity = 0; }
 }
 function tickBubble(o, dt) { const b = o.userData.bubble, bu = b && b.userData; if (bu && bu.life > 0) { bu.life -= dt; if (bu.life <= 0) b.visible = false; } }
@@ -3949,7 +4006,7 @@ function tick(ts) {
   if (isInShop(player.position)) { let dr = toR - russian.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); russian.rotation.y += dr * Math.min(1, dt * 4); }
   animate(russian, 0, dt);
   if (!mOn && cjibPost) cjibPost.tick();
-  if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); if (ramming) ramming.update(dt); dents.update(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); }
+  if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); if (ramming) ramming.update(dt); dents.update(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); if (vbel) vbel.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); }
   setDuck('fight', score.on ? 0 : 1); // the fight score replaces the street song
   const inJ = !mOn && updateJoint(dt);
   // naknikim walk to the table, then work: stir, and run little jobs around De Loods (js/naknikwork.js)
@@ -4156,6 +4213,12 @@ function afterDrive(res, id = null, k = 'lampas') {
 }
 deviceHints();
 npcs = initNpcs({ tutorial, THREE, scene, makePerson: (o) => makePS2Person(lookFromPerson(o, HEADS), { scale: o.scale, scene }), addInteract, dialogue, choice, toast, state, econ, player, addMoney, animate, solid, owns, mission, sit, rankOf, save: () => writeSave(), debrief: (w) => !!(activists && activists.debrief(w)) || !!(blokaas && blokaas.debrief(w)) });
+// the kantoor's koffieautomaat (2026-12-06): E for a cup. No crew mood (that is the koffiehoek's, after De Hal); Shooki has an opinion
+{ const SHOOKI_COFFEE = ['Bro, the yellow mug is mine. Since 2019.', 'Douwe Kaasberts. Real coffee for real businessmen.', 'Two sugars, bro. Life is bitter enough with the Lampas.', 'Take the blue one, the red one has a crack. I sold the good ones.', 'You make one for me too? Respect. Family.'];
+  let cd = 0;
+  addInteract({ pos: () => new THREE.Vector3(WH.x0 + 1.15, 0, -18.15), r: 1.1, enabled: () => isInside(player.position) && !state.inDialogue && !mission.active, label: () => 'Koffie · Douwe Kaasberts',
+    act: () => { beep(520, 0.12, 'sine', 0.04); setTimeout(() => beep(390, 0.5, 'sawtooth', 0.015), 160); toast('KOFFIE', 'The machine grinds, hisses and gives you a mug of something black and very hot.', 2.4);
+      const c = npcs && npcs.CAST.find((q) => q.id === 'shooki'); if (c && c.sat && c.p.visible && performance.now() > cd) { cd = performance.now() + 20000; setTimeout(() => personBubble(c.p, SHOOKI_COFFEE[Math.floor(Math.random() * SHOOKI_COFFEE.length)], '#f2c31a', 'Shooki'), 900); } } }); }
 loods = createLoods({ forkExtra: (t, F) => (johan ? johan.forkExtra(t, F) : null), layoutEff: () => (inricht ? inricht.eff() : 1), floorKg: () => (prod ? prod.floorKg() : null), rackLoads: () => (prod ? prod.rackLoads() : null), dressPallet: (g, l) => prod && prod.dressPallet(g, l), tip: (k) => tips.show(k), makeDriver: () => makePerson({ ps2: LOOKS.naknik, headKind: 'nak', shirt: 0xec7d2c, front: 'nak', pants: 0xc45e1a, shoes: 0x3a2a1a, belly: 0.8, skin: 0xe8b890, scale: 0.68, rolled: true }), THREE, scene, box, cyl, lam, canvasTex, signTex, solid, collide, addInteract, player, state, econ, rank: rankNow, addMoney, toast, beep, keys, virt, glyph,
   save: () => writeSave(), setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), shutter,
   junkDone: () => state.sold.size === junkDefs.length, inWarehouse: () => isInside(player.position), blocked: () => mission.active || tripOn(),
@@ -4188,7 +4251,7 @@ potjes = createPotjes({ state, econ, loods, rank: rankNow, addMoney, toast, save
 solli = createSollicitanten({ extra: () => brep.hireExtra(), state, day: () => econ.ensure().day, rank: rankNow, cap: nakCap, homeCap: () => loods.naknikCap(), canHire: () => !!state.table, perNaknik: () => econ.perNaknik(), addMoney, onHire, fmt: (n) => 'W ' + Math.round(n).toLocaleString('nl-NL'), save: () => writeSave() });
 // the Naknikim at work around the shed, the hall and the tent (js/naknikwork.js)
 // where the kruidenketels stood (2026-12-06): the weeg- en zeefhoek in the old döner corner, and one by the shed door in De Hal
-const weegzeef = createWeegZeef({ scene, solid, spots: [{ x: -10.0, z: -8.5, ry: 0, area: 'shed', on: () => state.table && state.sold.has('doner') }, { x: -1.7, z: loods.hallAt[1] + loods.HALL.z1 - 0.85, ry: Math.PI / 2, area: 'hall', on: () => loods.has('hal') }] });
+const weegzeef = createWeegZeef({ scene, solid, spots: [{ x: -13.0, z: -8.4, ry: 0, area: 'shed', on: () => state.table && state.sold.has('doner') }, { x: -1.7, z: loods.hallAt[1] + loods.HALL.z1 - 0.85, ry: Math.PI / 2, area: 'hall', on: () => loods.has('hal') }] });
 work = createNaknikWork({ gear: weegzeef, jarRun: () => !potjes || potjes.running(), jarJob: (n) => (potjes ? potjes.jarJob(n) : null), carry: { ...prod.carry, ...(potjes ? potjes.carry : {}) }, lineBusy: () => prod.lineBusy(), pace: (n) => { const m = crew.info(naknikim.indexOf(n)); return m ? { speed: 0.79 + 0.07 * m.tempo, rest: 1.6 - 0.2 * m.ethic } : null; }, scene, solids, solid, animate, list: () => naknikim, frozen: (n) => (state.inDialogue || state.inPC) && n.position.distanceTo(player.position) < 2.6,
   rooms: () => { const r = [{ x0: WH.x0, x1: WH.x1, z0: WH.z0, z1: WH.z1 }, ...loods.workRooms()], a = goederen && goederen.apron(); if (a) r.push(a); return r; }, // (the pavement too, while a truck unloads at the shed)
   stations: () => {
@@ -4203,6 +4266,7 @@ work = createNaknikWork({ gear: weegzeef, jarRun: () => !potjes || potjes.runnin
   } });
 // Inrichten (js/inrichten.js): E at the pin board in the kantoor, or under the board in De Hal
 inricht = createInrichten({ THREE, scene, camera, canvas, state, prod, loods, work, solids, player, toast, beep, save: () => writeSave(), paint: whPaint, snapCam: () => window.__sme.snapCam(),
+  noGo: [{ minx: OFFICE.x0, maxx: OFFICE.x1 + 0.1, minz: OFFICE.z0, maxz: OFFICE.z1 + 0.1, why: 'in the kantoor' }, { minx: -11.4, maxx: -9.8, minz: -16.3, maxz: -14.85, why: "on Henk's bench" }, { minx: WH.x0, maxx: -12.5, minz: -9.6, maxz: WH.z1, why: 'on the weeg- en zeefhoek' }, { minx: -10.55, maxx: -9.25, minz: -8.6, maxz: WH.z1, why: 'on the spare pallets' }],
   shedRect: { x0: WH.x0, x1: WH.x1, z0: WH.z0, z1: WH.z1 }, hallRect: () => { const [hx, hz] = loods.hallAt, H = loods.HALL; return { x0: hx + H.x0, x1: hx + H.x1, z0: hz + H.z0, z1: hz + H.z1 }; },
   door: (room) => (room === 'hall' ? { x: -4.6, z: loods.hallAt[1] + loods.HALL.z1 - 0.9 } : { x: (WH.doorX0 + WH.doorX1) / 2, z: WH.z1 - 0.7 }),
   mustReach: (room) => {
@@ -4226,6 +4290,7 @@ woning.loaded();
 { const start0 = oofDrive.start; oofDrive.start = (o) => { const ev0 = o.onEvent; o = { ...o, onEvent: (t, x) => { if (ev0) ev0(t, x); if (freddy) freddy.driveEvent(t, x); } }; const r = start0(o); /* Pa in the passenger seat */ setTimeout(() => tips.show('drive'), 1200); return r; }; }
 const wk = createWhatsKaas({ state, beep });
 phone = initPhone({ wk, chatItem: (id) => chats.wkItem(id), onRazimText: (k) => chats && chats.razimTopic(k), razWin: () => razWin(), razWeekend: () => razWeekend(), meet: { asked: () => (razmeet ? razmeet.asked() : null), answer: (k) => (razmeet ? razmeet.answer(k) : null), calm: () => !!(razmeet && razmeet.calm()) }, clock: () => (klok ? klok.label() : ''), henkContact: () => (henk ? henk.contact() : null), extraContacts: () => [...(chats ? chats.extraContacts() : []), ...(mcwey ? mcwey.extraContacts() : []), ...(blokaas ? blokaas.extraContacts() : []), ...(cjibPost ? cjibPost.extraContacts() : [])], extraScreens: (ctx) => ({ kaasmeister: () => cjibPost.phoneScreen(ctx), ...(henk ? henk.screens(ctx) : {}), blokaas: () => blokaas.phoneScreen(ctx), blokaasSms: () => blokaas.smsScreen(ctx), ...(mcwey ? mcwey.screens(ctx) : {}), ...(chats ? chats.screens(ctx) : {}) }), freddyCall: () => freddy && freddy.onCall(), freddyMissed: () => freddy && freddy.onMissed(), freddyBack: () => !!(freddy && freddy.back()), freddyChat: () => freddy && freddy.chat(), tip: (k) => tips.show(k), state, econ, dialogue, choice, toast, beep, addMoney, busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', met: (id) => npcs.met(id), inspectorFine: () => garage.inspectorFine(), hasLuik: () => garage.has('luik'), save: () => writeSave() });
+vbel = createVoorraadbel({ state, econ, crew, phone: () => phone, dialogue, choice, toast, faces, drawFace, openPC: (t) => openPC(t, 'pc'), busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', save: () => writeSave() });
 mcwey = initMcwey({ wk, hour: () => (klok ? klok.hour() : 12) % 24, clock: () => (klok ? klok.label() : ''), state, econ, dialogue, choice, toast, beep, busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', met: (id) => npcs.met(id), phone: () => phone, pass: (h) => klok && klok.pass(h), tip: (k) => tips.show(k), save: () => writeSave() });
 chats = createChats({ state, econ, wk, beep, toast, met: (id) => npcs.met(id), phone: () => phone, clock: () => (klok ? klok.label() : ''), save: () => writeSave(),
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', razimText: (l) => phone.razimText(l), razWin: () => razWin(), meet: (k) => (razmeet ? razmeet.answer(k) : null),
@@ -4559,7 +4624,7 @@ leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCar
   pedal: (b, v, dt) => { const u = b.userData; for (const w of b.children) if (w.userData.r) w.rotation.z -= v * dt / w.userData.r; else if (w.userData.crank) w.rotation.z -= v * dt * 1.6; u.phase += v * dt * 1.6; u.riders.forEach((r, k) => { const L = r.userData.legs, ph = u.phase + k * 0.7; L[0].rotation.x = -0.9 + Math.sin(ph) * 0.5; L[1].rotation.x = -0.9 - Math.sin(ph) * 0.5; }); },
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
-window.__sme = { get kaassan() { return kaassan; }, get kaaskorf() { return kaaskorf; }, get shoarmawijk() { return shoarmawijk; }, get verhaal() { return verhaal; }, updateObjective: () => updateObjective(), get zaak() { return zaak; }, get razmeet() { return razmeet; }, razWin: () => razWin(), get markt() { return markt; }, get stoep() { return stoep; }, get imperium() { return imperium; }, get potjes() { return potjes; }, get cjibPost() { return cjibPost; }, get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, weegzeef, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0] * zoom, CAM_H[1] * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
+window.__sme = { get vbel() { return vbel; }, get kaassan() { return kaassan; }, get kaaskorf() { return kaaskorf; }, get shoarmawijk() { return shoarmawijk; }, get verhaal() { return verhaal; }, updateObjective: () => updateObjective(), get zaak() { return zaak; }, get razmeet() { return razmeet; }, razWin: () => razWin(), get markt() { return markt; }, get stoep() { return stoep; }, get imperium() { return imperium; }, get potjes() { return potjes; }, get cjibPost() { return cjibPost; }, get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, weegzeef, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0] * zoom, CAM_H[1] * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
 aeroWorld = createAeroWorld({ THREE, scene, renderer, hemi, sun, water, post, busy: () => mission.active });
 // running people over (js/ramming.js). Tristan 2026-11-29: "not on everybody ... the bike lane ... the dogwalker". The vehicle is a
 // capsule from its tail to its nose, so the front wheel or the bumper hits, not only Eddy's seat; everybody on the street counts:
