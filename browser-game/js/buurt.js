@@ -21,11 +21,11 @@ export const KINDS = {
 // x0/x1 for the places built by their own code; the rest get their spot from place() while main.js builds the houses.
 // side n: the street side with the warehouse (facades at z -6.5); s: across the canal (facades at z 12.6+8, facing the water)
 export const BIZ = [
-  { id: 'eddy', name: "Eddy & Zn", kind: 'eddy', side: 'n', x0: -11, x1: 1, owner: 'Eddy Jr. (and Pa, in spirit)', open: ALL, hours: 'when the Naknikim are awake',
+  { id: 'eddy', name: "Eddy & Zn", kind: 'eddy', side: 'n', x0: -14, x1: 1, owner: 'Eddy Jr. (and Pa, in spirit)', open: ALL, hours: 'when the Naknikim are awake',
     blurb: "Dad's spice warehouse. The mixing table, the PC, the Naknikim and the Oofmobiel out front.", ad: { head: 'KRUIDEN', big: "EDDY & ZN", line: 'Zoals Pa ze maakte', foot: 'Groothandel · sinds 1987', bg: '#6b1410', fg: '#ffd36b' } },
-  { id: 'schmatzel', short: 'Schmatzel', name: 'Shoarma Schmatzel', kind: 'eten', side: 'n', x0: -26.5, x1: -16.5, owner: 'Nabil', open: ALL, hours: '11:00 till late',
+  { id: 'schmatzel', short: 'Schmatzel', name: 'Shoarma Schmatzel', kind: 'eten', side: 'n', x0: -28, x1: -18, owner: 'Nabil', open: ALL, hours: '11:00 till late',
     blurb: "Freddy Sr.'s oldest client. Broodje shoarma W 4, and Nabil still asks after your father.", ad: { head: 'SINDS 1971', big: 'SCHMATZEL', line: 'Broodje shoarma W 4', foot: 'Ook voor Eddy', bg: '#1e120a', fg: '#ffd36b' } },
-  { id: 'hotel', short: 'Hotel Kaasland', name: 'Hotel Kaasland', kind: 'dienst', side: 'n', x0: -34, x1: -26.5, owner: 'a chain from out of town', open: ALL, hours: '24 uur',
+  { id: 'hotel', short: 'Hotel Kaasland', name: 'Hotel Kaasland', kind: 'dienst', side: 'n', x0: -34, x1: -28, owner: 'a chain from out of town', open: ALL, hours: '24 uur',
     blurb: 'The stack of houses on top of houses at the west end. Tourists with wheelie cases come and go all day.', ad: { head: 'SLAPEN IN', big: 'KAASLAND', line: 'Uitzicht op de gracht*', foot: '*vanaf kamer 7, als je staat', bg: '#1f7a5e', fg: '#f2e6c8' } },
   { id: 'club', name: 'Club Monique', kind: 'uit', side: 'n', x0: -66, x1: -50, owner: 'Monique (nobody has met her)', open: [3, 4, 5], hours: 'Do–Za 22:00–04:00',
     blurb: 'The club at the west end. Creplach on the door wants W 200, Jossi is always on the front row.', ad: { head: 'DO · VR · ZA', big: 'CLUB MONIQUE', line: 'Dresscode: netjes', foot: 'Creplach checks', bg: '#2a0a1e', fg: '#ff6aa8' } },
@@ -226,7 +226,7 @@ export function createBuurt(deps) {
     for (const h of H) s += R(h.x - h.w / 2 + 0.15, h.z - h.d / 2, h.x + h.w / 2 - 0.15, h.z + h.d / 2, '#c9bfae', 'rx="0.4"');
     s += R(1.15, -7, 9.5, -3.4, '#a8a4a0'); // Eddy's parking
     for (const b of BIZ) {
-      if (b.x0 == null) continue; const k = KINDS[b.kind], z0 = b.side === 'n' ? (b.id === 'eddy' ? -19 : -15.5) : FZ, z1 = b.side === 'n' ? -6.5 : FZ + 8, x = cx(b), dim = filt && filt !== b.kind;
+      if (b.x0 == null) continue; const k = KINDS[b.kind], z0 = b.side === 'n' ? (b.id === 'eddy' ? -21 : -15.5) : FZ, z1 = b.side === 'n' ? -6.5 : FZ + 8, x = cx(b), dim = filt && filt !== b.kind;
       const op = openToday(b, now);
       s += `<g class="bz-b${sel === b.id ? ' on' : ''}" data-b="${b.id}" opacity="${dim ? 0.25 : 1}"><rect x="${b.x0 + 0.2}" y="${z0}" width="${b.x1 - b.x0 - 0.4}" height="${z1 - z0}" rx="0.6" fill="${k.col}" stroke="#fff" stroke-width="${sel === b.id ? 0.6 : 0.25}"/>`;
       const nm = b.x1 - b.x0 < 9 && b.short ? b.short : b.name, wds = nm.split(' '), narrow = b.x1 - b.x0 < 9 && nm.length > 9, half = Math.ceil(wds.length / 2), lines = narrow ? [wds.slice(0, half).join(' '), wds.slice(half).join(' ')] : [nm];
