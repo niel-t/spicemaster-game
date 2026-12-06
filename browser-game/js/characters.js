@@ -333,7 +333,7 @@ export function repaint(p, patch) {
   const q = p && p.userData && p.userData.ps2; if (!q) return;
   finishModel(q.md);
   const base = q.base || (q.base = q.md.look);
-  const look = { ...base, ...patch, shirtPaint: { ...(base.shirtPaint || {}), ...(patch.shirtPaint || {}) } };
+  const look = { ...base, ...patch, shirtPaint: patch.shirtPaint === false ? undefined : { ...(base.shirtPaint || {}), ...(patch.shirtPaint || {}) } }; // (false: a suit, painted by the jacket painter alone)
   q.md.look = look; q.look = look;
   const bc = P.paintBodyP(look); if (look.shirtPaint) paintShirt(bc, look.shirtPaint); if (look.paintBody) look.paintBody(bc);
   const t = q.md.meshes[0].material.map, cv = t.image; cv.getContext('2d').drawImage(bc, 0, 0, cv.width, cv.height); t.needsUpdate = true;
