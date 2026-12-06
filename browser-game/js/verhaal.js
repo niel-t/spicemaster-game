@@ -56,6 +56,16 @@ export function createVerhaal(deps) {
     return out;
   }
 
+  // the business a chapter needs before its first joint opens (main.js actGate): a step each, gone once that chapter has a joint
+  function gates(n) {
+    const list = n === 2 ? deps.NOSH : deps.ABD; if (list.some((j) => owns(j[1]))) return [];
+    const r = deps.rank(), out = [];
+    if (n === 2) {
+      out.push({ t: 'Grow the trade: become a <b>Kruidenhandelaar</b>', done: r >= 2, go: { pc: 'bank' } });
+      out.push({ t: 'A bigger warehouse: build <b>De Hal</b> behind the shed', done: !!deps.hasHal(), go: { pc: 'loods' } });
+    } else out.push({ t: 'Become a <b>Kruidenbaron</b>: the docks only deal with a big name', done: r >= 3, go: { pc: 'bank' } });
+    return out;
+  }
   function steps(ch) {
     if (ch === 'proloog') {
       const i = idx(), d1 = deps.D1;
@@ -72,9 +82,9 @@ export function createVerhaal(deps) {
     }
     if (ch === 'lampas') return actSteps(deps.LAMPAS, 'pindasausplein', '<b>Pindasausplein</b>: Jan van Kaas, boss of the Lampas',
       [{ t: 'Ome Joop has page 1 of Pa\'s notebook', done: has('recept1'), go: JOOP, wait: !unl('a1half'), when: 'halfway through the Lampas' }]);
-    if (ch === 'nosh') return actSteps(deps.NOSH, 'speltpolder', '<b>Speltpolder</b>: Goeroe Granola and the notebook page in the greenhouse');
-    if (ch === 'abd') return actSteps(deps.ABD, 'kardemomdok', '<b>Kardemomdok</b>: De Abdavis and his files',
-      [{ t: 'Ome Joop has page 2 of Pa\'s notebook', done: has('recept2'), go: JOOP, wait: !unl('a3half'), when: 'halfway through the docks' }]);
+    if (ch === 'nosh') return [...gates(2), ...actSteps(deps.NOSH, 'speltpolder', '<b>Speltpolder</b>: Goeroe Granola and the notebook page in the greenhouse')];
+    if (ch === 'abd') return [...gates(3), ...actSteps(deps.ABD, 'kardemomdok', '<b>Kardemomdok</b>: De Abdavis and his files',
+      [{ t: 'Ome Joop has page 2 of Pa\'s notebook', done: has('recept2'), go: JOOP, wait: !unl('a3half'), when: 'halfway through the docks' }])];
     return [
       { t: '<b>De Gouden Molen</b>: Oom Gerrit, Pa\'s old partner', done: owns('goudenmolen'), go: MAP, boss: true },
       { t: 'De Gouden Mix is yours', done: !!state.finale },
@@ -141,6 +151,7 @@ export function createVerhaal(deps) {
   function go(target) {
     const g = target || (now().next || {}).go; if (!g) return false;
     if (g.map) { deps.openMap(); return true; }
+    if (g.pc) { deps.openPC(g.pc); return true; }
     if (g.x != null) { deps.route(g.x, g.z, g.name); return true; }
     if (typeof g === 'function') { g(); return true; }
     return false;
