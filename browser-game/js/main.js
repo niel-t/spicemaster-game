@@ -863,7 +863,7 @@ let yardWestSol = null;
   K.box(0.15, 0.012, 3.6, Y, YARD.x0 + 9.6, 0.062, DOCK_Z);
   for (let i = 0; i < 7; i++) K.box(0.1, 0.012, 2.4, Y, YARD.x0 + 10.4 + i * 0.6, 0.062, DOCK_Z - 4.2, 0, 0, 0); // hatching south-east of the bay
   K.box(4.1, 0.012, 0.1, Y, YARD.x0 + 12.2, 0.062, DOCK_Z - 3.0); K.box(4.1, 0.012, 0.1, Y, YARD.x0 + 12.2, 0.062, DOCK_Z - 5.4);
-  for (const z of [-42, -36]) { K.box(0.25, 0.012, 1.6, W, 17.5, 0.062, z); for (const s of [-1, 1]) K.box(0.22, 0.012, 0.9, W, 17.5 + s * 0.3, 0.062, z + 0.6, -s * 0.6); } // a V pointing south, to the dock // arrows: in from the Komijnstraat
+  for (const z of [-42, -36]) { const ax = (YARD_GATE[0] + YARD_GATE[1]) / 2 + 1.2; K.box(0.25, 0.012, 1.6, W, ax, 0.062, z); for (const s of [-1, 1]) K.box(0.22, 0.012, 0.9, W, ax + s * 0.3, 0.062, z + 0.6, -s * 0.6); } // (the lane runs east of De Vulhal) // a V pointing south, to the dock // arrows: in from the Komijnstraat
   // the fence: dark green steel bars between posts (open where the hall wall is, once it stands)
   const fence = (k, x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len, ry = Math.atan2(-uz, ux);
     for (let t = 0; t <= len + 0.01; t += 2.5) k.box(0.08, 2.0, 0.08, GRN, x0 + ux * t, 1.0, z0 + uz * t);
@@ -874,10 +874,10 @@ let yardWestSol = null;
   // the stretch where the hall's east wall will stand: a fence until De Hal is built
   { const g = new THREE.Group(), F = kit(); fence(F, YARD.x0, -35.4, YARD.x0, YARD.z1); const m = F.build(); if (m) g.add(m); scene.add(g); yardWestSol = { g, s: solid(YARD.x0 - 0.1, YARD.x0 + 0.1, -35.4, YARD.z1) }; }
   // the sliding gate, rolled open along the inside of the garden wall, and the yard's sign
-  K.box(6.0, 0.08, 0.08, 0x9aa0a4, YARD_GATE[1] + 3.0, 1.9, BZ.wall + 0.45); K.box(6.0, 0.1, 0.1, 0x9aa0a4, YARD_GATE[1] + 3.0, 0.15, BZ.wall + 0.45); for (let t = 0; t < 6; t += 0.2) K.box(0.03, 1.75, 0.03, 0x9aa0a4, YARD_GATE[1] + 0.1 + t, 1.02, BZ.wall + 0.45);
+  K.box(5.6, 0.08, 0.08, 0x9aa0a4, YARD_GATE[0] - 2.9, 1.9, BZ.wall + 0.45); K.box(5.6, 0.1, 0.1, 0x9aa0a4, YARD_GATE[0] - 2.9, 0.15, BZ.wall + 0.45); for (let t = 0; t < 5.6; t += 0.2) K.box(0.03, 1.75, 0.03, 0x9aa0a4, YARD_GATE[0] - 0.1 - t, 1.02, BZ.wall + 0.45); // rolled open to the west
   for (const x of [YARD_GATE[0] - 0.15, YARD_GATE[1] + 0.15]) K.box(0.3, 2.6, 0.4, 0x8a4a3a, x, 1.3, BZ.wall + 0.15); // brick gate piers
   { const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.7), lam({ map: signTex([{ t: "LAADPLEIN EDDY'S", size: 40 }, { t: 'UITRIT VRIJHOUDEN', size: 26, color: '#c2141e' }], '#f4f2ec', '#1a1a1a', 512, 140) }));
-    sg.position.set(YARD_GATE[0] - 1.8, 1.7, BZ.wall - 0.05); sg.rotation.y = Math.PI; scene.add(sg); }
+    sg.position.set(YARD_GATE[0] - 2.2, 1.7, BZ.wall - 0.05); sg.rotation.y = Math.PI; scene.add(sg); }
   // ---- the dock door from outside (with De Hal): a black dock shelter, rubber bumpers, yellow wheel guides, bollards, a lamp
   const DX0 = YARD.x0 + 0.08, z0 = DOCK_Z - 2.6, z1 = DOCK_Z + 2.6;
   D.box(0.7, 0.55, z1 - z0 + 0.8, BLK, DX0 + 0.35, 3.85, DOCK_Z); for (const z of [z0 - 0.2, z1 + 0.2]) D.box(0.7, 3.6, 0.4, BLK, DX0 + 0.35, 1.8, z); // the shelter
@@ -3974,7 +3974,7 @@ prod = createProductie({ rank: () => rankNow(), goods: () => goederen, THREE, sc
   away: () => mission.active || tripOn() || state.step === 'title', pep: (k) => { for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + k); } });
 potjes = createPotjes({ state, econ, loods, rank: rankNow, addMoney, toast, save: () => writeSave(), day: () => econ.ensure().day, cal: (d) => (world ? world.cal(d) : null), onKg: (kg) => { if (top10) top10.sold(kg); },
   vullers: () => naknikim.map((n, i) => (n.userData.jar ? i : -1)).filter((i) => i >= 0).map((i) => { const m = crew.info(i); return m && !m.away ? { tempo: m.tempo || 3, nap: crew.napping(i) } : null; }).filter(Boolean),
-  THREE, scene, box, cyl, lam, canvasTex, signTex, solid });
+  THREE, scene, box, cyl, lam, canvasTex, signTex, solid, hour: () => (klok ? klok.hour() : 12) });
 solli = createSollicitanten({ extra: () => brep.hireExtra(), state, day: () => econ.ensure().day, rank: rankNow, cap: nakCap, homeCap: () => loods.naknikCap(), canHire: () => !!state.table, perNaknik: () => econ.perNaknik(), addMoney, onHire, fmt: (n) => 'W ' + Math.round(n).toLocaleString('nl-NL'), save: () => writeSave() });
 // the Naknikim at work around the shed, the hall and the tent (js/naknikwork.js)
 work = createNaknikWork({ jarRun: () => !potjes || potjes.running(), jarJob: (n) => (potjes ? potjes.jarJob(n) : null), carry: { ...prod.carry, ...(potjes ? potjes.carry : {}) }, lineBusy: () => prod.lineBusy(), pace: (n) => { const m = crew.info(naknikim.indexOf(n)); return m ? { speed: 0.79 + 0.07 * m.tempo, rest: 1.6 - 0.2 * m.ethic } : null; }, scene, solids, solid, animate, list: () => naknikim, frozen: (n) => (state.inDialogue || state.inPC) && n.position.distanceTo(player.position) < 2.6,

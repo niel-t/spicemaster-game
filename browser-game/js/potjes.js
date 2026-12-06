@@ -90,6 +90,14 @@ const LOGO = {
 };
 export const logoSVG = (id, px = 56) => `<svg viewBox="0 0 100 100" width="${px}" height="${px}" aria-hidden="true">${LOGO[id] || ''}</svg>`;
 
+// every product looks different on the belt and in the monsterkast: the blend inside, the lid, the label and its ink
+const JAR_COL = {
+  kip: { fill: '#c9773a', lid: '#c2412d', label: '#f4b81a', ink: '#7a1712' }, lams: { fill: '#8a5a32', lid: '#2f6a3a', label: '#efe2c0', ink: '#2a3a1a' },
+  slager: { fill: '#a0502a', lid: '#222222', label: '#d8302a', ink: '#ffffff' }, friet: { fill: '#e0b040', lid: '#f2c31a', label: '#f4f2ec', ink: '#c2141e' },
+  groen: { fill: '#6a8a3a', lid: '#4a9a3a', label: '#d8ecc0', ink: '#1e4a1a' }, kebab: { fill: '#b0552a', lid: '#2a5aa8', label: '#e8742a', ink: '#ffffff' },
+  speciaal: { fill: '#d8a020', lid: '#6a2a8a', label: '#e8c050', ink: '#3a1050' }, woestijn: { fill: '#c0602a', lid: '#d8b070', label: '#b8482a', ink: '#fff2d0' },
+  polder: { fill: '#b8902a', lid: '#e8742a', label: '#2a6ab8', ink: '#ffffff' }, gouden: { fill: '#e8b020', lid: '#d8a830', label: '#1a1a1a', ink: '#e8c050' },
+};
 // deps: state, econ, loods, rank(), addMoney(n, el), toast(t, b, s), save(), vullers() -> [{ tempo, nap }], day(), cal(d) -> { wd, holi },
 //   onKg(kg), THREE, box, cyl, lam, canvasTex, signTex, solid, mcwey() (optional)
 export function createPotjes(deps) {
@@ -268,7 +276,7 @@ export function createPotjes(deps) {
     .pj-add select{font:inherit;border-radius:6px;padding:2px 4px}
     .pj-camp{display:flex;justify-content:space-between;gap:8px;align-items:center}
   </style>`;
-  const BLEND_COL = { kip: '#c9773a', lams: '#9a6a3a', slager: '#a0502a', friet: '#d8a040', groen: '#6a8a3a', kebab: '#b0552a', speciaal: '#d8a020', woestijn: '#c0602a', polder: '#b8902a', gouden: '#e8b020' };
+  const BLEND_COL = Object.fromEntries(Object.entries(JAR_COL).map(([k, v]) => [k, v.fill]));
   function html() {
     const P = ensure(), r = deps.rank(), b = built(), crewN = crew().length, cap = capacity();
     let h = CSS + `<div class="pj-hero">${logoSVG('eddy', 64)}<div style="flex:1;position:relative"><h3>Eddy's Kruiden · potjes voor heel Kaasland</h3>
@@ -345,9 +353,12 @@ export function createPotjes(deps) {
   }
 
   // ------------------------------------------------------------------ De Vulhal: the annex on the truck yard (world coords)
-  // The next extension after De Overkapping (js/loods.js 'potjeslijn'): through a door in De Hal's east wall. Inside: the jar
-  // line along z -40 (glass pallet, aanvoertafel, belt, doser or Vulautomaat, capping tower, labeller), the box table where
-  // the jars go into cartons with Eddy's logo, the carton pallet, and racking on the north wall where the boxes are stored.
+  // The next extension after De Overkapping (js/loods.js 'potjeslijn'): on the north-west of the laadplein, through a door in
+  // De Hal's east wall. The trucks keep a lane east of it (the gate in the garden wall moved east for that, js/roam.js), and
+  // Laadplaats 2 is a side-loading bay along its east wall: the distribution truck parks there with its curtain open.
+  // Inside: the jar line along x 14.6 running south (glass pallet, aanvoertafel, belt, doser or Vulautomaat, capping tower,
+  // labeller), the box table where the jars go into cartons with Eddy's logo, the carton pallet by the loading door, racking on
+  // the west wall where the boxes are stored, and a monsterkast by the door with one big jar of every product in the range.
   // The vullers do every step (js/naknikwork.js jarJob): 0 glass trays to the belt, 1 blue bags into the hopper, 2 jars into
   // cartons onto the pallet, 3 cartons from the pallet onto the racking.
   const { THREE } = deps, V = loods.VUL;
@@ -356,59 +367,71 @@ export function createPotjes(deps) {
   const MC = {}; const mt = (c, o) => { const k = c + (o ? JSON.stringify(o) : ''); return MC[k] || (MC[k] = deps.lam({ color: c, ...(o || {}) })); };
   const B = (w, h, d, m, x, y, z, p = G, sh = true) => deps.box(w, h, d, m, x, y, z, p, sh);
   const H = 5.2, VW = V.x1 - V.x0, VD = V.z1 - V.z0, CX = (V.x0 + V.x1) / 2, CZ = (V.z0 + V.z1) / 2, WEST_END = -35.4;
+  const DOOR = [-41.5, -37.5]; // the loading door in the east wall (Laadplaats 2)
   const rib = (base, r) => { const t = deps.canvasTex(128, 32, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); g.fillStyle = r; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 3, h); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const lowT = rib('#5a7088', '#4a5e74'), hiT = rib('#a8acb0', '#989ca2');
   const wallM = (t, len) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(len / 2, 1); return deps.lam({ map: c }); };
-  const steel = mt(0x9aa4ae), dark = mt(0x2a2c30), blueU = mt(0x2a5aa8), orangeB = mt(0xe8742a);
-  { // floor, walls, roof
+  const steel = mt(0x9aa4ae), dark = mt(0x2a2c30), blueU = mt(0x2a5aa8), orangeB = mt(0xe8742a), yel = mt(0xf2c31a), blk = mt(0x1a1a1c);
+  const wall = (len, x, z, ry, p) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g); B(len, 2.4, 0.15, wallM(lowT, len), 0, 1.2, 0, g); B(len, H - 2.4, 0.15, wallM(hiT, len), 0, 2.4 + (H - 2.4) / 2, 0, g); const n = Math.max(1, Math.round(len / 4.4)); for (let k = 0; k <= n; k++) B(0.3, H, 0.3, mt(0x3a3e44), -len / 2 + k * (len / n), H / 2, 0.15, g); return g; };
+  { // floor, walls, roof, signs
     const ft = deps.canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c4c8cc'; g.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { const v = 170 + Math.random() * 40; g.fillStyle = `rgba(${v},${v},${v},0.25)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.strokeStyle = 'rgba(90,90,90,.25)'; g.strokeRect(0, 0, w, h); });
     ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(VW / 4, VD / 4);
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(VW, VD), deps.lam({ map: ft, color: 0xa8acb0 })); fl.rotation.x = -Math.PI / 2; fl.position.set(CX, 0.07, CZ); fl.receiveShadow = true; G.add(fl);
-    for (const z of [-36.0, -40.9, -42.3]) B(VW - 1.0, 0.01, 0.1, mt(0xf2b21a), CX, 0.08, z, G, false); // walkways
-    const wall = (len, x, z, ry, p) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g); B(len, 2.4, 0.15, wallM(lowT, len), 0, 1.2, 0, g); B(len, H - 2.4, 0.15, wallM(hiT, len), 0, 2.4 + (H - 2.4) / 2, 0, g); for (let k = 0; k <= Math.round(len / 4.4); k++) B(0.3, H, 0.3, mt(0x3a3e44), -len / 2 + k * (len / Math.round(len / 4.4)), H / 2, 0.15, g); return g; };
-    wall(VW, CX, V.z0, 0, G); wall(VD, V.x1, CZ, -Math.PI / 2, G); wall(WEST_END - V.z0, V.x0, (V.z0 + WEST_END) / 2, Math.PI / 2, G);
+    for (const x of [13.05, 16.25]) B(0.1, 0.01, VD - 1.2, yel, x, 0.08, CZ, G, false); // walkways either side of the line
+    B(VW - 1.0, 0.01, 0.1, yel, CX, 0.08, -32.6, G, false);
+    wall(VW, CX, V.z0, 0, G); wall(WEST_END - V.z0, V.x0, (V.z0 + WEST_END) / 2, Math.PI / 2, G);
+    wall(DOOR[0] - V.z0, V.x1, (V.z0 + DOOR[0]) / 2, -Math.PI / 2, G); wall(V.z1 - DOOR[1], V.x1, (DOOR[1] + V.z1) / 2, -Math.PI / 2, G); // the east wall, with the loading door
+    B(0.15, H - 3.4, DOOR[1] - DOOR[0], wallM(hiT, 4), V.x1, 3.4 + (H - 3.4) / 2, (DOOR[0] + DOOR[1]) / 2); // above the door
+    const rollT = deps.canvasTex(64, 128, (g, w, h) => { for (let y = 0; y < h; y += 8) { g.fillStyle = y % 16 ? '#8c9298' : '#a8aeb4'; g.fillRect(0, y, w, 8); } });
+    B(0.12, 0.7, DOOR[1] - DOOR[0], deps.lam({ map: rollT }), V.x1 + 0.05, 3.05, (DOOR[0] + DOOR[1]) / 2); // the roller door, rolled up
+    B(0.5, 0.12, DOOR[1] - DOOR[0], mt(0x6a6e72), V.x1 + 0.2, 0.12, (DOOR[0] + DOOR[1]) / 2); // the dock plate
+    for (const z of DOOR) { B(0.5, 3.4, 0.25, blk, V.x1 + 0.25, 1.7, z); for (let k = 0; k < 6; k++) B(0.08, 0.3, 0.27, k % 2 ? blk : yel, V.x1 + 0.52, 0.3 + k * 0.55, z); } // door posts with warning stripes
     B(VW, 0.6, 0.15, mt(0x5a7088), CX, 0.3, V.z1, G); // the cut-away south wall
     B(VW, H - 0.6, 0.15, wallM(hiT, VW), CX, 0.6 + (H - 0.6) / 2, V.z1, hi);
     const rt = rib('#7a8290', '#6a7280'); rt.repeat.set(VW / 1.5, 1); B(VW + 0.6, 0.22, VD + 0.6, deps.lam({ map: rt }), CX, H + 0.11, CZ, hi);
-    for (let k = 0; k < 3; k++) B(1.4, 0.4, 1.0, mt(0x8a8f94), V.x0 + 3 + k * 4.5, H + 0.4, CZ, hi);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.1), deps.lam({ map: deps.signTex([{ t: "EDDY'S · DE VULHAL", size: 46 }], '#2a1a0e', '#f2b21a', 640, 110) })); sg.position.set(CX, 3.6, V.z1 + 0.1); hi.add(sg);
-    const sn = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 0.8), deps.lam({ map: deps.signTex([{ t: "EDDY'S KRUIDEN · POTJESLIJN", size: 40 }], '#c2412d', '#ffe9a8', 768, 116) })); sn.position.set(CX, 3.9, V.z0 + 0.12); G.add(sn);
+    for (let k = 0; k < 2; k++) B(1.4, 0.4, 1.0, mt(0x8a8f94), CX, H + 0.4, V.z0 + 4 + k * 5, hi);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.0), deps.lam({ map: deps.signTex([{ t: "EDDY'S · DE VULHAL", size: 46 }], '#2a1a0e', '#f2b21a', 640, 116) })); sg.position.set(CX, 3.6, V.z1 + 0.1); hi.add(sg);
+    const s2 = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), deps.lam({ map: deps.signTex([{ t: 'LAADPLAATS 2 · POTJES', size: 34 }], '#f2b21a', '#1a1a1a', 512, 98) })); s2.position.set(V.x1 + 0.12, 4.2, (DOOR[0] + DOOR[1]) / 2); s2.rotation.y = Math.PI / 2; G.add(s2);
+    const sn = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.75), deps.lam({ map: deps.signTex([{ t: "EDDY'S KRUIDEN · POTJESLIJN", size: 40 }], '#c2412d', '#ffe9a8', 768, 116) })); sn.position.set(CX, 3.9, V.z0 + 0.12); G.add(sn);
+    // Laadplaats 2 on the yard: a painted bay along the east wall
+    for (const x of [19.7, 22.4]) B(0.12, 0.012, 8.4, yel, x, 0.066, -39.6, G, false);
+    B(2.8, 0.012, 0.12, yel, 21.05, 0.066, -43.8, G, false);
+    for (let k = 0; k < 5; k++) { const h = B(0.1, 0.012, 1.2, yel, 20.0 + k * 0.55, 0.066, -44.6, G, false); h.rotation.y = 0.6; }
   }
-  const light = new THREE.PointLight(0xfff0d8, 0, 24, 1.2); light.position.set(CX, 4.4, CZ); G.add(light);
-  // ---- the line
-  const LZ = -38.6, X0 = 13.95, X1 = 20.4, BY = 0.9, FX = 15.2, CAPX = 17.2, LABX = 18.7; // belt line, ends, height; doser, capper, labeller
-  B(X1 - X0, 0.06, 0.5, dark, (X0 + X1) / 2, BY, LZ);
-  for (const dz of [-0.28, 0.28]) B(X1 - X0 + 0.1, 0.12, 0.05, steel, (X0 + X1) / 2, BY + 0.03, LZ + dz, G, false);
-  for (let x = X0 + 0.3; x <= X1; x += 1.6) for (const dz of [-0.24, 0.24]) B(0.06, BY, 0.06, steel, x, BY / 2, LZ + dz, G, false);
-  for (const x of [X0, X1]) { const r = deps.cyl(0.06, 0.06, 0.5, steel, x, BY, LZ, G, 10); r.rotation.x = Math.PI / 2; }
+  const light = new THREE.PointLight(0xfff0d8, 0, 22, 1.2); light.position.set(CX, 4.4, CZ); G.add(light);
+  // ---- the line, along x 14.6, running south
+  const LX = 14.6, Z0 = -42.2, Z1 = -35.2, BY = 0.9, FZ = -40.6, CAPZ = -38.6, LABZ = -37.1;
+  B(0.5, 0.06, Z1 - Z0, dark, LX, BY, (Z0 + Z1) / 2);
+  for (const dx of [-0.28, 0.28]) B(0.05, 0.12, Z1 - Z0 + 0.1, steel, LX + dx, BY + 0.03, (Z0 + Z1) / 2, G, false);
+  for (let z = Z0 + 0.3; z <= Z1; z += 1.6) for (const dx of [-0.24, 0.24]) B(0.06, BY, 0.06, steel, LX + dx, BY / 2, z, G, false);
+  for (const z of [Z0, Z1]) { const r = deps.cyl(0.06, 0.06, 0.5, steel, LX, BY, z, G, 10); r.rotation.z = Math.PI / 2; }
   // glass in: a pallet of shrink-wrapped trays of empty jars, and the aanvoertafel where the trays are opened onto the belt
-  B(1.2, 0.14, 1.0, mt(0xc49a62), 12.2, 0.07, LZ);
-  const glassStack = B(1.1, 1.1, 0.95, mt(0xcfe6f2, { transparent: true, opacity: 0.6 }), 12.2, 0.7, LZ);
-  for (let y = 0.3; y < 1.25; y += 0.22) B(1.12, 0.02, 0.97, mt(0x8ab8d8), 12.2, y, LZ, G, false);
-  B(0.9, 0.85, 0.7, steel, 13.5, 0.42, LZ);
-  const trayOnTable = B(0.5, 0.06, 0.4, mt(0xc8a070), 13.5, 0.88, LZ, G, false);
-  // the hand doser: a hopper on a stand, three spouts
+  B(1.2, 0.14, 1.0, mt(0xc49a62), LX, 0.07, -43.6);
+  B(1.1, 1.1, 0.95, mt(0xcfe6f2, { transparent: true, opacity: 0.6 }), LX, 0.7, -43.6);
+  for (let y = 0.3; y < 1.25; y += 0.22) B(1.12, 0.02, 0.97, mt(0x8ab8d8), LX, y, -43.6, G, false);
+  B(0.7, 0.85, 0.9, steel, LX, 0.42, -42.65);
+  const trayOnTable = B(0.4, 0.06, 0.5, mt(0xc8a070), LX, 0.88, -42.65, G, false);
+  // the hand doser and the Vulautomaat
   const handG = new THREE.Group(), autoG = new THREE.Group(), shift2 = new THREE.Group(); G.add(handG, autoG, shift2);
-  { B(1.0, 0.06, 0.8, steel, FX, 1.7, LZ, handG); for (const dx of [-0.42, 0.42]) for (const dz of [-0.34, 0.34]) B(0.05, 1.7, 0.05, steel, FX + dx, 0.85, LZ + dz, handG, false);
-    deps.cyl(0.42, 0.12, 0.7, steel, FX, 2.15, LZ, handG, 16); const sp = deps.cyl(0.4, 0.4, 0.04, mt(0xc9773a), FX, 2.46, LZ, handG, 16); sp.userData.k = 'spice';
-    for (const dx of [-0.25, 0, 0.25]) deps.cyl(0.03, 0.02, 0.6, steel, FX + dx, 1.35, LZ, handG, 6); }
-  // the Vulautomaat: a rotary table with a star wheel under twelve spouts, a big hopper, a control cabinet
-  const rotor = new THREE.Group(); rotor.position.set(FX, BY + 0.12, LZ - 0.05); autoG.add(rotor);
-  { deps.cyl(0.75, 0.8, BY + 0.05, mt(0x6a7480), FX, (BY + 0.05) / 2, LZ - 0.05, autoG, 20);
+  { B(0.8, 0.06, 1.0, steel, LX, 1.7, FZ, handG); for (const dx of [-0.34, 0.34]) for (const dz of [-0.42, 0.42]) B(0.05, 1.7, 0.05, steel, LX + dx, 0.85, FZ + dz, handG, false);
+    deps.cyl(0.42, 0.12, 0.7, steel, LX, 2.15, FZ, handG, 16); const sp = deps.cyl(0.4, 0.4, 0.04, mt(0xc9773a), LX, 2.46, FZ, handG, 16); sp.userData.k = 'spice';
+    for (const dz of [-0.25, 0, 0.25]) deps.cyl(0.03, 0.02, 0.6, steel, LX, 1.35, FZ + dz, handG, 6); }
+  const rotor = new THREE.Group(); rotor.position.set(LX, BY + 0.12, FZ); autoG.add(rotor);
+  { deps.cyl(0.75, 0.8, BY + 0.05, mt(0x6a7480), LX, (BY + 0.05) / 2, FZ, autoG, 20);
     deps.cyl(0.72, 0.72, 0.06, steel, 0, 0, 0, rotor, 24);
     for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; deps.cyl(0.035, 0.035, 0.5, steel, Math.cos(a) * 0.55, 0.45, Math.sin(a) * 0.55, rotor, 6); }
-    deps.cyl(0.5, 0.15, 0.8, steel, FX, 2.2, LZ - 0.05, autoG, 18); const sp = deps.cyl(0.48, 0.48, 0.04, mt(0xc9773a), FX, 2.58, LZ - 0.05, autoG, 18); sp.userData.k = 'spice';
-    deps.cyl(0.06, 0.06, 0.9, steel, FX, 1.45, LZ - 0.05, autoG, 8);
-    B(0.6, 1.6, 0.4, mt(0xe8e8e0), FX + 1.3, 0.8, LZ - 0.75, autoG);
-    B(0.36, 0.24, 0.02, mt(0x2a8ad8, { emissive: 0x103a6a }), FX + 1.3, 1.25, LZ - 0.54, autoG, false);
-    for (const [c, x] of [[0x3ad04a, FX + 1.18], [0xd8302a, FX + 1.42]]) deps.cyl(0.035, 0.035, 0.03, mt(c, { emissive: c }), x, 0.95, LZ - 0.54, autoG, 8).rotation.x = Math.PI / 2; }
-  // the capping tower (red lids) and the labeller with its roll
-  B(0.5, 1.5, 0.45, blueU, CAPX, 0.95, LZ - 0.5); B(0.6, 0.2, 0.3, blueU, CAPX, 1.45, LZ - 0.15);
-  B(0.1, 0.9, 0.1, steel, CAPX, 2.0, LZ - 0.5); B(0.3, 0.3, 0.3, mt(0xc2412d), CAPX, 2.5, LZ - 0.5);
-  B(0.7, 1.1, 0.4, mt(0xe8e8e0), LABX, 0.55, LZ - 0.5);
-  const roll = deps.cyl(0.22, 0.22, 0.14, mt(0xf4b81a), LABX, 1.3, LZ - 0.42, G, 18); roll.rotation.x = Math.PI / 2;
-  // the box table, and a stack of flat cartons beside it
-  B(1.6, 0.06, 0.7, steel, 19.0, 0.8, -36.6); for (const dx of [-0.72, 0.72]) B(0.05, 0.8, 0.6, steel, 19.0 + dx, 0.4, -36.6, G, false);
+    deps.cyl(0.5, 0.15, 0.8, steel, LX, 2.2, FZ, autoG, 18); const sp = deps.cyl(0.48, 0.48, 0.04, mt(0xc9773a), LX, 2.58, FZ, autoG, 18); sp.userData.k = 'spice';
+    deps.cyl(0.06, 0.06, 0.9, steel, LX, 1.45, FZ, autoG, 8);
+    B(0.6, 1.6, 0.4, mt(0xe8e8e0), 16.9, 0.8, -41.3, autoG);
+    B(0.36, 0.24, 0.02, mt(0x2a8ad8, { emissive: 0x103a6a }), 16.9, 1.25, -41.09, autoG, false);
+    for (const [c, x] of [[0x3ad04a, 16.78], [0xd8302a, 17.02]]) deps.cyl(0.035, 0.035, 0.03, mt(c, { emissive: c }), x, 0.95, -41.09, autoG, 8).rotation.x = Math.PI / 2; }
+  // the capping tower (lids) and the labeller with its roll, on the east side of the belt
+  B(0.45, 1.5, 0.5, blueU, LX + 0.5, 0.95, CAPZ); B(0.3, 0.2, 0.6, blueU, LX + 0.15, 1.45, CAPZ);
+  B(0.1, 0.9, 0.1, steel, LX + 0.5, 2.0, CAPZ); B(0.3, 0.3, 0.3, mt(0xc2412d), LX + 0.5, 2.5, CAPZ);
+  B(0.4, 1.1, 0.7, mt(0xe8e8e0), LX + 0.5, 0.55, LABZ);
+  const roll = deps.cyl(0.22, 0.22, 0.14, mt(0xf4b81a), LX + 0.42, 1.3, LABZ, G, 18); roll.rotation.z = Math.PI / 2;
+  // the box table, with a stack of flat cartons beside it
+  B(1.6, 0.06, 0.7, steel, 17.4, 0.8, -34.0); for (const dx of [-0.72, 0.72]) B(0.05, 0.8, 0.6, steel, 17.4 + dx, 0.4, -34.0, G, false);
   const ctex = deps.canvasTex(256, 192, (c) => {
     c.fillStyle = '#c8a070'; c.fillRect(0, 0, 256, 192); c.fillStyle = '#b08858'; c.fillRect(0, 90, 256, 12);
     c.save(); c.translate(64, 52); c.fillStyle = '#f4b81a'; c.strokeStyle = '#7a1712'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, -40); c.lineTo(42, 0); c.lineTo(0, 40); c.lineTo(-42, 0); c.closePath(); c.fill(); c.stroke();
@@ -417,83 +440,143 @@ export function createPotjes(deps) {
     c.font = 'bold 18px Arial'; c.textAlign = 'center'; c.fillText('24 × POTJES · DEZE KANT BOVEN ↑', 128, 150); c.font = '13px Arial'; c.fillText('Kipkruidenkade · Kaasland', 128, 174);
   });
   const cartonM = deps.lam({ map: ctex });
-  B(0.6, 0.35, 0.5, mt(0xb89060), 17.6, 0.18, -36.3);
-  const onTable = [-0.45, 0.05].map((dx) => B(0.42, 0.3, 0.34, cartonM, 19.0 + dx, 0.98, -36.6));
-  // the carton pallet at the end of the line: it fills as the boxers bring cartons, the rackers empty it
-  B(1.2, 0.14, 1.0, mt(0xc49a62), 21.6, 0.07, -36.7);
-  const palBoxes = []; for (let lv = 0; lv < 2; lv++) for (let k = 0; k < 6; k++) { const c = B(0.38, 0.28, 0.32, cartonM, 21.6 + (k < 3 ? -0.18 : 0.18), 0.28 + lv * 0.29, -36.7 + (k % 3 - 1) * 0.4); c.rotation.y = Math.PI / 2; c.visible = false; palBoxes.push(c); }
+  B(0.6, 0.35, 0.5, mt(0xb89060), 18.0, 0.18, -32.6);
+  for (const dx of [-0.45, 0.05]) B(0.42, 0.3, 0.34, cartonM, 17.4 + dx, 0.98, -34.0);
+  // the carton pallet by the loading door: it fills as the boxers bring cartons, the rackers (and the truck) take them
+  B(1.0, 0.14, 1.2, mt(0xc49a62), 17.6, 0.07, -37.5);
+  const palBoxes = []; for (let lv = 0; lv < 2; lv++) for (let k = 0; k < 6; k++) { const c = B(0.38, 0.28, 0.32, cartonM, 17.6 + (k < 3 ? -0.18 : 0.18), 0.28 + lv * 0.29, -37.5 + (k % 3 - 1) * 0.4); c.rotation.y = Math.PI / 2; c.visible = false; palBoxes.push(c); }
   let palN = 3;
   const showPal = () => palBoxes.forEach((c, k) => { c.visible = k < palN; });
   // the blue bags of blend for the hopper
-  B(1.2, 0.14, 1.0, mt(0xc49a62), FX, 0.07, -41.4);
-  const bagM = mt(0x2a5aa8); for (let k = 0; k < 8; k++) B(0.5, 0.16, 0.36, bagM, FX + (k % 2 ? 0.27 : -0.27), 0.22 + Math.floor(k / 4) * 0.17, -41.4 + ((k % 4) < 2 ? -0.2 : 0.2));
-  // the racking for the boxes, on the north wall: four bays, three levels, the cartons as one instanced mesh
-  const RZ = -43.6, BAYX = [13.6, 16.35, 19.1], LEV = [0.06, 1.06, 2.06];
-  for (const bx of BAYX) { for (const dx of [-1.35, 1.35]) for (const dz of [-0.5, 0.5]) B(0.08, 3.2, 0.08, blueU, bx + dx, 1.6, RZ + dz, G, false); for (const y of [1.0, 2.0, 3.0]) for (const dz of [-0.5, 0.5]) B(2.7, 0.1, 0.06, orangeB, bx, y, RZ + dz, G, false); for (const y of [1.03, 2.03]) B(2.6, 0.03, 1.0, mt(0x8a8f94), bx, y, RZ, G, false); }
-  const SL = []; LEV.forEach((y) => [0, 1].forEach((up) => [-0.9, -0.45, 0, 0.45, 0.9].forEach((dx) => BAYX.forEach((bx) => SL.push([bx + dx, y + 0.15 + up * 0.31, RZ + 0.05]))))); // fills across the bays, bottom level first
-  const rackBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.3, 0.34), cartonM, SL.length); rackBoxes.castShadow = true; rackBoxes.frustumCulled = false; G.add(rackBoxes);
-  { const m4 = new THREE.Matrix4(); SL.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); rackBoxes.setMatrixAt(i, m4); }); rackBoxes.count = 0; }
+  B(1.2, 0.14, 1.0, mt(0xc49a62), 17.3, 0.07, -42.8);
+  const bagM = mt(0x2a5aa8); for (let k = 0; k < 8; k++) B(0.5, 0.16, 0.36, bagM, 17.3 + (k % 2 ? 0.27 : -0.27), 0.22 + Math.floor(k / 4) * 0.17, -42.8 + ((k % 4) < 2 ? -0.2 : 0.2));
+  // the racking for the boxes, on the west wall: three bays, three levels; the cartons are one instanced mesh
+  const RX = 11.9, BAYZ = [-42.9, -40.15, -37.4], LEV = [0.06, 1.06, 2.06];
+  for (const bz of BAYZ) { for (const dz of [-1.35, 1.35]) for (const dx of [-0.5, 0.5]) B(0.08, 3.2, 0.08, blueU, RX + dx, 1.6, bz + dz, G, false); for (const y of [1.0, 2.0, 3.0]) for (const dx of [-0.5, 0.5]) B(0.06, 0.1, 2.7, orangeB, RX + dx, y, bz, G, false); for (const y of [1.03, 2.03]) B(1.0, 0.03, 2.6, mt(0x8a8f94), RX, y, bz, G, false); }
+  const SL = []; LEV.forEach((y) => [0, 1].forEach((up) => [-0.9, -0.45, 0, 0.45, 0.9].forEach((dz) => BAYZ.forEach((bz) => SL.push([RX + 0.05, y + 0.15 + up * 0.31, bz + dz]))))); // fills across the bays, bottom level first
+  const rackBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.3, 0.42), cartonM, SL.length); rackBoxes.castShadow = true; rackBoxes.frustumCulled = false; G.add(rackBoxes);
+  { const m = new THREE.Matrix4(); SL.forEach(([x, y, z], i) => { m.makeTranslation(x, y, z); rackBoxes.setMatrixAt(i, m); }); rackBoxes.count = 0; }
   let rackBonus = 0; // cartons a racker just put up (shown until the next refresh catches up)
-  // the Avondploeg: anti-fatigue mats on the far side
-  for (const [x, z] of [[13.4, -39.95], [16.2, -39.95], [18.2, -39.95], [20.0, -40.35]]) B(0.8, 0.02, 0.6, mt(0x2a2a2a), x, 0.085, z, shift2, false);
-  for (const [x, z] of [[12.85, -37.5], [14.6, -37.5], [17.6, -37.5], [21.0, -40.35]]) B(0.8, 0.02, 0.6, mt(0x2a2a2a), x, 0.085, z, G, false);
-  // jars on the belt: glass, spice and a lid, as instances; spice after the doser, lids after the capper, labels after the labeller
-  const N = 32, SPC = (X1 - X0) / N;
-  const iJar = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 10), deps.lam({ color: 0xcfe6f2, transparent: true, opacity: 0.55 }), N), iFill = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.066, 0.066, 0.12, 10), deps.lam({ color: 0xc9773a }), N), iLid = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.035, 10), mt(0xc2412d), N), iLab = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.077, 0.077, 0.07, 10, 1, true), mt(0xf4b81a), N);
+  // anti-fatigue mats at the vullers' places; the Avondploeg's on the west side
+  for (const [x, z] of [[13.45, -42.0], [13.45, -40.2], [13.45, -38.6], [16.4, -36.2]]) B(0.6, 0.02, 0.8, mt(0x2a2a2a), x, 0.085, z, shift2, false);
+  for (const [x, z] of [[15.75, -42.0], [15.85, -39.6], [15.6, -36.3], [13.4, -37.2]]) B(0.6, 0.02, 0.8, mt(0x2a2a2a), x, 0.085, z, G, false);
+  // ---- the jars: real jar shapes (glass with a shoulder and a neck, the blend inside, a lid, a wrap-round label), and every
+  // product in the range has its own colours (lid, label, blend), so Kip Shoarma and Lams Shoarma look different on the belt
+  const JAR_PROFILE = [[0, 0], [0.082, 0], [0.09, 0.012], [0.09, 0.165], [0.08, 0.19], [0.06, 0.205], [0.058, 0.228], [0, 0.228]].map(([x, y]) => new THREE.Vector2(x, y));
+  const jarGeo = new THREE.LatheGeometry(JAR_PROFILE, 14), fillGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.15, 14).translate(0, 0.088, 0);
+  const lidGeo = new THREE.CylinderGeometry(0.064, 0.066, 0.04, 14).translate(0, 0.245, 0), labGeo = new THREE.CylinderGeometry(0.093, 0.093, 0.095, 14, 1, true).translate(0, 0.1, 0);
+  const N = 26, SPC = (Z1 - Z0) / N;
+  const glassM = deps.lam({ color: 0xdff0f8, transparent: true, opacity: 0.45, depthWrite: false });
+  const iJar = new THREE.InstancedMesh(jarGeo, glassM, N), iFill = new THREE.InstancedMesh(fillGeo, deps.lam({ color: 0xffffff }), N), iLid = new THREE.InstancedMesh(lidGeo, deps.lam({ color: 0xffffff }), N), iLab = new THREE.InstancedMesh(labGeo, deps.lam({ color: 0xffffff, side: THREE.DoubleSide }), N);
   for (const m of [iJar, iFill, iLid, iLab]) { m.frustumCulled = false; G.add(m); }
-  const m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
-  let off = 0;
+  const m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0), sc = new THREE.Vector3(), q0 = new THREE.Quaternion(), pos = new THREE.Vector3(), tc = new THREE.Color();
+  const sizeScale = (g) => (g <= 50 ? 0.82 : g >= 250 ? 1.28 : 1);
+  let off = 0, jarSkus = '';
+  function paintJars() { // per-jar colours by product (instance i carries product i % range)
+    const skus = ensure().skus.length ? ensure().skus : [{ b: 'kip', g: 100 }];
+    for (let i = 0; i < N; i++) { const s = skus[i % skus.length], c = JAR_COL[s.b] || JAR_COL.kip; iFill.setColorAt(i, tc.set(c.fill)); iLid.setColorAt(i, tc.set(c.lid)); iLab.setColorAt(i, tc.set(c.label)); }
+    for (const m of [iFill, iLid, iLab]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
   function placeJars() {
+    const skus = ensure().skus.length ? ensure().skus : [{ b: 'kip', g: 100 }];
     for (let i = 0; i < N; i++) {
-      const x = X0 + 0.2 + ((i * SPC + off) % (X1 - X0 - 0.4)), y = BY + 0.11;
-      m4.makeTranslation(x, y, LZ); iJar.setMatrixAt(i, m4);
-      m4.makeTranslation(x, y - 0.015, LZ); iFill.setMatrixAt(i, x > FX + 0.1 ? m4 : zero);
-      m4.makeTranslation(x, y + 0.095, LZ); iLid.setMatrixAt(i, x > CAPX + 0.1 ? m4 : zero);
-      m4.makeTranslation(x, y, LZ); iLab.setMatrixAt(i, x > LABX + 0.1 ? m4 : zero);
+      const z = Z0 + 0.15 + ((i * SPC + off) % (Z1 - Z0 - 0.3)), k = sizeScale(skus[i % skus.length].g);
+      pos.set(LX, BY + 0.03, z); sc.set(k, k, k); m4.compose(pos, q0, sc); iJar.setMatrixAt(i, m4);
+      iFill.setMatrixAt(i, z > FZ + 0.1 ? m4 : zero); iLid.setMatrixAt(i, z > CAPZ + 0.1 ? m4 : zero); iLab.setMatrixAt(i, z > LABZ + 0.1 ? m4 : zero);
     }
     for (const m of [iJar, iFill, iLid, iLab]) m.instanceMatrix.needsUpdate = true;
   }
-  placeJars();
+  paintJars(); placeJars();
+  // the monsterkast by the door: a low display table with one big jar of every product in the range; the name is on the label
+  // and printed on the lid too, so it reads from above
+  const kast = new THREE.Group(); kast.position.set(12.6, 0, -32.3); G.add(kast);
+  B(2.0, 0.5, 1.2, mt(0x6a4a2a), 0, 0.25, 0, kast); B(2.06, 0.05, 1.26, mt(0xe8dcc0), 0, 0.52, 0, kast);
+  const kastSign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.36), deps.lam({ map: deps.signTex([{ t: 'ONS ASSORTIMENT', size: 40 }], '#7a1712', '#ffe9a8', 512, 96) })); kastSign.position.set(0, 1.05, -0.66); kastSign.rotation.x = -0.6; kast.add(kastSign);
+  for (const dx of [-0.9, 0.9]) B(0.04, 1.0, 0.04, mt(0x3a2a1a), dx, 0.9, -0.62, kast, false);
+  const kastJars = new THREE.Group(); kast.add(kastJars);
+  const SHORT = { kip: 'KIP', lams: 'LAMS', slager: 'SLAGER', friet: 'FRIET', groen: 'GROEN', kebab: 'KEBAB', speciaal: 'SPECIAAL', woestijn: 'WOESTIJN', polder: 'POLDER', gouden: 'GOUD' };
+  const labTex = {}, lidTex = {}; // product key -> label texture with the blend's name; blend -> lid print
+  function labelTex(s) {
+    const k = `${s.b}:${s.g}`; if (labTex[k]) return labTex[k];
+    const c = JAR_COL[s.b] || JAR_COL.kip, b = blendOf(s.b), z = sizeOf(s.g);
+    return (labTex[k] = deps.canvasTex(256, 96, (g) => { g.fillStyle = c.label; g.fillRect(0, 0, 256, 96); g.fillStyle = c.lid; g.fillRect(0, 0, 256, 14); g.fillRect(0, 82, 256, 14);
+      g.fillStyle = c.ink; g.textAlign = 'center'; g.font = 'bold 15px Georgia'; g.fillText("EDDY'S", 128, 32); g.font = 'bold 20px Arial'; g.fillText(b ? b.name.toUpperCase() : s.b, 128, 56); g.font = '13px Arial'; g.fillText(z.short, 128, 75); }));
+  }
+  function lidPrint(b) {
+    if (lidTex[b]) return lidTex[b];
+    const c = JAR_COL[b] || JAR_COL.kip, t = SHORT[b] || b.toUpperCase();
+    return (lidTex[b] = deps.canvasTex(128, 128, (g) => { g.fillStyle = c.lid; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 4; g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = 'bold 13px Georgia'; g.fillText("EDDY'S", 64, 44); g.font = `bold ${t.length > 6 ? 19 : 26}px Arial`; g.fillText(t, 64, 76); }));
+  }
+  const lidTop = new THREE.CircleGeometry(0.064, 20).rotateX(-Math.PI / 2).translate(0, 0.2655, 0);
+  function fillKast() {
+    while (kastJars.children.length) kastJars.remove(kastJars.children[0]);
+    const skus = ensure().skus.slice(0, 6);
+    skus.forEach((s, i) => {
+      const c = JAR_COL[s.b] || JAR_COL.kip, j = new THREE.Group(), k = 3.0 * sizeScale(s.g);
+      j.add(new THREE.Mesh(jarGeo, glassM), new THREE.Mesh(fillGeo, mt(new THREE.Color(c.fill).getHex())), new THREE.Mesh(lidGeo, mt(new THREE.Color(c.lid).getHex())), new THREE.Mesh(lidTop, deps.lam({ map: lidPrint(s.b) })));
+      const lab = new THREE.Mesh(labGeo, deps.lam({ map: labelTex(s) })); lab.rotation.y = Math.PI; j.add(lab); // the name faces the room (the camera looks north)
+      j.scale.setScalar(k); j.position.set(-0.62 + (i % 3) * 0.62, 0.545, i < 3 ? 0.25 : -0.3); kastJars.add(j);
+    });
+  }
+  fillKast();
+  // ---- the distribution truck at Laadplaats 2: parked along the east wall, curtain open, mornings and late afternoons
+  const truck = new THREE.Group(); truck.position.set(21.05, 0, -39.8); truck.visible = false; G.add(truck);
+  { const tt = deps.canvasTex(512, 128, (g) => { g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#c2412d'; g.fillRect(0, 96, 512, 32); g.fillStyle = '#7a1712'; g.font = 'bold 44px Georgia'; g.textAlign = 'center'; g.fillText("EDDY'S KRUIDEN", 256, 54); g.fillStyle = '#3a2a1a'; g.font = 'bold 22px Arial'; g.fillText('potjes voor heel Kaasland', 256, 86); g.fillStyle = '#ffe9a8'; g.font = 'bold 18px Arial'; g.fillText('KIPKRUIDENKADE · AMSTERDAM-KAASLAND', 256, 118); });
+    const sideM = deps.lam({ map: tt }), white = mt(0xf4f2ec);
+    B(2.3, 0.25, 6.0, mt(0x2a2c30), 0, 0.75, -0.6, truck); // chassis
+    const side = B(0.06, 2.4, 6.0, sideM, 1.12, 2.1, -0.6, truck, false); side.rotation.y = Math.PI; // the far side: the logo
+    B(2.3, 0.08, 6.0, white, 0, 3.32, -0.6, truck); B(2.3, 2.4, 0.08, white, 0, 2.1, -3.6, truck); B(2.3, 2.4, 0.08, white, 0, 2.1, 2.4, truck); // roof, back and front of the box
+    B(0.06, 2.3, 1.2, white, -1.12, 2.1, 1.7, truck, false); // the curtain, pushed aside
+    B(2.25, 0.06, 5.9, mt(0x8a6438), 0, 0.9, -0.6, truck, false); // the floor
+    for (let k = 0; k < 3; k++) { B(1.0, 0.12, 1.2, mt(0xc49a62), 0.3, 0.99, -2.8 + k * 1.5, truck, false); for (let j = 0; j < 4; j++) B(0.42, 0.3, 0.34, cartonM, 0.1 + (j % 2) * 0.44, 1.2 + Math.floor(j / 2) * 0.31, -2.8 + k * 1.5, truck, false); }
+    B(2.3, 1.9, 1.6, mt(0xc2412d), 0, 1.65, 3.25, truck); B(2.2, 0.8, 0.05, mt(0x2a3a4a), 0, 2.1, 4.06, truck, false); // the cab and its windscreen
+    for (const dz of [-2.6, -1.4, 3.0]) for (const dx of [-1.05, 1.05]) { const w = deps.cyl(0.42, 0.42, 0.3, blk, dx, 0.42, dz, truck, 12); w.rotation.z = Math.PI / 2; }
+  }
+  const truckSol = deps.solid(19.85, 22.25, -43.6, -35.3); truckSol.off = true;
   // walls and machines block walking (world)
   const sols = [
     deps.solid(V.x0 - 0.2, V.x1 + 0.3, V.z0 - 0.3, V.z0 + 0.1), deps.solid(V.x1 - 0.1, V.x1 + 0.3, V.z0, V.z1), deps.solid(V.x0, V.x1 + 0.3, V.z1 - 0.1, V.z1 + 0.3), deps.solid(V.x0 - 0.1, V.x0 + 0.15, V.z0, WEST_END),
-    deps.solid(13.05, 20.5, LZ - 0.45, LZ + 0.45), deps.solid(11.55, 12.85, LZ - 0.55, LZ + 0.55), deps.solid(18.15, 19.85, -36.95, -36.0), deps.solid(17.25, 17.95, -36.6, -36.0), deps.solid(21.0, 22.2, -37.25, -36.15), deps.solid(14.55, 15.85, -41.95, -40.85),
-    deps.solid(12.15, 20.55, RZ - 0.6, RZ + 0.6), deps.solid(CAPX - 0.3, LABX + 0.4, LZ - 0.8, LZ - 0.25),
+    deps.solid(LX - 0.45, LX + 0.45, -43.1, Z1 + 0.1), deps.solid(LX - 0.6, LX + 0.6, -44.15, -43.05), deps.solid(16.6, 18.2, -34.35, -33.65), deps.solid(17.7, 18.3, -32.85, -32.35), deps.solid(17.1, 18.1, -38.1, -36.9), deps.solid(16.7, 17.9, -43.35, -42.25),
+    deps.solid(RX - 0.6, RX + 0.6, -44.3, -36.0), deps.solid(LX + 0.2, LX + 0.75, CAPZ - 0.3, CAPZ + 0.3), deps.solid(LX + 0.25, LX + 0.75, LABZ - 0.38, LABZ + 0.38), deps.solid(11.55, 13.65, -32.95, -31.65),
   ];
-  const autoSol = deps.solid(FX - 0.85, FX + 1.65, LZ - 0.95, LZ + 0.42);
-  sols.forEach((x) => { x.off = true; }); autoSol.off = true;
+  const autoSol = [deps.solid(LX - 0.85, LX + 0.85, FZ - 0.85, FZ + 0.85), deps.solid(16.55, 17.25, -41.55, -41.05)];
+  sols.forEach((x) => { x.off = true; }); autoSol.forEach((x) => { x.off = true; });
   // ---- what the vullers carry, and their jobs
   const carry = {
-    tray: () => { const g = new THREE.Group(); deps.box(0.46, 0.04, 0.36, mt(0xc8a070), 0, -0.04, 0, g, false); for (let k = 0; k < 6; k++) deps.cyl(0.05, 0.05, 0.12, mt(0xcfe6f2, { transparent: true, opacity: 0.7 }), -0.15 + (k % 3) * 0.15, 0.04, k < 3 ? -0.08 : 0.08, g, 8); deps.box(0.48, 0.16, 0.38, mt(0xe8f4fa, { transparent: true, opacity: 0.3 }), 0, 0.03, 0, g, false); return g; },
-    potjes: () => { const g = new THREE.Group(); for (let k = 0; k < 4; k++) { const x = -0.08 + (k % 2) * 0.16, z = k < 2 ? -0.06 : 0.06; deps.cyl(0.06, 0.06, 0.13, mt(0xc9773a), x, 0, z, g, 8); deps.cyl(0.065, 0.065, 0.03, mt(0xc2412d), x, 0.08, z, g, 8); } return g; },
+    tray: () => { const g = new THREE.Group(); deps.box(0.46, 0.04, 0.36, mt(0xc8a070), 0, -0.04, 0, g, false); for (let k = 0; k < 6; k++) { const j = new THREE.Mesh(jarGeo, glassM); j.position.set(-0.15 + (k % 3) * 0.15, -0.02, k < 3 ? -0.08 : 0.08); j.scale.setScalar(0.6); g.add(j); } deps.box(0.48, 0.16, 0.38, mt(0xe8f4fa, { transparent: true, opacity: 0.3 }), 0, 0.03, 0, g, false); return g; },
+    potjes: () => { const g = new THREE.Group(); const fm = deps.lam({ color: 0xc9773a }), lm = deps.lam({ color: 0xc2412d }); for (let k = 0; k < 4; k++) { const x = -0.08 + (k % 2) * 0.16, z = k < 2 ? -0.06 : 0.06; for (const [gg, m] of [[jarGeo, glassM], [fillGeo, fm], [lidGeo, lm]]) { const o = new THREE.Mesh(gg, m); o.position.set(x, -0.1, z); o.scale.setScalar(0.75); g.add(o); } } g.userData.paint = () => { const s = ensure().skus[0], c = JAR_COL[s ? s.b : 'kip'] || JAR_COL.kip; fm.color.set(c.fill); lm.color.set(c.lid); }; return g; },
     doos: () => { const g = new THREE.Group(); deps.box(0.42, 0.3, 0.34, cartonM, 0, 0.02, 0, g, false); return g; },
   };
-  const blendCol = () => { const s = ensure().skus[0]; return new THREE.Color(s ? BLEND_COL[s.b] || '#c9773a' : '#c9773a').getHex(); };
+  const blendCol = () => { const s = ensure().skus[0]; return new THREE.Color(s ? (JAR_COL[s.b] || JAR_COL.kip).fill : JAR_COL.kip.fill).getHex(); };
   function jarJob(n) {
     if (!running()) return null;
     const role = n.userData.jarRole || 0;
-    if (role === 0) return [[{ key: 'jglass', x: 12.2, z: LZ + 1.1, fx: 12.2, fz: LZ, h: 'mid', grab: true, carry: 'tray', col: 0xcfe6f2 }, 'grab'], [{ key: 'jaanv', x: 13.5, z: LZ + 1.1, fx: 13.5, fz: LZ, h: 'mid', onDrop: () => { trayOnTable.visible = true; } }, 'drop']];
-    if (role === 1) return [[{ key: 'jbags', x: FX, z: -40.45, fx: FX, fz: -41.4, h: 'floor', grab: true, carry: 'zak', col: 0x2a5aa8 }, 'grab'], [{ key: 'jhop', x: FX, z: auto() ? LZ - 1.2 : LZ - 0.95, fx: FX, fz: LZ, h: 'pour', ty: 2.3, col: blendCol() }, 'pour']];
-    if (role === 2) return [[{ key: 'jend', x: 20.1, z: LZ + 1.05, fx: 20.1, fz: LZ, h: 'mid', grab: true, carry: 'potjes' }, 'grab'], [{ key: 'jtafel', x: 19.0, z: -37.5, fx: 19.0, fz: -36.6, h: 'mid', packCarry: 'doos' }, 'pack'], [{ key: 'jpal', x: 20.45, z: -36.8, fx: 21.6, fz: -36.7, h: 'mid', onDrop: () => { palN = Math.min(palBoxes.length, palN + 1); showPal(); } }, 'drop']];
-    const b = Math.floor(Math.random() * BAYX.length), lv = Math.floor(Math.random() * 3), dx = (Math.random() - 0.5) * 1.6;
-    return [[{ key: 'jpal2', x: 20.45, z: -36.35, fx: 21.6, fz: -36.7, h: 'mid', grab: true, carry: 'doos', onGrab: () => { palN = Math.max(0, palN - 1); showPal(); return null; } }, 'grab'], [{ key: 'jrek' + b, x: BAYX[b] + dx, z: RZ + 1.25, fx: BAYX[b] + dx, fz: RZ, h: ['floor', 'mid', 'high'][lv], onDrop: () => { rackBonus = Math.min(6, rackBonus + 1); refreshRack(); } }, 'store']];
+    if (role === 0) return [[{ key: 'jglass', x: 15.9, z: -43.6, fx: LX, fz: -43.6, h: 'mid', grab: true, carry: 'tray', col: 0xcfe6f2 }, 'grab'], [{ key: 'jaanv', x: 15.75, z: -42.65, fx: LX, fz: -42.65, h: 'mid', onDrop: () => { trayOnTable.visible = true; } }, 'drop']];
+    if (role === 1) return [[{ key: 'jbags', x: 16.35, z: -42.8, fx: 17.3, fz: -42.8, h: 'floor', grab: true, carry: 'zak', col: 0x2a5aa8 }, 'grab'], [{ key: 'jhop', x: auto() ? 15.78 : 15.55, z: FZ, fx: LX, fz: FZ, h: 'pour', ty: 2.3, col: blendCol() }, 'pour']];
+    if (role === 2) return [[{ key: 'jend', x: 15.6, z: -35.6, fx: LX, fz: -35.6, h: 'mid', grab: true, carry: 'potjes' }, 'grab'], [{ key: 'jtafel', x: 17.4, z: -34.75, fx: 17.4, fz: -34.0, h: 'mid', packCarry: 'doos' }, 'pack'], [{ key: 'jpal', x: 16.65, z: -37.5, fx: 17.6, fz: -37.5, h: 'mid', onDrop: () => { palN = Math.min(palBoxes.length, palN + 1); showPal(); } }, 'drop']];
+    const b = Math.floor(Math.random() * BAYZ.length), lv = Math.floor(Math.random() * 3), dz = (Math.random() - 0.5) * 1.6;
+    return [[{ key: 'jpal2', x: 17.6, z: -36.45, fx: 17.6, fz: -37.5, h: 'mid', grab: true, carry: 'doos', onGrab: () => { palN = Math.max(0, palN - 1); showPal(); return null; } }, 'grab'], [{ key: 'jrek' + b, x: 13.3, z: BAYZ[b] + dz, fx: RX, fz: BAYZ[b] + dz, h: ['floor', 'mid', 'high'][lv], onDrop: () => { rackBonus = Math.min(6, rackBonus + 1); refreshRack(); } }, 'store']];
   }
   function refreshRack() { rackBoxes.count = Math.min(SL.length, Math.ceil(jarCount() / 400) + rackBonus); rackBoxes.instanceMatrix.needsUpdate = true; }
   let applyT = 0, lastFill = '', lastDayR = -1;
   const running = () => built() && working().length > 0 && ensure().skus.length > 0;
+  const truckHours = () => { const h = deps.hour ? deps.hour() : 12; return (h >= 7 && h < 9.5) || (h >= 15 && h < 17.5); };
   function apply() {
     const b = built(), a = auto(); G.visible = b; handG.visible = b && !a; autoG.visible = b && a; shift2.visible = b && loods.has('ploeg2');
-    sols.forEach((x) => { x.off = !b; }); autoSol.off = !(b && a);
+    sols.forEach((x) => { x.off = !b; }); autoSol.forEach((x) => { x.off = !(b && a); });
+    const tv = b && truckHours() && (jarCount() > 0 || palN > 0); truck.visible = tv; truckSol.off = !tv;
     if (day() !== lastDayR) { lastDayR = day(); rackBonus = 0; }
     refreshRack(); showPal();
+    const sk = ensure().skus.map(key).join(); if (sk !== jarSkus) { jarSkus = sk; paintJars(); placeJars(); fillKast(); }
     const col = new THREE.Color(blendCol()), ck = col.getHexString();
-    if (ck !== lastFill) { lastFill = ck; iFill.material.color.copy(col); G.traverse((o) => { if (o.userData.k === 'spice') o.material = mt(col.getHex()); }); }
+    if (ck !== lastFill) { lastFill = ck; G.traverse((o) => { if (o.userData.k === 'spice') o.material = mt(col.getHex()); }); }
   }
   function update(dt) {
     applyT -= dt; if (applyT <= 0) { applyT = 1; apply(); }
     if (!G.visible) return;
     const inside = loods.inside(); hi.visible = !inside; light.intensity += ((inside ? 1.4 : 0) - light.intensity) * Math.min(1, dt * 4);
-    if (running()) { const v = auto() ? 0.9 : 0.4; off = (off + dt * v) % (X1 - X0); placeJars(); rotor.rotation.y += dt * (auto() ? 2.2 : 0); roll.rotation.y += dt * 3; if (trayOnTable.visible && Math.random() < dt * 0.08) trayOnTable.visible = false; }
+    if (running()) { const v = auto() ? 0.9 : 0.4; off = (off + dt * v) % (Z1 - Z0); placeJars(); rotor.rotation.y += dt * (auto() ? 2.2 : 0); roll.rotation.x += dt * 3; if (trayOnTable.visible && Math.random() < dt * 0.08) trayOnTable.visible = false; }
   }
   apply();
 
