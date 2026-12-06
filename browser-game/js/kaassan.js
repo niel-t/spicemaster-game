@@ -19,7 +19,7 @@ import { ITEMS, watchKit, ringKit, pendantKit, iceMaterial } from './kaaskorf.js
 import { transit } from './transit.js';
 import { mergeStatic } from './richtex.js';
 import { mk } from './buurtfolk.js';
-import { emblem, watch2D } from './kaassanads.js';
+import { emblem, watch2D, sparkle } from './kaassanads.js';
 import { paintPanel, makeAds, brandFonts } from './kaassancampagne.js';
 
 const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
@@ -130,6 +130,67 @@ export function createKaassan(deps) {
     gk.geo(new THREE.CylinderGeometry(w / 2 - 0.04, w / 2 - 0.04, 0.14, deps.low ? 5 : 8, 1, false, Math.PI / 2, Math.PI), LK ? 0xffffff : glass, x, top, z + 0.09, Math.PI / 2, 0, 0, 1, 1, 0.5);
     K.box(0.06, h - 0.1, 0.18, FRAME, x, y + h / 2, z + 0.1); for (let k = 1; k < 3; k += deps.low ? 2 : 1) K.box(w - 0.1, 0.05, 0.18, FRAME, x, y + k * h / 3, z + 0.1);
   }
+  // ---- the window vitrines, painted: velvet, a spotlight, a cushion, the piece, its name (one canvas, a tile per window)
+  let vtCache = null;
+  function vitrineAtlas() {
+    if (vtCache) return vtCache;
+    const show = ['ks_onderzeeer', 'ks_tenk', 'ks_kaasslijpsel', 'ks_eik', 'ks_president', 'ks_nautikaas', 'ks_tennis', 'ks_rijkaard'], TW = deps.low ? 128 : 256, TH = Math.round(TW * 1.6);
+    const paint = (c) => show.forEach((id, i) => { const it = byId[id], x0 = i * TW, red = i % 2;
+      c.save(); c.beginPath(); c.rect(x0, 0, TW, TH); c.clip();
+      const bg = c.createRadialGradient(x0 + TW / 2, TH * 0.4, 0, x0 + TW / 2, TH * 0.45, TH * 0.7); bg.addColorStop(0, red ? '#6a1a26' : '#24406a'); bg.addColorStop(1, red ? '#1e060a' : '#060c1a'); c.fillStyle = bg; c.fillRect(x0, 0, TW, TH);
+      c.fillStyle = 'rgba(255,244,220,.10)'; c.beginPath(); c.moveTo(x0 + TW * 0.38, 0); c.lineTo(x0 + TW * 0.62, 0); c.lineTo(x0 + TW * 0.9, TH * 0.72); c.lineTo(x0 + TW * 0.1, TH * 0.72); c.closePath(); c.fill(); // the spotlight
+      c.fillStyle = red ? '#3a0c14' : '#0e1a30'; c.beginPath(); c.ellipse(x0 + TW / 2, TH * 0.66, TW * 0.34, TH * 0.06, 0, 0, 7); c.fill(); // the cushion
+      c.fillStyle = '#d8c48a'; c.fillRect(x0 + TW * 0.2, TH * 0.72, TW * 0.6, TH * 0.012);
+      const L = it.look, css = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
+      if (it.slot === 'horloge') watch2D(c, x0 + TW / 2, TH * 0.47, TW * 0.15, { shape: L.shape, cs: css(L.cs), bz: L.bz != null ? css(L.bz) : undefined, dial: css(L.dial), band: css(L.band), ice: L.ice, screws: L.screws !== false, hand: L.hand != null ? css(L.hand) : undefined }, 36000 + i * 1700, -0.1);
+      else if (it.slot === 'ring') { c.strokeStyle = '#e8c050'; c.lineWidth = TW * 0.05; c.beginPath(); c.ellipse(x0 + TW / 2, TH * 0.56, TW * 0.16, TW * 0.08, 0, 0, 7); c.stroke(); c.fillStyle = '#fff0a8'; c.beginPath(); c.moveTo(x0 + TW * 0.36, TH * 0.5); c.lineTo(x0 + TW * 0.64, TH * 0.43); c.lineTo(x0 + TW * 0.64, TH * 0.5); c.closePath(); c.fill(); }
+      else { c.strokeStyle = '#f4fbff'; c.setLineDash([TW * 0.012, TW * 0.01]); c.lineWidth = TW * 0.02; c.beginPath(); c.ellipse(x0 + TW / 2, TH * 0.4, TW * 0.24, TH * 0.18, 0, 0.15, Math.PI - 0.15); c.stroke(); c.setLineDash([]); }
+      for (const [sx, sy, r] of [[0.3, 0.36, 0.035], [0.7, 0.52, 0.025]]) sparkle(c, x0 + TW * sx, TH * sy, TW * r);
+      c.fillStyle = '#e8d49a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${Math.round(TW * 0.055)}px "KS Bodoni", Georgia, serif`; if ('letterSpacing' in c) c.letterSpacing = `${(TW * 0.012).toFixed(1)}px`;
+      c.fillText(it.brand.toUpperCase(), x0 + TW / 2, TH * 0.8); c.font = `italic 400 ${Math.round(TW * 0.06)}px "KS Bodoni", Georgia, serif`; if ('letterSpacing' in c) c.letterSpacing = '0px'; c.fillText(it.name.replace(it.brand + ' ', '').split(',')[0].slice(0, 26), x0 + TW / 2, TH * 0.86);
+      c.restore(); });
+    const tex = deps.canvasTex(TW * show.length, TH, paint);
+    brandFonts().then(() => { const c = tex.image && tex.image.getContext && tex.image.getContext('2d'); if (c) { paint(c); tex.needsUpdate = true; } });
+    return (vtCache = { tex, n: show.length });
+  }
+  // ---- the campaign posters, for the bus shelters: one canvas, a tile per campaign
+  let paCache = null;
+  const CAMPS = ['rolkaas', 'kaartier', 'patat', 'kaassan', 'omp', 'hutspot', 'heren', 'rijkaard'];
+  function posterAtlas() {
+    if (paCache) return paCache;
+    const TW = deps.low ? 160 : 320, TH = Math.round(TW * 1.6), paint = (c) => CAMPS.forEach((k, i) => paintPanel(c, k, i * TW, 0, TW, TH, { price: true }));
+    const tex = deps.canvasTex(TW * CAMPS.length, TH, paint);
+    brandFonts().then(() => { const c = tex.image && tex.image.getContext && tex.image.getContext('2d'); if (c) { paint(c); tex.needsUpdate = true; } });
+    return (paCache = { tex, n: CAMPS.length, mat: new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: 0xe8e8e8, side: THREE.FrontSide }) });
+  }
+  // ---- a bus shelter (abri) with a lit Kaassan campaign in its end panel, both sides: x, z on the pavement; face = the way the
+  // open front and the poster look (radians, 0 = +z); camps = the two campaigns (front, back). Returns the group (for a town to track)
+  const GLM = new THREE.MeshStandardMaterial({ color: 0xcfe0e8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.3, depthWrite: false });
+  function abri(x, z, face, camps = [0, 1], line = '22') {
+    const A = posterAtlas(), K = deps.kit(), PK = deps.kit(), G = deps.kit(), g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = face;
+    const W = 3.6, D = 1.1, Hh = 2.45, STEEL = 0x3a3e44;
+    for (const sx of [-W / 2 + 0.06, W / 2 - 0.06]) K.box(0.08, Hh, 0.08, STEEL, sx, Hh / 2, -D / 2 + 0.06); // the posts at the back
+    K.box(W + 0.2, 0.1, D + 0.2, 0x2a2e34, 0, Hh + 0.05, 0); K.box(W + 0.24, 0.06, 0.06, 0xd8c48a, 0, Hh + 0.02, D / 2 + 0.11); // the roof, a thin gold edge
+    G.box(W - 1.4, Hh - 0.3, 0.03, 0xffffff, -0.7, (Hh - 0.3) / 2 + 0.15, -D / 2 + 0.06); // the glass back
+    K.box(1.6, 0.06, 0.38, 0x6a4a2a, -0.9, 0.48, -D / 2 + 0.3); for (const sx of [-1.6, -0.2]) K.box(0.05, 0.46, 0.3, STEEL, sx, 0.24, -D / 2 + 0.3); // the bench
+    // the end panel: a lit case, a campaign on each face
+    const px = W / 2 - 0.62; K.box(1.24, Hh - 0.15, 0.22, 0x1c1e22, px, (Hh - 0.15) / 2, -D / 2 + 0.11);
+    for (const [s, ci] of [[1, camps[0]], [-1, camps[1]]]) { const geo = new THREE.PlaneGeometry(1.1, 1.76), uv = geo.attributes.uv; for (let n = 0; n < uv.count; n++) uv.setX(n, ((ci % A.n) + uv.getX(n)) / A.n); PK.geo(geo, 0xffffff, px, 1.2, -D / 2 + 0.11 + s * 0.115, 0, s > 0 ? 0 : Math.PI, 0); }
+    // the halte sign on its pole
+    K.cyl(0.04, 0.04, 2.9, STEEL, -W / 2 - 0.35, 1.45, D / 2 - 0.1, 6); K.box(0.5, 0.36, 0.04, 0xf2c31a, -W / 2 - 0.35, 2.7, D / 2 - 0.1); K.box(0.42, 0.12, 0.05, 0x1a1a1a, -W / 2 - 0.35, 2.62, D / 2 - 0.1);
+    for (const [kt, mt] of [[K, null], [PK, A.mat], [G, GLM]]) { const m = kt.build(mt || undefined); if (!m) continue; m.castShadow = kt === K && !deps.low; m.receiveShadow = false; g.add(m); }
+    { const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.1), deps.lam({ map: deps.signTex([{ t: `BUS ${line} · KAASSAN`, size: 40 }], '#1a1a1a', '#f2c31a', 256, 64) })); sg.position.set(-W / 2 - 0.35, 2.62, D / 2 - 0.07); g.add(sg); }
+    scene.add(g);
+    // the panel and the bench are in the way; the open front is not
+    const c = Math.cos(face), sn = Math.sin(face), wp = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+    const sols = [[px - 0.62, px + 0.62, -D / 2, -D / 2 + 0.22], [-1.7, -0.1, -D / 2 + 0.1, -D / 2 + 0.5]].map(([x0, x1, z0, z1]) => { const a = wp(x0, z0), b = wp(x1, z1); return deps.solid(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])); });
+    return { g, sols };
+  }
+  // the shelters on the Kipkruidenkade and in the buurten next door, on the canal side of the road, backs to the water
+  function homeAbris() {
+    const z = deps.abriZ; if (z == null) return; let n = 0;
+    for (const x of [-56, 27.5, -160, 158, -282]) abri(x, z, Math.PI, [n++ % CAMPS.length, (n + 3) % CAMPS.length], ['22', '22', '15', '15', '9'][n - 1]);
+  }
   let front = null;
   function buildFront() {
     const K = deps.kit(), G = deps.kit(), DK = deps.kit(), LK = deps.kit(), low = deps.low, g = new THREE.Group();
@@ -147,14 +208,12 @@ export function createKaassan(deps) {
     const inRis = (x) => Math.abs(x) < RIS / 2;
     for (const x of bays) for (let f = 0; f < 3; f++) { if (inRis(x)) continue; archWin(K, x, H0 + 0.5 + f * FH, 1.3, 2.0, 0.02); }
     for (let x = -hw + 0.2; x <= hw; x += 2.6) if (!inRis(x - 1.3)) K.box(0.36, TOP - 0.7, 0.16, BRICK2, x, 0.7 + (TOP - 0.7) / 2, 0.06);
-    // the ground floor: tall arched shop windows, lit, each one a poster for a house (js/kaassanads.js): from across the canal the
-    // shop reads as a row of big watches in colour, and at night they glow
-    const WIN = ['hutspot', 'kaartier', 'rolkaas', 'kaassan', 'omp', 'patat', 'rijkaard', 'heren', 'rolkaas', 'omp'], PK = deps.kit(), wins = bays.filter((x) => !inRis(x));
-    const TW = low ? 128 : 256, TH = Math.round(TW * 1.6), keys = [...new Set(WIN)];
-    const paintPosters = (c) => keys.forEach((k, i) => paintPanel(c, k, i * TW, 0, TW, TH, { price: true })), posterTex = deps.canvasTex(TW * keys.length, TH, paintPosters);
-    brandFonts().then(() => { const c = posterTex.image && posterTex.image.getContext && posterTex.image.getContext('2d'); if (c) { paintPosters(c); posterTex.needsUpdate = true; } }); // again in the houses' own type once it is in
-    wins.forEach((x, i) => { archWin(K, x, 0.9, 1.6, 2.5, 0.02, GLASS, LK); const k = keys.indexOf(WIN[i % WIN.length]); K.box(1.56, 2.46, 0.06, 0x14140f, x, 2.15, 0.17);
-      const geo = new THREE.PlaneGeometry(1.48, 2.37), uv = geo.attributes.uv; for (let n = 0; n < uv.count; n++) uv.setX(n, (k + uv.getX(n)) / keys.length); PK.geo(geo, 0xffffff, x, 2.15, 0.21); });
+    // the ground floor: tall arched shop windows, each one a quiet vitrine (2026-12-06, Tristan: "ads at bus stops, not in front
+    // of the windows: it is a high-class place"): one piece on a cushion under a spotlight, on navy or burgundy velvet, a name in small
+    // Bodoni capitals. The campaigns themselves hang in the bus shelters around town (abri() below).
+    const PK = deps.kit(), wins = bays.filter((x) => !inRis(x)), VT = vitrineAtlas();
+    wins.forEach((x, i) => { archWin(K, x, 0.9, 1.6, 2.5, 0.02, GLASS, LK); K.box(1.56, 2.46, 0.06, 0x14140f, x, 2.15, 0.17); const k = i % VT.n;
+      const geo = new THREE.PlaneGeometry(1.48, 2.37), uv = geo.attributes.uv; for (let n = 0; n < uv.count; n++) uv.setX(n, (k + uv.getX(n)) / VT.n); PK.geo(geo, 0xffffff, x, 2.15, 0.21); });
     // the middle bay stands forward and rises into a gable: the doors, the roundel with the emblem, a gilded diamond on top
     const RZ = 0.6, GH = 4.6; // the bay's step forward, the gable's height
     K.box(RIS, TOP, RZ, BRICK, 0, TOP / 2, RZ / 2); for (const s of [-1, 1]) K.box(0.6, TOP + 0.4, RZ + 0.2, BAND, s * (RIS / 2 - 0.3), (TOP + 0.4) / 2, RZ / 2 + 0.05);
@@ -176,8 +235,7 @@ export function createKaassan(deps) {
     decal(DK, [440, 240, 2048, 400], RIS - 0.8, 0.8, 0, 4.3, RZ + 1.16);
     // the enamel frieze along the top floor, the banners on the piers either side of the doors
     decal(DK, [0, 0, 2048, 220], RIS - 0.6, (RIS - 0.6) * 220 / 2048, 0, H0 + 2 * FH + 1.5, RZ + 0.12); K.box(RIS - 0.3, (RIS - 0.6) * 220 / 2048 + 0.3, 0.12, BAND, 0, H0 + 2 * FH + 1.5, RZ + 0.05);
-    decal(DK, [440, 420, 740, 1010], 1.1, 2.15, -RIS / 2 - 1.3, 2.5, 0.42); decal(DK, [780, 420, 1080, 1010], 1.1, 2.15, RIS / 2 + 1.3, 2.5, 0.42);
-    for (const s of [-1, 1]) K.box(0.05, 0.05, 0.4, 0x1a1a1a, s * (RIS / 2 + 1.3), 3.65, 0.22);
+    // (no banners on the piers: the windows stay clear, the way a house like this keeps them)
     // the name again over the shop windows of both wings, where Eddy (and the camera) can see it from the kade
     for (const s of [-1, 1]) { const wx = s * (RIS / 2 + (hw - RIS / 2) / 2); K.box(hw - RIS / 2 - 0.4, 1.1, 0.16, BAND, wx, 4.75, 0.1); decal(DK, [0, 0, 2048, 220], hw - RIS / 2 - 0.7, (hw - RIS / 2 - 0.7) * 220 / 2048, wx, 4.75, 0.2); }
     // the old steam chimney behind, square brick with a cream band and an iron crown
@@ -191,9 +249,6 @@ export function createKaassan(deps) {
     K.box(2.4, 0.03, 2.4, 0x8a1424, 0, 0.015, 3.1); K.box(2.5, 0.032, 0.08, GOLD, 0, 0.016, 4.28);
     for (const sx of [-1.45, 1.45]) { for (let i = 0; i < 3; i++) { const z = 2.0 + i * 1.05; K.cyl(0.05, 0.06, 0.95, GOLD, sx, 0.47, z, 6); if (!low) { K.geo(new THREE.SphereGeometry(0.08, 8, 6), GOLD, sx, 0.98, z); K.cyl(0.16, 0.18, 0.04, GOLD, sx, 0.02, z, 10); } }
       for (let i = 0; i < 2; i++) K.geo(new THREE.TorusGeometry(0.52, 0.035, low ? 3 : 4, low ? 6 : 10, Math.PI), 0x8a1424, sx, 0.88, 2.52 + i * 1.05, 0, Math.PI / 2, Math.PI); }
-    // two digital mupis on the kade either side of the door, playing the houses' commercials (js/kaassanads.js makeAds)
-    const MUPI = [-(RIS / 2 + 2.0), RIS / 2 + 2.0], MZ = 2.7;
-    for (const mx of MUPI) { K.box(1.36, 0.28, 0.5, 0x2a2a2e, mx, 0.14, MZ); K.box(1.3, 2.3, 0.34, 0x1c1c20, mx, 1.43, MZ); K.box(1.36, 0.1, 0.4, GOLD, mx, 2.62, MZ); K.box(1.1, 1.9, 0.02, 0x14284a, mx, 1.5, MZ - 0.18); }
     // the street clock: a green drum on a green post, the way the big watch houses put them up on corners
     const CLX = -11.2, CLZ = 3.4; K.cyl(0.09, 0.11, 3.3, 0x0b4a2c, CLX, 1.65, CLZ, 8); K.cyl(0.22, 0.26, 0.3, 0x0b4a2c, CLX, 0.15, CLZ, 8); K.cyl(0.62, 0.62, 0.34, 0x0b4a2c, CLX, 3.85, CLZ, 20, Math.PI / 2);
     for (const s of [-1, 1]) K.geo(new THREE.TorusGeometry(0.58, 0.04, 5, 22), GOLD, CLX, 3.85, CLZ + s * 0.18); K.geo(new THREE.ConeGeometry(0.16, 0.3, 5), GOLD, CLX, 4.36, CLZ);
@@ -206,19 +261,17 @@ export function createKaassan(deps) {
       [G, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.3, emissive: 0x4a5a6a })), false], [DK, own(new THREE.MeshLambertMaterial({ map: atl })), false]]) {
       const m = kt.build(mat); if (!m) continue; m.castShadow = shadow; m.receiveShadow = kt === K; g.add(m);
     }
-    { const pm = PK.build(new THREE.MeshBasicMaterial({ map: posterTex, toneMapped: false, color: 0xeeeeee })); if (pm) { pm.castShadow = false; g.add(pm); } }
-    const mupiAds = [0, 4].map((st) => makeAds(deps, low ? 160 : 240, low ? 266 : 400, { fps: low ? 2 : 6, portrait: true, start: st })); // the two mupis show different houses
-    MUPI.forEach((mx, mi) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 1.86), new THREE.MeshBasicMaterial({ map: mupiAds[mi].tex, toneMapped: false })); m.position.set(mx, 1.5, MZ + 0.18); g.add(m); });
+    { const pm = PK.build(new THREE.MeshBasicMaterial({ map: VT.tex, toneMapped: false, color: 0xeeeeee })); if (pm) { pm.castShadow = false; g.add(pm); } }
     const clockCv = document.createElement('canvas'); clockCv.width = clockCv.height = low ? 128 : 256; const clockTex = new THREE.CanvasTexture(clockCv); clockTex.colorSpace = THREE.SRGBColorSpace;
     for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), new THREE.MeshBasicMaterial({ map: clockTex, toneMapped: false })); m.position.set(CLX, 3.85, CLZ + s * 0.175); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
     g.position.set(CX, 0, deps.FAR.front); g.rotation.y = Math.PI; scene.add(g);
-    for (const mx of [...MUPI, CLX]) { const wx = CX - mx, wz = deps.FAR.front - (mx === CLX ? CLZ : MZ), hwid = mx === CLX ? 0.25 : 0.7; deps.solid(wx - hwid, wx + hwid, wz - 0.3, wz + 0.3); }
+    deps.solid(CX - CLX - 0.25, CX - CLX + 0.25, deps.FAR.front - CLZ - 0.3, deps.FAR.front - CLZ + 0.3); // the clock's post
     for (const sx of [-1.45, 1.45]) deps.solid(CX - sx - 0.06, CX - sx + 0.06, deps.FAR.front - 4.0, deps.FAR.front - 1.9); // the velvet ropes
     const door = { x: CX, z: deps.FAR.front - 0.55 };
     // the doorman, in navy with a gold band
     let portier = null;
     if (!low) { portier = deps.makePerson(mk({ skin: 0xc89070, hair: 0x1a1410, hs: 'slick', beard: 0x1a1410, body: 'stocky', hat: 'peaked', hatC: 0x14284a, shirt: 0x14284a, pants: 0x14284a, under: 0xf4f2ec, buttons: 1, shoes: 0x0a0a0a, calm: 1 })); portier.position.set(CX - 2.6, 0, deps.FAR.front - 0.7); portier.rotation.y = Math.PI; scene.add(portier); }
-    front = { g, door, portier, ads: mupiAds, clock: { cv: clockCv, tex: clockTex, min: -1 } };
+    front = { g, door, portier, clock: { cv: clockCv, tex: clockTex, min: -1 } };
     deps.addInteract({ pos: () => new THREE.Vector3(door.x, 0, door.z), r: 1.9, enabled: () => !inside && !deps.busy() && !deps.away(),
       label: () => `Kaassan Diamonds · ${openNow() ? 'naar binnen (gratis rondleiding)' : `gesloten (open ${OPEN[0]}:00 - ${OPEN[1]}:00)`}`, act: () => enter() });
     if (portier) deps.addInteract({ pos: () => portier.position, r: 1.4, enabled: () => !inside && !deps.busy() && !deps.away(), label: () => 'Portier Sem · praten',
@@ -497,7 +550,7 @@ export function createKaassan(deps) {
     deps.addInteract({ pos: at(-12.4, 5.4), r: 1.2, enabled: ok, label: () => 'Koffie & stroopwafel · gratis', act: () => deps.toast('KOFFIEHOEK', pick(['A free coffee and a stroopwafel on the cup. The cheapest thing in the building, and the best.', 'Stroopwafel number three. The guard is counting.']), 2.5) });
   }
   function update(dt) {
-    if (front && !inside && !deps.away()) { const dx = player.position.x - CX, dz = player.position.z - deps.FAR.front; if (dx * dx + dz * dz < 1800 && !DBG.includes('noads')) { for (const a of front.ads) a.tick(dt); streetClock(); } }
+    if (front && !inside && !deps.away()) { const dx = player.position.x - CX, dz = player.position.z - deps.FAR.front; if (dx * dx + dz * dz < 1800) streetClock(); }
     if (front && front.portier && !inside && !deps.away()) { const dx = player.position.x - front.portier.position.x, dz = player.position.z - front.portier.position.z; if (dx * dx + dz * dz < 900) deps.animate(front.portier, 0, dt); }
     if (!inside || !room) return;
     for (const dk of room.discs) dk.rotation.y += dt * 30; room.star.rotation.y += dt * 0.6;
@@ -515,5 +568,8 @@ export function createKaassan(deps) {
   const camFocus = (p) => new THREE.Vector3(OX * 0.4 + p.x * 0.6, 0, (OZ - 2.4) * 0.4 + p.z * 0.6);
   const camHeight = () => (deps.low ? 12.5 : 11.5);
   buildFront();
-  return { enter, leave, update, inside: () => inside, camFocus, camHeight, KITEMS, buy, inruil, priceOf, get front() { return front; }, debugIn: () => { if (!room) buildRoom(); inside = true; prev = prev || { bounds: deps.bounds() }; room.g.visible = true; room.light.intensity = 2.6; room.spot.intensity = 3; people(); player.position.set(OX, 0, OZ + 3); deps.setBounds({ x0: OX - RW / 2 + 0.4, x1: OX + RW / 2 - 0.4, z0: OZ - RD / 2 + 0.4, z1: OZ + RD / 2 - 0.25 }); deps.snapCam(); } };
+  homeAbris();
+  // a district town asks for its shelters while it builds (js/wijk.js deps.extras): returns what it built, so the town can hide it
+  function townAbris(spots) { return spots.map((sp, i) => abri(sp.x, sp.z, sp.face, [(i * 3 + 1) % CAMPS.length, (i * 3 + 5) % CAMPS.length], sp.line || '2')); }
+  return { townAbris, enter, leave, update, inside: () => inside, camFocus, camHeight, KITEMS, buy, inruil, priceOf, get front() { return front; }, debugIn: () => { if (!room) buildRoom(); inside = true; prev = prev || { bounds: deps.bounds() }; room.g.visible = true; room.light.intensity = 2.6; room.spot.intensity = 3; people(); player.position.set(OX, 0, OZ + 3); deps.setBounds({ x0: OX - RW / 2 + 0.4, x1: OX + RW / 2 - 0.4, z0: OZ - RD / 2 + 0.4, z1: OZ + RD / 2 - 0.25 }); deps.snapCam(); } };
 }
