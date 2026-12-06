@@ -7,7 +7,7 @@
 // state.klok = { h } (hours since midnight of the day Eddy woke up; 25.5 = 01:30 at night)
 export const START = 8, END = 27, SEC_PER_HOUR = 45;
 // [open, close] in hours; close past 24 runs into the night
-export const HOURS = { hotel: [0, 30], bitterbal: [12, 23], kapsalon: [9, 18], avond: [16, 25], fiets: [8.5, 17.5], bakker: [7, 17], bloem: [9, 18], kaas: [9, 18], bel: [10, 20], was: [8, 21], habibi: [16, 27], reis: [9.5, 17], makelaar: [9, 17],
+export const HOURS = { kaassan: [9, 17], hotel: [0, 30], bitterbal: [12, 23], kapsalon: [9, 18], avond: [16, 25], fiets: [8.5, 17.5], bakker: [7, 17], bloem: [9, 18], kaas: [9, 18], bel: [10, 20], was: [8, 21], habibi: [16, 27], reis: [9.5, 17], makelaar: [9, 17],
   schmatzel: [11, 26], spasibo: [0, 30], dealer: [9, 18], club: [22, 28], eddy: [0, 30] };
 const pad = (n) => String(n).padStart(2, '0');
 export const hhmm = (h) => { const m = Math.round(h * 60) % 1440; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };

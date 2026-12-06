@@ -1,3 +1,4 @@
+import { crash as crashSound } from './carsound.js';
 // De snelwegpolitie (2026-11-27): police chases on the motorway of js/rit.js. Kaasland's police drive electric cars,
 // the Kaasla K, and the gemeente had them capped at 160 km/u ("veiligheid, en de lease"). They come when Eddy gives
 // them a reason: past a flitser far too fast, past a patrol car parked on the vluchtstrook at more than 130, a hard hit
@@ -181,9 +182,9 @@ export function createSnelPolitie(d) {
       if (hc) { if (u.v - hc.vv > 7 && p.x < hc.g.position.x && u.grace <= 0) { out(u, hc.truck ? 'truck' : 'car'); hc.vv *= 0.6; continue; } if (p.x < hc.g.position.x) { u.v = Math.min(u.v, hc.vv - 1); p.x = Math.min(p.x, hc.g.position.x - hc.half - u.half - 0.1); } else { hc.vv = Math.min(hc.vv, u.v - 1); hc.g.position.x = Math.min(hc.g.position.x, p.x - hc.half - u.half - 0.1); } }
       if (!ctx.up && hb(p.x, p.z, u.half, 0.95, B.x, B.z, 2.3, 1.0)) { // (not while Eddy crosses over them on the viaduct)
         const behind = B.x < p.x - 1.5, side = Math.abs(B.z - p.z) > 1.3;
-        if (side) { B.z += Math.sign(B.z - p.z) * 7 * dt; p.z -= Math.sign(B.z - p.z) * 3 * dt; if (u.duw > 0) { u.duw = 0; ctx.damage(4); d.beep(80, 0.14, 'sawtooth', 0.05); } }
+        if (side) { B.z += Math.sign(B.z - p.z) * 7 * dt; p.z -= Math.sign(B.z - p.z) * 3 * dt; if (u.duw > 0) { u.duw = 0; ctx.damage(4); crashSound(7); } }
         else if (behind) { const rel = B.v - u.v; if (rel > 7) { ctx.damage(3); vars.n = u.n; if (stars < 3) say([pick(RAMMED)]); trigger('ram', ctx.info); d.rant({ nl: RAM_NL, he: SEE_HE }); } B.v = Math.min(B.v, u.v - 0.5); B.x = Math.min(B.x, p.x - u.half - 2.35); }
-        else { if (u.v - B.v > 3) { ctx.damage(4); d.beep(80, 0.14, 'sawtooth', 0.05); } u.v = Math.min(u.v, B.v - 1); p.x = Math.min(p.x, B.x - u.half - 2.35); B.v += 0.6; }
+        else { if (u.v - B.v > 3) { ctx.damage(4); crashSound(7); } u.v = Math.min(u.v, B.v - 1); p.x = Math.min(p.x, B.x - u.half - 2.35); B.v += 0.6; }
       }
     }
     if (!on) return;
