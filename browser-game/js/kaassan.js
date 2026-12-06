@@ -21,6 +21,7 @@ import { mergeStatic } from './richtex.js';
 import { mk } from './buurtfolk.js';
 import { emblem, watch2D, sparkle } from './kaassanads.js';
 import { paintPanel, makeAds, brandFonts, paintFascia } from './kaassancampagne.js';
+import { createViewer } from './kaassanview.js';
 
 const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -30,40 +31,40 @@ export const SPAN = { x0: 60, x1: 90 }; // the stretch of the far row it takes (
 const ICE = 0xf4fbff, GOLD = 0xe8c050, STEEL = 0xc8ccd2, PLAT = 0xe4e6ea, YELLOW = 0xfff0a8;
 // the stock: slot horloge | ring | ketting, perk keys as in js/woning.js PERKS, rank = minimum rank index
 export const KITEMS = [
-  { id: 'ks_hutspot', slot: 'horloge', hall: 'w', brand: 'Hutspot', name: 'Hutspot Grote Knal', price: 26000, perk: { adren: 1, fleet: 1 },
+  { id: 'ks_hutspot', spec: { Case: 'Black ceramic, 44 mm, six titanium screws', Movement: 'Automatic chronograph, 72 h reserve', 'Water resistance': '100 m', Strap: 'Black rubber (it smells of vanilla)' }, talk: ["Ceramic: you cannot scratch it. You could stir a pan of hutspot with it. Please don't.", "The six screws are real titanium. The rubber smells of vanilla. Go on, smell it.", "A chronograph: press here, it runs. Press again, it stops. The footballers use it to time their transfers."], slot: 'horloge', hall: 'w', brand: 'Hutspot', name: 'Hutspot Grote Knal', price: 26000, perk: { adren: 1, fleet: 1 },
     look: { shape: 'round', r: 0.038, cs: 0x1a1a1c, bz: 0x2e2e32, dial: 0x3a3a40, band: 0x141416, hand: 0xd8b040 },
     desc: 'Black ceramic, a rubber strap, six screws in the bezel. Loud, like a scooter in a library. Faster, longer combos.' },
-  { id: 'ks_tenk', slot: 'horloge', hall: 'w', brand: 'Kaartier', name: 'Kaartier Tenk', price: 34000, perk: { sense: 1, steady: 1 },
+  { id: 'ks_tenk', spec: { Case: '18 kt yellow gold, 33 × 25 mm', Movement: 'Hand-wound, 38 h reserve', Crown: 'Set with a blue sapphire cabochon', Strap: 'Black alligator, gold buckle' }, talk: ["Square since 1917. Some things you do not improve.", "Hand-wound: twenty turns of the crown every morning. A small ritual for a big man.", "The blue stone in the crown is a sapphire. Nobody will notice. You will."], slot: 'horloge', hall: 'w', brand: 'Kaartier', name: 'Kaartier Tenk', price: 34000, perk: { sense: 1, steady: 1 },
     look: { shape: 'square', cs: 0xe0b848, dial: 0xf4efe4, band: 0x1a1210, hand: 0x2a3a8a },
     desc: 'Square, gold, Roman numerals, a blue crown. Worn by princesses, painters and now one spice trader. Guards slower, steadier aim.' },
-  { id: 'ks_onderzeeer', slot: 'horloge', hall: 'w', brand: 'Rolkaas', name: 'Rolkaas Onderzeeër "Kikker"', price: 48000, perk: { adren: 1, tough: 1 },
+  { id: 'ks_onderzeeer', spec: { Case: 'Steel, 41 mm, green ceramic bezel', Movement: 'Automatic, 70 h reserve', 'Water resistance': '300 m', Bracelet: 'Steel, with a diving extension' }, talk: ["The bezel turns one way only, so a diver never stays down longer than he planned.", "Waterproof to three hundred metres. The Amstel is three deep. You have some margin.", "Four years on the list elsewhere. For you I found one in the back. Do not ask how."], slot: 'horloge', hall: 'w', brand: 'Rolkaas', name: 'Rolkaas Onderzeeër "Kikker"', price: 48000, perk: { adren: 1, tough: 1 },
     look: { shape: 'round', cs: STEEL, bz: 0x1e7a3a, dial: 0x101012, band: STEEL },
     desc: 'Steel, a black dial and the green bezel collectors call the Kikker. Waiting list: four years. Eddy waited four minutes. +1 hit, longer combos.' },
-  { id: 'ks_president', slot: 'horloge', hall: 'w', brand: 'Rolkaas', name: 'Rolkaas Dag-Datum President', price: 135000, rank: 2, perk: { shark: 1, steady: 1 },
+  { id: 'ks_president', spec: { Case: '18 kt yellow gold, 40 mm, fluted bezel', Movement: 'Automatic, day and date', 'Water resistance': '100 m', Bracelet: 'President, solid gold' }, talk: ["The day of the week, written out in full. For men who no longer need to look at the date.", "Solid gold, the bracelet too: 190 grams. You will feel it at the end of the day, in a good way.", "Presidents wear this one. And the man who sells them their kebab."], slot: 'horloge', hall: 'w', brand: 'Rolkaas', name: 'Rolkaas Dag-Datum President', price: 135000, rank: 2, perk: { shark: 1, steady: 1 },
     look: { shape: 'round', cs: GOLD, bz: 0xf2d070, dial: 0xe8d8a8, band: GOLD, hand: 0x2a2a2a },
     desc: 'Solid gold, a champagne dial, the day of the week spelled out in full. For men who do not have to look at the date. +10% raid pay, steadier.' },
-  { id: 'ks_eik', slot: 'horloge', hall: 'w', brand: 'Oude Mars Pikant', name: 'Oude Mars Pikant Koninklijke Eik', price: 190000, rank: 2, perk: { steady: 1, fleet: 1, adren: 1 },
+  { id: 'ks_eik', spec: { Case: 'Steel, 41 mm, octagonal bezel, eight screws', Movement: 'Automatic, ultra-thin', Dial: 'Blue tapisserie', Bracelet: 'Integrated steel' }, talk: ["Eight screws, each one turned by hand by Fritz. He is ninety and hums while he works.", "The dial is a tapisserie: a waffle of tiny squares. Under the loupe it looks like a city at night.", "Steel that costs more than gold. That is the joke, and the joke is on everybody else."], slot: 'horloge', hall: 'w', brand: 'Oude Mars Pikant', name: 'Oude Mars Pikant Koninklijke Eik', price: 190000, rank: 2, perk: { steady: 1, fleet: 1, adren: 1 },
     look: { shape: 'oct', cs: STEEL, dial: 0x1c3a6a, band: STEEL },
     desc: 'The octagon with eight screws, a blue waffle dial, steel that costs more than gold. Made in a valley where they also make very good cheese.' },
-  { id: 'ks_nautikaas', slot: 'horloge', hall: 'w', brand: 'Patat Philippe', name: 'Patat Philippe Nautikaas', price: 285000, rank: 3, perk: { shark: 1, sense: 1, adren: 1 },
+  { id: 'ks_nautikaas', spec: { Case: 'Steel, 40 mm, porthole shape', Movement: 'Automatic, date', Dial: 'Blue-green, horizontal embossing', Bracelet: 'Steel' }, talk: ["You never actually own a Patat Philippe. You merely fry it for the next generation.", "The case is shaped like the porthole of a ship. Sailing through a sea of mayonnaise, I like to think.", "Those lines on the dial are embossed, not printed. Tilt it. See how the light runs."], slot: 'horloge', hall: 'w', brand: 'Patat Philippe', name: 'Patat Philippe Nautikaas', price: 285000, rank: 3, perk: { shark: 1, sense: 1, adren: 1 },
     look: { shape: 'oct', screws: false, r: 0.037, cs: 0xd0d4da, dial: 0x24506a, band: 0xd0d4da },
     desc: '"You never actually own a Patat Philippe. You merely fry it for the next generation." A porthole case, a blue-green dial. Raid pay, guards slower, combos.' },
-  { id: 'ks_rijkaard', slot: 'horloge', hall: 'w', brand: 'Rijkaard Mild', name: 'Rijkaard Mild RM-Kaas 01', price: 1150000, rank: 4, perk: { adren: 1, steady: 1, shark: 1, fleet: 1 },
+  { id: 'ks_rijkaard', spec: { Case: 'Carbon tonneau, 50 × 40 mm, diamond bezel', Movement: 'Skeleton tourbillon', Weight: '30 grams', Strap: 'Red rubber' }, talk: ["Thirty grams. Hold it. You will think you dropped it.", "A skeleton tourbillon: you can watch the heart beat through the front. A racing car with the bonnet off.", "One of six in the world. The others are on tennis courts and yachts. This one would be on the Kipkruidenkade."], slot: 'horloge', hall: 'w', brand: 'Rijkaard Mild', name: 'Rijkaard Mild RM-Kaas 01', price: 1150000, rank: 4, perk: { adren: 1, steady: 1, shark: 1, fleet: 1 },
     look: { shape: 'tonneau', r: 0.036, cs: 0x2a2a2e, dial: 0xb8bcc4, band: 0xc8202a, ice: true },
     desc: 'A skeleton in a carbon tonneau, a red strap, the bezel set with diamonds. Weighs less than a stroopwafel and costs more than Pa\'s house. For a Spice Master only.' },
-  { id: 'ks_zegel', slot: 'ring', hall: 'd', brand: 'Kaassan', name: 'Zegelring "E & Zn"', price: 9500, perk: { tough: 1 },
+  { id: 'ks_zegel', spec: { Metal: '18 kt yellow gold, 14 grams', Stone: 'One diamond, 0.10 ct', Engraving: 'E & Zn, by hand', Size: 'Made to fit, while you wait' }, talk: ["A signet ring says who you are before you say it. This one says: Eddy & Zn.", "Your father had one in brass. He used it to seal envelopes. And to win arguments.", "We engrave it while you wait. Moos does the letters; he has very steady hands."], slot: 'ring', hall: 'd', brand: 'Kaassan', name: 'Zegelring "E & Zn"', price: 9500, perk: { tough: 1 },
     look: { metal: GOLD, stone: ICE, ct: 0.1, signet: true },
     desc: 'A heavy gold signet with the firm\'s initials and one small diamond. Pa had one in brass. +1 hit: it is a knuckleduster with manners.' },
-  { id: 'ks_solitair', slot: 'ring', hall: 'd', brand: 'Kaassan', name: 'Kaassan Solitair, 1 karaat', price: 38000, perk: { sense: 1, medic: 1 },
+  { id: 'ks_solitair', spec: { Metal: 'Platinum', Stone: '1.00 ct round brilliant', Colour: 'E', Clarity: 'VVS1', Cut: 'Excellent, 57 facets, by Moos' }, talk: ["One carat, colour E: as white as they come without a second mortgage.", "Fifty-seven facets, all put on upstairs by Moos, one at a time. Two days of work.", "Is there a lucky lady? No? Then it is for you. That is allowed."], slot: 'ring', hall: 'd', brand: 'Kaassan', name: 'Kaassan Solitair, 1 karaat', price: 38000, perk: { sense: 1, medic: 1 },
     look: { metal: PLAT, stone: ICE, ct: 1 },
     desc: 'One carat, colour E, a platinum band, cut upstairs by Moos. Guards slower, heals sooner. Mevrouw Diamantina asks if there is a lucky lady. There is not.' },
-  { id: 'ks_kaasslijpsel', slot: 'ring', hall: 'd', brand: 'Kaassan', name: 'De Kaasslijpsel, 5 karaat', price: 420000, rank: 3, perk: { shark: 1, steady: 1, medic: 1 },
+  { id: 'ks_kaasslijpsel', spec: { Metal: '18 kt yellow gold', Stone: '5.02 ct fancy intense yellow', Cut: 'The Kaasslijpsel: 41 facets and one hole', Certificate: 'Kaassan, nr. 3 of 3' }, talk: ["The house cut. Old Kaassan was a cheese trader. He cut his first stone like a wedge of Gouda, as a joke.", "Fancy intense yellow, five carats. In this light it looks like a slice of old Leidse kaas.", "Three were ever cut. One is in a museum, one is on a sultan. This is the third."], slot: 'ring', hall: 'd', brand: 'Kaassan', name: 'De Kaasslijpsel, 5 karaat', price: 420000, rank: 3, perk: { shark: 1, steady: 1, medic: 1 },
     look: { metal: GOLD, stone: YELLOW, ct: 5, wedge: true },
     desc: 'The house cut: a fancy yellow diamond polished into a wedge of Gouda, 41 facets and one hole. Three exist. +10% raid pay, steadier, heals sooner.' },
-  { id: 'ks_kaasblok', slot: 'ketting', hall: 'd', brand: 'Kaassan', name: 'Iced-out hanger "Gouden Kaasblok"', price: 68000, perk: { shark: 1, adren: 1 },
+  { id: 'ks_kaasblok', spec: { Pendant: 'A wedge of cheese, pavé set', Stones: '212 diamonds, 4.8 ct', Chain: '18 kt gold Cuban link, 70 cm', Weight: '96 grams' }, talk: ["Two hundred and twelve diamonds, set by hand. The holes in the cheese are the only places without one.", "You can see it from the other side of the canal. That is rather the point.", "The chain is a Cuban link, as thick as a finger. It closes with a box clasp: nobody pulls this off."], slot: 'ketting', hall: 'd', brand: 'Kaassan', name: 'Iced-out hanger "Gouden Kaasblok"', price: 68000, perk: { shark: 1, adren: 1 },
     look: { pendant: 'wedge', stone: 0xf6c84a, metal: GOLD },
     desc: 'A wedge of cheese paved in 212 small diamonds, on the thick gold schakel. The street sees it from the other side of the canal. Raid pay, combos.' },
-  { id: 'ks_tennis', slot: 'ketting', hall: 'd', brand: 'Kaassan', name: 'Diamanten tenniscollier, 9 karaat', price: 160000, rank: 2, perk: { shark: 1, sense: 1 },
+  { id: 'ks_tennis', spec: { Metal: '18 kt white gold', Stones: '68 brilliants, 9 ct', Clasp: 'Double safety catch', Length: '42 cm' }, talk: ["It is called a tennis necklace because a tennis player lost hers mid-match. They stopped the game to look for it.", "Sixty-eight stones, each one matched to its neighbours by hand. It took a month.", "Worn over the gold chain it is a lot. That, meneer, is exactly the idea."], slot: 'ketting', hall: 'd', brand: 'Kaassan', name: 'Diamanten tenniscollier, 9 karaat', price: 160000, rank: 2, perk: { shark: 1, sense: 1 },
     look: { pendant: 'tennis', stone: ICE },
     desc: 'A line of brilliants round the neck over the gold chain. Nobody in Kaasland plays tennis in it. Raid pay, guards slower.' },
 ];
@@ -433,7 +434,7 @@ export function createKaassan(deps) {
     { const pm = PK.build(new THREE.MeshBasicMaterial({ map: ptex, toneMapped: false, color: 0xe0e0e0 })); if (pm) { pm.castShadow = false; g.add(pm); } }
     { const fm = FKT.build(new THREE.MeshBasicMaterial({ map: ftex, toneMapped: false, color: 0xeeeeee })); if (fm) { fm.castShadow = false; g.add(fm); } }
     { const lm = LT.build(new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff, toneMapped: false })) /* velvet plates and light lines, lit from inside */; if (lm) { lm.castShadow = false; g.add(lm); } }
-    { const sm = SH.build(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); if (sm) { sm.castShadow = false; sm.receiveShadow = false; sm.renderOrder = 5; g.add(sm); } }
+    { const sm = SH.build(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); if (sm) { sm.castShadow = false; sm.receiveShadow = false; sm.renderOrder = 5; sm.userData.shafts = true; g.add(sm); } }
     const mm = M.build(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.6 })); if (mm) { mm.castShadow = false; g.add(mm); }
     const im = I.build(iceMaterial()); if (im) { im.castShadow = false; g.add(im); }
     const gm = GL.build(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.28, depthWrite: false })); if (gm) { gm.castShadow = false; g.add(gm); }
@@ -449,11 +450,11 @@ export function createKaassan(deps) {
       else if (it.slot === 'ring') { ringKit(Kd, it.look, 0, 0.03 * 6, 0, Id, 6); inner.rotation.x = -0.45; outer.position.set(x, 1.38, z); }
       else { pendantKit(Kd, it.look, 0, 0, 0, Id, 2.6); outer.position.set(x, 1.55, z); }
       for (const [kk, mt] of [[Kd, dispMat], [Id, iceMaterial()]]) { const m = kk.build(mt); if (m) { m.castShadow = false; m.receiveShadow = false; inner.add(m); } }
-      outer.add(inner); g.add(outer); spin.push({ g: outer, ph: n * 1.3, watch: it.slot === 'horloge' }); });
+      outer.add(inner); g.add(outer); spin.push({ g: outer, ph: n * 1.3, watch: it.slot === 'horloge', id: it.id }); });
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), iceMaterial()); star.scale.set(1, 1.35, 1); star.position.set(0, 1.62, -2.2); g.add(star);
     const light = new THREE.PointLight(0xfff0d8, 0, RW * 1.2, 1.2); light.position.set(0, RH - 0.4, 0.5); g.add(light);
     const spot = new THREE.PointLight(0xdfefff, 0, 5, 2); spot.position.set(0, 3.2, -2.2); g.add(spot);
-    room = { g, light, spot, discs, star, staff: {}, shoppers: [], sols, ads, spin, t: 0 };
+    room = { g, light, spot, discs, star, staff: {}, shoppers: [], sols, ads, spin, t: 0, shafts: null }; g.traverse((o) => { if (o.userData && o.userData.shafts) room.shafts = o; });
     interacts();
   }
   function shaft(SH, x, z) { SH.geo(new THREE.CylinderGeometry(0.22, 0.95, 3.4, 12, 1, true), 0xfff0c8, x, 1.05 + 1.7, z); } // a beam of light from the ceiling onto a vitrine
@@ -502,13 +503,14 @@ export function createKaassan(deps) {
     transit.go(() => {
       prev = { bounds: deps.bounds() }; inside = true; S().visits++;
       room.g.visible = true; room.light.intensity = 2.6; room.spot.intensity = 3; people();
+      if (!room.warmed) { room.warmed = true; viewer.warm([byId.ks_rijkaard, byId.ks_kaasslijpsel], [0, RD / 2 - 2.2]); }
       player.position.set(OX, 0, OZ + RD / 2 - 1.0); player.rotation.y = Math.PI;
       deps.setBounds({ x0: OX - RW / 2 + 0.4, x1: OX + RW / 2 - 0.4, z0: OZ - RD / 2 + 0.4, z1: OZ + RD / 2 - 0.25 }); deps.snapCam();
       deps.toast('KAASSAN DIAMONDS', `The Horlogesalon on the left, the Diamantzaal on the right, the Slijperij behind the glass. ${toured() ? '<b>Rondleidingskorting today: 5% off.</b>' : 'Moos gives the free rondleiding.'}`, 5);
     }, { label: 'Kaassan Diamonds', theme: 'room' });
   }
   function leave() {
-    if (!inside) return; endTry(); deps.beep(1568, 0.05, 'sine', 0.03);
+    if (!inside) return; viewer.stop(); endTry(); deps.beep(1568, 0.05, 'sine', 0.03);
     const p = prev; transit.go(() => { inside = false; room.g.visible = false; room.light.intensity = 0; room.spot.intensity = 0; deps.setBounds(p ? p.bounds : null); player.position.set(front.door.x, 0, front.door.z - 0.3); player.rotation.y = 0; prev = null; deps.snapCam(); deps.save(); });
   }
 
@@ -530,7 +532,7 @@ export function createKaassan(deps) {
       else if (i === 1) { tryIt(it); deps.toast('DE SPIEGEL', `${it.name}, on Eddy. ${pick(['It catches the light. It catches everything.', 'Shooki would want a photo. Then a loan.', 'Pa would ask if it tells the time better than his Casio.'])}`, 3); }
     });
   }
-  function tryIt(it) { if (!kk()) return; tryOn = it.id; kk().applyAcc({ [it.slot]: it.id }); setTimeout(() => { if (tryOn === it.id) endTry(); }, 8000); }
+  function tryIt(it, keep) { if (!kk()) return; tryOn = it.id; kk().applyAcc({ [it.slot]: it.id }); if (it.slot === 'ketting') { const wo = deps.woning && deps.woning(); if (wo && kk().chain) wo.applyOutfit(); } if (!keep) setTimeout(() => { if (tryOn === it.id) endTry(); }, 8000); }
   function buy(it, p) {
     const s = S(); if (state.money < p || owns(it.id) || !kk()) return;
     deps.addMoney(-p); s.spent += p; tryOn = null; kk().grant(it.id, true); if (it.slot === 'ketting') { const wo = deps.woning && deps.woning(); if (wo) wo.applyOutfit(); }
@@ -581,14 +583,21 @@ export function createKaassan(deps) {
       ['Moos de slijper', 'Every tour in Amsterdam ends in the shop, jongen. Ours gives you five percent for listening. Today only. Bram knows.'],
     ], () => { s.tour = d; s.tours++; if (deps.addRep) deps.addRep(5); if (deps.kadeRep) deps.kadeRep(1, 'took the Kaassan tour'); deps.save(); deps.toast('RONDLEIDING', 'Free tour done: +5 rep and <b>5% off</b> in the showroom for the rest of today.', 4); });
   }
+  // ---- the close look (js/kaassanview.js): the assistant brings the piece to a tray, the camera comes down to it
+  function staffPath(from, to) { const near = ([x, z]) => NODES.reduce((b, n, i) => (Math.hypot(n[0] - x, n[1] - z) < Math.hypot(NODES[b][0] - x, NODES[b][1] - z) ? i : b), 0);
+    const a = near(from), b = near(to); return [NODES[a].slice(), ...route(a, b).map((n) => NODES[n].slice()), to.slice()]; }
+  const viewer = createViewer({ camera: deps.camera, THREE, player, state, room: () => room, OX, OZ, kits: { watchKit, ringKit, pendantKit }, kit: deps.kit, iceMaterial,
+    priceOf, owns, wearing: (it) => wearing(it), rankOK: (it) => rankOK(it), rankName: (it) => RANKS[it.rank || 0], buy: (it, p) => buy(it, p), tryIt: (it, keep) => tryIt(it, keep), endTry: () => endTry(),
+    wearAcc: (id, on) => kk() && kk().wearAcc(id, on), say: (p, t, c) => deps.say && deps.say(p, t, c), clock: () => ((deps.day() | 0) * 86400 + (deps.hour() % 24) * 3600), path: staffPath, animate: deps.animate, beep: deps.beep, low: deps.low });
+  function view(it) { const [x, z] = SPOT[it.id], st = VST[it.hall === 'w' ? STYLE_OF[it.brand] : 'kaassan']; viewer.start(it, [x, z], it.hall === 'w' ? 'bram' : 'dia', st.plate, st.trim); }
   let inOn = false;
   function interacts() {
     if (inOn) return; inOn = true;
     const at = (x, z) => () => (inside ? new THREE.Vector3(OX + x, 0, OZ + z) : new THREE.Vector3(0, -99, 0));
-    const ok = () => inside && !deps.busy();
+    const ok = () => inside && !deps.busy() && !viewer.active();
     deps.addInteract({ pos: at(0, RD / 2 - 0.4), r: 1.6, enabled: ok, label: () => 'Naar buiten · de Kipkruidenkade', act: leave });
     for (const it of KITEMS) { const [x, z] = SPOT[it.id];
-      deps.addInteract({ pos: at(x, z + 0.95), r: 1.0, enabled: ok, label: () => `${it.name} · ${owns(it.id) ? (wearing(it) ? 'wearing it' : 'yours') : fmt(priceOf(it))}`, act: () => item(it) }); }
+      deps.addInteract({ pos: at(x, z + 0.95), r: 1.0, enabled: ok, label: () => `${it.name} · ${owns(it.id) ? (wearing(it) ? 'wearing it' : 'yours') : fmt(priceOf(it))} · bekijken`, act: () => view(it) }); }
     deps.addInteract({ pos: at(11.0, 5.0), r: 1.5, enabled: ok, label: () => 'Mevrouw Diamantina · inruilen, informatie', act: diamantina });
     deps.addInteract({ pos: at(-8.2, 4.0), r: 1.5, enabled: ok, label: () => 'Horlogier Bram · praten', act: bram });
     deps.addInteract({ pos: at(7.0, -3.2), r: 1.6, enabled: ok, label: () => (toured() ? 'Moos de slijper · rondleiding (done today)' : 'Moos de slijper · gratis rondleiding'), act: tour });
@@ -604,7 +613,7 @@ export function createKaassan(deps) {
     for (const dk of room.discs) dk.rotation.y += dt * 30; room.star.rotation.y += dt * 0.6;
     room.t += dt; if (!DBG.includes('nospin')) for (const sp of room.spin) sp.g.rotation.y = sp.watch ? Math.sin(room.t * 0.5 + sp.ph) * 0.7 : room.t * 0.6 + sp.ph;
     if (!DBG.includes('noads')) room.ads.tick(dt);
-    for (const p of Object.values(room.staff)) deps.animate(p, 0, dt); walkers(dt);
+    for (const [k, p] of Object.entries(room.staff)) if (!(viewer.busyWith && viewer.busyWith(k))) deps.animate(p, 0, dt); walkers(dt); viewer.update(dt);
   }
   function streetClock() { // the green clock on the kade shows game time; redrawn once a game minute
     const c = front.clock, hr = deps.hour() % 24, min = Math.floor(hr * 60); if (min === c.min) return; c.min = min;
@@ -619,5 +628,5 @@ export function createKaassan(deps) {
   homeAbris();
   // a district town asks for its shelters while it builds (js/wijk.js deps.extras): returns what it built, so the town can hide it
   function townAbris(spots) { return spots.map((sp, i) => abri(sp.x, sp.z, sp.face, [(i * 3 + 1) % CAMPS.length, (i * 3 + 5) % CAMPS.length], sp.line || '2')); }
-  return { townAbris, enter, leave, update, inside: () => inside, camFocus, camHeight, KITEMS, buy, inruil, priceOf, get front() { return front; }, debugIn: () => { if (!room) buildRoom(); inside = true; prev = prev || { bounds: deps.bounds() }; room.g.visible = true; room.light.intensity = 2.6; room.spot.intensity = 3; people(); player.position.set(OX, 0, OZ + 3); deps.setBounds({ x0: OX - RW / 2 + 0.4, x1: OX + RW / 2 - 0.4, z0: OZ - RD / 2 + 0.4, z1: OZ + RD / 2 - 0.25 }); deps.snapCam(); } };
+  return { cam: (dt, cp, cl) => inside && viewer.cam(dt, cp, cl), view, viewer, townAbris, enter, leave, update, inside: () => inside, camFocus, camHeight, KITEMS, buy, inruil, priceOf, get front() { return front; }, debugIn: () => { if (!room) buildRoom(); inside = true; prev = prev || { bounds: deps.bounds() }; room.g.visible = true; room.light.intensity = 2.6; room.spot.intensity = 3; people(); player.position.set(OX, 0, OZ + 3); deps.setBounds({ x0: OX - RW / 2 + 0.4, x1: OX + RW / 2 - 0.4, z0: OZ - RD / 2 + 0.4, z1: OZ + RD / 2 - 0.25 }); deps.snapCam(); } };
 }

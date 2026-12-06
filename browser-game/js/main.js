@@ -4003,6 +4003,7 @@ function tick(ts) {
   else camLook.lerp(lookAt, fiets && fiets.riding() ? 1 - Math.exp(-dt * 8) : Math.min(1, dt * 6));
   if (inricht && inricht.active()) { const ic = inricht.cam(); camPos.copy(ic.pos); camLook.copy(ic.look); } // (the plan view holds still: dragging needs a steady floor)
   { const vc = venues && venues.cam && !mOn ? venues.cam() : null; if (vc) { camPos.copy(vc.pos); camLook.copy(vc.look); } } // Club Monique's privé booth: close-up shots (js/venues.js)
+  if (kaassan && !mOn) kaassan.cam(dt, camPos, camLook); // Kaassan: the close look at a piece on its tray (js/kaassanview.js)
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (sun.shadow.autoUpdate || (++shadowTick & 1)) { sun.position.set(player.position.x - 18, 30, player.position.z + 14); sun.target.position.copy(player.position); sun.shadow.needsUpdate = true; } // (the light only moves when its map is redrawn, so shadows never swim)
   if (aeroWorld) aeroWorld.tick(dt);
@@ -4392,7 +4393,7 @@ kaaskorf = createKaaskorf({ THREE, scene, player, state, econ, kit, lam, signTex
   hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day | 0, rank: () => rankNow(), addRep: (n) => econ.addRep && econ.addRep(n), woning: () => woning });
 kaaskorf.applyAcc();
 // (2026-12-06) Kaassan Diamonds on the far quay past the white bridge: big watches, rings, iced pendants, the free slijperij tour (js/kaassan.js)
-kaassan = createKaassan({ say: (p, t, c) => personBubble(p, t, c), abriZ: ROAD.walk1 - 0.75, THREE, scene, player, state, kit, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(), FAR, fadeables,
+kaassan = createKaassan({ camera, say: (p, t, c) => personBubble(p, t, c), abriZ: ROAD.walk1 - 0.75, THREE, scene, player, state, kit, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(), FAR, fadeables,
   makePerson: (look) => makePerson({ ps2: look }), animate: (p, v, dt) => animate(p, v, dt), busy: () => !!(mission.active || state.inDialogue || choiceOpen), away: () => !!(tripOn() || (wijk && wijk.active) || state.step === 'title'),
   setBounds: (b) => { BOUNDS.cur = b; }, bounds: () => BOUNDS.cur, snapCam: () => window.__sme.snapCam(), hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day | 0, rank: () => rankNow(),
   addRep: (n) => econ.addRep && econ.addRep(n), kadeRep: (n, why) => { if (brep) brep.add('kade', n, why); }, kaaskorf: () => kaaskorf, woning: () => woning });
