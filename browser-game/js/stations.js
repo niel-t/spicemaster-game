@@ -22,9 +22,9 @@ const WILLEM_LOOK = { skin: 0xf0c8a8, hair: 0xd8b45a, hs: 'slick', hat: null, sh
 const HENK_LINES = ['"Rust is just metal that gave up. I talk it round."', '"Bring me broken. I give you working. That is the deal."', '"Never trust a wiper motor. Mo taught me that, and he was right."', '"Thirty seconds for a grill. Twenty if you stop watching."'];
 const WILLEM_LINES = ['"Paprika is up four percent. I am not worried. I am never worried."', '"I buy what the Naknikim need. Not one gram more."', '"Invoice, invoice, invoice. Lovely."', '"Express is for people who did not plan. We plan."'];
 // where they stand (world coords): the bench at the back of the shed, between the racking and the kruidenmolen, in front of
-// the kantoor (the old doner corner is the kruidenketel's); the desk in the west half of De Hal, clear of the pallet places,
+// the kantoor's glass (moved 2.3 m west and 1.1 m forward when the kantoor became a room, 2026-12-06) (the old doner corner is the kruidenketel's); the desk in the west half of De Hal, clear of the pallet places,
 // the dock, the forklift's aisle and the tent opening
-const BENCH = { x: -8.3, z: -16.5 }, DESK = { x: -9.3, z: -29.2 };
+const BENCH = { x: -10.6, z: -15.4 }, DESK = { x: -9.3, z: -29.2 };
 
 export function createStations(deps) {
   const { THREE, scene, box, cyl, lam, solid, state, econ } = deps;
