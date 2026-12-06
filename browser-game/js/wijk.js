@@ -247,7 +247,7 @@ export function createWijk(deps) {
     // ---- the joints' own buildings (2026-11-28): a raid is fought where the joint stands (lineUp below), so a joint is not one
     // narrow shop front any more. It gets a building as wide as its interior (the level's W), one colour from end to end, with
     // its door exactly where the level's front door is. One joint to a row of shops; a joint no row can hold keeps a shop front.
-    const addJoint = (h, j) => { const door = { x: O.x + h.x + (h.w * 0.9 / 2 - 0.72), z: O.z + h.zc + 4.5 + 0.6, j }; t.doors.push(door);
+    const addJoint = (h, j) => { const door = { x: O.x + h.x + (h.w * 0.9 / 2 - 0.72), z: O.z + h.zc + 4.5 + 0.6, j, w: h.w }; t.doors.push(door);
       deps.addInteract({ pos: () => new THREE.Vector3(door.x, 0, door.z), r: 1.6, enabled: () => T === t && !deps.busy(), label: () => `${j.name} · ${j.owned() && !j.retaken() ? 'your client' : j.open() ? 'raid this joint' : W.gang + ' turf'}`, act: () => knock(t, door) }); };
     const JCOL = W.jointColors || [0x6a3428, 0x54404e, 0x3e5050, 0x6a5430, 0x4a3a30], jrow = new Map(), loose = [];
     { const rows = []; segs(X0, X1, GAP).forEach(([a, b]) => rows.push([a, b, SA - HZ]));
