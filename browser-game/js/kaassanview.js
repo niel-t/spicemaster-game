@@ -87,11 +87,19 @@ export function createViewer(ctx) {
       if (it.id === 'ks_tenk') { g.fillStyle = '#1a1a1a'; g.font = `600 ${S * 0.07}px "KS Cormorant", Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((n, i) => { const a = i / 12 * Math.PI * 2; g.save(); g.translate(Math.sin(a) * S * 0.38, -Math.cos(a) * S * 0.38); g.rotate(a); g.fillText(n, 0, 0); g.restore(); }); }
       else for (let i = 0; i < 12; i++) { g.save(); g.rotate(i / 12 * Math.PI * 2); g.fillStyle = it.id === 'ks_onderzeeer' ? '#e8f0d0' : i % 3 ? ink : gold; const w = S * (i % 3 ? 0.018 : 0.03); g.fillRect(-w / 2, -S * 0.44, w, S * (i % 3 ? 0.07 : 0.1)); if (it.id === 'ks_onderzeeer' && i % 3) { g.beginPath(); g.arc(0, -S * 0.4, S * 0.022, 0, 7); g.fill(); } g.restore(); }
       if (it.id === 'ks_zeemeester') { g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = S * 0.012; for (let k = -S; k < S; k += S * 0.05) { g.beginPath(); g.moveTo(k - c, -c); g.quadraticCurveTo(k - c + S * 0.1, 0, k - c, c); g.stroke(); } } // the wave dial
-      if (it.id === 'ks_hutspot' || it.id === 'ks_maan') for (const [x, y] of [[-0.18, 0.05], [0.18, 0.05], [0, 0.22]]) { g.strokeStyle = '#8a8a90'; g.lineWidth = S * 0.006; g.beginPath(); g.arc(x * S, y * S, S * 0.08, 0, 7); g.stroke(); g.save(); g.translate(x * S, y * S); g.rotate(t * (x ? 0.5 : 0.05)); g.fillStyle = '#f2c81a'; g.fillRect(-S * 0.003, -S * 0.07, S * 0.006, S * 0.07); g.restore(); } // chronograph subdials
+      if (it.id === 'ks_maan') { // three subdials: running seconds at 9, the hours counter at 6, and at 3 the moonphase, showing the game's moon
+        for (const [x, y] of [[-0.2, 0], [0, 0.2]]) { g.fillStyle = 'rgba(255,255,255,.05)'; g.beginPath(); g.arc(x * S, y * S, S * 0.085, 0, 7); g.fill(); g.strokeStyle = '#8a8a90'; g.lineWidth = S * 0.005; g.stroke(); for (let k = 0; k < 12; k++) { g.save(); g.translate(x * S, y * S); g.rotate(k / 12 * Math.PI * 2); g.fillStyle = '#c8ccd2'; g.fillRect(-S * 0.002, -S * 0.08, S * 0.004, S * 0.016); g.restore(); } g.save(); g.translate(x * S, y * S); g.rotate(x ? t * 0.105 : t / 43200 * Math.PI * 2); g.fillStyle = '#f4f2ec'; g.fillRect(-S * 0.003, -S * 0.07, S * 0.006, S * 0.072); g.restore(); }
+        const mx = 0.2 * S, mr = S * 0.085, ph = (((t / 86400) % 29.53) + 29.53) % 29.53 / 29.53; g.save(); g.beginPath(); g.arc(mx, 0, mr, 0, 7); g.clip(); g.fillStyle = '#0e1e4a'; g.fillRect(mx - mr, -mr, mr * 2, mr * 2);
+        for (const [sx, sy] of [[-0.5, -0.5], [0.5, -0.3], [0.1, 0.55], [-0.6, 0.3]]) { g.fillStyle = '#e8d49a'; g.beginPath(); g.arc(mx + sx * mr, sy * mr, S * 0.006, 0, 7); g.fill(); }
+        const mmr = mr * 0.62, lit = '#f2c84a'; g.fillStyle = lit; g.beginPath(); g.arc(mx, 0, mmr, 0, 7); g.fill(); for (const [hx, hy, hr] of [[-0.3, -0.25, 0.18], [0.25, 0.2, 0.14], [0.1, -0.4, 0.1]]) { g.fillStyle = '#c8962a'; g.beginPath(); g.arc(mx + hx * mmr, hy * mmr, hr * mmr, 0, 7); g.fill(); } // a moon of cheese, with holes
+        const off = (ph < 0.5 ? -1 : 1) * (1 - Math.abs(ph - 0.5) * 2) * 2 * mmr; g.fillStyle = 'rgba(14,30,74,.92)'; g.beginPath(); g.arc(mx + off, 0, mmr * 1.04, 0, 7); g.fill(); // the earth's shadow: new moon covered, full moon clear
+        g.restore(); g.strokeStyle = '#c8ccd2'; g.lineWidth = S * 0.006; g.beginPath(); g.arc(mx, 0, mr, 0, 7); g.stroke(); g.fillStyle = '#c8ccd2'; g.font = `700 ${S * 0.022}px Arial, sans-serif`; g.textAlign = 'center'; g.fillText('MAAN', mx, mr + S * 0.025);
+        g.font = `700 ${S * 0.026}px Arial, sans-serif`; g.fillText('MAANWANDELAAR', 0, -S * 0.1); g.fillText('AUTOMATIC CHRONOMETER', 0, S * 0.33); }
+      if (it.id === 'ks_hutspot') for (const [x, y] of [[-0.18, 0.05], [0.18, 0.05], [0, 0.22]]) { g.strokeStyle = '#8a8a90'; g.lineWidth = S * 0.006; g.beginPath(); g.arc(x * S, y * S, S * 0.08, 0, 7); g.stroke(); g.save(); g.translate(x * S, y * S); g.rotate(t * (x ? 0.5 : 0.05)); g.fillStyle = '#f2c81a'; g.fillRect(-S * 0.003, -S * 0.07, S * 0.006, S * 0.07); g.restore(); } // chronograph subdials
       // the name and the model, in the house's type
       g.fillStyle = it.brand === 'Rolkaas' || it.brand === 'Kaartier' ? (light ? '#1a1a1a' : gold) : ink; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.font = `${F[1]} ${S * (it.brand === 'Kaartier' ? 0.075 : 0.05)}px "${F[0]}", Georgia, serif`; if ('letterSpacing' in g) g.letterSpacing = `${(parseFloat(F[2]) || 0) * S * 0.05}px`; g.fillText(name, 0, -S * 0.2);
-      g.font = `italic 400 ${S * 0.032}px "KS Bodoni", Georgia, serif`; if ('letterSpacing' in g) g.letterSpacing = '0px'; if (it.id !== 'ks_rijkaard') g.fillText(model.slice(0, 22), 0, S * (it.id === 'ks_hutspot' ? 0.36 : 0.2));
+      g.font = `italic 400 ${S * 0.032}px "KS Bodoni", Georgia, serif`; if ('letterSpacing' in g) g.letterSpacing = '0px'; if (it.id !== 'ks_rijkaard' && it.id !== 'ks_maan') g.fillText(model.slice(0, 22), 0, S * (it.id === 'ks_hutspot' ? 0.36 : 0.2));
       if (['ks_president', 'ks_eik', 'ks_nautikaas', 'ks_onderzeeer'].includes(it.id)) { g.fillStyle = '#ffffff'; g.fillRect(S * 0.27, -S * 0.04, S * 0.11, S * 0.08); g.fillStyle = '#1a1a1a'; g.font = `700 ${S * 0.05}px Arial, sans-serif`; g.fillText(String((Math.floor(t / 86400) % 28) + 1), S * 0.325, 0); } // the date
       if (it.id === 'ks_president') { g.fillStyle = '#ffffff'; g.fillRect(-S * 0.11, -S * 0.36, S * 0.22, S * 0.07); g.fillStyle = '#1a1a1a'; g.font = `700 ${S * 0.04}px Arial, sans-serif`; g.fillText('ZONDAG', 0, -S * 0.325); }
       // the hands
@@ -103,30 +111,70 @@ export function createViewer(ctx) {
     }
     return { tex, draw };
   }
+  // the bezel, printed: a tachymeter (the Maanwandelaar), a 60-minute dive scale (the divers), fluted gold (the President)
+  const BEZEL = { ks_maan: 'tachy', ks_onderzeeer: 'dive', ks_zeemeester: 'dive', ks_president: 'fluted', ks_hutspot: 'screws' };
+  function bezelTex(it) {
+    const kind = BEZEL[it.id], S = ctx.low ? 256 : 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), c = S / 2, R1 = S / 2, R0 = S / 2 * 0.8;
+    const col = hex(it.look.bz != null ? it.look.bz : it.look.cs); g.fillStyle = col; g.beginPath(); g.arc(c, c, R1, 0, 7); g.fill();
+    g.translate(c, c); g.fillStyle = '#f4f2ec'; g.strokeStyle = '#f4f2ec'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (kind === 'tachy') { const nums = [500, 400, 300, 250, 200, 175, 150, 125, 110, 100, 90, 80, 70, 60]; nums.forEach((n) => { const a = 3600 / n / 60 * Math.PI * 2; g.save(); g.rotate(a); g.font = `700 ${S * 0.042}px Arial, sans-serif`; g.fillText(String(n), 0, -(R0 + R1) / 2); g.fillRect(-S * 0.003, -R1 + S * 0.01, S * 0.006, S * 0.025); g.restore(); });
+      g.save(); g.rotate(-0.55); g.font = `700 ${S * 0.03}px Arial, sans-serif`; g.fillText('TACHYMETRE', 0, -(R0 + R1) / 2); g.restore(); }
+    else if (kind === 'dive') { for (let i = 0; i < 60; i++) { g.save(); g.rotate(i / 60 * Math.PI * 2); const big = i % 5 === 0; if (i === 0) { g.beginPath(); g.moveTo(0, -R0 - S * 0.012); g.lineTo(-S * 0.035, -R1 + S * 0.012); g.lineTo(S * 0.035, -R1 + S * 0.012); g.closePath(); g.fill(); g.fillStyle = '#d8f0c8'; g.beginPath(); g.arc(0, -(R0 + R1) / 2 - S * 0.008, S * 0.012, 0, 7); g.fill(); g.fillStyle = '#f4f2ec'; }
+        else if (big && i % 10 === 0) { g.font = `700 ${S * 0.05}px Arial, sans-serif`; g.fillText(String(i), 0, -(R0 + R1) / 2); } else if (i < 15 || big) g.fillRect(-S * (big ? 0.008 : 0.003), -R1 + S * 0.012, S * (big ? 0.016 : 0.006), S * (big ? 0.05 : 0.03)); g.restore(); } }
+    else if (kind === 'fluted') { for (let i = 0; i < 90; i++) { g.save(); g.rotate(i / 90 * Math.PI * 2); g.fillStyle = i % 2 ? 'rgba(0,0,0,.28)' : 'rgba(255,255,255,.3)'; g.fillRect(-S * 0.008, -R1, S * 0.016, R1 - R0); g.restore(); } }
+    else if (kind === 'screws') { for (let i = 0; i < 6; i++) { g.save(); g.rotate(i / 6 * Math.PI * 2 + Math.PI / 6); g.fillStyle = '#c8ccd2'; g.beginPath(); g.arc(0, -(R0 + R1) / 2, S * 0.022, 0, 7); g.fill(); g.strokeStyle = '#3a3a3e'; g.lineWidth = S * 0.006; g.beginPath(); g.moveTo(-S * 0.014, -(R0 + R1) / 2); g.lineTo(S * 0.014, -(R0 + R1) / 2); g.stroke(); g.restore(); } }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; return tex;
+  }
+  // the outline of a case, flat in x/y: round, octagonal, a rounded square (the Tenk), a tonneau
+  function outline(sh, r) {
+    const s = new THREE.Shape();
+    if (sh === 'oct') { for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); }
+    else if (sh === 'square') { const w = r * 0.82, hh = r * 1.05, k = r * 0.12; s.moveTo(-w + k, -hh); s.lineTo(w - k, -hh); s.quadraticCurveTo(w, -hh, w, -hh + k); s.lineTo(w, hh - k); s.quadraticCurveTo(w, hh, w - k, hh); s.lineTo(-w + k, hh); s.quadraticCurveTo(-w, hh, -w, hh - k); s.lineTo(-w, -hh + k); s.quadraticCurveTo(-w, -hh, -w + k, -hh); }
+    else if (sh === 'tonneau') { const n = 48; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), e = 2.6; s[i ? 'lineTo' : 'moveTo'](Math.sign(c) * Math.pow(Math.abs(c), 2 / e) * r * 0.86, Math.sign(sn) * Math.pow(Math.abs(sn), 2 / e) * r * 1.12); } }
+    else s.absarc(0, 0, r, 0, Math.PI * 2, false);
+    return s;
+  }
   function closeWatch(it) {
-    const L = it.look, g = new THREE.Group(), sh = L.shape || 'round', r = 0.1, h = 0.034;
-    const metal = (c, rough = 0.28) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.55, roughness: rough, emissive: new THREE.Color(c).multiplyScalar(0.12) });
-    const caseM = metal(L.cs), bandM = metal(L.band, /c8ccd2|d0d4da|e8c050/.test(hex(L.band)) ? 0.3 : 0.75), bandM2 = metal(new THREE.Color(L.band).multiplyScalar(1.15).getHex(), 0.2);
-    const shapeGeo = (rr, hh, open) => { if (sh === 'square') { const b = new THREE.BoxGeometry(rr * 1.64, hh, rr * 2.1); return b; } const seg = sh === 'oct' ? 8 : 48, gg = new THREE.CylinderGeometry(rr, rr, hh, seg, 1, open); if (sh === 'oct') gg.rotateY(Math.PI / 8); if (sh === 'tonneau') gg.scale(0.86, 1, 1.12); return gg; };
-    const mesh = (geo, m, y = 0) => { const o = new THREE.Mesh(geo, m); o.position.y = y; g.add(o); return o; };
-    mesh(shapeGeo(r, h), caseM, 0);
-    if (L.ice) { const ice = ctx.iceMaterial(); for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, d = new THREE.Mesh(new THREE.OctahedronGeometry(0.0085, 0), ice); d.position.set(Math.cos(a) * r * 0.92 * (sh === 'tonneau' ? 0.86 : 1), h / 2 + 0.006, Math.sin(a) * r * 0.92 * (sh === 'tonneau' ? 1.12 : 1)); g.add(d); } }
-    else if (L.bz != null) { const bm = metal(L.bz, 0.4); if (sh === 'round') { const rg = new THREE.RingGeometry(r * 0.8, r * 1.0, 48); rg.rotateX(-Math.PI / 2); const ring = new THREE.Mesh(rg, bm); ring.position.y = h / 2 + 0.009; g.add(ring); mesh(new THREE.CylinderGeometry(r, r, 0.009, 48, 1, true), bm, h / 2 + 0.0045); } else mesh(shapeGeo(r, 0.009), bm, h / 2 + 0.0045); } // the bezel: a ring, the dial shows through
-    if (sh === 'oct' && L.screws !== false) for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2, sc = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.004, 8), metal(0xf2f2f2)); sc.position.set(Math.cos(a) * r * 0.9, h / 2 + 0.002, Math.sin(a) * r * 0.9); g.add(sc); }
-    // the dial, painted, under a sapphire glass
-    const D = dialPainter(it); let dg; if (sh === 'square') { dg = new THREE.PlaneGeometry(r * 1.3, r * 1.75); } else { dg = new THREE.CircleGeometry(r * 0.8, sh === 'oct' ? 8 : 48); if (sh === 'oct') dg.rotateZ(Math.PI / 8); if (sh === 'tonneau') dg.scale(0.86, 1.12, 1); }
-    dg.rotateX(-Math.PI / 2); const dm = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ map: D.tex, toneMapped: false, color: 0xe6e6e6 })); dm.position.y = h / 2 + 0.0105; g.add(dm);
-    { const gl = new THREE.Mesh(shapeGeo(r * 0.82, 0.004), new THREE.MeshStandardMaterial({ color: 0xdfefff, transparent: true, opacity: 0.18, roughness: 0.02, metalness: 0.4 })); gl.position.y = h / 2 + 0.016; g.add(gl); }
-    { const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.016, 12), caseM); cr.rotation.z = Math.PI / 2; cr.position.set(r * (sh === 'square' ? 0.82 : sh === 'tonneau' ? 0.86 : 1) + 0.008, 0, 0); g.add(cr); if (it.id === 'ks_tenk') { const cb = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), ctx.iceMaterial()); cb.position.set(cr.position.x + 0.009, 0, 0); g.add(cb); } }
-    // the bracelet or strap: from the lugs down over the cushion on both sides, link by link
-    const lw = (sh === 'square' ? r * 1.2 : r * 1.25), metalBand = /c8ccd2|d0d4da|e8c050/.test(hex(L.band)), zEdge = sh === 'square' ? r * 1.05 : sh === 'tonneau' ? r * 1.12 : r * 0.92;
-    const KB = ctx.kit(), KM = ctx.kit(); // the links, merged: two meshes for the whole bracelet
-    for (const s of [-1, 1]) { let z = s * zEdge, y = 0, a = 0;
-      for (let i = 0; i < 9; i++) { const len = 0.03, zc = z + s * len / 2 * Math.cos(a), yc = y - len / 2 * Math.sin(a);
-        KB.geo(new THREE.BoxGeometry(lw * (1 - i * 0.012), 0.012, len * (metalBand ? 0.96 : 1.02)), 0xffffff, 0, yc, zc, s * a);
-        if (metalBand) KM.geo(new THREE.BoxGeometry(lw * 0.36, 0.014, len * 0.9), 0xffffff, 0, yc + 0.002 * Math.cos(a), zc + s * 0.002 * Math.sin(a), s * a);
-        z += s * len * Math.cos(a); y -= len * Math.sin(a); a = Math.min(1.45, a + (i < 2 ? 0.05 : 0.32)); } }
-    for (const [kk, m] of [[KB, bandM], [KM, bandM2]]) { const mm = kk.build(m); if (mm) { mm.castShadow = false; g.add(mm); } }
+    const L = it.look, g = new THREE.Group(), sh = L.shape || 'round', r = 0.1, h = 0.026, chrono = it.id === 'ks_maan' || it.id === 'ks_hutspot', diver = it.id === 'ks_onderzeeer' || it.id === 'ks_zeemeester';
+    const metal = (c, rough = 0.28) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.6, roughness: rough, emissive: new THREE.Color(c).multiplyScalar(0.1) });
+    const caseM = metal(L.cs, 0.22), caseB = metal(new THREE.Color(L.cs).multiplyScalar(0.85).getHex(), 0.5), metalBand = /c8ccd2|d0d4da|e8c050/.test(hex(L.band));
+    const flatUp = (geo) => { geo.rotateX(-Math.PI / 2); return geo; };
+    const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    const uvMap = (tex, rr) => { tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.repeat.set(1 / (2 * rr), 1 / (2 * rr)); tex.offset.set(0.5, 0.5); return tex; };
+    // the case: its outline, extruded with a polished bevel all round
+    add(flatUp(new THREE.ExtrudeGeometry(outline(sh, r), { depth: h - 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.005, bevelSegments: ctx.low ? 1 : 3, curveSegments: ctx.low ? 20 : 40 })), [caseM, caseB], 0, -h / 2 + 0.004, 0);
+    const top = h / 2 + 0.002;
+    // the bezel: a ring on top, printed, or set with diamonds, or (the Eik) the octagon with its eight screws
+    if (sh !== 'square') { const ring = outline(sh, r * 0.99), hole = outline(sh, r * 0.8); ring.holes.push(hole);
+      const bt = BEZEL[it.id] ? uvMap(bezelTex(it), r * 0.99) : null, bm = bt ? new THREE.MeshStandardMaterial({ map: bt, metalness: 0.3, roughness: 0.35 }) : metal(L.bz != null ? L.bz : L.cs, 0.2);
+      add(flatUp(new THREE.ExtrudeGeometry(ring, { depth: 0.005, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1, curveSegments: ctx.low ? 24 : 48 })), [bm, metal(L.bz != null ? L.bz : L.cs, 0.3)], 0, top, 0);
+      if (L.ice) { const ice = ctx.iceMaterial(); for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, d = new THREE.Mesh(new THREE.OctahedronGeometry(0.0075, 0), ice); d.position.set(Math.cos(a) * r * 0.89 * (sh === 'tonneau' ? 0.86 : 1), top + 0.008, Math.sin(a) * r * 0.89 * (sh === 'tonneau' ? 1.12 : 1)); g.add(d); } }
+      if (sh === 'oct' && L.screws !== false) for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; const sc = add(new THREE.CylinderGeometry(0.0055, 0.0055, 0.003, 10), metal(0xf2f2f2, 0.15), Math.cos(a) * r * 0.9, top + 0.007, Math.sin(a) * r * 0.9); sc.rotation.y = a; add(new THREE.BoxGeometry(0.008, 0.0012, 0.0015), metal(0x5a5a5e), sc.position.x, top + 0.0088, sc.position.z).rotation.y = a + 0.6; } }
+    else add(flatUp(new THREE.ExtrudeGeometry((() => { const o = outline(sh, r); o.holes.push(outline(sh, r * 0.84)); return o; })(), { depth: 0.004, bevelEnabled: false, curveSegments: 12 })), caseM, 0, top, 0);
+    // the dial, painted (the house's name in its type, the hands at the game's time), and the sapphire over it
+    const D = dialPainter(it), dr = sh === 'square' ? r * 0.84 : r * 0.8, dg = new THREE.ShapeGeometry(outline(sh, dr), 48); dg.rotateX(-Math.PI / 2);
+    { const uv = dg.attributes.uv, pos = dg.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / (2 * dr * (sh === 'square' ? 1.05 : sh === 'tonneau' ? 1.12 : 1)) + 0.5, -pos.getZ(i) / (2 * dr * (sh === 'square' ? 1.05 : sh === 'tonneau' ? 1.12 : 1)) + 0.5); }
+    add(dg, new THREE.MeshBasicMaterial({ map: D.tex, toneMapped: false, color: 0xe6e6e6 }), 0, top + 0.001, 0);
+    { const gg = new THREE.ShapeGeometry(outline(sh, dr * 1.02), 48); gg.rotateX(-Math.PI / 2); add(gg, new THREE.MeshStandardMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.12, roughness: 0.02, metalness: 0.5 }), 0, top + 0.0075, 0); }
+    // the crown with its fluting (and a sapphire on the Tenk), guards on the divers, pushers on the chronographs
+    const cx = (sh === 'square' ? r * 0.82 : sh === 'tonneau' ? r * 0.86 : r) + 0.004;
+    add(new THREE.CylinderGeometry(0.004, 0.004, 0.01, 8), caseM, cx + 0.004, 0, 0).rotation.z = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.011, 0.011, 0.011, 18), caseB, cx + 0.013, 0, 0).rotation.z = Math.PI / 2;
+    if (it.id === 'ks_tenk') { const cb = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 12, 8), new THREE.MeshStandardMaterial({ color: 0x2a4ab8, roughness: 0.05, metalness: 0.2, emissive: 0x0a1440 })); cb.position.set(cx + 0.02, 0, 0); g.add(cb); }
+    if (diver) for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.012, 0.012, 0.008), caseM, cx + 0.004, 0, s * 0.015);
+    if (chrono) for (const s of [-1, 1]) { const a = s * 0.6, px = Math.cos(a) * (r + 0.006), pz = Math.sin(a) * (r + 0.006); const pu = add(new THREE.CylinderGeometry(0.0065, 0.0065, 0.016, 12), caseM, px, 0, pz); pu.rotation.set(0, -a, Math.PI / 2); }
+    // the lugs: four horns from the case to the bracelet (the Eik and the Tenk have theirs built in)
+    const zEdge = sh === 'square' ? r * 1.05 : sh === 'tonneau' ? r * 1.12 : r * 0.92, lw = sh === 'oct' ? r * 1.15 : sh === 'square' ? r * 1.25 : r * 1.0;
+    if (sh === 'round') for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const lg = add(new THREE.BoxGeometry(0.016, 0.016, 0.05), caseM, sx * (lw / 2 + 0.004), -0.002, sz * (zEdge + 0.018)); lg.rotation.x = sz * 0.22; }
+    // the bracelet: small links, brushed outers and a polished middle, over the cushion; or a stitched strap that tapers
+    const KB = ctx.kit(), KM = ctx.kit(), KS = ctx.kit(), len = metalBand ? 0.018 : 0.024, n = metalBand ? 16 : 12, start = sh === 'round' ? zEdge + 0.038 : zEdge + 0.004;
+    for (const s of [-1, 1]) { let z = s * start, y = -0.002, a = 0;
+      for (let i = 0; i < n; i++) { const zc = z + s * len / 2 * Math.cos(a), yc = y - len / 2 * Math.sin(a), wd = lw * (1 - i * (metalBand ? 0.006 : 0.012));
+        if (metalBand) { for (const sx of [-1, 1]) KB.geo(new THREE.BoxGeometry(wd * 0.31, 0.011, len * 0.9), 0xffffff, sx * wd * 0.335, yc, zc, s * a); KM.geo(new THREE.BoxGeometry(wd * 0.33, 0.012, len * 0.82), 0xffffff, 0, yc + 0.0008, zc, s * a); }
+        else { KB.geo(new THREE.BoxGeometry(wd, 0.009, len * 1.02), 0xffffff, 0, yc, zc, s * a); if (it.id === 'ks_tenk' || it.id === 'ks_rijkaard') for (const sx of [-1, 1]) KS.geo(new THREE.BoxGeometry(0.0016, 0.0012, len * 0.7), 0xffffff, sx * (wd / 2 - 0.004), yc + 0.005 * Math.cos(a), zc + s * 0.005 * Math.sin(a), s * a); }
+        z += s * len * Math.cos(a); y -= len * Math.sin(a); a = Math.min(1.5, a + (i < 3 ? 0.02 : 0.2)); } }
+    const bandM = metal(L.band, metalBand ? 0.45 : 0.85), polM = metal(new THREE.Color(L.band).multiplyScalar(1.1).getHex(), 0.12), stitch = new THREE.MeshStandardMaterial({ color: it.id === 'ks_rijkaard' ? 0x1a1a1c : 0xe8dcc0, roughness: 0.9 });
+    for (const [kk, m] of [[KB, bandM], [KM, polM], [KS, stitch]]) { const mm = kk.build(m); if (mm) { mm.castShadow = false; g.add(mm); } }
     return { g, tick: (t) => D.draw(t), dial: D };
   }
   function closeRing(it) {
@@ -239,5 +287,7 @@ export function createViewer(ctx) {
     for (const [i, it] of items.entries()) { const o = it.slot === 'horloge' ? closeWatch(it) : closeRing(it); if (o.tick) o.tick(36000); o.g.position.x = (i - 0.5) * 0.4; g.add(o.g); }
     R.g.add(g); setTimeout(() => { R.g.remove(g); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }, 900); }
   const busyWith = (k) => (V && V.who.key === k) || (back && V == null && back.p === (ctx.room() && ctx.room().staff[k]));
-  return { start, stop, update, cam, warm, active: () => !!V, busyWith };
+  // a watch for a vitrine: the same model as the close look, its dial painted once at ten past ten, as the houses show them
+  function displayWatch(it, scale = 2.0) { const w = closeWatch(it); w.tick(10 * 3600 + 9 * 60 + 36); w.g.scale.setScalar(scale); return w.g; }
+  return { start, stop, update, cam, warm, displayWatch, active: () => !!V, busyWith };
 }
