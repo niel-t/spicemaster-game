@@ -262,18 +262,25 @@ export function createSchiptagat(C) {
   // Nose along +x, wheels on y = 0. Materials are shared per colour, so a group of them merges into a few draw calls (mergeStatic).
   const JM = {}; const jmat = (k, f) => JM[k] || (JM[k] = f());
   const lamC = (c) => jmat('c' + c, () => deps.lam({ color: c }));
+  // the fuselage paint: u runs round the body (0 the +z side, 0.25 the belly, 0.5 the -z side, 0.75 the top), v from tail (0) to nose (1).
+  // (2026-12-06, Tristan: "make the letters nicer") drawn at 512 × 2048, the name in an italic airline face with an outline and a small
+  // cheese-wedge mark, and the glyphs squashed by KA so they come out in proportion on a body that is 12.6 m round and 38.6 m long
+  const BRAND = { KAASAIR: 'KaasAir', KAASLAND: 'Kaasland', EDAMJET: 'EdamJet', GOUDAVIA: 'Goudavia' };
   function liveryTex(liv, name, reg) {
-    return jmat('t' + name, () => { const W = 256, Hh = 1024, c = cv(W, Hh, (gx) => {
-      const col = '#' + liv.toString(16).padStart(6, '0'), U = (u) => u * W, V = (v) => (1 - v) * Hh;
+    return jmat('t' + name, () => { const R = LOW ? 1.5 : 2, W = 256 * R, Hh = 1024 * R, KA = (W / 12.57) / (Hh / 38.6), c = cv(W, Hh, (gx) => {
+      const col = '#' + liv.toString(16).padStart(6, '0'), dark = '#' + [16, 8, 0].map((sh) => Math.round(((liv >> sh) & 255) * 0.55).toString(16).padStart(2, '0')).join(''), U = (u) => u * W, V = (v) => (1 - v) * Hh;
       gx.fillStyle = '#f4f5f2'; gx.fillRect(0, 0, W, Hh); gx.fillStyle = '#c9ccd0'; gx.fillRect(U(0.14), 0, U(0.22), Hh); // white top, grey belly
-      for (const [a, b] of [[0.012, 0.05], [0.45, 0.488]]) { gx.fillStyle = col; gx.fillRect(U(a), V(0.86), U(b - a), Hh * 0.8); } // the cheatline both sides
+      for (const [a, b] of [[0.012, 0.05], [0.45, 0.488]]) { gx.fillStyle = col; gx.fillRect(U(a), V(0.86), U(b - a), Hh * 0.8); gx.fillStyle = '#f6c900'; gx.fillRect(U(a > 0.3 ? a - 0.008 : b), V(0.86), U(0.006), Hh * 0.8); } // the cheatline both sides, a thin gold pinstripe
       gx.fillStyle = col; gx.fillRect(U(0.6), V(0.14), U(0.26), Hh * 0.1); // the tail end of the top in the livery colour
-      gx.fillStyle = '#1e2832'; for (let v = 0.2; v < 0.82; v += 0.0145) for (const u of [0.963, 0.528]) { if (Math.abs(v - 0.48) < 0.03) continue; gx.fillRect(U(u) - 3, V(v) - 4, 6, 7); } // passenger windows
-      for (const u of [0.935, 0.555]) { gx.fillRect(U(u) - 7, V(0.925) - 10, 14, 12); } gx.fillRect(U(0.72), V(0.93) - 8, U(0.06), 9); // the cockpit windows wrapping over the nose
-      gx.strokeStyle = '#8a9098'; gx.lineWidth = 2; for (const v of [0.2, 0.47, 0.84]) for (const u of [0.96, 0.53]) gx.strokeRect(U(u) - 8, V(v) - 18, 14, 26); // doors
-      gx.fillStyle = col; gx.font = '900 21px Arial Black, Impact, sans-serif'; gx.textAlign = 'center'; gx.textBaseline = 'middle';
-      for (const [u, rot] of [[0.918, 1], [0.575, -1]]) { gx.save(); gx.translate(U(u), V(0.5)); gx.rotate(Math.PI / 2); gx.scale(1, rot < 0 ? 1 : -1); gx.fillText(name, 0, 0); gx.restore(); } // the name above the windows, each side reading nose-first
-      gx.fillStyle = '#5a6068'; gx.font = '700 12px Arial'; for (const [u, rot] of [[0.985, 1], [0.512, -1]]) { gx.save(); gx.translate(U(u), V(0.16)); gx.rotate(Math.PI / 2); gx.scale(1, rot < 0 ? 1 : -1); gx.fillText(reg, 0, 0); gx.restore(); } });
+      gx.fillStyle = '#1e2832'; for (let v = 0.2; v < 0.82; v += 0.0145) for (const u of [0.963, 0.528]) { gx.beginPath(); gx.roundRect ? gx.roundRect(U(u) - 3 * R, V(v) - 4 * R, 6 * R, 7.5 * R, 2.5 * R) : gx.rect(U(u) - 3 * R, V(v) - 4 * R, 6 * R, 7.5 * R); gx.fill(); } // passenger windows, rounded
+      gx.fillStyle = '#1a2430'; for (const [u, d] of [[0.94, -1], [0.55, 1]]) for (let k = 0; k < 3; k++) { const vv = 0.918 + k * 0.009; gx.beginPath(); gx.moveTo(U(u), V(vv)); gx.lineTo(U(u) + d * 9 * R, V(vv)); gx.lineTo(U(u) + d * 9 * R - d * 2 * R, V(vv + 0.007)); gx.lineTo(U(u) + d * 1 * R, V(vv + 0.007)); gx.closePath(); gx.fill(); } gx.fillRect(U(0.72), V(0.93) - 8 * R, U(0.06), 9 * R); // the cockpit windows wrapping over the nose
+      gx.fillStyle = '#d8dade'; for (const v of [0.19, 0.86]) for (const u of [0.962, 0.529]) gx.fillRect(U(u) - 6 * R, V(v) - 9 * R, 12 * R, 18 * R); // the doors, a shade darker than the paint
+      const txt = BRAND[name] || name, side = (u, flip, f) => { gx.save(); gx.translate(U(u), V(0.62)); gx.rotate(flip ? -Math.PI / 2 : Math.PI / 2); gx.scale(1, KA); f(); gx.restore(); };
+      for (const [u, flip] of [[0.912, true], [0.583, false]]) side(u, flip, () => {
+        gx.font = `italic 800 ${28 * R}px Rubik, "Segoe UI", "Trebuchet MS", Arial, sans-serif`; gx.textAlign = 'center'; gx.textBaseline = 'middle'; const tw = gx.measureText(txt).width;
+        gx.lineJoin = 'round'; gx.lineWidth = 3.5 * R; gx.strokeStyle = "#ffffff"; gx.strokeText(txt, 0, 0); gx.fillStyle = col; gx.fillText(txt, 0, 0); gx.lineWidth = 1.2 * R; gx.strokeStyle = dark; gx.strokeText(txt, 0, 0);
+        const x0 = -tw / 2 - 24 * R; gx.fillStyle = "#f6c900"; gx.beginPath(); gx.moveTo(x0 - 10 * R, 6 * R); gx.lineTo(x0 + 10 * R, -9 * R); gx.lineTo(x0 + 8 * R, 9 * R); gx.closePath(); gx.fill(); gx.fillStyle = '#e0a400'; for (const [a, b, r] of [[1, 2.5, 2.1], [5, -2.5, 1.4], [-4, 5, 1.1]]) { gx.beginPath(); gx.arc(x0 + a * R, b * R, r * R, 0, 7); gx.fill(); } }); // the name and the cheese mark
+      for (const [u, flip] of [[0.985, true], [0.512, false]]) { gx.save(); gx.translate(U(u), V(0.16)); gx.rotate(flip ? -Math.PI / 2 : Math.PI / 2); gx.scale(1, KA); gx.fillStyle = '#4a5058'; gx.font = `700 ${15 * R}px Rubik, "Segoe UI", Arial, sans-serif`; gx.textAlign = 'center'; gx.textBaseline = 'middle'; gx.fillText(reg, 0, 0); gx.restore(); } });
       return deps.lam({ map: tex(c) }); }); }
   function finMat(liv) { return jmat('f' + liv, () => { const c = cv(256, 256, (gx, w, h) => { gx.fillStyle = '#' + liv.toString(16).padStart(6, '0'); gx.fillRect(0, 0, w, h); gx.fillStyle = '#f6c900'; gx.beginPath(); gx.moveTo(w * 0.28, h * 0.62); gx.lineTo(w * 0.78, h * 0.42); gx.lineTo(w * 0.7, h * 0.74); gx.closePath(); gx.fill(); gx.fillStyle = '#e8a800'; for (const [x, y, r] of [[0.55, 0.55, 0.04], [0.66, 0.6, 0.025], [0.48, 0.63, 0.02]]) { gx.beginPath(); gx.arc(w * x, h * y, w * r, 0, 7); gx.fill(); } });
     const t = tex(c); t.repeat.set(1 / 8, 1 / 7.5); t.offset.set(19.5 / 8, 0); return deps.lam({ map: t }); }); } // a cheese wedge on the tail
@@ -281,6 +288,7 @@ export function createSchiptagat(C) {
   function makeJet(liv, name, reg) {
     const J = new THREE.Group(), FY = 4.0, WHT = lamC(0xe4e7ea), GRY = lamC(0x9aa0a8), DK = lamC(0x1c2026), add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; J.add(o); return o; };
     const body = jgeo('body', () => new THREE.LatheGeometry([[0, -19.6], [0.3, -19.4], [0.75, -18], [1.3, -15.8], [1.75, -13], [1.98, -10], [2.0, -7], [2.0, 11], [1.92, 13.4], [1.68, 15.4], [1.3, 16.9], [0.85, 18], [0.4, 18.7], [0, 19]].map(([r, y]) => new THREE.Vector2(r, y)), 28));
+    if (!body.userData.vlen) { const ps = body.attributes.position, uv = body.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, (ps.getY(i) + 19.6) / 38.6); uv.needsUpdate = true; body.userData.vlen = true; } // v by length, not by profile point, so the paint is not stretched along the straight middle
     add(body, liveryTex(liv, name, reg), 0, FY, 0, 0, 0, -Math.PI / 2);
     const wingShape = (pts) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) s.lineTo(p[0], p[1]); s.closePath(); return s; };
     const mirr = (pts, sd) => pts.map(([x, y]) => [x, y * sd]);
