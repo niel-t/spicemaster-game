@@ -1,3 +1,4 @@
+import { crash as crashSound } from './carsound.js'; // the crunch when Eddy drives into something
 // Dutch bikes (2026-11-20). Two parts:
 //  · makeBikeModel(): the street's bikes rebuilt with real bike parts: round tubes, tyres on silver rims with wire spokes,
 //    mudguards, chain guards, rear racks, wicker baskets and fruit crates, dynamo lamps, sprung leather saddles, upright
@@ -337,7 +338,7 @@ export function createFiets(deps) {
     } else { deps.collide(p, k.r); const nose = p.clone().addScaledVector(new THREE.Vector3(fx, 0, fz), k.nose), n0 = nose.clone(); deps.collide(nose, 0.3); p.add(nose.sub(n0)); }
     const push = p.clone().sub(before), hit = push.length(), head = hit > 0 ? Math.abs(push.x * fx + push.z * fz) / hit : 1; // head: how much of the push is against the nose or tail (1) rather than the side (0)
     if (car && hit > 0.02 && head < 0.6) B.v *= 1 - Math.min(0.5, dt * 0.8); // brushing along a car or a wall: a scrape, not a dead stop (2026-11-30)
-    else if (hit > 0.02 && Math.abs(B.v) > 3) { if (deps.beep) deps.beep(car ? 70 : 90, car ? 0.14 : 0.08, car ? 'sawtooth' : 'square', 0.05); if (deps.onCrash) deps.onCrash(cur, Math.abs(B.v)); B.v *= car ? 0.25 : 0.35; } else if (hit > 0.02) B.v *= 0.7;
+    else if (hit > 0.02 && Math.abs(B.v) > 3) { if (car) crashSound(Math.abs(B.v)); else if (deps.beep) deps.beep(90, 0.08, 'square', 0.05); if (deps.onCrash) deps.onCrash(cur, Math.abs(B.v)); B.v *= car ? 0.25 : 0.35; } else if (hit > 0.02) B.v *= 0.7;
     const moved = Math.hypot(p.x - B.x, p.z - B.z); B.x = p.x; B.z = p.z;
     if (deps.onMove && moved > 0) deps.onMove(cur, moved, Math.abs(B.v));
     B.lean += ((car ? 0 : -st * Math.min(1, Math.abs(B.v) / 5) * 0.28) - B.lean) * Math.min(1, dt * 6);

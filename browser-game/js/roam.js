@@ -31,7 +31,7 @@ const offGate = (x, m) => x < YARD_GATE[0] - m || x > YARD_GATE[1] + m; // the u
 export const YARD_GATE = [20.0, 25.8]; // (2026-12-06: moved east, so the trucks pass De Vulhal) the gap in the garden wall where the laadplein behind De Hal meets the Komijnstraat (js/main.js)
 // where the dwarsstraten meet the Komijnstraat: a rotonde each (js/rotonde.js), the north row open on a plein with a landmark
 export const ROT_Z = -54, ROT_GAP = 13.5;
-export const KOMIJN_RING = { car: (DIMS.komijn.ra + DIMS.komijn.ro) / 2 + 0.2, walk: (DIMS.komijn.rf + DIMS.komijn.rw) / 2, L: 8, Lw: 11, southTurn: true };
+export const KOMIJN_RING = { car: (DIMS.komijn.ra + DIMS.komijn.ro) / 2 + 0.2, walk: (DIMS.komijn.rf + DIMS.komijn.rw) / 2, L: 8, Lw: 11, southTurn: true, D: DIMS.komijn };
 const CW = 4;
 
 // deps: THREE, scene, player, state, streetPiece(a, b), house(...), spanWidths(len, k), solid(...), solids, fadeables, car(x, z, col, rot, solid),

@@ -122,6 +122,12 @@ const L = { // k: a unique id prefix for gradients, filters and clip paths
 <path d="M60 47 H82 M60 49.2 H82" stroke="#c8102e" stroke-width="1"/><text x="80" y="56" text-anchor="end" ${AB} font-size="6" fill="#13213d">9.888</text>
 <text x="50" y="77" text-anchor="middle" font-family="Georgia,Times New Roman,serif" font-weight="700" font-size="17" fill="#e8c46a">Cijfer &amp; Co</text>
 <text x="50" y="87" text-anchor="middle" ${AR} font-size="5" letter-spacing="2" fill="#e8c46a">ADMINISTRATIE</text>`,
+  // Kaassan Diamonds (2026-12-06, js/kaassan.js): a brilliant seen from the side on deep canal blue, its table cut as a wedge of Gouda
+  kaassan: () => `<rect x="5" y="5" width="90" height="90" rx="12" fill="#14284a" ${W}/><rect x="11" y="11" width="78" height="78" rx="8" fill="none" stroke="#d8c48a" stroke-width="1"/>
+<path d="M28 34 L38 22 L62 22 L72 34 L50 66 Z" fill="#f4fbff" stroke="#9ab8d8" stroke-width="1.4" stroke-linejoin="round"/><path d="M28 34 H72 M38 22 L44 34 L50 66 L56 34 L62 22 M44 34 L50 22 L56 34" fill="none" stroke="#9ab8d8" stroke-width="1"/>
+<path d="M41 31 L59 25 L59 31 Z" fill="#f6c12a" stroke="#b8862a" stroke-width=".8"/><circle cx="53" cy="28.6" r="1.1" fill="#d89a1a"/><circle cx="56.5" cy="29.4" r=".8" fill="#d89a1a"/>
+<text x="50" y="80" text-anchor="middle" font-family="Georgia,Times New Roman,serif" font-weight="700" font-size="14" letter-spacing="1.5" fill="#f4fbff">KAASSAN</text>
+<text x="50" y="88" text-anchor="middle" ${AR} font-size="4.6" letter-spacing="2.4" fill="#d8c48a">DIAMONDS · 1879</text>`,
 };
 export const LOGO_IDS = Object.keys(L);
 let uid = 0;
