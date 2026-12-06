@@ -19,7 +19,8 @@ import { ITEMS, watchKit, ringKit, pendantKit, iceMaterial } from './kaaskorf.js
 import { transit } from './transit.js';
 import { mergeStatic } from './richtex.js';
 import { mk } from './buurtfolk.js';
-import { BRANDS, BRAND_OF, paintPanel, makeAds, emblem, watch2D } from './kaassanads.js';
+import { emblem, watch2D } from './kaassanads.js';
+import { paintPanel, makeAds } from './kaassancampagne.js';
 
 const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -148,7 +149,7 @@ export function createKaassan(deps) {
     for (let x = -hw + 0.2; x <= hw; x += 2.6) if (!inRis(x - 1.3)) K.box(0.36, TOP - 0.7, 0.16, BRICK2, x, 0.7 + (TOP - 0.7) / 2, 0.06);
     // the ground floor: tall arched shop windows, lit, each one a poster for a house (js/kaassanads.js): from across the canal the
     // shop reads as a row of big watches in colour, and at night they glow
-    const WIN = ['hutspot', 'kaartier', 'rolkaas', 'kaassan', 'omp', 'patat', 'rijkaard', 'kaassan', 'rolkaas', 'omp'], PK = deps.kit(), wins = bays.filter((x) => !inRis(x));
+    const WIN = ['hutspot', 'kaartier', 'rolkaas', 'kaassan', 'omp', 'patat', 'rijkaard', 'heren', 'rolkaas', 'omp'], PK = deps.kit(), wins = bays.filter((x) => !inRis(x));
     const TW = low ? 128 : 256, TH = Math.round(TW * 1.6), keys = [...new Set(WIN)];
     const posterTex = deps.canvasTex(TW * keys.length, TH, (c) => keys.forEach((k, i) => paintPanel(c, k, i * TW, 0, TW, TH, { price: true })));
     wins.forEach((x, i) => { archWin(K, x, 0.9, 1.6, 2.5, 0.02, GLASS, LK); const k = keys.indexOf(WIN[i % WIN.length]); K.box(1.56, 2.46, 0.06, 0x14140f, x, 2.15, 0.17);
@@ -205,8 +206,8 @@ export function createKaassan(deps) {
       const m = kt.build(mat); if (!m) continue; m.castShadow = shadow; m.receiveShadow = kt === K; g.add(m);
     }
     { const pm = PK.build(new THREE.MeshBasicMaterial({ map: posterTex, toneMapped: false, color: 0xeeeeee })); if (pm) { pm.castShadow = false; g.add(pm); } }
-    const mupiAds = makeAds(deps, low ? 160 : 240, low ? 266 : 400, { fps: low ? 3 : 6, portrait: true });
-    for (const mx of MUPI) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 1.86), new THREE.MeshBasicMaterial({ map: mupiAds.tex, toneMapped: false })); m.position.set(mx, 1.5, MZ + 0.18); g.add(m); }
+    const mupiAds = [0, 4].map((st) => makeAds(deps, low ? 160 : 240, low ? 266 : 400, { fps: low ? 3 : 6, portrait: true, start: st })); // the two mupis show different houses
+    MUPI.forEach((mx, mi) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 1.86), new THREE.MeshBasicMaterial({ map: mupiAds[mi].tex, toneMapped: false })); m.position.set(mx, 1.5, MZ + 0.18); g.add(m); });
     const clockCv = document.createElement('canvas'); clockCv.width = clockCv.height = low ? 128 : 256; const clockTex = new THREE.CanvasTexture(clockCv); clockTex.colorSpace = THREE.SRGBColorSpace;
     for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), new THREE.MeshBasicMaterial({ map: clockTex, toneMapped: false })); m.position.set(CLX, 3.85, CLZ + s * 0.175); if (s < 0) m.rotation.y = Math.PI; g.add(m); }
     g.position.set(CX, 0, deps.FAR.front); g.rotation.y = Math.PI; scene.add(g);
@@ -241,11 +242,31 @@ export function createKaassan(deps) {
     dia: { name: 'Mevrouw Diamantina', at: [13.3, 5.0], ry: -Math.PI / 2, look: mk({ fem: 1, skin: 0xf0c8a8, hair: 0x1a1410, hs: 'big', body: 'slim', shirt: 0x14284a, jacket: 0x14284a, pants: 0x14284a, skirt: 0x14284a, heels: 1, chain: 1 }) },
     moos: { name: 'Moos de slijper', at: [7.0, -6.6], ry: 0, look: mk({ skin: 0xd8a880, hair: 0xd8d4cc, hs: 'normal', beard: 0xd8d4cc, glasses: 1, body: 'stocky', shirt: 0xe8e4dc, pants: 0x3a3a40, sleeves: 'rolled', calm: 1 }) },
   };
+  // the people in the shop (2026-12-06, Tristan: "add npcs in the store"): shoppers who walk from vitrine to vitrine along the
+  // aisles and say what shoppers say, a tour group at the slijperij glass with its guide, and Gerrit the guard by the door
   const SHOPPERS = [
-    { look: mk({ fem: 1, skin: 0xf2d0b8, hair: 0xd8b860, hs: 'long', body: 'slim', shirt: 0xf4f2ec, jacket: 0xc8a878, pants: 0x2a2a30, heels: 1 }), at: [-6.0, 2.6, Math.PI * 0.8] },
-    { look: mk({ skin: 0xe8b890, hair: 0x2a2a2a, hs: 'buzz', body: 'stocky', shirt: 0x1a1a1e, pants: 0x2a2a30, glasses: 1 }), at: [5.0, -2.6, Math.PI] },
-    { look: mk({ fem: 1, skin: 0xe0b090, hair: 0xb0aaa0, hs: 'big', body: 'stocky', shirt: 0x6a1e14, pants: 0x2a2a30, skirt: 0x2a2a30 }), at: [9.6, -2.6, Math.PI] },
+    mk({ fem: 1, skin: 0xf2d0b8, hair: 0xd8b860, hs: 'long', body: 'slim', shirt: 0xf4f2ec, jacket: 0xc8a878, pants: 0x2a2a30, heels: 1, chain: 1 }), // a lady from the Gooi
+    mk({ skin: 0xe8b890, hair: 0x2a2a2a, hs: 'slick', body: 'stocky', shirt: 0xf4f2ec, jacket: 0x34363c, pants: 0x34363c, glasses: 1, buttons: 1 }), // a banker on his lunch break
+    mk({ skin: 0xa8704a, hair: 0x0d0b0a, hs: 'buzz', beard: 0x0d0b0a, body: 'stocky', shirt: 0x1a1a1e, pants: 0x1a1a1e, chain: 1, watch: 1 }), // a footballer, tracksuit and all
+    mk({ fem: 1, skin: 0xe8b890, hair: 0x2a1a10, hs: 'big', body: 'slim', shirt: 0xf2a8c0, pants: 0xf4f2ec, heels: 1 }), // an influencer, phone first
+    mk({ skin: 0xf0c8a8, hair: 0xe8c860, hs: 'normal', body: 'fat', shirt: 0xf2c14e, pants: 0xd8c8a0, sleeves: 'short' }), // a tourist in shorts weather
+    mk({ fem: 1, skin: 0xe0b090, hair: 0xd8d4cc, hs: 'big', body: 'stocky', shirt: 0x5a1420, jacket: 0x1a1a1e, pants: 0x1a1a1e, skirt: 0x1a1a1e, glasses: 1 }), // a widow from Wassenaar
+    mk({ skin: 0xc89070, hair: 0x1a1410, hs: 'slick', stubble: 1, body: 'slim', shirt: 0x6a1e14, pants: 0x2a2c34, watch: 1 }), // a young man saving up
+    mk({ skin: 0xe8c0a0, hair: 0x9a9a96, hs: 'normal', stache: 1, body: 'stocky', shirt: 0x3e5a3a, jacket: 0x5a4a3a, pants: 0x3a3a40 }), // an old collector
   ];
+  const SAYS = ['Wollah, wat een steen.', 'Schat. Die. Die wil ik.', 'Staat de prijs er goed op?', 'Mijn vader had er ook zo een. Nep, bleek later.', 'Zes ton? Voor een horloge?', 'Ik kijk alleen even.', 'Hij tikt mooier dan de mijne.',
+    'Can I take a picture?', 'Gary, look. GARY.', 'Die Rolkaas, staat hij me?', 'Even voor de story.', 'Mag ik hem passen?', 'Die Patat is voor mijn zoon. Later.', 'Ik spaar al drie jaar.'];
+  const TOUR_SAYS = ['*klik*', 'Sugoi!', 'Wunderschön!', '¡Qué bonito!', 'So shiny!', '*klik klik*'];
+  // the aisles: nodes on four lanes and the joints between them; every vitrine has a spot to stand and look from
+  const NODES = [[-12.2, -3.0], [-11.0, -3.0], [-9.3, -3.0], [-7.8, -3.0], [-6.4, -3.0], [-4.6, -3.0], [-3.5, -3.0], [-2.2, -3.0], // 0-7 behind the totems
+    [-11.0, 1.6], [-7.8, 1.6], [-4.6, 1.6], [-2.2, 1.6], [0, 1.6], [2.0, 1.6], [3.4, 1.6], [6.4, 1.6], [9.4, 1.6], // 8-16 the middle aisle
+    [-10.0, 6.0], [-2.2, 6.0], [0, 6.0], [2.0, 6.0], [4.9, 6.0], [7.9, 6.0], [10.0, 6.0], // 17-23 by the door
+    [2.0, -3.3], [5.0, -3.3]]; // 24-25 along the slijperij glass
+  const EDGES = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [13, 14], [14, 15], [15, 16], [17, 18], [18, 19], [19, 20], [20, 21], [21, 22], [22, 23], [24, 25], [7, 11], [11, 18], [13, 20], [13, 24]];
+  const ADJ = NODES.map(() => []); for (const [a, b] of EDGES) { ADJ[a].push(b); ADJ[b].push(a); }
+  const LOOKAT = [ // where a shopper stands to look: [x, z, node]
+    [-12.2, -3.7, 0], [-9.3, -3.7, 2], [-6.4, -3.7, 4], [-3.5, -3.7, 6], [-11.0, 0.6, 8], [-7.8, 0.6, 9], [-4.6, 0.6, 10], [0, -0.5, 12], [3.4, 1.65, 14], [6.4, 1.65, 15], [9.4, 1.65, 16], [4.9, 4.9, 21], [7.9, 4.9, 22], [5.0, -3.3, 25], [-2.2, 1.6, 11]];
+  function route(a, b) { const prev = new Array(NODES.length).fill(-1), q = [a]; prev[a] = a; while (q.length) { const n = q.shift(); if (n === b) break; for (const m of ADJ[n]) if (prev[m] < 0) { prev[m] = n; q.push(m); } } const out = []; for (let n = b; n !== a && n >= 0; n = prev[n]) out.unshift(n); return out; }
   const vitrine = (K, GL, LT, x, z, w = 2.0, d = 0.9) => { K.box(w, 1.0, d, 0x14284a, x, 0.5, z); K.box(w + 0.06, 0.05, d + 0.06, 0xd8c48a, x, 1.02, z); GL.box(w - 0.1, 0.9, d - 0.04, 0xffffff, x, 1.5, z); LT.box(w - 0.3, 0.04, d - 0.2, 0xffffff, x, 1.06, z); for (const s of [-1, 1]) K.box(0.05, 0.92, 0.05, 0xd8c48a, x + s * (w / 2 - 0.05), 1.5, z + (d / 2 - 0.03)); for (const s of [-1, 1]) { K.box(w - 0.06, 0.04, 0.04, 0xd8c48a, x, 1.96, z + s * (d / 2 - 0.03)); K.box(0.04, 0.04, d - 0.06, 0xd8c48a, x + s * (w / 2 - 0.05), 1.96, z); } };
   function buildRoom() {
     const g = new THREE.Group(); g.position.set(OX, 0, OZ); g.visible = false; scene.add(g);
@@ -292,17 +313,17 @@ export function createKaassan(deps) {
     { const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.5), deps.lam({ map: deps.signTex([{ t: 'DE SLIJPERIJ · SINDS 1879', size: 38 }], '#14284a', '#f4efe0', 512, 64) })); sg.position.set(7.8, 2.85, -3.8); g.add(sg); }
     for (const [t, x, z, bg, fg] of [['HORLOGESALON', -8, -2.5, '#14284a', '#f4efe0'], ['DIAMANTZAAL', 6.4, 2.3, '#d8c48a', '#14284a']]) { K.cyl(0.04, 0.06, 2.3, 0xd8c48a, x, 1.15, z, 6); const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), deps.lam({ map: deps.signTex([{ t, size: 40 }], bg, fg, 512, 112) })); sg.position.set(x, 2.45, z + 0.05); sg.rotation.x = -0.5; g.add(sg); }
     // the boutique panels: one canvas, a tile per house (+ the floor roundel), lit like lightboxes
-    const PT = deps.low ? 256 : 512, PH = Math.round(PT * 1.5), TILES = ['hutspot', 'kaartier', 'rolkaas', 'omp', 'patat', 'rijkaard', 'kaassan', 'floor'];
-    const ptex = deps.canvasTex(PT * 4, PH * 2, (c) => TILES.forEach((k, i) => { const x0 = (i % 4) * PT, y0 = Math.floor(i / 4) * PH;
+    const PT = deps.low ? 192 : 384, PH = Math.round(PT * 1.5), TILES = ['hutspot', 'kaartier', 'rolkaas', 'omp', 'patat', 'rijkaard', 'kaassan', 'heren', 'floor'], ROWS = 3;
+    const ptex = deps.canvasTex(PT * 4, PH * ROWS, (c) => TILES.forEach((k, i) => { const x0 = (i % 4) * PT, y0 = Math.floor(i / 4) * PH;
       if (k !== 'floor') return paintPanel(c, k, x0, y0, PT, PH, { price: true });
       c.save(); c.translate(x0 + PT / 2, y0 + PH / 2); c.fillStyle = '#14284a'; c.beginPath(); c.arc(0, 0, PT * 0.48, 0, 7); c.fill(); c.strokeStyle = '#d8c48a'; c.lineWidth = PT * 0.02; c.stroke(); c.beginPath(); c.arc(0, 0, PT * 0.42, 0, 7); c.stroke();
       for (let r = 0; r < 16; r++) { c.save(); c.rotate(r / 16 * Math.PI * 2); c.fillStyle = r % 2 ? '#2a4470' : '#d8c48a'; c.beginPath(); c.moveTo(0, -PT * 0.4); c.lineTo(PT * 0.03, -PT * 0.3); c.lineTo(-PT * 0.03, -PT * 0.3); c.fill(); c.restore(); }
       c.restore(); emblem(c, 'gem', x0 + PT / 2, y0 + PH / 2 - PT * 0.02, PT * 0.42); c.fillStyle = '#f4fbff'; c.font = `700 ${Math.round(PT * 0.07)}px Georgia, serif`; c.textAlign = 'center'; c.fillText('KAASSAN · 1879', x0 + PT / 2, y0 + PH / 2 + PT * 0.24); }));
     const PK = deps.kit(), tile = (k, w, h, x, y, z, ry = 0) => { const i = TILES.indexOf(k), geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv; const h0 = k === 'floor' ? (PH - PT) / 2 / PH : 0;
-      for (let n = 0; n < uv.count; n++) uv.setXY(n, ((i % 4) + uv.getX(n)) / 4, 1 - (Math.floor(i / 4) + (uv.getY(n) ? h0 : 1 - h0)) / 2); PK.geo(geo, 0xffffff, x, y, z, 0, ry, 0); };
-    for (const [k, x] of [['hutspot', -12.2], ['kaartier', -9.3], ['rolkaas', -6.4], ['rolkaas', -3.5], ['kaassan', -0.4]]) { B(2.5, 3.65, 0.1, 0xd8c48a, x, 2.15, -hd + 0.05); tile(k, 2.36, 3.5, x, 2.15, -hd + 0.12); }
+      for (let n = 0; n < uv.count; n++) uv.setXY(n, ((i % 4) + uv.getX(n)) / 4, 1 - (Math.floor(i / 4) + (uv.getY(n) ? h0 : 1 - h0)) / ROWS); PK.geo(geo, 0xffffff, x, y, z, 0, ry, 0); };
+    for (const [k, x] of [['hutspot', -12.2], ['kaartier', -9.3], ['rolkaas', -6.4], ['heren', -3.5], ['kaassan', -0.4]]) { B(2.5, 3.65, 0.1, 0xd8c48a, x, 2.15, -hd + 0.05); tile(k, 2.36, 3.5, x, 2.15, -hd + 0.12); }
     for (const [k, x] of [['omp', -11.0], ['patat', -7.8], ['rijkaard', -4.6]]) { B(1.95, 2.85, 0.24, 0x14140f, x, 1.43, -1.4); B(2.05, 0.12, 0.34, 0xd8c48a, x, 2.9, -1.4); tile(k, 1.78, 2.65, x, 1.45, -1.27); sol(x, -1.4, 1.95, 0.24); }
-    { const geo = new THREE.PlaneGeometry(2.6, 2.6); geo.rotateX(-Math.PI / 2); const i = TILES.indexOf('floor'), uv = geo.attributes.uv, h0 = (PH - PT) / 2 / PH; for (let n = 0; n < uv.count; n++) uv.setXY(n, ((i % 4) + uv.getX(n)) / 4, 1 - (Math.floor(i / 4) + (uv.getY(n) ? h0 : 1 - h0)) / 2); PK.geo(geo, 0xffffff, 0, 0.03, 4.2); }
+    { const geo = new THREE.PlaneGeometry(2.6, 2.6); geo.rotateX(-Math.PI / 2); const i = TILES.indexOf('floor'), uv = geo.attributes.uv, h0 = (PH - PT) / 2 / PH; for (let n = 0; n < uv.count; n++) uv.setXY(n, ((i % 4) + uv.getX(n)) / 4, 1 - (Math.floor(i / 4) + (uv.getY(n) ? h0 : 1 - h0)) / ROWS); PK.geo(geo, 0xffffff, 0, 0.03, 4.2); }
     // the video wall over the slijperij: the houses' commercials, one after the other
     B(5.9, 2.65, 0.12, 0x1a1a1e, 8.5, 2.05, -hd + 0.06); B(6.0, 0.1, 0.2, 0xd8c48a, 8.5, 3.42, -hd + 0.1);
     for (const [x, z] of [[-13.2, -6.8], [13.2, -2.6], [-13.2, 3.0]]) { K.cyl(0.32, 0.26, 0.6, 0xf4f0e6, x, 0.3, z, 10); K.geo(new THREE.IcosahedronGeometry(0.6, 0), 0x3e6a3a, x, 1.2, z, 0.3, 0.5, 0, 1, 1.25, 1); }
@@ -339,7 +360,35 @@ export function createKaassan(deps) {
   function people() {
     if (room.people) return; room.people = true;
     for (const [k, st] of Object.entries(STAFF)) { const p = deps.makePerson(st.look); p.position.set(st.at[0], 0, st.at[1]); p.rotation.y = st.ry; room.g.add(p); room.staff[k] = p; }
-    SHOPPERS.slice(0, deps.low ? 1 : 3).forEach((s) => { const p = deps.makePerson(s.look); p.position.set(s.at[0], 0, s.at[1]); p.rotation.y = s.at[2]; room.g.add(p); room.shoppers.push(p); });
+    const used = new Set();
+    SHOPPERS.slice(0, deps.low ? 2 : 7).forEach((look, i) => { const p = deps.makePerson(look); let k = (i * 5) % LOOKAT.length; while (used.has(k)) k = (k + 1) % LOOKAT.length; used.add(k);
+      p.position.set(LOOKAT[k][0], 0, LOOKAT[k][1]); p.rotation.y = Math.PI; room.g.add(p); room.shoppers.push({ p, at: k, path: [], wait: 2 + Math.random() * 8, sayCd: 6 + Math.random() * 20 }); });
+    // the tour group at the far end of the slijperij glass, and their guide with her umbrella up
+    const TOUR = [[10.4, -3.25, 0x2a5a9a], [11.3, -3.1, 0xf4f2ec], [12.2, -3.3, 0xe8202a], [11.0, -2.4, 0x3a9a4a]].slice(0, deps.low ? 1 : 4);
+    room.tour = TOUR.map(([x, z, c], i) => { const p = deps.makePerson(mk({ fem: i % 2, skin: [0xf0c8a8, 0xe8c090, 0xd8a880, 0xf2d0b8][i], hair: [0x1a1410, 0x6a4a2a, 0x0d0b0a, 0xd8b860][i], hs: i % 2 ? 'long' : 'normal', body: i === 2 ? 'stocky' : 'slim', shirt: c, pants: 0x2a2c34, sleeves: 'short', glasses: i === 2 ? 1 : 0 }));
+      p.position.set(x, 0, z); p.rotation.y = Math.PI; room.g.add(p); return { p, cd: 3 + i * 4 }; });
+    if (!deps.low) { const gd = deps.makePerson(mk({ fem: 1, skin: 0xe8b890, hair: 0x6a3a1a, hs: 'big', body: 'slim', shirt: 0xe8a33d, pants: 0x1a1a1e, calm: 0.4 })); gd.position.set(12.6, 0, -1.9); gd.rotation.y = -Math.PI * 0.75; room.g.add(gd); room.guide = gd;
+      const um = new THREE.Group(); um.add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.2, 5), deps.lam({ color: 0x2a2a2a }))); const top = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.25, 8, 1, true), deps.lam({ color: 0xe8a33d, side: THREE.DoubleSide })); top.position.y = 0.65; um.add(top); um.position.set(12.9, 1.6, -1.9); room.g.add(um); }
+    // Gerrit, the guard, by the door: arms folded, eyes on the vitrines
+    const gu = deps.makePerson(mk({ skin: 0xd8a880, hair: 0x1a1410, hs: 'buzz', body: 'stocky', shirt: 0x1a1a1e, pants: 0x1a1a1e, under: 0xf4f2ec, buttons: 1, calm: 1 })); gu.position.set(2.8, 0, 6.9); gu.rotation.y = Math.PI; room.g.add(gu); room.guard = gu;
+  }
+  function walkers(dt) { // the shoppers: look a while, then walk the aisles to another vitrine nobody stands at
+    const taken = new Set(room.shoppers.map((w) => w.to ?? w.at));
+    for (const w of room.shoppers) {
+      const p = w.p;
+      if (w.path.length) { const [tx, tz] = w.path[0], dx = tx - p.position.x, dz = tz - p.position.z, d = Math.hypot(dx, dz), v = 1.05;
+        if (d < 0.08) { w.path.shift(); if (!w.path.length) { w.at = w.to; w.to = undefined; w.wait = 5 + Math.random() * 9; } }
+        else { const st = Math.min(d, v * dt); p.position.x += dx / d * st; p.position.z += dz / d * st; const want = Math.atan2(dx, dz); let da = want - p.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); p.rotation.y += da * Math.min(1, dt * 8); }
+        deps.animate(p, w.path.length ? 1.05 : 0, dt); continue; }
+      let da = Math.PI - p.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); p.rotation.y += da * Math.min(1, dt * 5); deps.animate(p, 0, dt); // turned to the vitrine
+      w.sayCd -= dt; if (w.sayCd <= 0 && deps.say) { w.sayCd = 14 + Math.random() * 22; deps.say(p, SAYS[Math.floor(Math.random() * SAYS.length)], '#d8c48a'); }
+      w.wait -= dt; if (w.wait > 0) continue;
+      const free = LOOKAT.map((_, k) => k).filter((k) => !taken.has(k)); if (!free.length) { w.wait = 4; continue; }
+      const to = free[Math.floor(Math.random() * free.length)], A = LOOKAT[w.at], Bk = LOOKAT[to];
+      w.path = [[NODES[A[2]][0], NODES[A[2]][1]], ...route(A[2], Bk[2]).map((n) => NODES[n]), [Bk[0], Bk[1]]]; w.to = to; taken.add(to);
+    }
+    if (room.tour) for (const tw of room.tour) { deps.animate(tw.p, 0, dt); tw.cd -= dt; if (tw.cd <= 0 && deps.say) { tw.cd = 9 + Math.random() * 14; deps.say(tw.p, TOUR_SAYS[Math.floor(Math.random() * TOUR_SAYS.length)], '#f4fbff'); } }
+    if (room.guide) deps.animate(room.guide, 0, dt); if (room.guard) deps.animate(room.guard, 0, dt);
   }
 
   // ---- in and out
@@ -441,16 +490,18 @@ export function createKaassan(deps) {
     deps.addInteract({ pos: at(-8.2, 4.0), r: 1.5, enabled: ok, label: () => 'Horlogier Bram · praten', act: bram });
     deps.addInteract({ pos: at(7.0, -3.2), r: 1.6, enabled: ok, label: () => (toured() ? 'Moos de slijper · rondleiding (done today)' : 'Moos de slijper · gratis rondleiding'), act: tour });
     deps.addInteract({ pos: at(0, -0.6), r: 1.3, enabled: ok, label: () => 'De Kaasster · bekijken', act: () => deps.dialogue([['Eddy Jr.', pick(['(The Kaasster. 104 carats, yellow, cut like a wedge of cheese. The card says NOT FOR SALE. In smaller letters: "make an offer".)', '(If I owned that, Pa would finally believe the spice business is real.)'])]]) });
+    deps.addInteract({ pos: at(2.8, 6.2), r: 1.2, enabled: ok, label: () => 'Gerrit · beveiliging', act: () => deps.dialogue([['Gerrit', pick(['Kijken mag. Aanraken niet. Ik zie alles, meneer. Ook dat.', 'Twintig jaar bij Kaassan. Twee keer een inbraak. Twee keer was ik er. Twee keer waren zij er slechter aan toe.', 'That footballer comes in every week. Never buys. Always tries on the Rijkaard. I count the screws when he leaves.'])]]) });
+    deps.addInteract({ pos: at(12.6, -1.2), r: 1.3, enabled: () => ok() && !!(room && room.guide), label: () => 'Gids Ingrid · rondleiding', act: () => deps.dialogue([['Gids Ingrid', pick(['Group seventeen, from Osaka. They have photographed every diamond twice and Moos three times.', 'After this: the cheese museum, the clog factory and a canal boat. In that order. Every day. Help me.', 'Stay together please! Gary! GARY. Away from the Kaasster.'])]]) });
     deps.addInteract({ pos: at(-12.4, 5.4), r: 1.2, enabled: ok, label: () => 'Koffie & stroopwafel · gratis', act: () => deps.toast('KOFFIEHOEK', pick(['A free coffee and a stroopwafel on the cup. The cheapest thing in the building, and the best.', 'Stroopwafel number three. The guard is counting.']), 2.5) });
   }
   function update(dt) {
-    if (front && !inside && !deps.away()) { const dx = player.position.x - CX, dz = player.position.z - deps.FAR.front; if (dx * dx + dz * dz < 1800 && !DBG.includes('noads')) { front.ads.tick(dt, (deps.hour() % 24) * 3600); streetClock(); } }
+    if (front && !inside && !deps.away()) { const dx = player.position.x - CX, dz = player.position.z - deps.FAR.front; if (dx * dx + dz * dz < 1800 && !DBG.includes('noads')) { for (const a of front.ads) a.tick(dt); streetClock(); } }
     if (front && front.portier && !inside && !deps.away()) { const dx = player.position.x - front.portier.position.x, dz = player.position.z - front.portier.position.z; if (dx * dx + dz * dz < 900) deps.animate(front.portier, 0, dt); }
     if (!inside || !room) return;
     for (const dk of room.discs) dk.rotation.y += dt * 30; room.star.rotation.y += dt * 0.6;
     room.t += dt; if (!DBG.includes('nospin')) for (const sp of room.spin) sp.g.rotation.y = sp.watch ? Math.sin(room.t * 0.5 + sp.ph) * 0.7 : room.t * 0.6 + sp.ph;
-    if (!DBG.includes('noads')) room.ads.tick(dt, (deps.hour() % 24) * 3600);
-    for (const p of Object.values(room.staff)) deps.animate(p, 0, dt); for (const p of room.shoppers) deps.animate(p, 0, dt);
+    if (!DBG.includes('noads')) room.ads.tick(dt);
+    for (const p of Object.values(room.staff)) deps.animate(p, 0, dt); walkers(dt);
   }
   function streetClock() { // the green clock on the kade shows game time; redrawn once a game minute
     const c = front.clock, hr = deps.hour() % 24, min = Math.floor(hr * 60); if (min === c.min) return; c.min = min;

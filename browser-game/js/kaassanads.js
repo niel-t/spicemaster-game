@@ -23,9 +23,10 @@ export const BRANDS = {
   rijkaard: { name: 'RIJKAARD MILD', sub: 'Les Breuleux · Zandvoort', slogan: 'Een raceauto voor je pols', bg: '#b0101c', bg2: '#1a1a1c', fg: '#ffffff', ink: '#ffffff', from: 1150000, emblem: 'flag',
     watch: { shape: 'tonneau', cs: '#2a2a2e', dial: '#b8bcc4', band: '#c8202a', ice: true } },
   kaassan: { name: 'KAASSAN', sub: 'Diamonds · Amsterdam', slogan: 'Gesleepen aan de gracht sinds 1879', bg: '#14284a', bg2: '#0a1630', fg: '#f4fbff', ink: '#d8c48a', from: 9500, emblem: 'gem' },
+  heren: { name: 'KAASSAN', sub: 'Heren · De Kaasslijpsel', slogan: 'Voor mannen die niets meer hoeven te bewijzen', bg: '#101018', bg2: '#000000', fg: '#f6c84a', ink: '#f4efe0', from: 9500, emblem: 'gem' },
 };
 export const BRAND_OF = { Rolkaas: 'rolkaas', 'Patat Philippe': 'patat', 'Oude Mars Pikant': 'omp', Kaartier: 'kaartier', Hutspot: 'hutspot', 'Rijkaard Mild': 'rijkaard', Kaassan: 'kaassan' };
-const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
+export const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 
 // ---- a watch, drawn: strap, case, bezel, dial, indices, hands at time t (seconds of the day). R = case radius in px
 export function watch2D(g, cx, cy, R, w, t = 36000, tilt = 0) {
@@ -90,61 +91,8 @@ export function emblem(g, kind, cx, cy, s, col) {
   }
   g.restore();
 }
-function wrap(g, text, maxW) { const out = []; let line = ''; for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
+export function wrap(g, text, maxW) { const out = []; let line = ''; for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
 function nameFont(B, px) { return B.script ? `italic 700 ${px}px Georgia, "Times New Roman", serif` : `700 ${px}px Georgia, "Times New Roman", serif`; }
-function fitName(g, B, txt, maxW, px) { let s = px; do { g.font = nameFont(B, s); s -= 2; } while (g.measureText(txt).width > maxW && s > 10); }
-function sparkle(g, x, y, r, a = 1) { g.save(); g.globalAlpha = a; g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r * 0.22, y - r * 0.22); g.lineTo(x + r, y); g.lineTo(x + r * 0.22, y + r * 0.22); g.lineTo(x, y + r); g.lineTo(x - r * 0.22, y + r * 0.22); g.lineTo(x - r, y); g.lineTo(x - r * 0.22, y - r * 0.22); g.closePath(); g.fill(); g.restore(); }
+export function fitName(g, B, txt, maxW, px) { let s = px; do { g.font = nameFont(B, s); s -= 2; } while (g.measureText(txt).width > maxW && s > 10); }
+export function sparkle(g, x, y, r, a = 1) { g.save(); g.globalAlpha = a; g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r * 0.22, y - r * 0.22); g.lineTo(x + r, y); g.lineTo(x + r * 0.22, y + r * 0.22); g.lineTo(x, y + r); g.lineTo(x - r * 0.22, y + r * 0.22); g.lineTo(x - r, y); g.lineTo(x - r * 0.22, y - r * 0.22); g.closePath(); g.fill(); g.restore(); }
 
-// ---- a tall poster/panel for one house: emblem, name, a big watch (or a diamond), the slogan. Into g at x, y, w, h
-export function paintPanel(g, key, x, y, w, h, o = {}) {
-  const B = BRANDS[key]; g.save(); g.translate(x, y);
-  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, B.bg); bg.addColorStop(1, B.bg2); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  g.strokeStyle = B.fg; g.lineWidth = Math.max(3, w * 0.012); g.strokeRect(w * 0.04, w * 0.04, w * 0.92, h - w * 0.08);
-  emblem(g, B.emblem, w / 2, h * 0.11, w * 0.2, B.fg);
-  g.fillStyle = B.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; fitName(g, B, B.name, w * 0.84, w * 0.14); g.fillText(B.name, w / 2, h * 0.22);
-  g.font = `600 ${Math.round(w * 0.045)}px Arial, sans-serif`; g.fillStyle = B.ink; g.globalAlpha = 0.75; g.fillText(B.sub.toUpperCase(), w / 2, h * 0.27); g.globalAlpha = 1;
-  if (B.watch) watch2D(g, w / 2, h * 0.53, w * 0.2, B.watch, o.t ?? 36000 + key.length * 977, -0.12);
-  else { emblem(g, 'gem', w / 2, h * 0.52, w * 0.6); for (const [sx, sy, r] of [[0.3, 0.42, 0.05], [0.72, 0.6, 0.035], [0.62, 0.38, 0.03]]) sparkle(g, w * sx, h * sy, w * r); }
-  g.fillStyle = B.ink; g.font = `italic 600 ${Math.round(w * 0.06)}px Georgia, serif`; const lines = wrap(g, B.slogan, w * 0.84).slice(0, 3); lines.forEach((l, i) => g.fillText(l, w / 2, h * 0.79 + i * w * 0.075));
-  if (o.price) { g.fillStyle = B.fg; g.font = `700 ${Math.round(w * 0.05)}px Arial, sans-serif`; g.fillText(`vanaf ${fmt(B.from)}`, w / 2, h * 0.94); }
-  g.restore();
-}
-
-// ---- the commercials: a canvas that plays one house after another. landscape (video wall) or portrait (the mupis on the kade)
-// returns { tex, tick(dt, clock) }; tick redraws at most fps times a second
-export function makeAds(deps, W, H, { fps = 8, portrait = false, order = ['rolkaas', 'patat', 'kaassan', 'omp', 'kaartier', 'hutspot', 'rijkaard', 'kaassan'] } = {}) {
-  const THREE = deps.THREE, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const SLIDE = 6; let t = 0, acc = 1, i = 0;
-  function frame(clock) {
-    const k = Math.floor(t / SLIDE) % order.length, u = (t % SLIDE) / SLIDE, B = BRANDS[order[k]], key = order[k];
-    const bg = portrait ? g.createLinearGradient(0, 0, 0, H) : g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, B.bg); bg.addColorStop(1, B.bg2); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    // a slow beam of light sweeping across
-    g.save(); g.globalAlpha = 0.12; g.fillStyle = '#ffffff'; const bx = (u * 1.6 - 0.3) * W; g.beginPath(); g.moveTo(bx, 0); g.lineTo(bx + W * 0.12, 0); g.lineTo(bx - W * 0.1, H); g.lineTo(bx - W * 0.22, H); g.closePath(); g.fill(); g.restore();
-    const ease = Math.min(1, u * 4), zoom = 0.9 + 0.1 * ease + u * 0.06, tm = (clock ?? 36000) + t * 3;
-    if (portrait) {
-      emblem(g, B.emblem, W / 2, H * 0.09, W * 0.22, B.fg);
-      g.fillStyle = B.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; fitName(g, B, B.name, W * 0.9, W * 0.15); g.fillText(B.name, W / 2, H * 0.19);
-      if (B.watch) watch2D(g, W / 2, H * 0.48, W * 0.2 * zoom, B.watch, tm, Math.sin(t * 0.8) * 0.15);
-      else { emblem(g, 'gem', W / 2, H * 0.46, W * 0.6 * zoom); }
-      g.fillStyle = B.ink; g.font = `italic 600 ${Math.round(W * 0.065)}px Georgia, serif`; wrap(g, B.slogan, W * 0.88).slice(0, 3).forEach((l, n) => { g.globalAlpha = Math.min(1, Math.max(0, u * 6 - 1 - n * 0.4)); g.fillText(l, W / 2, H * 0.76 + n * W * 0.08); }); g.globalAlpha = 1;
-      g.fillStyle = B.fg; g.fillRect(0, H * 0.9, W, H * 0.1); g.fillStyle = B.bg2; g.font = `700 ${Math.round(W * 0.05)}px Arial, sans-serif`; g.fillText(key === 'kaassan' ? 'GRATIS RONDLEIDING · 9-17' : `vanaf ${fmt(B.from)} · bij Kaassan`, W / 2, H * 0.95);
-    } else {
-      const wx = W * (0.24 - (1 - ease) * 0.3);
-      if (B.watch) watch2D(g, wx, H * 0.5, H * 0.24 * zoom, B.watch, tm, Math.sin(t * 0.7) * 0.18);
-      else emblem(g, 'gem', wx, H * 0.48, H * 0.8 * zoom);
-      for (let s = 0; s < 5; s++) { const ph = (t * 0.9 + s * 1.7) % 3; if (ph < 1) sparkle(g, wx + Math.cos(s * 2.1) * H * 0.3, H * 0.5 + Math.sin(s * 1.3) * H * 0.3, H * 0.05 * Math.sin(ph * Math.PI), Math.sin(ph * Math.PI)); }
-      g.textAlign = 'left'; g.textBaseline = 'middle'; const tx = W * 0.46;
-      emblem(g, B.emblem, tx + H * 0.08, H * 0.18, H * 0.16, B.fg);
-      g.fillStyle = B.fg; g.globalAlpha = Math.min(1, u * 5); fitName(g, B, B.name, W * 0.5, H * 0.17); g.fillText(B.name, tx + H * 0.18, H * 0.19);
-      g.fillStyle = B.ink; g.font = `600 ${Math.round(H * 0.045)}px Arial, sans-serif`; g.fillText(B.sub.toUpperCase(), tx + H * 0.18, H * 0.3);
-      g.font = `italic 600 ${Math.round(H * 0.075)}px Georgia, serif`; wrap(g, B.slogan, W * 0.5).slice(0, 3).forEach((l, n) => { g.globalAlpha = Math.min(1, Math.max(0, u * 6 - 1 - n * 0.4)); g.fillText(l, tx, H * 0.48 + n * H * 0.1); });
-      g.globalAlpha = 1; g.fillStyle = B.fg; g.font = `700 ${Math.round(H * 0.06)}px Arial, sans-serif`; g.fillText(key === 'kaassan' ? 'Gratis rondleiding door de slijperij · elke dag 9-17' : `vanaf ${fmt(B.from)} · nu bij Kaassan Diamonds`, tx, H * 0.86);
-    }
-    // a wipe between houses
-    if (u < 0.06) { g.fillStyle = '#000'; g.globalAlpha = 1 - u / 0.06; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
-    tex.needsUpdate = true;
-  }
-  frame();
-  return { tex, tick(dt, clock) { t += dt; acc += dt; if (acc < 1 / fps) return; acc = 0; frame(clock); } };
-}

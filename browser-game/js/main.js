@@ -4392,7 +4392,7 @@ kaaskorf = createKaaskorf({ THREE, scene, player, state, econ, kit, lam, signTex
   hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day | 0, rank: () => rankNow(), addRep: (n) => econ.addRep && econ.addRep(n), woning: () => woning });
 kaaskorf.applyAcc();
 // (2026-12-06) Kaassan Diamonds on the far quay past the white bridge: big watches, rings, iced pendants, the free slijperij tour (js/kaassan.js)
-kaassan = createKaassan({ THREE, scene, player, state, kit, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(), FAR, fadeables,
+kaassan = createKaassan({ say: (p, t, c) => personBubble(p, t, c), THREE, scene, player, state, kit, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(), FAR, fadeables,
   makePerson: (look) => makePerson({ ps2: look }), animate: (p, v, dt) => animate(p, v, dt), busy: () => !!(mission.active || state.inDialogue || choiceOpen), away: () => !!(tripOn() || (wijk && wijk.active) || state.step === 'title'),
   setBounds: (b) => { BOUNDS.cur = b; }, bounds: () => BOUNDS.cur, snapCam: () => window.__sme.snapCam(), hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day | 0, rank: () => rankNow(),
   addRep: (n) => econ.addRep && econ.addRep(n), kadeRep: (n, why) => { if (brep) brep.add('kade', n, why); }, kaaskorf: () => kaaskorf, woning: () => woning });
