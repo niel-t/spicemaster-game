@@ -2055,6 +2055,22 @@ const UNLOCK = {
   krant: { ok: () => state.step === 'free' && !tutorial.active(), why: 'The paper boy only delivers to proper businesses. Finish the tour with Shooki first.' },
   plan: { ok: () => !!state.district1 || !!state.ngp, why: 'Take all of Kipkruidenkwartier first. Then Kevin and the Fluisteraar start talking about night work.' }, // New Game+ keeps the night work you already opened
 };
+// The first hour (lead designer P3, 2026-12-06): until Kipkruidenkwartier is taken (state.district1) the desktop shows the
+// spice chain (Kruidenbeurs, De Loods, Mengkamer, Dagrapport), the Klusbord and the Chapter 0 tools, nothing else. The rest
+// comes in two small batches so no milestone dumps eight new programs at once: Buurten and the Krant with District 1 (next
+// to the Plannenbord), the others halfway through Act 1 (milestone a1half), or sooner when the game needs them: a bill to
+// pay, a van to fix, a first idea, a first klusje. A tab a save has already seen stays; New Game+ keeps everything.
+// Tabs that are still locked (UNLOCK) are off the desktop too, until they open.
+const half = () => !!(econ.ensure().unl || {}).a1half;
+const LATER = {
+  rep: () => !!state.district1, krant: () => !!state.district1,
+  woning: half, // the catalogue at home still opens it
+  bills: () => half() || !!(bills && bills.owing()),
+  garage: () => half() || garage.ensure().wear >= 30 || !!garage.ensure().clamp,
+  ideas: () => half() || Object.keys(econ.ensure().ideas || {}).length > 0,
+  buurt: () => half() || Object.keys((state.winkels || {}).jobs || {}).length > 0,
+};
+const onDesk = (id) => !LATER[id] || !!state.ngp || (Array.isArray(state.seenTabs) && state.seenTabs.includes(id)) || LATER[id]();
 const canDo = (k) => (k === 'rank1' ? rankNow() >= 1 : k === 'heist' ? !!(state.heists && state.heists.done && state.heists.done.tutorial) : UNLOCK[k] ? UNLOCK[k].ok() : true);
 const ws = createWorkshop({ actOpen: (n) => actOpen(n), rank: rankNow, state, econ, addMoney, toast, beep, haggle, save: () => writeSave() });
 const actOpen = (n) => (n === 2 ? econ.feat('a2parts') : n === 3 ? econ.feat('a3parts') : true); // per-act extras: a first joint in that act (milestones a2in / a3in, js/economy.js)
@@ -2080,7 +2096,7 @@ const pcHidden = ['potjes', 'inkoop', 'rep', 'bills', 'krant', 'beurs', 'meng', 
 function pcPrograms() {
   if (pcMode !== 'pc') return [];
   const hasWillem = !!(stations && stations.ensure().inkoop.willem);
-  return icons.filter(([id]) => (!pcHidden.includes(id) || state.table) && (id !== 'inkoop' || hasWillem) && tutorial.showTab(id) && !(id === 'loods' && tutorial.active()) && (id !== 'potjes' || !!(potjes && potjes.visible()))).map(([id, , label0]) => {
+  return icons.filter(([id]) => (!pcHidden.includes(id) || state.table) && (id !== 'inkoop' || hasWillem) && tutorial.showTab(id) && !(id === 'loods' && tutorial.active()) && (id !== 'potjes' || !!(potjes && potjes.visible())) && onDesk(id) && !(UNLOCK[id] && !UNLOCK[id].ok())).map(([id, , label0]) => {
     const label = id === 'shop' && state.table && econ.feat('repair') ? 'Equipment' : label0; // the mixing-table shop sells the stations too (js/stations.js)
     if (!tutorial.active() && UNLOCK[id] && UNLOCK[id].ok()) tutorial.markNew(id); // a tab that just opened up gets a NEW badge
     return { id, label, isNew: tutorial.isNew(id) && !(pcTab === id && kd.winOpen) };
@@ -2107,7 +2123,7 @@ function renderPCInner() {
   kd.render(pcPrograms(), pcTab, pcMode === 'van' ? 'Oofmobiel' : PC_TITLE[pcTab] || 'Kaasdows', pcMode === 'van' ? 'van' : pcTab);
   refreshPCMoney();
   if (pcMode === 'pc' && !kd.winOpen) return; // the desktop is showing: nothing to draw inside a window
-  if (pcMode === 'pc') { tutorial.opened(pcTab); if (!UNLOCK[pcTab] || UNLOCK[pcTab].ok()) tips.show('tab:' + pcTab); }
+  if (pcMode === 'pc') { tutorial.opened(pcTab); if (pcTab === 'meng' && vandaag) vandaag.note('meng'); if (!UNLOCK[pcTab] || UNLOCK[pcTab].ok()) tips.show('tab:' + pcTab); }
   const body = $('winbody'); const title = $('wintitle');
   const fmt = (n) => 'W ' + n.toLocaleString('nl-NL');
   if (pcMode === 'van') {
@@ -4345,7 +4361,7 @@ blokaas = createBlokaas({ letter: (n, l) => cjibPost && cjibPost.issue('blokaas'
 // test hooks: __sme.startLevel('kroketkade') jumps into a mission (skips Chapter 0), __sme.own('spekbuurt', 'kroketkade') marks territories owned
 const startLevel = (id) => { if (!['russian', 'free'].includes(state.step)) state.step = 'free'; if (!state.kit.includes('maboota')) giveMaboota(); closePC(); mission.enter(id); };
 const ownTerritories = (...ids) => { for (const id of ids) mission.setOwned(id); updateObjective(); writeSave(); };
-vandaag = createVandaag({ state, econ, rank: () => rankNow(), tutorial: () => tutorial.active(), unlocked: (t) => (UNLOCK[t] ? UNLOCK[t].ok() : true), klusOpen: () => !!winkels && Object.keys(winkels.JOBS).some((b) => !((state.winkels || {}).jobs || {})[b]),
+vandaag = createVandaag({ state, econ, rank: () => rankNow(), tutorial: () => tutorial.active(), unlocked: (t) => (UNLOCK[t] ? UNLOCK[t].ok() : true) && onDesk(t), klusOpen: () => !!winkels && Object.keys(winkels.JOBS).some((b) => !((state.winkels || {}).jobs || {})[b]),
   rep: (id) => brep.get(id), wear: () => garage.ensure().wear, owing: () => bills.owing(), addMoney, addRep: (n) => { econ.ensure().rep += n; if (n === 5 && stats) stats.add('goals'); }, toast, beep, save: () => writeSave(),
   isTouch: () => document.body.classList.contains('touch'), extra: () => (verhaal ? `<div class="vd-story">${verhaal.line(true)}</div>` : '') + (top10 ? top10.vandaagHTML() : ''),
   hidden: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || (buurt && buurt.isOpen()) });
@@ -4353,7 +4369,7 @@ const TAB_NEW = { potjes: "Eddy's Potjes: put your blends in jars and get them o
   plan: 'The Plannenbord: night jobs on rival joints, quiet ones and loud ones.', bills: 'Rekeningen: what Maandag will cost you, and any open bills.', rep: 'Buurten: what each neighbourhood thinks of you, and what that changes.',
   beurs: 'The Kruidenbeurs: buy spice for the Naknikim to mix. Prices move every day.', meng: 'The Mengkamer: which blend the Naknikim mix.', rapport: 'The Dagrapport: what the clients paid, and how the gangs feel about you.',
   jobs: 'The Klusbord: delivery jobs for a bit of extra cash.', ideas: 'The Ideeënboek: every trick you learn from the street.', woning: 'Your woning: furniture, outfits and knacks.', loods: 'De Loods: build the warehouse out, step by step.', buurt: 'The Buurtkaart: every shop on the block, and when it is open.' };
-const tabOpen = (id) => (!pcHidden.includes(id) || state.table) && (id !== 'potjes' || !!(potjes && potjes.visible())) && tutorial.showTab(id) && !(UNLOCK[id] && !UNLOCK[id].ok());
+const tabOpen = (id) => (!pcHidden.includes(id) || state.table) && (id !== 'potjes' || !!(potjes && potjes.visible())) && tutorial.showTab(id) && onDesk(id) && !(UNLOCK[id] && !UNLOCK[id].ok());
 let unlockT = 0;
 let pchT = 0;
 function checkUnlocks(dt) { // a PC program that just opened up gets a card with "Laat zien" (js/hub.js)
@@ -4374,8 +4390,8 @@ function dueToday() { // what the day strip and Overzicht say is coming
 }
 function goalSpot(id) { // where a Vandaag goal happens on the street
   const pc = { x: -8.8, z: -15.4, name: 'the Kaasdows pc' };
-  if (['order', 'krant', 'haggle', 'bills', 'repair'].includes(id)) return pc;
-  if (id === 'rit') return { x: oof.position.x, z: oof.position.z + 2.4, name: 'the Oofmobiel' };
+  if (['order', 'buy', 'meng', 'krant', 'haggle', 'bills', 'repair'].includes(id)) return pc;
+  if (id === 'rit' || id === 'dag') return { x: oof.position.x, z: oof.position.z + 2.4, name: 'the Oofmobiel' };
   if (id === 'rack') return { x: -4.6, z: -20.5, name: 'the racks in De Loods' };
   if (id === 'naknik' && naknikim[0]) return { x: naknikim[0].position.x, z: naknikim[0].position.z, name: 'a Naknik' };
   const wd = world ? world.cal().wd : 0, open = bfolk.folk.filter((f) => f.b.open.includes(wd));
@@ -4433,7 +4449,7 @@ verhaal = createVerhaal({ actGate, openPC: (t) => openPC(t), hasHal: () => !!(lo
   } });
 hux = createHudLayout({ state, day: () => econ.ensure().day, busy: () => !!(state.inDialogue || choiceOpen),
   tabs: () => state.step === "free" && !tutorial.active() && !mission.active && !tripOn(), main: () => (verhaal ? verhaal.line() : ''), storyGo: () => verhaal && verhaal.go(), storyCard: () => (verhaal ? verhaal.cardHTML() : ''), todo: () => (autobestel && autobestel.objective() ? [] : pcHelp ? pcHelp.todo() : []), // driving Tryshtahn's order car: the card shows only the delivery
-  vandaag: () => { if (!vandaag) return null; const v = vandaag.ensure(); return { goals: (v.goals || []).map((g) => ({ id: g.id, done: !!g.done, label: vandaag.GOALS[g.id] ? vandaag.GOALS[g.id].label(g.n) : g.id })) }; },
+  vandaag: () => { if (!vandaag) return null; const v = vandaag.ensure(); return { goals: (v.goals || []).map((g) => ({ id: g.id, done: !!g.done, label: vandaag.labelOf(g) })), note: vandaag.weekNote() }; },
   goTo: (id) => hub && hub.goTo(id), toPC: () => hub && hub.goTo("order") });
 hub = createHub({ verhaal: () => verhaal, THREE, state, econ, world: () => world, bills: () => bills, brep: () => brep, vandaag: () => vandaag, winkels: () => winkels, buurt: () => buurt, openPC: (t) => { if (pcHelp && TAB_NEW[t]) pcHelp.pulseNext(t); openPC(t); }, camera, player, toast, beep, save: () => writeSave(),
   blocked: () => state.step === 'title' || state.inDialogue || choiceOpen || mission.active || tripOn() || isPaused() || (state.inPC && !hub.isOpen()),

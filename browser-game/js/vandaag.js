@@ -24,7 +24,15 @@ const GOALS = {
   buurt: { r: 2, label: () => 'Win the Kipkruidenkade over a little (+3)', n: [3], kind: 'poll', val: (c) => Math.floor(c.rep('kade')) },
   repair: { r: 0, label: () => 'Get the Oofmobiel fixed at Garage Mo', n: [1], kind: 'poll', val: (c) => (c.wear() < 5 ? 1 : 0), abs: true, when: (c) => c.wear() >= 30, must: true },
   bills: { r: 0, label: () => 'Pay your open bills (Rekeningen)', n: [1], kind: 'poll', val: (c) => (c.owing() ? 0 : 1), abs: true, when: (c) => c.owing() > 0, must: true },
+  // week one (lead designer P3, 2026-12-06): the loop in order, not three random chores (see GUIDED_DAYS below)
+  buy: { r: 0, label: () => '<b>Buy</b>: order spice on the Kruidenbeurs', n: [1], kind: 'note', guided: true },
+  meng: { r: 0, label: () => '<b>Mix</b>: check tonight\'s blend in the Mengkamer', n: [1], kind: 'note', guided: true },
+  dag: { r: 0, label: (n, c) => (c && c.state.drives && Object.keys(c.state.drives).length ? '<b>Deliver or raid</b>: a delivery run, a Klusbord order, or take a joint' : '<b>Raid</b>: take a joint (the Oofmobiel is out front)'), n: [1], kind: 'poll', guided: true,
+    val: (c) => { const t = c.econ.today().did; return t.rit || t.levering || (c.state.vandaag && c.state.vandaag.raid === c.econ.ensure().day) ? 1 : 0; } },
 };
+// The first GUIDED_DAYS market days after the tour, Shooki's card walks the loop instead of rolling goals: buy, mix, then
+// deliver or raid (a raid takes the whole day, so it is one or the other). Saves from before this, and New Game+, skip it.
+export const GUIDED_DAYS = 5;
 const rng = (seed) => { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
@@ -38,9 +46,13 @@ export function createVandaag(deps) {
   const rank = () => Math.max(0, Math.min(4, deps.rank()));
   const nFor = (G) => G.n[Math.min(rank(), G.n.length - 1)];
   const valOf = (G) => { try { return G.val(ctx); } catch (e) { return 0; } };
+  const guided = () => { const v = S(); return v.g != null && v.g < GUIDED_DAYS; };
   function roll(d) {
     const v = S(), r = rank(), R = rng(d * 7919 + (v.seed || (v.seed = 1 + Math.floor(Math.random() * 1e6))));
-    const ok = Object.entries(GOALS).filter(([, G]) => r >= G.r && (!G.when || (() => { try { return G.when(ctx); } catch (e) { return false; } })()));
+    if (v.g == null) v.g = v.day == null && !state.ngp ? 0 : GUIDED_DAYS; // a fresh game gets week one; an older save or New Game+ does not
+    else if (v.g < GUIDED_DAYS) v.g++;
+    if (guided()) { v.day = d; v.bonus = false; v.goals = ['buy', 'meng', 'dag'].map((id) => ({ id, n: 1, base: 0, prog: 0, done: false })); render(true); return; }
+    const ok = Object.entries(GOALS).filter(([, G]) => !G.guided && r >= G.r && (!G.when || (() => { try { return G.when(ctx); } catch (e) { return false; } })()));
     const must = ok.filter(([, G]) => G.must).map(([id]) => id), pool = ok.filter(([, G]) => !G.must).map(([id]) => id);
     const pick = must.slice(0, 1); // one chore at most (fix the van, pay the bills)
     const fresh = pool.filter((id) => GOALS[id].r === r); // at least one that fits the rank you just reached
@@ -64,7 +76,10 @@ export function createVandaag(deps) {
   function pay(g) { const w = RANK_PAY[rank()]; deps.addMoney(w); if (deps.addRep) deps.addRep(5); deps.beep && deps.beep(880, 0.06, 'triangle', 0.04); flash(g.id, w); }
   function note(kind, data) {
     if (!live()) return; const v = S(); if (v.day !== econ.ensure().day) return;
+    if (kind === 'raid') v.raid = v.day; // week one's "deliver or raid" counts any raid you come back from
+    const alias = { order: 'buy' }[kind];
     for (const g of v.goals) { if (g.done || GOALS[g.id].kind !== 'note') continue;
+      if (g.id === alias) g.prog = Math.min(g.n, g.prog + 1);
       if (g.id === kind && !(kind === 'raid' && data && !/^(S|A|B)/.test(data))) g.prog = Math.min(g.n, g.prog + 1); }
     check(); render();
   }
@@ -94,17 +109,17 @@ body.touch #vandaag{top:auto;bottom:auto;top:calc(150px + env(safe-area-inset-to
   el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.vd-h')) { folded = !isFolded(); render(); } });
   let peekUntil = 0, goalsKey = ''; // folded to a pill by default (UI pass 2026-11-29); it opens for a few seconds when a goal ticks or new goals arrive
   const isFolded = () => (performance.now() < peekUntil ? false : folded === null ? true : folded);
-  function flash(id, w) { popId = id; peekUntil = performance.now() + 5000; render(); setTimeout(() => { popId = null; }, 900); deps.toast('VANDAAG', `${GOALS[id].label(S().goals.find((g) => g.id === id).n)}: done. +${fmt(w)}`, 2.5); }
+  function flash(id, w) { popId = id; peekUntil = performance.now() + 5000; render(); setTimeout(() => { popId = null; }, 900); deps.toast('VANDAAG', `${GOALS[id].label(S().goals.find((g) => g.id === id).n, ctx).replace(/<[^>]+>/g, '')}: done. +${fmt(w)}`, 2.5); }
   let last = '';
   function render(force) {
     const v = S(), show = live() && v.goals.length && !deps.hidden();
     if (!show) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
     const gk = v.goals.map((g) => g.id).join(','); if (gk !== goalsKey) { if (goalsKey) peekUntil = performance.now() + 7000; goalsKey = gk; }
     const done = v.goals.filter((g) => g.done).length, w = RANK_PAY[rank()];
-    const html = `<div class="vd-h"><img src="./assets/face_shooki_sq.jpg" alt=""><div class="vd-t">Shooki · vandaag<b>${done === v.goals.length ? 'Klaar voor vandaag!' : 'Three things for today'}</b></div><div class="vd-n">${done}/${v.goals.length}</div></div>
-      <ul>${v.goals.map((g) => { const G = GOALS[g.id], cnt = g.n > 1 && !g.done && !G.money ? ` <em>${G.abs ? Math.min(g.n, Math.max(0, valOf(G))) : g.prog}/${g.n}</em>` : ''; return `<li class="${g.done ? 'ok' : ''}${popId === g.id ? ' pop' : ''}"><i></i><span>${G.label(g.n)}${cnt}</span><small>${g.done ? '' : '+' + fmt(w)}</small></li>`; }).join('')}</ul>
+    const html = `<div class="vd-h"><img src="./assets/face_shooki_sq.jpg" alt=""><div class="vd-t">Shooki · vandaag<b>${done === v.goals.length ? 'Klaar voor vandaag!' : guided() ? `Week one · day ${v.g + 1} of ${GUIDED_DAYS}` : 'Three things for today'}</b></div><div class="vd-n">${done}/${v.goals.length}</div></div>
+      <ul>${v.goals.map((g) => { const G = GOALS[g.id], cnt = g.n > 1 && !g.done && !G.money ? ` <em>${G.abs ? Math.min(g.n, Math.max(0, valOf(G))) : g.prog}/${g.n}</em>` : ''; return `<li class="${g.done ? 'ok' : ''}${popId === g.id ? ' pop' : ''}"><i></i><span>${G.label(g.n, ctx)}${cnt}</span><small>${g.done ? '' : '+' + fmt(w)}</small></li>`; }).join('')}</ul>
       ${deps.extra ? deps.extra() : ''}
-      <div class="vd-f">${v.bonus ? `All three done${v.streak > 1 ? `, ${v.streak} days in a row` : ''}. New goals tomorrow.` : `All three: +${fmt(w * 2)} bonus. New ones every market day.`}</div>`;
+      <div class="vd-f">${guided() ? '<b>Buy → mix → deliver or raid.</b> That\'s the whole trade, bro. ' : ''}${v.bonus ? `All three done${v.streak > 1 ? `, ${v.streak} days in a row` : ''}. New goals tomorrow.` : `All three: +${fmt(w * 2)} bonus. New ones every market day.`}</div>`;
     if (el.style.display !== 'block') el.style.display = 'block';
     if (innerWidth <= 600 && innerHeight > innerWidth) { // a phone held upright: under the objective box, clear of SHMOKIA
       const ob = document.getElementById('objective'); let bot = 0; if (ob && ob.style.opacity !== '0') for (const e of [ob, ...ob.querySelectorAll('*')]) { const r = e.getBoundingClientRect(); if (r.height) bot = Math.max(bot, r.bottom); } const dsE = document.getElementById('dstrip'); if (dsE && dsE.style.display === 'block') bot = Math.max(bot, dsE.getBoundingClientRect().bottom); const y = Math.round(bot ? bot + 14 : 110) + 'px';
@@ -115,5 +130,7 @@ body.touch #vandaag{top:auto;bottom:auto;top:calc(150px + env(safe-area-inset-to
   }
   let t = 0;
   function update(dt) { t += dt; if (t < 0.4) return; t = 0; check(); render(); }
-  return { update, note, roll, render, ensure: S, GOALS, el };
+    const labelOf = (g) => (GOALS[g.id] ? GOALS[g.id].label(g.n, ctx) : g.id);
+  const weekNote = () => (guided() ? `Week one, day ${S().g + 1} of ${GUIDED_DAYS}: buy → mix → deliver or raid. That's the whole trade.` : '');
+  return { update, note, roll, render, ensure: S, GOALS, el, guided, labelOf, weekNote };
 }
