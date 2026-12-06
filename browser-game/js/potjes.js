@@ -272,12 +272,12 @@ export function createPotjes(deps) {
   function html() {
     const P = ensure(), r = deps.rank(), b = built(), crewN = crew().length, cap = capacity();
     let h = CSS + `<div class="pj-hero">${logoSVG('eddy', 64)}<div style="flex:1;position:relative"><h3>Eddy's Kruiden · potjes voor heel Kaasland</h3>
-      <small>${b ? `Potjeslijn in De Overkapping${auto() ? ' with the Vulautomaat' : ' (hand doser)'} · ${crewN} vuller${crewN === 1 ? '' : 's'} at the line` : 'From a blue bag to a supermarket shelf.'}</small>
+      <small>${b ? `De Vulhal: potjeslijn${auto() ? ' with the Vulautomaat' : ' (hand doser)'} · ${crewN} vuller${crewN === 1 ? '' : 's'} at the line` : 'From a blue bag to a supermarket shelf.'}</small>
       <div class="pj-gel" title="Bekendheid: how many shoppers know the name. Campaigns raise it, it fades a little every day."><i style="width:${P.aw.toFixed(1)}%"></i><b>Bekendheid ${Math.floor(P.aw)} / 100</b></div></div></div>`;
     if (!b) {
-      const need = [['Kruidenbaron rank', r >= 3], ['De Overkapping', loods.has('tent')], ['Tweede mengtafel', loods.has('tafel2')], ['The Potjeslijn (De Loods tab, W 120.000)', false]];
+      const need = [['Kruidenbaron rank', r >= 3], ['De Overkapping', loods.has('tent')], ['Tweede mengtafel', loods.has('tafel2')], ['De Vulhal + potjeslijn, the next extension of De Hal (De Loods tab, W 150.000)', false]];
       h += `<div class="well" style="margin-top:8px"><b>The bulk trade only goes so far.</b> The joints take what they take. A jar of 100 g of Kip Shoarma kruiden on a supermarket shelf pays two to three times what the same 100 grams earn in a blue bag, and there are seven hundred supermarkets in Kaasland.<br><br>
-        <b>What you need:</b><br>${need.map(([t, ok]) => `${ok ? '✔' : '✘'} ${t}`).join('<br>')}<br><br><small>The Potjeslijn brings four new Naknik places (the vullers). Later: the Vulautomaat (2.5× the jars) and, for a Spice Master, the Avondploeg (four more).</small></div>`;
+        <b>What you need:</b><br>${need.map(([t, ok]) => `${ok ? '✔' : '✘'} ${t}`).join('<br>')}<br><br><small>De Vulhal brings four new Naknik places (the vullers): they carry the glass in, feed the hopper, box the jars in cartons with your logo and rack the boxes. Later: the Vulautomaat (2.5× the jars) and, for a Spice Master, the Avondploeg (four more).</small></div>`;
       h += `<div class="pj-h">Who sells in Kaasland</div><div class="pj-grid">${CHAINS.map((c) => `<div class="pj-card off"><div class="pj-top">${logoSVG(c.id, 46)}<div><div class="pj-name">${c.name}</div><div class="pj-slog">${c.slogan}</div></div></div><div>${c.note}</div></div>`).join('')}</div>`;
       return h;
     }
@@ -344,93 +344,158 @@ export function createPotjes(deps) {
     body.querySelectorAll('[data-pjcamp]').forEach((b) => b.onclick = () => { const [id, c] = b.dataset.pjcamp.split(':'); msg(campaign(id, c || null, b)); });
   }
 
-  // ------------------------------------------------------------------ the line in De Overkapping (tent-local coordinates)
-  const { THREE } = deps;
-  const g = new THREE.Group(); g.visible = false; loods.tentGroup.add(g);
-  const autoG = new THREE.Group(), handG = new THREE.Group(), shift2 = new THREE.Group(); g.add(autoG, handG, shift2);
+  // ------------------------------------------------------------------ De Vulhal: the annex on the truck yard (world coords)
+  // The next extension after De Overkapping (js/loods.js 'potjeslijn'): through a door in De Hal's east wall. Inside: the jar
+  // line along z -40 (glass pallet, aanvoertafel, belt, doser or Vulautomaat, capping tower, labeller), the box table where
+  // the jars go into cartons with Eddy's logo, the carton pallet, and racking on the north wall where the boxes are stored.
+  // The vullers do every step (js/naknikwork.js jarJob): 0 glass trays to the belt, 1 blue bags into the hopper, 2 jars into
+  // cartons onto the pallet, 3 cartons from the pallet onto the racking.
+  const { THREE } = deps, V = loods.VUL;
+  const G = new THREE.Group(); G.visible = false; deps.scene.add(G);
+  const hi = new THREE.Group(); G.add(hi); // the roof and the south wall: lifted while Eddy is inside
   const MC = {}; const mt = (c, o) => { const k = c + (o ? JSON.stringify(o) : ''); return MC[k] || (MC[k] = deps.lam({ color: c, ...(o || {}) })); };
-  const Z = -2.2, X0 = -29.2, X1 = -13.8, BY = 0.9; // belt line, its ends, belt height
-  const steel = mt(0x9aa4ae), dark = mt(0x2a2c30), cream = mt(0xf2ead8);
-  // the belt: frame, rails, legs, rollers at the ends
-  deps.box(X1 - X0, 0.06, 0.5, dark, (X0 + X1) / 2, BY, Z, g);
-  for (const dz of [-0.28, 0.28]) deps.box(X1 - X0 + 0.1, 0.12, 0.05, steel, (X0 + X1) / 2, BY + 0.03, Z + dz, g, false);
-  for (let x = X0 + 0.3; x <= X1; x += 1.6) for (const dz of [-0.24, 0.24]) deps.box(0.06, BY, 0.06, steel, x, BY / 2, Z + dz, g, false);
-  for (const x of [X0, X1]) { const r = deps.cyl(0.06, 0.06, 0.5, steel, x, BY, Z, g, 10); r.rotation.x = Math.PI / 2; }
-  // 1. glass in: a pallet of shrink-wrapped trays of empty jars
-  deps.box(1.2, 0.14, 1.0, mt(0xc49a62), -30.0, 0.07, Z, g);
-  deps.box(1.1, 1.1, 0.95, mt(0xcfe6f2, { transparent: true, opacity: 0.6 }), -30.0, 0.7, Z, g);
-  for (let y = 0.3; y < 1.25; y += 0.22) deps.box(1.12, 0.02, 0.97, mt(0x8ab8d8), -30.0, y, Z, g, false);
-  deps.box(1.0, 0.85, 0.7, steel, -28.6, 0.42, Z, g); // the unscrambler table
-  // 2a. the hand doser: a hopper on a stand, three spouts
-  { deps.box(1.0, 0.06, 0.8, steel, -25.5, 1.7, Z, handG); for (const dx of [-0.42, 0.42]) for (const dz of [-0.34, 0.34]) deps.box(0.05, 1.7, 0.05, steel, -25.5 + dx, 0.85, Z + dz, handG, false);
-    const hop = deps.cyl(0.42, 0.12, 0.7, steel, -25.5, 2.15, Z, handG, 16); hop.userData.k = 'hop';
-    const sp = deps.cyl(0.4, 0.4, 0.04, mt(0xc9773a), -25.5, 2.46, Z, handG, 16); sp.userData.k = 'spice';
-    for (const dx of [-0.25, 0, 0.25]) deps.cyl(0.03, 0.02, 0.6, steel, -25.5 + dx, 1.35, Z, handG, 6); }
-  // 2b. the Vulautomaat: a rotary table with a star wheel under twelve spouts, a big hopper, a control cabinet
-  const rotor = new THREE.Group(); rotor.position.set(-25.5, BY + 0.12, Z - 0.05); autoG.add(rotor);
-  { deps.cyl(0.75, 0.8, BY + 0.05, mt(0x6a7480), -25.5, (BY + 0.05) / 2, Z - 0.05, autoG, 20);
+  const B = (w, h, d, m, x, y, z, p = G, sh = true) => deps.box(w, h, d, m, x, y, z, p, sh);
+  const H = 5.2, VW = V.x1 - V.x0, VD = V.z1 - V.z0, CX = (V.x0 + V.x1) / 2, CZ = (V.z0 + V.z1) / 2, WEST_END = -35.4;
+  const rib = (base, r) => { const t = deps.canvasTex(128, 32, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); g.fillStyle = r; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 3, h); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const lowT = rib('#5a7088', '#4a5e74'), hiT = rib('#a8acb0', '#989ca2');
+  const wallM = (t, len) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(len / 2, 1); return deps.lam({ map: c }); };
+  const steel = mt(0x9aa4ae), dark = mt(0x2a2c30), blueU = mt(0x2a5aa8), orangeB = mt(0xe8742a);
+  { // floor, walls, roof
+    const ft = deps.canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c4c8cc'; g.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { const v = 170 + Math.random() * 40; g.fillStyle = `rgba(${v},${v},${v},0.25)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.strokeStyle = 'rgba(90,90,90,.25)'; g.strokeRect(0, 0, w, h); });
+    ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(VW / 4, VD / 4);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(VW, VD), deps.lam({ map: ft, color: 0xa8acb0 })); fl.rotation.x = -Math.PI / 2; fl.position.set(CX, 0.07, CZ); fl.receiveShadow = true; G.add(fl);
+    for (const z of [-36.0, -40.9, -42.3]) B(VW - 1.0, 0.01, 0.1, mt(0xf2b21a), CX, 0.08, z, G, false); // walkways
+    const wall = (len, x, z, ry, p) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g); B(len, 2.4, 0.15, wallM(lowT, len), 0, 1.2, 0, g); B(len, H - 2.4, 0.15, wallM(hiT, len), 0, 2.4 + (H - 2.4) / 2, 0, g); for (let k = 0; k <= Math.round(len / 4.4); k++) B(0.3, H, 0.3, mt(0x3a3e44), -len / 2 + k * (len / Math.round(len / 4.4)), H / 2, 0.15, g); return g; };
+    wall(VW, CX, V.z0, 0, G); wall(VD, V.x1, CZ, -Math.PI / 2, G); wall(WEST_END - V.z0, V.x0, (V.z0 + WEST_END) / 2, Math.PI / 2, G);
+    B(VW, 0.6, 0.15, mt(0x5a7088), CX, 0.3, V.z1, G); // the cut-away south wall
+    B(VW, H - 0.6, 0.15, wallM(hiT, VW), CX, 0.6 + (H - 0.6) / 2, V.z1, hi);
+    const rt = rib('#7a8290', '#6a7280'); rt.repeat.set(VW / 1.5, 1); B(VW + 0.6, 0.22, VD + 0.6, deps.lam({ map: rt }), CX, H + 0.11, CZ, hi);
+    for (let k = 0; k < 3; k++) B(1.4, 0.4, 1.0, mt(0x8a8f94), V.x0 + 3 + k * 4.5, H + 0.4, CZ, hi);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.1), deps.lam({ map: deps.signTex([{ t: "EDDY'S · DE VULHAL", size: 46 }], '#2a1a0e', '#f2b21a', 640, 110) })); sg.position.set(CX, 3.6, V.z1 + 0.1); hi.add(sg);
+    const sn = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 0.8), deps.lam({ map: deps.signTex([{ t: "EDDY'S KRUIDEN · POTJESLIJN", size: 40 }], '#c2412d', '#ffe9a8', 768, 116) })); sn.position.set(CX, 3.9, V.z0 + 0.12); G.add(sn);
+  }
+  const light = new THREE.PointLight(0xfff0d8, 0, 24, 1.2); light.position.set(CX, 4.4, CZ); G.add(light);
+  // ---- the line
+  const LZ = -38.6, X0 = 13.95, X1 = 20.4, BY = 0.9, FX = 15.2, CAPX = 17.2, LABX = 18.7; // belt line, ends, height; doser, capper, labeller
+  B(X1 - X0, 0.06, 0.5, dark, (X0 + X1) / 2, BY, LZ);
+  for (const dz of [-0.28, 0.28]) B(X1 - X0 + 0.1, 0.12, 0.05, steel, (X0 + X1) / 2, BY + 0.03, LZ + dz, G, false);
+  for (let x = X0 + 0.3; x <= X1; x += 1.6) for (const dz of [-0.24, 0.24]) B(0.06, BY, 0.06, steel, x, BY / 2, LZ + dz, G, false);
+  for (const x of [X0, X1]) { const r = deps.cyl(0.06, 0.06, 0.5, steel, x, BY, LZ, G, 10); r.rotation.x = Math.PI / 2; }
+  // glass in: a pallet of shrink-wrapped trays of empty jars, and the aanvoertafel where the trays are opened onto the belt
+  B(1.2, 0.14, 1.0, mt(0xc49a62), 12.2, 0.07, LZ);
+  const glassStack = B(1.1, 1.1, 0.95, mt(0xcfe6f2, { transparent: true, opacity: 0.6 }), 12.2, 0.7, LZ);
+  for (let y = 0.3; y < 1.25; y += 0.22) B(1.12, 0.02, 0.97, mt(0x8ab8d8), 12.2, y, LZ, G, false);
+  B(0.9, 0.85, 0.7, steel, 13.5, 0.42, LZ);
+  const trayOnTable = B(0.5, 0.06, 0.4, mt(0xc8a070), 13.5, 0.88, LZ, G, false);
+  // the hand doser: a hopper on a stand, three spouts
+  const handG = new THREE.Group(), autoG = new THREE.Group(), shift2 = new THREE.Group(); G.add(handG, autoG, shift2);
+  { B(1.0, 0.06, 0.8, steel, FX, 1.7, LZ, handG); for (const dx of [-0.42, 0.42]) for (const dz of [-0.34, 0.34]) B(0.05, 1.7, 0.05, steel, FX + dx, 0.85, LZ + dz, handG, false);
+    deps.cyl(0.42, 0.12, 0.7, steel, FX, 2.15, LZ, handG, 16); const sp = deps.cyl(0.4, 0.4, 0.04, mt(0xc9773a), FX, 2.46, LZ, handG, 16); sp.userData.k = 'spice';
+    for (const dx of [-0.25, 0, 0.25]) deps.cyl(0.03, 0.02, 0.6, steel, FX + dx, 1.35, LZ, handG, 6); }
+  // the Vulautomaat: a rotary table with a star wheel under twelve spouts, a big hopper, a control cabinet
+  const rotor = new THREE.Group(); rotor.position.set(FX, BY + 0.12, LZ - 0.05); autoG.add(rotor);
+  { deps.cyl(0.75, 0.8, BY + 0.05, mt(0x6a7480), FX, (BY + 0.05) / 2, LZ - 0.05, autoG, 20);
     deps.cyl(0.72, 0.72, 0.06, steel, 0, 0, 0, rotor, 24);
     for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; deps.cyl(0.035, 0.035, 0.5, steel, Math.cos(a) * 0.55, 0.45, Math.sin(a) * 0.55, rotor, 6); }
-    deps.cyl(0.5, 0.15, 0.8, steel, -25.5, 2.2, Z - 0.05, autoG, 18); deps.cyl(0.48, 0.48, 0.04, mt(0xc9773a), -25.5, 2.58, Z - 0.05, autoG, 18);
-    deps.cyl(0.06, 0.06, 0.9, steel, -25.5, 1.45, Z - 0.05, autoG, 8);
-    deps.box(0.6, 1.6, 0.4, mt(0xe8e8e0), -24.3, 0.8, Z - 0.75, autoG);
-    deps.box(0.36, 0.24, 0.02, mt(0x2a8ad8, { emissive: 0x103a6a }), -24.3, 1.25, Z - 0.54, autoG, false);
-    for (const [c, x] of [[0x3ad04a, -24.42], [0xd8302a, -24.18]]) deps.cyl(0.035, 0.035, 0.03, mt(c, { emissive: c }), x, 0.95, Z - 0.54, autoG, 8).rotation.x = Math.PI / 2; }
-  // 3. the capping tower, 4. the labeller with its roll, 5. the carton table
-  deps.box(0.5, 1.5, 0.45, mt(0x2a5aa8), -22.6, 0.75 + 0.2, Z - 0.5, g); deps.box(0.6, 0.2, 0.3, mt(0x2a5aa8), -22.6, 1.45, Z - 0.15, g);
-  deps.box(0.1, 0.9, 0.1, steel, -22.6, 2.0, Z - 0.5, g); deps.box(0.3, 0.3, 0.3, mt(0xc2412d), -22.6, 2.5, Z - 0.5, g); // the cap hopper: red lids
-  deps.box(0.7, 1.1, 0.4, mt(0xe8e8e0), -19.6, 0.55, Z - 0.5, g);
-  const roll = deps.cyl(0.22, 0.22, 0.14, mt(0xf4b81a), -19.6, 1.3, Z - 0.42, g, 18); roll.rotation.x = Math.PI / 2;
-  deps.box(1.6, 0.06, 0.8, steel, -16.6, 0.8, Z + 0.75, g); for (const dx of [-0.72, 0.72]) deps.box(0.05, 0.8, 0.7, steel, -16.6 + dx, 0.4, Z + 0.75, g, false);
-  const ctex = deps.canvasTex(128, 96, (c) => { c.fillStyle = '#c8a070'; c.fillRect(0, 0, 128, 96); c.fillStyle = '#a07a48'; c.fillRect(0, 44, 128, 8); c.fillStyle = '#f4b81a'; c.fillRect(20, 14, 88, 30); c.strokeStyle = '#7a1712'; c.lineWidth = 3; c.strokeRect(20, 14, 88, 30); c.fillStyle = '#7a1712'; c.font = 'bold 20px Georgia'; c.textAlign = 'center'; c.fillText("EDDY'S", 64, 36); c.font = 'bold 12px Arial'; c.fillStyle = '#3a2a1a'; c.fillText('24 × KRUIDEN', 64, 72); });
+    deps.cyl(0.5, 0.15, 0.8, steel, FX, 2.2, LZ - 0.05, autoG, 18); const sp = deps.cyl(0.48, 0.48, 0.04, mt(0xc9773a), FX, 2.58, LZ - 0.05, autoG, 18); sp.userData.k = 'spice';
+    deps.cyl(0.06, 0.06, 0.9, steel, FX, 1.45, LZ - 0.05, autoG, 8);
+    B(0.6, 1.6, 0.4, mt(0xe8e8e0), FX + 1.3, 0.8, LZ - 0.75, autoG);
+    B(0.36, 0.24, 0.02, mt(0x2a8ad8, { emissive: 0x103a6a }), FX + 1.3, 1.25, LZ - 0.54, autoG, false);
+    for (const [c, x] of [[0x3ad04a, FX + 1.18], [0xd8302a, FX + 1.42]]) deps.cyl(0.035, 0.035, 0.03, mt(c, { emissive: c }), x, 0.95, LZ - 0.54, autoG, 8).rotation.x = Math.PI / 2; }
+  // the capping tower (red lids) and the labeller with its roll
+  B(0.5, 1.5, 0.45, blueU, CAPX, 0.95, LZ - 0.5); B(0.6, 0.2, 0.3, blueU, CAPX, 1.45, LZ - 0.15);
+  B(0.1, 0.9, 0.1, steel, CAPX, 2.0, LZ - 0.5); B(0.3, 0.3, 0.3, mt(0xc2412d), CAPX, 2.5, LZ - 0.5);
+  B(0.7, 1.1, 0.4, mt(0xe8e8e0), LABX, 0.55, LZ - 0.5);
+  const roll = deps.cyl(0.22, 0.22, 0.14, mt(0xf4b81a), LABX, 1.3, LZ - 0.42, G, 18); roll.rotation.x = Math.PI / 2;
+  // the box table, and a stack of flat cartons beside it
+  B(1.6, 0.06, 0.7, steel, 19.0, 0.8, -36.6); for (const dx of [-0.72, 0.72]) B(0.05, 0.8, 0.6, steel, 19.0 + dx, 0.4, -36.6, G, false);
+  const ctex = deps.canvasTex(256, 192, (c) => {
+    c.fillStyle = '#c8a070'; c.fillRect(0, 0, 256, 192); c.fillStyle = '#b08858'; c.fillRect(0, 90, 256, 12);
+    c.save(); c.translate(64, 52); c.fillStyle = '#f4b81a'; c.strokeStyle = '#7a1712'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, -40); c.lineTo(42, 0); c.lineTo(0, 40); c.lineTo(-42, 0); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#d6201a'; c.beginPath(); c.ellipse(-4, -12, 14, 7, -0.6, 0, Math.PI * 2); c.fill(); c.fillStyle = '#7a1712'; c.fillRect(-44, 2, 88, 16); c.fillStyle = '#ffe9a8'; c.font = 'bold 13px Georgia'; c.textAlign = 'center'; c.fillText("EDDY'S", 0, 15); c.restore();
+    c.fillStyle = '#7a1712'; c.font = 'bold 30px Georgia'; c.textAlign = 'left'; c.fillText("EDDY'S", 118, 50); c.font = 'bold 15px Arial'; c.fillStyle = '#3a2a1a'; c.fillText('KRUIDEN', 120, 72);
+    c.font = 'bold 18px Arial'; c.textAlign = 'center'; c.fillText('24 × POTJES · DEZE KANT BOVEN ↑', 128, 150); c.font = '13px Arial'; c.fillText('Kipkruidenkade · Kaasland', 128, 174);
+  });
   const cartonM = deps.lam({ map: ctex });
-  for (const dx of [-0.45, 0.05, 0.5]) deps.box(0.42, 0.3, 0.32, cartonM, -16.6 + dx, 0.98, Z + 0.75, g);
-  // 6. the output pallet: cartons stack up with the jars in stock
-  deps.box(1.2, 0.14, 1.0, mt(0xc49a62), -12.9, 0.07, Z, g);
-  const cartons = []; for (let lv = 0; lv < 5; lv++) for (let k = 0; k < 6; k++) { const c = deps.box(0.38, 0.28, 0.32, cartonM, -12.9 + (k % 3 - 1) * 0.4, 0.28 + lv * 0.29, Z + (k < 3 ? -0.18 : 0.18), g); c.visible = false; cartons.push(c); }
-  // the banner over the line
-  const ban = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.9), deps.lam({ map: deps.signTex([{ t: "EDDY'S KRUIDEN · POTJESLIJN", size: 40 }], '#c2412d', '#ffe9a8', 768, 116), side: THREE.DoubleSide }));
-  ban.position.set(-21.5, 3.9, Z); g.add(ban);
-  for (const dx of [-2.8, 2.8]) deps.box(0.02, 1.4, 0.02, dark, -21.5 + dx, 5.0, Z, g, false);
-  // the Avondploeg: anti-fatigue mats on the far side and a second stack of trays
-  for (const x of [-25.5, -23.6, -19.6, -16.2]) deps.box(0.8, 0.02, 0.6, mt(0x2a2a2a), x, 0.012, Z - 1.3, shift2, false);
-  for (const x of [-27.4, -25.5, -22.6, -17.0]) deps.box(0.8, 0.02, 0.6, mt(0x2a2a2a), x, 0.012, Z + 1.0, g, false);
-  // jars on the belt: glass, spice and a lid, as instances; spice shows after the doser, lids after the capper, labels after the labeller
-  const N = 52, SP = (X1 - X0) / N;
-  const jarG = new THREE.CylinderGeometry(0.075, 0.075, 0.16, 10), fillG = new THREE.CylinderGeometry(0.066, 0.066, 0.12, 10), lidG = new THREE.CylinderGeometry(0.08, 0.08, 0.035, 10), labG = new THREE.CylinderGeometry(0.077, 0.077, 0.07, 10, 1, true);
-  const iJar = new THREE.InstancedMesh(jarG, deps.lam({ color: 0xcfe6f2, transparent: true, opacity: 0.55 }), N), iFill = new THREE.InstancedMesh(fillG, deps.lam({ color: 0xc9773a }), N), iLid = new THREE.InstancedMesh(lidG, mt(0xc2412d), N), iLab = new THREE.InstancedMesh(labG, mt(0xf4b81a), N);
-  for (const m of [iJar, iFill, iLid, iLab]) { m.frustumCulled = false; g.add(m); }
+  B(0.6, 0.35, 0.5, mt(0xb89060), 17.6, 0.18, -36.3);
+  const onTable = [-0.45, 0.05].map((dx) => B(0.42, 0.3, 0.34, cartonM, 19.0 + dx, 0.98, -36.6));
+  // the carton pallet at the end of the line: it fills as the boxers bring cartons, the rackers empty it
+  B(1.2, 0.14, 1.0, mt(0xc49a62), 21.6, 0.07, -36.7);
+  const palBoxes = []; for (let lv = 0; lv < 2; lv++) for (let k = 0; k < 6; k++) { const c = B(0.38, 0.28, 0.32, cartonM, 21.6 + (k < 3 ? -0.18 : 0.18), 0.28 + lv * 0.29, -36.7 + (k % 3 - 1) * 0.4); c.rotation.y = Math.PI / 2; c.visible = false; palBoxes.push(c); }
+  let palN = 3;
+  const showPal = () => palBoxes.forEach((c, k) => { c.visible = k < palN; });
+  // the blue bags of blend for the hopper
+  B(1.2, 0.14, 1.0, mt(0xc49a62), FX, 0.07, -41.4);
+  const bagM = mt(0x2a5aa8); for (let k = 0; k < 8; k++) B(0.5, 0.16, 0.36, bagM, FX + (k % 2 ? 0.27 : -0.27), 0.22 + Math.floor(k / 4) * 0.17, -41.4 + ((k % 4) < 2 ? -0.2 : 0.2));
+  // the racking for the boxes, on the north wall: four bays, three levels, the cartons as one instanced mesh
+  const RZ = -43.6, BAYX = [13.6, 16.35, 19.1], LEV = [0.06, 1.06, 2.06];
+  for (const bx of BAYX) { for (const dx of [-1.35, 1.35]) for (const dz of [-0.5, 0.5]) B(0.08, 3.2, 0.08, blueU, bx + dx, 1.6, RZ + dz, G, false); for (const y of [1.0, 2.0, 3.0]) for (const dz of [-0.5, 0.5]) B(2.7, 0.1, 0.06, orangeB, bx, y, RZ + dz, G, false); for (const y of [1.03, 2.03]) B(2.6, 0.03, 1.0, mt(0x8a8f94), bx, y, RZ, G, false); }
+  const SL = []; LEV.forEach((y) => [0, 1].forEach((up) => [-0.9, -0.45, 0, 0.45, 0.9].forEach((dx) => BAYX.forEach((bx) => SL.push([bx + dx, y + 0.15 + up * 0.31, RZ + 0.05]))))); // fills across the bays, bottom level first
+  const rackBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.3, 0.34), cartonM, SL.length); rackBoxes.castShadow = true; rackBoxes.frustumCulled = false; G.add(rackBoxes);
+  { const m4 = new THREE.Matrix4(); SL.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); rackBoxes.setMatrixAt(i, m4); }); rackBoxes.count = 0; }
+  let rackBonus = 0; // cartons a racker just put up (shown until the next refresh catches up)
+  // the Avondploeg: anti-fatigue mats on the far side
+  for (const [x, z] of [[13.4, -39.95], [16.2, -39.95], [18.2, -39.95], [20.0, -40.35]]) B(0.8, 0.02, 0.6, mt(0x2a2a2a), x, 0.085, z, shift2, false);
+  for (const [x, z] of [[12.85, -37.5], [14.6, -37.5], [17.6, -37.5], [21.0, -40.35]]) B(0.8, 0.02, 0.6, mt(0x2a2a2a), x, 0.085, z, G, false);
+  // jars on the belt: glass, spice and a lid, as instances; spice after the doser, lids after the capper, labels after the labeller
+  const N = 32, SPC = (X1 - X0) / N;
+  const iJar = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 10), deps.lam({ color: 0xcfe6f2, transparent: true, opacity: 0.55 }), N), iFill = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.066, 0.066, 0.12, 10), deps.lam({ color: 0xc9773a }), N), iLid = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.035, 10), mt(0xc2412d), N), iLab = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.077, 0.077, 0.07, 10, 1, true), mt(0xf4b81a), N);
+  for (const m of [iJar, iFill, iLid, iLab]) { m.frustumCulled = false; G.add(m); }
   const m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   let off = 0;
   function placeJars() {
     for (let i = 0; i < N; i++) {
-      const x = X0 + 0.2 + ((i * SP + off) % (X1 - X0 - 0.4)), y = BY + 0.03 + 0.08;
-      m4.makeTranslation(x, y, Z); iJar.setMatrixAt(i, m4);
-      m4.makeTranslation(x, y - 0.015, Z); iFill.setMatrixAt(i, x > -25.4 ? m4 : zero);
-      m4.makeTranslation(x, y + 0.095, Z); iLid.setMatrixAt(i, x > -22.5 ? m4 : zero);
-      m4.makeTranslation(x, y, Z); iLab.setMatrixAt(i, x > -19.5 ? m4 : zero);
+      const x = X0 + 0.2 + ((i * SPC + off) % (X1 - X0 - 0.4)), y = BY + 0.11;
+      m4.makeTranslation(x, y, LZ); iJar.setMatrixAt(i, m4);
+      m4.makeTranslation(x, y - 0.015, LZ); iFill.setMatrixAt(i, x > FX + 0.1 ? m4 : zero);
+      m4.makeTranslation(x, y + 0.095, LZ); iLid.setMatrixAt(i, x > CAPX + 0.1 ? m4 : zero);
+      m4.makeTranslation(x, y, LZ); iLab.setMatrixAt(i, x > LABX + 0.1 ? m4 : zero);
     }
     for (const m of [iJar, iFill, iLid, iLab]) m.instanceMatrix.needsUpdate = true;
   }
   placeJars();
-  const sol = deps.solid(X0 - 1.4, X1 + 1.5, -28.4 + Z - 0.45, -28.4 + Z + 0.45); sol.off = true; // world coords (the tent group sits at HZ -28.4)
-  const capSol = deps.solid(-17.5, -15.7, -28.4 + Z + 0.35, -28.4 + Z + 1.2); capSol.off = true;
-  const autoSol = deps.solid(-26.4, -23.9, -28.4 + Z - 0.95, -28.4 + Z + 0.45); autoSol.off = true;
-  let applyT = 0, lastFill = '';
+  // walls and machines block walking (world)
+  const sols = [
+    deps.solid(V.x0 - 0.2, V.x1 + 0.3, V.z0 - 0.3, V.z0 + 0.1), deps.solid(V.x1 - 0.1, V.x1 + 0.3, V.z0, V.z1), deps.solid(V.x0, V.x1 + 0.3, V.z1 - 0.1, V.z1 + 0.3), deps.solid(V.x0 - 0.1, V.x0 + 0.15, V.z0, WEST_END),
+    deps.solid(13.05, 20.5, LZ - 0.45, LZ + 0.45), deps.solid(11.55, 12.85, LZ - 0.55, LZ + 0.55), deps.solid(18.15, 19.85, -36.95, -36.0), deps.solid(17.25, 17.95, -36.6, -36.0), deps.solid(21.0, 22.2, -37.25, -36.15), deps.solid(14.55, 15.85, -41.95, -40.85),
+    deps.solid(12.15, 20.55, RZ - 0.6, RZ + 0.6), deps.solid(CAPX - 0.3, LABX + 0.4, LZ - 0.8, LZ - 0.25),
+  ];
+  const autoSol = deps.solid(FX - 0.85, FX + 1.65, LZ - 0.95, LZ + 0.42);
+  sols.forEach((x) => { x.off = true; }); autoSol.off = true;
+  // ---- what the vullers carry, and their jobs
+  const carry = {
+    tray: () => { const g = new THREE.Group(); deps.box(0.46, 0.04, 0.36, mt(0xc8a070), 0, -0.04, 0, g, false); for (let k = 0; k < 6; k++) deps.cyl(0.05, 0.05, 0.12, mt(0xcfe6f2, { transparent: true, opacity: 0.7 }), -0.15 + (k % 3) * 0.15, 0.04, k < 3 ? -0.08 : 0.08, g, 8); deps.box(0.48, 0.16, 0.38, mt(0xe8f4fa, { transparent: true, opacity: 0.3 }), 0, 0.03, 0, g, false); return g; },
+    potjes: () => { const g = new THREE.Group(); for (let k = 0; k < 4; k++) { const x = -0.08 + (k % 2) * 0.16, z = k < 2 ? -0.06 : 0.06; deps.cyl(0.06, 0.06, 0.13, mt(0xc9773a), x, 0, z, g, 8); deps.cyl(0.065, 0.065, 0.03, mt(0xc2412d), x, 0.08, z, g, 8); } return g; },
+    doos: () => { const g = new THREE.Group(); deps.box(0.42, 0.3, 0.34, cartonM, 0, 0.02, 0, g, false); return g; },
+  };
+  const blendCol = () => { const s = ensure().skus[0]; return new THREE.Color(s ? BLEND_COL[s.b] || '#c9773a' : '#c9773a').getHex(); };
+  function jarJob(n) {
+    if (!running()) return null;
+    const role = n.userData.jarRole || 0;
+    if (role === 0) return [[{ key: 'jglass', x: 12.2, z: LZ + 1.1, fx: 12.2, fz: LZ, h: 'mid', grab: true, carry: 'tray', col: 0xcfe6f2 }, 'grab'], [{ key: 'jaanv', x: 13.5, z: LZ + 1.1, fx: 13.5, fz: LZ, h: 'mid', onDrop: () => { trayOnTable.visible = true; } }, 'drop']];
+    if (role === 1) return [[{ key: 'jbags', x: FX, z: -40.45, fx: FX, fz: -41.4, h: 'floor', grab: true, carry: 'zak', col: 0x2a5aa8 }, 'grab'], [{ key: 'jhop', x: FX, z: auto() ? LZ - 1.2 : LZ - 0.95, fx: FX, fz: LZ, h: 'pour', ty: 2.3, col: blendCol() }, 'pour']];
+    if (role === 2) return [[{ key: 'jend', x: 20.1, z: LZ + 1.05, fx: 20.1, fz: LZ, h: 'mid', grab: true, carry: 'potjes' }, 'grab'], [{ key: 'jtafel', x: 19.0, z: -37.5, fx: 19.0, fz: -36.6, h: 'mid', packCarry: 'doos' }, 'pack'], [{ key: 'jpal', x: 20.45, z: -36.8, fx: 21.6, fz: -36.7, h: 'mid', onDrop: () => { palN = Math.min(palBoxes.length, palN + 1); showPal(); } }, 'drop']];
+    const b = Math.floor(Math.random() * BAYX.length), lv = Math.floor(Math.random() * 3), dx = (Math.random() - 0.5) * 1.6;
+    return [[{ key: 'jpal2', x: 20.45, z: -36.35, fx: 21.6, fz: -36.7, h: 'mid', grab: true, carry: 'doos', onGrab: () => { palN = Math.max(0, palN - 1); showPal(); return null; } }, 'grab'], [{ key: 'jrek' + b, x: BAYX[b] + dx, z: RZ + 1.25, fx: BAYX[b] + dx, fz: RZ, h: ['floor', 'mid', 'high'][lv], onDrop: () => { rackBonus = Math.min(6, rackBonus + 1); refreshRack(); } }, 'store']];
+  }
+  function refreshRack() { rackBoxes.count = Math.min(SL.length, Math.ceil(jarCount() / 400) + rackBonus); rackBoxes.instanceMatrix.needsUpdate = true; }
+  let applyT = 0, lastFill = '', lastDayR = -1;
   const running = () => built() && working().length > 0 && ensure().skus.length > 0;
   function apply() {
-    const b = built(), a = auto(); g.visible = b; handG.visible = b && !a; autoG.visible = b && a; shift2.visible = b && loods.has('ploeg2');
-    sol.off = capSol.off = !b; autoSol.off = !(b && a);
-    const n = Math.min(cartons.length, Math.ceil(jarCount() / 2400)); cartons.forEach((c, k) => { c.visible = k < n; });
-    const s = ensure().skus[0], col = new THREE.Color(s ? BLEND_COL[s.b] || '#c9773a' : '#c9773a'), ck = col.getHexString();
-    if (ck !== lastFill) { lastFill = ck; iFill.material.color.copy(col); g.traverse((o) => { if (o.userData.k === 'spice') o.material = mt(col.getHex()); }); }
+    const b = built(), a = auto(); G.visible = b; handG.visible = b && !a; autoG.visible = b && a; shift2.visible = b && loods.has('ploeg2');
+    sols.forEach((x) => { x.off = !b; }); autoSol.off = !(b && a);
+    if (day() !== lastDayR) { lastDayR = day(); rackBonus = 0; }
+    refreshRack(); showPal();
+    const col = new THREE.Color(blendCol()), ck = col.getHexString();
+    if (ck !== lastFill) { lastFill = ck; iFill.material.color.copy(col); G.traverse((o) => { if (o.userData.k === 'spice') o.material = mt(col.getHex()); }); }
   }
   function update(dt) {
     applyT -= dt; if (applyT <= 0) { applyT = 1; apply(); }
-    if (!g.visible || !loods.tentGroup.visible) return;
-    if (running()) { const v = auto() ? 0.9 : 0.4; off = (off + dt * v) % (X1 - X0); placeJars(); rotor.rotation.y += dt * (auto() ? 2.2 : 0); roll.rotation.y += dt * 3; }
+    if (!G.visible) return;
+    const inside = loods.inside(); hi.visible = !inside; light.intensity += ((inside ? 1.4 : 0) - light.intensity) * Math.min(1, dt * 4);
+    if (running()) { const v = auto() ? 0.9 : 0.4; off = (off + dt * v) % (X1 - X0); placeJars(); rotor.rotation.y += dt * (auto() ? 2.2 : 0); roll.rotation.y += dt * 3; if (trayOnTable.visible && Math.random() < dt * 0.08) trayOnTable.visible = false; }
   }
   apply();
 
-  return { ensure, built, visible, onDay, html, bind, update, apply, stories, capacity, running, list, campaign, demand, shelf, eddyGets, CHAINS, CAMPAIGNS, SIZES, jarCount };
+  return { carry, jarJob, ensure, built, visible, onDay, html, bind, update, apply, stories, capacity, running, list, campaign, demand, shelf, eddyGets, CHAINS, CAMPAIGNS, SIZES, jarCount };
 }

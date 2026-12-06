@@ -2208,7 +2208,7 @@ function spawnNaknik(walk) {
   const spots = [[-4.6, -11.3], [-3.1, -12.6], [-6.1, -12.6]];
   const extra = state.naknik > 3 ? loods.spots()[state.naknik - 4] : null; // the hall and tent tables (js/loods.js)
   if (extra) walk = false; // they start there (no walking through the back wall)
-  if (extra && extra[4] === 'jar') n.userData.jar = true; // a vuller at the jar line (js/potjes.js)
+  if (extra && extra[4] === 'jar') { n.userData.jar = true; n.userData.jarRole = extra[5] || 0; } // a vuller at the jar line (js/potjes.js)
   n.userData.target = extra ? new THREE.Vector3(extra[0], 0, extra[1]) : new THREE.Vector3(spots[state.naknik - 1][0], 0, spots[state.naknik - 1][1]);
   n.userData.face = extra ? [extra[2], extra[3]] : [-4.6, -12.6];
   n.userData.walking = walk; naknikim.push(n);
@@ -3974,10 +3974,10 @@ prod = createProductie({ rank: () => rankNow(), goods: () => goederen, THREE, sc
   away: () => mission.active || tripOn() || state.step === 'title', pep: (k) => { for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + k); } });
 potjes = createPotjes({ state, econ, loods, rank: rankNow, addMoney, toast, save: () => writeSave(), day: () => econ.ensure().day, cal: (d) => (world ? world.cal(d) : null), onKg: (kg) => { if (top10) top10.sold(kg); },
   vullers: () => naknikim.map((n, i) => (n.userData.jar ? i : -1)).filter((i) => i >= 0).map((i) => { const m = crew.info(i); return m && !m.away ? { tempo: m.tempo || 3, nap: crew.napping(i) } : null; }).filter(Boolean),
-  THREE, box, cyl, lam, canvasTex, signTex, solid });
+  THREE, scene, box, cyl, lam, canvasTex, signTex, solid });
 solli = createSollicitanten({ extra: () => brep.hireExtra(), state, day: () => econ.ensure().day, rank: rankNow, cap: nakCap, homeCap: () => loods.naknikCap(), canHire: () => !!state.table, perNaknik: () => econ.perNaknik(), addMoney, onHire, fmt: (n) => 'W ' + Math.round(n).toLocaleString('nl-NL'), save: () => writeSave() });
 // the Naknikim at work around the shed, the hall and the tent (js/naknikwork.js)
-work = createNaknikWork({ jarRun: () => !potjes || potjes.running(), carry: prod.carry, lineBusy: () => prod.lineBusy(), pace: (n) => { const m = crew.info(naknikim.indexOf(n)); return m ? { speed: 0.79 + 0.07 * m.tempo, rest: 1.6 - 0.2 * m.ethic } : null; }, scene, solids, solid, animate, list: () => naknikim, frozen: (n) => (state.inDialogue || state.inPC) && n.position.distanceTo(player.position) < 2.6,
+work = createNaknikWork({ jarRun: () => !potjes || potjes.running(), jarJob: (n) => (potjes ? potjes.jarJob(n) : null), carry: { ...prod.carry, ...(potjes ? potjes.carry : {}) }, lineBusy: () => prod.lineBusy(), pace: (n) => { const m = crew.info(naknikim.indexOf(n)); return m ? { speed: 0.79 + 0.07 * m.tempo, rest: 1.6 - 0.2 * m.ethic } : null; }, scene, solids, solid, animate, list: () => naknikim, frozen: (n) => (state.inDialogue || state.inPC) && n.position.distanceTo(player.position) < 2.6,
   rooms: () => { const r = [{ x0: WH.x0, x1: WH.x1, z0: WH.z0, z1: WH.z1 }, ...loods.workRooms()], a = goederen && goederen.apron(); if (a) r.push(a); return r; }, // (the pavement too, while a truck unloads at the shed)
   ketels: [{ x: -9.3, z: -9.5, area: 'shed', on: () => state.table && state.sold.has('doner') }, { x: -1.4, z: -23.3, area: 'hall', on: () => loods.has('hal') }],
   stations: () => {

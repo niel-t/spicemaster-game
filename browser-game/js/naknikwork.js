@@ -325,7 +325,13 @@ export function createNaknikWork(deps) {
       else if (u.jar) { // a vuller at the jar line (js/potjes.js): stays at his station, hands busy at the belt
         face(n, u.face[0], u.face[1], dt);
         const run = !deps.jarRun || deps.jarRun();
-        setPose(W, run ? (Math.sin(W.ph * 0.42 + (u.phase || 0)) > 0.15 ? 'pack' : 'mid') : 'none'); animate(n, 0, dt); W.t = rnd(2, 5);
+        setPose(W, run ? (Math.sin(W.ph * 0.42 + (u.phase || 0)) > 0.15 ? 'pack' : 'mid') : 'none'); animate(n, 0, dt);
+        W.t -= dt;
+        if (run && W.t <= 0 && !napping) { // his part of the chain: glass to the belt, bags into the hopper, jars into boxes, boxes onto the racking
+          const steps = deps.jarJob ? deps.jarJob(n) : null;
+          if (steps && steps.every(([st]) => reserve(W, n, st.key))) { const plan = []; for (const [st, act] of steps) plan.push({ go: st }, { act, s: st }); plan.push({ go: { x: home.x, z: home.z, fx: u.face[0], fz: u.face[1], home: true } }); W.plan = plan; W.step = null; }
+          else { release(W); W.t = rnd(1.5, 3); }
+        }
       }
       else { // stir at the table
         face(n, u.face[0], u.face[1], dt);
@@ -352,7 +358,7 @@ export function createNaknikWork(deps) {
     if (s.go) {
       setPose(W, W.sack.visible ? (W.floor ? 'push' : 'carry') : 'none');
       if (walk(n, W, dt, (W.sack.visible ? (W.floor ? 1.25 : 1.5) : 1.9) * pace(n).speed)) {
-        if (face(n, s.go.fx, s.go.fz, dt, 8) < 0.15 || W.st > 30) { if (s.go.home) { release(W); W.t = rnd(7, 18) * pace(n).rest * (deps.lineBusy && deps.lineBusy() ? 0.2 : 1); } next(); }
+        if (face(n, s.go.fx, s.go.fz, dt, 8) < 0.15 || W.st > 30) { if (s.go.home) { release(W); W.t = n.userData.jar ? rnd(2, 6) * pace(n).rest : rnd(7, 18) * pace(n).rest * (deps.lineBusy && deps.lineBusy() ? 0.2 : 1); } next(); }
         else animate(n, 0, dt);
       }
       return;
@@ -382,7 +388,7 @@ export function createNaknikWork(deps) {
     } else if (s.act === 'pack') { // at the packing table: the bucket goes down, he scoops and weighs, and a labelled blue bag comes up
       setPose(W, W.st < 3.0 ? 'pack' : 'carry');
       if (W.st > 0.5 && W.st < 3.0) W.sack.visible = false;
-      if (W.st >= 3.0 && !W.sack.visible) { W.sack.visible = true; hold(W, 'zak'); if (st.onPack) st.onPack(n); }
+      if (W.st >= 3.0 && !W.sack.visible) { W.sack.visible = true; hold(W, st.packCarry || 'zak'); if (st.onPack) st.onPack(n); }
       if (W.st > 3.5) next();
     } else if (s.act === 'pour') {
       if (W.floor) hold(W, 'vat'); // off the steekwagen: he lifts the vat to tip it
