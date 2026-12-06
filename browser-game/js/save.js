@@ -26,17 +26,20 @@ const UPGRADES = [
 const valid = (d) => (d && typeof d === 'object' && d.state && typeof d.state === 'object' ? d : null);
 
 // the save as an object, upgraded to SAVE_VER, or null (none, unreadable or blocked storage)
-export function readSave(storage = localStorage) {
+// (storage is looked up inside the try: with site data blocked, merely touching window.localStorage throws SecurityError,
+// and as a default parameter that ran before the try and stopped main.js at load)
+const store = (s) => s || window.localStorage;
+export function readSave(storage) {
   try {
-    let raw = storage.getItem(SAVE_KEY); if (!raw) return null;
+    let raw = store(storage).getItem(SAVE_KEY); if (!raw) return null;
     let d = valid(JSON.parse(raw)); if (!d) return null;
     const from = +d.v || 1;
     for (const u of UPGRADES) if (from < u.to && u.raw) { raw = u.raw(raw); d = valid(JSON.parse(raw)); if (!d) return null; }
     return d;
   } catch (e) { return null; }
 }
-export function writeSaveData(d, storage = localStorage) { try { storage.setItem(SAVE_KEY, JSON.stringify(d)); return true; } catch (e) { return false; } }
-export function clearSaveData(storage = localStorage) { try { storage.removeItem(SAVE_KEY); } catch (e) { /* storage blocked */ } }
+export function writeSaveData(d, storage) { try { store(storage).setItem(SAVE_KEY, JSON.stringify(d)); return true; } catch (e) { return false; } }
+export function clearSaveData(storage) { try { store(storage).removeItem(SAVE_KEY); } catch (e) { /* storage blocked */ } }
 
 // the registered fields of state, on top of `base` (what the last save held, so fields an older build wrote are kept)
 export function snapshot(state, base = {}) { const st = { ...base }; for (const k of FIELDS) if (state[k] !== undefined) st[k] = state[k]; return st; }
