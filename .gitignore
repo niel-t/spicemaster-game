@@ -1,0 +1,5 @@
+
+# Obsidian local state
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/

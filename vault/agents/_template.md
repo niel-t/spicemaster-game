@@ -1,0 +1,9 @@
+---
+role: <name>
+---
+# <Name> agent
+**Job:** one sentence.
+**Reads:** ...
+**Writes:** `vault/outputs/<name>/`
+**Rules:** ...
+**Done when:** ...
