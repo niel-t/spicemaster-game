@@ -26,8 +26,8 @@ const LEVELS = [0.12, 1.5, 2.9]; // beam heights (pallet bottom)
 
 export const UPGRADES = [
   { id: 'rek', name: 'Palletstelling', what: `One bay of pallet racking: blue uprights, orange beams, 6 pallet places. ${RACK_KG} kg of vaten and bags.`, days: 1, rank: 0, repeat: true },
-  { id: 'menger1', name: 'Mengmachine', what: 'The little kuipmenger makes way for a big electric drum mixer: the Naknikim tip their vaten in and it does the stirring. 150 kg per Naknik a market day instead of 100.', cost: 1500, days: 2, rank: 1, need: ['junk'] },
-  { id: 'inpak', name: 'Inpakmachine', what: 'An automatic bagging line instead of the packing table: it fills, seals and labels the blue bags and rolls them out on a belt. Nobody stands scooping any more: +50 kg per Naknik a market day.', cost: 3000, days: 2, rank: 1, need: ['menger1'] },
+  { id: 'menger1', name: 'Mengmachine', what: 'The little kuipmenger makes way for a big electric drum mixer: the Naknikim tip their vaten in and it does the stirring. 250 kg a run: each Naknik mixes one batch of 250 kg a night instead of 100 in the kuip.', cost: 1500, days: 2, rank: 1, need: ['junk'] },
+  { id: 'inpak', name: 'Inpakmachine', what: 'An automatic bagging line instead of the packing table: it fills, seals and labels the blue bags and rolls them out on a belt. Nobody stands scooping any more: +20% on every batch a night.', cost: 3000, days: 2, rank: 1, need: ['menger1'] },
   { id: 'roldeur', name: 'Stalen roldeur + camera', what: 'A steel roller door and a camera over the entrance. A raid on the warehouse steals half as much.', cost: 1800, days: 1, rank: 1, need: ['junk'] },
   { id: 'kavel', name: 'Bouwkavel', what: 'The empty plot behind the shed, TE KOOP for years. Buy it and the warehouse can grow onto it: De Hal first, De Overkapping later.', cost: 2500, days: 1, rank: 1, need: ['junk'] },
   { id: 'hal', name: 'De Hal', what: 'A steel portal hall on the plot, through a new doorway in the shed\'s back wall: room for 6 racking bays, a dock door and a second mixing table. The production line moves onto the hall floor: mixer, packing, pallets in and out. 5 pallet places on the floor (+1.000 kg).', cost: 6000, days: 3, rank: 1, need: ['kavel', 'rek', 'menger1'], stage: 2 },
@@ -35,8 +35,8 @@ export const UPGRADES = [
   { id: 'voorrek', name: 'Voorraadrek bij de deur', what: `With the trucks at the dock of De Hal, the old Laadzone inside the shed door is free floor. A bay of racking along the front wall, beside the new door: 6 more pallet places (+${RACK_KG} kg), the first thing you see when you walk in.`, cost: 900, days: 1, rank: 1, need: ['hal'] },
   { id: 'tafel2', name: 'Tweede mengtafel', what: 'A second mixing table in the hall: room for 2 more Naknikim at home.', cost: 2500, days: 2, rank: 1, need: ['hal'] },
   { id: 'molen', name: 'Kruidenmolen', what: 'A stone spice mill: the Naknikim grind everything fresh. Blends come out half a star better.', cost: 3500, days: 2, rank: 2, need: ['menger1'] },
-  { id: 'menger2', name: 'Industriële menger', what: 'A stainless ribbon blender replaces the drum mixer: 200 kg per Naknik a day, and half the mistakes.', cost: 5000, days: 3, rank: 2, need: ['menger1', 'hal'] },
-  { id: 'menger3', name: 'De Reuzenmenger', what: 'A two-thousand-litre paddle mixer with a loading platform, second-hand from a stroopwafel factory. 300 kg per Naknik a day.', cost: 9000, days: 3, rank: 3, need: ['menger2'] },
+  { id: 'menger2', name: 'Industriële menger', what: 'A stainless ribbon blender replaces the drum mixer: 500 kg a run per Naknik a night, and half the mistakes.', cost: 5000, days: 3, rank: 2, need: ['menger1', 'hal'] },
+  { id: 'menger3', name: 'De Reuzenmenger', what: 'A two-thousand-litre paddle mixer with a loading platform, second-hand from a stroopwafel factory. 1.000 kg a run: a ton per Naknik a night.', cost: 9000, days: 3, rank: 3, need: ['menger2'] },
   { id: 'dock', name: 'Laadperron', what: 'A proper loading dock with a leveller and dock lights: the Groothandel buys 400 kg more a day, and three pallet deals a day instead of two.', cost: 4000, days: 2, rank: 2, need: ['heftruck'] },
   { id: 'tent', name: 'De Overkapping', what: 'A huge tent hall on the west side of the hall: 6 more racking bays, a third mixing table (2 more Naknikim), 10 more pallet places on the floor (+2.000 kg). Eddy\'s is a real groothandel now.', cost: 15000, days: 4, rank: 3, need: ['hal', 'dock'], stage: 3 },
 ];
@@ -64,7 +64,7 @@ export function createLoods(deps) {
   const rackCost = () => (600 + 350 * ensure().racks) * M;
   const naknikCap = () => 3 + (has('tafel2') ? 2 : 0) + (has('tent') ? 2 : 0);
   function boost() {
-    return { cap: (has('hal') ? 100 * K : 0) + (has('tent') ? 200 * K : 0) + ensure().racks * RACK_KG + (has('voorrek') ? RACK_KG : 0), mix: ((has('menger3') ? 3 : has('menger2') ? 2 : has('menger1') ? 1.5 : 1) + (has('inpak') ? 0.5 : 0)) * (deps.layoutEff ? deps.layoutEff() : 1), /* x how short Eddy's layout makes the walk (js/inrichten.js) */ care: has('menger2') ? 0.5 : 1, q: has('molen') ? 0.5 : 0, sell: has('dock') ? 40 * K : 0, keep: has('roldeur') ? 0.5 : 1 };
+    return { cap: (has('hal') ? 100 * K : 0) + (has('tent') ? 200 * K : 0) + ensure().racks * RACK_KG + (has('voorrek') ? RACK_KG : 0), mix: (has('menger3') ? 10 : has('menger2') ? 5 : has('menger1') ? 2.5 : 1) * (has('inpak') ? 1.2 : 1) /* (2026-12-06, Tristan) one run a Naknik a night, the machine's batch: kuip 100 kg, Mengmachine 250, Industrieel 500, Reuzenmenger 1 ton */ * (deps.layoutEff ? deps.layoutEff() : 1), /* x how short Eddy's layout makes the walk (js/inrichten.js) */ care: has('menger2') ? 0.5 : 1, q: has('molen') ? 0.5 : 0, sell: has('dock') ? 40 * K : 0, keep: has('roldeur') ? 0.5 : 1 };
   }
 
   // ================================================================== shared props
