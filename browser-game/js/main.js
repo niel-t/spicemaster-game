@@ -99,6 +99,7 @@ import { createStreetFolk } from './streetfolk.js'; // passers-by as archetypes:
 import { createBalloons } from './balloons.js';
 import { createPortraits } from './portrait.js'; // Freddy Sr. and Eddy Jr. photos that talk and blink // Frutiger Aero speech balloons, kept on screen
 import { fitFov, createAutoQuality, shadowSize, IS_PHONE } from './mobile.js';
+import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
 import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
 import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schiptagat and rides along
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
@@ -2612,26 +2613,21 @@ function skipHiddenMatrices() {
 // ------------------------------------------------------------------ save (localStorage, one versioned key)
 // Everything worth keeping lives in `state`; the world (sold junk, shutter, table, Naknikim, Freddy Sr. gone) is rebuilt from it on load.
 // Unknown fields in a save (from a newer build) are kept and written back untouched.
-const SAVE_KEY = 'spiceMasterEddy.save', SAVE_VER = 1;
-const SAVE_FIELDS = ['kaaskorf', 'verhaal', 'potjes', 'schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
+registerSave(['kaaskorf', 'verhaal', 'potjes', 'schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
   // never saved before 2026-11-26 although their modules said so: gun shop buys, the weather and paper, Johan, the club, the buurt
   'mods', 'upg', 'nades', 'nadeSel', 'spares', 'gear', 'ruStock', 'weer', 'johan', 'club', 'dealer', 'buurt',
   // (2026-12-06) also never saved: Henk's texts and books, the once-a-day records (a reload no longer gives the day's
   // shop visit, market stall, round, buurt chats or imperium news again), the last raid the economy and Freddy read, two HUD memories
-  'henk', 'zaak', 'markt', 'stoep', 'wijkleven', 'imperium', 'lastRaid', 'hud', 'pcHelp'];
+  'henk', 'zaak', 'markt', 'stoep', 'wijkleven', 'imperium', 'lastRaid', 'hud', 'pcHelp']);
 let saveExtra = {}, loadingSave = false, titleConfirm = false;
-function readSave() { // the home district was renamed from De Natte Worst (2026-11): old saves carry the old name in news and turf text; Oud-Vettenburg became Oude Kaaswijk (2026-12), ids like 'vettenburg' stay
-  try { let raw = localStorage.getItem(SAVE_KEY); if (!raw) return null; raw = raw.replace(/(De |de )?Natte Worst/g, 'Kipkruidenkwartier').replace(/Oud-Vettenburg/g, 'Oude Kaaswijk').replace(/OUD-VETTENBURG/g, 'OUDE KAASWIJK').replace(/Vettenburgerweg/g, 'Kaaswijkerweg'); const d = JSON.parse(raw); return d && typeof d === 'object' && d.state && typeof d.state === 'object' ? d : null; }
-  catch (e) { return null; }
-}
-function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage blocked */ } saveExtra = {}; }
+// readSave() comes from js/save.js: it reads the save and runs the upgrades for its version (the old district renames now run once, on a v1 save)
+function clearSave() { clearSaveData(); saveExtra = {}; }
 function writeSave() {
   if (loadingSave || state.step === 'title' || (mission && mission.active)) return false; // mid-mission progress is saved when the mission ends
-  const st = { ...(saveExtra.state || {}) };
-  for (const k of SAVE_FIELDS) if (state[k] !== undefined) st[k] = state[k];
+  const st = snapshot(state, saveExtra.state || {});
   st.listed = [...state.listed]; st.sold = [...state.sold];
   const d = { ...saveExtra, v: SAVE_VER, at: Date.now(), state: st, settings: { ...(saveExtra.settings || {}), music: music.on } };
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); saveExtra = d; return true; } catch (e) { return false; }
+  if (!writeSaveData(d)) return false; saveExtra = d; return true;
 }
 // (2026-12-06) the bulk rescale (js/schaal.js): an older save's Wilders, kilos and debts are multiplied once, so the same
 // business carries on at the new size (W 12.000 and 40 kg becomes W 120.000 and 400 kg). Fines already on paper stay as they were.
@@ -2654,10 +2650,10 @@ function migrateSchaal() {
 function applySave(d) {
   loadingSave = true; saveExtra = d;
   const s = d.state;
-  for (const k of SAVE_FIELDS) if (s[k] !== undefined && k !== 'naknik') state[k] = s[k];
+  restore(state, s, ['naknik']); // Naknikim are spawned below
   tutorial.migrate(s.tut); // saves from before the tour skip it
   tips.migrate(s.tips);
-  state.guide = s.guide && typeof s.guide === 'object' ? { done: { ...(s.guide.done || {}) }, off: !!s.guide.off } : { done: {}, off: false }; // Shooki's guided cards pick up wherever the save is
+  guide.migrate(s.guide); // Shooki's guided cards pick up wherever the save is
   state.kit = Array.isArray(s.kit) ? s.kit.slice() : []; state.ammo = { ...(s.ammo || {}) }; if (s.pool) state.pool = { ...s.pool };
   if (state.step === 'russian' && state.metRussian && state.kit.includes('maboota')) state.step = 'free'; // saved inside the Russian's shop: Chapter 0 was done (playtest 2026-11-28: it reloaded into a 'press Esc' card with no shop)
   state.loan = { amount: 1000 * M, out: false, at: 0, ...(s.loan || {}) };
@@ -2670,9 +2666,9 @@ function applySave(d) {
   if (loods) loods.loaded(); state.naknik = 0; for (let i = 0; i < Math.min(loods ? loods.naknikCap() : 3, +s.naknik || 0); i++) spawnNaknik(false);
   if (state.step !== 'talk') dadOutside(); // the keys were handed over: Freddy Sr. is out front (or gone)
   if (['russian', 'free'].includes(state.step)) { dad.visible = false; dad.userData.leaving = false; dadSolid.off = true; }
-  mission.migrateKit(); kitText(); if (state.kit.includes('maboota')) equip(false); // holstered: it's not something you walk the street with (js/maboota.js)
+  if (state.kit.includes('maboota')) equip(false); // holstered: it's not something you walk the street with (js/maboota.js)
   paintVan(garage.stats().paint); // the van Eddy owns now
-  if (!s.loadout) state.loadout = null; if (!s.stash) state.stash = null; mission.migrateKit(); kitText();
+  if (!s.loadout) state.loadout = null; if (!s.stash) state.stash = null; mission.migrateKit(); kitText(); // once, after an old save's missing loadout is cleared (an earlier second call before this did nothing)
   if (kaaskorf) kaaskorf.applyAcc();
   if (woning) woning.loaded();
   loadingSave = false;
@@ -4506,6 +4502,14 @@ leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCar
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
 window.__sme = { get kaaskorf() { return kaaskorf; }, get shoarmawijk() { return shoarmawijk; }, get verhaal() { return verhaal; }, updateObjective: () => updateObjective(), get zaak() { return zaak; }, get razmeet() { return razmeet; }, razWin: () => razWin(), get markt() { return markt; }, get stoep() { return stoep; }, get imperium() { return imperium; }, get potjes() { return potjes; }, get cjibPost() { return cjibPost; }, get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, weegzeef, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0] * zoom, CAM_H[1] * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
+// save test hooks (dev/saves.html, QA): export the save text, import one (applied on the next Continue), and check that
+// every saved field survives a save + read unchanged
+window.__sme.save = {
+  version: SAVE_VER, fields: () => saveFields(),
+  export: () => { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } },
+  import: (json) => { const d = typeof json === 'string' ? JSON.parse(json) : json; if (!d || typeof d.state !== 'object') throw new Error('not a save'); localStorage.setItem(SAVE_KEY, JSON.stringify(d)); savedGame = readSave(); return true; },
+  roundTrip: () => { if (!writeSave()) return { ok: false, why: 'not saved (title screen, a mission, or blocked storage)' }; const d = readSave(); const diff = diffFields(state, d.state); return { ok: !diff.length, diff, v: d.v }; },
+};
 aeroWorld = createAeroWorld({ THREE, scene, renderer, hemi, sun, water, post, busy: () => mission.active });
 // running people over (js/ramming.js). Tristan 2026-11-29: "not on everybody ... the bike lane ... the dogwalker". The vehicle is a
 // capsule from its tail to its nose, so the front wheel or the bumper hits, not only Eddy's seat; everybody on the street counts:

@@ -1,0 +1,84 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Save checks</title>
+<style>
+html,body{margin:0;background:#1b1820;color:#eee;font:14px system-ui}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}p{color:#bbb;margin:4px 0 12px}
+button{background:#333;color:#eee;border:1px solid #555;padding:6px 12px;border-radius:4px;cursor:pointer}button:disabled{opacity:.5}
+table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border-bottom:1px solid #333;padding:6px 8px;text-align:left;vertical-align:top}
+.pass{color:#8fd16a}.fail{color:#ff7a6a}.run{color:#ffd36b}small{color:#999}
+iframe{width:640px;height:360px;border:1px solid #444;margin-top:12px;display:block}
+</style></head><body><main>
+<h1>Save checks</h1>
+<p>Loads each test save in <code>dev/saves/</code> into the real game (the frame below), presses Continue and checks the
+result. Then it saves, checks that every saved field survives a save and read (<code>__sme.save.roundTrip()</code>) and that the
+save is now format v2, and loads it a second time to check nothing is applied twice (the rescale, the renames).
+Your own save is backed up first and put back at the end. Not deployed (the Pages job copies only the game files).</p>
+<button id="go">Run all checks</button> <span id="sum"></span>
+<table><thead><tr><th>Save</th><th>Result</th><th>Details</th></tr></thead><tbody id="rows"></tbody></table>
+<iframe id="f" title="game"></iframe>
+</main>
+<script type="module">
+const KEY = 'spiceMasterEddy.save';
+const FIXTURES = ['current-v2', 'v1-old-names', 'v1-before-rescale', 'v1-before-levels'];
+const $ = (id) => document.getElementById(id), f = $('f'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, ms = 60000) { const t = Date.now(); for (;;) { try { const v = fn(); if (v) return v; } catch (e) { /* not ready */ } if (Date.now() - t > ms) throw new Error('timed out'); await wait(250); } }
+
+async function blank() { if (!f.src || f.src === 'about:blank') return; f.src = 'about:blank'; await new Promise((r) => { f.onload = r; }); }
+// load the game in the frame and press Continue (the title screen's C key)
+async function continueGame() {
+  f.src = '../index.html?' + Date.now();
+  await new Promise((r) => { f.onload = r; });
+  const w = await until(() => f.contentWindow.__sme && f.contentWindow.document.getElementById('loader').classList.contains('done') && f.contentWindow);
+  await wait(800);
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'KeyC', key: 'c', bubbles: true }));
+  await until(() => w.__sme.state.step !== 'title', 20000); await wait(1500);
+  return w;
+}
+function check(st, ex) {
+  const bad = [];
+  if (ex.money !== undefined && st.money !== ex.money) bad.push(`money ${st.money}, expected ${ex.money}`);
+  if (ex.schaal !== undefined && st.schaal !== ex.schaal) bad.push(`schaal ${st.schaal}, expected ${ex.schaal}`);
+  for (const id of ex.owned || []) if (!(st.owned && st.owned[id])) bad.push(`${id} not owned`);
+  if (ex.loot && JSON.stringify((st.lootTaken || {}).spekbuurt) !== JSON.stringify(ex.loot)) bad.push(`spekbuurt loot ${JSON.stringify((st.lootTaken || {}).spekbuurt)}`);
+  if (ex.pistol && !(st.loadout && st.loadout.guns && st.loadout.guns[0] && st.loadout.guns[0].id === ex.pistol)) bad.push(`pistol is not ${ex.pistol}`);
+  const henk = JSON.stringify(st.henk || {});
+  if (ex.henkHas && !henk.includes(ex.henkHas)) bad.push(`Henk's text lacks "${ex.henkHas}"`);
+  if (ex.henkNot && henk.includes(ex.henkNot)) bad.push(`Henk's text still has "${ex.henkNot}"`);
+  if (ex.stoepUsed && !(st.stoep && st.stoep.done && st.stoep.done[ex.stoepUsed])) bad.push(`daily ${ex.stoepUsed} not kept`);
+  return bad;
+}
+async function runOne(name) {
+  const row = document.createElement('tr'); row.innerHTML = `<td>${name}</td><td class="run">running…</td><td></td>`; $('rows').appendChild(row);
+  const [res, det] = [row.children[1], row.children[2]];
+  try {
+    const fx = await (await fetch(`./saves/${name}.json?` + Date.now())).json();
+    await blank(); // the previous game saves itself when it unloads: let it go before writing the test save
+    localStorage.setItem(KEY, JSON.stringify(fx.save));
+    let w = await continueGame();
+    const bad = check(w.__sme.state, fx.expect).map((b) => 'first load: ' + b);
+    const rt = w.__sme.save.roundTrip();
+    if (!rt.ok) bad.push('round trip: ' + (rt.why || 'changed ' + rt.diff.join(', ')));
+    const v = JSON.parse(localStorage.getItem(KEY)).v; if (v !== fx.expect.v) bad.push(`saved as v${v}, expected v${fx.expect.v}`);
+    const money1 = w.__sme.state.money;
+    w = await continueGame(); // load what was just saved: nothing may be applied twice
+    if (w.__sme.state.money !== money1) bad.push(`second load: money ${w.__sme.state.money}, was ${money1} (applied twice?)`);
+    bad.push(...check(w.__sme.state, fx.expect).map((b) => 'second load: ' + b));
+    res.className = bad.length ? 'fail' : 'pass'; res.textContent = bad.length ? 'FAIL' : 'PASS';
+    det.innerHTML = `<small>${fx.about}</small><br>` + (bad.length ? bad.join('<br>') : `money W ${money1}, saved as v${v}, ${w.__sme.save.fields().length} fields round-trip unchanged`);
+    return !bad.length;
+  } catch (e) { res.className = 'fail'; res.textContent = 'ERROR'; det.textContent = String(e); return false; }
+}
+$('go').onclick = async () => {
+  $('go').disabled = true; $('rows').innerHTML = ''; $('sum').textContent = '';
+  const backup = localStorage.getItem(KEY);
+  let pass = 0;
+  try { for (const n of FIXTURES) pass += await runOne(n) ? 1 : 0; }
+  finally { await blank(); if (backup === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, backup); }
+  $('sum').textContent = `${pass}/${FIXTURES.length} passed · your own save was put back`; $('sum').className = pass === FIXTURES.length ? 'pass' : 'fail';
+  document.body.dataset.done = `${pass}/${FIXTURES.length}`; $('go').disabled = false;
+};
+if (location.hash === '#run') $('go').click();
+</script>
+</body></html>
