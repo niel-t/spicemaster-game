@@ -105,6 +105,7 @@ export function createGuide(d) {
       card.querySelector('.g-wait').style.display = st.wait ? '' : 'none';
       card.querySelector('.g-wait').textContent = st.wait ? (txt(st.doing) || 'Your move, bro') : '';
     }
+    if (st.wait && typeof st.doing === 'function') { const w = card.querySelector('.g-wait'), t = txt(st.doing) || 'Your move, bro'; if (w.textContent !== t) w.textContent = t; } // a live count ("Sell all (3/6)") ticks up between sentences (playtest 2026-12-06)
     portrait(now);
     // what Shooki points at: an element (ring), or a spot in the street (arrow)
     const el = st.at ? (typeof st.at === 'string' ? document.querySelector(st.at) : st.at()) : null;
@@ -141,14 +142,19 @@ export function createGuide(d) {
     const cw = card.offsetWidth, ch = card.offsetHeight, W = innerWidth, H = innerHeight, m = 14;
     let x = 16, y = H - ch - cardBottom(); // clear of the thumb controls on touch screens (js/mobile.js)
     if (r) {
-      const opts = [[r.right + m, r.top], [r.left - cw - m, r.top], [r.left, r.bottom + m], [r.left, r.top - ch - m]];
-      const fit = opts.find(([a, b]) => a >= 8 && b >= 8 && a + cw <= W - 8 && b + ch <= H - 8)
+      const opts = [[r.right + m, r.top], [r.left - cw - m, r.top], [r.left, r.bottom + m], [r.left, r.top - ch - m], [r.right - cw, r.bottom + m], [r.right - cw, r.top - ch - m], [W - cw - 8, H - ch - cardBottom()], [8, H - ch - cardBottom()]];
+      const fits = opts.filter(([a, b]) => a >= 8 && b >= 8 && a + cw <= W - 8 && b + ch <= H - 8);
+      // of the spots that fit, the one that hides the fewest other buttons (playtest 2026-12-06: the card sat on Wim's hire button)
+      const btns = [...document.querySelectorAll('#pc button, #pc .icon, #shop button, #ovz button')].map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.height && !(b.left >= r.left - 2 && b.right <= r.right + 2 && b.top >= r.top - 2 && b.bottom <= r.bottom + 2));
+      const hides = ([a, b]) => btns.reduce((t, q) => t + Math.max(0, Math.min(a + cw, q.right) - Math.max(a, q.left)) * Math.max(0, Math.min(b + ch, q.bottom) - Math.max(b, q.top)), 0);
+      const fit = (fits.length ? fits.map((o, k) => [o, hides(o) + k]).sort((p, q) => p[1] - q[1])[0][0] : null)
         || opts.map(([a, b]) => [Math.min(Math.max(8, a), W - cw - 8), Math.min(Math.max(8, b), H - ch - 8)]).find(([a, b]) => a + cw < r.left || a > r.right || b + ch < r.top || b > r.bottom);
       if (fit) [x, y] = fit;
     }
     x = Math.round(Math.min(Math.max(8, x), W - cw - 8)); y = Math.round(Math.min(Math.max(8, y), H - ch - 8));
     card.style.left = x + 'px'; card.style.top = y + 'px'; card.style.bottom = 'auto';
   }
+  const HUD_SPOTS = ['#area', '#dstrip', '#objective', '#money', '#income', '#vandaag'];
   function pointAt(sp) {
     const W = innerWidth, H = innerHeight, m = 40;
     let { x, y } = sp, rot = 0;
@@ -158,6 +164,8 @@ export function createGuide(d) {
       const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-3), (H / 2 - m) / Math.abs(dy || 1e-3));
       x = cx + dx * k; y = cy + dy * k; rot = Math.atan2(dy, dx) * 180 / Math.PI - 90;
       y += 29 * Math.cos(rot * Math.PI / 180); x -= 29 * Math.sin(rot * Math.PI / 180) * -1;
+      // keep it off the HUD (location bar, clock, objective card, money): it slid under the clock in the playtest (2026-12-06)
+      for (const sel of HUD_SPOTS) { const e = document.querySelector(sel); if (!e || getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden') continue; const b = e.getBoundingClientRect(); if (b.width && b.height && x > b.left - 24 && x < b.right + 24 && y > b.top - 24 && y < b.bottom + 24) y = b.bottom + 34; }
     } else y -= 34; // hang above the head
     Object.assign(arrow.style, { display: 'block', left: x + 'px', top: y + 'px', transform: `rotate(${on ? 0 : rot}deg)` });
   }
