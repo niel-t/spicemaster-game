@@ -148,7 +148,7 @@ export function zandLook(i) {
   const scarf = true, longSkirt = scarf ? r() < 0.55 : r() < 0.15, shortSkirt = !longSkirt && r() < 0.18, skirt = longSkirt || shortSkirt ? pick(SKIRT) : null;
   return mk({ fem: 1, skin, hair: old ? 0xc8c4bc : hair, hs: pick(['long', 'big', 'normal']), body: pick(['slim', 'slim', 'normal', 'stocky']), shirt: pick(TOP), jacket: r() < 0.6 ? pick(JACKET) : pick(TOP), pants: skirt || pick(PANTS),
     shoes: pick([0x1a1a1a, 0xe8e8e8, 0x5a3a1a, 0x8a2a2a]), sleeves: scarf || r() < 0.5 ? 'long' : 'short', ...(skirt ? { skirt } : {}), ...(longSkirt ? { robe: 0.62 } : {}),
-    ...(scarf ? { hat: 'hijab', hatC: pick(SCARF) } : {}), ...(r() < 0.15 ? { glasses: 1 } : {}) });
+    ...(scarf ? (r() < 0.35 ? { hat: 'niqab', hatC: pick([0x1a1a1a, 0x1a1a1a, 0x2a2a3a, 0x3a2a2a]) } : { hat: 'hijab', hatC: pick(SCARF) }) : {}), ...(r() < 0.15 ? { glasses: 1 } : {}) });
 }
 
 // ---------------------------------------------------------------- the sales patter
