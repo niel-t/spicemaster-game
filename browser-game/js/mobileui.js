@@ -64,13 +64,7 @@ body.touch.ui-modal #shookitip .st-btns{margin-top:4px}
 /* ---------- Buurtkaart ---------- */
 @media (max-width:600px){.bz-win{width:calc(100vw - 12px)!important;max-height:calc(100dvh - 16px)!important}.bz-top b{flex:1 1 100%}}
 
-/* ---------- gun shop on an upright phone: one column that fits, the close button on screen ---------- */
-@media (max-width:820px){
-  #shop .gsBox{grid-template-columns:minmax(0,1fr)!important;width:calc(100vw - 12px)!important;max-width:calc(100vw - 12px);height:calc(100dvh - 12px)!important;margin:6px auto 0!important;padding:10px 10px!important;overflow-y:auto}
-  #shop .gsHead{flex-wrap:wrap;gap:8px 10px;min-width:0}#shop .gsHead img{width:44px;height:60px}
-  #shop .gsWal{font-size:16px}
-  #shop .gsHead > *{min-width:0}
-}
+/* (the gun shop's phone layout lives in gunshop.js) */
 
 /* ---------- pause menu on a phone on its side: two columns so every button shows ---------- */
 @media (max-height:500px) and (orientation:landscape){
