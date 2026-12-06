@@ -98,12 +98,13 @@ export function createWoning(deps) {
   const rank = () => deps.rankOf(econ.ensure().rep).i;
   const owned = (k, tier = ensure().home) => { const it = FURN.find((f) => f.k === k); return it && it.global ? !!ensure().glob[k] : !!ensure().furn[tier][k]; };
   const itemFor = (it, tier) => (it.global ? it.t[0] : it.t[tier]);
-  const outfitOK = (k) => { const o = OUTFITS[k]; return !!o && (o.act ? !!state[o.act] : rank() >= (o.rank || 0)); };
+  const outfitOK = (k) => { const o = OUTFITS[k]; return !!o && (o.shop ? !!(state.kaaskorf && state.kaaskorf.owned && state.kaaskorf.owned[k.replace(/^kk_/, '')]) : o.act ? !!state[o.act] : rank() >= (o.rank || 0)); }; // (shop: bought at De Kaaskorf, js/kaaskorf.js)
   // ---- knacks, outfit and furniture add up: mission.js asks perk('tough') etc.
   function perk(k) {
     const e = ensure(); let n = e.perks[k] || 0;
     const o = OUTFITS[e.outfit]; if (o && outfitOK(e.outfit)) n += o.perk[k] || 0;
     for (const it of FURN) if (it.perk === k && owned(it.k)) n += 1;
+    if (deps.extraPerk) n += deps.extraPerk(k); // glasses, watch and gold from De Kaaskorf (js/kaaskorf.js)
     if (k === 'tough' && e.fedDay === today()) n += 1; // a shoarma from the home döner: lasts until the next outing ends the market day
     return n;
   }
@@ -522,9 +523,10 @@ export function createWoning(deps) {
   const applyStation = () => { const e = ensure(); deps.music.setStation(owned('radio', e.home) || e.station === 0 ? STATIONS[e.station] : STATIONS[0]); };
   function wardrobe() {
     const keys = Object.keys(OUTFITS).filter(outfitOK);
-    if (keys.length < 2) return deps.toast('WARDROBE', 'Just the blue shirt for now. New clothes come with a bigger name (rank).', 3);
-    const opts = keys.slice(0, 6);
-    deps.choice('Eddy Jr.', 'What do I wear today?<br><small>' + opts.map((k) => `<b>${OUTFITS[k].name}</b>: ${OUTFITS[k].desc}`).join('<br>') + '</small>', opts.map((k) => OUTFITS[k].name + (ensure().outfit === k ? ' (on)' : '')), (i) => wear(opts[i]));
+    const acc = deps.accMenu && deps.hasAcc && deps.hasAcc();
+    if (keys.length < 2 && !acc) return deps.toast('WARDROBE', 'Just the blue shirt for now. New clothes come with a bigger name (rank), or from De Kaaskorf in Oud-Vettenburg.', 3);
+    const opts = keys.slice(0, 10);
+    deps.choice('Eddy Jr.', 'What do I wear today?<br><small>' + opts.map((k) => `<b>${OUTFITS[k].name}</b>: ${OUTFITS[k].desc}`).join('<br>') + '</small>', [...opts.map((k) => OUTFITS[k].name + (ensure().outfit === k ? ' (on)' : '')), ...(acc ? ['Glasses, watch, gold...'] : [])], (i) => { if (i < opts.length) wear(opts[i]); else if (acc) deps.accMenu(); });
   }
   function wear(k) {
     if (!outfitOK(k)) return; const e = ensure(); e.outfit = k; applyOutfit(); deps.save();
@@ -532,8 +534,12 @@ export function createWoning(deps) {
   }
   function applyOutfit() {
     const o = OUTFITS[ensure().outfit]; if (!deps.repaint) return;
+    const gold = !!(deps.chain && deps.chain()), c01 = (c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+    if (o.paint && o.paint.suit) { const su = o.paint.suit; // a real jacket over a shirt and tie (De Kaaskorf suits): the Neon Vice suit painter, not the shirt painter
+      deps.repaint(player, { tee: 0, jacket: c01(su.jacket), shirt: c01(su.shirt), tie: su.tie != null ? c01(su.tie) : undefined, pants: o.paint.pants.map((v) => v / 255), chain: gold, shirtPaint: false }); return; }
     const sp = o.paint ? { print: undefined, apron: false, sleeves: 'long', belt: [0x5a, 0x30, 0x18], ...o.paint } : {};
-    deps.repaint(player, o.paint ? { shirt: o.paint.shirt.map((v) => v / 255), jacket: o.paint.shirt.map((v) => v / 255), pants: o.paint.pants.map((v) => v / 255), shirtPaint: sp } : {});
+    if (gold) sp.chain = true; // a Kaaskorf chain over any shirt
+    deps.repaint(player, o.paint ? { shirt: o.paint.shirt.map((v) => v / 255), jacket: o.paint.shirt.map((v) => v / 255), pants: o.paint.pants.map((v) => v / 255), shirtPaint: sp } : gold ? { shirtPaint: { chain: true } } : {});
   }
 
   // ================================================================== sleeping and the morning visitors (Neon Vice MORNING)
@@ -643,6 +649,7 @@ export function createWoning(deps) {
     h += `Kruidenblikken found: <b>${Object.keys(state.tins).length}</b> <small>(one hidden in every raid level, worth W 400 each)</small></div>`;
     h += '<table class="list" style="margin-top:6px"><tr><th>Outfit</th><th></th></tr>';
     for (const [k, o] of Object.entries(OUTFITS)) {
+      if (o.shop && !outfitOK(k)) continue; // (De Kaaskorf clothes show up once bought)
       const ok = outfitOK(k), why = o.act ? 'After the Lampas are finished' : `Rank ${RANK_NAMES[o.rank || 0]}`;
       h += `<tr><td><b>${o.name}</b><br><small>${o.desc}</small></td><td>${e.outfit === k ? 'Wearing it' : ok ? `<button class="b95" data-wo="wear:${k}">Wear</button>` : `<small>${why}</small>`}</td></tr>`;
     }

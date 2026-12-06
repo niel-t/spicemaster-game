@@ -13,7 +13,7 @@ import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, let
 import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
 
 export const WIJKEN = {
-  lampas: { name: 'Oud-Vettenburg', real: 'het Centrum', gang: 'Lampas', seed: 11, at: 0,
+  lampas: { name: 'Oud-Vettenburg', real: 'het Centrum', gang: 'Lampas', seed: 11, at: 0, store: true, // (2026-12-06) De Kaaskorf faces the plein across the first street (js/kaaskorf.js)
     signs: ['FRITUUR DE VETTE HAP', 'CAFE HET VETTE VARKEN', 'GOKHAL JACKPOT', 'SLAGERIJ VAN KAAS', 'TABAK & LOTTO', 'SNACKBAR OUD-VET', 'KROEG DE LAMP', 'PATAT SPECIAAL'] },
   nosh: { name: 'Hipsterheuvel', real: 'Amsterdam-Noord', gang: 'Noshgey Kariot', seed: 23, at: 1, colors: [0xf2c8d0, 0xcfe8d8, 0xf6e7b0, 0xc8dcf2, 0xe8d0f0, 0xf4d4b8], tree: 2,
     signs: ['HAVERMELKBAR', 'YOGA & KOMBUCHA', 'FIETSCAFE DE KETTING', 'VINTAGE', 'BARBIER BAARD', 'PLANTENWINKEL', 'BROODJE AVOCADO', 'COWORKING'] },
@@ -285,7 +285,9 @@ export function createWijk(deps) {
     const addJoint = (h, j) => { const door = { x: O.x + h.x + (h.w * 0.9 / 2 - 0.72), z: O.z + h.zc + 4.5 + 0.6, j, w: h.w }; t.doors.push(door);
       deps.addInteract({ pos: () => new THREE.Vector3(door.x, 0, door.z), r: 1.6, enabled: () => T === t && !deps.busy(), label: () => `${j.name} · ${j.owned() && !j.retaken() ? 'your client' : j.open() ? 'raid this joint' : W.gang + ' turf'}`, act: () => knock(t, door) }); };
     const JCOL = W.jointColors || [0x6a3428, 0x54404e, 0x3e5050, 0x6a5430, 0x4a3a30], jrow = new Map(), loose = [];
-    { const rows = []; segs(X0, X1, GAP).forEach(([a, b]) => rows.push([a, b, SA - HZ]));
+    // (2026-12-06) Oud-Vettenburg: the north row across the street from the plein is De Kaaskorf, the warenhuis on the Dam
+    const pm = (BLK[PLEIN[1]][0] + BLK[PLEIN[1]][1]) / 2, storeSeg = W.store && deps.storeBuild ? segs(X0, X1, GAP).find(([a, b]) => a < pm && b > pm) : null, isStore = (a) => !!storeSeg && a === storeSeg[0];
+    { const rows = []; segs(X0, X1, GAP).forEach(([a, b]) => { if (!isStore(a)) rows.push([a, b, SA - HZ]); });
       for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { if (!isPlein(si, bi)) rows.push([a, b, SZ[si + 1] - HZ]); });
       rows.sort((p, q) => (p[0] + Math.max(0, p[2]) * 0.9) - (q[0] + Math.max(0, q[2]) * 0.9));
       const free = rows.slice(rows.length > jl.length ? 1 : 0); // (the first row is right at the afrit: too easy)
@@ -299,7 +301,7 @@ export function createWijk(deps) {
       if (left > 0) for (const w of left < 9 ? [left] : deps.spanWidths(left, seed)) put(w, null);
       addJoint(put(wm, j.name.toUpperCase()), j);
       for (const w of deps.spanWidths(r0 + S.W - x, seed + 1)) put(w, null); };
-    segs(X0, X1, GAP).forEach(([a, b], i) => { row(a, b, SA - HZ, 0, W.seed + i * 13, true); deps.solid(O.x + a, O.x + b, O.z + SA - HZ - 4.5, O.z + SA - RW - PV); }); // north of the first street, open where a rotonde is
+    segs(X0, X1, GAP).forEach(([a, b], i) => { if (isStore(a)) { deps.storeBuild(t, { x0: O.x + a, x1: O.x + b, zf: O.z + SA - RW - PV }); return; } row(a, b, SA - HZ, 0, W.seed + i * 13, true); deps.solid(O.x + a, O.x + b, O.z + SA - HZ - 4.5, O.z + SA - RW - PV); }); // north of the first street, open where a rotonde is
     const trimA = (bi) => (ROT.includes(XS[bi]) ? 3 : 0), trimB = (bi) => (ROT.includes(XS[bi + 1]) ? 3 : 0);
     for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { if (isPlein(si, bi)) return; row(a + (si === 0 ? trimA(bi) : 0), b - (si === 0 ? trimB(bi) : 0), SZ[si] + HZ, Math.PI, W.seed + a + si * 5, false); row(a, b, SZ[si + 1] - HZ, 0, W.seed + a + 3 + si * 5, true); });
     row(X0, X1, ZN + HZ, Math.PI, W.seed + 9, false); // south of the last street
