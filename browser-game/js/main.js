@@ -782,12 +782,12 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
 // (weathered concrete, a parapet panel, four windows, two doors, a roller shutter, an air-conditioner, the bell panel, glass
 // blocks, a vent, plinth tiles), drawn light so the vertex colour tints it. Every part of a flat is in one kit mesh with this
 // material (flatKit), so the textures cost no draw call.
-const FC = { PLAIN: 0, CONC: 1, PANEL: 2, WIN_A: 3, WIN_B: 4, WIN_C: 5, BOARD: 6, DOOR_A: 7, DOOR_B: 8, SHUTTER: 9, AC: 10, BELLS: 11, BLOCKS: 12, VENT: 13, TILE: 14, WIN_D: 15 };
+const FC = { PLAIN: 0, CONC: 1, PANEL: 2, WIN_A: 3, WIN_B: 4, WIN_C: 5, BOARD: 6, DOOR_A: 7, DOOR_B: 8, SHUTTER: 9, AC: 10, BELLS: 11, BLOCKS: 12, VENT: 13, TILE: 14, WIN_D: 15, FLAG_LB: 16, FLAG_PS: 17 };
 let flatAt = null;
 function flatAtlas() {
   if (flatAt) return flatAt;
-  const N = 4, S = IS_PHONE ? 128 : 256, rnd = (() => { let q = 7; return () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; })();
-  const map = canvasTex(N * S, N * S, (c) => {
+  const N = 4, NY = 5, S = IS_PHONE ? 128 : 256, rnd = (() => { let q = 7; return () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; })();
+  const map = canvasTex(N * S, NY * S, (c) => {
     const cell = (k, fn) => { c.save(); c.translate((k % N) * S, Math.floor(k / N) * S); c.beginPath(); c.rect(0, 0, S, S); c.clip(); c.scale(S / 256, S / 256); fn(); c.restore(); };
     const speck = (n, a, col = '0,0,0') => { for (let q = 0; q < n; q++) { c.fillStyle = `rgba(${col},${a * rnd()})`; c.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 3, 1 + rnd() * 3); } };
     const streak = (n, a) => { for (let q = 0; q < n; q++) { const x = rnd() * 256, l = 40 + rnd() * 180, g = c.createLinearGradient(0, 0, 0, l); g.addColorStop(0, `rgba(40,34,26,${a})`); g.addColorStop(1, 'rgba(40,34,26,0)'); c.fillStyle = g; c.fillRect(x, 0, 3 + rnd() * 10, l); } };
@@ -820,12 +820,16 @@ function flatAtlas() {
     cell(FC.BLOCKS, () => { c.fillStyle = '#5a6a6a'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const g = c.createLinearGradient(x * 64, y * 64, x * 64 + 64, y * 64 + 64); g.addColorStop(0, '#d8eae8'); g.addColorStop(0.5, '#9ab8b8'); g.addColorStop(1, '#c4dcd8'); c.fillStyle = g; c.fillRect(x * 64 + 5, y * 64 + 5, 54, 54); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.strokeRect(x * 64 + 14, y * 64 + 14, 36, 36); } });
     cell(FC.VENT, () => { c.fillStyle = '#e6e4de'; c.fillRect(0, 0, 256, 256); c.fillStyle = '#3a3e42'; for (let y = 24; y < 236; y += 22) c.fillRect(20, y, 216, 10); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 5; c.strokeRect(3, 3, 250, 250); streak(3, 0.3); });
     cell(FC.TILE, () => { c.fillStyle = '#ece8dc'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.1})`; c.fillRect(x * 32 + 2, y * 32 + 2, 28, 28); } c.fillStyle = 'rgba(90,80,60,.35)'; for (let q = 0; q < 9; q++) c.fillRect(Math.floor(rnd() * 8) * 32, Math.floor(rnd() * 8) * 32, 32, 32); streak(4, 0.25); }); // some tiles gone
+    // (2026-12-06) flags over the gallery railings: Lebanon (red, white, red, the green cedar) and Palestine (black, white, green, the red triangle)
+    cell(FC.FLAG_LB, () => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 256, 256); c.fillStyle = '#e4002b'; c.fillRect(0, 0, 256, 64); c.fillRect(0, 192, 256, 64); c.fillStyle = '#00a651';
+      c.beginPath(); c.moveTo(128, 74); for (const [dx, y] of [[14, 96], [8, 96], [30, 118], [18, 118], [44, 142], [26, 142], [56, 166], [8, 166]]) c.lineTo(128 + dx, y); c.lineTo(136, 182); c.lineTo(120, 182); for (const [dx, y] of [[8, 166], [56, 166], [26, 142], [44, 142], [18, 118], [30, 118], [8, 96], [14, 96]]) c.lineTo(128 - dx, y); c.closePath(); c.fill(); });
+    cell(FC.FLAG_PS, () => { c.fillStyle = '#000000'; c.fillRect(0, 0, 256, 86); c.fillStyle = '#ffffff'; c.fillRect(0, 85, 256, 86); c.fillStyle = '#009639'; c.fillRect(0, 170, 256, 86); c.fillStyle = '#ed2e38'; c.beginPath(); c.moveTo(0, 0); c.lineTo(86, 128); c.lineTo(0, 256); c.closePath(); c.fill(); });
   });
   map.anisotropy = 4; map.generateMipmaps = true;
   const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.82, metalness: 0.04 });
-  const uvOf = (k) => [(k % N + 0.5) / N, 1 - (Math.floor(k / N) + 0.5) / N];
+  const uvOf = (k) => [(k % N + 0.5) / N, 1 - (Math.floor(k / N) + 0.5) / NY];
   const plain = (geo) => { const [pu, pv] = uvOf(FC.PLAIN), n = geo.attributes.position.count, a = new Float32Array(n * 2); for (let q = 0; q < n; q++) { a[q * 2] = pu; a[q * 2 + 1] = pv; } geo.setAttribute('uv', new THREE.BufferAttribute(a, 2)); return geo; };
-  const cellBox = (w, h, d, k) => { const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, cx = k % N, cy = Math.floor(k / N), m = 0.012; for (let q = 0; q < uv.count; q++) uv.setXY(q, (cx + m + uv.getX(q) * (1 - 2 * m)) / N, 1 - (cy + m + (1 - uv.getY(q)) * (1 - 2 * m)) / N); return geo; };
+  const cellBox = (w, h, d, k) => { const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, cx = k % N, cy = Math.floor(k / N), m = 0.012; for (let q = 0; q < uv.count; q++) uv.setXY(q, (cx + m + uv.getX(q) * (1 - 2 * m)) / N, 1 - (cy + m + (1 - uv.getY(q)) * (1 - 2 * m)) / NY); return geo; };
   return (flatAt = { mat, plain, cellBox });
 }
 // a kit that paints with the flat atlas: box/cyl/geo are plain colour (their uv parked on the white cell), tex() is a textured box
@@ -874,6 +878,7 @@ function flatFacade(K, g, w, d, h, F, mi, blk, shop, simple) {
     else for (let i = 0; i < 3; i++) K.geo(blobGeo(i + 1, 0), 0x1a1c1e, gx + i * 0.3, y + 0.3, F + 0.5 + (i % 2) * 0.2, 0, i, 0, 0.3, 0.32, 0.3);
     if (r(f * 5 + 70) < 0.5) { const px = -w / 2 + 0.6 + r(f + 71) * (w - 1.2); K.box(0.5, 0.26, 0.26, 0x8a5a3a, px, y + 1.2, F + 1.22); for (let i = 0; i < 4; i++) K.geo(blobGeo(i + 1, 0), [0xc8402e, 0xf2c14e, 0x5f8a3c, 0xe87a9a][(i + f) % 4], px - 0.18 + i * 0.12, y + 1.42, F + 1.22, 0, i, 0, 0.12, 0.12, 0.12); } // a flower box on the parapet
     K.cyl(0.07, 0.07, 0.1, 0xf4f2e4, -w / 2 + 0.4 + r(f + 80) * (w - 0.8), y + 2.5, F + 0.6, 8); // the gallery lamp under the floor above
+    if (r(f * 13 + 90) < 0.3) K.tex(1.25, 0.82, 0.02, r(f + 91) < 0.5 ? FC.FLAG_LB : FC.FLAG_PS, 0xffffff, -w / 2 + 0.9 + r(f + 92) * (w - 1.8), y + 0.62, F + 1.17, 0, 0.04); // a flag over the railing: Lebanon or Palestine
   }
   for (const sx of [-1, 1]) if (r(sx + 20) < 0.5) K.box(0.08, h - 4, 0.1, 0x7a7a72, sx * (w / 2 - 0.1), (h + 4) / 2, F + 0.06); // a downpipe
 }
