@@ -31,7 +31,7 @@ const GANG = {
 export const RIVALS = [
   { id: 'abdavissies', name: 'Abdavissies Import', where: 'De Duistere Dokken', base: 2600, vol: 0.08, gang: 'abdavissies',
     up: ['a container "fell off" a ship again', 'bought up every kurkuma ship in the harbour'], down: ['customs found the false bottom', 'a crane dropped a pallet of saffraan in the IJ'], same: ['nobody at the docks wants to talk about it'] },
-  { id: 'lampas', name: 'De Lampas', where: 'Oud-Vettenburg', base: 1900, vol: 0.07, gang: 'lampas',
+  { id: 'lampas', name: 'De Lampas', where: 'Oude Kaaswijk', base: 1900, vol: 0.07, gang: 'lampas',
     up: ['flour in the paprika again, but cheap', 'dumped cheap knoflook on every market'], down: ['the snackbars taste the flour', 'two drivers quit to sell frikandellen'], same: ['the same sad Kip Shoarma at the same sad price'] },
   { id: 'noshgey', name: 'Noshgey Kariot', where: 'Hipsterheuvel', base: 1500, vol: 0.12, gang: 'noshgey',
     up: ['"artisanal" masala in a jam jar for W 14', 'an influencer put their turmeric latte on a billboard'], down: ['the oat-milk masala trend is over', 'their kombucha exploded in the warehouse'], same: ['still explaining what "small batch" means'] },

@@ -3,7 +3,7 @@
 // district itself: a grid of streets (two long ones, four dwarsstraten) where every joint of that clan has its own
 // door. Eddy parks, walks or borrows a car, and kicks in the door he came for (or another one that is open to him).
 // A district exists only once the story lets him drive there (the joints' own unlock rules), so the map opens
-// district by district: Oud-Vettenburg, Hipsterheuvel, De Duistere Dokken, De Zandwijk.
+// district by district: Oude Kaaswijk, Hipsterheuvel, De Duistere Dokken, De Zandwijk.
 //
 // Each district is built the first time Eddy arrives, far from the home streets, and hidden again when he leaves.
 // While he is there main.js treats him as "away" (the same gate as a trip), so nothing at home interrupts.
@@ -13,7 +13,7 @@ import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, let
 import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
 
 export const WIJKEN = {
-  lampas: { name: 'Oud-Vettenburg', real: 'het Centrum', gang: 'Lampas', seed: 11, at: 0, store: true, // (2026-12-06) De Kaaskorf faces the plein across the first street (js/kaaskorf.js)
+  lampas: { name: 'Oude Kaaswijk', real: 'het Centrum', gang: 'Lampas', seed: 11, at: 0, store: true, // (2026-12-06) De Kaaskorf faces the plein across the first street (js/kaaskorf.js)
     signs: ['FRITUUR DE VETTE HAP', 'CAFE HET VETTE VARKEN', 'GOKHAL JACKPOT', 'SLAGERIJ VAN KAAS', 'TABAK & LOTTO', 'SNACKBAR OUD-VET', 'KROEG DE LAMP', 'PATAT SPECIAAL'] },
   nosh: { name: 'Hipsterheuvel', real: 'Amsterdam-Noord', gang: 'Noshgey Kariot', seed: 23, at: 1, colors: [0xf2c8d0, 0xcfe8d8, 0xf6e7b0, 0xc8dcf2, 0xe8d0f0, 0xf4d4b8], tree: 2,
     signs: ['HAVERMELKBAR', 'YOGA & KOMBUCHA', 'FIETSCAFE DE KETTING', 'VINTAGE', 'BARBIER BAARD', 'PLANTENWINKEL', 'BROODJE AVOCADO', 'COWORKING'] },
@@ -285,7 +285,7 @@ export function createWijk(deps) {
     const addJoint = (h, j) => { const door = { x: O.x + h.x + (h.w * 0.9 / 2 - 0.72), z: O.z + h.zc + 4.5 + 0.6, j, w: h.w }; t.doors.push(door);
       deps.addInteract({ pos: () => new THREE.Vector3(door.x, 0, door.z), r: 1.6, enabled: () => T === t && !deps.busy(), label: () => `${j.name} · ${j.owned() && !j.retaken() ? 'your client' : j.open() ? 'raid this joint' : W.gang + ' turf'}`, act: () => knock(t, door) }); };
     const JCOL = W.jointColors || [0x6a3428, 0x54404e, 0x3e5050, 0x6a5430, 0x4a3a30], jrow = new Map(), loose = [];
-    // (2026-12-06) Oud-Vettenburg: the north row across the street from the plein is De Kaaskorf, the warenhuis on the Dam
+    // (2026-12-06) Oude Kaaswijk: the north row across the street from the plein is De Kaaskorf, the warenhuis on the Dam
     const pm = (BLK[PLEIN[1]][0] + BLK[PLEIN[1]][1]) / 2, storeSeg = W.store && deps.storeBuild ? segs(X0, X1, GAP).find(([a, b]) => a < pm && b > pm) : null, isStore = (a) => !!storeSeg && a === storeSeg[0];
     { const rows = []; segs(X0, X1, GAP).forEach(([a, b]) => { if (!isStore(a)) rows.push([a, b, SA - HZ]); });
       for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { if (!isPlein(si, bi)) rows.push([a, b, SZ[si + 1] - HZ]); });

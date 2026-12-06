@@ -5,7 +5,7 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 //      to the oprit (the yellow light and the arrow on the screen edge point the way).
 //   2. De snelweg: Kaasland has Amsterdam's motorways. Every trip starts on the A10 ring and turns onto the motorway
 //      for its district, as on the map (js/kaasgeo.js HIGHWAYS): the A4 for Schiptagat airport, the A8 for Hipsterheuvel, the A1
-//      for the docks, the A5 for De Zandwijk, and afrit S100 of the ring itself for Oud-Vettenburg. Three lanes, a vluchtstrook, blue ANWB signs on gantries, trucks on the
+//      for the docks, the A5 for De Zandwijk, and afrit S100 of the ring itself for Oude Kaaswijk. Three lanes, a vluchtstrook, blue ANWB signs on gantries, trucks on the
 //      right, fast cars on the left, wegwerkzaamheden that close a lane, a flitspaal, and past half-way a rival gang's
 //      cars that ram the van: lead them into the roadworks or a truck and they wreck (a bounty).
 //   3. Take the afrit on the right and park in the yellow ring: the raid, the delivery or the pick-up starts.

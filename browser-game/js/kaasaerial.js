@@ -1,5 +1,5 @@
 // Paints the Map of Kaasland: a clean illustrated city map (kaasgeo.js has the layout). Houses are placed lot by
-// lot along the streets so the blocks follow the street pattern: gabled canal houses in Oud-Vettenburg, brick
+// lot along the streets so the blocks follow the street pattern: gabled canal houses in Oude Kaaswijk, brick
 // terraces on the Kipkruidenkwartier grid, villas in gardens on Hipsterheuvel, long sheds and container yards in
 // the docks, flat-roofed courtyard houses in the Paravim's walled desert quarter. Then trees, palms, parks,
 // farmland, cranes, boats and the windmill. Seeded, so it looks the same every time.
@@ -44,7 +44,7 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   const streets = [];
   const keepRuns = (pts, ok, w, region) => { let run = []; for (const p of pts) { if (ok(p[0], p[1])) run.push(p); else { if (run.length > 1) streets.push({ pts: run, w, region }); run = []; } } if (run.length > 1) streets.push({ pts: run, w, region }); };
   const line = (a, b, step = 2) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
-  // Oud-Vettenburg: streets on both quays of every canal, radial streets, an inner ring and crooked alleys in the core
+  // Oude Kaaswijk: streets on both quays of every canal, radial streets, an inner ring and crooked alleys in the core
   const inOld = (x, y) => Math.hypot(x - C0[0], y - C0[1]) < 258 && y > C0[1] + 2;
   for (const r of CANALS) for (const s of [-7.5, 7.5]) keepRuns(arc(3, 177, r + s, 1.5), inOld, 3, 'lampas');
   keepRuns(arc(4, 176, 62, 2), inOld, 2.6, 'lampas');

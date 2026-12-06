@@ -1,4 +1,4 @@
-// Act 1, mission 4: Mayonaisemarkt (Oud-Vettenburg). Groothandel De Witte Klodder: a little shoarma shop on the market square that
+// Act 1, mission 4: Mayonaisemarkt (Oude Kaaswijk). Groothandel De Witte Klodder: a little shoarma shop on the market square that
 // fronts the Lampas wholesale depot, a huge arched hall where their cheap stock comes in. Level data for the mission engine
 // (js/mission.js); see spekbuurt.js for the coordinate conventions. Built after the concept art (01_Act1_Mayonaisemarkt): market stalls
 // with white canopies on a wet square, a narrow shop with a "Halal Shoarma" sign, and behind it an arched steel hall full of pallets,
@@ -101,7 +101,7 @@ export default eastSide({
   ],
   loot: [[12.5, 3.5], [22.5, 2.5], [33.5, 2.5], [43.5, 2.5], [18.5, 9.5], [36.5, 9.5], [12, 22.5], [25.5, 22.5], [43.5, 21.5], [2.5, 4.5]], // cell
   text: {
-    area: 'OUD-VETTENBURG · MAYONAISEMARKT',
+    area: 'OUDE KAASWIJK · MAYONAISEMARKT',
     banner: ['DE WITTE KLODDER', 'Mayonaisemarkt. Where the Lampas\' cheap stock comes in.'],
     objective: 'Take <b>De Witte Klodder</b> and the Lampas depot behind it. The hall is wide open: <b>the pallet stacks are your only cover</b>. The Depotbaas and his two shotgun guards hold the middle. <span style="color:#ffd36b">Leave nobody standing.</span>',
     objectiveOwned: 'Mayonaisemarkt is <b>yours</b>, depot and all. Drive home in the <b>Oofmobiel</b>.',

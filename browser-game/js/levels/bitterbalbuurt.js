@@ -1,4 +1,4 @@
-// Act 1, mission 6: Bitterbalbuurt (Oud-Vettenburg). Café De Gouden Bitterbal: a white stepped-gable shoarma shop next to an old
+// Act 1, mission 6: Bitterbalbuurt (Oude Kaaswijk). Café De Gouden Bitterbal: a white stepped-gable shoarma shop next to an old
 // brown café, with the Lampas treasury in the vault under it. Level data for the mission engine (js/mission.js); see spekbuurt.js for
 // the coordinate conventions. Built after the concept art (01_Act1_Bitterbalbuurt): a white gabled shop with a lit window, a dark
 // wood café with a long bar, stained glass, lamps and a pool table, and a stone cellar below with a round vault door and a card table.
@@ -109,14 +109,14 @@ export default eastSide({
       let t = 0; return (dt) => { t += dt; g.rotation.z = Math.sin(t * 1.1) * 0.05; g.rotation.y += dt * 0.2; };
     } },
     { k: 'board', at: [16.5, 12.5], wall: 'n', style: 'chalk', title: 'HUISREGELS', lines: ['1. Geen kruiden van Eddy', '2. Lampas drinkt gratis', '3. Wie klaagt, gaat de kelder in'], read: ['HUISREGELS', 'The house rules of De Gouden Bitterbal, in chalk: no spices from Eddy, the Lampas drink for free, and whoever complains goes down to the cellar.'] },
-    { k: 'papers', at: [34.5, 8.5], read: ['SCHATKIST', 'The Lampas treasury book. Every snack bar in Oud-Vettenburg pays in on Fridays. The last line only says: "Rest: door naar Jan, Pindasausplein."'] },
+    { k: 'papers', at: [34.5, 8.5], read: ['SCHATKIST', 'The Lampas treasury book. Every snack bar in Oude Kaaswijk pays in on Fridays. The last line only says: "Rest: door naar Jan, Pindasausplein."'] },
     { k: 'poster', at: [38.5, 16.5], wall: 'e', w: 1.0, h: 1.3, style: 'kraft', title: 'DE LAMPAS', lines: ['sinds 1987', 'Frituren is', 'familie'], face: 'JAN VAN KAAS', read: ['DE LAMPAS', 'A framed portrait of Jan van Kaas, "frying since 1987". Every Lampas joint has one. This is where the money goes.'] },
     { k: 'cards', at: [13.5, 3.5], y: 0, free: true }, { k: 'chair', at: [14.5, 2.5] }, { k: 'holes', at: [20.5, 1.5], wall: 'n', n: 5 },
     { k: 'cups', at: [15.5, 13.5], y: 1.1 }, { k: 'spill', at: [22.5, 18.5], color: 0xc8901e, r: 0.4 },
   ],
   loot: [[1.5, 5.5], [11.5, 1.5], [26.5, 1.5], [32.5, 1.5], [38, 10.5], [37.5, 13.5]], // cell
   text: {
-    area: 'OUD-VETTENBURG · BITTERBALBUURT',
+    area: 'OUDE KAASWIJK · BITTERBALBUURT',
     banner: ['DE GOUDEN BITTERBAL', 'Bitterbalbuurt. The Lampas keep their Wilders under the café.'],
     objective: 'Take <b>De Gouden Bitterbal</b>: the shop, the café and the cellar below. <b>Crack the vault</b> (E) where the Penningmeester counts the Lampas money. <span style="color:#ffd36b">Leave nobody standing.</span>',
     objectiveOwned: 'Bitterbalbuurt is <b>yours</b>. The Lampas treasury is empty. Drive home in the <b>Oofmobiel</b>.',

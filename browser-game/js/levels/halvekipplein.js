@@ -1,5 +1,5 @@
-// Act 1, mission 5: Halve Kip Plein (Oud-Vettenburg). Grillroom De Halve Haan: a chicken grill on a corner square, and behind it the
-// Lampas order office where every Lampas delivery in Oud-Vettenburg is booked. Level data for the mission engine (js/mission.js); see
+// Act 1, mission 5: Halve Kip Plein (Oude Kaaswijk). Grillroom De Halve Haan: a chicken grill on a corner square, and behind it the
+// Lampas order office where every Lampas delivery in Oude Kaaswijk is booked. Level data for the mission engine (js/mission.js); see
 // spekbuurt.js for the coordinate conventions. Built after the concept art (01_Act1_Halve_Kip_Plein): a brick corner with a chicken
 // neon sign and a terrace, an orange kitchen with rotisserie ovens under big hoods, and a cold-lit office packed with CRT computers.
 // The twist: wipe the three order PCs (E) as well as clearing the floor. No orders, no Lampas deliveries: each wiped PC is a
@@ -113,7 +113,7 @@ export default eastSide({
       const gl = c.glow(0xe8862c, 3.2, 3.2, 0.4); gl.position.set(p.x, 5.1, p.z); root.add(gl);
       let t = 0; return (dt) => { t += dt; g.rotation.y = Math.sin(t * 0.25) * 1.2 + Math.sin(t * 1.3) * 0.08; };
     } },
-    { k: 'board', at: [20.5, 10.5], wall: 'n', w: 2.2, h: 1.3, strings: true, title: 'BESTELLINGEN', big: 40, left: true, size: 21, lines: ['Snackbar Bram: 40 kg', 'Café Ans: 12 kg', 'Kapsalon Koning: 25 kg', 'KLANTEN VAN EDDY:', '~Restaurant Mok', '~Shoarma Ali', 'Lunchroom Fien: deze week'], read: ['BESTELLINGEN', "Every Lampas delivery in Oud-Vettenburg, with red string between the snack bars. A column on the right is headed 'KLANTEN VAN EDDY'. Half of them are already crossed out: taken over."] },
+    { k: 'board', at: [20.5, 10.5], wall: 'n', w: 2.2, h: 1.3, strings: true, title: 'BESTELLINGEN', big: 40, left: true, size: 21, lines: ['Snackbar Bram: 40 kg', 'Café Ans: 12 kg', 'Kapsalon Koning: 25 kg', 'KLANTEN VAN EDDY:', '~Restaurant Mok', '~Shoarma Ali', 'Lunchroom Fien: deze week'], read: ['BESTELLINGEN', "Every Lampas delivery in Oude Kaaswijk, with red string between the snack bars. A column on the right is headed 'KLANTEN VAN EDDY'. Half of them are already crossed out: taken over."] },
     { k: 'candles', at: [27.5, 4.5], y: 0.81, n: 4, photo: 'JAN VAN KAAS', read: ['ALTAARTJE', 'Kippenvel keeps a little shrine to Jan van Kaas on his desk. The candles are still warm.'] },
     { k: 'papers', at: [18.5, 7.5], n: 8 }, { k: 'spill', at: [8.5, 10.5], color: 0x9a6a2a, r: 0.6 },
     { k: 'crates', at: [37.5, 16.5], label: 'BEZORGING', color: '#c2412d' },
@@ -122,7 +122,7 @@ export default eastSide({
   ],
   loot: [[1.5, 9.5], [14.5, 2.5], [30, 2.5], [39.5, 9.5], [36.5, 13.5], [32.5, 22.5]], // cell
   text: {
-    area: 'OUD-VETTENBURG · HALVE KIP PLEIN',
+    area: 'OUDE KAASWIJK · HALVE KIP PLEIN',
     banner: ['DE HALVE HAAN', 'Halve Kip Plein. Every Lampas order goes through here.'],
     objective: 'Take <b>De Halve Haan</b> and wipe the <b>three order PCs</b> (E): the bookings, the server and Kippenvel\'s ledger. No orders, no Lampas deliveries. <span style="color:#ffd36b">Leave nobody standing.</span>',
     objectiveOwned: 'Halve Kip Plein is <b>yours</b>. The Lampas order books are blank. Drive home in the <b>Oofmobiel</b>.',

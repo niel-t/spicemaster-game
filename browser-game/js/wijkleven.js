@@ -203,7 +203,7 @@ const XLOOKS = [
 ];
 const XNAMES = ['Buurman Henk', 'Mevrouw De Boer', 'Jeroen', 'Sanne', 'Ahmed', 'Tante Riet', 'Kees de Klusser', 'Fatima', 'Opa Wim', 'Lieke', 'Mo', 'Ingrid', 'Bas', 'Yasmina'];
 const XLINES = {
-  lampas: ['Forty years in Oud-Vettenburg. The frituurvet is in my lungs now. Like a tattoo.', 'The Lampas park on the stoep. On my stoep. With my plants on it.', 'Patat, met. Always met. Anything else is for tourists.'],
+  lampas: ['Forty years in Oude Kaaswijk. The frituurvet is in my lungs now. Like a tattoo.', 'The Lampas park on the stoep. On my stoep. With my plants on it.', 'Patat, met. Always met. Anything else is for tourists.'],
   nosh: ['My rent went up because a coffee bar opened. The coffee bar went up because of me.', 'The ferry is free. The coffee on the other side is nine euro.', 'We had a neighbourhood meeting about oat milk. It got heated.'],
   docks: ['Smell that? Diesel, herring and secrets. Home sweet home.', 'Don\'t ask what is in the containers. Nobody asks. Nobody knows. Everybody knows.', 'The cranes sing at night. Or that is the Abdavissies. Hard to tell.'],
   sand: ['Every shop on this street is somebody\'s cousin. Including the police station.', 'Ramadan, Koningsdag, Keti Koti: this street celebrates everything twice.', 'The Paravim came, the Paravim stayed, the Paravim opened a bakery. Good bread, honestly.'],
