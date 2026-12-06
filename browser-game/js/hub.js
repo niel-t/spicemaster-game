@@ -98,7 +98,7 @@ body.riding #dstrip{display:none!important}
       const due = deps.dueToday();
       let h = `<div class="well"><b>${deps.world() ? `${deps.world().cal().wdName}, day ${day()}` : `Day ${day()}`}</b> · ${strip(econ.planLine())}</div>`;
       if (due.length) h += `<div class="well" style="margin-top:8px"><b>Vandaag en morgen</b><br>${due.map((x) => `· ${x}`).join('<br>')}</div>`;
-      if (s && s.goals.length) h += `<div style="margin-top:8px"><b>Shooki's three for today</b>${s.goals.map((g) => `<div class="gl${g.done ? ' ok' : ''}"><i></i><span>${G[g.id].label(g.n)}</span>${g.done ? '' : `<button class="ovb" data-way="${g.id}">Wijs de weg</button>`}</div>`).join('')}</div>`;
+      if (s && s.goals.length) h += `<div style="margin-top:8px"><b>${v.guided && v.guided() ? 'Week one · the trade, step by step' : "Shooki's three for today"}</b>${s.goals.map((g) => `<div class="gl${g.done ? ' ok' : ''}"><i></i><span>${v.labelOf ? v.labelOf(g) : G[g.id].label(g.n)}</span>${g.done ? '' : `<button class="ovb" data-way="${g.id}">Wijs de weg</button>`}</div>`).join('')}</div>`;
       else h += '<div class="well" style="margin-top:8px">Shooki\'s goals start once the mixing table is running.</div>';
       const t10 = deps.top10 && deps.top10(), dd = t10 && t10.ensure().dd;
       if (dd && dd.day === day()) h += `<div class="well" style="margin-top:8px;background:#fff6e4;border-color:#e8c088"><b>Top 10 dagdoel:</b> earn ${fmt(dd.n)} today, ${dd.label}. ${dd.done ? '<span class="pos">Done.</span>' : ''} <button class="ovb" data-t10="1">Kaasland Top 10</button></div>`;
