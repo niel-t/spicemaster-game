@@ -22,6 +22,7 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 // what the joints there pay for their spice, so a district you are nice to is worth more.
 
 import { mk } from './buurtfolk.js';
+import { shoarmaOf } from './shoarma.js'; // De Zandwijk's shoarma zaken have their own patter
 import { BLENDS, INGREDIENTS, blendOpenSt, ingOpen } from './economy.js';
 
 export const REP_OF = { lampas: 'vettenburg', nosh: 'hipster', docks: 'dokken', sand: 'zandwijk', spekbuurt: 'spekbuurt', uitjesbuurt: 'uitjesbuurt', kroketkade: 'kroketkade', komijn: 'kade' };
@@ -33,7 +34,7 @@ const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 // ---------------------------------------------------------------- what a sign makes of a shop front
 const VENUE_KINDS = [
   [/TOUWSLAGERIJ|PARKEERBEHEER/, 'winkel'],
-  [/FRITUUR|SNACK|PATAT|BROODJE|BAKKERIJ|PANNENKOEK|STROOPWAFEL|HARING|VISHAL|FALAFEL|PITA|KROKET|KIBBELING|VISHANDEL|UIT DE MUUR|SLAGERIJ|POELIER|ROOKWORST|GEHAKT|WORST|UIENSOEP|AUGURK|ZUURKOOL|POFFERTJES/, 'eten'],
+  [/SHOARMA|GRILL|DÖNER|FRITUUR|SNACK|PATAT|BROODJE|BAKKERIJ|PANNENKOEK|STROOPWAFEL|HARING|VISHAL|FALAFEL|PITA|KROKET|KIBBELING|VISHANDEL|UIT DE MUUR|SLAGERIJ|POELIER|ROOKWORST|GEHAKT|WORST|UIENSOEP|AUGURK|ZUURKOOL|POFFERTJES/, 'eten'],
   [/CAFE|CAFÉ|KROEG|THEEHUIS|SHISHA|HAVERMELK|KOMBUCHA|ZEEMANSHUIS|ANKER/, 'cafe'],
   [/GOKHAL|JACKPOT|CASINO|LOTTO/, 'gok'],
   [/SOUK|KRUIDENBAZAAR|DADELS|SCHEEPSHANDEL|ALBERT KUIPMARKT|TOKO/, 'kruid'],
@@ -48,6 +49,10 @@ const SNACK = { lampas: ['a frikandel speciaal', 'a patatje oorlog', 'a kroket o
   kroketkade: ['a kroket from the wall', 'a bakje kibbeling with ravigote', 'a broodje haring, Hollandse Nieuwe'],
   komijn: ['a krentenbol', 'a gevulde koek the size of a hubcap', 'a patatje met from the hoek'],
 };
+// (2026-12-06) behind the counter of a De Zandwijk shoarma zaak: loud, fast, always selling, always about the neighbours
+const SHOARMA_SNACK = ['a broodje shoarma with knoflooksaus and sambal', 'a kapsalon, groot, met alles', 'a schotel shoarma with extra pita', 'a döner dürüm, sauce on the side, sauce on everything else', 'a falafel wrap and an ayran'];
+const SHOARMA_PATTER = ['"Welkom, welkom! {sub} Not like next door. Next door is a crime."', '"Habibi! Sit! You want the big one? You want the big one."', '"Three Wilders! Three! Next door asks four and gives you three."',
+  '"{sub} Ask anybody. Not him across the street, he lies."', '"Wollah, best knoflooksaus in Kaasland. My mother\'s recipe. My mother is from Utrecht, but still."'];
 const SHOPKEEP = {
   lampas: ['"Lampas? Never heard of them. Who is asking? Nobody is asking."', '"Cash only. The pin machine is in a Lampas pocket."', '"My grandfather sold here in 1952. Same prices. Same tiles."'],
   nosh: ['"Everything here is sustainably sourced, ethically framed and twelve euro."', '"We do a vinyl night on Tuesdays. Nobody comes. That is the point."', '"Have you tried oat? You look like you need oat."'],
@@ -111,7 +116,7 @@ const LOCALS = {
       hi: ['I inspect containers. Randomly. Very randomly. Some never.', 'Customs closes at five. Crime opens at five past.'] },
   ],
   sand: [
-    { name: 'Ome Rachid', act: 'tip', look: L({ skin: 0xc8946a, hair: 0xd8d4cc, hs: 'normal', beard: 0xd8d4cc, body: 'stocky', shirt: 0x6a4a3a, jacket: 0x4a3a2a, pants: 0x3a3a3a, hat: 'wrap', hatC: 0xf4f2ec }),
+    { name: 'Ome Rachid', act: 'tip', look: L({ skin: 0xc8946a, hair: 0xd8d4cc, hs: 'buzz', beard: 0xd8d4cc, body: 'stocky', robe: 0.66, shirt: 0x8a7a64, jacket: 0x8a7a64, skirt: 0x8a7a64, pants: 0x8a7a64, hat: 'kufi', hatC: 0xf4f2ec }),
       hi: ['Sit, drink tea. A man who refuses tea has something to hide. Do you have something to hide?', 'The Paravim pay for their tea. That is how you know they want something.'] },
     { name: 'Marktkoopman Yusuf', act: 'buyer', look: L({ skin: 0xb8845a, hair: 0x1a1210, hs: 'buzz', stubble: 1, body: 'slim', shirt: 0xf4f2ec, jacket: 0x2a4a6a, pants: 0x3a3428 }),
       hi: ['Three kilos for ten! Ten for ten! Everything for ten!', 'My grill wants Woestijn kruiden. My customers want cheap. Nobody wins.'] },
@@ -276,9 +281,9 @@ export function createWijkLeven(deps) {
     deps.beep(1320, 0.05, 'sine', 0.04); setTimeout(() => deps.beep(990, 0.12, 'sine', 0.035), 90); // de winkelbel
     const who = v.name;
     if (v.kind === 'eten') {
-      const snack = pick(SNACK[key] || SNACK.lampas), price = 4;
+      const sh = shoarmaOf(v.sign), snack = sh ? pick(SHOARMA_SNACK) : pick(SNACK[key] || SNACK.lampas), price = sh ? 3 : 4; // (the shoarma zaken undercut everybody)
       const wants = !used(v.id + ':sale') && ((v.id.length * 7 + S().day) % 3 !== 0); // most days somebody's supplier didn't show
-      deps.choice(who, `${pick(SHOPKEEP[key] || SHOPKEEP.lampas)} <b>${snack}</b>, ${fmt(price)}.${wants ? ' <i>And psst: our kruiden man didn\'t show this morning.</i>' : ''}`, [`Order (${fmt(price)})`, ...(wants ? ['"I sell spice, actually"'] : []), 'Tot ziens'], (i) => {
+      deps.choice(who, `${sh ? pick(SHOARMA_PATTER).replace('{sub}', sh.sub) : pick(SHOPKEEP[key] || SHOPKEEP.lampas)} <b>${snack}</b>, ${fmt(price)}.${wants ? ' <i>And psst: our kruiden man didn\'t show this morning.</i>' : ''}`, [`Order (${fmt(price)})`, ...(wants ? ['"I sell spice, actually"'] : []), 'Tot ziens'], (i) => {
         if (i === 0 && pay(price)) { if (!used(v.id)) { use(v.id); rep(key, 1, `ate at ${who}`); } talk(who, [`${snack[0].toUpperCase() + snack.slice(1)}. Eet smakelijk.`, [E, '(Not bad. Not Pa\'s, but not bad.)']]); }
         else if (wants && i === 1) { use(v.id + ':sale'); if (!spotSale(who, key, 2, 4, 1.15)) talk(who, ['Spice? You? Come back when you have a warehouse, jongen.']); }
       });

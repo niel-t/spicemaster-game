@@ -10,6 +10,7 @@
 
 import { buildRotondes, DIMS } from './rotonde.js';
 import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, letters } from './landmarks.js';
+import { SAND_SIGNS, buurtMoskee } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
 
 export const WIJKEN = {
   lampas: { name: 'Oud-Vettenburg', real: 'het Centrum', gang: 'Lampas', seed: 11, at: 0,
@@ -19,7 +20,7 @@ export const WIJKEN = {
   docks: { name: 'De Duistere Dokken', real: 'het Oosterdok', gang: 'Abdavissies', seed: 37, at: 2, colors: [0x3a4450, 0x4a4038, 0x2e3a44, 0x5a5048, 0x38424a], brick: true, tree: 0,
     signs: ['SCHEEPSHANDEL', 'HAVENCAFE HET ANKER', 'VISHAL', 'TOUW & ZEIL', 'DOUANE', 'CONTAINERVERHUUR', 'ZEEMANSHUIS', 'KRAANVERHUUR'] },
   sand: { name: 'De Zandwijk', real: 'Amsterdam-West', gang: 'Paravim', seed: 53, at: 3, colors: [0xe8d2a0, 0xf2ead8, 0xd8a868, 0xc87848, 0xf0dcb0], ground: 0xd8b878, tree: 0,
-    signs: ['THEEHUIS', 'SOUK', 'DADELS & NOTEN', 'TAPIJTEN', 'SHISHA LOUNGE', 'KRUIDENBAZAAR', 'BAKKERIJ PITA', 'KOPERSMID'] },
+    signs: SAND_SIGNS, cycle: true }, // (2026-12-06) a shoarma zaak on every corner, each with its own logo (js/shoarma.js), in turn up the street
   // De Peperpijp (2026-11-27): no gang, no joints. The old quarter round the Albert Kuipmarkt, off the A10 at S109, where the
   // spoed customers have their kitchens (js/spoed.js). Always open: Eddy drives the bags here and unloads at the kerb.
   pijp: { name: 'De Peperpijp', real: 'De Pijp', market: true, gang: 'customers', seed: 89, at: 5, colors: [0x8a4a3a, 0x9a5a44, 0x6a3a30, 0x7a4a38, 0xa0644a], brick: true, tree: 1,
@@ -240,10 +241,15 @@ export function createWijk(deps) {
       const JW = j.size.W, slack = x1 - x0 - JW; let r0 = x0 + slack / 2; if (r0 - x0 < 5) r0 = x0; // (a strip too narrow for a house stays an alley)
       if (r0 - x0 >= 5) run(x0, r0, zc, facing, seed, shops); jointBlock(j, r0, zc, seed); if (x1 - r0 - JW >= 3) run(r0 + JW, x1, zc, facing, seed + 5, shops); };
     const run = (x0, x1, zc, facing, seed, shops) => { let x = x0, k = 0; for (const w of deps.spanWidths(x1 - x0, seed)) { const h = { x: x + w / 2, w, k, zc, facing }; x += w; k++;
-      if (shops && h.k % 4 === 1 && w >= 5) spots.push(h); else place(h, shops && h.k % 4 === 3 ? W.signs[(h.k + seed) % W.signs.length] : null); } };
+      if (shops && h.k % 4 === 1 && w >= 5) spots.push(h); else place(h, shops && h.k % 4 === 3 ? signAt(h.k + seed) : null); } };
+    let signN = W.seed; const signAt = (k) => (W.cycle ? W.signs[signN++ % W.signs.length] : W.signs[k % W.signs.length]); // (a cycling list never puts the same shop twice in a row)
     const shopNames = new Set((W.shops || []).map((n) => n.toUpperCase()));
     const place = (h, sign, joint, o2) => { if (sign && !joint && !h.facing && deps.venue && !shopNames.has(sign)) deps.venue(t, sign, { x: O.x + h.x, z: O.z + h.zc + 4.5 + 0.7 }); /* a signed shop front is a venue you can walk into (js/wijkleven.js) */ const f0 = deps.fadeables.length; deps.house(O.x + h.x, O.z + h.zc, h.w, 9, joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1, h.facing, o2 ? o2.mi : h.k + W.seed, sign, o2 || opt(h.k)); if (h.facing) for (let i = f0; i < deps.fadeables.length; i++) deps.fadeables[i].userData.cut = true; }; // a row with its back to the camera is cut away where Eddy is
     const isPlein = (si, bi) => si === PLEIN[0] && bi === PLEIN[1];
+    const mosque = (h) => { const KM = deps.kit(), zf = O.z + h.zc + 4.5, mx = O.x + h.x; buurtMoskee(KM, THREE, mx, zf, h.w, low); const m = KM.build(); if (m) { m.castShadow = !low; scene.add(m); }
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.62), deps.lam({ map: deps.signTex([{ t: 'MOSKEE EL FATH', size: 46 }, { t: 'مسجد الفتح', size: 40 }], '#1f4a5a', '#f2e8c8', 512, 144) })); pl.position.set(mx, 3.95, zf + 0.2); scene.add(pl);
+      deps.addInteract({ pos: () => new THREE.Vector3(mx, 0, zf + 1.2), r: 1.8, enabled: () => T === t && !deps.busy() && !deps.riding(), label: () => 'Moskee El Fath · read the board',
+        act: () => deps.toast('MOSKEE EL FATH', 'The buurtmoskee: a shop once, a mosque since 1989, a new dome since 2011. The board by the door lists the prayer times, the Quran class on Saturday, Dutch lessons on Tuesday and the iftar for the whole street in Ramadan. <small>Visitors welcome between prayers.</small>', 7) }); };
     // ---- the joints' own buildings (2026-11-28): a raid is fought where the joint stands (lineUp below), so a joint is not one
     // narrow shop front any more. It gets a building as wide as its interior (the level's W), one colour from end to end, with
     // its door exactly where the level's front door is. One joint to a row of shops; a joint no row can hold keeps a shop front.
@@ -275,7 +281,8 @@ export function createWijk(deps) {
     spots.forEach((h, i) => { const j = i >= 1 && (i - 1) % step === 0 ? loose[(i - 1) / step] : null; // (the first shop front is right at the afrit: too easy)
       if (!j && shopQ.length && i >= 2 && i % 2 === 0) { const nm = shopQ.shift(); if (!(deps.shopBuild && deps.shopBuild(key, nm, { x: O.x + h.x, w: h.w, zf: O.z + h.zc + 4.5, zb: O.z + h.zc - 4.5 }))) place(h, nm.toUpperCase()); /* (js/blokaas.js builds its own hall) */ const zs = h.zc + HZ; t.shops[nm] = { door: { x: O.x + h.x + (h.w * 0.9 / 2 - 0.72), z: O.z + h.zc + 4.5 + 0.6 }, kerb: { x: O.x + h.x, z: O.z + zs - RW + 1.1 }, w: h.w }; return; }
       if (j) { place(h, j.name.toUpperCase(), true); addJoint(h, j); }
-      else place(h, W.signs[(h.k + i) % W.signs.length]); });
+      else if (W.cycle && !t.moskee && i >= 3 && h.w >= 5.5) { t.moskee = h; mosque(h); } // De Zandwijk: one shop front is the buurtmoskee
+      else place(h, signAt(h.k + i)); });
     // the block interiors: gardens behind a wall along the dwarsstraten; the plein is open
     { const K3 = deps.kit(), T3 = deps.kit();
       for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { const za = SZ[si], zb = SZ[si + 1], zm = (za + zb) / 2;
@@ -440,7 +447,7 @@ export function createWijk(deps) {
     if (near && !atOprit && !deps.busy()) { atOprit = true; veh.B.v = 0; snelweg(); } else if (!near) atOprit = false;
   }
   let lineKey = null, lineOut = null;
-  const streets = () => { if (!T) return null; if (lineKey !== T) { lineKey = T; lineOut = T.lines.map((l) => ({ x0: T.O.x + l.x0, x1: T.O.x + l.x1, lanes: l.lanes.map((z) => T.O.z + z), walks: l.walks.map((z) => T.O.z + z), rings: l.rings && l.rings.map((r) => ({ x: T.O.x + r.x, z: T.O.z + r.z })), ring: RING_WIJK })); } return lineOut; };
+  const streets = () => { if (!T) return null; if (lineKey !== T) { lineKey = T; lineOut = T.lines.map((l) => ({ x0: T.O.x + l.x0, x1: T.O.x + l.x1, lanes: l.lanes.map((z) => T.O.z + z), walks: l.walks.map((z) => T.O.z + z), rings: l.rings && l.rings.map((r) => ({ x: T.O.x + r.x, z: T.O.z + r.z })), ring: RING_WIJK })); lineOut.quarter = T.key; } return lineOut; }; // (quarter: js/straatleven.js dresses the walkers for it)
   const debugRaid = (i = 0) => { const door = T && T.doors[i]; if (!door) return false; back = { x: door.x, z: door.z + 1.0 }; deps.dismount(); deps.raid(door.j.id, { apply: (R) => lineUp(T, door, R) }); return door.j.id; }; // tests: kick door i in without the choice box
   return { debugRaid, enter, leave, travel, snelweg, streets, update, AIR, WIJKEN, get XS() { return T && T.XS ? T.XS : XS; }, SZ, vehicle: () => veh, get active() { return !!T; }, get town() { return T; }, towns, rect: RECT, origin: (key) => origin(WIJKEN[key]) };
 }
