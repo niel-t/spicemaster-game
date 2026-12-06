@@ -73,6 +73,22 @@ function wheel(THREE, r, side, rimM, holes = true) {
   return w;
 }
 
+// (2026-12-06) a modern alloy for the fancy cars (M.fancy): a low-profile tyre on a big dark wheel, five twin spokes with a bright
+// edge, a polished lip, a red brake caliper behind the spokes
+function alloyWheel(THREE, r, side) {
+  const w = new THREE.Group(), key = 'a' + r.toFixed(2), M3 = K.alloy || (K.alloy = { dark: new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.5, metalness: 0.3 }), spoke: new THREE.MeshStandardMaterial({ color: 0x9aa2ac, roughness: 0.2, metalness: 0.9 }), red: new THREE.MeshStandardMaterial({ color: 0xd8141c, roughness: 0.5 }) });
+  const tg = K.tyre[key] || (K.tyre[key] = new THREE.TorusGeometry(r * 0.82, r * 0.19, 8, 28));
+  const tyre = new THREE.Mesh(tg, K.rubber); tyre.scale.set(1, 1, 1.5); tyre.castShadow = true; w.add(tyre);
+  const rg = K.rim[key] || (K.rim[key] = new THREE.CylinderGeometry(r * 0.7, r * 0.7, r * 0.46, 22));
+  const rim = new THREE.Mesh(rg, M3.dark); rim.rotation.x = Math.PI / 2; w.add(rim);
+  const face = side * r * 0.24;
+  const lip = new THREE.Mesh(K.rim[key + 'l'] || (K.rim[key + 'l'] = new THREE.TorusGeometry(r * 0.68, r * 0.03, 5, 24)), K.chrome); lip.position.z = face; w.add(lip);
+  const cal = new THREE.Mesh(new THREE.BoxGeometry(r * 0.42, r * 0.2, 0.02), M3.red); cal.position.set(-r * 0.2, r * 0.38, face - side * 0.004); cal.rotation.z = 0.5; w.add(cal);
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + 0.3; for (const o of [-0.09, 0.09]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(r * 0.56, r * 0.07, 0.02), M3.spoke); sp.position.set(Math.cos(a + o) * r * 0.38, Math.sin(a + o) * r * 0.38, face + side * 0.004); sp.rotation.z = a + o * 0.4; w.add(sp); } }
+  const cap = cylIn(THREE, r * 0.13, r * 0.13, 0.03, K.chrome, 12); cap.rotation.x = Math.PI / 2; cap.position.z = face + side * 0.008; w.add(cap);
+  return w;
+}
+
 // ---------------------------------------------------------------- panel vans (the Oofmobiel and Shooki's Kangoo)
 // Both vans share one recipe: a side profile with real wheel-arch cut-outs, extruded across the width with rounded
 // edges, then gently deformed (the glasshouse leans in above the beltline, the nose and tail round off in plan view).
@@ -689,15 +705,16 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   // side glass sits in a black rubber band (a slightly bigger, darker copy behind it)
   ext(M.glass, 0.05, M.W + 0.025, K.rubber);
   const glassOf = (pts) => { const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length; return pts.map(([x, y]) => [cx + (x - cx) * 0.94, cy + (y - cy) * 0.9]); };
-  ext(glassOf(M.glass), 0.04, M.W + 0.04, K.glass).userData.side = true;
+  if (M.fancy) ext(glassOf(M.glass), 0.04, M.W + 0.04, K.privacy || (K.privacy = new THREE.MeshStandardMaterial({ color: 0x0c1016, roughness: 0.1, metalness: 0.9 }))); // privacy glass: dark and glossy
+  else ext(glassOf(M.glass), 0.04, M.W + 0.04, K.glass).userData.side = true;
   if (M.glass2) { ext(M.glass2, 0.05, M.W + 0.025, K.rubber); ext(glassOf(M.glass2), 0.04, M.W + 0.04, K.glass).userData.side = true; }
   // B-pillar in body colour through the middle of the side glass
   const gx = M.glass.map((p) => p[0]), gy = M.glass.map((p) => p[1]), gMid = (Math.max(...gx) + Math.min(...gx)) / 2, gLow = Math.min(...gy), gTop = Math.max(...gy);
   if (!M.twoTone) box(0.1, gTop - gLow, M.W + 0.05, pm, gMid, (gTop + gLow) / 2, 0);
   // two-tone lower half or a black sill, an accent stripe on some
-  if (M.twoTone || rand() < 0.2) { const lo = M.body.map(([px, py]) => [px, Math.min(py, 0.75)]); ext(lo, M.r * 0.6, M.W - 0.1, M.twoTone ? K.cream : K.black, false).position.y = 0.001; }
+  /* (M.fancy, js/shoarma.js: a clean new car, no stripes, body-colour bumpers, its own extras) */ if (M.twoTone || (!M.fancy && rand() < 0.2)) { const lo = M.body.map(([px, py]) => [px, Math.min(py, 0.75)]); ext(lo, M.r * 0.6, M.W - 0.1, M.twoTone ? K.cream : K.black, false).position.y = 0.001; }
   else box(L + Lb - 1.0, 0.12, M.W + 0.04, K.black, (L - Lb) / 2, 0.38, 0);
-  if (rand() < 0.35) box(L + Lb - 0.7, 0.06, M.W + 0.13, new THREE.MeshStandardMaterial({ color: ACCENTS[Math.floor(rand() * 4)], roughness: 0.4 }), (L - Lb) / 2, 0.72, 0);
+  if (!M.fancy && rand() < 0.35) box(L + Lb - 0.7, 0.06, M.W + 0.13, new THREE.MeshStandardMaterial({ color: ACCENTS[Math.floor(rand() * 4)], roughness: 0.4 }), (L - Lb) / 2, 0.72, 0);
   // panel gaps for the doors and handles
   for (const s of [1, -1]) {
     const zs = s * (M.W / 2 + 0.01);
@@ -744,9 +761,10 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   }
   if (M.lights === 'rect') box(Math.max(...gx) - Math.min(...gx) + 0.14, 0.024, M.W + 0.03, K.chrome, gMid, gLow - 0.014, 0); // chrome along the beltline
   // bumpers (chrome or black, rounded), lights with lenses, indicators, plates
-  const bumpM = M.n === 'Countach' ? pm : M.n === 'Kangoo' ? K.black : rand() < 0.55 ? K.chrome : K.black;
-  for (const [x, d] of [[L + 0.04, 1], [-Lb - 0.04, -1]]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, M.W - 0.12, 3, 8), bumpM); b.rotation.x = Math.PI / 2; b.position.set(x, 0.42, 0); b.castShadow = true; g.add(b); }
+  const bumpM = M.n === 'Countach' || M.fancy ? pm : M.n === 'Kangoo' ? K.black : rand() < 0.55 ? K.chrome : K.black;
+  if (!M.fancy) for (const [x, d] of [[L + 0.04, 1], [-Lb - 0.04, -1]]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, M.W - 0.12, 3, 8), bumpM); b.rotation.x = Math.PI / 2; b.position.set(x, 0.42, 0); b.castShadow = true; g.add(b); }
   for (const sd of [1, -1]) {
+    if (M.fancy && M.lights !== 'round') continue; // (slim LED lamps come with the model's extras)
     if (M.lights === 'round') { const l = cylIn(THREE, 0.11, 0.11, 0.06, K.chrome, 14); l.rotation.z = Math.PI / 2; l.position.set(L - 0.01, 0.72, sd * (M.W / 2 - 0.28)); g.add(l); face('headO', 0.21, 0.21, L + 0.024, 0.72, sd * (M.W / 2 - 0.28), 1); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.018, 6, 16), K.chrome); rim.rotation.y = Math.PI / 2; rim.position.set(L + 0.02, 0.72, sd * (M.W / 2 - 0.28)); g.add(rim); }
     else if (M.lights === 'rect') { box(0.06, 0.2, 0.44, K.chrome, noseX(0.7) - 0.022, 0.7, sd * (M.W / 2 - 0.32)); face('headR', 0.42, 0.18, noseX(0.7) + 0.012, 0.7, sd * (M.W / 2 - 0.32), 1); }
     else box(0.04, 0.05, 0.4, K.lens, L - 0.1, 0.52, sd * (M.W / 2 - 0.3));
@@ -773,13 +791,14 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   }
   { // roof detail, the side the street camera sees most: rain gutters, a sunroof on some, an aerial on others
     const roofX = M.body.filter((p) => p[1] > top - 0.06).map((p) => p[0]), rx0 = Math.min(...roofX), rx1 = Math.max(...roofX), rl = rx1 - rx0;
-    if (rl > 0.5 && M.n !== 'Countach' && !opts.lampas) {
+    if (rl > 0.5 && M.n !== 'Countach' && !opts.lampas && !M.fancy) {
       for (const s of [1, -1]) box(rl, 0.03, 0.035, K.black, (rx0 + rx1) / 2, top + 0.012, s * (M.W / 2 - 0.1), false);
       const r2 = rand();
       if (r2 < 0.3 && rl > 1.1) { box(Math.min(0.7, rl * 0.45), 0.02, Math.min(0.62, M.W * 0.42), K.glass, rx0 + rl * 0.62, top + 0.012, 0, false); box(Math.min(0.76, rl * 0.48), 0.012, Math.min(0.68, M.W * 0.46), K.black, rx0 + rl * 0.62, top + 0.006, 0, false); }
       else if (r2 < 0.6) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.55, 4), K.black); a.position.set(rx0 + 0.15, top + 0.27, M.W / 2 - 0.25); a.rotation.z = 0.35; g.add(a); }
     }
   }
+  if (M.extra) M.extra({ THREE, g, box, K, pm, L, Lb, top, W: M.W, gLow, gTop, gMid, noseX, tailX, face, cyl: (rt, rb, h, m, seg, x, y, z, axis) => { const c = cylIn(THREE, rt, rb, h, m, seg); if (axis === 'x') c.rotation.z = Math.PI / 2; else if (axis === 'z') c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; } }); // model extras, merged with the rest below
   if (M.wing) { box(0.5, 0.06, M.W, pm, -Lb + 0.25, 1.1, 0); for (const zz of [-0.7, 0.7]) box(0.08, 0.25, 0.06, pm, -Lb + 0.25, 0.97, zz); }
   if (opts.lampas) { // Lampas chase car: black racing stripes and a big L on the roof
     for (const s of [-1, 1]) box(L + Lb - 0.4, 0.02, 0.14, K.black, (L - Lb) / 2, top + 0.075, s * 0.22);
@@ -790,7 +809,7 @@ export function makeCar(THREE, canvasTex, opts = {}) {
   const rimM = M.chromeHub || rand() < 0.35 ? K.chrome : rand() < 0.3 ? K.cream : K.steel;
   for (const wx of [L - 0.72, -Lb + 0.72]) for (const sd of [1, -1]) {
     const well = new THREE.Mesh(new THREE.CircleGeometry(M.wr + 0.07, 20, 0, Math.PI), K.rubber); well.position.set(wx, M.wr, sd * (M.W / 2 + 0.002)); if (sd < 0) well.rotation.y = Math.PI; g.add(well);
-    const w = wheel(THREE, M.wr, sd, rimM, rimM === K.steel); w.position.set(wx, M.wr, sd * (M.W / 2 - 0.01)); g.add(w); // tyre face just proud of the body, in front of the dark well
+    const w = M.fancy ? alloyWheel(THREE, M.wr, sd) : wheel(THREE, M.wr, sd, rimM, rimM === K.steel); w.position.set(wx, M.wr, sd * (M.W / 2 - 0.01)); g.add(w); // tyre face just proud of the body, in front of the dark well
     if (M.fenders) { const f = new THREE.Mesh(new THREE.CylinderGeometry(M.wr + 0.08, M.wr + 0.08, 0.3, 14, 1, false, -Math.PI / 2, Math.PI), pm); f.rotation.x = Math.PI / 2; f.position.set(wx, M.wr, sd * (M.W / 2 - 0.1)); g.add(f); }
   }
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(L + Lb + 0.6, M.W + 0.5), K.blob); blob.rotation.x = -Math.PI / 2; blob.position.set((L - Lb) / 2, 0.025, 0); g.add(blob);
