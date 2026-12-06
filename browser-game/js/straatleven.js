@@ -18,7 +18,7 @@ import { LINES, pick, horn, conflict, near } from './verkeer.js';
 
 export function createStraatLeven(deps) {
   const { player } = deps;
-  const cars = [], folk = [], pools = {}; let quarter = null; // (2026-12-06) a quarter with its own street wardrobe (De Zandwijk) gets its own walkers, swapped in place of the usual ones
+  const cars = [], folk = [], pools = {}, cpools = {}; let quarter = null; // (2026-12-06) a quarter with its own street wardrobe (De Zandwijk) gets its own walkers, swapped in place of the usual ones
   let streets = null, built = false, seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const PAINT = [0xc8102e, 0xf2e8c8, 0x1f4fa0, 0x2f6a3a, 0xe8b020, 0xd8d8d8, 0x5ac8c0, 0x3a3a6a];
@@ -51,13 +51,22 @@ export function createStraatLeven(deps) {
     if (!pools[q]) { const ps = []; for (let i = 0; i < pools.base.length; i++) { const p = deps.quarterFolk(q, i); if (p) { p.visible = false; deps.scene.add(p); } ps.push(p || pools.base[i]); } pools[q] = ps; } // (null: one of the usual walkers mixes in)
     return pools[q];
   }
+  // the same for the cars: deps.quarterCar(q, i) gives a car of the quarter's own, or null to keep the usual one
+  function fleet(q) {
+    if (!cpools.base) cpools.base = cars.map((c) => c.g);
+    if (!q || !deps.quarterCar) return cpools.base;
+    if (!cpools[q]) cpools[q] = cpools.base.map((g0, i) => { const g = deps.quarterCar(q, i); if (!g) return g0; g.visible = false; deps.scene.add(g); return g; });
+    return cpools[q];
+  }
   function set(list) {
     if (list === streets || (list && streets && list.length === streets.length && list[0].x0 === streets[0].x0 && list[0].lanes[0] === streets[0].lanes[0])) return;
     streets = list && list.length ? list : null;
     if (!built) { if (!streets) return; build(); }
     for (const c of cars) hide(c, true); for (const f of folk) hide(f, false);
     const q = streets && streets.quarter && deps.quarterFolk ? streets.quarter : null;
-    if (q !== quarter) { const ps = dress(q); let k = 0; for (const f of folk) if (!f.police) { f.p.visible = false; f.p = ps[k++]; } quarter = q; }
+    if (q !== quarter) { const ps = dress(q); let k = 0; for (const f of folk) if (!f.police) { f.p.visible = false; f.p = ps[k++]; }
+      const gs = fleet(q); cars.forEach((c, i) => { const g = gs[i]; if (g === c.g) return; c.g.visible = false; g.visible = false; c.g = g; c.half = g.userData.half || 2.2; c.hw = (g.userData.width || 1.7) / 2 + 0.03; if (c.bub) { g.add(c.bub); c.bub.position.set(0, 2.6, 0); } });
+      quarter = q; }
     if (streets) { for (const c of cars) drop(c, true, true); for (const f of folk) drop(f, false, true); }
   }
   function update(dt) {

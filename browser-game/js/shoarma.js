@@ -14,6 +14,18 @@
 //   buurtMoskee() a small neighbourhood mosque in a row of shops (the big one is a landmark, js/landmarks.js 'moskee')
 // The Paravim clan itself stays what it was (js/mission.js, the levels): the hot-headed faction. The street is not.
 import { mk } from './buurtfolk.js';
+import { PORSJEE } from './henk.js';
+
+// ---------------------------------------------------------------- what is parked and driving here (Tristan 2026-12-06: "have them drive fancy cars")
+// Side profiles for js/vehicles.js makeCar (x forward, y up), in the same form as the Tryshtahn showroom cars: a long saloon with a star
+// on the grille, a square G-wagen, a sports saloon and Henk's 911 shape. Black, white, silver and gunmetal, polished, chrome hubs.
+export const FANCY_CARS = [
+  { n: 'Sterrenklasse S', W: 1.95, r: 0.1, wr: 0.37, chromeHub: true, lights: 'rect', body: [[-2.62, 0.33], [2.62, 0.33], [2.68, 0.84], [1.4, 0.96], [0.55, 1.44], [-1.2, 1.47], [-2.08, 1.02], [-2.68, 0.96]], glass: [[1.3, 0.98], [0.56, 1.39], [-1.15, 1.42], [-1.95, 1.02]], d: { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], boot: [7, 6] } },
+  { n: 'Geländekaas G', W: 1.96, r: 0.06, wr: 0.41, chromeHub: true, lights: 'rect', body: [[-2.32, 0.44], [2.32, 0.44], [2.38, 1.08], [1.42, 1.14], [1.18, 1.98], [-2.26, 2.0], [-2.32, 1.12]], glass: [[1.32, 1.16], [1.15, 1.9], [-2.16, 1.92], [-2.22, 1.17]], d: { ws: [3, 4], rw: [6, 5, 0.1, 0.92], hood: [2, 3], grille: 'slats', gw: 0.82, gh: 0.26 } },
+  { n: 'Kaas M5', W: 1.88, r: 0.12, wr: 0.35, chromeHub: true, lights: 'rect', body: [[-2.42, 0.3], [2.46, 0.3], [2.52, 0.78], [1.3, 0.9], [0.45, 1.36], [-1.1, 1.38], [-1.95, 0.98], [-2.47, 0.92]], glass: [[1.2, 0.92], [0.46, 1.31], [-1.06, 1.33], [-1.82, 0.98]], d: { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], boot: [7, 6] } },
+  PORSJEE,
+];
+export const FANCY_PAINT = [0x111114, 0x111114, 0xf2f2f0, 0xa8aeb4, 0x2a2e34, 0x0f1a2e];
 
 // ar: the name in Arabic (with tatweel ـ stretching a letter, as on a painted sign), top: the small word above it
 export const SHOPS = [
