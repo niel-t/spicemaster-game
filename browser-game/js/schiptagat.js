@@ -30,7 +30,7 @@ export function createSchiptagat(C) {
   const KR = { u0: 116, u1: 232, z: ZV + 2.8, max: 40 }; // the Kiss & Ride kerb lane and how long you may stand in it
   const SV = { u0: T0 - 4, u1: T1 + 4, z: ZA + 2.4, max: 8 }; // the Aankomst kerb lane: stopverbod (taxis only)
   const P1 = { x0: XA - 232, x1: XA - 150, z0: ZA - 32, z1: ZA - 7, bar: XA - 158, bay: { x: XA - 196, z: ZA - 15 } }, P1_FEE = 15;
-  const OPRIT = { x: XW - 50, z: G.SEDGE + 9.5 };
+  const OPRIT = { x: XW - 138, z: G.SEDGE + 1 }; // where the route arrow points for the way home: the flyover
   const DOORS = [138, 175, 212].map((u) => ({ x: XA - u, z: TZ - 0.9, y: VUP + 0.18 }));
   const PAV = [144, 206].map((u) => ({ x: XA - u, z: ZV - 7.6, y: 0.16 })); // the roltrap pavilions on the Aankomst plaza
   const xOf = (u) => XA - u, uOf = (x) => XA - x;
@@ -49,7 +49,23 @@ export function createSchiptagat(C) {
   const ZX = ZA - 16; // where the two exit lanes have become the exit road
   const AX = bez([XA - 334, ZA], [XW + 10, ZA], [XW + 1.75, ZA - 5], [XW + 1.75, ZX]);
   const VX = bez([XA - 334, ZV], [XW + 6, ZV], [XW - 1.75, ZV - 12], [XW - 1.75, ZX]);
-  const OP = bez([XW - 2.2, ZR + 18], [XW - 2.2, ZR - 8], [XW - 12, OPRIT.z], [OPRIT.x + 2, OPRIT.z]); // straight on at the fork: up to the A4, merging west // the Vertrek road, west (its left is the terminal side)
+  // (2026-12-06, Tristan: "connect it to a flyover so you can take the highway, and a return loop") straight on at the fork is the
+  // A4 oprit as a real flyover: it bends west along the snelweg and climbs, turns north on top, crosses both carriageways on a
+  // viaduct, comes down on the far side, swings west and merges onto the westbound A4 (home). At the knooppunt further on you can
+  // still turn round for another go at Schiptagat (rit.js airKnoop): the return loop.
+  const XF = XW - 138, ZP = G.SEDGE + 14, FLYZ = G.FEDGE - 98, FUP = G.UP; // the viaduct's x, the climb's z, the loop at the far end, the height
+  const DZA = G.FEDGE - 0.7, DZB = G.SEDGE + 1.6; // the deck spans both carriageways and their vluchtstroken
+  const FLY = (() => { const P = [], add = (Q) => { for (const q of Q.P) { const l = P[P.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.3) P.push(q); } }, seg = (a, b, n) => H.lineOf(Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]));
+    add(bez([XW - 2.2, ZR + 18], [XW - 2.2, ZR - 2], [XW - 12, ZP], [XW - 30, ZP], 16)); add(seg([XW - 30, ZP], [XF + 14, ZP], 24)); add(bez([XF + 14, ZP], [XF + 5, ZP], [XF, ZP - 5], [XF, ZP - 12], 14));
+    add(seg([XF, ZP - 12], [XF, FLYZ + 14], 40)); add(bez([XF, FLYZ + 14], [XF, FLYZ + 4], [XF - 6, FLYZ], [XF - 16, FLYZ], 12)); add(bez([XF - 16, FLYZ], [XF - 80, FLYZ], [XF - 110, G.RZN], [XF - 172, G.RZN], 30));
+    return H.lineOf(P); })();
+  const sAt = (f) => { for (let i = 0; i < FLY.P.length; i++) if (f(FLY.P[i])) return FLY.cum[i]; return FLY.L; };
+  const FS = { a: sAt((p) => p[0] < XW - 34), c: sAt((p) => p[1] < G.FEDGE - 6) }; FS.b = FS.a + 90; FS.d = FS.c + 82; FS.curve = [sAt((p) => p[0] < XF + 15), sAt((p) => p[1] < ZP - 12)];
+  const yF = (s) => (s < FS.a ? 0 : s < FS.b ? FUP * ss((s - FS.a) / (FS.b - FS.a)) : s < FS.c ? FUP : s < FS.d ? FUP * (1 - ss((s - FS.c) / (FS.d - FS.c))) : 0);
+  function flyNear(x, z) { const { P, cum } = FLY; let best = 1e9, bs = 0, bd = 0; for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], dx = bx - ax, dz = bz - az, ll = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / ll)), px = ax + dx * t, pz = az + dz * t, q = Math.hypot(x - px, z - pz);
+    if (q < best) { best = q; const l = Math.sqrt(ll); bs = cum[i] + t * l; bd = (x - px) * (dz / l) - (z - pz) * (dx / l); } } return { s: bs, d: bd, q: best }; }
+  const overDeck = (x, z) => Math.abs(x - XF) < 4.2 && z > DZA && z < DZB;
+  const flyBox = (x, z) => x > XF - 200 && x < XW + 8 && z > FLYZ - 8 && z < ZR + 22;
   const pad = (a0, a1) => (s, Q) => lerp(a0, a1, ss(s / Q.L));
 
   // ---- textures, painted once (no downloads): the curtain wall, concrete, the words on the road
@@ -89,7 +105,7 @@ export function createSchiptagat(C) {
   }
 
   // ---- build (first airport trip, behind the loading card)
-  let g = null; const sols = [], fig = { pa: null, arm: null, barSol: null, block: null };
+  let g = null; const sols = [], flyUp = [], flyLow = [], fig = { pa: null, arm: null, barSol: null, block: null };
   const cars = [], walkers = [], boas = [];
   function build() {
     const M = mats(); g = new THREE.Group(); strip.add(g); const K = deps.kit(), roadM = deps.roadMat, WH = 0xf4f2ec, CON = 0xc4c0b6, STEEL = 0x8a8e94, YEL = '#f6c900';
@@ -113,7 +129,21 @@ export function createSchiptagat(C) {
     g.add(H.band(AX, y0, (s) => pad(4.4, 1.75)(s, AX), (s) => pad(4.4, 2.65)(s, AX), roadM, 0.034)); // the exit lane from Aankomst (right)
     g.add(H.band(VX, y0, (s) => pad(5.0, 2.65)(s, VX), (s) => pad(4.6, 1.75)(s, VX), roadM, 0.033)); // and the one from Vertrek (left)
     flat(XW - 4.4, XW + 4.4, ZR + 17.5, ZX + 0.5, roadM, 0.031); // the exit road, north
-    g.add(H.band(OP, y0, () => 2.3, () => 2.5, roadM, 0.03)); // on to the A4 oprit
+    // the flyover: tarmac on a grass bank, open over the carriageways where the deck carries it
+    { const yFs = (s) => yF(s); g.add(H.band(FLY, yFs, () => 2.6, () => 2.6, roadM, 0.04)); const bk = H.bank(FLY, yFs, () => 2.6, () => 2.6, (x, z) => overDeck(x, z)); if (bk) g.add(bk);
+      H.rail(K, FLY, yFs, () => 3.0, FS.a + 14, FS.d - 10); H.rail(K, FLY, yFs, () => -3.0, FS.a + 14, FS.d - 10);
+      const dl = DZB - DZA, dz = (DZA + DZB) / 2; K.box(7.6, 0.8, dl + 1.2, CON, XF, FUP - 0.42, dz);
+      for (const sd of [-1, 1]) { K.box(0.45, 1.05, dl + 2.4, 0xd4d0c6, XF + sd * 3.3, FUP + 0.5, dz); K.box(0.12, 0.1, dl + 2.4, 0x9aa0a6, XF + sd * 3.3, FUP + 1.08, dz); K.box(0.5, 0.16, dl + 1.2, 0x2f6a8a, XF + sd * 3.3, FUP - 0.74, dz); }
+      for (let k = -1; k <= 1; k++) K.box(0.6, 0.55, dl, 0x9a958c, XF + k * 1.9, FUP - 1.08, dz);
+      for (const pz of [G.NEDGE - 0.3, DZA + 0.6, DZB - 0.6]) { K.box(6.2, 0.7, 1.1, CON, XF, FUP - 1.6, pz); for (const dx of [-2.4, 2.4]) { K.cyl(0.5, 0.55, FUP - 1.95, CON, XF + dx, (FUP - 1.95) / 2, pz, 12); const q = deps.solid(XF + dx - 0.55, XF + dx + 0.55, pz - 0.55, pz + 0.55); q.off = true; flyLow.push(q); sols.push(q); } }
+      for (const z of [DZA, DZB]) { const sh = new THREE.Shape(), t = 3.0, o = t + FUP * 1.6, f = z === DZA ? -1 : 1; sh.moveTo(-o, 0); sh.lineTo(o, 0); sh.lineTo(t, FUP - 0.02); sh.lineTo(-t, FUP - 0.02); sh.closePath();
+        K.geo(new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: false }), 0xb0aba0, XF, 0, z + (f > 0 ? 0 : -0.7)); K.box(7.8, 0.3, 1.0, 0xc4bfb4, XF, FUP - 0.15, z + f * 0.35); }
+      // its walls, only there while the van is up on it: the straights as long strips, the bend on top as posts
+      const up = (a, b, c, d) => { const q = deps.solid(Math.min(a, b), Math.max(a, b), Math.min(c, d), Math.max(c, d)); q.off = true; flyUp.push(q); };
+      up(XF + 14, XW - 34, ZP - 3.3, ZP - 2.9); up(XF + 14, XW - 34, ZP + 2.9, ZP + 3.3); up(XF - 3.3, XF - 2.9, G.FEDGE - 86, ZP - 12); up(XF + 2.9, XF + 3.3, G.FEDGE - 86, ZP - 12);
+      for (let s = FS.curve[0]; s <= FS.curve[1]; s += 1.0) { const p = H.rampAt(FLY, s); for (const o of [3.1, -3.1]) { const x = p.x + p.tz * o, z = p.z - p.tx * o; up(x - 0.3, x + 0.3, z - 0.3, z + 0.3); } }
+      board([['A4  ←', 60, '#ffffff'], ['A10 · Kaasland · Kipkruidenkwartier', 22, '#ffffff']], 4.6, 1.8, XW - 30, 2.9, ZP + 4.4, -Math.PI / 2, '#14499a', '#ffffff'); post(XW - 29.9, ZP + 4.4, 2.0);
+      board([['A4  →  A10', 50, '#ffffff'], ['invoegen · Kaasland', 26, '#ffffff']], 4.4, 1.7, XF - 60, 2.9, FLYZ - 4.4, Math.PI / 2, '#14499a', '#ffffff'); post(XF - 60.1, FLYZ - 4.4, 2.0); }
     flat(XW + 17.5, EX - 33.5, ZR - 3, ZR + 3, roadM, 0.03); // the ring road along the top
     // ---- paint: edge lines, lane lines, arrows, the gore at every split, haaientanden where you give way, the words
     const st = (Q, yOf, off, s0 = 0, s1 = Q.L, w = 0.15) => H.stripe(Q, yOf, off, w, s0, s1);
@@ -127,7 +157,7 @@ export function createSchiptagat(C) {
     for (let x = XA - 330; x < XA - 4; x += 12) H.flatLine(x, ZA, x + 3, ZA, 0.15); H.flatLine(XA - 334, ZA - 4.1, XA - 2, ZA - 4.1, 0.15); H.flatLine(XA - 334, ZA + 4.1, XA - 2, ZA + 4.1, 0.15);
     st(AX, y0, (s) => -pad(4.4, 2.65)(s, AX) + 0.3); st(VX, y0, (s) => pad(5.0, 2.65)(s, VX) - 0.3); st(VX, y0, (s) => -pad(4.6, 1.75)(s, VX) + 0.3, 0, VX.L * 0.55); st(AX, y0, (s) => pad(4.4, 1.75)(s, AX) - 0.3, 0, AX.L * 0.45); // outer edges, and the gore between the two until they meet
     H.flatLine(XW - 4.1, ZR + 18, XW - 4.1, ZX, 0.15); H.flatLine(XW + 4.1, ZR + 22, XW + 4.1, ZX, 0.15); for (let z = ZR + 24; z < ZX + 4; z += 5) H.flatLine(XW, z, XW, z + 2.4, 0.3); // the weefvak: short fat dashes, weave as you like
-    st(OP, y0, () => 2.0); st(OP, y0, () => -2.2, 8, OP.L); H.flatLine(XW + 17.5, ZR - 2.7, EX - 34, ZR - 2.7, 0.15); H.flatLine(XW + 17.5, ZR + 2.7, EX - 34, ZR + 2.7, 0.15);
+    st(FLY, yF, () => 2.3, 6, FLY.L - 4); st(FLY, yF, () => -2.3, 6, FLY.L - 4); H.flatLine(XW + 17.5, ZR - 2.7, EX - 34, ZR - 2.7, 0.15); H.flatLine(XW + 17.5, ZR + 2.7, EX - 34, ZR + 2.7, 0.15);
     for (const [x, z, tx, tz, t] of [[XWL, ZG - 12, 0, 1, 1], [XE, ZG - 12, 0, 1, 0], [XWL, ZG + 8, 0, 1, 1], [XE, ZG + 8, 0, 1, 0], [XW + 2.2, ZR + 32, 0, -1, 1], [XW - 2.2, ZR + 32, 0, -1, 0], [XW + 40, ZR, 1, 0, 0], [XW + 160, ZR, 1, 0, 0], [XW + 280, ZR, 1, 0, 0], [XA - 40, ZA - 2, -1, 0, 0], [XA - 40, ZA + 2, -1, 0, 0], [XA - 300, ZA - 2, -1, 0, 0]])
       H.arrow(x, 0.06, z, tx, tz, t);
     for (let v = -2.6; v <= 2.6; v += 0.6) H.haai(EX - 30 + v * 0.0, 0.06, ZR + v, 1, 0); // the ring gives way to the afrit before it joins
@@ -146,7 +176,6 @@ export function createSchiptagat(C) {
       word(5, XW - 2.2, ZR + 12, 0.065, 3.0, 0); word(4, P1.bar, ZA - 10.5, 0.06, 2.4, Math.PI / 2);
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); const wm = new THREE.Mesh(geo, M.words); wm.renderOrder = 2; g.add(wm); }
     { const kr = new THREE.Mesh(new THREE.PlaneGeometry(KR.u1 - KR.u0, 3.6), M.krM); kr.rotation.x = -Math.PI / 2; kr.position.set(xOf((KR.u0 + KR.u1) / 2), VUP + 0.06, KR.z + 0.2); kr.renderOrder = 1; g.add(kr); }
-    { const yl = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), M.yelM); yl.rotation.x = -Math.PI / 2; yl.position.set(OPRIT.x, 0.07, OPRIT.z); g.add(yl); fig.opritPad = yl; }
     // ---- the Vertrek deck: concrete underneath, pillars, parapets in textured beton, the pavement with its kerb and bollards
     const ribbon = []; // quads in the concrete texture: [ax, ay0, az, bx, by0, bz, h0, h1] vertical faces
     const face = (ax, az, bx, bz, ya0, ya1, yb0, yb1) => { const L = Math.hypot(bx - ax, bz - az) / 4; ribbon.push([ax, ya0, az, 0, ya0 / 4], [bx, yb0, bz, L, yb0 / 4], [ax, ya1, az, 0, ya1 / 4], [ax, ya1, az, 0, ya1 / 4], [bx, yb0, bz, L, yb0 / 4], [bx, yb1, bz, L, yb1 / 4]); };
@@ -191,7 +220,6 @@ export function createSchiptagat(C) {
     board([['Den Kaas  ↗', 40, '#ffffff'], ['afgesloten · closed', 28, '#ffe14a']], 3.6, 1.6, p0.x + 32, 2.6, p0.z + 0.2, -Math.PI / 2, '#14499a', '#ffffff'); post(p0.x + 32.1, p0.z + 0.2, 1.9);
     board([['A4  ↑', 54, '#ffffff'], ['A10 · Kaasland · Kipkruidenkwartier', 22, '#ffffff']], 4.6, 1.8, XW - 6.4, 2.8, ZR + 24, 0, '#14499a', '#ffffff'); post(XW - 6.4, ZR + 23.9, 2.0);
     board([['↱  SCHIPTAGAT', 42], ['Vertrek · Aankomst · nog een rondje', 22]], 4.6, 1.8, XW + 7.4, 2.8, ZR + 24, 0); post(XW + 7.4, ZR + 23.9, 2.0);
-    board([['A4  oprit', 70, '#ffffff'], ['Kaasland · A10', 40, '#ffffff']], 5.4, 2.0, OPRIT.x + 14, 3.2, OPRIT.z - 3.6, Math.PI / 2, '#14499a', '#ffffff'); post(OPRIT.x + 14.1, OPRIT.z - 3.6, 2.2);
     for (const [x, z, ry] of [[XW + 6.4, ZX - 4, 0], [XW + 60, ZR - 4.2, 0], [XW + 200, ZR - 4.2, 0], [EX - 40, ZR - 4.2, 0]]) { board([['→', 70, '#ffffff']], 1.4, 0.5, x, 2.0, z, ry, '#14499a', '#ffffff'); post(x, z + (ry ? 0.05 : -0.05), 1.75, 0.08); } // eenrichtingsweg
     // ---- P1 Kort Parkeren: tarmac, white bays, the fence, the slagboom and its ticket machine
     flat(P1.x0, P1.x1, P1.z0, P1.z1, roadM, 0.018); flat(P1.bar - 3, P1.bar + 3, P1.z1, ZA - 4.4, roadM, 0.019);
@@ -258,11 +286,13 @@ export function createSchiptagat(C) {
   }
 
   // ---- the ground: the deck, then nothing but flat polder
-  function ground(x, z) { if (!g || !g.visible) return 0; const u = XA - x; if (u < V0 - 1 || u > V3 + 1) return 0; const zz = z - ZV; if (zz < -5.2) return 0; if (zz < 5.4 || (u > V1 - 2 && u < V2 + 2 && z < TZ + 0.2)) return yVert(x); return 0; }
+  function setFly(on) { R.flyUp = on; for (const q of flyUp) q.off = !on; for (const q of flyLow) q.off = on; if (C.crossOff) C.crossOff(on); }
+  function flyGround(x, z) { if (overDeck(x, z)) return R.flyUp && Math.abs(x - XF) < 3.4 ? FUP : 0; const n = flyNear(x, z), y0 = yF(n.s); if (y0 <= 0) return 0; const end = n.s <= 0.01 || n.s >= FLY.L - 0.01, d = end ? n.q : Math.abs(n.d); return d <= 3.0 ? y0 : Math.max(0, y0 - (d - 3.0) / 1.6); }
+  function ground(x, z) { if (!g || !g.visible) return 0; if (flyBox(x, z)) { const y = flyGround(x, z); if (y > 0) return y; } const u = XA - x; if (u < V0 - 1 || u > V3 + 1) return 0; const zz = z - ZV; if (zz < -5.2) return 0; if (zz < 5.4 || (u > V1 - 2 && u < V2 + 2 && z < TZ + 0.2)) return yVert(x); return 0; }
 
   // ---- show / start
   function show(on) {
-    if (on && !g) build(); if (!g) return; g.visible = on; for (const q of sols) q.off = !on; for (const c of cars) c.sol.off = !on;
+    if (on && !g) build(); if (!g) return; g.visible = on; for (const q of sols) q.off = !on; for (const q of flyUp) q.off = true; R.flyUp = false; R.flyWarn = false; if (on) for (const q of flyLow) q.off = false; else if (C.crossOff) C.crossOff(false); for (const c of cars) c.sol.off = !on;
     if (on) { fig.paid = false; fig.arm.rotation.z = 0; fig.barSol.off = false; R.kr = 0; R.krZone = null; R.boa = null; R.krFined = 0; placeTraffic(); }
     if (fig.pa) fig.pa.visible = false;
   }
@@ -317,14 +347,8 @@ export function createSchiptagat(C) {
         (deps.dialogue || ((l, cb) => cb()))(J.lines || [[J.who, 'This is me. Vertrek. Do not wait, I hate goodbyes.']], () => { toOprit(); deps.toast(`${J.who.toUpperCase()} IS OFF`, 'Through the sliding doors and gone. Drive on: one way round, the A4 oprit at the end.', 4.5); if (J.onDone) J.onDone(); }); }
     }
     if (R.paWalk === 'off' && fig.pa && fig.pa.visible) { const p = fig.pa.position, d0 = DOORS.reduce((a, d) => (Math.abs(d.x - p.x) < Math.abs(a.x - p.x) ? d : a)), dx = d0.x - p.x, dz = d0.z - p.z, d = Math.hypot(dx, dz); if (d < 0.6) { fig.pa.visible = false; R.paWalk = null; } else { p.x += dx / d * 1.5 * dt; p.z += dz / d * 1.5 * dt; fig.pa.rotation.y = Math.atan2(dx, dz); } }
-    // the A4 oprit: home (with or without the passenger: the trip ends here)
-    fig.opritPad.material.opacity = 0.3 + Math.sin(R.t * 5) * 0.15;
-    if (Math.abs(B.x - OPRIT.x) < 7 && Math.abs(B.z - OPRIT.z) < 4 && !R.asking && !state.inDialogue) {
-      if (C.pol.close(B)) { if (!R.parkWarn) { R.parkWarn = true; deps.toast('NIET NU', 'Not with the politie right behind you.', 2.4); } return false; }
-      const waiting = J && J.kind === 'pickup' && !J.aboard;
-      if (waiting) { R.asking = true; B.v = 0; deps.choice('A4 oprit', `${J.who} is still waiting at Schiptagat. Go home without him?`, ['Go home', 'Turn back'], (i) => { R.asking = false; if (i === 0) C.finish(true); else { B.z += 9; B.h = Math.PI; } }); return false; }
-      C.finish(true); return true;
-    }
+    // the flyover: up on it or down below? (over the carriageways the deck keeps the level the van came with)
+    if (!overDeck(B.x, B.z)) { let on = false; if (flyBox(B.x, B.z)) { const n = flyNear(B.x, B.z); on = Math.abs(n.d) < 3.6 && n.s > FS.a && n.s < FS.d && vy > 0.8; if (n.s > FS.a - 10 && n.s < FS.a && !R.flyWarn && J && J.kind === 'pickup' && !J.aboard) { R.flyWarn = true; deps.toast('NOG NIET', `${J.who} is still waiting at Schiptagat. The A4 takes you home without him: right at the fork is the ring road back.`, 4); } } if (on !== !!R.flyUp) setFly(on); }
     return false;
   }
   function aboard(p1) {
@@ -409,5 +433,5 @@ export function createSchiptagat(C) {
     return `Schiptagat · one way round · <b>A4 oprit</b> ${Math.max(0, Math.round(Math.abs(OPRIT.x - B.x) + Math.abs(OPRIT.z - B.z)))} m`;
   }
   const bounds = () => ({ x1: EX + 30, z1: TZ + 2 });
-  return { lines: () => ({ AF, RM, AK, VK, CR, VL, OP, ...laps() }), build, show, start, update, ground, hud, bounds, get on() { return !!(g && g.visible); }, OPRIT, P1, KR, SV, ZA, ZV, ZR, ZS, EX, XA, XW, KERB, TZ, DOORS, xOf, cars, boas, walkers, _fig: fig };
+  return { lines: () => ({ AF, RM, AK, VK, CR, VL, FLY, FS, ...laps() }), XF, FLYZ, build, show, start, update, ground, hud, bounds, get on() { return !!(g && g.visible); }, OPRIT, P1, KR, SV, ZA, ZV, ZR, ZS, EX, XA, XW, KERB, TZ, DOORS, xOf, cars, boas, walkers, _fig: fig };
 }
