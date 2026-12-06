@@ -51,7 +51,37 @@ const CSS = `
 #shop .gsFoot{grid-column:1/4;display:flex;justify-content:space-between;gap:12px;margin-top:10px;padding-top:8px;border-top:2px solid rgba(232,163,61,.4)}
 #shop #shopsay{margin:0;color:#ffd36b;font-style:italic;min-height:20px;flex:1}
 #shop .gsLoad{color:#cdb894;font:700 12px "Rubik";text-align:right}
-@media (max-width:820px){#shop .gsBox{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto auto;height:96vh;margin-top:2vh}#shop .gsTabs{flex-direction:row;flex-wrap:wrap}#shop .gsTabs button{padding:6px 8px;font-size:11px}#shop .gsCard{max-height:36vh}#shop .gsHead,#shop .gsFoot{grid-column:1}}`;
+/* phones: the list and the card each get their own share of the screen and scroll inside it, so neither can be squashed to nothing */
+@media (max-width:820px){
+#shop .gsBox{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(96px,1fr) minmax(150px,1.3fr) auto;width:calc(100vw - 12px);height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:calc(6px + env(safe-area-inset-top)) auto 0;padding:10px;overflow:hidden}
+#shop .gsHead,#shop .gsTabs,#shop .gsList,#shop .gsCard,#shop .gsFoot{grid-column:1/-1}
+#shop .gsHead{flex-wrap:wrap;gap:8px 10px;min-width:0;padding-bottom:6px;margin-bottom:6px}#shop .gsHead > *{min-width:0}#shop .gsHead img{width:44px;height:60px}#shop .gsWal{font-size:16px}
+#shop .gsTabs{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:4px;padding-bottom:6px;scrollbar-width:none}
+#shop .gsTabs::-webkit-scrollbar{display:none}
+#shop .gsTabs button{flex:0 0 auto;white-space:nowrap;padding:6px 9px;font-size:11px;min-height:36px}
+#shop .gsList,#shop .gsCard{min-height:0}
+#shop .gsList{margin-bottom:6px}
+#shop .gsCard{max-height:none;padding:10px 10px 0}
+#shop .gsAct{position:sticky;bottom:0;margin:10px -10px 0;padding:8px 10px 10px;background:rgba(30,20,12,.97)}
+#shop .gsFoot{margin-top:6px;padding-top:6px;gap:8px}
+#shop #shopsay{min-height:0;font-size:12px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#shop .gsLoad{font-size:11px}
+}
+/* a phone on its side: list on the left, the card (with BUY) on the right */
+@media (orientation:landscape) and (max-height:500px){
+#shop .gsBox{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:0 10px;width:calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right));height:calc(100dvh - 10px);margin:5px auto 0;padding:6px 10px;overflow:hidden}
+#shop .gsHead,#shop .gsTabs,#shop .gsFoot{grid-column:1/-1}
+#shop .gsHead{flex-wrap:nowrap;gap:10px;min-width:0;padding-bottom:4px;margin-bottom:4px}#shop .gsHead > *{min-width:0}#shop .gsHead img{width:30px;height:40px}#shop .shopname{font-size:16px}#shop .shopsub{font-size:11px}#shop .gsWal{font-size:15px}
+#shop .gsTabs{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:4px;padding-bottom:4px;scrollbar-width:none}
+#shop .gsTabs::-webkit-scrollbar{display:none}
+#shop .gsTabs button{flex:0 0 auto;white-space:nowrap;padding:5px 9px;font-size:11px;min-height:34px}
+#shop .gsList{grid-column:1;grid-row:3;min-height:0;margin:0}
+#shop .gsCard{grid-column:2;grid-row:3;min-height:0;max-height:none;padding:8px 10px 0}
+#shop .gsAct{position:sticky;bottom:0;margin:8px -10px 0;padding:6px 10px 8px;background:rgba(30,20,12,.97)}
+#shop .gsFoot{margin-top:4px;padding-top:4px}
+#shop #shopsay{min-height:0;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shop .gsLoad{font-size:10px}
+}`;
 
 export function createGunShop({ mission, state, $, addMoney, beep, save, kitText, onClose }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
