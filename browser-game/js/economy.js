@@ -793,6 +793,23 @@ export function createEconomy(deps) {
     if (deps.save) deps.save();
     return msg;
   }
+  // Capacity against demand (lead designer P3, 2026-12-06): mixing is the bottleneck, so the report says so in one line
+  // ("you mix 100 kg, clients want 410") and names the lever: more Naknikim, more spice, or a second blend on another night.
+  function capacityHTML() {
+    const e = ensure(), want = {};
+    for (const c of activeClients()) if (!e.pause[c.id]) { const b = blendFor(c); want[b] = (want[b] || 0) + orderKg(c); }
+    const total = Object.values(want).reduce((a, k) => a + k, 0); if (!total) return '';
+    const b = BLENDS.find((x) => x.id === e.order) || BLENDS[0], crew = mixers() || helpKg() ? dayKg() : 0;
+    let spice = crew; for (const [id, w] of Object.entries(b.mix)) spice = Math.min(spice, Math.floor(have(id) * 10 / w));
+    const tonight = Math.max(0, spice), shelf = Object.keys(want).reduce((a, id) => a + Math.floor(blendOf(id).kg || 0), 0), short = total - tonight - shelf;
+    const pct = (k) => Math.max(0, Math.min(100, Math.round(k / total * 100)));
+    const why = !crew ? 'No Naknikim mixing: hire one at the Uitzendbureau.' : spice < crew ? `Spice runs out first: your Naknikim could mix ${crew} kg, the shelves hold enough ${b.name} spice for ${spice} kg. Order on the Kruidenbeurs.` : short > 0 ? `Your Naknikim are the limit: hire more at the Uitzendbureau (rank permitting), or buy a warehouse for room for two more.` : 'You keep up. Spare blend goes to the Groothandel in the Mengkamer.';
+    const per = Object.entries(want).map(([id, k]) => `${BLENDS.find((x) => x.id === id).name} ${k} kg`).join(' · ');
+    return `<div class="well" style="margin-bottom:8px"><b>Capacity · tonight against tomorrow's orders</b><br>
+      You mix <b>${tonight} kg</b> ${b.name} tonight${shelf ? ` and have <b>${shelf} kg</b> on the shelves` : ''}. Clients want <b>${total} kg</b> a day${Object.keys(want).length > 1 ? ` (${per}; the Naknikim mix one blend a night)` : ''}.
+      <div style="height:10px;margin:5px 0 3px;background:#ddd;border:1px solid #888;display:flex"><i style="width:${pct(tonight)}%;background:#3a8a2a"></i><i style="width:${Math.min(pct(shelf), 100 - pct(tonight))}%;background:#9ac87a"></i></div>
+      <small style="color:${short > 0 ? '#a00' : '#070'}">${short > 0 ? `<b>${short} kg short.</b> ` : ''}${why}</small></div>`;
+  }
   function reportHTML() {
     const e = ensure(), cl = activeClients();
     let h = `<div class="well" style="margin-bottom:8px"><b>Dagrapport</b> · Market day <b>${e.day}</b> · Balance <b data-bal>${fmt(state.money)}</b><br><small>Every night the Naknikim mix, then each client takes its order from your blend stock and pays. Good quality and full orders build trust; missed orders send them back to the Lampas.</small></div>`;
@@ -802,6 +819,7 @@ export function createEconomy(deps) {
         <button class="b95" data-card="${i}:discount">Give 20% off</button>${(e.installed[c.id] || []).length ? ` <button class="b95" data-card="${i}:repo">Repo their ${MACHINES.find((m) => m.id === e.installed[c.id].at(-1)).name.toLowerCase()}</button>` : ''} <button class="b95" data-card="${i}:insist">Insist on full pay</button> <button class="b95" data-card="${i}:cut">Cut off their supply</button></div>`;
     }
     const r = e.report;
+    h += capacityHTML();
     h += planHTML();
     h += `<div class="well" style="margin-bottom:8px">${e.turfNews.length ? `<b style="color:#a00">YOUR RIVALS STRUCK BACK:</b> ${e.turfNews.join(' ')}<br>` : ''}${turfHTML(false)}</div>`;
     if (e.event) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>TODAY:</b> ${e.event.text}.</div>`;
