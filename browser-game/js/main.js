@@ -12,7 +12,7 @@ import { initInput, virt, isPaused, glyph, inputMode, onInputMode, controlsTable
 import { createGunShop } from './gunshop.js';
 import { initMission } from './mission.js';
 import { createPost } from './post.js';
-import { LOW as RICH_LOW, klinker, asphalt as asphaltTex, surface, macro, clapTexture, hardsteen, decal, mergeStatic, kit, kitMat, blobGeo, rng, rippleNormal } from './richtex.js'; // richer street surfaces, trees, roofs and street furniture
+import { LOW as RICH_LOW, klinker, asphalt as asphaltTex, surface, macro, clapTexture, hardsteen, decal, mergeStatic, kit, kitMat, blobGeo, rng, rippleNormal, roadWear } from './richtex.js'; // richer street surfaces, trees, roofs and street furniture
 import { createAeroWorld } from './aeroworld.js'; // the Aero setting's 3D look: clear sky, glossy canal, glass shop signs
 import { makeBikeModel, createFiets, BIKE_PAINT } from './bikes.js'; // Dutch street bikes + Eddy's own omafiets to ride
 import { makePS2Person, ps2Animate, installCharacters, lookFromPerson, LOOKS, stats as charStats, repaint } from './characters.js';
@@ -325,7 +325,7 @@ function strip(z0, z1, m, y = 0.02) {
   p.rotation.x = -Math.PI / 2; p.position.set(0, y, (z0 + z1) / 2); p.receiveShadow = true; scene.add(p); return p;
 }
 const wetMats = []; // tarmac, klinkers and kerbs that go dark and shiny in the rain (js/kaasweer.js)
-wetMats.push(strip(RC - ROAD.lane, RC + ROAD.lane, surface(asphaltTex('grey'), 22 * SXK, 0.94, { color: 0xc4c2c0, rough: 0.88, nscale: 0.6, macroAmt: 0.12 })).material); // aggregate, tar-sealed cracks, patches (js/richtex.js)
+wetMats.push(strip(RC - ROAD.lane, RC + ROAD.lane, roadWear(surface(asphaltTex('grey'), 22 * SXK, 0.94, { color: 0xc4c2c0, rough: 0.88, nscale: 0.6, macroAmt: 0.12 }))).material); // + wheel paths and gutters (roadWear) // aggregate, tar-sealed cracks, patches (js/richtex.js)
 // parking bays: grey klinkers in herringbone (like the Drive street photos) with white bay lines
 const bayMat = surface(klinker('grey'), 70 * SXK, 1, { rough: 0.9, nscale: 1.1, macroAmt: 0.16 });
 strip(ROAD.pN, RC - ROAD.lane, bayMat, 0.022); strip(RC + ROAD.lane, ROAD.pS, bayMat, 0.022); wetMats.push(bayMat);
@@ -519,6 +519,7 @@ const OLD_WALLS = [
   pbr('brick_red.jpg', 2, 3, 0xc07a5c), pbr('brick_red2.jpg', 2, 3, 0x9a6a5c), pbr('brick_red.jpg', 2, 3, 0x7a4a3c), pbr('brick_cream2.jpg', 2, 3, 0xd8c090), pbr('brick_red2.jpg', 2, 3, 0x6a5850),
   pbr('plaster2.jpg', 2, 3, 0x34302e, 0.9, 0.4), pbr('brick_red.jpg', 2, 3, 0xa85a44), pbr('plaster2.jpg', 2, 3, 0xe6dcc8, 0.95, 0.4), pbr('brick_cream2.jpg', 2, 3, 0xb8a890), pbr('brick_red2.jpg', 2, 3, 0xb87060),
 ];
+for (const m of OLD_WALLS) macro(m, 0.12, 0.35, 0.28); // 2026-12-06: each house wears its brick a little differently (world-space tint) and the foot of the wall is splashed dark
 const stoneMat = lam({ color: 0xe6dcc6 }), roofDark = pbr('roof_tiles.jpg', 2, 2, 0x55555e, 0.8, 1.0);
 const oldGlassTex = canvasTex(64, 96, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#9ab8cc'); gr.addColorStop(0.4, '#4a6a8a'); gr.addColorStop(1, '#1c2a3a');
@@ -1545,7 +1546,7 @@ const shopLights = [];
 let shopDoorOpen = 0, shopDoorTarget = 0, shopDoor, shopDoorSolid;
 {
   const W0 = PS.x0, W1 = PS.x1, Z0 = PS.z0, Z1 = PS.z1, H = PS.h, cx = (W0 + W1) / 2, cz = (Z0 + Z1) / 2;
-  const outer = clapMat(0x7a4ab0), inner = pbr('plaster2.jpg', 2, 1, 0x6a6458, 0.95, 0.5), dark = lam({ color: 0x1a1a1e });
+  const outer = clapMat(0x5a3a52), inner = pbr('plaster2.jpg', 2, 1, 0x6a6458, 0.95, 0.5), dark = lam({ color: 0x1a1a1e });
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(W1 - W0, Z1 - Z0), pbr('concrete_floor.jpg', 2, 2, 0x8a8478, 0.85, 0.5));
   fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.03, cz); fl.receiveShadow = true; shop.add(fl);
   // walls: brick outside, grubby plaster inside
@@ -2885,7 +2886,7 @@ const jointLights = [];
 let jDoorOpen = 0, jDoorTarget = 0, jDoor, jDoorSolid, doner;
 {
   const W0 = JS.x0, W1 = JS.x1, Z0 = JS.z0, Z1 = JS.z1, H = JS.h, cx = (W0 + W1) / 2, cz = (Z0 + Z1) / 2;
-  const outer = clapMat(0x1f9e6e), tiles = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#f2f2ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c8c8be'; g.lineWidth = 2; for (let i = 0; i <= 64; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } });
+  const outer = clapMat(0x2f5a3c), tiles = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#f2f2ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c8c8be'; g.lineWidth = 2; for (let i = 0; i <= 64; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } });
   tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping; tiles.repeat.set(6, 2);
   const inner = lam({ map: tiles });
   const floorT = canvasTex(64, 64, (g, w, h) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#2a2a30' : '#e8e2d0'; g.fillRect(x * 8, y * 8, 8, 8); } });
