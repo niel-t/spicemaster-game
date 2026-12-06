@@ -3974,7 +3974,7 @@ prod = createProductie({ rank: () => rankNow(), goods: () => goederen, THREE, sc
   away: () => mission.active || tripOn() || state.step === 'title', pep: (k) => { for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + k); } });
 potjes = createPotjes({ state, econ, loods, rank: rankNow, addMoney, toast, save: () => writeSave(), day: () => econ.ensure().day, cal: (d) => (world ? world.cal(d) : null), onKg: (kg) => { if (top10) top10.sold(kg); },
   vullers: () => naknikim.map((n, i) => (n.userData.jar ? i : -1)).filter((i) => i >= 0).map((i) => { const m = crew.info(i); return m && !m.away ? { tempo: m.tempo || 3, nap: crew.napping(i) } : null; }).filter(Boolean),
-  THREE, scene, box, cyl, lam, canvasTex, signTex, solid, hour: () => (klok ? klok.hour() : 12) });
+  THREE, scene, kit, box, cyl, lam, canvasTex, signTex, solid, hour: () => (klok ? klok.hour() : 12) });
 solli = createSollicitanten({ extra: () => brep.hireExtra(), state, day: () => econ.ensure().day, rank: rankNow, cap: nakCap, homeCap: () => loods.naknikCap(), canHire: () => !!state.table, perNaknik: () => econ.perNaknik(), addMoney, onHire, fmt: (n) => 'W ' + Math.round(n).toLocaleString('nl-NL'), save: () => writeSave() });
 // the Naknikim at work around the shed, the hall and the tent (js/naknikwork.js)
 work = createNaknikWork({ jarRun: () => !potjes || potjes.running(), jarJob: (n) => (potjes ? potjes.jarJob(n) : null), carry: { ...prod.carry, ...(potjes ? potjes.carry : {}) }, lineBusy: () => prod.lineBusy(), pace: (n) => { const m = crew.info(naknikim.indexOf(n)); return m ? { speed: 0.79 + 0.07 * m.tempo, rest: 1.6 - 0.2 * m.ethic } : null; }, scene, solids, solid, animate, list: () => naknikim, frozen: (n) => (state.inDialogue || state.inPC) && n.position.distanceTo(player.position) < 2.6,
@@ -4204,7 +4204,7 @@ henk = createHenk({ THREE, scene, player, state, econ, box, cyl, lam, canvasTex,
   makePerson: (o) => makePS2Person(lookFromPerson(o, HEADS), { scale: o.scale, scene }), setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(),
   busy: () => !!mission.active || tripOn() || state.inDialogue || choiceOpen || state.inPC, phone: () => phone, met: (id) => npcs.met(id), meet: (id) => npcs.meet(id),
   buurt: () => buurt, bills: () => bills, stock: () => econ.stockTotal(), ready: () => state.step === 'free' && !tutorial.active(), tip: (k) => tips.show(k), save: () => writeSave() });
-goederen = createGoederen({ THREE, scene, player, state, econ, klok, kit, lam, signTex, solid, addInteract, toast, beep, addMoney, dialogue, phone: () => phone, save: () => writeSave(),
+goederen = createGoederen({ THREE, scene, player, state, econ, klok, kit, lam, signTex, canvasTex, solid, addInteract, toast, beep, addMoney, dialogue, phone: () => phone, save: () => writeSave(),
   naknik: () => state.naknik | 0, hal: () => !!(loods && loods.has('hal')), inHall: () => !!(loods && loods.inside()), front: { x: -3.0, z: RC - 4 }, dock: { x: 11, z: -26.6 },
   openDoor: () => { if (shutterTarget < 1) openShutter(); }, setHaul: (ids) => prod.setHaul(ids),
   haulSpots: (k, hall) => { // where the Naknikim wheel the truck's pallets to (inbound) or fetch them from (outbound)
