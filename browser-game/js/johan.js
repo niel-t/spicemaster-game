@@ -47,8 +47,41 @@ export function makeMiata(THREE, opts = {}) {
     const w = add(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 14), black, x, 0.3, z); w.rotation.z = Math.PI / 2;
     const r = add(new THREE.CylinderGeometry(0.17, 0.17, 0.21, 10), chrome, x, 0.3, z); r.rotation.z = Math.PI / 2;
   }
+  // ---- painted detail (Tristan 2026-12-06: more textures): panel seams, handles, markers, plates, wheels, leather
+  const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const decal = (t, w, h, x, y, z, ry = 0, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); g.add(m); return m; };
+  const side = (flip) => tex(512, 64, (c, w, h) => { // 3.9 m x 0.48 m of flank, front of the car on the right (flipped for the other side)
+    if (flip) { c.translate(w, 0); c.scale(-1, 1); }
+    const X = (z) => (z + 1.95) / 3.9 * w; c.strokeStyle = 'rgba(40,0,4,.85)'; c.lineWidth = 2;
+    c.strokeRect(X(-0.5), 4, X(0.55) - X(-0.5), h - 14); // the door
+    c.beginPath(); c.moveTo(X(1.3), 4); c.quadraticCurveTo(X(1.42), h * 0.5, X(1.3), h - 8); c.stroke(); // front wing seam
+    c.beginPath(); c.moveTo(X(-1.25), 4); c.quadraticCurveTo(X(-1.38), h * 0.5, X(-1.25), h - 8); c.stroke(); // rear wing seam
+    c.fillStyle = '#1a1a1c'; c.fillRect(X(-0.45), 10, 26, 6); c.fillStyle = '#c8ccd2'; c.fillRect(X(-0.43), 11, 22, 3); // door handle
+    c.fillStyle = 'rgba(20,20,22,.85)'; c.fillRect(X(-1.9), h * 0.55, w * 0.97, 4); // the rubbing strip
+    c.fillStyle = '#e88a1a'; c.fillRect(X(1.72), h * 0.3, 16, 8); c.fillStyle = '#b01018'; c.fillRect(X(-1.86), h * 0.3, 16, 8); // side markers
+    c.beginPath(); c.fillStyle = 'rgba(40,0,4,.7)'; c.arc(X(-1.55), 14, 6, 0, Math.PI * 2); c.fill(); // fuel flap
+    c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, 2, w, 3); // a highlight along the shoulder
+  });
+  for (const sx of [-1, 1]) decal(side(sx > 0), 3.9, 0.48, sx * 0.875, 0.56, 0, sx * Math.PI / 2);
+  const hood = tex(256, 256, (c, w, h) => { c.strokeStyle = 'rgba(40,0,4,.8)'; c.lineWidth = 3; c.strokeRect(10, 6, w - 20, h - 14); c.strokeRect(18, h - 70, 64, 50); c.strokeRect(w - 82, h - 70, 64, 50); // hood seams, the pop-up lids
+    c.lineWidth = 2; c.beginPath(); c.moveTo(w * 0.5, 12); c.lineTo(w * 0.5, h * 0.55); c.stroke(); c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(w * 0.2, 14, w * 0.6, 10); });
+  decal(hood, 1.5, 1.05, 0, 0.84, 0.98, 0, -Math.PI / 2 - 0.03);
+  const trunk = tex(256, 192, (c, w, h) => { c.strokeStyle = 'rgba(40,0,4,.8)'; c.lineWidth = 3; c.strokeRect(14, 10, w - 28, h - 26); c.fillStyle = '#7a0a10'; c.fillRect(w * 0.38, h - 22, w * 0.24, 8); c.fillStyle = '#1a1a1c'; c.fillRect(w * 0.47, 30, 14, 10); }); // lid, third brake light, lock
+  decal(trunk, 1.4, 1.0, 0, 0.915, -1.3, 0, -Math.PI / 2);
+  const plate = (txt) => tex(256, 56, (c, w, h) => { c.fillStyle = '#f2c31a'; c.fillRect(0, 0, w, h); c.fillStyle = '#1e3a9a'; c.fillRect(0, 0, 30, h); c.fillStyle = '#f2c31a'; c.font = '700 14px Arial'; c.fillText('NL', 5, h - 8); c.strokeStyle = '#1a1a1a'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4); c.fillStyle = '#1a1a1a'; c.font = '700 38px "Arial Narrow", Arial'; c.textAlign = 'center'; c.fillText(txt, w * 0.56, h * 0.76); });
+  decal(plate('JO-HA-90'), 0.52, 0.115, 0, 0.5, -2.06, Math.PI); decal(plate('JO-HA-90'), 0.52, 0.115, 0, 0.36, 2.04);
+  const rim = tex(128, 128, (c, w, h) => { const r = w / 2; c.translate(r, r); c.fillStyle = '#c8ccd2'; c.beginPath(); c.arc(0, 0, r - 2, 0, Math.PI * 2); c.fill(); c.fillStyle = '#3a3e44';
+    for (let k = 0; k < 12; k++) { c.save(); c.rotate(k * Math.PI / 6); c.beginPath(); c.ellipse(0, -r * 0.55, r * 0.1, r * 0.26, 0, 0, Math.PI * 2); c.fill(); c.restore(); } // the 'daisy' holes
+    c.fillStyle = '#e8eaee'; c.beginPath(); c.arc(0, 0, r * 0.22, 0, Math.PI * 2); c.fill(); c.fillStyle = '#5a5e64'; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(Math.cos(k * Math.PI / 2) * r * 0.13, Math.sin(k * Math.PI / 2) * r * 0.13, 3, 0, Math.PI * 2); c.fill(); } });
+  for (const [x, z] of [[-0.76, 1.25], [0.76, 1.25], [-0.76, -1.2], [0.76, -1.2]]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.2, 18), new THREE.MeshLambertMaterial({ map: rim })); d.position.set(x + Math.sign(x) * 0.106, 0.3, z); d.rotation.y = Math.sign(x) * Math.PI / 2; g.add(d); }
+  const leather = tex(128, 128, (c, w, h) => { c.fillStyle = '#c8a878'; c.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${90 + Math.random() * 40 | 0},60,30,.12)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    c.strokeStyle = 'rgba(80,50,24,.7)'; c.setLineDash([4, 3]); c.lineWidth = 1.5; for (let x = 16; x < w; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } }); // pleats and stitching
+  tan.map = leather; tan.color.set(0xffffff); tan.needsUpdate = true;
+  // left-hand drive (Tristan 2026-12-06): the wheel, dash and Johan on the left, which is +x with the nose along +z
+  box(1.44, 0.12, 0.3, black, 0, 0.92, 0.2); // the dashboard
+  { const sw = add(new THREE.TorusGeometry(0.17, 0.025, 6, 16), black, 0.38, 1.0, 0.02); sw.rotation.x = -0.35; add(new THREE.CylinderGeometry(0.025, 0.025, 0.25, 6), black, 0.38, 0.95, 0.12).rotation.x = Math.PI / 2 - 0.35; }
   // the driver seen from above (the drive): Johan, dark hair, navy blazer
-  const drv = new THREE.Group(); drv.position.set(-0.38, 0.85, -0.45); g.add(drv); g.userData.driver = drv; drv.visible = !!opts.driver;
+  const drv = new THREE.Group(); drv.position.set(0.38, 0.85, -0.45); g.add(drv); g.userData.driver = drv; drv.visible = !!opts.driver;
   add(new THREE.SphereGeometry(0.16, 10, 8), lam(0xf0c8a8), 0, 0.42, 0, drv);
   add(new THREE.SphereGeometry(0.17, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), lam(0x3a2a1e), 0, 0.46, -0.02, drv); // dark swept-back hair
   box(0.5, 0.36, 0.3, lam(0x1e2a4a), 0, 0.18, 0, drv); // navy blazer
@@ -127,9 +160,9 @@ export function createJohan(deps) {
   }
   const parkedNow = () => { const j = S(), v = j.visit; return !!(v && v.day === day() && v.at && hour() < v.h + STAY); };
   const here = () => { const j = S(); if (j.flipped) return j.flipDay === day() && able(); return able() && (parkedNow() || !!drive); };
-  // the drive in and out: hall-local waypoints, through the dock door, round the line along the south strip, nose west at the spot
+  // the drive in and out: hall-local waypoints, from the Komijnstraat through the gate of the laadplein (js/main.js), through the dock door, round the line along the south strip, nose west at the spot
   const H0 = loods.hallAt[0], H1 = loods.hallAt[1];
-  const ROUTE = [[17, 4.0], [12.5, 4.0], [9.6, 4.2], [6.6, 6.0], [-1.5, 6.0], [-4.0, 4.2], [-5.6, 1.9], [-8.4, 1.9]].map(([x, z]) => new THREE.Vector3(H0 + x, 0, H1 + z));
+  const ROUTE = [[17.5, -21.5], [17.5, -12], [17.5, -5], [16.6, 0.8], [14.6, 3.5], [12.0, 4.0], [9.6, 4.2], [6.6, 6.0], [-1.5, 6.0], [-4.0, 4.2], [-5.6, 1.9], [-8.4, 1.9]].map(([x, z]) => new THREE.Vector3(H0 + x, 0, H1 + z));
   const curve = new THREE.CatmullRomCurve3(ROUTE, false, 'centripetal', 0.5), LEN = curve.getLength();
   let drive = null; // { dir: 1 in / -1 out, s: metres along, door }
   function startDrive(dir) {
@@ -145,7 +178,7 @@ export function createJohan(deps) {
       const u = d.s / LEN, p = curve.getPointAt(u), t = curve.getTangentAt(u);
       car.position.set(p.x, 0, p.z); car.rotation.set(0, Math.atan2(t.x, t.z) + (d.dir > 0 ? 0 : Math.PI), 0); // the nose leads both ways
     } else if (d.dir < 0) car.visible = false; // out of sight on the street
-    const arrived = left <= 0.001, want = !arrived && car.position.x > H0 + 6.5 ? 1 : 0; // the door is up while the car is near it
+    const arrived = left <= 0.001, want = !arrived && car.position.x > H0 + 6.5 && car.position.z > H1 - 4 ? 1 : 0; // the door is up while the car is near it
     d.door = want ? Math.min(1, d.door + dt * 1.6) : Math.max(0, d.door - dt * 1.2); if (loods.dockDoor) loods.dockDoor(d.door);
     return arrived && d.door <= 0;
   }
@@ -203,7 +236,7 @@ export function createJohan(deps) {
     }
     if (!j.flipped && !flip) {
       const v = plan();
-      if (v && !v.at && loods.inside() && !loods.driving() && hour() >= v.h && hour() < v.h + STAY) { startDrive(1); return; } // he only comes while Eddy is there to see it
+      if (v && !v.at && loods.inside() && !loods.driving() && !(deps.truckAtDock && deps.truckAtDock()) && hour() >= v.h && hour() < v.h + STAY) { startDrive(1); return; } // he only comes while Eddy is there to see it
       if (v && !v.at && hour() >= v.h + STAY) { j.visit = null; j.nextDay = day() + 1; } // Eddy wasn't in: he tries another day
       if (v && v.at && car.visible && hour() >= v.h + STAY) { // time's up: off he goes
         if (loods.inside()) { show(false); startDrive(-1); toast('JOHAN', '"Ciao bro! Nice forklift. Shame about the driver." He roars off through the dock door.', 3.5); return; }

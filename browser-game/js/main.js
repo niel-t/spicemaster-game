@@ -48,7 +48,7 @@ import { createWijk } from './wijk.js';
 import { createWijkLeven } from './wijkleven.js'; // the districts' venues and locals
 import { createMinimap } from './minimap.js'; // the round street radar
 import { createPlattegrond } from './plattegrond.js'; // the big district map with every venue, by colour // the other districts as open streets, at the end of the snelweg
-import { createRoam, CROSS, ROT_Z, KOMIJN_RING, BZ } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
+import { createRoam, CROSS, ROT_Z, KOMIJN_RING, BZ, YARD_GATE } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
 import { createHub } from './hub.js'; // Overzicht (Tab), the day strip, where the Wilders went, NEW cards, route arrow
 import { createVandaag } from './vandaag.js'; // Shooki's three goals for today
 import { createBuurtRep } from './buurtrep.js'; // what each neighbourhood thinks of Eddy
@@ -830,7 +830,54 @@ for (const [a, b] of [[LOT.x1, PS.x0], [PS.x1, DEALER.x0], [DEALER.x1, SX]]) for
   }
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 }
-for (let x = -SX, i = 0; x < SX; i++) { const w = 5 + (i % 3); if ((x + w < -34 || x > 12) && (x + w < DEALER.x0 - 2 || x > DEALER.x1 + 2) && (x + w < CLUB.x0 || x > CLUB.x1)) house(x + w / 2, -25.5, w, 9, 10 + (i % 4) * 1.2, 0, i + 7, null, { simple: true }); x += w; } // behind the shed: the bouwkavel (js/loods.js)
+for (let x = -SX, i = 0; x < SX; i++) { const w = 5 + (i % 3); if ((x + w < -34 || x > 26) && (x + w < DEALER.x0 - 2 || x > DEALER.x1 + 2) && (x + w < CLUB.x0 || x > CLUB.x1)) house(x + w / 2, -25.5, w, 9, 10 + (i % 4) * 1.2, 0, i + 7, null, { simple: true }); x += w; } // behind the shed: the bouwkavel (js/loods.js)
+// ------------------------------------------------------------------ the laadplein behind De Hal (Tristan 2026-12-06)
+// East of the plot, between the kade's back row and the Komijnstraat: a fenced asphalt yard, in through a gap in the garden
+// wall. Once De Hal stands, its dock door opens onto it: a dock shelter, bumpers, wheel guides and a painted truck bay. The
+// Groothandel truck and the Kaasland Koerier back up here (js/goederen.js), and Johan drives his Miata in this way (js/johan.js).
+const YARD = { x0: 11, x1: 26, z0: BZ.wall, z1: -21.4 }, DOCK_Z = -26.6;
+const yardDock = new THREE.Group(); yardDock.visible = false; scene.add(yardDock);
+let yardWestSol = null;
+{
+  const K = kit(), D = kit(), Y = 0xf2c31a, W = 0xf4f2ec, GRN = 0x2a4a34, BLK = 0x1a1a1c;
+  const asph = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#6a6c70'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3200; i++) { const v = 84 + Math.random() * 46 | 0; g.fillStyle = `rgb(${v},${v},${v + 3})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+    g.strokeStyle = 'rgba(30,30,32,.35)'; g.lineWidth = 1; for (let i = 0; i < 2; i++) { g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 50; y += (Math.random() - 0.5) * 50; g.lineTo(x, y); } g.stroke(); }
+    for (let i = 0; i < 1; i++) { g.fillStyle = 'rgba(30,26,22,.16)'; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 18, 6 + Math.random() * 10, Math.random() * 3, 0, Math.PI * 2); g.fill(); } }); // grit, cracks and oil stains
+  asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set((YARD.x1 - YARD.x0) / 6, (YARD.z1 - YARD.z0) / 6);
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(YARD.x1 - YARD.x0, YARD.z1 - YARD.z0 + 0.4), lam({ map: asph, polygonOffset: true, polygonOffsetFactor: -1 })); pl.rotation.x = -Math.PI / 2; pl.position.set((YARD.x0 + YARD.x1) / 2, 0.05, (YARD.z0 + YARD.z1) / 2 - 0.2); pl.receiveShadow = true; scene.add(pl);
+  { const dw = new THREE.Mesh(new THREE.PlaneGeometry(YARD_GATE[1] - YARD_GATE[0], BZ.wall - BZ.pS), lam({ map: asph })); dw.rotation.x = -Math.PI / 2; dw.position.set((YARD_GATE[0] + YARD_GATE[1]) / 2, 0.03, (BZ.wall + BZ.pS) / 2); scene.add(dw); } // the uitrit over the pavement
+  // the painted truck bay in front of the dock door, a hatched keep-clear box, arrows from the gate
+  for (const dz of [-1.75, 1.75]) K.box(9.5, 0.012, 0.12, Y, YARD.x0 + 4.9, 0.062, DOCK_Z + dz);
+  K.box(0.15, 0.012, 3.6, Y, YARD.x0 + 9.6, 0.062, DOCK_Z);
+  for (let i = 0; i < 7; i++) K.box(0.1, 0.012, 2.4, Y, YARD.x0 + 10.4 + i * 0.6, 0.062, DOCK_Z - 4.2, 0, 0, 0); // hatching south-east of the bay
+  K.box(4.1, 0.012, 0.1, Y, YARD.x0 + 12.2, 0.062, DOCK_Z - 3.0); K.box(4.1, 0.012, 0.1, Y, YARD.x0 + 12.2, 0.062, DOCK_Z - 5.4);
+  for (const z of [-42, -36]) { K.box(0.25, 0.012, 1.6, W, 17.5, 0.062, z); for (const s of [-1, 1]) K.box(0.22, 0.012, 0.9, W, 17.5 + s * 0.3, 0.062, z + 0.6, -s * 0.6); } // a V pointing south, to the dock // arrows: in from the Komijnstraat
+  // the fence: dark green steel bars between posts (open where the hall wall is, once it stands)
+  const fence = (k, x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len, ry = Math.atan2(-uz, ux);
+    for (let t = 0; t <= len + 0.01; t += 2.5) k.box(0.08, 2.0, 0.08, GRN, x0 + ux * t, 1.0, z0 + uz * t);
+    for (const y of [0.2, 1.85]) k.box(len, 0.05, 0.05, GRN, (x0 + x1) / 2, y, (z0 + z1) / 2, ry);
+    for (let t = 0.2; t < len; t += 0.22) k.box(0.025, 1.8, 0.025, GRN, x0 + ux * t, 1.0, z0 + uz * t); };
+  fence(K, YARD.x1, YARD.z0 + 0.3, YARD.x1, YARD.z1); fence(K, YARD.x0, YARD.z1, YARD.x1, YARD.z1); fence(K, YARD.x0, YARD.z0 + 0.3, YARD.x0, -35.4);
+  solid(YARD.x1 - 0.1, YARD.x1 + 0.1, YARD.z0, YARD.z1); solid(YARD.x0, YARD.x1, YARD.z1 - 0.1, YARD.z1 + 0.1); solid(YARD.x0 - 0.1, YARD.x0 + 0.1, YARD.z0, -35.4);
+  // the stretch where the hall's east wall will stand: a fence until De Hal is built
+  { const g = new THREE.Group(), F = kit(); fence(F, YARD.x0, -35.4, YARD.x0, YARD.z1); const m = F.build(); if (m) g.add(m); scene.add(g); yardWestSol = { g, s: solid(YARD.x0 - 0.1, YARD.x0 + 0.1, -35.4, YARD.z1) }; }
+  // the sliding gate, rolled open along the inside of the garden wall, and the yard's sign
+  K.box(6.0, 0.08, 0.08, 0x9aa0a4, YARD_GATE[1] + 3.0, 1.9, BZ.wall + 0.45); K.box(6.0, 0.1, 0.1, 0x9aa0a4, YARD_GATE[1] + 3.0, 0.15, BZ.wall + 0.45); for (let t = 0; t < 6; t += 0.2) K.box(0.03, 1.75, 0.03, 0x9aa0a4, YARD_GATE[1] + 0.1 + t, 1.02, BZ.wall + 0.45);
+  for (const x of [YARD_GATE[0] - 0.15, YARD_GATE[1] + 0.15]) K.box(0.3, 2.6, 0.4, 0x8a4a3a, x, 1.3, BZ.wall + 0.15); // brick gate piers
+  { const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.7), lam({ map: signTex([{ t: "LAADPLEIN EDDY'S", size: 40 }, { t: 'UITRIT VRIJHOUDEN', size: 26, color: '#c2141e' }], '#f4f2ec', '#1a1a1a', 512, 140) }));
+    sg.position.set(YARD_GATE[0] - 1.8, 1.7, BZ.wall - 0.05); sg.rotation.y = Math.PI; scene.add(sg); }
+  // ---- the dock door from outside (with De Hal): a black dock shelter, rubber bumpers, yellow wheel guides, bollards, a lamp
+  const DX0 = YARD.x0 + 0.08, z0 = DOCK_Z - 2.6, z1 = DOCK_Z + 2.6;
+  D.box(0.7, 0.55, z1 - z0 + 0.8, BLK, DX0 + 0.35, 3.85, DOCK_Z); for (const z of [z0 - 0.2, z1 + 0.2]) D.box(0.7, 3.6, 0.4, BLK, DX0 + 0.35, 1.8, z); // the shelter
+  for (const z of [z0 + 0.25, z1 - 0.25]) { D.box(0.28, 0.55, 0.3, BLK, DX0 + 0.14, 0.55, z); D.box(0.04, 0.6, 0.36, 0x3a3e44, DX0 + 0.02, 0.55, z); } // bumpers on steel plates
+  for (const z of [DOCK_Z - 1.45, DOCK_Z + 1.45]) for (let i = 0; i < 6; i++) D.box(0.8, 0.14, 0.2, i % 2 ? BLK : Y, DX0 + 0.6 + i * 0.8, 0.07, z); // wheel guides
+  for (const z of [z0 - 0.75, z1 + 0.75]) { D.cyl(0.12, 0.12, 1.1, Y, DX0 + 0.5, 0.55, z, 10); for (const y of [0.3, 0.75]) D.cyl(0.125, 0.125, 0.1, BLK, DX0 + 0.5, y, z, 10); } // bollards
+  D.box(0.9, 0.06, 0.06, 0x3a3e44, DX0 + 0.45, 3.0, z0 - 0.75); D.box(0.22, 0.16, 0.3, 0x3a3e44, DX0 + 0.9, 2.92, z0 - 0.75); // the dock lamp on its arm
+  D.box(0.14, 0.42, 0.14, BLK, DX0 + 0.05, 2.2, z1 + 0.75); D.box(0.04, 0.1, 0.1, 0x40ff60, DX0 + 0.13, 2.08, z1 + 0.75); D.box(0.04, 0.1, 0.1, 0x5a1010, DX0 + 0.13, 2.32, z1 + 0.75); // the dock traffic light
+  { const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.42), lam({ map: signTex([{ t: 'DOCK 1', size: 52 }], '#f2b21a', '#1a1a1a', 256, 54) })); sg.position.set(DX0 + 0.71, 4.5, DOCK_Z); sg.rotation.y = Math.PI / 2; yardDock.add(sg); }
+  { const m = K.build(); if (m) { m.receiveShadow = true; scene.add(m); } const d = D.build(); if (d) yardDock.add(d); }
+}
+function yardTick(hal) { if (yardDock.visible !== hal) { yardDock.visible = hal; yardWestSol.g.visible = !hal; yardWestSol.s.off = hal; } }
 // (the row behind the plot is the Komijnstraat now: js/roam.js builds it)
 // the houses across the canal, behind their quay
 for (let x = -60, i = 0; x < 60; i++) { const w = 5 + (i % 3); house(x + w / 2, SROW, w, 8, 9 + (i % 4), Math.PI, i + 2, i === 13 ? 'SHOARMA HABIBI' : bizSign('s', i)); x += w; }
@@ -3700,7 +3747,7 @@ function tick(ts) {
   shutter.position.y = 1.7 + shutterOpen * 3.1; shutter.scale.y = 1 - shutterOpen * 0.9;
   // inside the warehouse: hide roof + front wall, switch on lights
   const inside = isInside(player.position) && state.step !== 'title'; // the title backdrop shows the street with the roof on
-  shedFront(!!(loods && loods.has('hal')));
+  shedFront(!!(loods && loods.has('hal'))); yardTick(!!(loods && loods.has('hal')));
   roof.visible = !inside; frontHigh.visible = !inside; shutter.visible = !doorOnly.on && (!inside || shutterOpen < 0.5);
   whCull(inside); whZoneTick(); doorGuard(dt);
   const li = inside ? 2.2 : 0; inLight1.intensity += (li - inLight1.intensity) * dt * 4; inLight2.intensity = inLight1.intensity;
@@ -3862,7 +3909,7 @@ loods = createLoods({ forkExtra: (t, F) => (johan ? johan.forkExtra(t, F) : null
   hideShelf: (on) => { for (const m of backShelf.meshes) m.visible = !on; backShelf.sol.off = on; backPlug.visible = !on; backPlugSolid.off = on; } });
 // ================================================================== JOHAN (js/johan.js): The Letter, the Miata, the forklift
 johan = createJohan({ THREE, scene, state, dialogue, toast, beep, save: () => writeSave(), player, loods, solid, addInteract,
-  day: () => econ.ensure().day, hour: () => (klok ? klok.hour() : 12), bubble: (p, t) => personBubble(p, t), animate: (p, dt) => animate(p, 0, dt),
+  day: () => econ.ensure().day, hour: () => (klok ? klok.hour() : 12), truckAtDock: () => !!(goederen && (goederen.trucks.in.g.visible || goederen.trucks.out.g.visible)), bubble: (p, t) => personBubble(p, t), animate: (p, dt) => animate(p, 0, dt),
   makeJohan: () => makePerson({ ps2: LOOKS.johan, headKind: 'johan', shirt: 0x1e2a4a, front: 'johan', pants: 0x1a1e2a, shoes: 0x6a3a1c, belly: 0, skin: 0xe8bc9c }) });
 { const st = oofDrive.start; oofDrive.start = (o) => st({ ...o, johan: johan.driveCue() }); }
 // ================================================================== STATIONS (js/stations.js): Henk's repair table, Willem's inkoop computer

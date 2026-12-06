@@ -26,6 +26,7 @@ const NEAR = 95, FAR_HIDE = 150;
 // and the dwarsstraten that join them (x of their centre lines; each is 8 m between the house fronts)
 export const BZ = { wall: -47.5, pS: -50, road: -56, bay: -58, pN: -60.5, house: -65 };
 export const CROSS = [-330, -224, -104, 104, 210];
+export const YARD_GATE = [14.5, 20.5]; // the gap in the garden wall where the laadplein behind De Hal meets the Komijnstraat (js/main.js)
 // where the dwarsstraten meet the Komijnstraat: a rotonde each (js/rotonde.js), the north row open on a plein with a landmark
 export const ROT_Z = -54, ROT_GAP = 13.5;
 export const KOMIJN_RING = { car: (DIMS.komijn.ra + DIMS.komijn.ro) / 2 + 0.2, walk: (DIMS.komijn.rf + DIMS.komijn.rw) / 2, L: 8, Lw: 11, southTurn: true };
@@ -73,7 +74,8 @@ export function createRoam(deps) {
     });
     { let k = 0; for (const [p0, q0] of cut(a, b, ROT_GAP, 1)) { let x = p0; for (const w of deps.spanWidths(q0 - p0, seed + 11 + k)) { const xx = x + w / 2, kk = k; // the north side: houses and corner shops (open where a rotonde is)
       S.push(() => { deps.house(xx, BZ.house, w, 9, 9 + ((kk + seed) % 4) * 1.1, 0, kk + seed + 6, kk % 4 === 1 ? BACK_SIGNS[(kk + seed) % BACK_SIGNS.length] : null, low ? { simple: true } : {}); }); x += w; k++; } } }
-    for (const [p0, q0] of cut(a, b, 13, 1)) for (let p = p0; p < q0; p += 50) S.push(() => { // the south side: the back of the kade's gardens, a long brick wall with garage doors and gates, trees over it
+    const gate = ([p, q]) => (YARD_GATE[1] <= p || YARD_GATE[0] >= q ? [[p, q]] : [[p, YARD_GATE[0]], [YARD_GATE[1], q]].filter(([u, v]) => v - u > 1));
+    for (const [p0, q0] of cut(a, b, 13, 1).flatMap(gate)) for (let p = p0; p < q0; p += 50) S.push(() => { // the south side: the back of the kade's gardens, a long brick wall with garage doors and gates, trees over it
       const K = deps.kit(), T = deps.kit(), q = Math.min(q0, p + 50);
       {
         K.box(q - p, 2.3, 0.3, 0x8a4a3a, (p + q) / 2, 1.15, BZ.wall + 0.15); K.box(q - p, 0.1, 0.4, 0xcfc8b8, (p + q) / 2, 2.35, BZ.wall + 0.15);
