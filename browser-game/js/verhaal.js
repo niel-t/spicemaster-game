@@ -18,7 +18,7 @@
 // state.verhaal = { seen: { [chapterId]: day }, cards: true }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const ORDER = ['title', 'talk', 'list', 'sell', 'hire', 'map', 'dad2', 'russian', 'free'];
+const ORDER = ['title', 'talk', 'list', 'sell', 'hire', 'map', 'batch', 'dad2', 'russian', 'free'];
 const JOOP = { x: -6, z: 11.9, name: 'Ome Joop' };
 const listN = (a) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 
@@ -73,6 +73,7 @@ export function createVerhaal(deps) {
         { t: 'Talk to <b>Freddy Sr.</b> in the warehouse', done: i > ORDER.indexOf('talk') },
         { t: 'Sell Pa\'s old shoarma junk on <b>Kaasplaats</b>', done: i > ORDER.indexOf('sell') },
         { t: 'Buy a mixing table and hire your first <b>Naknik</b>', done: !!state.table && (state.naknik | 0) > 0 && i > ORDER.indexOf('hire') },
+        { t: 'Mix the first batch and sell it to <b>Shoarma Schmatzel</b>', done: i > ORDER.indexOf('batch') },
         { t: 'Say goodbye to Pa', done: i > ORDER.indexOf('dad2') },
         { t: 'Get a Maboota from <b>The Russian</b>', done: state.step === 'free' },
         { t: 'Take <b>Spekbuurt</b> from the Lampas', done: owns('spekbuurt'), go: MAP },
