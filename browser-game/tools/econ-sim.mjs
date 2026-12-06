@@ -1,6 +1,6 @@
 // Economy balance check: reads the real numbers from js/economy.js and reports, for the end of District 1, what each
 // grade earns per client and per blend, whether the biggest news swing (NEWS_MAX) changes a choice, and the daily trade profit against the
-// rules before 2026-12-06 (spice / SPICE_COST, everyone paying 0.6 + 0.15 x stars, news moving every grade).
+// rules before 2026-12-06 (spice / SPICE_COST, everyone paying 0.6 + 0.15 x stars, news moving every grade). Now Lampas ignores the news but never costs more than Standaard.
 //   node tools/econ-sim.mjs            (from browser-game/)
 // Assumptions (edit below): every client at trust 80, turf joints at control 70, all orders filled, no events or haggling.
 import { INGREDIENTS, GRADES, BLENDS, CLIENTS, SPICE_COST, qualityPay, NEWS_MIN, NEWS_MAX } from '../js/economy.js';
@@ -17,7 +17,7 @@ const RULES = {
 const blendOf = (c) => (OPEN_BLENDS.includes(c.blend) ? c.blend : c.alt);
 const clients = CLIENTS.filter((c) => OWNED.includes(c.id)).map((c) => ({ ...c, b: blendOf(c) }));
 const ctl = (c) => (NOT_TURF.includes(c.id) ? 1.1 : 0.5 + 0.7 * CONTROL / 100);
-const costKg = (R, b, mixGrades, spike = {}) => Object.entries(BLENDS.find((x) => x.id === b).mix).reduce((a, [id, w]) => a + w / 10 * R.cost(id) * mixGrades.reduce((s, [g, f]) => s + grade[g].mult * f * (R.news(g) ? spike[id] || 1 : 1), 0), 0);
+const costKg = (R, b, mixGrades, spike = {}) => Object.entries(BLENDS.find((x) => x.id === b).mix).reduce((a, [id, w]) => a + w / 10 * R.cost(id) * mixGrades.reduce((s, [g, f]) => s + f * (R.news(g) ? grade[g].mult * (spike[id] || 1) : Math.min(grade[g].mult, spike[id] || 1)), 0), 0);
 const payKg = (R, c, q) => { const v = BLENDS.find((x) => x.id === c.b).value * R.pay(c.kind, q) * ctl(c); return q < c.minQ && c.kind !== 'loyal' ? v / 2 : v; };
 const MIXES = { lampas: [['lampas', 1]], 'lampas+std': [['lampas', 0.5], ['std', 0.5]], std: [['std', 1]], 'std+bio': [['std', 0.5], ['bio', 0.5]], bio: [['bio', 1]] };
 const qOf = (m) => m.reduce((a, [g, f]) => a + grade[g].stars * f, 0);
