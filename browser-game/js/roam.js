@@ -153,11 +153,12 @@ export function createRoam(deps) {
     c.vxN = c.plan.north.filter((h) => h !== j && c.signs[h.k]).map((h) => h.x + (h.w * 0.9 / 2 - 0.72)); // the venue doors (js/wijkleven.js)
     c.vxF = c.plan.south.filter((h) => c.far[h.k]).map((h) => h.x - (h.w * 0.9 / 2 - 0.72));
     deps.addInteract({ pos: () => new THREE.Vector3(c.door.x, 0, c.door.z), r: 1.5, enabled: () => c.vis && c.st === 'done' && !deps.busy(),
-      label: () => (deps.owns(c.joint) ? `${jointName(c)} · your client` : `${jointName(c)} · ${c.joint === 'spekbuurt' || deps.owns('spekbuurt') ? 'raid this joint' : 'Lampas joint'}`), act: () => knock(c) });
+      label: () => (deps.razimAt && deps.razimAt(c.joint) ? `${jointName(c)} · Razim wacht binnen` : deps.owns(c.joint) ? `${jointName(c)} · your client` : `${jointName(c)} · ${c.joint === 'spekbuurt' || deps.owns('spekbuurt') ? 'raid this joint' : 'Lampas joint'}`), act: () => knock(c) });
   }
   const jointName = (c) => c.jointSign.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase()).replace('Snackbar Kroketkade', 'Snackbar Kroketkade');
   function knock(c) {
     const nm = jointName(c);
+    if (deps.razimAt && deps.razimAt(c.joint) && deps.enterJoint) { deps.enterJoint({ id: c.joint, name: nm, x: c.door.x, z: c.door.z }); return; } // (2026-12-06) Razim waits inside (js/razmeet.js)
     if (deps.owns(c.joint) && !deps.retaken(c.joint)) { deps.choice(nm, 'Yours, and a client of Eddy & Zn. The Lampas sneak back in every night: a <b>remix raid</b> takes the whole day.', [deps.enterJoint ? 'Naar binnen' : 'Say hello', 'Remix raid', 'Leave'], (i) => { if (i === 0 && deps.enterJoint) deps.enterJoint({ id: c.joint, name: nm, x: c.door.x, z: c.door.z }); /* (2026-12-06) walk in and talk to the owner (js/zaak.js) */ else if (i === 0) { const l = deps.clientLine(c.client); deps.dialogue([l || [nm, 'Open for business. Your spice, our shoarma.']]); } else if (i === 1) { back = { x: c.door.x, z: c.door.z + 1.2 }; deps.raid(c.joint); } }); return; } // (2026-11-30) remix raids start at the door, not from the map
     if (state.step !== 'free' || !state.kit.includes('maboota')) { deps.toast(nm.toUpperCase(), 'Lampas inside. Get a weapon from The Russian first.', 3); return; }
     if (c.joint !== 'spekbuurt' && !deps.owns('spekbuurt')) { deps.toast(nm.toUpperCase(), 'Lampas turf. Take Spekbuurt first: their back office runs these streets.', 3.5); return; }

@@ -151,13 +151,13 @@ export function initPhone(d) {
   const rzS = d.wk.stack('razsms', 'Razim', 'RZ'); rzS.setImg(RAZ_IMG);
   const smsEl = rzS.el;
   const raz = () => { const e = econ.ensure(); if (!Array.isArray(e.razimSms)) e.razimSms = []; return e; };
-  let smsQueue = [], smsGap = 0, smsShow = 0, smsBurst = 0;
-  function razimText(lines) { smsQueue.push(...lines); }
+  let smsQueue = [], smsGap = 0, smsShow = 0, smsBurst = 0, smsTopic = 'shoarma';
+  function razimText(lines, k) { smsQueue.push(...lines); smsTopic = k || 'shoarma'; } // k: the WhatsKaas reply topic (js/chats.js), 'meet' when he is already at a joint (js/razmeet.js)
   function popSms() {
     const t = smsQueue.shift(), e = raz();
     e.razimSms.push({ t, d: e.day }); if (e.razimSms.length > 40) e.razimSms.splice(0, e.razimSms.length - 40);
     e.razimUnread = (e.razimUnread || 0) + 1;
-    if (d.onRazimText) d.onRazimText(); // js/chats.js: his chat can be answered again
+    if (d.onRazimText) d.onRazimText(smsTopic); // js/chats.js: his chat can be answered again
     const at = d.clock ? d.clock() : ''; e.razimSms[e.razimSms.length - 1].at = at;
     rzS.push(t, { at, unread: e.razimUnread });
     smsEl.style.display = 'flex'; smsShow = 4.2; smsGap = 1.4 + Math.random() * 1.6;
@@ -173,6 +173,18 @@ export function initPhone(d) {
   function talkRazim(eddyCalls) {
     const e = raz(), n = e.razimSms.length;
     e.razimCalls = (e.razimCalls || 0) + 1;
+    const at = d.meet && d.meet.asked(); // (2026-12-06) he is already sitting at one of Eddy's joints (js/razmeet.js)
+    if (at) {
+      dialogue([
+        [RAZIM, rnd([`Eddy! I am at ${at}! Already! Did you read my messages? You read them. I saw.`, `Eddy, ik ben al hier. ${at}. Table by the window. Is free. For you.`, `EDDY. ${at}. I have a kapsalon and a crisis. Come.`])],
+        ['Eddy Jr.', rnd(['What kind of crisis?', 'Razim, I\'m working.', 'Already? It\'s barely lunch.'])],
+        [RAZIM, rnd(['Work crisis. And a building crisis. I saw a building and nobody at work understands. Twenty minutes. Please.', 'The kind you can only talk about with shoarma. Come, I order for you.', 'Is about my job. They are doing something, Eddy. I feel it. Come.'])],
+      ], () => choice(RAZIM, `<i>Razim is sitting at ${at} with a kapsalon. And a second one, for you.</i>`, ['On my way. Order me something.', 'Can\'t, Razim. Working.'], (i) => {
+        const l = d.meet.answer(i === 0 ? 'yes' : 'no');
+        dialogue([[RAZIM, i === 0 ? rnd(['YES! Ok! Hurry! I protect your food!', 'Lekker! I wave when you come in.', 'Ok, I tell the owner. He says: finally.']) : rnd(['Ok... I eat alone. Like a sad architect.', 'Always working. One day you are a building, Eddy.'])]], () => { if (l) razimText(l.slice(1)); d.save(); });
+      }));
+      return;
+    }
     dialogue(eddyCalls ? [
       [RAZIM, rnd(['EDDY?! You called ME? Wait, let me sit down.', 'Eddy! You never call! Is it shoarma? Tell me it\'s shoarma.'])],
       ['Eddy Jr.', 'Hey Razim. Just checking in.'],
@@ -467,6 +479,7 @@ export function initPhone(d) {
     if (state.step !== 'free' || !met('shooki') || (state.tut && !state.tut.done)) return;
     const e = raz();
     if (e.razimDay !== e.day) { e.razimDay = e.day; smsBurst = 0; }
+    if (d.meet && d.meet.calm()) return; // waiting at a joint for Eddy, or full and happy after Eddy paid (js/razmeet.js)
     if (smsBurst >= 6 || (razWait -= dt) > 0) return; // Razim spams (Tristan 2026-11-29: McWey and Razim spam, the others not so much)
     razWait = 60 + Math.random() * 90; smsBurst++;
     razimText(rnd(SPAM)); smsGap = 0;
