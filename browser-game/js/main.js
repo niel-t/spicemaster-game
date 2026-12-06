@@ -14,6 +14,7 @@ import { initMission } from './mission.js';
 import { createPost } from './post.js';
 import { LOW as RICH_LOW, klinker, asphalt as asphaltTex, surface, macro, clapTexture, hardsteen, decal, mergeStatic, kit, kitMat, blobGeo, rng, rippleNormal, roadWear } from './richtex.js'; // richer street surfaces, trees, roofs and street furniture
 import { createAeroWorld } from './aeroworld.js'; // the Aero setting's 3D look: clear sky, glossy canal, glass shop signs
+import { bindAudio, horn as carHorn, crash as carCrash2 } from './carsound.js'; // real car horns and crash sounds
 import { makeBikeModel, createFiets, BIKE_PAINT } from './bikes.js'; // Dutch street bikes + Eddy's own omafiets to ride
 import { makePS2Person, ps2Animate, installCharacters, lookFromPerson, LOOKS, stats as charStats, repaint } from './characters.js';
 import { createWoning } from './woning.js'; // Eddy's homes, furniture, morning visitors, knacks and outfits (from Neon Vice, in spice colours)
@@ -1931,6 +1932,7 @@ function refreshPCMoney() {
   pc.querySelectorAll('button[data-need]').forEach((b) => { b.disabled = state.money < +b.dataset.need; });
 }
 let actx = null;
+bindAudio(() => (actx = actx || new (window.AudioContext || window.webkitAudioContext)())); // car horns and crashes (js/carsound.js)
 function beep(freq, dur, type = 'square', vol = 0.05) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -2863,7 +2865,7 @@ function claxon(dur = 0.55) {
     sh.connect(lp).connect(out).connect(actx.destination);
   } catch (e) { /* audio is optional */ }
 }
-function honk() { beep(415, 0.32, 'square', 0.035); setTimeout(() => beep(349, 0.42, 'square', 0.035), 160); }
+function honk(d = 6) { carHorn(d, { hz: 0.9 + Math.random() * 0.2 }); } // a street car's horn, a few metres off (js/carsound.js)
 function bell() { beep(2100, 0.12, 'sine', 0.04); setTimeout(() => beep(2100, 0.18, 'sine', 0.04), 140); }
 // knockback when traffic hits you
 const knock = { vx: 0, vz: 0, vy: 0, t: 0 };
@@ -3686,6 +3688,7 @@ function carCrash(c, ob, hitN, power) { // traffic car c ran into ob (a roadCars
   const u = c.userData, px = (c.position.x + ob.x) / 2, pz = (c.position.z + ob.z) / 2, P = new THREE.Vector3(px, 0.65, pz);
   u.v = 0; u.crashT = 1.6; c.position.x += hitN.nx * hitN.d; // it does not go through
   if (power < 1.8) return;
+  carCrash2(power, Math.hypot(px - player.position.x, pz - player.position.z)); // metal on metal (js/carsound.js)
   if (ob.eddy) streetCrashed(px, pz);
   ob.obj.userData.half = ob.obj.userData.half || ob.h;
   dents.hit(c, P, new THREE.Vector3(hitN.nx, 0, hitN.nz), power); dents.hit(ob.obj, P, new THREE.Vector3(-hitN.nx, 0, -hitN.nz), power);
@@ -4614,7 +4617,7 @@ function shoveCarAhead(v, sp) {
 fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (oofDrive.active) oofDrive.honked(); else streetHonked({ x: fiets.state.x, z: fiets.state.z, h: fiets.state.h, v: fiets.state.v }); }, onBorrow: (v) => { v.obj.userData.moved = true; if (v.solid) v.solid.moved = true; if (v.kind === 'car') { stats.add('borrowed'); if (!(autobestel && autobestel.onBorrow(v))) politie.witness('theft', v.obj.position.x, v.obj.position.z); } },
   onLeave: (v) => { if (autobestel) autobestel.onLeave(v); if (parkeren && !oofDrive.active) parkeren.onLeave(v); }, onMount: (v) => { if (parkeren) parkeren.onMount(v); },
   onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3) ramSweep(v, sp); },
-  THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: 2.2, z: -6.2, h: Math.PI / 2 },
+  THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: -0.5, z: -6.55, h: Math.PI / 2 }, // against the loods front, east of the roller door (Tristan 2026-12-06: not in the PRIVÉ drive)
   onCrash: (v, sp) => { if (!oofDrive.active && v.kind === 'car' && sp > 4) streetCrashed(fiets.state.x, fiets.state.z); if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
   busy: () => mission.active, frozen: () => state.inDialogue || state.inPC || !!(phone && phone.isOpen) || isPaused(), knocked: () => knock.t > 0 && !tripOn() });
 // ================================================================== OPEN DRIVE (2026-11-30, Tristan: "driving to and from every location

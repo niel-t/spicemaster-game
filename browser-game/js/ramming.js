@@ -1,3 +1,4 @@
+import { crash as crashSound } from './carsound.js';
 // Aanrijdingen (Tristan 2026-11-29: "if I ram a bike into someone or a car, they fall and bounce around with physics, like a
 // ragdoll ... if a police officer sees me hit someone with a club they chase me and issue a fine ... crash into a car and it gets
 // hit and moves to the side. Interaction between ramming and others, kind of like GTA").
@@ -91,7 +92,7 @@ export function createRamming(deps) {
     s.vx += fx * k * 1.1 + (rel.x / (rel.length() || 1)) * k * 0.25; s.vz += fz * k * 1.1 + (rel.z / (rel.length() || 1)) * k * 0.35; s.spin += Math.sign(cross || 1) * Math.min(2.4, speed * 0.16); s.t = 0; s.back = 0;
     shoved.set(o, s);
     if (e.ctl) { if ('v' in e.ctl) e.ctl.v = 0; e.ctl.shoved = true; } // its driver (main.js traffic / js/straatleven.js) stops steering until it has come to rest
-    deps.beep(65, 0.16, 'sawtooth', 0.06); setTimeout(() => deps.beep(110, 0.1, 'square', 0.04), 60);
+    crashSound(speed); // metal on metal (js/carsound.js)
     if (speed > 4) { deps.thump(Math.min(0.45, speed * 0.035)); setTimeout(() => { if (deps.honk) deps.honk(); if (deps.carShout) deps.carShout(o, SHOUT[Math.floor(Math.random() * SHOUT.length)]); }, 350); }
   }
   function done(o, s) { shoved.delete(o); if (s.ctl) s.ctl.shoved = false; }
