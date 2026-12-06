@@ -511,6 +511,17 @@ const GRAFFITI = TAGS.map((word, i) => canvasTex(256, 96, (g, w, h) => {
   g.fillStyle = cols[0]; for (let k = 0; k < 6; k++) g.fillRect(-90 + k * 34, 20, 4, 10 + (k * 7) % 22);
 }));
 function poster(g, x, y, z, k, rot = 0) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.88), lam({ map: POSTERS[k % POSTERS.length], transparent: true })); p.position.set(x, y, z); p.rotation.z = rot; g.add(p); return p; }
+// (2026-12-06, Tristan: "graffiti about the free Palestine and other Dutch leftist slogans throughout the neighbourhood") what is
+// sprayed on De Zandwijk's walls: one or two lines in spray paint, a wobble in the hand, drips under the letters. Made on first use.
+const SLOGANS = [['FREE', 'PALESTINE'], ['WONEN IS', 'EEN RECHT'], ['GEEN MENS', 'IS ILLEGAAL'], ['FREE GAZA'], ['HUIZEN VOOR MENSEN', 'NIET VOOR WINST'], ['STOP DE', 'HUURVERHOGING'], ['EAT THE RICH'], ['REFUGEES', 'WELCOME'],
+  ['KLIMAAT-', 'RECHTVAARDIGHEID NU'], ['KRAKEN', 'GAAT DOOR'], ['WEG MET DE', 'HUISJESMELKERS'], ['SOLIDARITEIT'], ['FREE PALESTINE'], ['MEER BUURT', 'MINDER BV']];
+const sloganPaint = (g, lines, k, w, h, bright) => { const col = (bright ? ['#ffffff', '#ff4a4a', '#f4f2ec', '#7adf8a', '#ffd23a', '#ffffff'] : ['#e4002b', '#111111', '#009639', '#f4f2ec', '#111111', '#e4002b'])[k % 6]; g.save(); g.translate(w / 2, h / 2); g.rotate(-0.05 + (k % 4) * 0.03); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineCap = 'round';
+  const lh = h * 0.8 / lines.length; lines.forEach((t, i) => { let fs = lh * 0.92; g.font = `900 ${fs}px "Arial Narrow", Impact, "Arial Black", sans-serif`; while (g.measureText(t).width > w * 0.9 && fs > 8) { fs -= 2; g.font = `900 ${fs}px "Arial Narrow", Impact, "Arial Black", sans-serif`; }
+    const y = (i - (lines.length - 1) / 2) * lh; if (bright) { g.lineWidth = fs * 0.14; g.strokeStyle = 'rgba(10,10,10,.85)'; g.strokeText(t, 0, y); } g.shadowColor = col; g.shadowBlur = fs * 0.08; g.fillStyle = col; g.fillText(t, 0, y); g.shadowBlur = 0; g.lineWidth = Math.max(1.5, fs * 0.035); g.strokeStyle = col; g.strokeText(t, 0, y);
+    const tw = g.measureText(t).width; for (let q = 0; q < 5; q++) { const dx = -tw / 2 + tw * ((q * 37 + k * 13 + i * 7) % 100) / 100; g.fillRect(dx, y + fs * 0.3, Math.max(1.5, fs * 0.03), fs * (0.15 + ((q * 5 + k) % 7) * 0.06)); } }); g.restore(); };
+const sloganTexs = [];
+function slogan(g, x, y, z, k, wdt = 2.2) { const i = k % SLOGANS.length, t = sloganTexs[i] || (sloganTexs[i] = canvasTex(512, 192, (c, w, h) => sloganPaint(c, SLOGANS[i], i, w, h, true))); // (bright paint with a dark edge: it has to read on dark brick)
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(wdt, wdt * 0.375), lam({ map: t, transparent: true, depthWrite: false })); p.position.set(x, y, z); g.add(p); return p; }
 function graffiti(g, x, y, z, k, wdt = 1.6) { const p = new THREE.Mesh(new THREE.PlaneGeometry(wdt, wdt * 0.375), lam({ map: GRAFFITI[k % GRAFFITI.length], transparent: true, depthWrite: false })); p.position.set(x, y, z); g.add(p); return p; }
 const fadeables = [];
 // a thin bar from (x0,y0) to (x1,y1) on the facade plane
@@ -760,7 +771,8 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
     // street wear: posters between window and door, tags under the window
     if (mi % 3 !== 1) poster(g, w * 0.04 + 0.1, 1.55, F + 0.03, mi * 3 + 1, ((mi % 5) - 2) * 0.04);
     if (mi % 5 === 1 || mi % 5 === 3) poster(g, w * 0.04 + 0.5, 1.75, F + 0.035, mi * 3 + 2, 0.06);
-    if (mi % 2 === 1) graffiti(g, -w * 0.2, 0.42, F + 0.03, mi, 1.5);
+    if (FL) { if (mi % 3 !== 0 && !IS_PHONE) slogan(g, mi % 2 ? -w * 0.1 : 0, mi % 2 ? 0.7 : 3.0, F + 0.13, mi + blk * 5, Math.min(3.4, w * 0.62)); } // De Zandwijk: slogans, low on the wall or over the window
+    else if (mi % 2 === 1) graffiti(g, -w * 0.2, 0.42, F + 0.03, mi, 1.5);
   }
   // facade detail: bluestone plinth, a front step, wall anchors, a zinc downpipe
   if (!opt.y) {
@@ -782,11 +794,11 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
 // (weathered concrete, a parapet panel, four windows, two doors, a roller shutter, an air-conditioner, the bell panel, glass
 // blocks, a vent, plinth tiles), drawn light so the vertex colour tints it. Every part of a flat is in one kit mesh with this
 // material (flatKit), so the textures cost no draw call.
-const FC = { PLAIN: 0, CONC: 1, PANEL: 2, WIN_A: 3, WIN_B: 4, WIN_C: 5, BOARD: 6, DOOR_A: 7, DOOR_B: 8, SHUTTER: 9, AC: 10, BELLS: 11, BLOCKS: 12, VENT: 13, TILE: 14, WIN_D: 15, FLAG_LB: 16, FLAG_PS: 17 };
+const FC = { PLAIN: 0, CONC: 1, PANEL: 2, WIN_A: 3, WIN_B: 4, WIN_C: 5, BOARD: 6, DOOR_A: 7, DOOR_B: 8, SHUTTER: 9, AC: 10, BELLS: 11, BLOCKS: 12, VENT: 13, TILE: 14, WIN_D: 15, FLAG_LB: 16, FLAG_PS: 17, SLOGAN: [18, 20, 22] }; // (a slogan is two cells wide)
 let flatAt = null;
 function flatAtlas() {
   if (flatAt) return flatAt;
-  const N = 4, NY = 5, S = IS_PHONE ? 128 : 256, rnd = (() => { let q = 7; return () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; })();
+  const N = 4, NY = 6, S = IS_PHONE ? 128 : 256, rnd = (() => { let q = 7; return () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; })();
   const map = canvasTex(N * S, NY * S, (c) => {
     const cell = (k, fn) => { c.save(); c.translate((k % N) * S, Math.floor(k / N) * S); c.beginPath(); c.rect(0, 0, S, S); c.clip(); c.scale(S / 256, S / 256); fn(); c.restore(); };
     const speck = (n, a, col = '0,0,0') => { for (let q = 0; q < n; q++) { c.fillStyle = `rgba(${col},${a * rnd()})`; c.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 3, 1 + rnd() * 3); } };
@@ -824,20 +836,24 @@ function flatAtlas() {
     cell(FC.FLAG_LB, () => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 256, 256); c.fillStyle = '#e4002b'; c.fillRect(0, 0, 256, 64); c.fillRect(0, 192, 256, 64); c.fillStyle = '#00a651';
       c.beginPath(); c.moveTo(128, 74); for (const [dx, y] of [[14, 96], [8, 96], [30, 118], [18, 118], [44, 142], [26, 142], [56, 166], [8, 166]]) c.lineTo(128 + dx, y); c.lineTo(136, 182); c.lineTo(120, 182); for (const [dx, y] of [[8, 166], [56, 166], [26, 142], [44, 142], [18, 118], [30, 118], [8, 96], [14, 96]]) c.lineTo(128 - dx, y); c.closePath(); c.fill(); });
     cell(FC.FLAG_PS, () => { c.fillStyle = '#000000'; c.fillRect(0, 0, 256, 86); c.fillStyle = '#ffffff'; c.fillRect(0, 85, 256, 86); c.fillStyle = '#009639'; c.fillRect(0, 170, 256, 86); c.fillStyle = '#ed2e38'; c.beginPath(); c.moveTo(0, 0); c.lineTo(86, 128); c.lineTo(0, 256); c.closePath(); c.fill(); });
+    // slogans sprayed on the gallery panels, two cells wide each
+    FC.SLOGAN.forEach((k, q) => { c.save(); c.translate((k % N) * S, Math.floor(k / N) * S); c.beginPath(); c.rect(0, 0, S * 2, S); c.clip(); c.scale(S / 256, S / 256); c.fillStyle = '#eeeae0'; c.fillRect(0, 0, 512, 256); speck(1200, 0.14); c.save(); c.scale(2, 1); streak(8, 0.26); c.restore();
+      c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 3; c.strokeRect(2, 2, 508, 252); c.beginPath(); c.moveTo(256, 0); c.lineTo(256, 256); c.stroke(); sloganPaint(c, SLOGANS[q], q, 512, 256); c.restore(); });
   });
   map.anisotropy = 4; map.generateMipmaps = true;
   const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.82, metalness: 0.04 });
   const uvOf = (k) => [(k % N + 0.5) / N, 1 - (Math.floor(k / N) + 0.5) / NY];
   const plain = (geo) => { const [pu, pv] = uvOf(FC.PLAIN), n = geo.attributes.position.count, a = new Float32Array(n * 2); for (let q = 0; q < n; q++) { a[q * 2] = pu; a[q * 2 + 1] = pv; } geo.setAttribute('uv', new THREE.BufferAttribute(a, 2)); return geo; };
   const cellBox = (w, h, d, k) => { const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, cx = k % N, cy = Math.floor(k / N), m = 0.012; for (let q = 0; q < uv.count; q++) uv.setXY(q, (cx + m + uv.getX(q) * (1 - 2 * m)) / N, 1 - (cy + m + (1 - uv.getY(q)) * (1 - 2 * m)) / NY); return geo; };
-  return (flatAt = { mat, plain, cellBox });
+  const wideBox = (w, h, d, k) => { const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv, cx = k % N, cy = Math.floor(k / N), m = 0.012; for (let q = 0; q < uv.count; q++) uv.setXY(q, (cx + m + uv.getX(q) * (2 - 2 * m)) / N, 1 - (cy + m + (1 - uv.getY(q)) * (1 - 2 * m)) / NY); return geo; };
+  return (flatAt = { mat, plain, cellBox, wideBox });
 }
 // a kit that paints with the flat atlas: box/cyl/geo are plain colour (their uv parked on the white cell), tex() is a textured box
 function flatKit() {
   const K0 = kit(), A = flatAtlas();
   return { box: (w, h, d, c, x, y, z, ry = 0, rx = 0, rz = 0) => K0.geo(A.plain(new THREE.BoxGeometry(w, h, d)), c, x, y, z, rx, ry, rz),
     cyl: (rt, rb, h, c, x, y, z, seg = 8, rx = 0, ry = 0, rz = 0) => K0.geo(A.plain(new THREE.CylinderGeometry(rt, rb, h, seg)), c, x, y, z, rx, ry, rz),
-    geo: (g2, c, ...a) => K0.geo(A.plain(g2.clone()), c, ...a), tex: (w, h, d, k, c, x, y, z, ry = 0, rx = 0) => K0.geo(A.cellBox(w, h, d, k), c, x, y, z, rx, ry, 0), build: () => K0.build(A.mat) };
+    geo: (g2, c, ...a) => K0.geo(A.plain(g2.clone()), c, ...a), tex: (w, h, d, k, c, x, y, z, ry = 0, rx = 0) => K0.geo(A.cellBox(w, h, d, k), c, x, y, z, rx, ry, 0), wide: (w, h, d, k, c, x, y, z) => K0.geo(A.wideBox(w, h, d, k), c, x, y, z), build: () => K0.build(A.mat) };
 }
 function flatFacade(K, g, w, d, h, F, mi, blk, shop, simple) {
   const r = (k) => Math.abs(Math.sin(mi * 12.9898 + k * 78.233 + blk * 3.1) * 43758.5453) % 1;
@@ -855,7 +871,8 @@ function flatFacade(K, g, w, d, h, F, mi, blk, shop, simple) {
     K.box(w + 0.02, 0.16, 1.15, CON, 0, y, F + 0.575); K.box(w + 0.02, 0.06, 0.08, DIRT, 0, y - 0.1, F + 1.12); // the gallery floor, its dirty edge
     for (let x = -w / 2 + 1.2; x < w / 2; x += 2.4) K.box(0.14, 0.2, 1.0, CON, x, y - 0.17, F + 0.55); // the concrete brackets under it
     if ((blk + f) % 3 === 0) { for (let x = -w / 2 + 0.2; x < w / 2; x += 0.24) K.cyl(0.018, 0.018, 0.95, 0x6a4a3a, x, y + 0.55, F + 1.1, 4); K.box(w + 0.02, 0.06, 0.08, 0x6a4a3a, 0, y + 1.04, F + 1.1); K.box(w + 0.02, 0.04, 0.05, 0x6a4a3a, 0, y + 0.14, F + 1.1); } // a rusty railing
-    else { for (let q = 0; q < np; q++) K.tex(pw - 0.03, 0.92, 0.1, FC.PANEL, (q + f + blk) % 4 === 1 ? PAN : CON, -w / 2 + pw * (q + 0.5), y + 0.54, F + 1.1); K.box(w + 0.02, 0.05, 0.14, 0xd8d2c4, 0, y + 1.02, F + 1.1); } // parapet panels, one in four in the block's faded colour
+    else { const sq = np >= 2 && r(f * 17 + 95) < 0.22 ? Math.floor(r(f + 96) * (np - 1)) : -1; // now and then two panels carry a sprayed slogan
+      for (let q = 0; q < np; q++) { if (q === sq) { K.wide(pw * 2 - 0.03, 0.92, 0.1, FC.SLOGAN[Math.floor(r(f + 97) * 3)], CON, -w / 2 + pw * (q + 1), y + 0.54, F + 1.1); q++; continue; } K.tex(pw - 0.03, 0.92, 0.1, FC.PANEL, (q + f + blk) % 4 === 1 ? PAN : CON, -w / 2 + pw * (q + 0.5), y + 0.54, F + 1.1); } K.box(w + 0.02, 0.05, 0.14, 0xd8d2c4, 0, y + 1.02, F + 1.1); } // parapet panels, one in four in the block's faded colour
     // the dwellings behind: a front door, a kitchen window, a living-room window; one window in a while boarded up
     let x = -w / 2 + 0.55, k = 0;
     if (stair != null) { K.tex(1.1, 2.3, 0.06, FC.BLOCKS, 0xe8f0ee, stair, y + 1.25, F + 0.05); x = stair + 0.85; }
