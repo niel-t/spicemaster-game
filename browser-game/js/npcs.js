@@ -13,14 +13,49 @@ export function initNpcs(d) {
   const name = (id) => econ.INGREDIENTS.find((g) => g.id === id).name;
   const B = () => econ.ensure().blends;
 
-  const SHOOKI_LOODS = [-0.6, -8.6, Math.PI], SHOOKI_VAN = [6.4, -8.9, 0.35], SHOOKI_DOOR = [9.7, -5.6, 0]; // inside the warehouse by the east wall / in front of his Kangoo / waiting outside the shutter, east of his Kangoo (2026-11-30: clear of both vans' way out)
+  const SHOOKI_LOODS = [-12.4, -20.42, 0], SHOOKI_VAN = [6.4, -8.9, 0.35], SHOOKI_DOOR = [9.7, -5.6, 0]; // in his chair in the kantoor, facing the room (2026-12-06; was by the east wall of the loods) / in front of his Kangoo / waiting outside the shutter, east of his Kangoo (2026-11-30: clear of both vans' way out)
   // Shooki's errands: he stays a while at one spot, and only when he has got there and lingered does he head for the other.
   // (This used to flip on the wall clock every 26 s: a slow frame rate or a dialogue paused his walk, the clock flipped back,
   // and he vanished mid-pavement and popped up at the other end.)
   const errand = { van: false, wait: 18 };
   // the warehouse (WH in main.js), the street in front of it, and the private lot where the Kangoo stands
-  const zone = (p) => (p[0] > -11 && p[0] < 1 && p[1] < -7 && p[1] > -19 ? 0 : p[0] > 1.6 && p[1] < -6.3 ? 2 : 1);
-  const LEGS = [[[-3.2, -8.4], [-3.2, -6.0]], [[5.2, -6.0]]]; // warehouse <-> street through the open shutter, street <-> lot along the pavement
+  const zone = (p) => (p[0] > -14 && p[0] < 1 && p[1] < -7 && p[1] > -21 ? 0 : p[0] > 1.6 && p[1] < -6.3 ? 2 : 1);
+  const LEGS = [[[-4.75, -8.4], [-4.75, -6.0]], [[5.2, -6.0]]]; // warehouse <-> street through the door (the middle of the shutter, and the steel door once De Hal stands), street <-> lot along the pavement
+  // the kantoor (main.js OFFICE): in through its door, round the visitor chairs and behind his desk; from the door to the
+  // street door past the Kruidenmolen's corner and clear of the old junk
+  const inOffice = (p) => p[0] < -7.4 && p[1] < -17.0 && p[1] > -21;
+  const OFFICE_WAY = [[-7.6, -10.2], [-8.85, -16.2], [-8.85, -17.6], [-11.15, -18.3], [-11.15, -20.42]]; // from the street door's side inwards
+  // the coffee: a mug in his right hand while he sits, on the desk while he is away
+  const mug = new THREE.Group(); { const wm = new THREE.MeshLambertMaterial({ color: 0xf4f2ec });
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.1, 10), wm); mug.add(cup);
+    const ear = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.008, 5, 8), wm); ear.position.set(0.05, 0, 0); mug.add(ear);
+    const cof = new THREE.Mesh(new THREE.CircleGeometry(0.04, 10), new THREE.MeshLambertMaterial({ color: 0x3a2014 })); cof.rotation.x = -Math.PI / 2; cof.position.y = 0.045; mug.add(cof); }
+  const MUG_DESK = [-12.0, 0.825, -19.85];
+  mug.position.set(...MUG_DESK); scene.add(mug);
+  const X = [1, 0, 0], Y = [0, 1, 0];
+  // the sip loop: hold the mug in front of his belly, now and then bring it up and drink (with a little tilt of the head)
+  const SIP_REST = { lo: 0.62, ax: -0.5, ay: 0.28, el: 1.5 }, SIP_UP = { lo: 0.95, ax: -0.75, ay: 0.7, el: 2.35 };
+  function coffeePose(c) {
+    return (R, rot, lower, hinge) => {
+      const k = c.sipK || 0, P = (f) => SIP_REST[f] + (SIP_UP[f] - SIP_REST[f]) * k;
+      delete R.uarmR; delete R.farmR; delete R.handR;
+      lower(-1, P('lo')); rot('uarmR', X, P('ax')); rot('uarmR', Y, P('ay')); rot('farmR', hinge(-1), P('el'));
+      if (k > 0.6) rot('head', X, -0.22 * (k - 0.6) / 0.4);
+    };
+  }
+  function seat(c, on) {
+    const p = c.p, u = p.userData; c.sat = on;
+    if (on) { sit(p); p.rotation.y = c.spot[2]; mug.position.set(0, -0.66, 0.08); mug.rotation.set(0, 0, 0); u.arms[0].add(mug); c.sipT = 2 + Math.random() * 4; c.sipK = 0; if (u.ps2) u.ps2.extra = coffeePose(c); }
+    else { u.seated = false; u.body.position.y = 0; u.legs.forEach((l) => { l.rotation.x = 0; }); scene.add(mug); mug.position.set(...MUG_DESK); mug.rotation.set(0, 0, 0); if (u.ps2 && u.ps2.extra) u.ps2.extra = null; }
+  }
+  function sipTick(c, dt) { // ~9 s round: rest 5-8 s, 0.7 s up, 1.3 s drinking, 0.7 s down
+    c.sipT -= dt; const t = c.sipT;
+    if (t > 0) c.sipK = Math.max(0, c.sipK - dt * 1.4);
+    else if (t > -0.7) c.sipK = Math.min(1, -t / 0.7);
+    else if (t > -2.0) c.sipK = 1;
+    else if (t > -2.7) c.sipK = 1 - (-t - 2.0) / 0.7;
+    else { c.sipK = 0; c.sipT = 5 + Math.random() * 3; }
+  }
   const CAST = [
     { // Shooki: the cousin (Game Bible idea, Drive 06_Shooki)
       id: 'shooki', who: 'Shooki', label: 'Talk to cousin Shooki',
@@ -31,12 +66,15 @@ export function initNpcs(d) {
         if (!state.district1 || !met('shooki') || this.path || state.inDialogue) return;
         if ((errand.wait -= dt) <= 0) { errand.van = !errand.van; errand.wait = 20 + Math.random() * 14; }
       },
-      route: (from, to) => { // every move is walked: out through the open shutter, along the pavement, into the parking
+      route: (from, to) => { // every move is walked: out of the kantoor, through the door, along the pavement, into the parking
         const a = zone(from), b = zone(to), way = [];
+        if (inOffice(from) && !inOffice(to)) way.push(...OFFICE_WAY.slice(0, -1).reverse()); // out of the kantoor first
         if (a < b) for (let k = a; k < b; k++) way.push(...LEGS[k]);
         else for (let k = a - 1; k >= b; k--) way.push(...LEGS[k].slice().reverse());
+        if (inOffice(to) && !inOffice(from)) way.push(...OFFICE_WAY);
         return [...way, to];
       },
+      desk: (spot) => inOffice(spot), // sits down with his coffee when he gets here
       show: () => met('shooki') || owns('spekbuurt') || (state.step === 'free' && tutorial && (tutorial.at('shooki') || !tutorial.active())), // a skipped tour still leaves him outside the shutter
       news: () => !met('shooki') || (owns('spekbuurt') && !econ.has('koerier')) || (!!state.district1 && !state.npcs.kangoo),
       talk() {
@@ -238,12 +276,16 @@ export function initNpcs(d) {
         const on = !(mission && mission.active) && c.show();
         if (on) place(c, !c.p.visible);
         c.p.visible = on; c.solid.off = !on || !!c.path; if (c.bench) c.bench.visible = on;
+        if (!on && c.sat) seat(c, false); // gone (out with the Kangoo, a mission): his mug waits on the desk
       }
     }
     for (const c of CAST) {
       if (!c.p.visible) continue;
       if (c.tick) c.tick(dt);
       const dx = player.position.x - c.p.position.x, dz = player.position.z - c.p.position.z;
+      const sitNow = !!(c.desk && !c.path && c.spot && c.desk(c.spot));
+      if (sitNow !== !!c.sat) seat(c, sitNow);
+      if (c.sat) { if (!state.inDialogue) sipTick(c, dt); continue; } // in his chair: no turning to face Eddy, no idle sway
       if (c.path && !state.inDialogue) { // walking to a new spot
         const w = c.path[0], mx = w[0] - c.p.position.x, mz = w[1] - c.p.position.z, L = Math.hypot(mx, mz), sp = 1.7;
         if (L < 0.08) { c.path.shift(); if (!c.path.length) { c.path = null; place(c, 'arrived'); } continue; }

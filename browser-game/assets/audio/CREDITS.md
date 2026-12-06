@@ -24,3 +24,9 @@ Clips were trimmed, faded, normalised and packed into one mono MP3 by `scripts/g
 | Gold grenade launcher | Mossberg 190 12 gauge shot pitched down into a thump (N_30P); Nova action sounds |
 
 The shell-casing tinkle after a shot is still synthesized in code.
+
+# Car crash
+
+`crash.mp3` is **"Crash.wav" by CogFireStudios** on Freesound (https://freesound.org/people/CogFireStudios/sounds/420356/),
+released under **CC0 1.0**. The file is Freesound's HQ preview, used as is. js/carsound.js plays it for every car crash
+(softer, duller and cut short for a nudge). Picked by Tristan 2026-12-06.

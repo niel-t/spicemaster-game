@@ -33,11 +33,14 @@ export function createInrichten(deps) {
   const rectOf = (room) => (room === 'hall' ? deps.hallRect() : deps.shedRect);
 
   // ---- is the piece standing somewhere it may stand? (returns null, or why not)
+  // floor in the shed that is spoken for even while it stands empty: the kantoor, Henk's repair bench, the weeg- en zeefhoek, the spare pallets
+  const noGo = (B) => { for (const z of (deps.noGo || [])) if (hit(B, z)) return z.why; return null; };
   const hit = (a, b, pad = 0) => a.minx < b.maxx + pad && a.maxx > b.minx - pad && a.minz < b.maxz + pad && a.maxz > b.minz - pad;
   const ptIn = (p, b, pad = 0) => p.x > b.minx - pad && p.x < b.maxx + pad && p.z > b.minz - pad && p.z < b.maxz + pad;
   function why(id, room) {
     const R = rectOf(room), B = body(id, room), own = ownSols(id);
     if (B.minx < R.x0 + 0.2 || B.maxx > R.x1 - 0.2 || B.minz < R.z0 + 0.2 || B.maxz > R.z1 - 0.2) return 'against the wall';
+    if (room === 'shed' && noGo(B)) return noGo(B);
     const dr = deps.door(room); if (near(dr, { x: Math.max(B.minx, Math.min(B.maxx, dr.x)), z: Math.max(B.minz, Math.min(B.maxz, dr.z)) }) < 1.3) return 'in front of the door';
     for (const s of deps.solids) { if (s.off || own.includes(s) || !hit(B, s)) continue; if (s.maxx - s.minx > 40 || s.maxz - s.minz > 40) continue; return 'on top of something'; }
     for (const p of stands(id, room)) {
@@ -87,6 +90,9 @@ export function createInrichten(deps) {
     const S = L(), s = JSON.stringify([S.shed, S.hall, lineRoom(), prod.tier(), loods.has('inpak'), loods.has('molen'), !!state.table]);
     if (s === sig) return; sig = s;
     for (const room of ['shed', 'hall']) for (const q of PIECES) { const p = S[room][q.id]; if (p && (q.id !== 'mill' || room === 'shed')) put(q.id, room, p[0], p[1]); }
+    // a layout saved before the kantoor became a room (2026-12-06) may have a machine where the office, Henk's bench or the
+    // spare pallets stand now: that piece goes back to where Gerrit's crew put it
+    for (const q of PIECES) { const p = S.shed[q.id]; if (p && noGo(body(q.id, 'shed'))) { delete S.shed[q.id]; const d = defOf(q.id, 'shed'); put(q.id, 'shed', d[0], d[1]); sig = ''; } }
     if (on) return; recompute();
   }
 
