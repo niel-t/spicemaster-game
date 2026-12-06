@@ -15,6 +15,7 @@
 // state.potjes = { skus: [{ b, g }], jars: { 'b:g': { n, q } }, aw, list: { id: { on, day, short } }, camps: [{ id, c, from, to, gain, left }],
 //   reserve, last: { day, filled, kg, sold, pay, glass, rows, lost }, hist: [{ d, sold, pay }], total: { jars, pay }, news: [{ d, head, body, p }] }
 
+import { makeBoxTruck } from './truck.js'; // the box truck, shared with the goods trucks (js/goederen.js)
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const fmt2 = (n) => 'W ' + n.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const nf = (n) => Math.round(n).toLocaleString('nl-NL');
@@ -521,18 +522,9 @@ export function createPotjes(deps) {
   }
   fillKast();
   // ---- the distribution truck at Laadplaats 2: parked along the east wall, curtain open, mornings and late afternoons
-  const truck = new THREE.Group(); truck.position.set(21.05, 0, -39.8); truck.visible = false; G.add(truck);
-  { const tt = deps.canvasTex(512, 128, (g) => { g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#c2412d'; g.fillRect(0, 96, 512, 32); g.fillStyle = '#7a1712'; g.font = 'bold 44px Georgia'; g.textAlign = 'center'; g.fillText("EDDY'S KRUIDEN", 256, 54); g.fillStyle = '#3a2a1a'; g.font = 'bold 22px Arial'; g.fillText('potjes voor heel Kaasland', 256, 86); g.fillStyle = '#ffe9a8'; g.font = 'bold 18px Arial'; g.fillText('KIPKRUIDENKADE · AMSTERDAM-KAASLAND', 256, 118); });
-    const sideM = deps.lam({ map: tt }), white = mt(0xf4f2ec);
-    B(2.3, 0.25, 6.0, mt(0x2a2c30), 0, 0.75, -0.6, truck); // chassis
-    const side = B(0.06, 2.4, 6.0, sideM, 1.12, 2.1, -0.6, truck, false); side.rotation.y = Math.PI; // the far side: the logo
-    B(2.3, 0.08, 6.0, white, 0, 3.32, -0.6, truck); B(2.3, 2.4, 0.08, white, 0, 2.1, -3.6, truck); B(2.3, 2.4, 0.08, white, 0, 2.1, 2.4, truck); // roof, back and front of the box
-    B(0.06, 2.3, 1.2, white, -1.12, 2.1, 1.7, truck, false); // the curtain, pushed aside
-    B(2.25, 0.06, 5.9, mt(0x8a6438), 0, 0.9, -0.6, truck, false); // the floor
-    for (let k = 0; k < 3; k++) { B(1.0, 0.12, 1.2, mt(0xc49a62), 0.3, 0.99, -2.8 + k * 1.5, truck, false); for (let j = 0; j < 4; j++) B(0.42, 0.3, 0.34, cartonM, 0.1 + (j % 2) * 0.44, 1.2 + Math.floor(j / 2) * 0.31, -2.8 + k * 1.5, truck, false); }
-    B(2.3, 1.9, 1.6, mt(0xc2412d), 0, 1.65, 3.25, truck); B(2.2, 0.8, 0.05, mt(0x2a3a4a), 0, 2.1, 4.06, truck, false); // the cab and its windscreen
-    for (const dz of [-2.6, -1.4, 3.0]) for (const dx of [-1.05, 1.05]) { const w = deps.cyl(0.42, 0.42, 0.3, blk, dx, 0.42, dz, truck, 12); w.rotation.z = Math.PI / 2; }
-  }
+  const truck = makeBoxTruck({ THREE, kit: deps.kit, signTex: deps.signTex, lam: deps.lam, canvasTex: deps.canvasTex }, { col: 0xf4f2ec, cab: 0xc2412d, bg: '#c2412d', fg: '#ffe9a8', who: "Eddy's Kruiden", line: 'potjes voor heel Kaasland', rear: "EDDY'S KRUIDEN", plate: 'EK-77-PJ', freight: 'cartons', lift: 'up',
+    web: 'www.eddyskruiden.kl', phone: '020 - KRUIDEN', addr: 'Kipkruidenkade, Kaasland', hoe: '0800-EDDYJR', eco: 'Rijdt op', eco2: 'shoarmavet' }).g;
+  truck.position.set(21.05, 0, -39.9); truck.rotation.y = -Math.PI / 2; truck.visible = false; G.add(truck); // cab south, its side to the loading door
   const truckSol = deps.solid(19.85, 22.25, -43.6, -35.3); truckSol.off = true;
   // walls and machines block walking (world)
   const sols = [
