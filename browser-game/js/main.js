@@ -2445,7 +2445,8 @@ function touchLabels(it) {
 ui.prompt.addEventListener('click', (e) => { e.stopPropagation(); if (current && !state.inDialogue && !state.inPC && !choiceOpen && !(fiets && fiets.riding())) current.act(); });
 // in a car the camera looks where it is going: up to 9 m ahead at speed
 let driveZoom = 1, chaseH = Math.PI, chaseLow = 0, polderCam = false;
-const driveFocus = () => { const p = player.position.clone(), v = fiets && fiets.current; if (polderCam && !(v && v.kind === 'car')) { p.z -= 5.5; p.y += 2.2; } /* Almere: look up the road, the A6 on the horizon */ if (v && v.kind === 'car') { p.x += lookAhead.x; p.z += lookAhead.z; p.y = v.obj.position.y || 0; } return p; };
+const driveFocus = () => { const p = player.position.clone(), v = fiets && fiets.current; if (polderCam && !(v && v.kind === 'car')) { p.z -= 5.5; p.y += 2.2; } /* Almere: look up the road, the A6 on the horizon */ if (v && v.kind === 'car') { p.x += lookAhead.x; p.z += lookAhead.z; p.y = v.obj.position.y || 0; } else { p.x += footLook.x; p.z += footLook.z; } return p; };
+const footLook = { x: 0, z: 0 }; // on foot the camera leads Eddy a little in the way he walks (eased in the loop), so what is ahead is on screen sooner
 // (2026-12-05) the camera's look-ahead eases after the car instead of swinging with every touch of the wheel: it leads where
 // the van is going, by more the faster it goes, and settles back over the van when it stops
 const lookAhead = new THREE.Vector3();
@@ -3720,6 +3721,7 @@ function tick(ts) {
     if (knock.t <= 0) player.position.y = 0;
   }
   if (moveV.x || moveV.z) { player.position.x += moveV.x * dt; player.position.z += moveV.z * dt; }
+  { const k = Math.min(1, dt * 1.6), lead = mission.active ? 0 : 0.32; footLook.x += (Math.max(-2.2, Math.min(2.2, moveV.x * lead)) - footLook.x) * k; footLook.z += (Math.max(-1.6, Math.min(1.6, moveV.z * lead)) - footLook.z) * k; }
   if (len) {
     const target = mission && mission.aiming() ? player.rotation.y : Math.atan2(mx, mz);
     let dr = target - player.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
