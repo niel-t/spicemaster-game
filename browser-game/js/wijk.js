@@ -369,6 +369,8 @@ export function createWijk(deps) {
       { const [a, b] = BLK[PLEIN[1]]; const cx = O.x + (a + b) / 2, cz = O.z + (SZ[PLEIN[0]] + SZ[PLEIN[0] + 1]) / 2; sp.splice(1, 0, { x: cx + 6, z: cz - 8.4, face: 0 }); sp.splice(5, 0, { x: cx - 9, z: cz + 8.6, face: Math.PI }); }
       ROT.forEach((X, i) => sp.splice(3 + i * 4, 0, { x: O.x + X + 5.5, z: O.z + SA - 10.6, face: 0 }));
       deps.locals(t, sp); }
+    // (2026-12-06) bus shelters with the Kaassan campaigns on the north pavement of the second street (js/kaassan.js townAbris)
+    if (deps.extras && SZ.length > 1) deps.extras(t, [0, BLK.length - 1].map((bi, i) => ({ x: O.x + BLK[bi][0] + 14, z: O.z + SZ[1] - RW - PV + 0.6, face: 0, line: String(3 + i * 14) })));
     return track();
   }
   let waterMat = null;
