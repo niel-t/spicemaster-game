@@ -9,10 +9,11 @@
 // state.inPC holds Eddy still and keeps the game's own keys off while the card is open.
 const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 const FONT = { // the house's face for the card (loaded by js/kaassancampagne.js brandFonts)
+  Omekaas: ['KS Marcellus', 400, '0.16em'],
   Rolkaas: ['KS Cormorant', 700, '0.08em'], 'Patat Philippe': ['KS Cinzel', 700, '0.12em'], 'Oude Mars Pikant': ['KS Josefin', 300, '0.3em'], Kaartier: ['KS Vibes', 400, '0'],
   Hutspot: ['KS Michroma', 400, '0.1em'], 'Rijkaard Mild': ['KS Orbitron', 900, '0.05em'], Kaassan: ['KS Bodoni', 700, '0.18em'],
 };
-const COL = { Rolkaas: ['#0b4a2c', '#e8c86a'], 'Patat Philippe': ['#1a2a48', '#efe4c8'], 'Oude Mars Pikant': ['#16171a', '#c8ccd2'], Kaartier: ['#8a1020', '#e8c86a'], Hutspot: ['#141416', '#f2c81a'], 'Rijkaard Mild': ['#b0101c', '#ffffff'], Kaassan: ['#14284a', '#d8c48a'] };
+const COL = { Omekaas: ['#0e2a5a', '#d8dde4'], Rolkaas: ['#0b4a2c', '#e8c86a'], 'Patat Philippe': ['#1a2a48', '#efe4c8'], 'Oude Mars Pikant': ['#16171a', '#c8ccd2'], Kaartier: ['#8a1020', '#e8c86a'], Hutspot: ['#141416', '#f2c81a'], 'Rijkaard Mild': ['#b0101c', '#ffffff'], Kaassan: ['#14284a', '#d8c48a'] };
 
 // ctx: THREE, player, state, room() -> { g, staff, spin }, OX, OZ, kits: { watchKit, ringKit, pendantKit }, kit(), iceMaterial(),
 //      priceOf(it), owns(id), wearing(it), rankOK(it), rankName(it), buy(it, p), tryIt(it), endTry(), wearAcc(id, on), say(p, t, c),
@@ -85,7 +86,8 @@ export function createViewer(ctx) {
       for (let i = 0; i < 60; i++) { g.save(); g.rotate(i / 60 * Math.PI * 2); g.fillStyle = ink; g.globalAlpha = 0.55; g.fillRect(-S * 0.002, -S * 0.47, S * 0.004, S * 0.025); g.restore(); } g.globalAlpha = 1;
       if (it.id === 'ks_tenk') { g.fillStyle = '#1a1a1a'; g.font = `600 ${S * 0.07}px "KS Cormorant", Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((n, i) => { const a = i / 12 * Math.PI * 2; g.save(); g.translate(Math.sin(a) * S * 0.38, -Math.cos(a) * S * 0.38); g.rotate(a); g.fillText(n, 0, 0); g.restore(); }); }
       else for (let i = 0; i < 12; i++) { g.save(); g.rotate(i / 12 * Math.PI * 2); g.fillStyle = it.id === 'ks_onderzeeer' ? '#e8f0d0' : i % 3 ? ink : gold; const w = S * (i % 3 ? 0.018 : 0.03); g.fillRect(-w / 2, -S * 0.44, w, S * (i % 3 ? 0.07 : 0.1)); if (it.id === 'ks_onderzeeer' && i % 3) { g.beginPath(); g.arc(0, -S * 0.4, S * 0.022, 0, 7); g.fill(); } g.restore(); }
-      if (it.id === 'ks_hutspot') for (const [x, y] of [[-0.18, 0.05], [0.18, 0.05], [0, 0.22]]) { g.strokeStyle = '#8a8a90'; g.lineWidth = S * 0.006; g.beginPath(); g.arc(x * S, y * S, S * 0.08, 0, 7); g.stroke(); g.save(); g.translate(x * S, y * S); g.rotate(t * (x ? 0.5 : 0.05)); g.fillStyle = '#f2c81a'; g.fillRect(-S * 0.003, -S * 0.07, S * 0.006, S * 0.07); g.restore(); } // chronograph subdials
+      if (it.id === 'ks_zeemeester') { g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = S * 0.012; for (let k = -S; k < S; k += S * 0.05) { g.beginPath(); g.moveTo(k - c, -c); g.quadraticCurveTo(k - c + S * 0.1, 0, k - c, c); g.stroke(); } } // the wave dial
+      if (it.id === 'ks_hutspot' || it.id === 'ks_maan') for (const [x, y] of [[-0.18, 0.05], [0.18, 0.05], [0, 0.22]]) { g.strokeStyle = '#8a8a90'; g.lineWidth = S * 0.006; g.beginPath(); g.arc(x * S, y * S, S * 0.08, 0, 7); g.stroke(); g.save(); g.translate(x * S, y * S); g.rotate(t * (x ? 0.5 : 0.05)); g.fillStyle = '#f2c81a'; g.fillRect(-S * 0.003, -S * 0.07, S * 0.006, S * 0.07); g.restore(); } // chronograph subdials
       // the name and the model, in the house's type
       g.fillStyle = it.brand === 'Rolkaas' || it.brand === 'Kaartier' ? (light ? '#1a1a1a' : gold) : ink; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.font = `${F[1]} ${S * (it.brand === 'Kaartier' ? 0.075 : 0.05)}px "${F[0]}", Georgia, serif`; if ('letterSpacing' in g) g.letterSpacing = `${(parseFloat(F[2]) || 0) * S * 0.05}px`; g.fillText(name, 0, -S * 0.2);

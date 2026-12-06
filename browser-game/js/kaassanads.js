@@ -22,10 +22,12 @@ export const BRANDS = {
     watch: { shape: 'round', cs: '#1a1a1c', bz: '#3a3a40', dial: '#2e2e34', band: '#141416', hand: '#f2c81a', screws: true } },
   rijkaard: { name: 'RIJKAARD MILD', sub: 'Les Breuleux · Zandvoort', slogan: 'Een raceauto voor je pols', bg: '#b0101c', bg2: '#1a1a1c', fg: '#ffffff', ink: '#ffffff', from: 1150000, emblem: 'flag',
     watch: { shape: 'tonneau', cs: '#2a2a2e', dial: '#b8bcc4', band: '#c8202a', ice: true } },
+  omekaas: { name: 'OMEKAAS', sub: 'Biel · Bolsward', slogan: 'De eerste kaas op de maan', bg: '#0e2a5a', bg2: '#06142e', fg: '#d8dde4', ink: '#f4f6f8', from: 22000, emblem: 'moon',
+    watch: { shape: 'round', cs: '#c8ccd2', bz: '#141416', dial: '#141416', band: '#c8ccd2' } },
   kaassan: { name: 'KAASSAN', sub: 'Diamonds · Amsterdam', slogan: 'Gesleepen aan de gracht sinds 1879', bg: '#14284a', bg2: '#0a1630', fg: '#f4fbff', ink: '#d8c48a', from: 9500, emblem: 'gem' },
   heren: { name: 'KAASSAN', sub: 'Heren · De Kaasslijpsel', slogan: 'Voor mannen die niets meer hoeven te bewijzen', bg: '#101018', bg2: '#000000', fg: '#f6c84a', ink: '#f4efe0', from: 9500, emblem: 'gem' },
 };
-export const BRAND_OF = { Rolkaas: 'rolkaas', 'Patat Philippe': 'patat', 'Oude Mars Pikant': 'omp', Kaartier: 'kaartier', Hutspot: 'hutspot', 'Rijkaard Mild': 'rijkaard', Kaassan: 'kaassan' };
+export const BRAND_OF = { Omekaas: 'omekaas', Rolkaas: 'rolkaas', 'Patat Philippe': 'patat', 'Oude Mars Pikant': 'omp', Kaartier: 'kaartier', Hutspot: 'hutspot', 'Rijkaard Mild': 'rijkaard', Kaassan: 'kaassan' };
 export const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 
 // ---- a watch, drawn: strap, case, bezel, dial, indices, hands at time t (seconds of the day). R = case radius in px
@@ -84,6 +86,9 @@ export function emblem(g, kind, cx, cy, s, col) {
   } else if (kind === 'flag') { // a chequered flag on a pole
     g.fillRect(-40, -44, 6, 92); for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) if ((r + c) % 2) g.fillRect(-34 + c * 12, -44 + r * 12, 12, 12);
     g.lineWidth = 2; g.strokeRect(-34, -44, 72, 48);
+  } else if (kind === 'moon') { // a crescent moon made of cheese, with its holes
+    g.beginPath(); g.arc(0, 0, 44, 0, Math.PI * 2); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(18, -10, 38, 0, Math.PI * 2); g.fill();
+    for (const [x, y, r] of [[-26, 10, 6], [-14, 26, 4], [-30, -12, 4]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over';
   } else if (kind === 'gem') { // the Kaassan brilliant with its Gouda table
     g.fillStyle = '#f4fbff'; g.strokeStyle = '#8aa8c8'; g.lineWidth = 3; g.beginPath(); g.moveTo(-44, -10); g.lineTo(-24, -34); g.lineTo(24, -34); g.lineTo(44, -10); g.lineTo(0, 50); g.closePath(); g.fill(); g.stroke();
     g.lineWidth = 2; g.beginPath(); g.moveTo(-44, -10); g.lineTo(44, -10); g.moveTo(-24, -34); g.lineTo(-12, -10); g.lineTo(0, 50); g.lineTo(12, -10); g.lineTo(24, -34); g.stroke();

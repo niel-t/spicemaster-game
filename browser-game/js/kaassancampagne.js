@@ -20,6 +20,7 @@ const C = {
   omp: { scene: 'concrete', models: [{ skin: '#c8946a', hair: '#141414', style: 'buzz', outfit: 'turtleneck', col: '#141416', pose: 'cross', item: 'watch', beard: '#141414' }] },
   kaartier: { scene: 'paris', models: [{ fem: 1, skin: '#f2d0b8', hair: '#1a1210', style: 'bob', outfit: 'dress', col: '#a8101e', pose: 'cheek', item: 'watch', lips: '#b0101c' }] },
   hutspot: { scene: 'tiles', models: [{ skin: '#d8a880', hair: '#2a1a10', style: 'slick', outfit: 'chef', col: '#f8f6f0', pose: 'raise', item: 'masher', stache: '#2a1a10' }] },
+  omekaas: { scene: 'moon', models: [{ skin: '#e8c0a0', hair: '#6a4a2a', style: 'swept', outfit: 'space', col: '#f4f4f0', col2: '#c8ccd2', pose: 'hold', item: 'helmet', helmet: '#f4f4f0' }] },
   rijkaard: { scene: 'race', models: [{ skin: '#e8c0a0', hair: '#3a2a1a', style: 'swept', outfit: 'race', col: '#c8101c', col2: '#f4f4f4', pose: 'hold', item: 'helmet' }] },
   kaassan: { scene: 'canal', models: [{ fem: 1, skin: '#e8b890', hair: '#5a3418', style: 'long', outfit: 'gown', col: '#f4f2ec', pose: 'neck', item: 'pendant', lips: '#c84a5a' }] },
   heren: { scene: 'spot', models: [{ skin: '#b8805a', hair: '#1a1410', style: 'slick', outfit: 'dinner', col: '#141418', col2: '#f4f2ec', tie: '#141418', pose: 'chin', item: 'ring', beard: '#1a1410' }] },
@@ -57,6 +58,12 @@ function scene(g, kind, x, y, w, h, t = 0) {
     g.fillStyle = grad('#c8101c', '#5a0810'); g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = Math.max(2, h * 0.012);
     for (let i = 0; i < 9; i++) { const yy = h * (0.08 + i * 0.09), xx = ((t * 400 + i * 113) % (w * 1.5)) - w * 0.3; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + w * 0.3, yy); g.stroke(); }
     const cs = w * 0.07; for (let r = 0; r < 3; r++) for (let c = 0; c < Math.ceil(w / cs); c++) { g.fillStyle = (r + c) % 2 ? '#141414' : '#f4f4f4'; g.fillRect(c * cs, h - (3 - r) * cs, cs, cs); }
+  } else if (kind === 'moon') { // the moon is made of cheese, as everybody in Kaasland knows; the earth hangs in the black
+    g.fillStyle = '#05060c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + (i % 3) * 0.2})`; g.fillRect((i * 97) % w, (i * 61) % (h * 0.6), 2, 2); }
+    g.fillStyle = '#2a6ab8'; g.beginPath(); g.arc(w * 0.8, h * 0.18, w * 0.09, 0, 7); g.fill(); g.fillStyle = '#3a9a4a'; g.beginPath(); g.arc(w * 0.78, h * 0.17, w * 0.04, 0, 7); g.fill();
+    const mg = g.createLinearGradient(0, h * 0.62, 0, h); mg.addColorStop(0, '#f2c84a'); mg.addColorStop(1, '#c8962a'); g.fillStyle = mg; g.beginPath(); g.moveTo(0, h * 0.7); g.quadraticCurveTo(w * 0.5, h * 0.6, w, h * 0.68); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill();
+    for (const [x, y, r] of [[0.15, 0.8, 0.07], [0.45, 0.9, 0.05], [0.8, 0.82, 0.08], [0.6, 0.75, 0.03]]) { g.fillStyle = '#a8761a'; g.beginPath(); g.ellipse(w * x, h * y, w * r, w * r * 0.35, 0, 0, 7); g.fill(); }
+    g.fillStyle = '#e8e4dc'; g.fillRect(w * 0.12, h * 0.55, w * 0.012, h * 0.17); g.fillStyle = '#c8101c'; g.fillRect(w * 0.132, h * 0.55, w * 0.1, h * 0.06); // a flag planted in it
   } else if (kind === 'canal') {
     g.fillStyle = grad('#2a3a6a', '#c86a5a', '#f2b878'); g.fillRect(0, 0, w, h);
     for (let i = 0; i < 8; i++) { const gx = i * w * 0.14 - w * 0.02, gw = w * 0.13, gh = h * (0.32 + (i * 37 % 10) / 60), gy = h * 0.74 - gh; g.fillStyle = '#1a1a2a'; g.fillRect(gx, gy, gw, gh); g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + gw / 2, gy - h * 0.06); g.lineTo(gx + gw, gy); g.fill();
@@ -90,6 +97,7 @@ export function model2D(g, cx, top, s, M, B, t = 0) {
   else if (M.outfit === 'sweater') { shape([[-0.9, 3.95], [0, 4.9], [0.9, 3.95]], M.col2); g.strokeStyle = 'rgba(255,255,255,.3)'; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(X(-sh), Y(6 + k)); g.lineTo(X(sh), Y(6 + k)); g.stroke(); } g.strokeStyle = INK; }
   else if (open) { shape([[-1.5, 4.25], [0, 6.0], [1.5, 4.25], [1.0, 3.9], [-1.0, 3.9]], M.skin); if (M.outfit === 'dress') { shape([[-sh + 0.1, 4.3], [-1.4, 4.3], [-sh + 0.4, 5.6]], M.skin); shape([[sh - 0.1, 4.3], [1.4, 4.3], [sh - 0.4, 5.6]], M.skin); } }
   else if (M.outfit === 'chef') { for (const yy of [5.2, 6.6, 8.0]) for (const xx of [-0.7, 0.7]) dot(xx, yy, 0.15, '#2a2a2e'); shape([[-1.0, 3.5], [-1.0, 4.3], [1.0, 4.3], [1.0, 3.5]], '#f8f6f0'); }
+  else if (M.outfit === 'space') { for (const yy of [5.2, 7.2]) { g.fillStyle = '#c8ccd2'; g.fillRect(X(-sh), Y(yy), 2 * sh * u, 0.25 * u); } g.fillStyle = '#c8101c'; g.fillRect(X(1.1), Y(4.6), 0.9 * u, 0.6 * u); g.fillStyle = '#2a4a8a'; g.fillRect(X(-2.1), Y(4.6), 0.9 * u, 0.6 * u); shape([[-1.2, 3.4], [-1.3, 4.4], [1.3, 4.4], [1.2, 3.4]], '#d8dce0'); }
   else if (M.outfit === 'race') { g.fillStyle = M.col2; g.fillRect(X(-0.35), Y(4.2), 0.7 * u, 6.4 * u); g.fillStyle = '#141414'; g.fillRect(X(1.0), Y(5.0), 1.2 * u, 0.6 * u); g.fillStyle = '#f2c81a'; g.fillRect(X(-2.2), Y(5.0), 1.1 * u, 0.6 * u); shape([[-1.0, 3.5], [-1.0, 4.3], [1.0, 4.3], [1.0, 3.5]], M.col); }
   // the head: hair behind, ears, face, features, hair on top
   const hy = 1.75, hrx = fem ? 1.15 : 1.25, hry = 1.5;
@@ -137,7 +145,7 @@ export function model2D(g, cx, top, s, M, B, t = 0) {
     if (M.item === 'ring') { const hx = A.Hd[0], hy2 = A.Hd[1] - 0.25; dot(hx, hy2, 0.2, '#e8c050'); g.fillStyle = '#f6c84a'; g.beginPath(); g.moveTo(X(hx - 0.32), Y(hy2 - 0.05)); g.lineTo(X(hx + 0.32), Y(hy2 - 0.4)); g.lineTo(X(hx + 0.32), Y(hy2 - 0.05)); g.closePath(); g.fill(); g.stroke(); at = [X(hx), Y(hy2 - 0.2)]; }
     if (M.item === 'fries') { const fx = A.Hd[0], fy = A.Hd[1] - 0.9; emblem(g, 'fries', X(fx), Y(fy), u * 1.8, '#f2c81a'); g.save(); g.translate(X(fx), Y(fy + 0.5)); g.fillStyle = '#f4f2ec'; g.beginPath(); g.moveTo(-u * 0.6, -u * 0.2); g.lineTo(u * 0.6, -u * 0.2); g.lineTo(0, u * 0.9); g.closePath(); g.fill(); g.stroke(); g.restore(); }
     if (M.item === 'masher') { const mx = A.Hd[0], my = A.Hd[1]; g.lineWidth = u * 0.3; g.beginPath(); g.moveTo(X(mx), Y(my + 0.5)); g.lineTo(X(mx), Y(my - 2.2)); g.stroke(); g.lineWidth = lw; disc(mx, my - 2.4, 0.9, 0.35, '#c8ccd2'); wristWatch(); }
-    if (M.item === 'helmet') { const mx = A.Hd[0] + 0.3, my = A.Hd[1] - 0.2; disc(mx, my, 1.5, 1.35, '#f4f4f4'); g.fillStyle = '#c8101c'; g.beginPath(); g.ellipse(X(mx), Y(my - 0.25), 1.42 * u, 0.4 * u, 0, 0, 7); g.fill(); disc(mx + 0.5, my + 0.15, 0.8, 0.45, '#1a1a2a'); wristWatch(); }
+    if (M.item === 'helmet') { const mx = A.Hd[0] + 0.3, my = A.Hd[1] - 0.2; disc(mx, my, 1.5, 1.35, '#f4f4f4'); g.fillStyle = M.outfit === 'space' ? '#d8b040' : '#c8101c'; g.beginPath(); g.ellipse(X(mx), Y(my - 0.25), 1.42 * u, 0.4 * u, 0, 0, 7); g.fill(); disc(mx + 0.5, my + 0.15, 0.8, 0.45, '#1a1a2a'); wristWatch(); }
   }
   if (M.item === 'pendant') { g.strokeStyle = '#e8c050'; g.lineWidth = lw * 1.2; g.beginPath(); g.moveTo(X(-0.9), Y(3.95)); g.quadraticCurveTo(X(0), Y(5.6), X(0.9), Y(3.95)); g.stroke(); g.strokeStyle = INK; g.lineWidth = lw;
     g.fillStyle = '#f4fbff'; g.beginPath(); g.moveTo(X(0), Y(5.25)); g.lineTo(X(0.35), Y(5.6)); g.lineTo(X(0), Y(6.25)); g.lineTo(X(-0.35), Y(5.6)); g.closePath(); g.fill(); g.stroke(); at = [X(0), Y(5.7)];
@@ -172,7 +180,7 @@ function models(g, key, W, H, dx, t, land) { // places the campaign's model(s) i
 //   Hutspot        Michroma, wide and engineered, Rajdhani for the small print
 //   Rijkaard Mild  Orbitron Black, slanted, Rajdhani caps
 //   Kaassan        Bodoni Moda, the fashion Didone, caps for the name, italic for the line
-const FONT_FILES = [['KS Cormorant', 'ks-cormorant-700', '700', 'normal'], ['KS Cormorant', 'ks-cormorant-600i', '600', 'italic'], ['KS Cinzel', 'ks-cinzel-700', '700', 'normal'],
+const FONT_FILES = [['KS Marcellus', 'ks-marcellus-400', '400', 'normal'], ['KS Cormorant', 'ks-cormorant-700', '700', 'normal'], ['KS Cormorant', 'ks-cormorant-600i', '600', 'italic'], ['KS Cinzel', 'ks-cinzel-700', '700', 'normal'],
   ['KS Josefin', 'ks-josefin-300', '300', 'normal'], ['KS Josefin', 'ks-josefin-700', '700', 'normal'], ['KS Vibes', 'ks-greatvibes-400', '400', 'normal'], ['KS Michroma', 'ks-michroma-400', '400', 'normal'],
   ['KS Orbitron', 'ks-orbitron-900', '900', 'normal'], ['KS Rajdhani', 'ks-rajdhani-600', '600', 'normal'], ['KS Bodoni', 'ks-bodoni-700', '700', 'normal'], ['KS Bodoni', 'ks-bodoni-400i', '400', 'italic']];
 let fontsP = null;
@@ -193,6 +201,7 @@ const TYPE = {
   kaassan: { name: ['KS Bodoni', 700, 'normal', 0.18, 1, SERIF], line: ['KS Bodoni', 400, 'italic', 0.01, 0, SERIF], big: ['KS Bodoni', 700, 'normal', 0.02, 1, SERIF], small: ['KS Bodoni', 700, 'normal', 0.24, 1, SERIF], price: ['KS Bodoni', 700, 'normal', 0.14, 1, SERIF] },
 };
 TYPE.heren = TYPE.kaassan;
+TYPE.omekaas = { name: ['KS Marcellus', 400, 'normal', 0.16, 1, SERIF], line: ['KS Cormorant', 600, 'italic', 0, 0, SERIF], big: ['KS Marcellus', 400, 'normal', 0.04, 1, SERIF], small: ['KS Marcellus', 400, 'normal', 0.2, 1, SERIF], price: ['KS Marcellus', 400, 'normal', 0.12, 1, SERIF] };
 function setType(g, key, role, px) {
   const [fam, w, st, sp, , fb] = TYPE[key][role]; g.font = `${st} ${w} ${Math.max(6, Math.round(px))}px "${fam}", ${fb}`;
   if ('letterSpacing' in g) g.letterSpacing = `${(sp * px).toFixed(1)}px`;
@@ -211,6 +220,7 @@ const LAYOUT = {
   hutspot: [{ t: 'Hutspot', r: 'big', s: 0.24, x: 0.5, y: 0.5, behind: 1, c: 'rgba(20,20,22,.12)' }, { t: 'De kunst van het', r: 'line', s: 0.06, x: 0.5, y: 0.83, c: '#ffffff' }, { t: 'Stampen', r: 'big', s: 0.15, x: 0.5, y: 0.915, rot: -0.07, c: '#f2c81a', stroke: '#141416' }],
   rijkaard: [{ t: 'Een raceauto', r: 'big', s: 0.12, x: 0.05, y: 0.255, a: 'left', rot: -0.09, behind: 1, c: '#ffffff' }, { t: 'voor je pols', r: 'line', s: 0.09, x: 0.95, y: 0.9, a: 'right', rot: -0.09, c: '#ffffff', stroke: '#141414' }],
   kaassan: [{ t: 'Gesleepen aan de gracht', r: 'line', s: 0.075, x: 0.5, y: 0.41, arc: 0.36, c: '#f4fbff', stroke: '#14284a' }, { t: 'sinds 1879', r: 'small', s: 0.045, x: 0.5, y: 0.93, c: '#d8c48a' }],
+  omekaas: [{ t: 'De eerste kaas', r: 'big', s: 0.15, x: 0.5, y: 0.33, behind: 1, c: '#ffffff' }, { t: 'op de maan', r: 'line', s: 0.085, x: 0.5, y: 0.86, c: '#ffffff' }, { t: 'Biel · Bolsward · 1848', r: 'small', s: 0.036, x: 0.5, y: 0.93, c: '#d8dde4' }],
   heren: [{ t: 'Voor mannen die', r: 'line', s: 0.065, x: 0.5, y: 0.255, c: '#f4efe0' }, { t: 'Niets', r: 'big', s: 0.27, x: 0.5, y: 0.47, behind: 1, c: 'rgba(246,200,74,.8)' }, { t: 'meer hoeven te bewijzen.', r: 'line', s: 0.068, x: 0.5, y: 0.925, c: '#f4efe0' }],
 };
 function drawWord(g, key, L, x, y, px, alpha = 1, fw = 0) { // fw: the frame's width (fits the word inside it, sets the arc's radius)
@@ -255,7 +265,7 @@ export function paintPanel(g, key, x, y, w, h, o = {}) {
 // ---- the commercials: one campaign after another, landscape (the video wall) or portrait (the mupis). The model slides in, the
 // camera eases closer, the big words behind the model fade up, the rest of the line comes in word block by block, the inset pops
 // up with the price in the house's own type, then a cut to black and the next house.
-export const ORDER = ['rolkaas', 'kaartier', 'patat', 'kaassan', 'omp', 'hutspot', 'heren', 'rijkaard'];
+export const ORDER = ['rolkaas', 'kaartier', 'patat', 'omekaas', 'kaassan', 'omp', 'hutspot', 'heren', 'rijkaard'];
 export function makeAds(deps, W, H, { fps = 8, portrait = false, order = ORDER, start = 0 } = {}) {
   const THREE = deps.THREE, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
