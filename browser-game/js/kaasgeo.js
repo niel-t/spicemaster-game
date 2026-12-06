@@ -148,7 +148,7 @@ export function ringTrip(key, from = 'home') {
   const to = exitFor(key), a = (from === 'home' ? HOME_EXIT : exitFor(from)).s, cw = ((to.s - a) % RING_LEN + RING_LEN) % RING_LEN, ccw = RING_LEN - cw, dir = cw <= ccw ? 1 : -1, d = Math.min(cw, ccw);
   const passed = RING_EXITS.filter((e) => e !== to && e.s !== a && (dir > 0 ? ((e.s - a + RING_LEN) % RING_LEN) < cw : ((a - e.s + RING_LEN) % RING_LEN) < ccw)).sort((p, q) => (dir > 0 ? ((p.s - a + RING_LEN) % RING_LEN) - ((q.s - a + RING_LEN) % RING_LEN) : ((a - p.s + RING_LEN) % RING_LEN) - ((a - q.s + RING_LEN) % RING_LEN)));
   const pts = []; for (let k = 0; k <= d; k += 6) pts.push(ringAt(a + dir * k)); pts.push(ringAt(a + dir * d));
-  return { exit: to, dir, km: d * M_PER_UNIT / 1000, passed, pts, toward: (passed[0] || to) };
+  return { exit: to, from: from === 'home' ? HOME_EXIT : exitFor(from), dir, km: d * M_PER_UNIT / 1000, units: d, passed, pts, toward: (passed[0] || to) };
 }
 // the afrit roads the painter draws (S108 Oude Kaaswijk, S109 De Peperpijp, S110 home)
 export const AFRITS = RING_EXITS.filter((e) => e.road).map((e) => ({ id: e.id, to: e.to, home: !!e.home, pts: [e.at, ...e.road] }));

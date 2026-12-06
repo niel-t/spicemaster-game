@@ -23,7 +23,8 @@ import { createSnelPolitie } from './snelpolitie.js';
 import { transit } from './transit.js';
 import { WIJKEN } from './wijk.js';
 import { createSchiptagat } from './schiptagat.js';
-import { ringTrip } from './kaasgeo.js'; // (2026-12-06) the A10 ring on the map decides where you leave it and how far that is
+import { ringTrip } from './kaasgeo.js';
+import { createRingweg, SC as RING_SC } from './ringweg.js'; // (2026-12-07) the whole A10, drivable, as on the map // (2026-12-06) the A10 ring on the map decides where you leave it and how far that is
 const PAR = 75, BOUNTY = 50 * M, BASE_PAY = 250 * M;
 // (2026-11-30) flitsboetes that hurt, the CJIB way: the measured speed minus the meetcorrectie (3 km/u, 3 % above 100), then
 // the tariff for how far over 120 it is. Past 50 over it is the officier van justitie, not a tariff. A flitsbus adds its kosten.
@@ -96,7 +97,7 @@ export function createRit(deps) {
   // ---- the fade and the trip card
   // the cover between places (js/transit.js): a loading card for the snelweg and the district at the end of it
   const fadeTo = (fn, card) => transit.go(fn, card ? { card } : {});
-  const roadCard = (o, route) => ({ kicker: `${route.a === 'A10' ? 'A10 ring' : `A10 → ${route.a}`}${R.trip ? ` · ${R.trip.km.toFixed(1).replace('.', ',')} km over de ring` : ''} · afrit ${route.afrit}`, title: o.to, sub: route.via ? `via ${route.via}${route.gang ? ` · ${route.gang} turf at the end` : ''}` : '', theme: 'snelweg', art: `${route.a}|${route.via || o.to}`, tips: 'drive' });
+  const roadCard = (o, route) => ({ kicker: `${route.a === 'A10' ? 'A10 ring' : `A10 → ${route.a}`}${R.trip ? ` · ${((R.ringM || 0) / 1000).toFixed(1).replace('.', ',')} km over de ring` : ''} · afrit ${route.afrit}`, title: o.to, sub: route.via ? `via ${route.via}${route.gang ? ` · ${route.gang} turf at the end` : ''}` : '', theme: 'snelweg', art: `${route.a}|${route.via || o.to}`, tips: 'drive' });
   const css = document.createElement('style');
   css.textContent = `#rit{position:fixed;left:16px;top:44px;z-index:9;display:none;min-width:230px;padding:8px 12px 9px;border-radius:12px;color:#fff;font:600 13px/1.35 Rubik,"Segoe UI",Arial,sans-serif;text-shadow:0 1px 2px #000;background:rgba(30,18,10,.72);border:1px solid rgba(255,226,170,.5)}
 html.aero #rit{background:linear-gradient(180deg,rgba(120,80,48,.62),rgba(70,42,22,.66) 48%,rgba(42,25,13,.74) 52%,rgba(54,33,18,.7));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -111,7 +112,8 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
   let hudKey = '';
   function hud() {
     const o = R.opts, rt = R.route, kmh = Math.round(Math.abs(veh.B.v) * 3.6);
-    const where = R.phase === 'street' ? `oprit <span class="an">A10</span> ${Math.max(0, Math.round(deps.exit.x - veh.B.x))} m`
+    const where = R.phase === 'aring' && rw ? ringHud()
+      : R.phase === 'street' ? `oprit <span class="an">A10</span> ${Math.max(0, Math.round(deps.exit.x - veh.B.x))} m`
       : R.west ? `<span class="an">${rt.a}</span> the other way · knooppunt ${Math.max(0, Math.round(veh.B.x - turnX()))} m`
       : R.airIn && sch ? sch.hud()
       : veh.B.z > ZJ + 6 && Math.abs(veh.B.x - XC) < 12 ? `down to <b>${o.to}</b> · ${Math.max(0, Math.round(PARK.z - veh.B.z))} m`
@@ -120,6 +122,8 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
     const h = `<b>${o.from} → ${o.to}</b><br>${fmtT(R.t)} <small>(par ${fmtT(R.par || PAR)})</small> · <b>${kmh} km/u</b> · ${where}<div class="bar"><i style="width:${R.hp}%;background:${R.hp > 60 ? '#6ed36e' : R.hp > 30 ? '#ffd36b' : '#ff4a4a'}"></i></div><small>Oofmobiel ${Math.round(R.hp)}%${R.smart ? ` · CJIB −W ${R.smart}` : ''}${veh.cruise && veh.cruise.on ? ` · <b>CRUISE ${Math.round(veh.cruise.v * 3.6)}</b>` : ''}${R.phase === 'ring' ? ` · 🍌×${R.bananas | 0}` : ''}${R.bonus ? ` · claxon +W ${R.bonus}` : ''}${R.wrecked ? ` · ${R.wrecked} wrecked` : ''}</small>${pol.stars ? `<br><span class="pol">POLITIE ${'★'.repeat(pol.stars)}<i>${'★'.repeat(3 - pol.stars)}</i></span>` : ''}<br><button>Omkeren (give up)</button>`;
     if (h !== hudKey) { hudEl.innerHTML = h; hudKey = h; }
   }
+  function ringHud() { const nx = rw.next(3), t = R.trip, fmt = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(d / 10) * 10} m`), lab = (e) => (e.kind === 'K' ? `<span class="an">${e.hw}</span>` : `<span class="an" style="background:#14499a">${e.id}</span>`);
+    const mine = nx.find((q) => q.e === t.exit); return `<span class="an">A10</span> ${rw.side > 0 ? 'Ring Noord' : 'Ring Zuid'} · ${nx.map((q) => `${lab(q.e)} ${fmt(q.d)}`).join(' · ')}${mine ? '' : ` · <small>jouw afrit: ${exitName(t.exit)}</small>`}`; }
   const ev = (type, data) => { const o = R.opts; if (o && o.onEvent) try { o.onEvent(type, data); } catch (e) { console.error(e); } };
   const box2 = (s, x, z, hx, hz) => Object.assign(s, { minx: x - hx, maxx: x + hx, minz: z - hz, maxz: z + hz });
 
@@ -558,7 +562,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     const T = R.route, o = R.opts, K = deps.kit(), to = String(o.to), AIRW = isAir() ? schip().XW - 20 : 1e9, XFL = isAir() ? schip().XF : -1e9; let s = 11 + key.length * 17; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
     const gr = new THREE.Mesh(new THREE.PlaneGeometry(LEN + 300, 440), deps.lam({ color: T.ground })); gr.rotation.x = -Math.PI / 2; gr.position.set(X0 + LEN / 2, 0, Z0 + 80); gr.receiveShadow = true; scenery.add(gr);
     // the signs: the ring, the knooppunt, the afrit
-    { // the ring signs (js/kaasgeo.js): the A10 the way you are going round, then the next exit you pass on the right
+    if ((R.off || 0) < 300) { // the ring signs (js/kaasgeo.js): the A10 the way you are going round, then the next exit you pass on the right
       const tr = R.trip, off = R.off || 0, nx = tr && tr.passed[0], ex = tr ? tr.exit : null, lbl = ex ? (ex.kind === 'K' ? `${ex.hw} · ${ex.name.replace('Knooppunt ', 'Kp. ')}` : `${ex.id} ${ex.name}`) : T.via;
       gantry(K, X0 + off + 70, [[['A10', 44, '#ff5a6a'], [`Ring ${tr && tr.dir > 0 ? 'Noord' : 'Zuid'}`, 34], [tr ? `${tr.km.toFixed(1).replace('.', ',')} km` : '', 30]], [[ex && ex.kind === 'K' ? T.a : 'A10', 44, '#ff5a6a'], [lbl, 30], [to, 30, '#ffe14a']]], ['100', '100', '100']);
       gantry(K, X0 + off + 170, nx ? [[[nx.kind === 'K' ? `${nx.hw}` : nx.id, 44, nx.kind === 'K' ? '#ff5a6a' : '#ffe14a'], [nx.kind === 'K' ? nx.name.replace('Knooppunt ', 'Kp. ') : nx.name, 30], ['↗ niet nemen', 30]], [[T.a, 44, '#ff5a6a'], [`${T.via} · ${to}`, 30], ['↑', 40]]]
@@ -644,7 +648,8 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       const key = o.airport ? 'air' : /kipkruiden/i.test(String(o.to)) ? 'home' : ROUTES[o.theme] ? o.theme : 'lampas', fromKey = o.skipStreet ? Object.keys(WIJKEN).find((k) => WIJKEN[k].name === o.from) : null;
       R.trip = ringTrip(key, fromKey && fromKey !== key ? fromKey : key === 'home' ? 'lampas' : 'home');
       R.off = Math.round(360 * (1 - Math.max(0, Math.min(1, (R.trip.km - 0.5) / 5))));
-      R.par = Math.max(40, Math.round(PAR * (EXIT0 + 140 - R.off) / (EXIT0 + 140)));
+      R.ringM = R.trip.units * RING_SC; R.off = EXIT0 - 200; // the ring is driven for real now (js/ringweg.js); the strip is only the last stretch to the afrit
+      R.par = Math.round(28 + R.ringM / 31);
     }
     Object.assign(R, { active: true, phase: 'street', t: 0, hp: 100, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
     vBase = Math.max(15, ((o.van && o.van.maxV) || 26) * 0.72); Object.assign(veh.k, { vmax: vBase, acc: 7, curve: 0, turn: 1.5, grip: 4.5 }); veh.cruise.on = false; R.bananas = 3; veh.gripMul = Math.max(0.35, o.grip || 1);
@@ -658,11 +663,34 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       const B = deps.buurt(); if (B) B.setPoint(deps.exit.x, deps.exit.z, 'oprit A10');
       if (!o.skipStreet) deps.toast(`${o.from} → ${o.to}`, `Pull out and drive <b>east</b> down the street to the oprit of the <b>A10</b>, ${R.route.a === 'A10' ? '' : `then the <b>${R.route.a}</b>, `}afrit ${R.route.afrit}.${o.mission ? ' ' + o.mission : ''}`, 4.8);
       deps.snapCam(); ev('start', { to: o.to });
-      if (o.skipStreet) enterRing(); // from another district: straight onto the snelweg (js/wijk.js)
+      if (o.skipStreet) enterBig(); // from another district: straight onto the A10 at its exit (js/wijk.js)
     }, roadCard(o, R.route));
     return true;
   }
-  function toRing() { R.phase = 'fade'; fadeTo(enterRing, roadCard(R.opts, R.route)); }
+  function toRing() { R.phase = 'fade'; fadeTo(enterBig, roadCard(R.opts, R.route)); }
+  // ---- the A10 itself (2026-12-07, js/ringweg.js): from the oprit round the ring to whichever exit Eddy takes
+  let rw = null;
+  const ringweg = () => rw || (rw = createRingweg({ THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar }));
+  const exitName = (e) => (e.kind === 'K' ? `${e.name} (${e.hw})` : `afrit ${e.id} ${e.to || e.name}`);
+  function placeOnRing(from, dir) {
+    const W = ringweg(), p = W.start({ from, dir, target: R.trip.exit }), o = R.opts;
+    if (strip) { strip.visible = false; solidsOff(true); }
+    Object.assign(veh.k, { vmax: hwTop(), acc: o.van && o.van.turbo ? 11 : 7.5, curve: 3, turn: 0.95, grip: 9 });
+    veh.B.x = p.x; veh.B.z = p.z; veh.B.h = p.h; veh.B.v = 14; veh.gnd = null; van.position.set(p.x, 0, p.z); van.rotation.y = p.h;
+    deps.setBounds(p.box); R.up = false; R.west = false; R.phase = 'aring'; deps.snapCam();
+    const B = deps.buurt(); if (B) B.clearRoute();
+  }
+  function enterBig() {
+    const t = R.trip; placeOnRing(t.from, t.dir);
+    deps.toast('A10 RING', `${t.dir > 0 ? 'Ring Noord (met de klok mee)' : 'Ring Zuid (tegen de klok in)'}: <b>${exitName(t.exit)}</b>, ${((R.ringM || 0) / 1000).toFixed(1).replace('.', ',')} km. Every exit on the map is a real exit: take the wrong one and you come back on the other side.`, 5);
+  }
+  function takeExit({ exit, dir }) {
+    const o = R.opts, t = R.trip;
+    if (exit === t.exit) { R.phase = 'fade'; fadeTo(() => { if (rw) rw.stop(); enterRing(); }, roadCard(o, R.route)); return; } // the last stretch: the afrit, the viaduct, the town (or Schiptagat)
+    R.phase = 'fade'; deps.beep(220, 0.12, 'square', 0.04);
+    fadeTo(() => { placeOnRing(exit, -dir); deps.toast('VERKEERDE AFRIT', `${exitName(exit)} is not where ${o.to} is. Up the ramp, round the rotonde and back onto the A10 the other way: <b>${exitName(t.exit)}</b>.`, 4.5); },
+      { kicker: `Afrit ${exit.kind === 'K' ? exit.hw : exit.id} · verkeerd`, title: exit.to || exit.name, sub: `terug de A10 op, richting ${exitName(t.exit)}`, theme: 'snelweg', art: `A10|${exit.name}`, tips: 'drive' });
+  }
   function enterRing() {
     {
       const o = R.opts; dress(o.airport ? 'air' : o.theme || 'lampas'); layout(); strip.visible = true; solidsOff(false);
@@ -705,7 +733,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     R.active = false; R.phase = null; hudEl.style.display = 'none'; document.body.classList.remove('ritting');
     if (deps.fiets.current === veh) { veh.locked = () => false; deps.fiets.dismount(); veh.locked = () => R.active && !R.over; }
     van.visible = false; rantEl.style.display = 'none'; airShow(false); R.job = null; if (headPool) headPool.visible = false; pol.reset(); cruiseOff(); for (const f of flying) strip.remove(f.g); flying.length = 0;
-    if (strip) { strip.visible = false; solidsOff(true); }
+    if (strip) { strip.visible = false; solidsOff(true); } if (rw) rw.stop();
     deps.setBounds(null); const B = deps.buurt(); if (B) B.clearRoute();
     deps.oof.visible = true; deps.oofSolid.off = false;
     player.visible = true; player.position.set(deps.oof.position.x + 1.9, 0, deps.oof.position.z + 2.2); player.rotation.set(0, 0, 0); deps.snapCam();
@@ -721,6 +749,12 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (R.phase === 'street') {
       if (B.x >= deps.exit.x - 3 && Math.abs(B.z - deps.RC) < 6) toRing();
       else if (johanCue && R.t > 6 && B.x > 30 && sp < 1.2 && !state.inDialogue) { const c = johanCue; johanCue = null; if (c.onMeet) c.onMeet(() => {}); } // Johan pulls up when Eddy stops
+      hud(); btnState(); return;
+    }
+    if (R.phase === 'aring') { // on the A10 itself (js/ringweg.js)
+      const res = rw.update(dt, B, { scrape: (s) => { if (R.t - crashT > 0.8) { crashT = R.t; damage(Math.max(0, s - 12) * 0.12); } },
+        bump: (rel) => { if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.6); crashSound(rel); } } });
+      if (res) takeExit(res);
       hud(); btnState(); return;
     }
     // traffic: everybody keeps their lane and their speed, brakes for what is in front, and stays within sight of the van
@@ -805,5 +839,5 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (Math.hypot(B.x - PARK.x, B.z - PARK.z) < 4.2 && sp < 9) { if (!pol.close(B)) { finish(true); return; } if (!R.parkWarn) { R.parkWarn = true; deps.toast('NIET NU', 'Park with the politie right behind you? Shake them off first.', 2.6); } }
     hud(); btnState();
   }
-  return { _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
+  return { ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
 }
