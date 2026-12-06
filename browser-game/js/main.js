@@ -680,14 +680,18 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   const g = new THREE.Group(); g.position.set(x, opt.y || 0, z); g.rotation.y = facing; scene.add(g);
   g.userData.fade = 1; fadeables.push(g);
   const K = kit(); // small detail (chimney, gutters, plinth, flower boxes...) baked into one mesh at the end
-  const col = opt.color ?? VICE[mi % VICE.length], wall = opt.brick ? brickMats[mi % brickMats.length] : clapMat(col);
+  const FL = !!opt.flat, blk = FL ? Math.abs(Math.floor((x + z * 3) / 37)) : 0; // (2026-12-06) De Zandwijk: a stretch of a worn galerijflat, one block colour every ~37 m
+  if (FL) h = opt.simple ? h : 12.1;
+  const col = opt.color ?? VICE[mi % VICE.length], wall = FL ? brickMats[[3, 5, 1, 2][blk % 4]] : opt.brick ? brickMats[mi % brickMats.length] : clapMat(col);
   const kind = opt.gable ?? ['point', 'bell', 'point', 'step', 'point', 'bell'][mi % 6];
   const F = d / 2;
   const shoarma = shoarmaOf(shopSign); // De Zandwijk (js/shoarma.js)
   box(w, h, d, wall, 0, h / 2, 0, g);
+  if (FL) flatFacade(K, g, w, d, h, F, mi, blk, !!shopSign, !!opt.simple);
+  if (FL && opt.simple) { fadeables.pop(); { const km = K.build(); if (km) g.add(km); } mergeStatic(g); return g; }
   // white corner boards and cornice
-  for (const sx of [-1, 1]) box(0.18, h, 0.18, frameMat, sx * (w / 2 - 0.02), h / 2, F - 0.02, g, false);
-  box(w + 0.12, 0.22, 0.3, frameMat, 0, h, F - 0.05, g, false);
+  if (!FL) { for (const sx of [-1, 1]) box(0.18, h, 0.18, frameMat, sx * (w / 2 - 0.02), h / 2, F - 0.02, g, false);
+  box(w + 0.12, 0.22, 0.3, frameMat, 0, h, F - 0.05, g, false); }
   // gable on the street side + roof behind it
   let apex = 2.4;
   const gs = new THREE.Shape();
@@ -700,16 +704,16 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   } else {
     gs.moveTo(-w / 2, 0); gs.lineTo(-w / 2, 1.2); gs.lineTo(-w / 4, 1.2); gs.lineTo(-w / 4, 2.4); gs.lineTo(w / 4, 2.4); gs.lineTo(w / 4, 1.2); gs.lineTo(w / 2, 1.2); gs.lineTo(w / 2, 0);
   }
-  const gm = new THREE.Mesh(new THREE.ExtrudeGeometry(gs, { depth: 0.4, bevelEnabled: false }), wall);
+  if (!FL) { const gm = new THREE.Mesh(new THREE.ExtrudeGeometry(gs, { depth: 0.4, bevelEnabled: false }), wall);
   gm.position.set(0, h, F - 0.4); gm.castShadow = true; g.add(gm);
   const rs = new THREE.Shape(); rs.moveTo(-w / 2 - 0.25, -0.1); rs.lineTo(0, kind === 'point' ? apex : 2.3); rs.lineTo(w / 2 + 0.25, -0.1);
   const rm = new THREE.Mesh(new THREE.ExtrudeGeometry(rs, { depth: d - 0.6, bevelEnabled: false }), roofMat);
   rm.position.set(0, h, -F); rm.castShadow = true; g.add(rm);
-  roofDetail(K, w, d, h, kind === 'point' ? apex : 2.3, F, mi, !opt.simple);
+  roofDetail(K, w, d, h, kind === 'point' ? apex : 2.3, F, mi, !opt.simple); }
   if (opt.simple) { fadeables.pop(); { const km = K.build(); if (km) g.add(km); } mergeStatic(g); return g; } // back-row filler: silhouette only
   // white bargeboards along the gable, neon tube on some houses
   const neon = opt.neon ?? null; // neon only where a house asks for it (the hotel sign): the spice-trader street is painted, not lit up
-  if (kind === 'point') {
+  if (FL) { /* no gable */ } else if (kind === 'point') {
     edge(g, -w / 2 - 0.1, h - 0.05, 0, h + apex + 0.08, F + 0.02, frameMat, 0.24); edge(g, 0, h + apex + 0.08, w / 2 + 0.1, h - 0.05, F + 0.02, frameMat, 0.24);
     box(0.9, 1.1, 0.06, frameMat, 0, h + apex * 0.38, F + 0.02, g, false); box(0.7, 0.9, 0.07, winMat, 0, h + apex * 0.38, F + 0.04, g, false);
     if (neon) { neonTube(g, -w / 2 + 0.25, h + 0.1, 0, h + apex - 0.3, F + 0.1, neon); neonTube(g, 0, h + apex - 0.3, w / 2 - 0.25, h + 0.1, F + 0.1, neon); }
@@ -717,7 +721,7 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   // more Neon Vice: a neon band above the shop floor, blade signs, glowing window outlines
   if (!opt.noDoor && mi % 3 === 1 && !shopSign) bladeSign(g, (mi % 2 ? 1 : -1) * (w / 2 - 0.35), 4.9, F, BLADES[mi % BLADES.length], NEON[(mi + 2) % NEON.length]);
   // windows: white frames, glassy panes, a mullion and a sill
-  const floors = Math.floor((h - 1) / 2.8);
+  const floors = FL ? 0 : Math.floor((h - 1) / 2.8); // (a flat has its own windows behind the galleries)
   for (let f = shoarma ? 1 : 0; f < floors; f++) { // (a shoarma zaak's logo board takes the band of the first row of windows)
     const y = 3.4 + f * 2.8;
     for (let k = 0; k < (w < 4.8 ? 1 : 2); k++) {
@@ -762,12 +766,48 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
     K.box(w - 0.04, 0.42, 0.06, 0x5c6064, 0, 0.21, F + 0.045);
     if (!shopSign && !opt.noDoor) K.box(1.3, 0.16, 0.5, 0x6a6e72, w * 0.28, 0.08, F + 0.27);
   }
-  for (let f = 1; f <= Math.floor((h - 1) / 2.8); f++) for (const sx of [-1, 1]) { const ax = sx * (w / 2 - 0.45), ay = 2.2 + f * 2.8 - 1.4; K.box(0.06, 0.42, 0.04, 0x1e1e20, ax, ay, F + 0.04, 0, 0, sx * 0.5); K.box(0.06, 0.42, 0.04, 0x1e1e20, ax, ay, F + 0.04, 0, 0, -sx * 0.5); }
+  if (!FL) for (let f = 1; f <= Math.floor((h - 1) / 2.8); f++) for (const sx of [-1, 1]) { const ax = sx * (w / 2 - 0.45), ay = 2.2 + f * 2.8 - 1.4; K.box(0.06, 0.42, 0.04, 0x1e1e20, ax, ay, F + 0.04, 0, 0, sx * 0.5); K.box(0.06, 0.42, 0.04, 0x1e1e20, ax, ay, F + 0.04, 0, 0, -sx * 0.5); }
   if (mi % 2 === 0) { const px = (mi % 4 ? 1 : -1) * (w / 2 - 0.14); K.cyl(0.055, 0.055, h - 0.2, 0x9aa0a4, px, (h - 0.2) / 2, F + 0.1, 8); K.cyl(0.07, 0.07, 0.12, 0x8a9094, px, 0.06, F + 0.1, 8); }
   { const km = K.build(); if (km) g.add(km); }
   mergeStatic(g); // the plain boxes become one mesh per look (cheaper to draw, cheaper to ray-test for the cutaway)
   g.traverse((c) => { if (c.isMesh) { c.material = c.material.clone(); c.material.transparent = true; } });
   return g;
+}
+// (2026-12-06, Tristan: "the Zandwijk should look like a lot of 90s style flats ... just not very well maintained") a stretch of a
+// galerijflat: a tall shop plinth, three floors of front doors and windows behind concrete galleries, a flat roof with a parapet.
+// Worn: grimy streaks under the galleries, a boarded window, satellite dishes, washing, a bike and junk left on the gallery, a rusty
+// railing. Everything in the kit mesh, so a flat costs what a canal house costs.
+function flatFacade(K, g, w, d, h, F, mi, blk, shop, simple) {
+  const r = (k) => Math.abs(Math.sin(mi * 12.9898 + k * 78.233 + blk * 3.1) * 43758.5453) % 1;
+  const CON = [0xb8b2a4, 0xa8a294, 0xc4bcaa, 0x9a968c][blk % 4], DIRT = 0x5a5448, FRAME = [0xe0dccf, 0x8a6a3a, 0xd8d0b8][blk % 3], GLASS = 0x2a343c;
+  K.box(w + 0.02, 0.3, d + 0.02, CON, 0, h + 0.15, 0); K.box(w + 0.02, 0.12, 0.08, DIRT, 0, h - 0.04, F + 0.03); // the roof parapet, rain streaks under it
+  if (simple) return;
+  K.box(w + 0.01, 0.35, 0.06, CON, 0, 3.85, F + 0.03); // the band over the shop plinth
+  for (let f = 0; f < 3; f++) {
+    const y = 4.0 + f * 2.7;
+    K.box(w + 0.02, 0.16, 1.15, CON, 0, y, F + 0.575); K.box(w + 0.02, 0.06, 0.08, DIRT, 0, y - 0.1, F + 1.12); // the gallery floor, its dirty edge
+    if ((blk + f) % 3 === 0) { for (let x = -w / 2 + 0.2; x < w / 2; x += 0.24) K.cyl(0.018, 0.018, 0.95, 0x6a4a3a, x, y + 0.55, F + 1.1, 4); K.box(w + 0.02, 0.06, 0.08, 0x6a4a3a, 0, y + 1.04, F + 1.1); } // a rusty railing
+    else { K.box(w + 0.02, 0.9, 0.1, CON, 0, y + 0.53, F + 1.1); K.box(w + 0.02, 0.05, 0.12, 0xd8d2c4, 0, y + 1.0, F + 1.1); for (let x = -w / 2 + 0.6; x < w / 2; x += 1.9) K.box(0.18, 0.75, 0.02, DIRT, x + r(f * 3 + x) * 0.6, y + 0.5, F + 1.16); } // concrete parapet with streaks
+    // the dwellings behind: a front door, a kitchen window, a living-room window; one window in a while boarded up
+    let x = -w / 2 + 0.55, k = 0;
+    while (x < w / 2 - 0.5) {
+      const kind = (k + f + mi) % 3, q = r(f * 7 + k);
+      if (kind === 0 && x < w / 2 - 1.2) { K.box(0.95, 2.1, 0.06, FRAME, x + 0.48, y + 1.13, F + 0.04); K.box(0.8, 1.95, 0.07, [0x6a3a2a, 0x2a4a6a, 0x3a5a3a, 0x8a6a2a, 0x7a7a72][(k + blk) % 5], x + 0.48, y + 1.08, F + 0.05); x += 1.25; }
+      else { const ww = kind === 1 ? 0.9 : 1.4; if (x + ww > w / 2 - 0.3) break;
+        K.box(ww + 0.12, 1.3, 0.06, FRAME, x + ww / 2, y + 1.35, F + 0.04); K.box(ww, 1.18, 0.07, q < 0.12 ? 0xb89a6a : GLASS, x + ww / 2, y + 1.35, F + 0.05); // (plywood where a pane went)
+        if (q > 0.12 && q < 0.4) K.box(ww * 0.9, 0.5, 0.04, [0xe8e0d0, 0xc84a3a, 0x3a6a8a][k % 3], x + ww / 2, y + 1.68, F + 0.09); // a curtain half down
+        x += ww + 0.45; }
+      k++;
+    }
+    // what is left on the gallery: a satellite dish, washing on a rack, a bike, a plastic chair, bags of rubbish
+    const t = r(f * 11 + 5), gx = -w / 2 + 0.8 + r(f + 9) * (w - 1.6);
+    if (t < 0.4) { K.cyl(0.32, 0.32, 0.05, 0xe8e8e4, gx, y + 1.35, F + 1.18, 10, Math.PI / 2 - 0.4); K.cyl(0.02, 0.02, 0.4, 0x8a8a8a, gx, y + 1.1, F + 1.2, 4); }
+    else if (t < 0.6) { K.box(1.0, 0.04, 0.4, 0xc8c8c8, gx, y + 1.2, F + 0.8); for (let i = 0; i < 4; i++) K.box(0.2, 0.42, 0.02, [0xd84a3a, 0xf2f0ea, 0x3a6aa8, 0xe8c040][(i + f) % 4], gx - 0.36 + i * 0.24, y + 0.98, F + 0.8); }
+    else if (t < 0.75) { K.cyl(0.3, 0.3, 0.03, 0x1a1a1a, gx - 0.45, y + 0.38, F + 0.7, 10, 0, Math.PI / 2, Math.PI / 2); K.cyl(0.3, 0.3, 0.03, 0x1a1a1a, gx + 0.45, y + 0.38, F + 0.7, 10, 0, Math.PI / 2, Math.PI / 2); K.box(0.95, 0.04, 0.04, 0x2a5a8a, gx, y + 0.62, F + 0.7); }
+    else if (t < 0.88) { K.box(0.45, 0.06, 0.45, 0xf2f0ea, gx, y + 0.5, F + 0.6); K.box(0.45, 0.5, 0.05, 0xf2f0ea, gx, y + 0.78, F + 0.38); }
+    else for (let i = 0; i < 3; i++) K.geo(blobGeo(i + 1, 0), 0x1a1c1e, gx + i * 0.3, y + 0.3, F + 0.5 + (i % 2) * 0.2, 0, i, 0, 0.3, 0.32, 0.3);
+  }
+  for (const sx of [-1, 1]) if (r(sx + 20) < 0.5) K.box(0.08, h - 4, 0.1, 0x7a7a72, sx * (w / 2 - 0.1), (h + 4) / 2, F + 0.06); // a downpipe
 }
 // roof detail: a ridge cap, zinc gutters on both eaves, a brick chimney with a pot, and a dormer on some roofs
 function roofDetail(K, w, d, h, R, F, mi, full) {
@@ -4262,7 +4302,7 @@ imperium = createImperium({ THREE, scene, player, state, econ, addInteract, dial
   rep: (jid, d, why) => { const r = repOfJoint(jid); if (r && brep) brep.add(r, d, why); }, logo: () => logoImages().then((m) => m.eddy || null) });
 shoarmawijk = createShoarmaWijk({ THREE, scene, player, makePerson: (look) => makePerson({ ps2: look }), animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), addInteract, dialogue,
   hour: () => (klok ? klok.hour() : 12), here: () => (wijk && wijk.active && !mission.active && !(zaak && zaak.inside()) && state.step === 'free' ? wijk.town : null), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), low: IS_PHONE });
-wijk = createWijk({ enterJoint: (j) => zaak && zaak.enter(j), venue: (t, sign, at) => { const v = wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, 1, 1.2); if (v && shoarmawijk) shoarmawijk.add(v, t); return v; }, locals: (t, spots) => wleven.locals(t, spots), jointSize: (id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }, prebuild: (id) => mission.prebuild(id), shiftCam: (dx, dz) => { camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz; }, onEnter: (t) => { if (spoed) spoed.onEnter(t); if (blokaas) blokaas.onEnter(t); }, shopBuild: (key, nm, h) => !!(blokaas && blokaas.shopBuild(key, nm, h)), makePa, animate: (p, v, dt) => animate(p, v, dt), beep, airJob: () => (freddy ? freddy.airJob() : null), lampPool, THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat, signTex, addInteract, toast, dialogue, choice,
+wijk = createWijk({ blobGeo, enterJoint: (j) => zaak && zaak.enter(j), venue: (t, sign, at) => { const v = wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, 1, 1.2); if (v && shoarmawijk) shoarmawijk.add(v, t); return v; }, locals: (t, spots) => wleven.locals(t, spots), jointSize: (id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }, prebuild: (id) => mission.prebuild(id), shiftCam: (dx, dz) => { camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz; }, onEnter: (t) => { if (spoed) spoed.onEnter(t); if (blokaas) blokaas.onEnter(t); }, shopBuild: (key, nm, h) => !!(blokaas && blokaas.shopBuild(key, nm, h)), makePa, animate: (p, v, dt) => animate(p, v, dt), beep, airJob: () => (freddy ? freddy.airJob() : null), lampPool, THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat, signTex, addInteract, toast, dialogue, choice,
   setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), setArea: (t) => { $('area').textContent = t; }, makeVan: () => oof.clone(true), low: IS_PHONE,
   fadeTo: (fn, hold, card) => transit.go(fn, { hold, card }),
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
