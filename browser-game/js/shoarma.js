@@ -181,7 +181,7 @@ const short = (s) => s.latin;
 // deps: THREE, scene, player, makePerson(look), animate(p, v, dt), say(p, text, col) (a person's balloon), addInteract, dialogue,
 //       hour(), here() -> the town Eddy is in (js/wijk.js) or null, busy(), riding(), low
 export function createShoarmaWijk(deps) {
-  const { THREE } = deps, shops = [], touts = [];
+  const { THREE } = deps, shops = [], touts = []; let charaT = 12;
   const N = deps.low ? 2 : 3, COL = '#e8a33d';
   const openNow = () => { const h = deps.hour(); return h >= 11 || h < 2; };
   // a zaak: v from js/wijkleven.js venue() (its door on the pavement) and t the town it is in
@@ -222,6 +222,8 @@ export function createShoarmaWijk(deps) {
       if (d < 30) deps.animate(u.p, 0, dt);
       u.sayT -= dt; if (d < 7.5 && u.sayT <= 0 && !deps.busy()) { u.sayT = 6 + Math.random() * 5; deps.say(u.p, pickA(AT_EDDY).replace('{me}', short(u.shop.s)), COL); }
     }
+    // Eddy's own opinion of the street now and then, while he walks (deps.eddySay)
+    charaT -= dt; if (charaT <= 0 && deps.eddySay && !deps.busy() && !deps.riding()) { charaT = 45 + Math.random() * 40; deps.eddySay(pickA(CHARA)); }
     if (pending) { pending.t -= dt; if (pending.t <= 0) { const q = pending; pending = null; if (q.u.p.visible && q.u.shop) deps.say(q.u.p, pickA(BACK), COL); } return; }
     banterT -= dt; if (banterT > 0 || deps.busy()) return; banterT = 7 + Math.random() * 6;
     const vis = touts.filter((u) => u.p.visible && Math.hypot(u.p.position.x - P.x, u.p.position.z - P.z) < 26); if (vis.length < 2) return;
@@ -253,3 +255,26 @@ export function buurtMoskee(K, THREE, x, zf, w, low) {
   K.cyl(0.42, 0.48, h + 4.5, ST, mx, (h + 4.5) / 2, mz, low ? 6 : 10); K.cyl(0.66, 0.5, 0.3, ST, mx, h + 3.3, mz, low ? 6 : 10); K.cyl(0.68, 0.68, 0.4, 0xc8bca0, mx, h + 3.65, mz, low ? 6 : 10);
   K.cyl(0.0, 0.46, 1.8, GREEN, mx, h + 5.4, mz, low ? 6 : 10); K.cyl(0.03, 0.03, 0.6, GOLD, mx, h + 6.5, mz, 5);
 }
+
+// ---------------------------------------------------------------- the buurthuis: where the subsidy went (Tristan 2026-12-06: "it should look like
+// all money went to community buildings since it's a hood, and to mosks, the rest is what Eddy would say: chara")
+// Brand new between the worn flats: fresh yellow brick, a glass front, coloured panels, solar panels on the roof, clean new paving
+// with bike racks and a young tree, and the gemeente's board saying how much it cost. One kit mesh; the signs come from wijk.js.
+export function buurthuis(K, THREE, x, zf, w, low) {
+  const BR = 0xe8c87a, GL = 0x3a6a8a, WH = 0xf6f4ee, d = 9, h = 7.6, zc = zf - d / 2;
+  K.box(w, h, d, BR, x, h / 2, zc); K.box(w + 0.3, 0.3, d + 0.3, WH, x, h + 0.15, zc); // fresh brick, a crisp white roof edge
+  K.box(w - 0.6, 3.0, 0.08, GL, x, 1.6, zf + 0.04); for (let gx = x - w / 2 + 0.3; gx <= x + w / 2 - 0.3; gx += 1.2) K.box(0.06, 3.0, 0.12, WH, gx, 1.6, zf + 0.06); // the glass front
+  K.box(w - 0.6, 0.08, 0.12, WH, x, 3.1, zf + 0.06); K.box(w - 0.6, 0.08, 0.12, WH, x, 0.1, zf + 0.06);
+  K.box(w * 0.42, 2.6, 0.1, 0xe8782a, x - w * 0.24, 5.2, zf + 0.05); K.box(w * 0.32, 2.6, 0.1, 0x2a9a8a, x + w * 0.3, 5.2, zf + 0.05); // coloured panels upstairs
+  K.box(w * 0.2, 2.0, 0.08, GL, x + w * 0.04, 5.2, zf + 0.05);
+  K.box(2.4, 0.14, 1.4, WH, x - w / 2 + 1.6, 3.3, zf + 0.7); for (const dx of [-1.1, 1.1]) K.cyl(0.04, 0.04, 3.3, 0x8a8e94, x - w / 2 + 1.6 + dx, 1.65, zf + 1.35, 6); // entrance canopy
+  for (let i = 0; i < (low ? 2 : 4); i++) K.box(1.0, 0.05, 1.6, 0x1a2a4a, x - w / 2 + 1 + i * 1.2, h + 0.55, zc, 0, -0.35); // solar panels
+  // the clean new paving in front (the rest of the pavement is the old stuff), bike racks, a young tree in a planter
+  K.box(w + 0.6, 0.03, 2.2, 0xd8d4cc, x, 0.025, zf + 1.1); for (let i = 0; i < 4; i++) K.box(0.05, 0.5, 0.6, 0x8a8e94, x + w / 2 - 0.6 - i * 0.5, 0.3, zf + 1.6);
+  K.box(1.0, 0.45, 1.0, 0x6a6e72, x + 0.4, 0.23, zf + 1.4); K.cyl(0.05, 0.07, 1.8, 0x5a4a32, x + 0.4, 1.3, zf + 1.4, 6); K.geo(new THREE.IcosahedronGeometry(0.6, 0), 0x4a8a3a, x + 0.4, 2.3, zf + 1.4);
+  K.cyl(0.05, 0.05, 2.6, 0x8a8e94, x - w / 2 - 0.2, 1.3, zf + 1.9, 6); // the pole for the gemeente's board
+}
+// what Eddy mutters walking through De Zandwijk: about the upkeep and where the gemeente's money went, never about the people
+export const CHARA = ['Chara. That pavement has been broken since the nineties.', 'Brand-new buurthuis, broken lamp post. Chara.', 'Chara. One container, full. Three bags next to it.',
+  'Beautiful mosque. And then that gallery next to it. Chara.', 'Chara... the gemeente cleans here on Tuesdays. It is Tuesday.', 'Chara. My Oofmobiel is cleaner than this stoep.', 'Two million for the buurthuis, zero for a bin. Chara.',
+  'Chara. Nobody has painted that railing since Pa was young.'];

@@ -10,7 +10,7 @@
 
 import { buildRotondes, DIMS } from './rotonde.js';
 import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, letters } from './landmarks.js';
-import { SAND_SIGNS, buurtMoskee, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
+import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
 
 export const WIJKEN = {
   lampas: { name: 'Oud-Vettenburg', real: 'het Centrum', gang: 'Lampas', seed: 11, at: 0,
@@ -269,6 +269,12 @@ export function createWijk(deps) {
     const shopNames = new Set((W.shops || []).map((n) => n.toUpperCase()));
     const place = (h, sign, joint, o2) => { if (sign && !joint && !h.facing && deps.venue && !shopNames.has(sign)) deps.venue(t, sign, { x: O.x + h.x, z: O.z + h.zc + 4.5 + 0.7 }); /* a signed shop front is a venue you can walk into (js/wijkleven.js) */ const f0 = deps.fadeables.length; deps.house(O.x + h.x, O.z + h.zc, h.w, 9, joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1, h.facing, o2 ? o2.mi : h.k + W.seed, sign, o2 || opt(h.k)); if (h.facing) for (let i = f0; i < deps.fadeables.length; i++) deps.fadeables[i].userData.cut = true; }; // a row with its back to the camera is cut away where Eddy is
     const isPlein = (si, bi) => si === PLEIN[0] && bi === PLEIN[1];
+    const community = (h) => { const KB = deps.kit(), zf = O.z + h.zc + 4.5, bx = O.x + h.x; buurthuis(KB, THREE, bx, zf, h.w, low); const m = KB.build(); if (m) { m.castShadow = !low; scene.add(m); }
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(4.2, h.w - 0.8), 0.6), deps.lam({ map: deps.signTex([{ t: 'BUURTHUIS DE OASE', size: 52 }], '#f6f4ee', '#2a7a6a', 512, 76) })); sg.position.set(bx, 3.55, zf + 0.12); scene.add(sg);
+      const bd = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.0), deps.lam({ map: deps.signTex([{ t: 'GEMEENTE KAASLAND', size: 40 }, { t: 'Stadsdeel West investeert', size: 30 }, { t: 'in uw buurt', size: 30 }, { t: 'W 2.400.000', size: 44 }], '#c8102e', '#ffffff', 384, 256) }));
+      bd.position.set(bx - h.w / 2 - 0.2, 2.1, zf + 1.96); scene.add(bd);
+      deps.addInteract({ pos: () => new THREE.Vector3(bx, 0, zf + 1.4), r: 1.8, enabled: () => T === t && !deps.busy() && !deps.riding(), label: () => 'Buurthuis De Oase · read the board',
+        act: () => deps.toast('BUURTHUIS DE OASE', 'Opened last year: a sports hall, homework class, a big kitchen, Dutch lessons and a youth worker who knows everybody. W 2.400.000 from the gemeente, the board says. <small>The galleries next door have been waiting for paint since 1994.</small>', 7) }); };
     const mosque = (h) => { const KM = deps.kit(), zf = O.z + h.zc + 4.5, mx = O.x + h.x; buurtMoskee(KM, THREE, mx, zf, h.w, low); const m = KM.build(); if (m) { m.castShadow = !low; scene.add(m); }
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.62), deps.lam({ map: deps.signTex([{ t: 'MOSKEE EL FATH', size: 46 }, { t: 'مسجد الفتح', size: 40 }], '#1f4a5a', '#f2e8c8', 512, 144) })); pl.position.set(mx, 3.95, zf + 0.2); scene.add(pl);
       deps.addInteract({ pos: () => new THREE.Vector3(mx, 0, zf + 1.2), r: 1.8, enabled: () => T === t && !deps.busy() && !deps.riding(), label: () => 'Moskee El Fath · read the board',
@@ -305,6 +311,7 @@ export function createWijk(deps) {
       if (!j && shopQ.length && i >= 2 && i % 2 === 0) { const nm = shopQ.shift(); if (!(deps.shopBuild && deps.shopBuild(key, nm, { x: O.x + h.x, w: h.w, zf: O.z + h.zc + 4.5, zb: O.z + h.zc - 4.5 }))) place(h, nm.toUpperCase()); /* (js/blokaas.js builds its own hall) */ const zs = h.zc + HZ; t.shops[nm] = { door: { x: O.x + h.x + (h.w * 0.9 / 2 - 0.72), z: O.z + h.zc + 4.5 + 0.6 }, kerb: { x: O.x + h.x, z: O.z + zs - RW + 1.1 }, w: h.w }; return; }
       if (j) { place(h, j.name.toUpperCase(), true); addJoint(h, j); }
       else if (W.cycle && !t.moskee && i >= 3 && h.w >= 5.5) { t.moskee = h; mosque(h); } // De Zandwijk: one shop front is the buurtmoskee
+      else if (W.cycle && t.moskee && !t.buurthuis && i >= 6 && h.w >= 5.5) { t.buurthuis = h; community(h); } // and one is the brand-new buurthuis
       else place(h, signAt(h.k + i)); });
     // the block interiors: gardens behind a wall along the dwarsstraten; the plein is open
     { const K3 = deps.kit(), T3 = deps.kit();
