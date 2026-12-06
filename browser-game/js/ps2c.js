@@ -395,14 +395,15 @@ function buildHead(B){TOONHAIR=!!(B&&B.toon);const M=newMesh(),X=[1,0,0],Z=[0,0,
   else if(B.hat==='chef'){loft(M,[R(1.76,0.12),R(1.8,0.122),R(1.88,0.135),R(1.95,0.16),R(1.99,0.15),R(2.01,0.09)],16,{uvf:()=>[52/512,3/512],capB:{dir:[0,1,0],uv:[52/512,3/512]}});}
   else if(B.hat==='fedora'){loft(M,[R(1.79,0.19),R(1.795,0.195),R(1.8,0.12)],16,{uvf:()=>hu});loft(M,[R(1.79,0.118),R(1.82,0.118)],16,{uvf:()=>bu});loft(M,[R(1.82,0.117),R(1.9,0.108),R(1.925,0.085)],16,{uvf:()=>hu,capB:{dir:[0,1,0],uv:hu,lift:-0.01}});}
   else if(B.hat==='wrap'){/* Spice Master: a Paravim head wrap, a wound band under a soft dome */loft(M,[R(1.735,0.124),R(1.765,0.131)],16,{uvf:()=>bu});loft(M,[R(1.765,0.131),R(1.81,0.137),R(1.855,0.129),R(1.89,0.106),R(1.915,0.066)],16,{uvf:()=>hu,capB:{dir:[0,1,0],uv:hu}});}
-  else if(B.hat==='niqab'){/* (2026-12-06) headscarf with a face veil: the same drape, closed over the face below a slit for the eyes */
-   const H=(y,r,z,fw)=>({c:[0,y,z],s:[1,0,0],f:[0,0,1],rx:r,rz:r*1.06,w,v:hu[1],mod:(p,ph)=>{p[2]+=Math.max(0,Math.cos(ph))*fw;return p;}});
-   loft(M,[H(1.43,0.215,-0.01,0),H(1.49,0.15,-0.012,0.02),H(1.55,0.12,-0.01,0.05),H(1.6,0.13,-0.008,0.062),H(1.655,0.134,-0.006,0.06),H(1.678,0.134,-0.006,0.055)],16,{uvf:()=>hu});
-   loft(M,[H(1.725,0.135,-0.008,0.012),H(1.745,0.137,-0.008,0.012),H(1.81,0.138,-0.008,0),H(1.865,0.128,-0.008,0),H(1.9,0.1,-0.008,0),H(1.925,0.055,-0.008,0)],16,{uvf:()=>hu,capB:{dir:[0,1,0],uv:hu}});
-   loft(M,[H(1.676,0.122,-0.03,0),H(1.73,0.124,-0.03,0)],16,{uvf:()=>hu});}
-  else if(B.hat==='hijab'){/* (2026-12-06) a headscarf: soft over the crown, round the face (its front tucked behind the cheeks so the face stays open), under the chin and out over the shoulders */
-   const H=(y,r,z,pull)=>({c:[0,y,z],s:[1,0,0],f:[0,0,1],rx:r,rz:r*1.06,w,v:hu[1],mod:(p,ph)=>{p[2]-=Math.max(0,Math.cos(ph))*pull;return p;}});
-   loft(M,[H(1.43,0.215,-0.01,0),H(1.49,0.15,-0.012,0),H(1.55,0.118,-0.012,0.02),H(1.61,0.128,-0.022,0.075),H(1.68,0.134,-0.016,0.07),H(1.745,0.137,-0.008,0.0),H(1.81,0.138,-0.008,0),H(1.865,0.128,-0.008,0),H(1.9,0.1,-0.008,0),H(1.925,0.055,-0.008,0)],16,{uvf:()=>hu,capB:{dir:[0,1,0],uv:hu}});}
+  else if(B.hat==='niqab'||B.hat==='hijab'){/* (2026-12-06) a headscarf (hijab) or a headscarf with a face veil (niqab). Close over the crown, framing the face
+   (its front tucked behind the cheeks so the face stays open; the niqab closes over the face below a slit for the eyes), under the chin,
+   and falling over the shoulders and down the back the way a scarf does: wide across, flat front to back, longer behind */
+   const NQ=B.hat==='niqab',H=(y,rx,rz,z,pull,back)=>({c:[0,y,z],s:[1,0,0],f:[0,0,1],rx,rz,w,v:hu[1],mod:(p,ph)=>{const fw=Math.max(0,Math.cos(ph)),bw=Math.max(0,-Math.cos(ph));p[2]-=fw*pull;p[1]-=bw*(back||0);return p;}});
+   const drape=[H(1.36,0.235,0.15,-0.03,0,0.1),H(1.42,0.215,0.15,-0.02,0,0.06),H(1.48,0.16,0.13,-0.015,0,0.02),H(1.535,0.118,0.118,-0.01,NQ?-0.045:0.012)];
+   const face=NQ?[H(1.585,0.124,0.13,-0.006,-0.05),H(1.64,0.128,0.136,-0.006,-0.05),H(1.675,0.129,0.137,-0.006,-0.045)]:[H(1.6,0.124,0.13,-0.02,0.075),H(1.67,0.13,0.137,-0.016,0.07)];
+   const crown=[H(1.735,0.132,0.14,-0.01,0.004),H(1.785,0.131,0.139,-0.012,0),H(1.83,0.12,0.13,-0.014,0),H(1.868,0.095,0.104,-0.016,0),H(1.89,0.05,0.056,-0.016,0)];
+   if(NQ){loft(M,[...drape,...face],16,{uvf:()=>hu});loft(M,[H(1.676,0.122,0.128,-0.03,0),H(1.73,0.124,0.13,-0.03,0)],16,{uvf:()=>hu});loft(M,[H(1.722,0.131,0.139,-0.008,-0.012),...crown],16,{uvf:()=>hu,capB:{dir:[0,1,0],uv:hu}});}
+   else loft(M,[...drape,...face,...crown],16,{uvf:()=>hu,capB:{dir:[0,1,0],uv:hu}});}
   else if(B.hat==='kufi'){/* (2026-12-06) a kufi: a low round cap on the crown */loft(M,[R(1.8,0.121),R(1.825,0.122)],16,{uvf:()=>bu});loft(M,[R(1.825,0.12),R(1.86,0.105),R(1.878,0.07)],16,{uvf:()=>hu,capB:{dir:[0,1,0],uv:hu}});}
   else if(B.hat==='beanie'){loft(M,[R(1.755,0.118),R(1.79,0.119)],16,{uvf:()=>bu});loft(M,[R(1.79,0.116),R(1.85,0.1),R(1.885,0.06)],16,{uvf:()=>hu,capB:{dir:[0,1,0],uv:hu}});}
   else{loft(M,[R(1.745,0.116),R(1.8,0.112),R(1.84,0.09),R(1.86,0.05)],16,{uvf:()=>hu,capB:{dir:[0,1,0],uv:hu}});loft(M,[{c:[0,1.75,-0.13],s:[1,0,0],f:[0,1,0],rx:0.03,rz:0.012,w,v:hu[1]},{c:[0,1.68,-0.15],s:[1,0,0],f:[0,1,0],rx:0.02,rz:0.01,w,v:hu[1]}],6,{uvf:()=>hu});}}

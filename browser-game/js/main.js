@@ -43,7 +43,7 @@ import { createSpoed } from './spoed.js'; // spoed deliveries: load the van at t
 import { createHenk, HENK_DOOR, HENK_CAR } from './henk.js'; // Henk Cijfer's office on the kade, his Porsjee, his calls and texts
 import { createPaHuis } from './pahuis.js'; // Freddy Sr.'s house on the Komijnstraat: the bed, the televisions
 import { createStraatLeven } from './straatleven.js';
-import { shoarmaOf, logo as shoarmaLogo, whenFont, createShoarmaWijk, zandLook } from './shoarma.js'; // (2026-12-06) De Zandwijk: shoarma zaken with calligraphy logos, their touts, the street's wardrobe
+import { shoarmaOf, logo as shoarmaLogo, whenFont, createShoarmaWijk, zandLook, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // (2026-12-06) De Zandwijk: shoarma zaken with calligraphy logos, their touts, the street's wardrobe
 import { scaleFine, fineMul } from './boete.js';
 import { createCjibPost } from './cjibpost.js';
 import { K, M, SAVE_SCALE } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M // (2026-12-05) CJIB letters on the doormat, Kaasmeister on the phone // (2026-12-05) fines that grow with Eddy's rank
@@ -1198,8 +1198,9 @@ function lendable(g, kind) { if (fiets) adoptRide(g, kind); else lendQ.push([g, 
 function adoptRide(g, kind) { fiets.adopt(g, kind === 'car' ? { kind: 'car', name: g.userData.model || 'auto', solid: g.userData.solid, half: g.userData.half, width: g.userData.width } : { kind: 'bike', name: 'Fiets' }); }
 function car(x, z, color, rot = 0, isSolid = true, model = -1) { // street cars come from js/vehicles.js
   if (isSolid && autobestel && autobestel.reserved(x, z)) return null; // Tryshtahn's order car has this bay
-  const paint = crand() < 0.35 && color ? color : CAR_PAINT[Math.floor(crand() * CAR_PAINT.length)];
-  const g = makeCar(THREE, canvasTex, { model, paint, rand: crand }); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
+  const prof = model && typeof model === 'object' ? model : null; // a profile of its own (De Zandwijk's fancy cars, js/shoarma.js), in the colour given
+  const paint = prof && color ? color : crand() < 0.35 && color ? color : CAR_PAINT[Math.floor(crand() * CAR_PAINT.length)];
+  const g = makeCar(THREE, canvasTex, prof ? { profile: prof, paint, rand: crand } : { model, paint, rand: crand }); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
   const half = g.userData.half, W = g.userData.width;
   if (isSolid) { g.userData.solid = solid(x - half, x + half, z - W / 2 - 0.05, z + W / 2 + 0.05); lendable(g, 'car'); } // any parked car can be borrowed (js/bikes.js adopt)
   return g;
@@ -4346,6 +4347,7 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
   fmtH: (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`, onDelivered: (who) => { if (stats) stats.add('spoed'); if (brep && who === 'eddy') brep.add('kade', 0.5); } });
 { const sc = npcs.CAST.find((c) => c.id === 'shooki'); if (sc) { const show0 = sc.show; sc.show = () => show0() && !(spoed && spoed.shookiBusy()); } } // out with the Kangoo, or carrying bags in his own figure
 leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCars(), low: IS_PHONE, bubble: () => bubble(), say: (a, t, c) => say(a, t, c), personSay: (p, t, c) => personBubble(p, t, c || '#9a9a9a'), beep, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), passerBy: (seed, o) => passerBy(seed, o), animate: (p, v, dt) => animate(p, v, dt),
+  quarterCar: (q, i) => (q === 'sand' && i % 3 !== 2 ? makeCar(THREE, canvasTex, { profile: FANCY_CARS[i % FANCY_CARS.length], paint: FANCY_PAINT[(i * 5) % FANCY_PAINT.length], rand: crand }) : null), // and its own traffic: mostly fancy cars
   quarterFolk: (q, i) => (q === 'sand' && i % 5 !== 3 ? makePerson({ ps2: zandLook(i + 12) }) : null), // De Zandwijk dresses its own walkers (js/shoarma.js); one in five is an ordinary Kaaslander
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: CROSS.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
