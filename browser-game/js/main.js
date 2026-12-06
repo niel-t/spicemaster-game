@@ -2611,7 +2611,7 @@ addEventListener('keyup', (e) => { keys[e.code] = false; });
 let zoom = 1;
 // street camera: height and set-back per unit of zoom. 2026-12-06 art pass: a lower angle (55° instead of 64°) so the gables,
 // shop fronts and trees read as buildings, not roofs. ?cam=12.5,6 restores the old look for comparisons.
-const CAM_H = (() => { try { const q = new URLSearchParams(location.search).get('cam'); if (q) return q.split(',').map(Number); } catch (e) { /* plain */ } return [12.4, 8.8]; })();
+const CAM_H = (() => { try { const q = new URLSearchParams(location.search).get('cam'); if (q) return q.split(',').map(Number); } catch (e) { /* plain */ } return IS_PHONE ? [12.5, 6] : [12.4, 8.8]; })(); // phones keep the old framing: the wider view drew ~90 more objects and cost 4-5 fps at 4x CPU throttle
 addEventListener('wheel', (e) => { if (!state.inPC) zoom = Math.max(0.6, Math.min(1.6, zoom + Math.sign(e.deltaY) * 0.08)); }, { passive: true });
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => {
