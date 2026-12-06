@@ -1,0 +1,406 @@
+// Schiptagat, the forecourt (2026-12-06 rework, Tristan: "the afrit should lead straight to the airport, a split with signs for
+// Vertrek and Aankomst, textures, people walking at the drop-off, BOAs who fine you for standing too long, cars dropping people
+// off, and a one-way exit onto a ring road back to the entrance and the A4").
+// It lives in the snelweg scene of js/rit.js and only shows on airport trips (opts.airport or theme 'air'). The layout, seen
+// from above with the A4 along the top (x east, z south):
+//   · the afrit leaves the uitvoegstrook on the right before the viaduct ramp starts to climb and bends south, flat, straight
+//     into the airport road (the ramp to the viaduct is still there: that is Den Kaas, closed today)
+//   · the ring road comes in from the west and joins as the second lane; both lanes run south under a yellow gantry: left
+//     lane VERTREK, right lane AANKOMST, and the road splits
+//   · AANKOMST turns right onto the ground road (ZA) past the Aankomst plaza (taxis, benches, the roltrap pavilions, a yellow
+//     kerb: stopverbod) and P1 Kort Parkeren behind its slagboom (W 15)
+//   · VERTREK carries on, turns right and climbs onto the deck (ZV) along the terminal's upper floor: the Kiss & Ride kerb lane
+//     and the wide pavement where people get out and wheel their cases to the doors
+//   · at the west end both run down onto one plain, one way only, and turn north: straight on is the A4 oprit home, right is
+//     the ring road along the top, back east to the entrance for another go
+// The job (js/freddy.js) is the same as before: { kind: 'pickup' | 'drop', who, lines, onAboard, onDone, onHome }.
+import { klinker, surface, LOW } from './richtex.js';
+import { IS_PHONE } from './mobile.js';
+
+const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+export function createSchiptagat(C) {
+  const { THREE, deps, strip, R, state } = C, H = C.help, G = C.geo;
+  // ---- the plan
+  const EX = G.RX0 + 52, XE = EX + 1.75, XWL = EX - 1.75; // the airport road (two lanes south) and its lanes
+  const ZR = G.SEDGE + 34, ZS = ZR + 58, ZG = ZS - 20, ZA = ZS + 18, ZV = ZA + 20, KERB = ZV + 5.0, TZ = ZV + 14; // ring road, split, gantry, Aankomst, Vertrek, the kerb, the terminal front
+  const XA = EX - 16, V0 = 4, V1 = 100, V2 = 250, V3 = 330, VUP = 5.4, T0 = 104, T1 = 246; // u = XA - x: along the forecourt, westwards
+  const XW = XA - 352; // the exit road north (and the ring road's west side)
+  const KR = { u0: 116, u1: 232, z: ZV + 2.8, max: 40 }; // the Kiss & Ride kerb lane and how long you may stand in it
+  const SV = { u0: T0 - 4, u1: T1 + 4, z: ZA + 2.4, max: 8 }; // the Aankomst kerb lane: stopverbod (taxis only)
+  const P1 = { x0: XA - 232, x1: XA - 150, z0: ZA - 32, z1: ZA - 7, bar: XA - 158, bay: { x: XA - 196, z: ZA - 15 } }, P1_FEE = 15;
+  const OPRIT = { x: XW - 50, z: G.SEDGE + 9.5 };
+  const DOORS = [138, 175, 212].map((u) => ({ x: XA - u, z: TZ - 0.9, y: VUP + 0.18 }));
+  const PAV = [144, 206].map((u) => ({ x: XA - u, z: ZV - 7.6, y: 0.16 })); // the roltrap pavilions on the Aankomst plaza
+  const xOf = (u) => XA - u, uOf = (x) => XA - x;
+  const yVert = (x) => { const u = XA - x; return u < V0 || u > V3 ? 0 : u < V1 ? VUP * ss((u - V0) / (V1 - V0)) : u <= V2 ? VUP : VUP * (1 - ss((u - V2) / (V3 - V2))); };
+  const bez = (a, b, c, d, n = 28) => H.lineOf(Array.from({ length: n + 1 }, (_, i) => { const t = i / n, w = 1 - t; return [w * w * w * a[0] + 3 * w * w * t * b[0] + 3 * w * t * t * c[0] + t * t * t * d[0], w * w * w * a[1] + 3 * w * w * t * b[1] + 3 * w * t * t * c[1] + t * t * t * d[1]]; }));
+  const p0 = H.rampAt(G.RAMP_S, 10);
+  const AF = bez([p0.x, p0.z], [p0.x + 26, p0.z + 1.2], [XE, ZR - 14], [XE, ZR + 20]); // off the uitvoegstrook, flat, into the east lane
+  const RM = bez([EX - 34, ZR], [EX - 16, ZR], [XWL, ZR + 6], [XWL, ZR + 20]); // the ring road joining as the west lane
+  const AK = bez([XWL, ZS], [XWL, ZS + 10], [XWL - 6, ZA], [XWL - 16, ZA]); // right to Aankomst
+  const VK = bez([XE, ZS], [XE, ZS + 24], [XE - 8, ZV], [XA, ZV]); // on to Vertrek
+  const CR = bez([XW + 1.75, ZR + 18], [XW + 1.75, ZR + 6], [XW + 8, ZR], [XW + 18, ZR]); // the exit road's right lane onto the ring
+  const VL = H.lineOf([[XA, ZV], [XA - 340, ZV]]);
+  const OP = bez([XW - 2.2, ZR + 18], [XW - 2.2, ZR - 8], [XW - 12, OPRIT.z], [OPRIT.x + 2, OPRIT.z]); // straight on at the fork: up to the A4, merging west // the Vertrek road, west (its left is the terminal side)
+  const pad = (a0, a1) => (s, Q) => lerp(a0, a1, ss(s / Q.L));
+
+  // ---- textures, painted once (no downloads): the curtain wall, concrete, the words on the road
+  const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
+  const tex = (c, rx = 1, ry = 1, srgb = true) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = LOW ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  let MAT = null;
+  function mats() {
+    if (MAT) return MAT; const S = LOW ? 0.5 : 1, rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+    // the glass: sky in it at the top, the hall behind it lower down, white mullions, the floor edge of the upper hall (VUP of 16 m)
+    const gw = 256 * S, gh = 512 * S, fl = gh * (1 - VUP / 16);
+    const paintGlass = (g, w, h, lit) => {
+      if (!lit) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#cfe8ef'); gr.addColorStop(0.22, '#8fbcd2'); gr.addColorStop(0.55, '#4f7f9e'); gr.addColorStop(1, '#2a4560'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(255,255,255,.16)'; for (const [a, b] of [[0.1, 0.22], [0.55, 0.6], [0.72, 0.9]]) { g.beginPath(); g.moveTo(w * a, 0); g.lineTo(w * b, 0); g.lineTo(w * b - h * 0.5, h); g.lineTo(w * a - h * 0.5, h); g.fill(); } }
+      else { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); }
+      // the upper hall: warm light, check-in desks and their yellow boards
+      g.fillStyle = lit ? 'rgba(255,214,140,.85)' : 'rgba(255,214,150,.38)'; g.fillRect(0, fl - h * 0.12, w, h * 0.12);
+      for (let x = w * 0.08; x < w; x += w * 0.25) { g.fillStyle = lit ? '#000' : 'rgba(30,40,50,.65)'; g.fillRect(x, fl - h * 0.045, w * 0.16, h * 0.045); g.fillStyle = '#f6c900'; g.fillRect(x + w * 0.02, fl - h * 0.105, w * 0.12, h * 0.022); }
+      g.fillStyle = lit ? 'rgba(255,214,140,.5)' : 'rgba(255,214,150,.25)'; g.fillRect(0, h - h * 0.08, w, h * 0.08); // the ground floor
+      if (!lit) { g.fillStyle = '#eef0ec'; for (let x = 0; x <= w; x += w / 4) g.fillRect(x - 2 * S, 0, 4 * S, h); for (const y of [h * 0.18, h * 0.42, fl, h * 0.86]) g.fillRect(0, y - 1.5 * S, w, 3 * S); g.fillStyle = '#d8d6ce'; g.fillRect(0, fl - 5 * S, w, 10 * S); }
+    };
+    const glassC = cv(gw, gh, (g, w, h) => paintGlass(g, w, h, false)), glowC = cv(gw / 2, gh / 2, (g, w, h) => paintGlass(g, w, h, true));
+    const glass = new THREE.MeshStandardMaterial({ map: tex(glassC, 142 / 12, 1), emissiveMap: tex(glowC, 142 / 12, 1), emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.18, metalness: 0.35 });
+    // concrete: light Dutch beton, formwork joints and tie holes, rain streaks
+    const conC = cv(256 * S, 256 * S, (g, w, h) => { g.fillStyle = '#cdc8bd'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 900 * S; i++) { const v = 150 + rnd() * 70; g.fillStyle = `rgba(${v},${v - 4},${v - 12},.18)`; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 9 * S, 2 + rnd() * 9 * S); }
+      g.fillStyle = 'rgba(70,64,56,.14)'; for (let i = 0; i < 26; i++) { const x = rnd() * w; g.fillRect(x, h * 0.35 * rnd(), 1.5 * S, h * (0.3 + rnd() * 0.6)); }
+      g.fillStyle = 'rgba(60,56,50,.5)'; g.fillRect(0, h / 2 - S, w, 2 * S); g.fillRect(w / 2 - S, 0, 2 * S, h); g.fillRect(0, 0, w, 2 * S); g.fillRect(0, 0, 2 * S, h);
+      g.fillStyle = 'rgba(50,46,42,.55)'; for (const x of [0.25, 0.75]) for (const y of [0.25, 0.75]) { g.beginPath(); g.arc(w * x, h * y, 3 * S, 0, 7); g.fill(); } });
+    const concrete = new THREE.MeshStandardMaterial({ map: tex(conC, 1, 1), roughness: 0.95, side: THREE.DoubleSide });
+    // the words on the road: one atlas, rows of 64 px, white on nothing
+    const WORDS = ['VERTREK', 'AANKOMST', 'KISS & RIDE', 'TAXI', 'P1', 'A4 ↑', 'BUS'];
+    const wordC = cv(512, 64 * WORDS.length, (g, w) => { g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; WORDS.forEach((t, i) => { g.font = `900 ${t.length > 8 ? 56 : 60}px Arial Black, Impact, sans-serif`; g.save(); g.translate(w / 2, i * 64 + 34); g.scale(1, 1.05); g.fillText(t, 0, 0); g.restore(); }); });
+    const words = new THREE.MeshLambertMaterial({ map: tex(wordC), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const paving = surface(klinker('grey'), 1, 1, { rough: 0.9, nscale: 1.0, macroAmt: 0.12 });
+    const krM = new THREE.MeshBasicMaterial({ color: 0xe8467a, transparent: true, opacity: 0.32, depthWrite: false }), yelM = new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.38, depthWrite: false });
+    return (MAT = { glass, concrete, words, WORDS, paving, krM, yelM });
+  }
+
+  // ---- build (first airport trip, behind the loading card)
+  let g = null; const sols = [], fig = { pa: null, arm: null, barSol: null, block: null };
+  const cars = [], walkers = [], boas = [];
+  function build() {
+    const M = mats(); g = new THREE.Group(); strip.add(g); const K = deps.kit(), roadM = deps.roadMat, WH = 0xf4f2ec, CON = 0xc4c0b6, STEEL = 0x8a8e94, YEL = '#f6c900';
+    const flat = (x0, x1, z0, z1, m, y = 0.02, uvs = true) => { const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0); if (uvs) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) { uv.setX(i, uv.getX(i) * (x1 - x0) / 200); uv.setY(i, uv.getY(i) * (z1 - z0) / 7); } } const p = new THREE.Mesh(geo, m); p.rotation.x = -Math.PI / 2; p.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); p.receiveShadow = true; g.add(p); return p; };
+    const tiled = (x0, x1, z0, z1, m, y, rep = 2.4) => { const p = flat(x0, x1, z0, z1, m, y, false), uv = p.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) { uv.setX(i, uv.getX(i) * (x1 - x0) / rep); uv.setY(i, uv.getY(i) * (z1 - z0) / rep); } return p; };
+    const board = (lines, w, h, x, y, z, ry = 0, bg = YEL, fg = '#111111') => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), deps.lam({ map: deps.signTex(lines.map(([t, size, color]) => ({ t, size, color: color || fg })), bg, fg, 512, Math.round(512 * h / w)), emissive: 0x202010 })); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
+    const post = (x, z, h, w = 0.12) => K.box(w, h, w, STEEL, x, h / 2, z);
+    const S = (a, b, c, d) => { const q = deps.solid(Math.min(a, b), Math.max(a, b), Math.min(c, d), Math.max(c, d)); q.off = true; sols.push(q); return q; };
+    const yV = (s, p) => yVert(p.x), y0 = () => 0;
+    // the polder round the airport, under everything
+    flat(XW - 60, EX + 40, ZR - 20, TZ + 140, deps.lam({ color: 0x7c9c5c }), 0.006, false);
+    // ---- the roads
+    g.add(H.band(AF, y0, (s) => pad(2.1, 2.65)(s, AF), (s) => pad(2.9, 1.75)(s, AF), roadM, 0.034));
+    g.add(H.band(RM, y0, (s) => pad(3, 1.75)(s, RM), (s) => pad(3, 2.65)(s, RM), roadM, 0.034));
+    g.add(H.band(AK, y0, (s) => pad(1.75, 4.4)(s, AK), (s) => pad(2.65, 4.4)(s, AK), roadM, 0.036));
+    g.add(H.band(VK, y0, (s) => pad(2.65, 5.0)(s, VK), (s) => pad(1.75, 4.6)(s, VK), roadM, 0.035));
+    g.add(H.band(CR, y0, (s) => pad(1.75, 3)(s, CR), (s) => pad(2.65, 3)(s, CR), roadM, 0.035));
+    g.add(H.band(VL, yV, () => 5.0, () => 4.6, roadM, 0.035));
+    flat(EX - 4.4, EX + 4.4, ZR + 19.5, ZS + 0.5, roadM, 0.033); // the airport road, two lanes
+    flat(XA - 336, XA - 1.5, ZA - 4.4, ZA + 4.4, roadM, 0.033); // Aankomst
+    flat(XW - 4.4, XA - 334, ZA - 4.4, KERB, roadM, 0.032); // the plain at the west end where both come down
+    flat(XW - 4.4, XW + 4.4, ZR + 17.5, ZA - 4.2, roadM, 0.031); // the exit road, north
+    g.add(H.band(OP, y0, () => 2.3, () => 2.5, roadM, 0.03)); // on to the A4 oprit
+    flat(XW + 17.5, EX - 33.5, ZR - 3, ZR + 3, roadM, 0.03); // the ring road along the top
+    // ---- paint: edge lines, lane lines, arrows, the gore at every split, haaientanden where you give way, the words
+    const st = (Q, yOf, off, s0 = 0, s1 = Q.L, w = 0.15) => H.stripe(Q, yOf, off, w, s0, s1);
+    st(AF, y0, (s) => pad(2.1, 2.65)(s, AF) - 0.3, 12, AF.L); st(AF, y0, (s) => -pad(2.9, 1.75)(s, AF) + 0.3, 6, AF.L - 10);
+    st(RM, y0, (s) => pad(3, 1.75)(s, RM) - 0.3, 0, RM.L - 10); st(RM, y0, (s) => -pad(3, 2.65)(s, RM) + 0.3);
+    st(AK, y0, (s) => -pad(2.65, 4.4)(s, AK) + 0.3); st(AK, y0, (s) => pad(1.75, 4.4)(s, AK) - 0.3, 6, AK.L);
+    st(VK, y0, (s) => pad(2.65, 5.0)(s, VK) - 0.3); st(VK, y0, (s) => -pad(1.75, 4.6)(s, VK) + 0.3, 6, VK.L);
+    st(CR, y0, (s) => -pad(2.65, 3)(s, CR) + 0.3); st(CR, y0, (s) => pad(1.75, 3)(s, CR) - 0.3, 6, CR.L);
+    st(VL, yV, () => -4.3); st(VL, yV, () => 4.7, 0, VL.L); H.dashes(VL, yV, () => 1.0, 0.15, 4, VL.L - 6, 3, 6); // north edge, the kerb lane's line, the lane line
+    H.flatLine(EX + 4.1, ZR + 20, EX + 4.1, ZS, 0.15); H.flatLine(EX - 4.1, ZR + 20, EX - 4.1, ZS, 0.15); for (let z = ZR + 22; z < ZG - 4; z += 9) H.flatLine(EX, z, EX, z + 3, 0.15); H.flatLine(EX, ZG - 4, EX, ZS, 0.15); // the lanes: dashed, then solid before the split
+    for (let x = XA - 330; x < XA - 4; x += 12) H.flatLine(x, ZA, x + 3, ZA, 0.15); H.flatLine(XA - 334, ZA - 4.1, XA - 2, ZA - 4.1, 0.15); H.flatLine(XA - 334, ZA + 4.1, XA - 2, ZA + 4.1, 0.15);
+    H.flatLine(XW - 4.1, ZR + 18, XW - 4.1, ZA - 4.4, 0.15); H.flatLine(XW + 4.1, ZR + 22, XW + 4.1, ZA - 4.4, 0.15); for (let z = ZR + 24; z < ZA - 6; z += 9) H.flatLine(XW, z, XW, z + 3, 0.15);
+    st(OP, y0, () => 2.0); st(OP, y0, () => -2.2, 8, OP.L); H.flatLine(XW + 17.5, ZR - 2.7, EX - 34, ZR - 2.7, 0.15); H.flatLine(XW + 17.5, ZR + 2.7, EX - 34, ZR + 2.7, 0.15);
+    for (const [x, z, tx, tz, t] of [[XWL, ZG - 12, 0, 1, 1], [XE, ZG - 12, 0, 1, 0], [XWL, ZG + 8, 0, 1, 1], [XE, ZG + 8, 0, 1, 0], [XW + 2.2, ZR + 32, 0, -1, 1], [XW - 2.2, ZR + 32, 0, -1, 0], [XW + 40, ZR, 1, 0, 0], [XW + 160, ZR, 1, 0, 0], [XW + 280, ZR, 1, 0, 0], [XA - 40, ZA - 2, -1, 0, 0], [XA - 40, ZA + 2, -1, 0, 0], [XA - 300, ZA - 2, -1, 0, 0]])
+      H.arrow(x, 0.06, z, tx, tz, t);
+    for (let v = -4; v <= 4; v += 0.6) H.haai(XA - 336, 0.06, ZV + v * 0.6, -1, 0); // Vertrek gives way coming down onto the plain
+    for (let v = -2.6; v <= 2.6; v += 0.6) H.haai(EX - 30 + v * 0.0, 0.06, ZR + v, 1, 0); // the ring gives way to the afrit before it joins
+    // the gores: a verdrijvingsvlak of white diagonals where the airport road splits
+    for (let z = ZS + 2; z < ZS + 16; z += 2.2) H.flatLine(EX - 0.9, z, EX + 0.9, z + 1.6, 0.3);
+    H.flatLine(EX, ZS - 0.5, EX - 1.8, ZS + 16, 0.15); H.flatLine(EX, ZS - 0.5, EX + 1.2, ZS + 16, 0.15);
+    // the zebras over Aankomst
+    { const zb = (x) => { for (let z = ZA - 3.9; z < ZA + 3.9; z += 1.0) H.flatLine(x - 1.8, z, x + 1.8, z, 0.5); }; zb(xOf(160)); zb(xOf(222)); }
+    // the words: quads on the atlas
+    { const pos = [], uv = [], n = M.WORDS.length, word = (i, x, z, y, len, ry) => { const c = Math.cos(ry), s = Math.sin(ry), hw = len / 2, hd = len * 0.3 / 2, P = (a, b) => [x + a * c + b * s, y, z - a * s + b * c], v0 = 1 - (i + 1) / n, v1 = 1 - i / n;
+      const A = P(-hw, -hd), B = P(hw, -hd), Cc = P(hw, hd), D = P(-hw, hd); pos.push(...A, ...D, ...B, ...B, ...D, ...Cc); uv.push(0, v1, 0, v0, 1, v1, 1, v1, 0, v0, 1, v0); };
+      // ry: the word reads for a driver going along -z when 0... here: heading south, ry = PI/2 puts the baseline across the lane
+      word(0, XE, ZG - 22, 0.065, 3.2, Math.PI); word(1, XWL, ZG - 22, 0.065, 3.2, Math.PI); word(0, XE, ZS - 7, 0.065, 3.0, Math.PI); word(1, XWL, ZS - 7, 0.065, 3.0, Math.PI);
+      for (const u of [KR.u0 + 10, KR.u0 + 56, KR.u1 - 12]) word(2, xOf(u), KR.z, VUP + 0.075, 3.4, Math.PI / 2);
+      for (const u of [T0 + 14, T1 - 18]) word(3, xOf(u), SV.z, 0.07, 3.0, Math.PI / 2);
+      word(5, XW - 2.2, ZR + 12, 0.065, 3.0, 0); word(4, P1.bar, ZA - 10.5, 0.06, 2.4, Math.PI / 2);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); const wm = new THREE.Mesh(geo, M.words); wm.renderOrder = 2; g.add(wm); }
+    { const kr = new THREE.Mesh(new THREE.PlaneGeometry(KR.u1 - KR.u0, 3.6), M.krM); kr.rotation.x = -Math.PI / 2; kr.position.set(xOf((KR.u0 + KR.u1) / 2), VUP + 0.06, KR.z + 0.2); kr.renderOrder = 1; g.add(kr); }
+    { const yl = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), M.yelM); yl.rotation.x = -Math.PI / 2; yl.position.set(OPRIT.x, 0.07, OPRIT.z); g.add(yl); fig.opritPad = yl; }
+    // ---- the Vertrek deck: concrete underneath, pillars, parapets in textured beton, the pavement with its kerb and bollards
+    const ribbon = []; // quads in the concrete texture: [ax, ay0, az, bx, by0, bz, h0, h1] vertical faces
+    const face = (ax, az, bx, bz, ya0, ya1, yb0, yb1) => { const L = Math.hypot(bx - ax, bz - az) / 4; ribbon.push([ax, ya0, az, 0, ya0 / 4], [bx, yb0, bz, L, yb0 / 4], [ax, ya1, az, 0, ya1 / 4], [ax, ya1, az, 0, ya1 / 4], [bx, yb0, bz, L, yb0 / 4], [bx, yb1, bz, L, yb1 / 4]); };
+    for (let u = V0 + 2; u < V3 - 2; u += 4) { const xa = xOf(u), xb = xOf(u + 4), ya = yVert(xa), yb = yVert(xb);
+      if (Math.max(ya, yb) > 0.6) { K.box(Math.hypot(4, yb - ya) + 0.05, 0.7, (u > V1 - 2 && u < V2 + 2 ? TZ : KERB + 0.4) - (ZV - 4.8), CON, (xa + xb) / 2, (ya + yb) / 2 - 0.42, ((u > V1 - 2 && u < V2 + 2 ? TZ : KERB + 0.4) + ZV - 4.8) / 2, 0, 0, -Math.atan2(yb - ya, 4)); }
+      face(xa, ZV - 4.85, xb, ZV - 4.85, ya - 0.8, ya + 1.05, yb - 0.8, yb + 1.05); // the north parapet and the deck edge, one face
+      if (u < V1 - 2 || u > V2 + 2) face(xa, KERB + 0.45, xb, KERB + 0.45, ya - 0.8, ya + 1.05, yb - 0.8, yb + 1.05); // the ramps' south parapet
+      K.box(Math.hypot(4, yb - ya) + 0.05, 0.12, 0.5, 0xd8d4ca, (xa + xb) / 2, (ya + yb) / 2 + 1.1, ZV - 4.85, 0, 0, -Math.atan2(yb - ya, 4)); }
+    for (let u = V0 + 26; u < V3 - 16; u += 16) { const x = xOf(u), y = yVert(x); if (y < 1.6) continue; for (const dz of [-3.2, 3.2]) K.cyl(0.5, 0.6, y - 0.7, CON, x, (y - 0.7) / 2, ZV + dz, 10); if (u > V1 && u < V2) K.cyl(0.5, 0.6, y - 0.7, CON, x, (y - 0.7) / 2, ZV + 10.5, 10); }
+    face(xOf(V1 - 2), TZ, xOf(V2 + 2), TZ, -0.05, VUP - 0.4, -0.05, VUP - 0.4); // the plinth under the pavement at the terminal front
+    { const pos = [], uv = []; for (const [x, y, z, u, v] of ribbon) { pos.push(x, y, z); uv.push(u, v); } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, M.concrete); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    tiled(xOf(V2 + 2), xOf(V1 - 2), KERB, TZ, M.paving, VUP + 0.17); // the pavement at Vertrek
+    K.box(V2 - V1 + 4, 0.2, 0.3, 0xb8b4aa, xOf((V1 + V2) / 2), VUP + 0.08, KERB + 0.1); // the kerb
+    for (let u = V1 + 1; u < V2; u += 3.2) K.cyl(0.11, 0.13, 0.9, 0x3a3e44, xOf(u), VUP + 0.6, KERB + 0.55, 6); // bollards
+    // the canopy over the pavement: a white wing on slim steel trees
+    K.box(T1 - T0 + 16, 0.35, TZ - KERB + 3, WH, xOf((T0 + T1) / 2), VUP + 8.4, (KERB + TZ) / 2 - 0.6, 0.0, 0, 0); K.box(T1 - T0 + 16, 0.5, 0.5, 0xd8d6ce, xOf((T0 + T1) / 2), VUP + 8.2, KERB - 1.2);
+    for (let u = T0 + 6; u < T1; u += 14) { const x = xOf(u); K.cyl(0.14, 0.2, 7.0, 0xc8ccd2, x, VUP + 3.6, KERB + 1.6, 8); for (const s of [-1, 1]) K.box(0.08, 2.4, 0.08, 0xc8ccd2, x + s * 0.8, VUP + 7.6, KERB + 1.6, 0, 0, s * 0.6); }
+    // ---- the terminal: a long glass hall in the curtain-wall texture, white roof with a deep overhang, the name on top
+    { const w = T1 - T0, x = xOf((T0 + T1) / 2), fa = new THREE.Mesh(new THREE.PlaneGeometry(w, 16), M.glass); fa.position.set(x, 8, TZ); fa.rotation.y = Math.PI; g.add(fa);
+      K.box(w, 16, 40, 0xe2e0d8, x, 8, TZ + 20.05); K.box(w + 12, 1.2, 48, WH, x, 16.6, TZ + 18); K.box(w + 12.4, 0.5, 1.0, 0xc8c8c4, x, 15.9, TZ - 5.6);
+      for (let i = 0; i < 5; i++) K.box(w * 0.18, 2.6 - i * 0.3, 30, 0xeef0ee, x - w * 0.36 + i * w * 0.18, 18.4 + Math.sin(i * 1.3) * 0.6, TZ + 20); // the wavy roof lights
+      board([['SCHIPTAGAT', 82, '#14499a']], 48, 4.6, x, 13.4, TZ - 0.15, Math.PI, '#f4f4f0', '#14499a');
+      board([['✈  Kaasland Airport', 46, '#14499a']], 22, 1.6, x, 10.4, TZ - 0.15, Math.PI, '#f4f4f0', '#14499a');
+      DOORS.forEach((d, i) => { K.box(5.2, 3.0, 0.2, 0x1a2a38, d.x, VUP + 1.7, TZ - 0.05); K.box(0.12, 3.0, 0.25, WH, d.x, VUP + 1.7, TZ - 0.1); board([[`VERTREK  ${i + 1}`, 64], ['Departures', 34]], 4.6, 1.3, d.x, VUP + 4.0, TZ - 0.18, Math.PI); });
+      S(xOf(T1), xOf(T0), TZ - 0.1, TZ + 40); }
+    // the board over the Vertrek road: where the doors are
+    for (const [u, t1, t2] of [[V1 - 8, '✈ VERTREK', 'Departures · Kiss & Ride ↓'], [T1 + 6, 'A4 · P1 · ↻ Aankomst', 'uitgang · exit · eenrichting']]) { const x = xOf(u), y = yVert(x) + 5.8; board([[t1, 60], [t2, 30]], 10, 2.4, x, y, ZV - 0.3, -Math.PI / 2); K.box(0.2, 0.2, 10, STEEL, x + 0.15, y + 1.3, ZV); for (const dz of [-4.9, 5.2]) K.box(0.2, y + 1.3 - yVert(x), 0.2, STEEL, x + 0.15, yVert(x) + (y + 1.3 - yVert(x)) / 2, ZV + dz); }
+    for (const u of [KR.u0 - 2, KR.u1 + 2]) { const x = xOf(u); board([['KISS & RIDE', 50, '#ffffff'], [`max ${KR.max} sec · alleen in- en uitstappen`, 24, '#ffffff']], 4.2, 1.6, x, VUP + 2.6, KERB + 0.9, -Math.PI / 2, '#c8306a', '#ffffff'); K.box(0.12, 2.6, 0.12, STEEL, x + 0.1, VUP + 1.3, KERB + 0.9); }
+    // ---- Aankomst: the plaza (paving, a kerb with the yellow stopverbod line), the roltrap pavilions, benches, the taxi stand, the bus shelter
+    tiled(xOf(T1 + 4), xOf(T0 - 4), ZA + 4.4, ZV - 4.9, M.paving, 0.16);
+    K.box(T1 - T0 + 8, 0.16, 0.3, 0xb8b4aa, xOf((T0 + T1) / 2), 0.08, ZA + 4.45); K.box(T1 - T0 + 8, 0.03, 0.14, 0xf2c31a, xOf((T0 + T1) / 2), 0.17, ZA + 4.42);
+    for (let u = T0 - 2; u < T1 + 4; u += 3.2) if (Math.abs(u - 160) > 2.5 && Math.abs(u - 222) > 2.5) K.cyl(0.11, 0.13, 0.9, 0x3a3e44, xOf(u), 0.6, ZA + 4.9, 6);
+    for (const p of PAV) { const gm = new THREE.Mesh(new THREE.BoxGeometry(7, 4.2, 4.6), M.glass); gm.position.set(p.x, 2.25, p.z); g.add(gm); K.box(7.6, 0.35, 5.2, WH, p.x, 4.5, p.z); board([['AANKOMST', 56], ['Arrivals · roltrap ↑ Vertrek', 26]], 5.2, 1.2, p.x, 3.4, p.z - 2.33, Math.PI); }
+    for (const u of [128, 186, 236]) { const x = xOf(u); K.box(2.4, 0.1, 0.6, 0x8a6a4a, x, 0.62, ZV - 11); K.box(2.4, 0.5, 0.1, 0x8a6a4a, x, 0.9, ZV - 10.72); for (const dx of [-1, 1]) K.box(0.08, 0.5, 0.5, STEEL, x + dx, 0.4, ZV - 11); K.cyl(0.25, 0.25, 0.8, 0x2a6a3a, x + 2.2, 0.56, ZV - 11, 8); }
+    { const x = xOf(T0 + 6); K.box(6, 0.12, 2, 0xd8dce0, x, 2.7, ZA + 6.4); K.box(6, 2.4, 0.06, 0x9ab8c8, x, 1.5, ZA + 7.4); for (const dx of [-2.9, 2.9]) post(x + dx, ZA + 6.4, 2.6, 0.1); board([['BUS', 60], ['Kaasdam CS · Den Kaas', 28]], 2.4, 1.0, x + 3.6, 2.3, ZA + 5.3, -Math.PI / 2, '#ffffff', '#14499a'); }
+    board([['TAXI', 72]], 2.4, 1.0, xOf(T0 + 14), 3.0, ZA + 5.0, Math.PI, '#111111', '#f6c900'); post(xOf(T0 + 14), ZA + 5.1, 2.5);
+    board([['STOPVERBOD', 44, '#ffffff'], ['alleen taxi · bus', 28, '#ffffff']], 3.0, 1.2, xOf(T0 - 2), 2.6, ZA + 5.0, -Math.PI / 2, '#c8102e', '#ffffff'); post(xOf(T0 - 2) + 0.1, ZA + 5.0, 2.0);
+    // ---- the gantry at the split, and the signs at the forks
+    { const y = 5.9; K.box(0.4, 0.4, 0.4, STEEL, EX - 5.6, 0.2, ZG); for (const x of [EX - 5.6, EX + 5.6]) K.box(0.3, y + 1.2, 0.3, STEEL, x, (y + 1.2) / 2, ZG); K.box(11.6, 0.3, 0.3, STEEL, EX, y + 1.15, ZG); K.box(11.6, 0.3, 0.3, STEEL, EX, y - 1.1, ZG);
+      board([['AANKOMST ↘', 64], ['Arrivals · P1 · Taxi', 34]], 4.0, 2.0, XWL - 0.1, y, ZG - 0.2, Math.PI); board([['✈ VERTREK ↓', 64], ['Departures · Kiss & Ride', 32]], 4.0, 2.0, XE + 0.1, y, ZG - 0.2, Math.PI); }
+    board([['✈ SCHIPTAGAT', 44, '#ffffff'], ['Vertrek · Aankomst · P1', 28, '#ffffff'], ['↘', 46, '#ffffff']], 4.4, 2.6, p0.x + 22, 2.6, p0.z + 9, -Math.PI / 2 - 0.35, '#14499a', '#ffffff'); post(p0.x + 22.2, p0.z + 9.4, 2.4);
+    board([['Den Kaas  ↗', 40, '#ffffff'], ['afgesloten · closed', 28, '#ffe14a']], 3.6, 1.6, p0.x + 32, 2.6, p0.z + 0.2, -Math.PI / 2, '#14499a', '#ffffff'); post(p0.x + 32.1, p0.z + 0.2, 1.9);
+    board([['A4  ↑', 54, '#ffffff'], ['A10 · Kaasland · Kipkruidenkwartier', 22, '#ffffff']], 4.6, 1.8, XW - 6.4, 2.8, ZR + 24, 0, '#14499a', '#ffffff'); post(XW - 6.4, ZR + 23.9, 2.0);
+    board([['↱  SCHIPTAGAT', 42], ['Vertrek · Aankomst · nog een rondje', 22]], 4.6, 1.8, XW + 7.4, 2.8, ZR + 24, 0); post(XW + 7.4, ZR + 23.9, 2.0);
+    board([['A4  oprit', 70, '#ffffff'], ['Kaasland · A10', 40, '#ffffff']], 5.4, 2.0, OPRIT.x + 14, 3.2, OPRIT.z - 3.6, Math.PI / 2, '#14499a', '#ffffff'); post(OPRIT.x + 14.1, OPRIT.z - 3.6, 2.2);
+    for (const [x, z, ry] of [[XW + 6, ZA - 8, Math.PI], [XW + 60, ZR - 4.2, 0], [XW + 200, ZR - 4.2, 0], [EX - 40, ZR - 4.2, 0]]) { board([['→', 70, '#ffffff']], 1.4, 0.5, x, 2.0, z, ry, '#14499a', '#ffffff'); post(x, z + (ry ? 0.05 : -0.05), 1.75, 0.08); } // eenrichtingsweg
+    // ---- P1 Kort Parkeren: tarmac, white bays, the fence, the slagboom and its ticket machine
+    flat(P1.x0, P1.x1, P1.z0, P1.z1, roadM, 0.018); flat(P1.bar - 3, P1.bar + 3, P1.z1, ZA - 4.4, roadM, 0.019);
+    for (let x = P1.x0 + 3; x < P1.x1 - 2; x += 2.8) for (const z of [P1.z0 + 2.6, P1.z0 + 12.6]) H.flatLine(x, z - 2.3, x, z + 2.3, 0.1, 0.035);
+    K.box(0.5, 1.2, 0.5, 0xd8202a, P1.bar - 3.4, 0.6, ZA - 6.6); K.box(0.5, 1.4, 0.4, 0xf2c31a, P1.bar + 3.4, 0.7, ZA - 6.2);
+    { const arm = new THREE.Group(), a = deps.kit(); for (let i = 0; i < 6; i++) a.box(1.0, 0.1, 0.1, i % 2 ? 0xd8202a : WH, 0.5 + i, 0, 0); arm.add(a.build()); arm.position.set(P1.bar - 3.2, 1.05, ZA - 6.6); g.add(arm); fig.arm = arm; }
+    board([['P1  Kort Parkeren', 52], [`W ${P1_FEE} · ophalen bij Aankomst`, 32]], 6.5, 2.0, P1.bar + 6, 3.0, ZA - 5.6, Math.PI); post(P1.bar + 6, ZA - 5.5, 2.6);
+    for (let x = P1.x0; x < P1.x1 + 28; x += 2.5) K.box(0.06, 1.6, 0.06, 0x6a6e74, x, 0.8, P1.z0 - 0.25);
+    for (let i = 0; i < 7; i++) { const c = deps.makeCar({ model: i % 3, paint: [0x8a8e94, 0x1a1c22, 0xe8e8e4, 0x7a2a2a, 0x2a4a7a, 0xd8c8a0, 0x3a5a3a][i] }); c.position.set(P1.x0 + 4.4 + i * 9.8 + (i % 2) * 2.8, 0, P1.z0 + (i % 2 ? 2.6 : 12.6)); c.rotation.y = Math.PI / 2 * (i % 2 ? 1 : -1); g.add(c); }
+    S(XA - 336, P1.bar - 3.2, ZA - 5.4, ZA - 4.9); S(P1.bar + 3.2, XA - 2, ZA - 5.4, ZA - 4.9); S(P1.x0 - 0.5, P1.x0, P1.z0, ZA - 5.4); S(P1.x1 + 27.5, P1.x1 + 28, P1.z0, ZA - 5.4); S(P1.x0, P1.x1 + 28, P1.z0 - 0.5, P1.z0);
+    fig.barSol = S(P1.bar - 3.2, P1.bar + 3.2, ZA - 6.9, ZA - 6.3);
+    // ---- the deck's walls, the plaza's bollards, the kerbs nobody drives over
+    S(xOf(V3 - 2), xOf(V0 + 2), ZV - 5.1, ZV - 4.6); S(xOf(V3 - 2), xOf(V0 + 2), KERB + 0.2, KERB + 0.7); S(xOf(T1 + 4), xOf(T0 - 4), ZA + 4.6, ZA + 5.2);
+    S(xOf(T1 + 4), xOf(T1 + 4) + 0.5, ZA + 4.6, ZV - 4.6); S(xOf(T0 - 4) - 0.5, xOf(T0 - 4), ZA + 4.6, ZV - 4.6); // the plaza's ends
+    S(XA - 330, XA - 1, ZV - 5.1, ZV - 4.6); // nobody gets under the deck from the Vertrek plain side either
+    fig.block = S(G.XC - G.RW2 - 0.5, G.XC + G.RW2 + 0.5, G.ZJ + 15, G.ZJ + 16); // Den Kaas: closed at the top
+    K.box(G.RW2 * 2, 1.0, 0.4, 0xd8202a, G.XC, G.UP + 0.5, G.ZJ + 15.5); for (let i = -3; i <= 3; i++) K.box(0.6, 0.4, 0.42, WH, G.XC + i * 1.2, G.UP + 0.5, G.ZJ + 15.5);
+    // ---- what you see past the forecourt: the tower, a parking garage and a hotel between the ring road and P1, aircraft at the gates
+    { const tx = xOf(300), tz = TZ + 70; K.cyl(2.0, 2.8, 52, 0xe8e8e4, tx, 26, tz, 12); K.cyl(6.0, 3.6, 4.0, 0x2a4a66, tx, 54, tz, 14); K.cyl(6.4, 6.4, 0.6, WH, tx, 56.3, tz, 14); K.cyl(1.4, 1.4, 4, WH, tx, 58.6, tz, 8); K.cyl(0.08, 0.08, 6, 0xd8202a, tx, 63, tz, 5); S(tx - 3, tx + 3, tz - 3, tz + 3); }
+    { const x0 = XA - 132, x1 = XA - 40, z0 = ZR + 12, z1 = ZA - 12; for (let lv = 0; lv < 4; lv++) { K.box(x1 - x0, 0.5, z1 - z0, CON, (x0 + x1) / 2, 0.25 + lv * 3.2, (z0 + z1) / 2); for (let x = x0 + 2; x < x1; x += 8) K.box(0.6, 3.2, 0.6, 0xb0aca2, x, 1.6 + lv * 3.2, z1 - 0.6); } K.box(x1 - x0, 1.0, 0.3, 0x14499a, (x0 + x1) / 2, 13.2, z1 + 0.1); board([['P2  Lang Parkeren', 60, '#ffffff']], 14, 2.2, (x0 + x1) / 2, 14.6, z1 + 0.25, 0, '#14499a', '#ffffff'); S(x0, x1, z0, z1); }
+    { const x0 = XA - 320, x1 = XA - 262, z0 = ZR + 14, z1 = ZA - 14; K.box(x1 - x0, 24, z1 - z0, 0xd8d4cc, (x0 + x1) / 2, 12, (z0 + z1) / 2); for (let y = 3; y < 23; y += 3) K.box(x1 - x0 + 0.2, 1.2, z1 - z0 + 0.2, 0x3a5a78, (x0 + x1) / 2, y, (z0 + z1) / 2); board([['KAASILTON', 70, '#ffffff'], ['Schiptagat Airport Hotel', 30, '#ffffff']], 18, 3.4, (x0 + x1) / 2, 21.5, z1 + 0.12, 0, '#1a2a4a', '#ffffff'); S(x0, x1, z0, z1); }
+    flat(xOf(T1 + 40), xOf(T0 - 60), TZ + 40, TZ + 120, deps.lam({ color: 0x8a8e92 }), 0.012, false); // the platform
+    for (const [u, liv] of [[T0 + 10, 0x14a0e0], [T0 + 60, 0x14499a], [T0 + 110, 0xe8862c]]) { const px = xOf(u), pz = TZ + 62;
+      K.cyl(2.0, 2.0, 30, WH, px, 4.4, pz, 14, Math.PI / 2); K.cyl(0.3, 2.0, 4, WH, px, 4.4, pz - 17, 14, -Math.PI / 2); K.cyl(2.0, 0.6, 6, WH, px, 4.9, pz + 18, 14, Math.PI / 2);
+      K.box(30, 0.4, 5, 0xe4e6ea, px, 3.6, pz + 2, Math.PI / 2); K.box(1.0, 6.2, 5.0, liv, px, 9.0, pz + 18, Math.PI / 2); K.box(10, 0.3, 2.4, 0xe4e6ea, px, 6.2, pz + 19, Math.PI / 2); K.box(0.5, 0.5, 28, liv, px, 5.2, pz, 0);
+      for (const dx of [-6.5, 6.5]) K.cyl(1.0, 1.0, 3.4, 0x8a8e94, px + dx, 2.6, pz + 1, 12, Math.PI / 2); K.box(2.6, 3.2, 14, 0xd8d4ca, px, VUP - 1, pz - 26); }
+    // lamps along the roads, flags at the entrance, trolleys at Vertrek
+    for (let x = XA - 330; x < XA; x += 24) { post(x, ZA - 5.2, 9, 0.16); K.box(1.6, 0.14, 0.4, STEEL, x, 9, ZA - 4.4); }
+    for (let z = ZR + 24; z < ZS; z += 24) { post(EX + 5.6, z, 9, 0.16); K.box(0.4, 0.14, 1.6, STEEL, EX + 4.8, 9, z); }
+    for (let x = XW + 30; x < EX - 40; x += 30) { post(x, ZR - 3.8, 8, 0.14); K.box(1.4, 0.14, 0.4, STEEL, x, 8, ZR - 3.1); }
+    for (let i = 0; i < 6; i++) { const fz = ZR + 26 + i * 3; K.cyl(0.05, 0.06, 7, 0xc8ccd2, EX + 7.5, 3.5, fz, 6); K.box(0.03, 0.9, 1.5, [0xd8202a, WH, 0x14499a, 0xe8862c, 0xf2c31a, 0x2a8a4a][i], EX + 7.5, 6.4, fz + 0.8); }
+    for (let i = 0; i < 6; i++) { const x = xOf(T0 + 2 + i * 0.34); K.box(0.32, 0.06, 0.8, 0xc8ccd2, x, VUP + 0.5, TZ - 2.2); K.box(0.3, 0.7, 0.04, 0xc8ccd2, x, VUP + 0.85, TZ - 1.85); }
+    H.flushPaint(K);
+    { const km = K.build(); if (km) { km.castShadow = true; km.receiveShadow = true; g.add(km); } }
+    people();
+    g.visible = false;
+  }
+
+  // ---- people: walkers with their cases, two BOAs, and the cars that drop people off and loop round the ring
+  const NW = IS_PHONE ? 4 : 10, NC = IS_PHONE ? 3 : 6;
+  let caseGeo = null, caseMat = null;
+  let life = null; // the walkers, BOAs and cars: only alive once Eddy is off the snelweg
+  function people() {
+    life = new THREE.Group(); g.add(life);
+    caseGeo = new THREE.BoxGeometry(0.42, 0.55, 0.26); caseMat = deps.lam({ color: 0x2a3a5a });
+    for (let i = 0; i < NW; i++) { const p = deps.passerBy(901 + i * 37); p.visible = false; life.add(p); if (i % 3 !== 2) { const c = new THREE.Mesh(caseGeo, i % 2 ? caseMat : deps.lam({ color: [0xd8202a, 0xe8862c, 0x7a7a80][i % 3] })); c.position.set(0.3, 0.3, -0.45); p.add(c); }
+      walkers.push({ p, on: false, t: 1 + i * 0.8, a: null, b: null, wait: 0, deck: i % 2 === 0, back: false, ride: null }); }
+    if (deps.makeHandhaver) for (const [i, deck] of [[0, true], [1, false]]) { const p = deps.makeHandhaver(); life.add(p); boas.push({ p, deck, x: deck ? xOf(150) : xOf(190), dir: i ? 1 : -1, mode: 'walk', t: 0, target: null, cool: 0 }); }
+    for (let i = 0; i < NC; i++) { const c = deps.makeCar({ model: i % 4, paint: [0x1a1c22, 0xc8102e, 0xe8e8e4, 0x2a5a9a, 0x6a6e74, 0x2a6a3a][i % 6] }); life.add(c); const sol = deps.solid(0, 0.1, 0, 0.1); sol.off = true; sols.push(sol);
+      cars.push({ c, sol, route: i % 2 ? 'A' : 'V', s: 0, v: 0, stop: -1, wait: 0, done: false, ped: null }); }
+  }
+  // the cars' two laps: Vertrek (up on the deck, a stop in the Kiss & Ride lane) and Aankomst (a stop at the taxi kerb); both
+  // go round the ring road and back in at the top. The deck's lane change into the kerb lane is part of the line.
+  let LAP = null;
+  function laps() {
+    if (LAP) return LAP;
+    const pts = (Q, a = 0, b = Q.L, step = 3) => { const o = []; for (let s = a; s <= b; s += step) { const p = H.rampAt(Q, s); o.push([p.x, p.z]); } return o; };
+    const ring = [[XA - 344, ZA - 1], [XW + 1.75, ZA - 7], ...pts(CR, 0, CR.L, 2), [EX - 40, ZR], ...pts(RM, 0, RM.L, 2)];
+    const V = [[XWL, ZR + 24], [XE, ZR + 40], [XE, ZS], ...pts(VK, 0, VK.L, 2), [xOf(30), ZV - 2.2], [xOf(KR.u0 - 14), ZV - 2.2], [xOf(KR.u0), KR.z], [xOf(KR.u1), KR.z], [xOf(KR.u1 + 14), ZV - 2.2], [xOf(V3 + 4), ZV - 2.2], [XA - 340, ZV - 2.2], ...ring];
+    const A = [[XWL, ZR + 24], [XWL, ZS], ...pts(AK, 0, AK.L, 2), [xOf(T0 - 16), ZA - 2.2], [xOf(T0 - 4), SV.z], [xOf(T1), SV.z], [xOf(T1 + 12), ZA - 2.2], ...ring];
+    const close = (P) => H.lineOf([...P, P[0]]);
+    const LV = close(V), LA = close(A), stopAt = (Q, x0, x1) => { let best = 0; for (let s = 0; s < Q.L; s += 1) { const p = H.rampAt(Q, s); if (p.x < x0 && p.x > x1) { best = s; break; } } return best; };
+    return (LAP = { V: LV, A: LA, kr0: stopAt(LV, xOf(KR.u0 + 8), xOf(KR.u1)), sv0: stopAt(LA, xOf(T0 + 4), xOf(T1)) });
+  }
+
+  // ---- the ground: the deck, then nothing but flat polder
+  function ground(x, z) { if (!g || !g.visible) return 0; const u = XA - x; if (u < V0 - 1 || u > V3 + 1) return 0; const zz = z - ZV; if (zz < -5.2) return 0; if (zz < 5.4 || (u > V1 - 2 && u < V2 + 2 && z < TZ + 0.2)) return yVert(x); return 0; }
+
+  // ---- show / start
+  function show(on) {
+    if (on && !g) build(); if (!g) return; g.visible = on; for (const q of sols) q.off = !on; for (const c of cars) c.sol.off = !on;
+    if (on) { fig.paid = false; fig.arm.rotation.z = 0; fig.barSol.off = false; R.kr = 0; R.krZone = null; R.boa = null; R.krFined = 0; placeTraffic(); }
+    if (fig.pa) fig.pa.visible = false;
+  }
+  function placeTraffic() {
+    const L = laps(); cars.forEach((k, i) => { const Q = L[k.route]; k.s = (i * 0.37 + 0.1) * Q.L % Q.L; k.v = 7; k.wait = 0; k.done = false; k.stop = k.route === 'V' ? L.kr0 + (i % 3) * 18 : L.sv0 + (i % 2) * 30; });
+    walkers.forEach((w, i) => { w.on = false; w.t = 0.4 + i * 0.6; w.ride = null; });
+    boas.forEach((b, i) => { b.mode = 'walk'; b.x = b.deck ? xOf(150 + i * 20) : xOf(200); b.target = null; b.cool = 0; b.p.visible = true; });
+  }
+  function start(job) {
+    if (fig.pa) fig.pa.visible = false; R.paWalk = null;
+    if (job && job.kind === 'pickup' && deps.makePa) { if (!fig.pa) { fig.pa = deps.makePa(); g.add(fig.pa); } const p = fig.pa, d = DOORS[1]; p.visible = true; p.position.set(d.x, d.y, d.z + 0.3); p.rotation.y = Math.PI; }
+  }
+  function arrive() {
+    R.airIn = true; const J = R.job, Bu = deps.buurt();
+    if (J && J.kind === 'pickup') { if (Bu) Bu.setPoint(xOf(175), KR.z, `Vertrek · ${J.who}`); deps.toast('SCHIPTAGAT', `Keep <b>left</b> for <b>Vertrek</b>, up the ramp, and stop in the pink <b>Kiss & Ride</b> lane: ${J.who} comes upstairs (Aankomst means P1, W ${P1_FEE}). ${KR.max} seconds, then a BOA comes for you.`, 6.5); }
+    else if (J) { if (Bu) Bu.setPoint(xOf(175), KR.z, 'Vertrek'); deps.toast('SCHIPTAGAT', `${J.who} has a plane to catch. Keep <b>left</b> for <b>Vertrek</b>, up the ramp, and stop in the pink <b>Kiss & Ride</b> lane. ${KR.max} seconds max: there are BOAs.`, 6.5); }
+    else { if (Bu) Bu.setPoint(OPRIT.x, OPRIT.z, 'A4 oprit'); deps.toast('SCHIPTAGAT', 'Vertrek left and up, Aankomst right. One way round: at the end the A4 oprit home, or the ring road back for another go.', 5); }
+  }
+  const toOprit = () => { const Bu = deps.buurt(); if (Bu) Bu.setPoint(OPRIT.x, OPRIT.z, 'A4 oprit'); };
+
+  // ---- per frame. Returns true when the trip ended this frame.
+  const tmp = { x: 0, z: 0 };
+  function update(dt, veh, van) {
+    const B = veh.B, sp = Math.abs(B.v), J = R.job, vy = van.position.y;
+    if (!R.airIn && B.z > G.SEDGE + 16 && B.x < EX + 30 && B.x > XW - 20) arrive();
+    life.visible = !!R.airIn; for (const k of cars) if (!R.airIn) k.sol.off = true;
+    if (R.airIn) { walk(dt); boaTick(dt, B, sp, vy); traffic(dt, B, vy); }
+    if (fig.pa && fig.pa.visible && deps.animate) deps.animate(fig.pa, R.paWalk ? 1.6 : 0, dt);
+    // the slagboom
+    { const near = Math.abs(B.x - P1.bar) < 3.4 && B.z < ZA - 4.4 + 0.6 && B.z > ZA - 9.5;
+      if (near && !fig.paid && !R.asking && B.z > ZA - 7.5) { R.asking = true; B.v = 0;
+        deps.choice('P1 · Kort Parkeren', `The machine wants W ${P1_FEE} before the arm goes up.${J && J.kind === 'pickup' ? ` ${J.who} said he would wait at Aankomst.` : ''}`, [`Pay W ${P1_FEE}`, 'Drive on'], (i) => { R.asking = false; if (i === 0) { if (deps.pay && deps.pay(P1_FEE)) { fig.paid = true; fig.barSol.off = true; deps.beep(880, 0.08, 'triangle', 0.04); } else deps.toast('P1', 'Not enough Wilders. The arm stays down.', 2.4); } B.z = Math.max(B.z, ZA - 4.4 + 0.8); }); }
+      fig.arm.rotation.z += ((fig.paid ? 1.45 : 0) - fig.arm.rotation.z) * Math.min(1, dt * 3); }
+    // the zones: Kiss & Ride up on the deck, the stopverbod at Aankomst. The clock runs while the van stands in one.
+    const u = uOf(B.x), inKR = u > KR.u0 && u < KR.u1 && Math.abs(B.z - KR.z) < 2.3 && Math.abs(vy - VUP) < 0.7, inSV = u > SV.u0 && u < SV.u1 && Math.abs(B.z - SV.z) < 2.1 && vy < 0.6;
+    const zone = inKR ? KR : inSV ? SV : null, standing = zone && sp < 1.2;
+    if (zone !== R.krZone) { R.krZone = zone; R.kr = 0; }
+    if (standing && !state.inDialogue && !R.asking && !state.inPC) R.kr += dt; else if (!zone) R.kr = 0;
+    if (standing && R.kr > zone.max && !R.boa) sendBoa(B, zone);
+    // the job at the kerb
+    if (J && !J.done && !R.asking && !state.inDialogue) {
+      const atP = Math.abs(B.x - P1.bay.x) < 4.6 && Math.abs(B.z - P1.bay.z) < 2.4 && vy < 0.6 && sp < 1.6;
+      if (J.kind === 'pickup' && !J.aboard) {
+        if (inKR && sp < 1.2 && fig.pa) { // he comes out of the doors and walks to the van
+          tmp.x = B.x; tmp.z = KERB + 0.9; const p = fig.pa.position, dx = tmp.x - p.x, dz = tmp.z - p.z, d = Math.hypot(dx, dz);
+          if (d > 0.8) { R.paWalk = true; const st = Math.min(d, 1.7 * dt); p.x += dx / d * st; p.z += dz / d * st; fig.pa.rotation.y = Math.atan2(dx, dz); }
+          else aboard(false);
+        } else if (atP) aboard(true);
+        else if (R.paWalk && fig.pa) R.paWalk = false; // Eddy drove on: he stands and waits where he is
+      } else if (J.kind === 'drop' && inKR && sp < 1.2) { B.v = 0; J.done = true; deps.beep(523, 0.12, 'triangle', 0.05);
+        if (deps.makePa) { if (!fig.pa) { fig.pa = deps.makePa(); g.add(fig.pa); } const p = fig.pa; p.visible = true; p.position.set(B.x, VUP + 0.18, KERB + 0.9); R.paWalk = 'off'; }
+        (deps.dialogue || ((l, cb) => cb()))(J.lines || [[J.who, 'This is me. Vertrek. Do not wait, I hate goodbyes.']], () => { toOprit(); deps.toast(`${J.who.toUpperCase()} IS OFF`, 'Through the sliding doors and gone. Drive on: one way round, the A4 oprit at the end.', 4.5); if (J.onDone) J.onDone(); }); }
+    }
+    if (R.paWalk === 'off' && fig.pa && fig.pa.visible) { const p = fig.pa.position, d0 = DOORS.reduce((a, d) => (Math.abs(d.x - p.x) < Math.abs(a.x - p.x) ? d : a)), dx = d0.x - p.x, dz = d0.z - p.z, d = Math.hypot(dx, dz); if (d < 0.6) { fig.pa.visible = false; R.paWalk = null; } else { p.x += dx / d * 1.5 * dt; p.z += dz / d * 1.5 * dt; fig.pa.rotation.y = Math.atan2(dx, dz); } }
+    // the A4 oprit: home (with or without the passenger: the trip ends here)
+    fig.opritPad.material.opacity = 0.3 + Math.sin(R.t * 5) * 0.15;
+    if (Math.abs(B.x - OPRIT.x) < 7 && Math.abs(B.z - OPRIT.z) < 4 && !R.asking && !state.inDialogue) {
+      if (C.pol.close(B)) { if (!R.parkWarn) { R.parkWarn = true; deps.toast('NIET NU', 'Not with the politie right behind you.', 2.4); } return false; }
+      const waiting = J && J.kind === 'pickup' && !J.aboard;
+      if (waiting) { R.asking = true; B.v = 0; deps.choice('A4 oprit', `${J.who} is still waiting at Schiptagat. Go home without him?`, ['Go home', 'Turn back'], (i) => { R.asking = false; if (i === 0) C.finish(true); else { B.z += 9; B.h = Math.PI; } }); return false; }
+      C.finish(true); return true;
+    }
+    return false;
+  }
+  function aboard(p1) {
+    const J = R.job, B = C.veh().B; B.v = 0; J.aboard = true; R.paWalk = null; if (fig.pa) fig.pa.visible = false; deps.beep(660, 0.1, 'triangle', 0.05); if (J.onAboard) J.onAboard();
+    const pre = J.who === 'Freddy Sr.' ? (!p1 ? [['Freddy Sr.', 'VERTREK?! I land at Aankomst, Eddy. I just walked up two escalators with a sombrero and the duty-free.'], ['Eddy Jr.', 'Aankomst is P1, Pa. Fifteen Wilders.'], ['Freddy Sr.', '...That is my son. Freddy\'s Rule Number One: never pay to wait. I taught you well.'], ['Freddy Sr.', 'Now DRIVE, before that BOA with the little cap writes us both up.']] : [['Freddy Sr.', 'You PAID for P1? Fifteen Wilders to stand still? Who raised you?'], ['Eddy Jr.', 'You did, Pa.'], ['Freddy Sr.', 'Then I failed. Next time, Vertrek. Everybody picks up at Vertrek.']]) : [];
+    (deps.dialogue || ((l, cb) => cb()))([...pre, ...(J.lines || [[J.who, 'There you are.']])], () => { toOprit(); deps.toast(`${J.who.toUpperCase()} IS IN`, 'Suitcases in the back. One way round: down at the end, then straight on for the A4 oprit.', 4.5); });
+  }
+
+  // ---- the BOAs: they walk their beat, and when a van stands too long one walks over and writes it up
+  const LINES = { KR: ['Kiss & Ride, meneer. Kissen en rijden. Niet kissen en wonen.', 'Veertig seconden is veertig seconden. Ik schrijf.', 'Dit is geen camping. Bon.', 'Zo, uitgezoend? Dan gaan we schrijven.'], SV: ['Stopverbod! Gele streep, ziet u die niet?', 'Alleen taxi en bus hier. U bent geen taxi. Bon.', 'Even wachten is ook stilstaan, meneer.'] };
+  const ESC = ['Ja, rij maar door!', 'Volgende keer heb ik je!', 'Ik heb je kenteken, hoor!'];
+  function sendBoa(B, zone) {
+    const deck = zone === KR, b = boas.find((q) => q.deck === deck) || boas[0]; if (!b) { fine(zone); return; }
+    R.boa = { b, zone, x: B.x, z: B.z }; b.mode = 'go'; b.target = { x: B.x, z: deck ? KERB + 0.9 : ZA + 5.4 };
+    if (deps.personSay) deps.personSay(b.p, deck ? 'Meneer! Kiss & Ride!' : 'Hé! Stopverbod!', '#ffd36b', 'BOA Schiptagat');
+  }
+  function fine(zone) {
+    const base = zone === KR ? 95 : 110, amt = Math.round(base * (deps.fineMul ? deps.fineMul() : 1));
+    if (deps.cjib) deps.cjib(amt, zone === KR ? 'Kiss & Ride Schiptagat: te lang stilgestaan' : 'Schiptagat Aankomst: stilstaan bij stopverbod');
+    R.krFined++; R.smart = (R.smart || 0) + amt; deps.beep(330, 0.18, 'square', 0.05);
+    deps.toast('BEKEURD!', `${zone === KR ? `Kiss & Ride means ${KR.max} seconds, not a picnic.` : 'Yellow kerb at Aankomst: stopverbod, taxis and buses only.'} The CJIB sends W ${amt}, plus W 9 administratiekosten.`, 4);
+  }
+  function boaTick(dt, B, sp, vy) {
+    for (const b of boas) {
+      const p = b.p, y = b.deck ? VUP + 0.18 : 0.17, zBeat = b.deck ? KERB + 2.4 : ZA + 6.4; let speed = 0;
+      if (b.mode === 'walk') { const x0 = b.deck ? xOf(T1 - 4) : xOf(T1), x1 = b.deck ? xOf(T0 + 4) : xOf(T0); b.x += b.dir * 1.0 * dt; if (b.x > x1) b.dir = -1; if (b.x < x0) b.dir = 1; p.position.set(b.x, y, p.position.z + (zBeat - p.position.z) * Math.min(1, dt * 2)); p.rotation.y = b.dir > 0 ? Math.PI / 2 : -Math.PI / 2; speed = 1.0; }
+      else if (b.mode === 'go' || b.mode === 'back') { const T = b.target, dx = T.x - p.position.x, dz = T.z - p.position.z, d = Math.hypot(dx, dz);
+        if (b.mode === 'go' && R.boa && R.boa.b === b) { const gone = Math.hypot(B.x - R.boa.x, B.z - R.boa.z) > 3.5 || sp > 2;
+          if (gone) { if (deps.personSay) deps.personSay(p, ESC[Math.floor(Math.random() * ESC.length)], '#ffd36b', 'BOA Schiptagat'); b.mode = 'back'; b.target = { x: p.position.x, z: zBeat }; R.boa = null; R.kr = R.krZone ? R.krZone.max * 0.5 : 0; continue; }
+          if (d < 1.2) { const z = R.boa.zone, L = LINES[z === KR ? 'KR' : 'SV']; if (deps.personSay) deps.personSay(p, L[Math.floor(Math.random() * L.length)], '#ffd36b', 'BOA Schiptagat'); fine(z); b.mode = 'write'; b.t = 2.2; R.boa = null; R.kr = -25; continue; } }
+        if (d < 0.5) { b.mode = 'walk'; b.x = p.position.x; } else { const st = Math.min(d, (b.mode === 'go' ? 2.6 : 1.2) * dt); p.position.x += dx / d * st; p.position.z += dz / d * st; p.position.y = y; p.rotation.y = Math.atan2(dx, dz); speed = b.mode === 'go' ? 2.6 : 1.2; } }
+      else if (b.mode === 'write') { b.t -= dt; if (b.t <= 0) { b.mode = 'back'; b.target = { x: p.position.x, z: zBeat }; } }
+      if (deps.animate) deps.animate(p, speed, dt);
+    }
+  }
+
+  // ---- walkers: out of a door (or a car), to the kerb or the plaza, a pause, back in
+  function spotFor(w) {
+    if (w.deck) return { x: xOf(T0 + 6 + Math.random() * (T1 - T0 - 12)), z: KERB + 1.2 + Math.random() * 6.5, y: VUP + 0.18 };
+    return { x: xOf(T0 + Math.random() * (T1 - T0)), z: ZA + 5.6 + Math.random() * 7, y: 0.17 };
+  }
+  function walk(dt) {
+    for (const w of walkers) {
+      if (!w.on) { w.t -= dt; if (w.t > 0) continue; const d = w.deck ? DOORS[Math.floor(Math.random() * DOORS.length)] : PAV[Math.floor(Math.random() * PAV.length)];
+        w.a = { x: d.x + (Math.random() - 0.5) * 3, z: d.z + (w.deck ? 0 : -2.4), y: d.y }; w.b = spotFor(w); w.back = false; w.on = true; w.wait = 0; w.p.visible = true; w.p.position.set(w.a.x, w.a.y, w.a.z); }
+      const p = w.p.position, T = w.back ? w.a : w.b; if (w.wait > 0) { w.wait -= dt; if (deps.animate) deps.animate(w.p, 0, dt); continue; }
+      const dx = T.x - p.x, dz = T.z - p.z, d = Math.hypot(dx, dz);
+      if (d < 0.4) { if (w.back) { w.on = false; w.p.visible = false; w.t = 1 + Math.random() * 4; w.ride = null; } else { w.back = true; w.wait = 2 + Math.random() * 6; } continue; }
+      const st = Math.min(d, 1.3 * dt); p.x += dx / d * st; p.z += dz / d * st; w.p.rotation.y = Math.atan2(dx, dz); if (deps.animate) deps.animate(w.p, 1.3, dt);
+    }
+  }
+  function passenger(x, z, y, deck) { // somebody gets out of a car at the kerb and walks to the doors
+    const w = walkers.find((q) => !q.on && q.deck === deck) || walkers.find((q) => !q.on); if (!w) return;
+    const d = deck ? DOORS.reduce((a, q) => (Math.abs(q.x - x) < Math.abs(a.x - x) ? q : a)) : PAV.reduce((a, q) => (Math.abs(q.x - x) < Math.abs(a.x - x) ? q : a));
+    w.deck = deck; w.on = true; w.back = true; w.wait = 0.8; w.a = { x: d.x, z: d.z + (deck ? 0 : -2.4), y: d.y }; w.p.visible = true; w.p.position.set(x, y, z);
+  }
+
+  // ---- the cars: follow their lap, brake for whatever is in front (Eddy too), stop at the kerb, let somebody out
+  function traffic(dt, B, vy) {
+    const L = laps(), P = cars.map((k) => { const Q = L[k.route], q = H.rampAt(Q, k.s); return { x: q.x, z: q.z, tx: q.tx, tz: q.tz, y: ground(q.x, q.z) }; });
+    cars.forEach((k, i) => {
+      const Q = L[k.route], me = P[i]; let want = uOf(me.x) > V0 && uOf(me.x) < V3 && Math.abs(me.z - ZV) < 6 ? 7 : 10;
+      const ahead = (x, z, y, gap) => { const dx = x - me.x, dz = z - me.z, a = dx * me.tx + dz * me.tz, lat = Math.abs(dx * me.tz - dz * me.tx); return a > 0 && a < gap && lat < 2.4 && Math.abs(y - me.y) < 2; };
+      for (let j = 0; j < cars.length; j++) if (j !== i && ahead(P[j].x, P[j].z, P[j].y, 9)) want = 0;
+      if (ahead(B.x, B.z, vy, 10)) want = 0;
+      // the stop: Vertrek cars in the Kiss & Ride lane (not where Eddy stands), Aankomst cars at the taxi kerb
+      const dS = (k.stop - k.s + Q.L) % Q.L;
+      if (!k.done && dS < 14) { if (Math.hypot(B.x - me.x, B.z - me.z) < 9) { k.done = true; } else { want = Math.min(want, dS * 0.7); if (dS < 0.6 && k.v < 0.4) { if (k.wait <= 0) { k.wait = 5 + Math.random() * 4; const deck = k.route === 'V'; passenger(me.x - me.tz * 0 , deck ? KERB + 1 : ZA + 5.4, deck ? VUP + 0.18 : 0.17, deck); } k.wait -= dt; if (k.wait <= 0.05) { k.done = true; k.wait = 0; } else want = 0; } } }
+      k.v += Math.max(-9 * dt, Math.min(3 * dt, want - k.v)); const was = k.s; k.s = (k.s + k.v * dt) % Q.L; if (k.s < was) { k.done = false; if (Math.random() < 0.3) k.route = k.route === 'V' ? 'A' : 'V', k.s = 0, k.stop = k.route === 'V' ? L.kr0 + Math.floor(Math.random() * 4) * 20 : L.sv0 + Math.floor(Math.random() * 3) * 30; }
+      const q = H.rampAt(L[k.route], k.s), y = ground(q.x, q.z), q2 = H.rampAt(L[k.route], k.s + 2.5), y2 = ground(q2.x, q2.z), h = Math.atan2(q.tx, q.tz);
+      k.c.position.set(q.x, y, q.z); k.c.rotation.set(0, h - Math.PI / 2, Math.atan2(y2 - y, 2.5));
+      const hx = Math.abs(q.tx) * 2.2 + Math.abs(q.tz) * 0.95, hz = Math.abs(q.tz) * 2.2 + Math.abs(q.tx) * 0.95; Object.assign(k.sol, { minx: q.x - hx, maxx: q.x + hx, minz: q.z - hz, maxz: q.z + hz });
+      k.sol.off = Math.abs(y - vy) > 2; // a car up on the deck is no wall for a van down below
+    });
+  }
+
+  // ---- what the HUD says
+  function hud() {
+    const J = R.job, z = R.krZone, B = C.veh().B;
+    if (z && R.kr > 0.4) { const left = Math.max(0, Math.ceil(z.max - R.kr)); return `${z === KR ? '<b>Kiss & Ride</b>' : '<b>Stopverbod</b> (taxi)'} · <b style="color:${left < 10 ? '#ff6a5a' : '#ffd36b'}">${left} s</b>${R.boa ? ' · <b>BOA on the way!</b>' : ''}`; }
+    if (J && !J.done && !(J.kind === 'pickup' && J.aboard)) return R.paWalk === true ? `${J.who} is coming out · stay put` : `Schiptagat: keep <b>left</b> for <b>Vertrek</b>, stop in the pink Kiss & Ride lane · P1 W ${P1_FEE}`;
+    return `Schiptagat · one way round · <b>A4 oprit</b> ${Math.max(0, Math.round(Math.abs(OPRIT.x - B.x) + Math.abs(OPRIT.z - B.z)))} m`;
+  }
+  const bounds = () => ({ x1: EX + 30, z1: TZ + 2 });
+  return { lines: () => ({ AF, RM, AK, VK, CR, VL, OP, ...laps() }), build, show, start, update, ground, hud, bounds, get on() { return !!(g && g.visible); }, OPRIT, P1, KR, SV, ZA, ZV, ZR, ZS, EX, XA, XW, KERB, TZ, DOORS, xOf, cars, boas, walkers, _fig: fig };
+}
