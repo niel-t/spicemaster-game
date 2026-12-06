@@ -14,7 +14,7 @@
 //   · at the west end both run down onto one plain, one way only, and turn north: straight on is the A4 oprit home, right is
 //     the ring road along the top, back east to the entrance for another go
 // The job (js/freddy.js) is the same as before: { kind: 'pickup' | 'drop', who, lines, onAboard, onDone, onHome }.
-import { klinker, surface, LOW } from './richtex.js';
+import { klinker, surface, LOW, mergeStatic } from './richtex.js';
 import { IS_PHONE } from './mobile.js';
 
 const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -230,7 +230,7 @@ export function createSchiptagat(C) {
     { const arm = new THREE.Group(), a = deps.kit(); for (let i = 0; i < 6; i++) a.box(1.0, 0.1, 0.1, i % 2 ? 0xd8202a : WH, 0.5 + i, 0, 0); arm.add(a.build()); arm.position.set(P1.bar - 3.2, 1.05, ZA - 6.6); g.add(arm); fig.arm = arm; }
     board([['P1  Kort Parkeren', 52], [`W ${P1_FEE} · ophalen bij Aankomst`, 32]], 6.5, 2.0, P1.bar + 6, 3.0, ZA - 5.6, Math.PI); post(P1.bar + 6, ZA - 5.5, 2.6);
     for (let x = P1.x0; x < P1.x1 + 28; x += 2.5) K.box(0.06, 1.6, 0.06, 0x6a6e74, x, 0.8, P1.z0 - 0.25);
-    for (let i = 0; i < 7; i++) { const c = deps.makeCar({ model: i % 3, paint: [0x8a8e94, 0x1a1c22, 0xe8e8e4, 0x7a2a2a, 0x2a4a7a, 0xd8c8a0, 0x3a5a3a][i] }); c.position.set(P1.x0 + 4.4 + i * 9.8 + (i % 2) * 2.8, 0, P1.z0 + (i % 2 ? 2.6 : 12.6)); c.rotation.y = Math.PI / 2 * (i % 2 ? 1 : -1); g.add(c); }
+    for (let i = 0; i < 7; i++) { const c = deps.makeCar({ model: i % 3, paint: [0x8a8e94, 0x1a1c22, 0xe8e8e4, 0x7a2a2a, 0x2a4a7a, 0xd8c8a0, 0x3a5a3a][i] }); c.position.set(P1.x0 + 4.4 + i * 9.8 + (i % 2) * 2.8, 0, P1.z0 + (i % 2 ? 2.6 : 12.6)); c.rotation.y = Math.PI / 2 * (i % 2 ? 1 : -1); parkedG().add(c); }
     S(XA - 336, P1.bar - 3.2, ZA - 5.4, ZA - 4.9); S(P1.bar + 3.2, XA - 2, ZA - 5.4, ZA - 4.9); S(P1.x0 - 0.5, P1.x0, P1.z0, ZA - 5.4); S(P1.x1 + 27.5, P1.x1 + 28, P1.z0, ZA - 5.4); S(P1.x0, P1.x1 + 28, P1.z0 - 0.5, P1.z0);
     fig.barSol = S(P1.bar - 3.2, P1.bar + 3.2, ZA - 6.9, ZA - 6.3);
     // ---- the deck's walls, the plaza's bollards, the kerbs nobody drives over
@@ -257,22 +257,55 @@ export function createSchiptagat(C) {
   // tower and porte-cochère; the platform with stands, ground crew and three aircraft at the gates; a hangar, the fire station, a
   // turning radar, and a real runway with its markings where a plane takes off now and then.
   const RWZ = TZ + 178, RWW = 45, RWX0 = XW - 260, RWX1 = EX + 180; // the runway: along x behind the terminal
-  function plane(K, x, y, z, ry, liv, sc = 1, opt = {}) { // nose along +x before ry; y: the wheels
-    const c = Math.cos(ry), s = Math.sin(ry), P = (lx, lz) => [x + (lx * c + lz * s) * sc, z + (-lx * s + lz * c) * sc], WH = 0xf4f4f0, DK = 0x26303a, GR = 0x8a8e94;
-    const B = (w, h, d, col, lx, ly, lz, dry = 0, rz = 0) => { const [px, pz] = P(lx, lz); K.box(w * sc, h * sc, d * sc, col, px, y + ly * sc, pz, ry + dry, 0, rz); };
-    const Cy = (rt, rb, h, col, lx, ly, lz, seg = 12, along = true) => { const [px, pz] = P(lx, lz); if (along) K.cyl(rt * sc, rb * sc, h * sc, col, px, y + ly * sc, pz, seg, 0, ry, -Math.PI / 2); else K.cyl(rt * sc, rb * sc, h * sc, col, px, y + ly * sc, pz, seg); };
-    const FY = 4.2; // the fuselage's axis above the wheels
-    Cy(2, 2, 32, WH, 0, FY, 0, 16); Cy(0.5, 2, 5, WH, 18.5, FY, 0, 16); Cy(2, 0.5, 8, WH, -20, FY + 0.5, 0, 14); // body, nose, tail cone
-    B(26, 0.36, 4.06, DK, 0, FY + 0.65, 0); B(1.2, 0.55, 3.2, DK, 17.4, FY + 1.0, 0); B(30, 0.5, 4.08, liv, -1, FY - 0.55, 0); // window band, cockpit, cheatline
-    for (const sd of [-1, 1]) { B(8, 0.4, 16, WH, -3.7, FY - 1.2, sd * 9.5, sd * 0.42); B(4.2, 1.4, 0.3, liv, -6.5, FY - 0.5, sd * 17.3); // swept wings and winglets
-      Cy(1.15, 1.0, 4.6, 0xd8dade, 1.5, FY - 2.2, sd * 6.5, 14); Cy(0.75, 0.75, 0.3, 0x2a2e34, 3.85, FY - 2.2, sd * 6.5, 14); B(2.6, 0.9, 0.3, 0xd8dade, 0.6, FY - 1.5, sd * 6.5); // engines on pylons
-      B(4, 0.3, 6, WH, -20, FY + 0.8, sd * 3.6, sd * 0.3); }
-    B(6, 6.4, 0.4, liv, -19.5, FY + 4.4, 0, 0, 0.35); if (opt.logo !== false) B(2.2, 2.2, 0.44, 0xf2c31a, -19.6, FY + 4.6, 0); // the fin and its logo
-    for (const [lx, lz] of [[14, 0], [-2, 2.2], [-2, -2.2]]) { Cy(0.12, 0.12, FY - 1.2, GR, lx, (FY - 1.2) / 2 + 0.6, lz, 6, false); Cy(0.6, 0.6, 0.5, 0x1a1a1e, lx, 0.6, lz, 10, false); } // the gear
+  // (2026-12-06, Tristan: "create real planes") an airliner the size of a Kaasbus A320: a lathed fuselage in a painted livery (windows,
+  // doors, cheatline, the airline's name), swept tapered wings with winglets, a swept fin with the logo, nacelles with a fan face, the gear.
+  // Nose along +x, wheels on y = 0. Materials are shared per colour, so a group of them merges into a few draw calls (mergeStatic).
+  const JM = {}; const jmat = (k, f) => JM[k] || (JM[k] = f());
+  const lamC = (c) => jmat('c' + c, () => deps.lam({ color: c }));
+  function liveryTex(liv, name, reg) {
+    return jmat('t' + name, () => { const W = 256, Hh = 1024, c = cv(W, Hh, (gx) => {
+      const col = '#' + liv.toString(16).padStart(6, '0'), U = (u) => u * W, V = (v) => (1 - v) * Hh;
+      gx.fillStyle = '#f4f5f2'; gx.fillRect(0, 0, W, Hh); gx.fillStyle = '#c9ccd0'; gx.fillRect(U(0.14), 0, U(0.22), Hh); // white top, grey belly
+      for (const [a, b] of [[0.012, 0.05], [0.45, 0.488]]) { gx.fillStyle = col; gx.fillRect(U(a), V(0.86), U(b - a), Hh * 0.8); } // the cheatline both sides
+      gx.fillStyle = col; gx.fillRect(U(0.6), V(0.14), U(0.26), Hh * 0.1); // the tail end of the top in the livery colour
+      gx.fillStyle = '#1e2832'; for (let v = 0.2; v < 0.82; v += 0.0145) for (const u of [0.963, 0.528]) { if (Math.abs(v - 0.48) < 0.03) continue; gx.fillRect(U(u) - 3, V(v) - 4, 6, 7); } // passenger windows
+      for (const u of [0.935, 0.555]) { gx.fillRect(U(u) - 7, V(0.925) - 10, 14, 12); } gx.fillRect(U(0.72), V(0.93) - 8, U(0.06), 9); // the cockpit windows wrapping over the nose
+      gx.strokeStyle = '#8a9098'; gx.lineWidth = 2; for (const v of [0.2, 0.47, 0.84]) for (const u of [0.96, 0.53]) gx.strokeRect(U(u) - 8, V(v) - 18, 14, 26); // doors
+      gx.fillStyle = col; gx.font = '900 21px Arial Black, Impact, sans-serif'; gx.textAlign = 'center'; gx.textBaseline = 'middle';
+      for (const [u, rot] of [[0.918, 1], [0.575, -1]]) { gx.save(); gx.translate(U(u), V(0.5)); gx.rotate(Math.PI / 2); gx.scale(1, rot < 0 ? 1 : -1); gx.fillText(name, 0, 0); gx.restore(); } // the name above the windows, each side reading nose-first
+      gx.fillStyle = '#5a6068'; gx.font = '700 12px Arial'; for (const [u, rot] of [[0.985, 1], [0.512, -1]]) { gx.save(); gx.translate(U(u), V(0.16)); gx.rotate(Math.PI / 2); gx.scale(1, rot < 0 ? 1 : -1); gx.fillText(reg, 0, 0); gx.restore(); } });
+      return deps.lam({ map: tex(c) }); }); }
+  function finMat(liv) { return jmat('f' + liv, () => { const c = cv(256, 256, (gx, w, h) => { gx.fillStyle = '#' + liv.toString(16).padStart(6, '0'); gx.fillRect(0, 0, w, h); gx.fillStyle = '#f6c900'; gx.beginPath(); gx.moveTo(w * 0.28, h * 0.62); gx.lineTo(w * 0.78, h * 0.42); gx.lineTo(w * 0.7, h * 0.74); gx.closePath(); gx.fill(); gx.fillStyle = '#e8a800'; for (const [x, y, r] of [[0.55, 0.55, 0.04], [0.66, 0.6, 0.025], [0.48, 0.63, 0.02]]) { gx.beginPath(); gx.arc(w * x, h * y, w * r, 0, 7); gx.fill(); } });
+    const t = tex(c); t.repeat.set(1 / 8, 1 / 7.5); t.offset.set(19.5 / 8, 0); return deps.lam({ map: t }); }); } // a cheese wedge on the tail
+  const JG = {}; const jgeo = (k, f) => JG[k] || (JG[k] = f());
+  function makeJet(liv, name, reg) {
+    const J = new THREE.Group(), FY = 4.0, WHT = lamC(0xe4e7ea), GRY = lamC(0x9aa0a8), DK = lamC(0x1c2026), add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; J.add(o); return o; };
+    const body = jgeo('body', () => new THREE.LatheGeometry([[0, -19.6], [0.3, -19.4], [0.75, -18], [1.3, -15.8], [1.75, -13], [1.98, -10], [2.0, -7], [2.0, 11], [1.92, 13.4], [1.68, 15.4], [1.3, 16.9], [0.85, 18], [0.4, 18.7], [0, 19]].map(([r, y]) => new THREE.Vector2(r, y)), 28));
+    add(body, liveryTex(liv, name, reg), 0, FY, 0, 0, 0, -Math.PI / 2);
+    const wingShape = (pts) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) s.lineTo(p[0], p[1]); s.closePath(); return s; };
+    const mirr = (pts, sd) => pts.map(([x, y]) => [x, y * sd]);
+    const wing = (sd) => jgeo('wing' + sd, () => new THREE.ExtrudeGeometry(wingShape(mirr([[3.2, 0], [-4.4, 16.6], [-6.4, 17.2], [-6.2, 2.2], [-5.6, 0]], sd)), { depth: 0.32, bevelEnabled: false }));
+    const stab = (sd) => jgeo('stab' + sd, () => new THREE.ExtrudeGeometry(wingShape(mirr([[-14.6, 0], [-18.4, 6.0], [-19.6, 6.0], [-19.2, 0]], sd)), { depth: 0.18, bevelEnabled: false }));
+    const fin = jgeo('fin', () => new THREE.ExtrudeGeometry(wingShape([[-11.6, 0], [-17.4, 6.6], [-19.6, 6.6], [-19.7, 0]]), { depth: 0.36, bevelEnabled: false }));
+    const wlet = jgeo('wlet', () => new THREE.ExtrudeGeometry(wingShape([[0, 0], [-1.2, 1.9], [-2.0, 1.9], [-2.0, 0]]), { depth: 0.12, bevelEnabled: false }));
+    for (const sd of [1, -1]) { add(wing(sd), WHT, 0, FY - 1.3, sd * 1.4, Math.PI / 2 - sd * 0.07, 0, 0); add(stab(sd), WHT, 0, FY + 0.8, sd * 0.4, Math.PI / 2, 0, 0); add(wlet, finMat(liv), -4.2, FY - 1.1 + 1.3, sd * 18.2, 0, 0, 0); }
+    add(fin, finMat(liv), 0, FY + 1.5, -0.18);
+    const nac = jgeo('nac', () => new THREE.LatheGeometry([[0.98, -2.4], [1.12, -2.0], [1.16, -1.2], [1.12, 0.6], [0.92, 1.7], [0.6, 2.2], [0.3, 2.5]].map(([r, y]) => new THREE.Vector2(r, y)), 20)), fan = jgeo('fan', () => new THREE.CircleGeometry(0.98, 20));
+    for (const sd of [1, -1]) { add(nac, GRY, 1.2, FY - 2.3, sd * 5.8, 0, 0, Math.PI / 2); add(fan, DK, 3.55, FY - 2.3, sd * 5.8, 0, Math.PI / 2, 0); add(jgeo('pyl', () => new THREE.BoxGeometry(3.0, 0.9, 0.28)), WHT, 0.4, FY - 1.55, sd * 5.8); }
+    const strut = jgeo('strut', () => new THREE.CylinderGeometry(0.12, 0.12, FY - 1.6, 6)), wheel = jgeo('wheel', () => new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12));
+    for (const [x, z] of [[14.2, 0], [-1.6, 2.6], [-1.6, -2.6]]) { add(strut, GRY, x, 0.55 + (FY - 1.6) / 2, z); for (const dz of [-0.28, 0.28]) add(wheel, DK, x, 0.55, z + dz, Math.PI / 2); }
+    return J;
+  }
+  const FLEET = [[0x14a0e0, 'KAASAIR', 'PH-KAA'], [0x14499a, 'KAASLAND', 'PH-EDY'], [0xe8862c, 'EDAMJET', 'PH-GDA'], [0x2a7a4a, 'GOUDAVIA', 'PH-GOU']];
+  let fleet = null; const parkedG = () => fig.parked || (fig.parked = new THREE.Group(), g.add(fig.parked), fig.parked); // every parked car, merged per material at the end
+  function plane(K, x, y, z, ry, liv, sc = 1) { // places a modelled airliner (K: unused, kept for the old call sites)
+    const F = FLEET.find((f) => f[0] === liv) || [liv, 'KAASLAND', 'PH-XXX'], j = makeJet(F[0], F[1], F[2]); j.position.set(x, y, z); j.rotation.y = ry; j.scale.setScalar(sc); fleet.add(j); return j;
   }
   function airside(K, S, flat, board, post) {
+    fleet = new THREE.Group(); g.add(fleet);
     const WH = 0xf4f2ec, CON = 0xc4c0b6, STEEL = 0x8a8e94, YEL = 0xf2c31a, CARS = [0x1a1c22, 0xc8102e, 0xe8e8e4, 0x2a5a9a, 0x6a6e74, 0x2a6a3a, 0xd8c8a0, 0x8a8e94];
-    const car = (x, y, z, ry, col) => { K.box(4.2, 0.8, 1.8, col, x, y + 0.6, z, ry); K.box(2.2, 0.6, 1.6, col, x, y + 1.25, z, ry); K.box(2.25, 0.4, 1.62, 0x26303a, x, y + 1.25, z, ry); };
+    const cg = parkedG(); let nCar = 0; // (2026-12-06) the game's own textured car models, merged per material afterwards
+    const car = (x, y, z, ry, col) => { const c = deps.makeCar({ model: nCar++ % 5, paint: col }); c.position.set(x, y, z); c.rotation.y = ry; cg.add(c); };
     // the tower (tall and thin with its wide cabin, like the one at Schiphol), with a turning radar beside it
     { const tx = xOf(300), tz = TZ + 70; K.cyl(2.0, 2.8, 52, 0xe8e8e4, tx, 26, tz, 12); K.cyl(6.0, 3.6, 4.0, 0x2a4a66, tx, 54, tz, 14); K.cyl(6.4, 6.4, 0.6, WH, tx, 56.3, tz, 14); K.cyl(1.4, 1.4, 4, WH, tx, 58.6, tz, 8); K.cyl(0.08, 0.08, 6, 0xd8202a, tx, 63, tz, 5); S(tx - 3, tx + 3, tz - 3, tz + 3);
       for (let i = 0; i < 6; i++) K.box(0.3, 3.4, 0.2, WH, tx + Math.cos(i * 1.047) * 5.4, 54, tz + Math.sin(i * 1.047) * 5.4, -i * 1.047); // the cabin's mullions
@@ -282,7 +315,7 @@ export function createSchiptagat(C) {
       for (let lv = 0; lv <= NL; lv++) { const y = lv * FH; K.box(x1 - x0, 0.5, z1 - z0, CON, cx, y + 0.25, cz);
         if (lv) for (const [px, pz, w, d] of [[cx, z0 + 0.2, x1 - x0, 0.3], [cx, z1 - 0.2, x1 - x0, 0.3], [x0 + 0.2, cz, 0.3, z1 - z0], [x1 - 0.2, cz, 0.3, z1 - z0]]) { K.box(w, 1.0, d, lv % 2 ? 0xb8b2a4 : 0x8a7a6a, px, y + 1.0, pz); K.box(w + 0.02, 0.12, d + 0.02, 0x5a5048, px, y + 1.5, pz); } // parapet and its rail
         if (lv < NL) { for (let x = x0 + 1; x <= x1 - 1; x += 9) for (const z of [z0 + 1, cz, z1 - 1]) K.box(0.6, FH - 0.5, 0.6, 0xa8a49a, x, y + 0.5 + (FH - 0.5) / 2, z);
-          for (let i = 0; i < 9; i++) { const k = (lv * 7 + i * 3) % 11; if (k < 3) continue; car(x0 + 6 + i * 9.4, y + 0.5, i % 2 ? z0 + 4 : z1 - 4, Math.PI / 2, CARS[(lv * 3 + i) % CARS.length]); } // parked cars, nose in
+          for (let i = 0; i < 9; i++) { const k = (lv * 7 + i * 3) % 11; if (k < 3 || (IS_PHONE && (i + lv) % 2)) continue; car(x0 + 6 + i * 9.4, y + 0.5, i % 2 ? z0 + 4 : z1 - 4, Math.PI / 2, CARS[(lv * 3 + i) % CARS.length]); } // parked cars, nose in
           K.box(x1 - x0 - 2, 0.03, 0.14, WH, cx, y + 0.52, cz - 6); K.box(x1 - x0 - 2, 0.03, 0.14, WH, cx, y + 0.52, cz + 6); } }
       for (let x = x0 + 4; x < x1; x += 6) for (const z of [z0 + 6, z1 - 6]) K.box(4.6, 0.12, 2.4, 0x1e2e4e, x, NL * FH + 1.1, z, 0, 0.32, 0); // solar panels on the roof
       for (const x of [x0 + 10, x1 - 10]) { K.cyl(0.12, 0.16, 6, STEEL, x, NL * FH + 3.5, cz, 6); K.box(1.2, 0.2, 0.4, STEEL, x, NL * FH + 6.5, cz); }
@@ -339,7 +372,8 @@ export function createSchiptagat(C) {
       for (const tx of [xOf(T0 + 60), XA + 10]) { flat(tx - 11, tx + 11, TZ + 150, RWZ - RWW / 2, deps.lam({ color: 0x5a5c60 }), 0.013, false); K.box(0.3, 0.02, RWZ - RWW / 2 - TZ - 150, YEL, tx, 0.03, (TZ + 150 + RWZ - RWW / 2) / 2); for (let k = 0; k < 4; k++) K.box(22, 0.02, 0.3, YEL, tx, 0.03, RWZ - RWW / 2 - 6 - k * 0.8); for (let z = TZ + 152; z < RWZ - RWW / 2; z += 30) K.box(0.3, 0.4, 0.3, 0x2a6aea, tx - 12, 0.2, z); } // taxiways, their yellow lines, holding bars, blue lights
       for (let x = xOf(T1 + 60); x < XA + 30; x += 3) K.box(0.05, 2.4, 0.05, 0x6a6e74, x, 1.2, TZ + 151); K.box(XA + 30 - xOf(T1 + 60), 0.05, 0.05, 0x6a6e74, (xOf(T1 + 60) + XA + 30) / 2, 2.4, TZ + 151); } // the fence round the platform
     // a plane of its own that takes off every minute or so (moved in airsideTick)
-    { const kj = deps.kit(); plane(kj, 0, 0, 0, 0, 0x14499a); const jet = new THREE.Group(); jet.add(kj.build()); jet.visible = false; g.add(jet); fig.jet = jet; fig.jetT = 8; }
+    { const jet = new THREE.Group(); jet.add(makeJet(0xc8102e, 'KAASAIR', 'PH-TKO')); jet.visible = false; g.add(jet); fig.jet = jet; fig.jetT = 8; }
+    mergeStatic(fleet); mergeStatic(cg); // the parked aircraft and the cars: a handful of draw calls each
   }
   function airsideTick(dt) {
     if (fig.radar) fig.radar.rotation.y += dt * 1.6;
