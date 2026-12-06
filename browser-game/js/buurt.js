@@ -59,7 +59,9 @@ export const BIZ = [
   { id: 'reis', short: 'Weg Ermee', name: 'Reisbureau Weg Ermee', kind: 'dienst', side: 's', row: 's', n: 16, sign: 'WEG ERMEE', owner: 'Sandra', open: [0, 1, 2, 3, 4], hours: 'Ma–Vr 09:30–17:00',
     blurb: 'Package holidays to Costa del Kaas. Freddy Sr. booked his here.', ad: { head: 'ZON!', big: 'COSTA DEL KAAS', line: '7 nachten v.a. W 299', foot: 'Reisbureau Weg Ermee', bg: '#ff9a2e', fg: '#1a2a5a' } },
   { id: 'makelaar', short: 'Duur & Zn', name: 'Makelaardij Duur & Zn', kind: 'dienst', side: 's', row: 's', n: 18, sign: 'DUUR & ZN', owner: 'Mr. Duur', open: [0, 1, 2, 3, 4], hours: 'Ma–Vr 09:00–17:00',
-    blurb: 'Every flat in Kaasland is "charming". Every price is "a steal". Viewings at 9 a.m., 40 people per viewing.', ad: { head: 'TE KOOP', big: 'BOVENWONING', line: '18 m² · W 495.000', foot: 'Duur & Zn · charmant', bg: '#1a1a1a', fg: '#f2c14e' } },
+    blurb: 'Every flat in Kaasland is "charming". Every price is "a steal". Viewings at 9 a.m., 40 people per viewing.', ad: { head: 'TE KOOP', big: 'BOVENWONING', line: '18 m² · W 495.000', foot: 'Duur & Zn · charmant', bg: '#1a1a1a', fg: '#f2c14e' } },  // (2026-12-06) the old diamond factory past the white bridge (js/kaassan.js builds it; main.js leaves its stretch of the row free)
+  { id: 'kaassan', short: 'Kaassan', name: 'Kaassan Diamonds', kind: 'winkel', side: 's', x0: 60.4, x1: 89.6, owner: 'the Kaassan family, polishing since 1879', open: ALL, hours: '09:00–17:00',
+    blurb: 'The brick diamond factory on the water. Big watches from houses with silly names, diamonds cut on the premises, and a free tour of the slijperij for anyone who asks.', ad: { head: 'GRATIS RONDLEIDING', big: 'KAASSAN', line: 'Diamanten · horloges', foot: 'Kipkruidenkade · sinds 1879', bg: '#14284a', fg: '#f4fbff' } },
 ];
 const byId = Object.fromEntries(BIZ.map((b) => [b.id, b]));
 // main.js asks while it builds a house: row 'nw' (between Schmatzel and the warehouse), 'ne' (east of the parking), 's' (across the canal)
