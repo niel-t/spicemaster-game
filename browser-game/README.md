@@ -70,7 +70,7 @@ On phones the page can't zoom or scroll, it respects notches (safe areas) and th
 | `js/mission.js` | Mission engine (Neon Vice rules): builds the chosen level on a 1 m cell grid, Lampas AI, weapons, kit, kluis, HUD, results. Only one level is in the scene at a time |
 | `js/levels/*.js` | One file per mission: grid layout, rooms + floors, doors, glass, furniture, spawns (incl. boss), loot, entry point, van arrival, texts, bounds, mood lighting and unique props (`decorate`). `spekbuurt.js`, `kroketkade.js`, `uitjesbuurt.js` |
 | `js/economy.js` | The spice economy: market days, the Kruidenbeurs (prices, news, trends), warehouse stock. main.js creates it (`econ`), shows its PC tab and calls `econ.update()` in the hub loop |
-| `js/drive.js` | The Oofmobiel drive between districts: a top-down city level with its own scene, camera, traffic, pedestrians, Lampas chase cars, HUD and minimap. main.js only starts it and renders it while it runs |
+| `js/rit.js` | The Oofmobiel drive between districts, in 3D in the same world: the home street to the A10 oprit, the snelweg (ring and district motorways, trucks, roadworks, flitsers, rival rammers, the snelweg politie in `js/snelpolitie.js`), the afrit and the yellow ring. Same `start()` / `onDone()` contract as the old top-down `js/drive.js` it replaced |
 | `js/vehicles.js` | Shared vehicle models: the Oofmobiel (blue T5-style van) and the eight street cars, with physically based paint, glass, rubber and chrome. Used by the hub (`car()` in main.js, the parked van), the missions (garage cars, the drive-in van) and the Oofmobiel drive |
 | `js/levels/props.js` | Shared level dressing: rain, puddles, canal water, glow sprites and street furniture letters (lamps, bollards, bikes, planters, benches, bistro tables) |
 | `js/characters.js` | Neon Vice-style characters for three.js: skinned low-poly models with painted faces and clothes, idle/walk poses, the cast's looks (`LOOKS`). Keeps the old `makePerson()` contract (`userData.arms/legs/head/body`). `makePerson` builds every character with it: a named look (`ps2: LOOKS.eddyJr`) or one derived from the old options by `lookFromPerson` (Lampas get tracksuits, bosses suits); `ps2: false` keeps the old capsule figure |
@@ -105,17 +105,17 @@ Progress is saved per level (`state.owned`, `state.lootTaken`); old saves with `
 To add a mission: copy a file in `js/levels/`, add it to `LEVELS` in `js/mission.js`, and launch it with `mission.enter(id)`.
 
 ## Oofmobiel drive (district transitions)
-Once Kipkruidenkwartier is yours, open the van map (get in the Oofmobiel), click an Oude Kaaswijk territory and press
-**Drive to Oude Kaaswijk**. The camera goes straight overhead and you drive the blue van from Eddy & Zn across the city:
-- **Controls:** W / ↑ gas, S / ↓ brake and reverse, A D steer, Shift handbrake (drift), **E / Space honk**, Backspace restart.
-  Controller and touch: point the left stick (or left thumb) where you want to go and the van drives there; A / ACTIE honks.
-- **Honking** makes pedestrians press themselves against the wall and cars pull over. Run someone over and it costs W 15 smartengeld.
-- **De Grote Gracht** cuts the city in half. Only some bridges are down ("BRUG OPEN" means take another one) and there are road works.
-  Drive into the canal and a tow truck fishes you out (−20% van health).
-- **Hinderlaag:** cross into Oude Kaaswijk and Lampas cars come to ram you. Slam them into walls (or into them, faster than they hit you) to wreck them: W 50 each.
-- **Arrive** by parking (slowly) in the yellow ring on the Frietwijk plaza. Pay: W 250 delivery fee + an on-time bonus (par 1:00) + Lampas bounties − smartengeld.
-  If the van's health bar hits zero, try again or go home. The best time is saved in `state.drives`.
-- Test hook: `__sme.startDrive()` jumps straight into the drive; `__sme.oofDrive` exposes its state.
+Every trip in the Oofmobiel (a raid, the day's delivery run, a drive to a district or to Schiptagat) is driven in 3D, in the
+same world as the borrowed cars (`js/rit.js`, which replaced the old top-down `js/drive.js`). Pick the trip on the van map
+or the PC map; that only **plans the route**. Then:
+1. **De straat:** get in the van (E) and drive the home street east, through Kroketkade, to the **A10 oprit** (the yellow light and the arrow on the screen edge point the way).
+2. **De snelweg:** every trip starts on the A10 ring and turns onto its district's motorway: afrit S100 of the ring for Oude Kaaswijk, the A8 for Hipsterheuvel, the A1 for the docks, the A5 for De Zandwijk, the A4 for Schiptagat. Three lanes and a vluchtstrook, trucks on the right, roadworks that close a lane, flitspalen and flitsbussen.
+3. **De afrit:** take the exit on the right, up the ramp to the crossing road, turn right and park (slowly) in the **yellow ring**: the raid, the delivery or the pick-up starts. Miss the afrit and it's the next one and back; at the top, turning left takes you over the snelweg and back the other way, and at the knooppunt you can turn round for another go or go home.
+- **Controls** (the hint bar shows them): W gas, S brake and reverse, A D steer, **C** cruise control (**+ / −** change it by 5 km/u; braking or a crash switches it off), **B** throw a banana, **H** claxon. Without Garage Mo's turbo the van tops out at 155 km/u.
+- **Flitsers:** past one faster than 120 and it flashes: a CJIB fine, the real tariff. Sound the claxon at one instead and it's bonus Wilders (W 15, W 30 for a bus). A banana on a flitsbus lens blinds it for the rest of the trip, but its two agents may come after you. Give the snelweg politie a reason and they chase the van.
+- **Hinderlaag:** past half-way a rival gang's cars ram the van. Lead them into the roadworks or a truck to wreck them: W 500 each.
+- **Pay** (the day's delivery run, once per work day): W 2.500 + W 500 per wreck + an on-time bonus (par 1:15) + the claxon bonus. The CJIB takes its fines as you go. A drive that isn't the paid run only pays the claxon bonus. If the van's health hits zero, try again or go home. The best time is saved in `state.drives`.
+- **Test hooks:** `__sme.startDrive()` only plans the route (as the map does); `__sme.driveNow()` plans it and goes straight onto the snelweg; `__sme.oofDrive` exposes the drive's state (`active`, `run`, `PARK`).
 
 ## Core loop (spec)
 The loop every feature should feed. Settled by the team on 2026-12-06 (`docs/decisions.md`): **the game starts action-first and turns into a trading game.** Raids win the turf; trade earns the money; by the end of the game the money is the point.

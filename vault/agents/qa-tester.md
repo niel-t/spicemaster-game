@@ -19,7 +19,7 @@ role: qa-tester
 2. Chapter 0 flow: talk to Freddy Sr. → PC → sell junk → buy mixing table → hire Naknik → the first batch (talk to the Naknik) → sell it to Schmatzel.
 3. After Shooki's tour (the Kruidenbeurs stays hidden until then): Kruidenbeurs tab opens, prices show.
 4. Start a mission (Spekbuurt), fight, reload (active reload), restart with Backspace, finish.
-5. Oofmobiel drive: `__sme.startDrive()` only plans the route now. Then `__sme.driveOof()` (Eddy gets in) and drive to the A10 oprit, or skip the street with `__sme.oofDrive.go({ ...__sme.tripPlan.o, skipStreet: true })`. Park in the ring at the end of the afrit.
+5. Oofmobiel drive: `__sme.driveNow()` plans a route and goes straight onto the snelweg (or plan it on the map, get in and drive to the A10 oprit). Take the afrit and park in the yellow ring.
 6. Pause menu: graphics modes, music on/off, controls.
 7. Repeat 1, 4 and 6 on a phone viewport with touch.
 
