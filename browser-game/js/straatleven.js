@@ -13,7 +13,11 @@
 // he blocks them and get angrier the longer it takes, steer round a van that isn't moving through the other lane when it
 // is free, answer his claxon and stop to gawk at a crash. honked(E) and crashed(x, z) are called by main.js.
 
-import { bend } from './rotonde.js';
+// (2026-12-06 rotonde revamp) giving way the Dutch way: a car coming up to a rotonde stops at the haaientanden for a walker on
+// the zebra, for a cyclist on the red fietspad ring (they have right of way), and for whoever is already on the ring coming
+// from its left (Eddy's van included). Walkers on the far pavement cross the arm on the zebra, waiting for a car that is too
+// close to stop. A couple of cyclists (deps.ringBike, not on phones) ride in along an arm, round the fietspad and out again.
+import { bend, ARM, armPoint, armLocal } from './rotonde.js';
 import { LINES, pick, horn, conflict, near } from './verkeer.js';
 
 export function createStraatLeven(deps) {
@@ -28,6 +32,9 @@ export function createStraatLeven(deps) {
       if (deps.bubble) { c.bub = deps.bubble(); g.add(c.bub); c.bub.position.set(0, 2.6, 0); } cars.push(c); }
     for (let i = 0; i < (deps.low ? 5 : 12); i++) { const police = i === 2; const p = deps.passerBy(140 + i * 3, police ? { police: true } : undefined); p.visible = false; folk.push({ p, v: police ? 1.0 : 1.0 + (i % 4) * 0.14, dir: 1, s: null, on: false, wait: 0, police }); } // one agent te voet on the district streets (js/ramming.js)
   }
+  const bikes = [];
+  function buildBikes() { if (bikes.built) return; bikes.built = true; if (!deps.ringBike || deps.low) return;
+    for (let i = 0; i < 2; i++) { const g = deps.ringBike(i); g.visible = false; bikes.push({ g, on: false, wait: 1 + i * 4, v: 0, vmax: 3.6 + i * 0.5, len: g.userData.len || 0.9 }); } }
   const fresh = () => ({ blockT: 0, honkT: 0, sayT: 0, tier: 0, warnT: 0, nmT: 0, rubber: 0, hurry: 0, swerve: null, wait: 0 });
   const shout = (c, list, col = '#e8a33d') => { if (c.bub && deps.say && c.R.sayT <= 0) { deps.say(c.bub, pick(list), col); c.R.sayT = 2.4; } };
   const toot = (c, long) => { const E = deps.eddy(); horn(deps.beep, Math.hypot(c.g.position.x - E.x, c.g.position.z - E.z), long, c.hz); };
@@ -42,6 +49,50 @@ export function createStraatLeven(deps) {
     if (isCar) { if (cars.some((c) => c !== e && c.on && c.s === s && c.dir === e.dir && Math.abs(c.g.position.x - x) < 14)) { hide(e, true); return; }
       e.z0 = s.lanes[e.dir > 0 ? 1 : 0]; e.g.position.set(x, 0, e.z0); e.g.rotation.y = e.dir > 0 ? 0 : Math.PI; e.g.visible = true; e.v = 6; e.off = 0; e.offT = 0; e.R = fresh(); }
     else { e.z0 = s.walks[rnd() < 0.5 ? 0 : 1] + (rnd() - 0.5) * 0.7; if (s.rings && s.ring && s.rings.some((r) => Math.abs(x - r.x) < s.ring.Lw)) { hide(e, false); return; } e.p.position.set(x, 0, e.z0); e.p.rotation.y = e.dir > 0 ? Math.PI / 2 : -Math.PI / 2; e.p.visible = true; }
+  }
+  // a ring cyclist's path: in along arm A on its incoming side, anticlockwise round the fietspad, out along arm B
+  function bikePath(b, s, r) {
+    const D = s.ring.D, R = (D.rb + D.rf) / 2, arms = ['e', 'w', 's'], hwOf = (a) => (a === 's' ? D.hwS : D.hw) - 0.45, OUT = 26;
+    const ins = arms.filter((a) => { const [x, z] = armPoint(r, a, OUT, hwOf(a)); return Math.hypot(x - player.position.x, z - player.position.z) > 24; });
+    if (!ins.length) return false;
+    const A = ins[Math.floor(rnd() * ins.length)], B = arms.filter((a) => a !== A)[Math.floor(rnd() * 2)], VA = hwOf(A), VB = hwOf(B);
+    const t0 = ARM[A] + Math.asin(VA / R); let t1 = ARM[B] - Math.asin(VB / R); while (t1 <= t0 + 0.2) t1 += Math.PI * 2;
+    const uA = Math.sqrt(R * R - VA * VA), uB = Math.sqrt(R * R - VB * VB), L1 = OUT - uA, La = R * (t1 - t0);
+    b.path = { r, A, B, VA, VB, R, t0, uB, L1, La, end: L1 + La + OUT - uB }; b.sp = 0; b.s = s; return true;
+  }
+  function bikeAt(b, sp) { const P = b.path;
+    if (sp < P.L1) { const [x, z] = armPoint(P.r, P.A, P.L1 + Math.sqrt(P.R * P.R - P.VA * P.VA) - sp, P.VA); return [x, z, ARM[P.A] + Math.PI]; }
+    if (sp < P.L1 + P.La) { const t = P.t0 + (sp - P.L1) / P.R; return [P.r.x + Math.cos(t) * P.R, P.r.z - Math.sin(t) * P.R, t + Math.PI / 2]; }
+    const [x, z] = armPoint(P.r, P.B, P.uB + sp - P.L1 - P.La, -P.VB); return [x, z, ARM[P.B]]; }
+  function updateBikes(dt) {
+    buildBikes(); if (!bikes.length) return;
+    const px = player.position.x, pz = player.position.z;
+    for (const b of bikes) {
+      if (!b.on) { b.wait -= dt; if (b.wait > 0) continue; b.wait = 2 + rnd() * 5;
+        let best = null, bd = 55; for (const s of streets) if (s.rings && s.ring && s.ring.D) for (const r of s.rings) { const d = Math.hypot(r.x - px, r.z - pz); if (d < bd && !bikes.some((o) => o.on && o.path.r === r && o.sp < 12)) { bd = d; best = [s, r]; } }
+        if (!best || !bikePath(b, best[0], best[1])) continue; b.on = true; b.v = b.vmax; b.g.visible = true; }
+      const [x0, z0, h0] = bikeAt(b, b.sp), hx = Math.cos(h0), hz = -Math.sin(h0), E = deps.eddy();
+      const dE = (E.x - x0) * hx + (E.z - z0) * hz; let blocked = dE > 0 && dE < b.len + 1.4 + E.r && Math.abs((E.x - x0) * hz - (E.z - z0) * hx) < 0.7 + E.r;
+      if (blocked) { b.held = (b.held || 0) + dt; if (b.held > 4) { blocked = false; } } else b.held = 0; // (ring and wait a moment, then squeeze past)
+      b.v += ((blocked ? 0 : b.vmax) - b.v) * Math.min(1, dt * (blocked ? 8 : 1.5)); b.sp += b.v * dt;
+      const [x, z, h] = bikeAt(b, b.sp); b.g.position.set(x, 0, z); b.g.rotation.y = h; if (deps.pedal) deps.pedal(b.g, b.v, dt);
+      if (b.sp > b.path.end && (Math.hypot(x - px, z - pz) > 27 || b.sp > b.path.end + 40)) { b.on = false; b.g.visible = false; }
+    }
+  }
+  // how far car c may still roll before it has to give way at the rotonde ahead (Infinity: nothing to give way to)
+  function giveWay(c, p) {
+    const S = c.s; if (!S.rings || !S.ring || !S.ring.D) return Infinity;
+    const D = S.ring.D, r = S.rings.find((q) => { const d = (q.x - p.x) * c.dir; return d > 0 && d < D.rw + 16; }); if (!r) return Infinity;
+    const arm = c.dir > 0 ? 'w' : 'e', hw = D.hw, uF = Math.abs(r.x - p.x) - c.half, E = deps.eddy(); let g = Infinity;
+    const at = (stopU) => { if (uF > stopU - 0.4) g = Math.min(g, uF - stopU + 1.5); };
+    for (const b of bikes) if (b.on && b.path.r === r) { const [u, v] = armLocal(r, arm, b.g.position.x, b.g.position.z); if (u > D.ro - 0.8 && u < D.rf + 1.4 && Math.abs(v) < hw + 1.8) at(D.rf + 0.45); }
+    for (const f of folk) if (f.on && f.cross && f.cross.r === r && f.cross.arm === arm) at(D.rf + 2.9);
+    { const [u, v] = armLocal(r, arm, E.x, E.z); if (!E.car && Math.abs(u - D.rf - 1.6) < 1.5 && Math.abs(v) < hw + 0.8) at(D.rf + 2.9); }
+    // already on the ring and coming round from the left: a car, Eddy's van, Eddy himself on the tarmac
+    const onRing = (x, z, mv) => { const dx = x - r.x, dz = z - r.z, d = Math.hypot(dx, dz); if (d < D.ra || d > D.ro + 0.3 || !mv) return false; const t = Math.atan2(-dz, dx), w = Math.atan2(Math.sin(t - ARM[arm]), Math.cos(t - ARM[arm])); return w > -1.3 && w < 0.35; };
+    if (onRing(E.x, E.z, !E.car || Math.abs(E.v || 0) > 0.5)) at(D.ro + 0.6);
+    for (const o of cars) if (o !== c && o.on && o.s === S && onRing(o.g.position.x, o.g.position.z, o.v > 0.5)) at(D.ro + 0.6);
+    return g;
   }
   function hide(e, isCar) { e.on = false; e.wait = 0.6 + rnd() * 2; if (isCar) { e.g.visible = false; e.sol.off = true; } else { e.p.visible = false; if (e.p.userData.walkBack) e.p.userData.walkBack(); } }
   // the walkers of quarter q: deps.quarterFolk(q, i) makes one, or null when the quarter has no wardrobe of its own
@@ -71,6 +122,7 @@ export function createStraatLeven(deps) {
   }
   function update(dt) {
     if (!streets || !built) return;
+    updateBikes(dt);
     const E = deps.eddy(), px = player.position.x, pz = player.position.z, BL = deps.blockers ? deps.blockers() : []; // BL: cars standing in the road (main.js roadCars)
     for (const c of cars) {
       if (!c.on) { c.wait = (c.wait || 0) - dt; if (c.wait <= 0) drop(c, true); continue; }
@@ -86,6 +138,7 @@ export function createStraatLeven(deps) {
       // a near miss: Eddy's van flashing past a hand's width away
       if (E.car && Math.abs(E.v) > 7 && R.nmT <= 0 && Math.abs(E.x - p.x) < c.half + 2.6 && Math.abs(E.z - p.z) < c.hw + 1.45 && Math.abs(E.z - p.z) > c.hw + 0.6) { R.nmT = 4; toot(c); shout(c, LINES.nearMiss); }
       const B = c.s.rings && c.s.ring ? bend(c.s.rings, p.x + c.dir * 4, c.z0, c.s.ring.car, c.s.ring.L) : null, top = B ? 4.6 : 7.5; // slow into the rotonde
+      { const gw = c.shoved ? Infinity : giveWay(c, p); if (gw < gap) { gap = gw; byE = false; still = null; } } // and give way where the rules say so
       // held up: a short toot after a moment, then louder and ruder the longer it lasts (a stopped Eddy, his van in the road)
       if (byE && gap < 3.5 && c.v < 1.2 && !c.shoved) {
         R.blockT += dt;
@@ -123,9 +176,21 @@ export function createStraatLeven(deps) {
       if (f.p.userData.down > 0 || f.p.userData.chasing) { if (Math.abs(f.p.position.x - px) > 100 || Math.abs(f.p.position.z - pz) > 95) hide(f, false); continue; } // knocked over, or a cop running after Eddy (js/ramming.js)
       const p = f.p.position, dE = (E.x - p.x) * f.dir, blocked = dE > 0 && dE < 1.1 + E.r && Math.abs(E.z - p.z) < 0.7 + E.r;
       if (f.startle > 0) { f.startle -= dt; deps.animate(f.p, 0, dt); continue; } // a claxon right next to them, a crash: they stop and stare
+      if (f.cross) { // on the zebra: wait at the kerb while a car is too close to stop, then walk straight across
+        const C = f.cross; if (!C.go) { C.go = !cars.some((o) => { if (!o.on || o.s !== f.s) return false; const d = (C.x - o.g.position.x) * o.dir - o.half; return d > -1.5 && (d < 0.6 || (o.v > 0.8 && d < 3 + o.v * 0.9)); }); /* (a car already stopped for them is no reason to wait) */ if (!C.go) { deps.animate(f.p, 0, dt); C.t += dt; if (C.t < 9) continue; C.go = true; } }
+        const dz = C.z1 - p.z, st = Math.min(Math.abs(dz), f.v * dt); p.z += Math.sign(dz) * st; p.x += (C.x - p.x) * Math.min(1, dt * 4); f.p.rotation.y = dz < 0 ? Math.PI : 0; deps.animate(f.p, f.v, dt);
+        if (Math.abs(dz) < 0.05) { f.z0 = C.zL; f.cross = null; f.crossed = C.r; f.p.rotation.y = f.dir > 0 ? Math.PI / 2 : -Math.PI / 2; } continue; }
       const v = blocked ? 0 : f.v; p.x += f.dir * v * dt; deps.animate(f.p, v, dt);
+      if (f.s.rings && f.s.ring && f.s.ring.D && !f.police) { // reaching the zebra on an arm: cross to the other pavement (always from the cut-off south side, now and then from the north)
+        const R = f.s.ring, D = R.D, mid = (f.s.lanes[0] + f.s.lanes[1]) / 2, south = f.z0 > mid;
+        if (f.crossed && Math.abs(p.x - f.crossed.x) > 22) f.crossed = null;
+        for (const r of f.s.rings) { const xz = r.x - f.dir * (D.rf + 1.6); if (f.crossed === r || (xz - p.x) * f.dir > 0 || (xz - p.x) * f.dir < -0.6) continue;
+          f.crossed = r; if (!(south ? (R.southTurn ? f.willCross === r : rnd() < 0.6) : !R.southTurn && rnd() < 0.3)) break;
+          const zL = f.s.walks[south ? 0 : 1], b = bend(f.s.rings, xz, zL, R.walk, R.Lw);
+          f.cross = { r, arm: f.dir > 0 ? 'w' : 'e', x: xz, z1: b ? b.z : zL, zL, go: false, t: 0 }; break; }
+        if (f.cross) continue; }
       if (f.s.rings && f.s.ring) { const R = f.s.ring, side = f.z0 < (f.s.lanes[0] + f.s.lanes[1]) / 2 ? -1 : 1;
-        if (side > 0 && R.southTurn) { const r = f.s.rings.find((q) => Math.abs(p.x + f.dir * 2 - q.x) < R.Lw); if (r && (r.x - p.x) * f.dir > 0) { f.dir = -f.dir; f.p.rotation.y = f.dir > 0 ? Math.PI / 2 : -Math.PI / 2; } } // no room past the corner: turn back
+        if (side > 0 && R.southTurn) { const r = f.s.rings.find((q) => Math.abs(p.x + f.dir * 2 - q.x) < R.Lw); if (r && (r.x - p.x) * f.dir > 0 && f.willCross !== r && !(R.D && rnd() < 0.7 && (f.willCross = r))) { f.dir = -f.dir; f.p.rotation.y = f.dir > 0 ? Math.PI / 2 : -Math.PI / 2; } } // no room past the corner: turn back
         else { const b = bend(f.s.rings, p.x, f.z0, R.walk, R.Lw); p.z = b ? b.z : f.z0; f.p.rotation.y = Math.atan2(f.dir, (b ? b.slope : 0) * f.dir); } }
       if (p.x < f.s.x0 + 1 || p.x > f.s.x1 - 1) { f.dir = -f.dir; f.p.rotation.y = f.dir > 0 ? Math.PI / 2 : -Math.PI / 2; p.x = Math.max(f.s.x0 + 1.1, Math.min(f.s.x1 - 1.1, p.x)); }
       if (Math.abs(p.x - px) > 100 || Math.abs(p.z - pz) > 95) hide(f, false);
@@ -152,5 +217,5 @@ export function createStraatLeven(deps) {
     let n = 0; for (const f of folk) { if (!f.on || f.p.userData.down > 0 || f.p.userData.chasing) continue; const p = f.p.position; if (!near(p.x, p.z, x, z, 18)) continue;
       f.startle = 2.5 + Math.random() * 2; f.p.rotation.y = Math.atan2(x - p.x, z - p.z); if (deps.personSay && n++ < 2) deps.personSay(f.p, pick(LINES.gawk), '#9a9a9a'); }
   }
-  return { set, update, honked, crashed, get cars() { return cars; }, get folk() { return folk; }, get on() { return !!streets; } };
+  return { set, update, honked, crashed, get cars() { return cars; }, get folk() { return folk; }, get bikes() { return bikes; }, get on() { return !!streets; } };
 }
