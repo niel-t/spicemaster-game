@@ -35,26 +35,36 @@ function trim(c, o) {
   if (o.flares) for (const wx of [L - 0.72, -Lb + 0.72]) for (const s of [1, -1]) { const fl = new c.THREE.Mesh(new c.THREE.TorusGeometry(o.flares + 0.1, 0.045, 6, 14, Math.PI), K.black); fl.position.set(wx, o.flares, s * (W / 2 + 0.01)); c.g.add(fl); } // black wheel-arch flares
   if (o.split) { box(0.16, 0.03, W - 0.16, K.black, L + 0.06, 0.29, 0); for (const s of [1, -1]) box(0.05, 0.14, 0.42, K.black, noseX(0.44) + 0.004, 0.44, s * (W / 2 - 0.36)); } // splitter and intakes
   if (o.diff) { box(0.1, 0.13, W - 0.5, K.black, -Lb - 0.03, 0.31, 0); for (let i = -2; i <= 2; i++) box(0.14, 0.11, 0.02, K.steel, -Lb - 0.04, 0.3, i * 0.2); } // diffuser fins
-  if (o.lip) box(0.16, 0.035, W - 0.24, o.lipBlack ? K.black : pm, -Lb + 0.12, o.lip, 0); // a spoiler lip on the tail
-  if (o.vents) for (const s of [1, -1]) { box(0.5, 0.02, 0.14, K.black, o.vents[0], o.vents[1], s * 0.34); box(0.3, 0.16, 0.02, K.black, o.side || -0.7, 0.62, s * (W / 2 + 0.006)); } // bonnet vents, side intakes
+  if (o.lip) box(0.16, 0.035, W - 0.24, o.lipBlack ? K.black : pm, o.lipX ?? -Lb + 0.12, o.lip, 0); // a spoiler lip on the tail (or the roof's edge)
+  if (o.vents) for (const s of [1, -1]) box(0.5, 0.02, 0.14, K.black, o.vents[0], o.vents[1], s * 0.34); // bonnet vents
+  if (o.side) for (const s of [1, -1]) box(o.sideBig ? 0.55 : 0.3, o.sideBig ? 0.26 : 0.16, 0.02, K.black, o.side, o.sideBig ? 0.56 : 0.62, s * (W / 2 + 0.006)); // side intakes
+  if (o.ind) for (const s of [1, -1]) box(0.16, 0.06, 0.09, K.amber, o.ind[0], o.ind[1], s * (W / 2 - 0.2)); // the G's indicators on top of the wings
+  if (o.strip) for (const s of [1, -1]) box(L + Lb - 1.9, 0.07, 0.03, K.black, mid, o.strip, s * (W / 2 + 0.012)); // and its rubbing strip
   if (o.star) { cyl(0.1, 0.1, 0.02, K.chrome, 18, noseX(o.star) + 0.02, o.star, 0, 'x'); cyl(0.07, 0.07, 0.024, K.black, 14, noseX(o.star) + 0.02, o.star, 0, 'x'); cyl(0.02, 0.02, 0.03, K.chrome, 6, noseX(o.star) + 0.022, o.star, 0, 'x'); }
   if (o.spare) { cyl(0.37, 0.37, 0.2, K.black, 18, -Lb - 0.13, 1.08, 0, 'x'); cyl(0.31, 0.31, 0.03, K.chrome, 18, -Lb - 0.235, 1.08, 0, 'x'); cyl(0.12, 0.12, 0.035, K.black, 12, -Lb - 0.24, 1.08, 0, 'x'); }
   if (o.frog) for (const s of [1, -1]) { cyl(0.13, 0.13, 0.05, K.chrome, 14, 1.74, 0.74, s * 0.58, 'x'); cyl(0.105, 0.105, 0.06, K.lens, 12, 1.75, 0.74, s * 0.58, 'x'); } // the 911's round lamps
   if (o.ledbar) box(0.06, 0.05, W * 0.6, WHITE, L - 1.0, top + 0.05, 0); // a light bar on the roof
 }
-const SALOON_D = { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], boot: [7, 6] };
+// The shapes (Tristan 2026-12-06: "more shapes like the actual cars"): each side profile follows the car it is a parody of.
+// Points run rear-bottom, front-bottom, then up the nose and back over the bonnet, windscreen, roof and tail.
 export const FANCY_CARS = [
-  { n: 'Geländekaas G63', W: 1.98, r: 0.06, wr: 0.42, tum: 0.04, fancy: true, chromeHub: true, lights: 'round', body: [[-2.32, 0.46], [2.32, 0.46], [2.38, 1.1], [1.42, 1.16], [1.2, 2.0], [-2.26, 2.02], [-2.32, 1.14]], glass: [[1.32, 1.18], [1.17, 1.92], [-2.16, 1.94], [-2.22, 1.19]],
-    d: { ws: [3, 4], rw: [6, 5, 0.1, 0.92], hood: [2, 3], grille: 'slats', gw: 0.86, gh: 0.3, gy: 0.82 }, extra: (c) => trim(c, { ex: [0.6, 0.75, -0.6, -0.75], exY: 0.42, rails: [-0.5, 2.6], steps: 1, flares: 0.44, spare: 1, star: 0.82, ledbar: 1 }) },
-  { n: 'Rangekaas Sport', W: 2.0, r: 0.14, wr: 0.42, fancy: true, chromeHub: true, lights: 'rect', body: [[-2.42, 0.42], [2.42, 0.42], [2.48, 1.02], [1.35, 1.12], [0.72, 1.78], [-1.9, 1.8], [-2.38, 1.2], [-2.48, 1.1]], glass: [[1.25, 1.14], [0.72, 1.72], [-1.85, 1.74], [-2.2, 1.2]],
-    d: { ws: [3, 4], rw: [6, 5, 0.15, 0.9], hood: [2, 3], grille: 'slats', gw: 1.0, gh: 0.2, gy: 0.9 }, extra: (c) => trim(c, { ex: [0.6, -0.6], exY: 0.36, bar: 1.02, drl: 0.56, pano: [-0.55, 2.2], rails: [-0.6, 2.2], flares: 0.44, vents: [1.7, 1.09], side: 1.0, lip: 1.82, lipBlack: 1, diff: 1 }) },
-  { n: 'Uruskaas', W: 2.02, r: 0.12, wr: 0.43, fancy: true, chromeHub: true, lights: 'rect', body: [[-2.45, 0.4], [2.5, 0.4], [2.56, 0.92], [1.45, 1.05], [0.5, 1.6], [-0.9, 1.62], [-2.1, 1.2], [-2.5, 1.1]], glass: [[1.3, 1.07], [0.5, 1.54], [-0.9, 1.56], [-1.9, 1.2]],
-    d: { ...SALOON_D, grille: 'intake', gw: 1.3, gh: 0.26, gy: 0.5 }, extra: (c) => trim(c, { ex: [0.5, 0.64, -0.5, -0.64], exY: 0.34, bar: 0.98, drl: 0.86, pano: [-0.2, 1.2], flares: 0.45, split: 1, diff: 1, lip: 1.24, vents: [1.9, 1.0], side: -1.2 }) },
+  // the G: a box. Upright grille, flat bonnet, a windscreen that hardly leans, a flat roof, a vertical back door with the spare wheel on it
+  { n: 'Geländekaas G63', W: 1.98, r: 0.05, wr: 0.42, tum: 0.03, taper: [0.07, 0.05], fancy: true, lights: 'round', body: [[-2.3, 0.5], [2.3, 0.5], [2.34, 1.12], [2.2, 1.2], [1.25, 1.26], [0.98, 1.98], [-2.22, 2.0], [-2.3, 1.2]], glass: [[1.08, 1.3], [0.92, 1.9], [-2.1, 1.92], [-2.16, 1.3]],
+    d: { ws: [4, 5], rw: [7, 6, 0.3, 0.92], hood: [3, 4], grille: 'slats', gw: 0.9, gh: 0.3, gy: 0.86 }, extra: (c) => trim(c, { ex: [0.6, 0.75, -0.6, -0.75], exY: 0.44, rails: [-0.6, 2.8], steps: 1, flares: 0.44, spare: 1, star: 0.86, ind: [2.0, 1.25], strip: 1.02 }) },
+  // the Range: a long clamshell bonnet, a raked screen, a roof that falls gently to the back, a sloping tailgate, short overhangs
+  { n: 'Rangekaas Sport', W: 2.0, r: 0.12, wr: 0.42, tum: 0.12, fancy: true, lights: 'none', body: [[-2.4, 0.45], [2.35, 0.45], [2.45, 0.95], [2.3, 1.1], [1.15, 1.2], [0.35, 1.74], [-1.7, 1.68], [-2.3, 1.3], [-2.45, 1.05]], glass: [[1.05, 1.24], [0.36, 1.67], [-1.68, 1.62], [-2.2, 1.26]],
+    d: { ws: [4, 5], rw: [7, 6, 0.1, 0.9], hood: [3, 4], grille: 'slats', gw: 1.1, gh: 0.16, gy: 0.84 }, extra: (c) => trim(c, { ex: [0.6, -0.6], exY: 0.38, bar: 0.92, drl: 0.82, pano: [-0.65, 1.6], rails: [-0.65, 1.7], flares: 0.44, vents: [1.7, 1.17], side: 1.0, lip: 1.71, lipX: -1.72, lipBlack: 1, diff: 1 }) },
+  // the Urus: a wedge on big wheels. A low pointed nose, a steep screen, the roof peaks early and falls away in a fastback to a high, short tail
+  { n: 'Uruskaas', W: 2.02, r: 0.1, wr: 0.43, tum: 0.14, fancy: true, lights: 'none', body: [[-2.4, 0.42], [2.45, 0.42], [2.55, 0.78], [2.2, 0.98], [1.2, 1.12], [0.2, 1.6], [-0.7, 1.62], [-2.05, 1.25], [-2.45, 1.15]], glass: [[1.05, 1.15], [0.2, 1.54], [-0.7, 1.56], [-1.8, 1.27]],
+    d: { ws: [4, 5], rw: [7, 6, 0.1, 0.85], hood: [3, 4], boot: [8, 7], grille: 'intake', gw: 1.4, gh: 0.26, gy: 0.56 }, extra: (c) => trim(c, { ex: [0.5, 0.64, -0.5, -0.64], exY: 0.36, bar: 1.02, drl: 0.7, pano: [-0.25, 0.7], flares: 0.45, split: 1, diff: 1, lip: 1.19, vents: [1.7, 1.07], side: -1.2 }) },
+  // the 911: Henk's shape, the round lamps on the wings and the engine at the back
   { ...PORSJEE, n: 'Porsjee 911 Turbo', fancy: true, extra: (c) => trim(c, { ex: [0.3, 0.42, -0.3, -0.42], exY: 0.28, bar: 0.68, frog: 1, split: 1, diff: 1, flares: 0.34 }) },
-  { n: 'Lambokaas', W: 1.98, r: 0.06, wr: 0.34, tum: 0.16, fancy: true, chromeHub: true, lights: 'none', wing: true, body: [[-2.1, 0.25], [2.1, 0.25], [2.2, 0.5], [0.6, 0.82], [-0.2, 1.12], [-1.2, 1.08], [-2.1, 0.82]], glass: [[0.5, 0.86], [-0.18, 1.08], [-1.0, 1.05], [-1.3, 0.86]],
-    d: { ws: [3, 4], rw: [6, 5, 0.2, 0.8, 0.8], louvre: true, grille: 'intake', gw: 1.3, gh: 0.1, gy: 0.36 }, extra: (c) => trim(c, { ex: [0.12, 0.26, -0.12, -0.26], exY: 0.4, bar: 0.7, drl: 0.46, split: 1, diff: 1, vents: [1.3, 0.72], side: -0.9, flares: 0.35 }) },
-  { n: 'Kaas GT', W: 1.96, r: 0.14, wr: 0.36, tum: 0.14, fancy: true, chromeHub: true, lights: 'rect', body: [[-2.2, 0.28], [2.5, 0.28], [2.56, 0.7], [0.75, 0.86], [-0.05, 1.26], [-0.9, 1.28], [-1.9, 0.95], [-2.25, 0.86]], glass: [[0.65, 0.88], [-0.05, 1.21], [-0.88, 1.23], [-1.7, 0.94]],
-    d: { ...SALOON_D, grille: 'slats', gw: 0.9, gh: 0.18, gy: 0.5 }, extra: (c) => trim(c, { ex: [0.4, 0.54, -0.4, -0.54], exY: 0.28, bar: 0.76, drl: 0.5, split: 1, diff: 1, lip: 0.94, vents: [1.6, 0.8], side: 1.1, star: 0.5, flares: 0.37 }) },
+  // the Lambo: one line from the tip of the nose to the top of the screen, the cabin far forward, a flat engine deck, a chopped tail
+  { n: 'Lambokaas', W: 2.02, r: 0.05, wr: 0.35, tum: 0.2, taper: [0.24, 0.08], fancy: true, lights: 'none', body: [[-2.2, 0.25], [2.2, 0.25], [2.4, 0.42], [1.2, 0.72], [0.1, 1.12], [-0.6, 1.12], [-1.5, 0.9], [-2.25, 0.82]], glass: [[1.0, 0.78], [0.1, 1.07], [-0.55, 1.07], [-0.95, 0.9]],
+    d: { ws: [3, 4], rw: [6, 5, 0.2, 0.8, 0.8], louvre: true, hood: [2, 3], grille: 'intake', gw: 1.3, gh: 0.1, gy: 0.34 }, extra: (c) => trim(c, { ex: [0.12, 0.26, -0.12, -0.26], exY: 0.42, bar: 0.7, drl: 0.37, split: 1, diff: 1, side: -1.1, sideBig: 1, flares: 0.35, lip: 0.86 }) },
+  // the GT: a bonnet that goes on for ever, the cabin sitting on the back wheels, a fastback, a stub of a tail
+  { n: 'Kaas GT', W: 1.96, r: 0.14, wr: 0.36, tum: 0.16, taper: [0.2, 0.14], fancy: true, lights: 'none', body: [[-2.25, 0.28], [2.4, 0.28], [2.55, 0.6], [2.2, 0.78], [0.2, 0.92], [-0.55, 1.28], [-1.15, 1.28], [-2.0, 0.98], [-2.3, 0.88]], glass: [[0.05, 0.96], [-0.55, 1.23], [-1.12, 1.23], [-1.75, 0.99]],
+    d: { ws: [4, 5], rw: [7, 6, 0.1, 0.9], hood: [3, 4], boot: [8, 7], grille: 'slats', gw: 1.0, gh: 0.2, gy: 0.48 }, extra: (c) => trim(c, { ex: [0.4, 0.54, -0.4, -0.54], exY: 0.28, bar: 0.78, drl: 0.52, split: 1, diff: 1, lip: 0.93, vents: [1.3, 0.87], side: 1.1, star: 0.48, flares: 0.37 }) },
 ];
 export const FANCY_PAINT = [0xf2f2f0, 0xa8aeb4, 0x1a1c20, 0xc8102e, 0x5a626c, 0xe8b820, 0xf2f2f0, 0x1f4a8a, 0x4a5a3a, 0xe87a1a, 0x1a1c20]; // white, silver, black, gunmetal; a red, a yellow, a blue, a matte green and an orange
 
