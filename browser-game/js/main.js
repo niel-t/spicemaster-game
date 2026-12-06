@@ -62,6 +62,7 @@ import { createStoep } from './stoep.js'; // benches, terrace sitters and stokro
 import { REP_OF } from './wijkleven.js'; // the joints show whose spice they sell
 import { createWijkLeven } from './wijkleven.js'; // the districts' venues and locals
 import { createMinimap } from './minimap.js'; // the round street radar
+import { STYLE_OF } from './mapstyle.js'; // one look for every map (2026-12-06)
 import { createPlattegrond } from './plattegrond.js'; // the big district map with every venue, by colour // the other districts as open streets, at the end of the snelweg
 import { createRoam, CROSS, KRING, ROT_Z, KOMIJN_RING, BZ, YARD_GATE } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
 import { createVerhaal } from './verhaal.js'; // story mode: the main storyline De Gouden Mix, chapter cards, side quests (Zijklussen)
@@ -4650,7 +4651,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
     toast('KOFFIE VOOR DE PLOEG', `Eddy pours ${n} mug${n > 1 ? 's' : ''} at the koffiehoek. −W 12, crew mood up.`, 3.2); writeSave(); } });
 // the minimap (js/minimap.js): what is around Eddy in the street, a district, Schiptagat or Almere
 { const RW4 = 4, home = { ground: '#c9bc9c', water: [{ x0: -420, x1: 320, z0: 10.6 + RC, z1: FAR.edge }], bridges: BRIDGES.map((b) => ({ x0: b.x0, x1: b.x1, z0: 10.6 + RC, z1: FAR.edge })),
-    roads: [{ x0: -345, x1: 226, z0: RC - 5, z1: RC + 5 }, { x0: -345, x1: 226, z0: -60.5, z1: -50 }, ...CROSS.map((x) => ({ x0: x - 4, x1: x + 4, z0: -60.5, z1: -7 }))] };
+    style: 'start', roads: [{ x0: -345, x1: 226, z0: RC - 5, z1: RC + 5, main: true }, { /* the Kruidenstraat is a yellow main road, as on the Map of Kaasland */ x0: -345, x1: 226, z0: -60.5, z1: -50 }, ...CROSS.map((x) => ({ x0: x - 4, x1: x + 4, z0: -60.5, z1: -7 }))] };
   const BIZK = { eten: 'eten', winkel: 'winkel', dienst: 'dienst', uit: 'gok', eddy: 'eddy' };
   const hex = (c) => '#' + c.toString(16).padStart(6, '0');
   minimap = createMinimap({ onTap: () => { if (wijk && wijk.active) return plat.open(); if (buurt && !BOUNDS.cur) { buurt.open(); return true; } return false; }, player, solids, flip: () => camFlip, facing: () => player.rotation.y,
@@ -4666,7 +4667,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
         if (t.lm) marks.push({ x: t.lm.x, z: t.lm.z, kind: 'plaque', name: t.lm.name });
         if (wleven) marks.push(...wleven.marks(t.key));
         const v = wijk.vehicle(), B = v && v.B;
-        return { title: t.W.name, sub: [t.W.real, t.W.gang && !['customers', 'airport'].includes(t.W.gang) ? `${t.W.gang} turf` : ''].filter(Boolean).join(' · '), ground: t.W.ground ? hex(t.W.ground) : '#c9bc9c', roads, marks, route, oprit: t.oprit ? { x: O.x + t.oprit.x, z: O.z + t.oprit.z, label: t.W.custom ? 'A4' : t.W.road || 'A10' } : null, van: B ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== v } : null };
+        return { style: STYLE_OF[t.key] || 'start', title: t.W.name, sub: [t.W.real, t.W.gang && !['customers', 'airport'].includes(t.W.gang) ? `${t.W.gang} turf` : ''].filter(Boolean).join(' · '), ground: t.W.ground ? hex(t.W.ground) : '#c9bc9c', roads, marks, route, oprit: t.oprit ? { x: O.x + t.oprit.x, z: O.z + t.oprit.z, label: t.W.custom ? 'A4' : t.W.road || 'A10' } : null, van: B ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== v } : null };
       }
       const marks = [];
       for (const b of BIZ) if (b.x0 != null && b.x1 != null) marks.push({ x: (b.x0 + b.x1) / 2, z: b.side === 'n' ? -6.2 : FAR.front - 1.2, kind: BIZK[b.kind] || 'shop' });

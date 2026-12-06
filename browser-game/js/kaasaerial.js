@@ -6,29 +6,15 @@
 // Painted once per session into a canvas at R pixels per map unit.
 import * as G from './kaasgeo.js';
 import { topBoat } from './boat2d.js';
+import { PAL, shade } from './mapstyle.js';
 
-const { W, H, C0, polar, arc, RIVER, ISLAND, CANALS, BASINS, MARINA, SLOOT, YARDS, SILOS, PARKS, FIELDS, REGIONS, ROADS, HOME, KASBAH, SOUK, AIRPORT, HIGHWAYS, inPoly } = G;
+const { W, H, C0, polar, arc, RIVER, ISLAND, CANALS, BASINS, MARINA, SLOOT, YARDS, SILOS, PARKS, FIELDS, REGIONS, ROADS, HOME, KASBAH, SOUK, AIRPORT, HIGHWAYS, GRACHT, STREET, PIJP, AFRITS, onStreet, inPoly } = G;
+const grachtPts = (v = GRACHT.v, u0 = GRACHT.u0, u1 = GRACHT.u1) => { const p = []; for (let u = u0; u <= u1; u += 3) p.push(onStreet(u, v)); return p; }; // Eddy's canal (kaasgeo GRACHT)
 const DUNE = [40, 506, 42, 26]; // a sand lot at the edge of De Zandwijk
 
-const PAL = {
-  land: '#efe7d6', water: '#94c9d7', shore: '#b6dce6', quay: '#d8ccb2',
-  street: '#fffdf8', streetCase: '#d6cbb8', main: '#f8de98', mainCase: '#cfa95f',
-  park: '#c2d99d', parkEdge: '#a6c47f', path: '#f6f0e0', pond: '#a5d3de',
-  field: ['#ead68f', '#d6dd98', '#c4d68a', '#e7cb83', '#dfe3a8', '#cfd28c'],
-  tree: ['#93b86f', '#86ad63', '#9cbf76', '#7ea55c', '#8bb168'],
-  ground: { start: '#ebe2cf', lampas: '#e7dfc9', nosh: '#e1e8c9', abd: '#e0ddd4', para: '#ecd9aa' },
-  roofs: {
-    lampas: ['#c8704c', '#b9603f', '#d3875e', '#a95a3d', '#c97b55', '#9f6a55', '#d79a6c', '#8c6b5c', '#b07a5e'],
-    start: ['#bf7a5c', '#b06d52', '#c98a66', '#a76a55', '#cf9a75', '#9a6f5f', '#b98568', '#8f7466'],
-    nosh: ['#f1ece2', '#e2dbcd', '#d2c9b8', '#c78e6a', '#5c6b80', '#ece4d4', '#b9a68e', '#e9e1cf'],
-    para: ['#ead6a6', '#dfc28c', '#f3e8cc', '#d4b27a', '#e6cb98', '#efdcb2', '#cda26a', '#f6eedb'],
-    abd: ['#9fb0b8', '#b6c1c6', '#8b9ea8', '#a7a59b', '#c2c7c6', '#8d9a93', '#b48a70', '#a9b5a2'],
-  },
-  container: ['#c4604a', '#4a80ad', '#5c9e66', '#dc9a45', '#9aa1a6', '#8b5f8a', '#c9b052'],
-};
+// the palette is shared with the street maps (js/mapstyle.js), so every map in the game looks the same
 const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const trace = (ctx, poly, close = true) => { ctx.beginPath(); poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); if (close) ctx.closePath(); };
-function shade(hex, f) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, c = (v) => Math.max(0, Math.min(255, Math.round(v * f))); return `rgb(${c(r)},${c(g)},${c(b)})`; }
 
 // still: leave out the windmill's sails and the boats under way, so the title screen can animate them on top
 export function paintKaasland({ R = 2.5, still = false } = {}) {
@@ -78,6 +64,7 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
     const alley = (fixed, along) => { const ph = rand() * 6; let on = rand() < 0.8, run = []; for (let k = -230; k <= 230; k += 2) { const wob = 2.2 * Math.sin(k / 9 + ph) + 1.1 * Math.sin(k / 4.1 + ph * 2), p = along ? to(fixed + wob, k) : to(k, fixed + wob); if (rand() < 0.03) on = !on; if (on) run.push(p); else { if (run.length > 1) keepRuns(run, okPara, 2, 'para'); run = []; } } if (run.length > 1) keepRuns(run, okPara, 2, 'para'); };
     for (let v = -200; v <= 200; v += 12) alley(v, false);
     for (let u = -230; u <= 230; u += 15) alley(u, true); }
+  keepRuns(PIJP.market.flatMap((p, i) => (i ? line(PIJP.market[i - 1], p, 1.5).slice(1) : [p])), (x, y) => inPoly(x, y, REGIONS.start), 4.2, 'start'); // the Albert Kuipmarkt
   keepRuns(SOUK.flatMap((p, i) => (i ? line(SOUK[i - 1], p, 1.5).slice(1) : [p])), (x, y) => inPoly(x, y, REGIONS.para), 3.4, 'para');
 
   // ---- where nothing may be built: water, streets, parks, fields, yards (an occupancy mask at M px per unit)
@@ -87,6 +74,8 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   m.beginPath(); m.ellipse(ISLAND.cx, ISLAND.cy, ISLAND.rx + 2, ISLAND.ry + 2, 0, 0, 7); m.fill();
   for (const r of CANALS) { trace(m, arc(0, 180, r, 1.5), false); m.lineWidth = 9.5; m.stroke(); }
   trace(m, SLOOT, false); m.lineWidth = 9; m.stroke();
+  trace(m, grachtPts(), false); m.lineWidth = 12; m.stroke(); // the Kipkruidengracht
+  for (const a of AFRITS) { trace(m, a.pts, false); m.lineWidth = 7; m.stroke(); }
   for (const p of parkPolys) { trace(m, p); m.fill(); }
   trace(m, FIELDS); m.fill();
   m.fillRect(AIRPORT.x - 2, AIRPORT.y - 2, AIRPORT.w + 4, AIRPORT.h + 4); // Schiptagat
@@ -160,6 +149,7 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   for (const [x, y, w, h] of [...BASINS, MARINA]) { ctx.fillStyle = PAL.water; ctx.fillRect(x, y, w, h); ctx.strokeStyle = PAL.quay; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + 4); ctx.stroke(); }
   for (const r of CANALS) { trace(ctx, arc(0, 180, r, 1.5), false); ctx.strokeStyle = PAL.quay; ctx.lineWidth = 9; ctx.stroke(); ctx.strokeStyle = PAL.water; ctx.lineWidth = 6.5; ctx.stroke(); }
   trace(ctx, SLOOT, false); ctx.strokeStyle = PAL.quay; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = '#86b9c4'; ctx.lineWidth = 5.5; ctx.stroke();
+  trace(ctx, grachtPts(), false); ctx.strokeStyle = PAL.quay; ctx.lineWidth = 11; ctx.stroke(); ctx.strokeStyle = PAL.water; ctx.lineWidth = 8; ctx.stroke(); // the Kipkruidengracht, south of Eddy's street
   // the windmill island
   ctx.beginPath(); ctx.ellipse(ISLAND.cx, ISLAND.cy, ISLAND.rx, ISLAND.ry, 0, 0, 7); ctx.fillStyle = '#e6d9b4'; ctx.fill();
   ctx.beginPath(); ctx.ellipse(ISLAND.cx, ISLAND.cy, ISLAND.rx - 3, ISLAND.ry - 3, 0, 0, 7); ctx.fillStyle = PAL.park; ctx.fill();
@@ -177,6 +167,7 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   // the snelwegen: a green verge, a dark casing, two carriageways in motorway orange-red with the middenberm between them
   ctx.lineJoin = ctx.lineCap = 'round';
   for (const [col, w] of [['rgba(60,90,50,.35)', 15], ['#6a2a1e', 9.4], ['#e8643a', 7.6], ['#f6e9c8', 1.5], ['#e8643a', 0]]) if (w) for (const h of HIGHWAYS) { trace(ctx, h.pts, !!h.ring); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); }
+  for (const [col, w] of [['#6a2a1e', 5.2], ['#e8643a', 3.8]]) for (const a of AFRITS) { trace(ctx, a.pts, false); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); } // afritten S100/S109 and Eddy's own oprit
   for (const h of HIGHWAYS) if (!h.ring) { const [x, y] = h.pts[0]; ctx.fillStyle = '#6a2a1e'; ctx.beginPath(); ctx.arc(x, y, 7.2, 0, 7); ctx.fill(); ctx.fillStyle = '#e8643a'; ctx.beginPath(); ctx.arc(x, y, 5.6, 0, 7); ctx.fill(); } // a knooppunt where a motorway leaves the ring
 
   // ---- buildings, lot by lot along the streets
@@ -219,7 +210,7 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
       if (rand() < L.skip) { d += w; continue; }
       const [p, t] = at(Math.min(total, d + w / 2)), n = [-t[1] * side, t[0] * side], off = s.w / 2 + L.set + dep / 2, c = [p[0] + n[0] * off, p[1] + n[1] * off];
       st.try++; const inR = inPoly(c[0], c[1], REGIONS[s.region]); if (!inR) st.region++; const fit = inR && fits(c, t, n, w, dep); if (inR && !fit) st.fit++; if (fit) st.ok++;
-      if (fit) { house(c, t, n, w, dep, pick(PAL.roofs[s.region]), s.region === 'nosh' && rand() < 0.2 ? 'flat' : L.kind); claim(c, t, n, w, dep); if (s.region === 'nosh' && rand() < 0.15) { ctx.fillStyle = '#7fd0e0'; const pc = [c[0] + n[0] * (dep / 2 + 2.4), c[1] + n[1] * (dep / 2 + 2.4)]; ctx.fillRect(pc[0] - 1.3, pc[1] - 0.8, 2.6, 1.6); } }
+      if (fit) { house(c, t, n, w, dep, pick(PAL.roofs[s.region === 'start' && inPoly(c[0], c[1], PIJP.poly) ? 'pijp' : s.region]), s.region === 'nosh' && rand() < 0.2 ? 'flat' : L.kind); claim(c, t, n, w, dep); if (s.region === 'nosh' && rand() < 0.15) { ctx.fillStyle = '#7fd0e0'; const pc = [c[0] + n[0] * (dep / 2 + 2.4), c[1] + n[1] * (dep / 2 + 2.4)]; ctx.fillRect(pc[0] - 1.3, pc[1] - 0.8, 2.6, 1.6); } }
       d += w + rr(...L.gap);
     }
   }
@@ -241,6 +232,10 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   { const cols = ['#c4473a', '#e09a3c', '#2f7d7a', '#efe2c4', '#8a3b5c'];
     for (let i = 1; i < SOUK.length; i++) { const [a, b] = [SOUK[i - 1], SOUK[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], n = [-t[1], t[0]];
       for (let d = 1; d < len - 1; d += 2.6) for (const side of [-1, 1]) { const c = [a[0] + t[0] * d + n[0] * side * 2.9, a[1] + t[1] * d + n[1] * side * 2.9], col = pick(cols); ctx.save(); ctx.translate(...c); ctx.rotate(Math.atan2(t[1], t[0])); ctx.fillStyle = 'rgba(70,50,25,.25)'; ctx.fillRect(-1 + 0.4, -0.8 + 0.5, 2.2, 1.6); ctx.fillStyle = col; ctx.fillRect(-1, -0.8, 2.2, 1.6); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-1, -0.8, 0.55, 1.6); ctx.fillRect(0.1, -0.8, 0.55, 1.6); ctx.restore(); } } }
+  // the Albert Kuipmarkt in De Peperpijp: a row of market stalls down both sides of the street
+  { const cols = ['#e8e2d2', '#c4473a', '#2f6fb5', '#e09a3c', '#3d7a4a', '#f2f0ea'], M2 = PIJP.market;
+    for (let i = 1; i < M2.length; i++) { const [a, b] = [M2[i - 1], M2[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], n = [-t[1], t[0]];
+      for (let d = 2; d < len - 2; d += 2.4) for (const side of [-1, 1]) { const c = [a[0] + t[0] * d + n[0] * side * 1.2, a[1] + t[1] * d + n[1] * side * 1.2], col = pick(cols); ctx.save(); ctx.translate(...c); ctx.rotate(Math.atan2(t[1], t[0])); ctx.fillStyle = 'rgba(70,50,25,.22)'; ctx.fillRect(-0.9 + 0.3, -0.6 + 0.4, 1.9, 1.2); ctx.fillStyle = col; ctx.fillRect(-0.9, -0.6, 1.9, 1.2); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-0.9, -0.6, 1.9, 0.35); ctx.restore(); } } }
   // a sand lot with wind ripples
   { const [x, y, rx, ry] = DUNE; ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fillStyle = '#efd9a2'; ctx.fill(); ctx.clip(); ctx.strokeStyle = 'rgba(190,150,90,.45)'; ctx.lineWidth = 0.45; for (let k = -ry; k < ry; k += 2.4) { ctx.beginPath(); for (let u = -rx; u <= rx; u += 2) ctx[u === -rx ? 'moveTo' : 'lineTo'](x + u, y + k + 1.2 * Math.sin(u / 5 + k)); ctx.stroke(); } ctx.restore(); }
   // the fort on the pier (Pindasausplein)
@@ -262,6 +257,7 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   // ---- trees
   const tree = (x, y, r) => { ctx.fillStyle = 'rgba(60,72,40,.22)'; ctx.beginPath(); ctx.arc(x + r * 0.35, y + r * 0.45, r, 0, 7); ctx.fill(); ctx.fillStyle = pick(PAL.tree); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,230,.16)'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.32, r * 0.5, 0, 7); ctx.fill(); };
   for (const r of CANALS) for (const s of [-4.6, 4.6]) { const pts = arc(4, 176, r + s, 360 * 2.7 / (2 * Math.PI * (r + s))); for (const [x, y] of pts) if (y > C0[1] + 3) tree(x, y, rr(1.1, 1.45)); }
+  for (const s2 of [-5.6, 5.6]) for (const [x, y] of grachtPts(GRACHT.v + s2, GRACHT.u0 + 4, GRACHT.u1 - 4)) if (rand() < 0.85) tree(x, y, rr(1.1, 1.45)); // iepen along the Kipkruidengracht
   for (const [, poly] of PARKS) { const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]); for (let c = 0; c < 9; c++) { const cx = rr(Math.min(...xs), Math.max(...xs)), cy = rr(Math.min(...ys), Math.max(...ys)); for (let i = 0; i < 16; i++) { const x = cx + rr(-9, 9), y = cy + rr(-6, 6); if (inPoly(x, y, poly)) (inPoly(x, y, REGIONS.para) ? palm(x, y, rr(1.4, 2)) : tree(x, y, rr(1.3, 2.4))); } } }
   const scatter = (n, region, prob, r0, r1, extra = () => true, draw = tree) => { for (let i = 0; i < n; i++) { const x = rand() * W, y = rand() * H; if (rand() < prob && free(x, y) && free(x + r1, y) && free(x - r1, y) && inPoly(x, y, REGIONS[region]) && extra(x, y)) { draw(x, y, rr(r0, r1)); take(x, y); } } };
   scatter(26000, 'nosh', 0.6, 1.2, 2.3, (x) => x < 885);

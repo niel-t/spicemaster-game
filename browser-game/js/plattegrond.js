@@ -5,6 +5,7 @@
 // Opens with KAART (M) in a district and by tapping the minimap; Esc, M or ✕ closes it. The game waits while it is open.
 
 import { KIND_COL } from './minimap.js';
+import { PAL, roofCol, road, roadTop, water, bridge, house, block, isBuilding, dot, you, shield, pill, grain } from './mapstyle.js'; // the Map of Kaasland's look (2026-12-06)
 
 export const KIND_INFO = [ // order of the legend and the list
   ['joint', 'Joint · gang turf'], ['jointOwned', 'Joint · yours'], ['eten', 'Eten · snackbar'], ['cafe', 'Café · rumours'], ['gok', 'Gokhal'],
@@ -22,7 +23,7 @@ export function createPlattegrond(deps) {
 #smePlat .pbox{width:min(1100px,96vw);max-height:94vh;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:12px 14px;border-radius:14px;color:#f3e6c8;background:linear-gradient(180deg,#4a2e1a,#2e1c10);box-shadow:0 0 0 2px #7a4a26,0 14px 40px rgba(0,0,0,.55);font:500 13px Rubik,Arial,sans-serif}
 #smePlat .phead{display:flex;align-items:baseline;gap:10px}#smePlat .pt{font:400 22px Bungee,'Arial Black',sans-serif;color:#f2c14e;text-shadow:2px 2px 0 #2a170c;letter-spacing:1px}#smePlat .ps{flex:1;color:#d9c49a;font-style:italic}
 #smePlat .px{border:0;border-radius:50%;width:30px;height:30px;font:700 15px Rubik,Arial;color:#fff;background:radial-gradient(circle at 50% 30%,#ffb59a,#e2582f 55%,#a8300f);cursor:pointer}
-#smePlat .pmap{position:relative;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px #7a4a26;background:#c9bc9c;flex:0 0 auto}#smePlat canvas{display:block;width:100%;height:auto;cursor:crosshair}
+#smePlat .pmap{position:relative;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px #7a4a26,0 0 0 5px #efe7d6;background:#efe7d6;flex:0 0 auto}#smePlat canvas{display:block;width:100%;height:auto;cursor:crosshair}
 #smePlat .ptip{position:absolute;pointer-events:none;display:none;padding:3px 8px;border-radius:7px;background:rgba(30,18,10,.9);color:#fff;font:600 12px Rubik,Arial;white-space:nowrap;transform:translate(-50%,-140%)}
 #smePlat .pleg{display:flex;flex-wrap:wrap;gap:6px}#smePlat .pleg button{display:flex;align-items:center;gap:6px;border:1px solid rgba(255,226,170,.35);border-radius:999px;padding:3px 10px 3px 6px;background:rgba(0,0,0,.25);color:#f3e6c8;font:600 12px Rubik,Arial;cursor:pointer}
 #smePlat .pleg button.off{opacity:.38}#smePlat .pleg i{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(20,10,4,.8)}#smePlat .pleg em{font-style:normal;opacity:.7}
@@ -47,18 +48,26 @@ html.aero #smePlat .pbox{background:linear-gradient(180deg,rgba(90,56,30,.86),rg
     const s = Math.min(cv.width / (B.x1 - B.x0), cv.height / (B.z1 - B.z0)), ox = (cv.width - (B.x1 - B.x0) * s) / 2, oz = (cv.height - (B.z1 - B.z0) * s) / 2;
     view.s = s; view.ox = ox; view.oz = oz; view.DPR = DPR;
     const X = (x) => ox + (x - B.x0) * s, Z = (z) => oz + (z - B.z0) * s;
-    g.fillStyle = L.ground || '#c9bc9c'; g.fillRect(0, 0, cv.width, cv.height);
-    const rect = (r, c) => { g.fillStyle = c; g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * s, (r.z1 - r.z0) * s); };
-    for (const r of L.water || []) rect(r, '#4f8ea8'); for (const r of L.roads || []) rect(r, '#5a5a62'); for (const r of L.bridges || []) rect(r, '#9a8a72');
-    g.fillStyle = '#7a5038';
-    for (const q of deps.solids) { if (q.off) continue; const w = q.maxx - q.minx, d = q.maxz - q.minz; if ((w < 1.6 && d < 1.6) || w > 400 || d > 400) continue; if (q.maxx < B.x0 || q.minx > B.x1 || q.maxz < B.z0 || q.minz > B.z1) continue; g.fillRect(X(q.minx), Z(q.minz), w * s, d * s); }
-    const r0 = Math.max(3.2, Math.min(6, s * 1.3)) * DPR;
+    const style = L.style || 'start', D = DPR;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PAL.ground[style] || PAL.ground.start; g.fillRect(0, 0, cv.width, cv.height);
+    g.save(); g.translate(ox - B.x0 * s, oz - B.z0 * s); g.scale(s, s); const px = 1 / s; // world metres from here
+    for (const r of L.water || []) water(g, r, px);
+    for (const r of L.roads || []) road(g, r, px, r.main); for (const r of L.roads || []) roadTop(g, r, r.main);
+    for (const r of L.bridges || []) bridge(g, r, px);
+    for (const q of deps.solids) { if (!isBuilding(q)) continue; if (q.maxx < B.x0 || q.minx > B.x1 || q.maxz < B.z0 || q.minz > B.z1) continue; block(g, q.minx, q.minz, q.maxx - q.minx, q.maxz - q.minz, style, px); }
+    g.restore();
+    grain(g, cv.width, cv.height, 0.16);
+    const r0 = Math.max(3.2, Math.min(6, s * 1.3)) * DPR, labels = [];
     for (const m of L.marks) { if (hidden.has(m.kind)) continue; const x = X(m.x), y = Z(m.z), big = m.kind === 'joint' || m.kind === 'jointOwned';
-      g.beginPath(); g.arc(x, y, big ? r0 * 1.3 : m.kind === 'npc' ? r0 * 0.8 : r0, 0, 7); g.fillStyle = m.done ? 'rgba(160,150,140,.85)' : KIND_COL[m.kind] || '#fff'; g.fill(); g.lineWidth = 1.3 * DPR; g.strokeStyle = m.kind === 'npc' && !m.done ? '#f2c14e' : 'rgba(20,10,4,.8)'; g.stroke();
-      if (big && m.name) { g.font = `700 ${11 * DPR}px Rubik,Arial,sans-serif`; g.textAlign = 'center'; g.lineWidth = 3 * DPR; g.strokeStyle = 'rgba(20,10,4,.85)'; g.strokeText(m.name, x, y - r0 * 1.9); g.fillStyle = '#fff'; g.fillText(m.name, x, y - r0 * 1.9); } }
-    if (L.oprit) { const x = X(L.oprit.x), y = Z(L.oprit.z); g.fillStyle = '#1f4fa0'; g.fillRect(x - 12 * DPR, y - 8 * DPR, 24 * DPR, 16 * DPR); g.fillStyle = '#fff'; g.font = `bold ${10 * DPR}px Rubik,Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L.oprit.label || 'A10', x, y + 1); g.textBaseline = 'alphabetic'; }
+      if (m.kind === 'npc') { g.beginPath(); g.arc(x, y, r0 * 0.7, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1 * D; g.strokeStyle = 'rgba(60,40,20,.55)'; g.stroke(); if (!m.done) { g.lineWidth = 1.6 * D; g.strokeStyle = '#d89a2a'; g.beginPath(); g.arc(x, y, r0 * 1.25, 0, 7); g.stroke(); } continue; }
+      dot(g, x, y, big ? r0 * 1.15 : r0 * 0.85, m.done ? 'rgba(160,150,140,.95)' : KIND_COL[m.kind] || '#fff', D);
+      if (big && m.name) labels.push([m.name, x, y - r0 * 2.6]); }
+    for (const [t, x, y] of labels) pill(g, t, x, y, D, 11);
+    if (L.oprit) shield(g, L.oprit.label || 'A10', X(L.oprit.x), Z(L.oprit.z), D, 10);
     if (L.route) { const x = X(L.route.x), y = Z(L.route.z); g.beginPath(); g.arc(x, y, r0 * 2, 0, 7); g.strokeStyle = '#ffd23a'; g.lineWidth = 3 * DPR; g.stroke(); }
-    { const P = deps.player.position, x = X(P.x), y = Z(P.z), a = deps.player.rotation.y; g.save(); g.translate(x, y); g.rotate(-a + Math.PI); g.beginPath(); g.moveTo(0, -10 * DPR); g.lineTo(7 * DPR, 7 * DPR); g.lineTo(0, 3 * DPR); g.lineTo(-7 * DPR, 7 * DPR); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#2a170c'; g.lineWidth = 2 * DPR; g.stroke(); g.restore(); }
+    you(g, X(deps.player.position.x), Z(deps.player.position.z), deps.player.rotation.y, D, 1.1);
+    // a north arrow, as on the Map of Kaasland
+    { const nx = cv.width - 22 * D, ny = 24 * D; g.beginPath(); g.arc(nx, ny, 13 * D, 0, 7); g.fillStyle = 'rgba(255,253,247,.9)'; g.fill(); g.strokeStyle = PAL.labelEdge; g.lineWidth = 1 * D; g.stroke(); g.beginPath(); g.moveTo(nx, ny - 9 * D); g.lineTo(nx + 4 * D, ny + 2 * D); g.lineTo(nx - 4 * D, ny + 2 * D); g.closePath(); g.fillStyle = '#c8102e'; g.fill(); g.fillStyle = PAL.ink; g.font = `700 ${8 * D}px Georgia,serif`; g.textAlign = 'center'; g.fillText('N', nx, ny + 10 * D); }
   }
   const markAt = (ev) => { const r = cv.getBoundingClientRect(), D = view.DPR, px = (ev.clientX - r.left) * (cv.width / r.width), pz = (ev.clientY - r.top) * (cv.height / r.height);
     let best = null, bd = (14 * D) ** 2; for (const m of L.marks) { if (hidden.has(m.kind) || !m.name) continue; const x = view.ox + (m.x - view.x0) * view.s, z = view.oz + (m.z - view.z0) * view.s, d = (x - px) ** 2 + (z - pz) ** 2; if (d < bd) { bd = d; best = m; } } return best; };

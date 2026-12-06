@@ -14,6 +14,7 @@
 // Cost: one 2D canvas, ~150 rectangles at 10 Hz; the solids are walked once per draw with a cheap distance test.
 
 import { IS_PHONE, IS_TOUCH_DEVICE } from './mobile.js';
+import { PAL, roofCol, road, roadTop, water, bridge, house, block, isBuilding, dot as mdot, you, shield, grain } from './mapstyle.js'; // the Map of Kaasland's look (2026-12-06)
 
 export const KIND_COL = { joint: '#d8322a', jointOwned: '#4caa3a', eten: '#f08a2a', cafe: '#a8643a', gok: '#e0408a', kruid: '#f2c14e', dienst: '#4a9a6a', winkel: '#3a8ad8', shop: '#3a8ad8', eddy: '#f2c14e', npc: '#ffffff', oprit: '#2a6ad8', plaque: '#c8b8f0' };
 
@@ -25,9 +26,9 @@ export function createMinimap(deps) {
   document.body.appendChild(wrap);
   const st = document.createElement('style'); st.textContent = `
 #smeMini{position:fixed;right:22px;bottom:58px;width:${SIZE}px;height:${SIZE}px;z-index:6;display:none;border-radius:50%;cursor:pointer;
-  box-shadow:0 0 0 3px #e8a33d,0 0 0 5px #4a2a14,0 6px 16px rgba(0,0,0,.45);background:#2e1c10;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  box-shadow:0 0 0 3px #fffdf8,0 0 0 4.5px #8a6a48,0 6px 16px rgba(0,0,0,.4);background:#efe7d6;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #smeMini canvas{width:100%;height:100%;border-radius:50%;display:block}
-#smeMini .mmN{position:absolute;left:50%;top:-9px;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:#4a2a14;color:#f2c14e;font:700 10px/18px Rubik,Arial,sans-serif;text-align:center;box-shadow:0 0 0 2px #e8a33d;pointer-events:none}
+#smeMini .mmN{position:absolute;left:50%;top:-9px;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:#fffdf8;color:#3c3026;font:700 10px/18px Georgia,serif;text-align:center;box-shadow:0 0 0 1.5px #8a6a48;pointer-events:none}
 html.aero #smeMini{box-shadow:0 0 0 2px rgba(255,240,210,.9),0 0 0 5px rgba(232,163,61,.55),0 8px 20px rgba(40,14,4,.45)}
 html.aero #smeMini::after{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse 66% 34% at 50% 10%,rgba(255,255,255,.26),rgba(255,255,255,0) 70%)}
 html.aero #smeMini .mmN{background:radial-gradient(circle at 50% 30%,#fff1c8,#f2b84b 55%,#c2601e);color:#4a1a08;box-shadow:0 0 0 1px #fff}
@@ -47,26 +48,29 @@ body.inraid #smeMini,body.ritting #smeMini{display:none!important}`;
     const rot = flip ? Math.PI : 0;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W);
     g.save(); g.beginPath(); g.arc(R, R, R, 0, 7); g.clip();
-    g.fillStyle = L.ground || '#c9bc9c'; g.fillRect(0, 0, W, W);
+    const style = L.style || 'start', px = 1 / ppm;
+    g.fillStyle = PAL.ground[style] || PAL.ground.start; g.fillRect(0, 0, W, W);
     g.translate(R, R); g.rotate(rot); g.scale(ppm, ppm); g.translate(-P.x, -P.z);
     const near = (x0, x1, z0, z1) => x1 > P.x - rangeM && x0 < P.x + rangeM && z1 > P.z - rangeM && z0 < P.z + rangeM;
-    const rect = (r, col) => { if (near(r.x0, r.x1, r.z0, r.z1)) { g.fillStyle = col; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); } };
-    for (const r of L.water || []) rect(r, '#4f8ea8');
-    for (const r of L.roads || []) rect(r, '#5a5a62');
-    for (const r of L.bridges || []) rect(r, '#9a8a72');
-    // buildings: every solid bigger than street furniture
-    g.fillStyle = '#7a5038';
-    for (const s of deps.solids) { if (s.off) continue; const w = s.maxx - s.minx, d = s.maxz - s.minz; if ((w < 1.6 && d < 1.6) || w > 400 || d > 400) continue; if (near(s.minx, s.maxx, s.minz, s.maxz)) g.fillRect(s.minx, s.minz, w, d); }
+    const nr = (r) => near(r.x0, r.x1, r.z0, r.z1);
+    for (const r of L.water || []) if (nr(r)) water(g, r, px);
+    const rds = (L.roads || []).filter(nr);
+    for (const r of rds) road(g, r, px, r.main); for (const r of rds) roadTop(g, r, r.main);
+    for (const r of L.bridges || []) if (nr(r)) bridge(g, r, px);
+    // buildings: every solid bigger than street furniture, as roofs in the district's brick
+    for (const q of deps.solids) { if (!isBuilding(q) || !near(q.minx, q.maxx, q.minz, q.maxz)) continue; block(g, q.minx, q.minz, q.maxx - q.minx, q.maxz - q.minz, style, px); }
     g.restore();
+    grain(g, W, W, 0.14);
     // marks, in screen space so they keep their size
     const toS = (x, z) => { let dx = (x - P.x) * ppm, dz = (z - P.z) * ppm; if (flip) { dx = -dx; dz = -dz; } return [R + dx, R + dz]; };
-    const dot = (x, z, col, r, ring) => { const [sx, sy] = toS(x, z); if ((sx - R) ** 2 + (sy - R) ** 2 > (R - 3) ** 2) return; g.beginPath(); g.arc(sx, sy, r * DPR, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 1.2 * DPR; g.strokeStyle = ring || 'rgba(20,10,4,.75)'; g.stroke(); };
+    const inside = (sx, sy, m = 3) => (sx - R) ** 2 + (sy - R) ** 2 <= (R - m) ** 2;
+    const dot = (x, z, col, r) => { const [sx, sy] = toS(x, z); if (inside(sx, sy)) mdot(g, sx, sy, r * DPR, col, DPR); };
     for (const m of L.marks || []) {
       const col = KIND_COL[m.kind] || '#ffffff';
-      if (m.kind === 'npc') { const [sx, sy] = toS(m.x, m.z); if ((sx - R) ** 2 + (sy - R) ** 2 > (R - 3) ** 2) continue; g.beginPath(); g.arc(sx, sy, 2.6 * DPR, 0, 7); g.fillStyle = m.done ? 'rgba(255,255,255,.55)' : '#ffffff'; g.fill(); if (!m.done) { g.lineWidth = 1.4 * DPR; g.strokeStyle = '#f2c14e'; g.beginPath(); g.arc(sx, sy, 4.6 * DPR, 0, 7); g.stroke(); } continue; }
-      dot(m.x, m.z, m.done ? 'rgba(160,150,140,.8)' : col, m.kind === 'joint' || m.kind === 'jointOwned' ? 4 : 3);
+      if (m.kind === 'npc') { const [sx, sy] = toS(m.x, m.z); if (!inside(sx, sy)) continue; g.beginPath(); g.arc(sx, sy, 2.6 * DPR, 0, 7); g.fillStyle = m.done ? 'rgba(255,255,255,.7)' : '#ffffff'; g.fill(); g.lineWidth = 0.8 * DPR; g.strokeStyle = 'rgba(60,40,20,.5)'; g.stroke(); if (!m.done) { g.lineWidth = 1.4 * DPR; g.strokeStyle = '#d89a2a'; g.beginPath(); g.arc(sx, sy, 4.6 * DPR, 0, 7); g.stroke(); } continue; }
+      dot(m.x, m.z, m.done ? 'rgba(160,150,140,.9)' : col, m.kind === 'joint' || m.kind === 'jointOwned' ? 3.4 : 2.5);
     }
-    if (L.oprit) { const [sx, sy] = toS(L.oprit.x, L.oprit.z); if ((sx - R) ** 2 + (sy - R) ** 2 < (R - 4) ** 2) { g.fillStyle = '#1f4fa0'; g.fillRect(sx - 7 * DPR, sy - 5 * DPR, 14 * DPR, 10 * DPR); g.fillStyle = '#fff'; g.font = `bold ${7 * DPR}px Rubik,Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L.oprit.label || 'A10', sx, sy + 0.5); } }
+    if (L.oprit) { const [sx, sy] = toS(L.oprit.x, L.oprit.z); if (inside(sx, sy, 8)) shield(g, L.oprit.label || 'A10', sx, sy, DPR, 7); }
     if (L.van && L.van.show) { const [sx, sy] = toS(L.van.x, L.van.z); g.save(); g.translate(sx, sy); g.rotate((flip ? Math.PI : 0) - (L.van.h || 0) + Math.PI / 2); g.fillStyle = '#3a6ad8'; g.strokeStyle = '#fff'; g.lineWidth = 1 * DPR; g.fillRect(-5 * DPR, -2.4 * DPR, 10 * DPR, 4.8 * DPR); g.strokeRect(-5 * DPR, -2.4 * DPR, 10 * DPR, 4.8 * DPR); g.restore(); }
     // the route beacon: on the map, or an arrow on the rim pointing at it
     if (L.route) {
@@ -74,10 +78,10 @@ body.inraid #smeMini,body.ritting #smeMini{display:none!important}`;
       if (d < R - 8) { g.beginPath(); g.arc(sx, sy, (4 + pulse * 2.5) * DPR, 0, 7); g.fillStyle = 'rgba(255,210,58,.35)'; g.fill(); dot(L.route.x, L.route.z, '#ffd23a', 3.4, '#5a3a08'); }
       else { const a = Math.atan2(dy, dx), ex = R + Math.cos(a) * (R - 9 * DPR), ey = R + Math.sin(a) * (R - 9 * DPR); g.save(); g.translate(ex, ey); g.rotate(a); g.beginPath(); g.moveTo(7 * DPR, 0); g.lineTo(-4 * DPR, -5 * DPR); g.lineTo(-4 * DPR, 5 * DPR); g.closePath(); g.fillStyle = `rgba(255,210,58,${0.75 + 0.25 * pulse})`; g.fill(); g.strokeStyle = '#5a3a08'; g.lineWidth = 1.2 * DPR; g.stroke(); g.restore(); }
     }
-    // Eddy
-    { const a = (deps.facing ? deps.facing() : 0) + (flip ? Math.PI : 0); g.save(); g.translate(R, R); g.rotate(-a + Math.PI); g.beginPath(); g.moveTo(0, -7 * DPR); g.lineTo(5 * DPR, 5 * DPR); g.lineTo(0, 2.5 * DPR); g.lineTo(-5 * DPR, 5 * DPR); g.closePath(); g.fillStyle = '#ffffff'; g.fill(); g.strokeStyle = '#2a170c'; g.lineWidth = 1.4 * DPR; g.stroke(); g.restore(); }
+    // Eddy: the Map of Kaasland's blue "you are here" dot
+    you(g, R, R, (deps.facing ? deps.facing() : 0) + (flip ? Math.PI : 0), DPR, SIZE < 140 ? 0.85 : 1);
     // a soft rim
-    const rim = g.createRadialGradient(R, R, R * 0.72, R, R, R); rim.addColorStop(0, 'rgba(0,0,0,0)'); rim.addColorStop(1, 'rgba(30,14,4,.35)'); g.fillStyle = rim; g.beginPath(); g.arc(R, R, R, 0, 7); g.fill();
+    const rim = g.createRadialGradient(R, R, R * 0.78, R, R, R); rim.addColorStop(0, 'rgba(0,0,0,0)'); rim.addColorStop(1, 'rgba(90,60,30,.22)'); g.fillStyle = rim; g.beginPath(); g.arc(R, R, R, 0, 7); g.fill();
     lbl.style.transform = `translateX(-50%) rotate(${flip ? 180 : 0}deg)`; lbl.style.top = flip ? `${SIZE - 9}px` : '-9px';
   }
   let acc = 0;

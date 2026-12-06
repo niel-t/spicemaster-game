@@ -1,0 +1,98 @@
+// One look for every map in the game (Tristan 2026-12-06: "all maps one consistent sketched Amsterdam style"). The Map of
+// Kaasland (kaasaerial.js) set the style: cream paper, white streets with a soft casing, yellow main roads, canal blue with a
+// stone quay, brick roofs with one shaded slope, a thin darker outline and a drop shadow, round green trees, a light paper
+// grain over it all. The street-level maps draw with the same palette and the same strokes:
+//   js/buurt.js       the buurtkaart of Eddy's block (SVG)
+//   js/plattegrond.js the big district map (canvas)
+//   js/minimap.js     the round radar (canvas)
+// Canvas helpers take world rectangles in metres; the caller has already scaled the context (or passes a mapper).
+
+export const PAL = {
+  land: '#efe7d6', water: '#94c9d7', shore: '#b6dce6', quay: '#d8ccb2', waterLine: '#cbe7ee',
+  street: '#fffdf8', streetCase: '#d6cbb8', main: '#f8de98', mainCase: '#cfa95f',
+  park: '#c2d99d', parkEdge: '#a6c47f', path: '#f6f0e0', pond: '#a5d3de', fiets: '#d9a08a',
+  field: ['#ead68f', '#d6dd98', '#c4d68a', '#e7cb83', '#dfe3a8', '#cfd28c'],
+  tree: ['#93b86f', '#86ad63', '#9cbf76', '#7ea55c', '#8bb168'],
+  ground: { start: '#ebe2cf', lampas: '#e7dfc9', nosh: '#e1e8c9', abd: '#e0ddd4', para: '#ecd9aa', pijp: '#e9dfca', almere: '#e4ecd2' },
+  roofs: {
+    lampas: ['#c8704c', '#b9603f', '#d3875e', '#a95a3d', '#c97b55', '#9f6a55', '#d79a6c', '#8c6b5c', '#b07a5e'],
+    start: ['#bf7a5c', '#b06d52', '#c98a66', '#a76a55', '#cf9a75', '#9a6f5f', '#b98568', '#8f7466'],
+    nosh: ['#f1ece2', '#e2dbcd', '#d2c9b8', '#c78e6a', '#5c6b80', '#ece4d4', '#b9a68e', '#e9e1cf'],
+    para: ['#ead6a6', '#dfc28c', '#f3e8cc', '#d4b27a', '#e6cb98', '#efdcb2', '#cda26a', '#f6eedb'],
+    pijp: ['#9a5a44', '#8a4a3a', '#a0644a', '#7a4a38', '#b06a50', '#94543f', '#a86a52'], // De Peperpijp: darker old brick (js/wijk.js WIJKEN.pijp)
+    abd: ['#9fb0b8', '#b6c1c6', '#8b9ea8', '#a7a59b', '#c2c7c6', '#8d9a93', '#b48a70', '#a9b5a2'],
+    almere: ['#e8d8a8', '#d8c8a0', '#c8b898', '#e0d0b8', '#b8a888', '#d0c4b0'],
+  },
+  container: ['#c4604a', '#4a80ad', '#5c9e66', '#dc9a45', '#9aa1a6', '#8b5f8a', '#c9b052'],
+  warehouse: '#e8a33d', ink: '#3c3026', label: 'rgba(255,253,247,.95)', labelEdge: 'rgba(90,70,50,.45)', you: '#1a73e8',
+};
+// the district towns of js/wijk.js (and the home street) to a roof palette
+export const STYLE_OF = { lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp', air: 'abd', almere: 'almere', home: 'start' };
+
+export function shade(hex, f) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, c = (v) => Math.max(0, Math.min(255, Math.round(v * f))); return `rgb(${c(r)},${c(g)},${c(b)})`; }
+// the same roof for the same building every time (a hash of where it stands)
+export function roofCol(style, x, z) { const P = PAL.roofs[style] || PAL.roofs.start; const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; return P[Math.floor(h * P.length)]; }
+
+// paper grain: a small noise tile, multiplied over the map
+let grainTile = null;
+export function grain(g, w, h, alpha = 0.18) {
+  if (!grainTile) { grainTile = document.createElement('canvas'); grainTile.width = grainTile.height = 96; const t = grainTile.getContext('2d'), d = t.createImageData(96, 96); let s = 1971; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < d.data.length; i += 4) { const v = 200 + r() * 55; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } t.putImageData(d, 0, 0); }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.globalAlpha = alpha; g.fillStyle = g.createPattern(grainTile, 'repeat'); g.fillRect(0, 0, w, h); g.restore();
+}
+
+// canvas pieces, in the context's current units (metres); px = how many metres one screen pixel is (for hairlines)
+export function road(g, r, px, main) { const c = Math.max(0.5, 1.1 * px); g.fillStyle = main ? PAL.mainCase : PAL.streetCase; g.fillRect(r.x0 - c, r.z0 - c, r.x1 - r.x0 + 2 * c, r.z1 - r.z0 + 2 * c); }
+export function roadTop(g, r, main) { g.fillStyle = main ? PAL.main : PAL.street; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
+export function water(g, r, px) {
+  const q = Math.max(0.8, 1.6 * px); g.fillStyle = PAL.quay; g.fillRect(r.x0, r.z0 - q, r.x1 - r.x0, r.z1 - r.z0 + 2 * q);
+  g.fillStyle = PAL.water; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
+  const l = Math.max(0.4, 1.2 * px); g.fillStyle = 'rgba(203,231,238,.85)'; g.fillRect(r.x0, r.z0, r.x1 - r.x0, l); g.fillRect(r.x0, r.z1 - l, r.x1 - r.x0, l);
+}
+export function bridge(g, r, px) { const c = Math.max(0.4, 0.9 * px); g.fillStyle = '#a89a80'; g.fillRect(r.x0 - c, r.z0, r.x1 - r.x0 + 2 * c, r.z1 - r.z0); g.fillStyle = PAL.street; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
+// a building from above: drop shadow, roof, the far slope a shade darker, a thin outline
+export function house(g, x0, z0, w, d, col, px) {
+  const o = Math.max(0.35, 1.3 * px), e = Math.max(0.15, 0.7 * px);
+  g.fillStyle = 'rgba(70,52,34,.24)'; g.fillRect(x0 + o * 0.8, z0 + o, w, d);
+  g.fillStyle = shade(col, 0.72); g.fillRect(x0, z0, w, d);
+  g.fillStyle = col; g.fillRect(x0 + e, z0 + e, w - 2 * e, d - 2 * e);
+  g.fillStyle = shade(col, 0.87); if (w >= d) g.fillRect(x0 + e, z0 + d / 2, w - 2 * e, d / 2 - e); else g.fillRect(x0 + w / 2, z0 + e, w / 2 - e, d - 2 * e);
+}
+export function tree(g, x, z, r) { g.fillStyle = 'rgba(60,72,40,.22)'; g.beginPath(); g.arc(x + r * 0.35, z + r * 0.45, r, 0, 7); g.fill(); g.fillStyle = PAL.tree[Math.floor(Math.abs(Math.sin(x * 3.1 + z * 7.7)) * PAL.tree.length) % PAL.tree.length]; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,230,.16)'; g.beginPath(); g.arc(x - r * 0.3, z - r * 0.32, r * 0.5, 0, 7); g.fill(); }
+// a place marker like the Map of Kaasland's: a white ring round a coloured dot (screen pixels)
+export function dot(g, x, y, r, col, D = 1) { g.beginPath(); g.arc(x, y, r + 1.4 * D, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 0.8 * D; g.strokeStyle = 'rgba(60,40,20,.45)'; g.beginPath(); g.arc(x, y, r + 1.4 * D, 0, 7); g.stroke(); }
+// a cream label pill with ink text (screen pixels), as on the Map of Kaasland
+export function pill(g, text, x, y, D = 1, size = 11) {
+  g.font = `600 ${size * D}px Rubik,Arial,sans-serif`; const w = g.measureText(text).width + 12 * D, h = (size + 6) * D;
+  g.beginPath(); if (g.roundRect) g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); else g.rect(x - w / 2, y - h / 2, w, h);
+  g.fillStyle = PAL.label; g.fill(); g.lineWidth = 1 * D; g.strokeStyle = PAL.labelEdge; g.stroke();
+  g.fillStyle = PAL.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 0.5 * D); g.textBaseline = 'alphabetic';
+}
+// "You are here": the blue dot with a white ring, pointing where Eddy faces (screen pixels)
+export function you(g, x, y, ang, D = 1, s = 1) {
+  g.save(); g.translate(x, y);
+  g.beginPath(); g.arc(0, 0, 13 * D * s, 0, 7); g.fillStyle = 'rgba(26,115,232,.16)'; g.fill();
+  g.rotate(-ang + Math.PI); g.beginPath(); g.moveTo(0, -12 * D * s); g.lineTo(5.5 * D * s, -3 * D * s); g.lineTo(-5.5 * D * s, -3 * D * s); g.closePath(); g.fillStyle = 'rgba(26,115,232,.55)'; g.fill();
+  g.beginPath(); g.arc(0, 0, 6.5 * D * s, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(0, 0, 4.8 * D * s, 0, 7); g.fillStyle = PAL.you; g.fill();
+  g.restore();
+}
+// a blue snelweg sign box (A10, S109) as on the Map of Kaasland
+export function shield(g, text, x, y, D = 1, size = 9) { g.font = `900 ${size * D}px Arial,sans-serif`; const w = g.measureText(text).width + 9 * D, h = (size + 6) * D; g.fillStyle = '#fff'; g.fillRect(x - w / 2 - 1.4 * D, y - h / 2 - 1.4 * D, w + 2.8 * D, h + 2.8 * D); g.fillStyle = '#1f4fa0'; g.fillRect(x - w / 2, y - h / 2, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 0.5 * D); g.textBaseline = 'alphabetic'; }
+// the solids that read as buildings on a map (not lamp posts, not the huge invisible bounds)
+export const isBuilding = (q) => { if (q.off) return false; const w = q.maxx - q.minx, d = q.maxz - q.minz; return !((w < 1.6 && d < 1.6) || w > 400 || d > 400); };
+// a big collision box (a whole bouwblok or a row of houses in js/wijk.js / main.js) drawn as the city map draws it:
+// separate houses of 4 to 7 m along every edge, and a green binnentuin with trees in the middle of a deep block
+const hsh = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
+function row(g, x0, z0, len, dep, along, style, px, flipShade) { // houses side by side along x (along) or z
+  for (let u = 0; u < len - 0.5;) { let w = 4 + hsh(x0 + u, z0 + dep) * 3; if (len - u - w < 3) w = len - u; const col = roofCol(style, along ? x0 + u : x0, along ? z0 : z0 + u);
+    if (along) house(g, x0 + u, z0, w, dep, col, px); else house(g, x0, z0 + u, dep, w, col, px); u += w; }
+}
+export function block(g, x0, z0, w, d, style, px) {
+  if (Math.min(w, d) < 2.6 && Math.max(w, d) < 7) { g.fillStyle = 'rgba(120,104,84,.55)'; g.fillRect(x0, z0, w, d); return; } // a parked car, a bench, a crate: street furniture, not a house
+  if (w < 9 && d < 9) { house(g, x0, z0, w, d, roofCol(style, x0, z0), px); return; }
+  const deep = Math.min(w, d) > 22, dep = deep ? 9 : Math.min(w, d);
+  if (!deep) { row(g, x0, z0, w >= d ? w : d, dep, w >= d, style, px); return; }
+  g.fillStyle = '#d5dcae'; g.fillRect(x0 + dep, z0 + dep, w - 2 * dep, d - 2 * dep); // the binnentuin
+  for (let i = 0; i < Math.min(14, (w * d) / 260); i++) { const tx = x0 + dep + 2 + hsh(x0 + i, z0) * (w - 2 * dep - 4), tz = z0 + dep + 2 + hsh(z0 + i, x0) * (d - 2 * dep - 4); tree(g, tx, tz, 1.6 + hsh(i, w) * 1.2); }
+  row(g, x0, z0, w, dep, true, style, px); row(g, x0, z0 + d - dep, w, dep, true, style, px);
+  row(g, x0, z0 + dep, d - 2 * dep, dep, false, style, px); row(g, x0 + w - dep, z0 + dep, d - 2 * dep, dep, false, style, px);
+}

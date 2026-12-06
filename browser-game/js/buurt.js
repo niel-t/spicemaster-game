@@ -8,6 +8,7 @@
 //   the street that goes out when Eddy gets there.
 
 import { logoSVG, logoImages } from './buurtlogos.js'; // a round badge for every business
+import { PAL, shade, roofCol } from './mapstyle.js'; // the Map of Kaasland's look (2026-12-06)
 
 const DAYS = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'];
 const ALL = [0, 1, 2, 3, 4, 5, 6];
@@ -212,35 +213,61 @@ export function createBuurt(deps) {
 
   // ---------------------------------------------------------------- the buurtkaart (HTML + SVG), on the PC and as an overlay on the street
   let sel = null, filt = null, liveT = null, keepX = null; // keepX: the map's scroll, kept while you click around
-  function svg() {
-    const H = deps.houses(), now = wd();
+  function svg() { // drawn in the Map of Kaasland's look (js/mapstyle.js, 2026-12-06): paper, brick roofs, canal blue, yellow main road
+    const H = deps.houses(), now = wd(), P = PAL;
     const R = (x0, z0, x1, z1, fill, extra = '') => `<rect x="${x0}" y="${z0}" width="${x1 - x0}" height="${z1 - z0}" fill="${fill}" ${extra}/>`;
+    const roof = (x0, z0, x1, z1, col, front) => { // shadow, outline, roof, the slope away from the street a shade darker
+      const w = x1 - x0, d = z1 - z0, mid = (z0 + z1) / 2;
+      return R(x0 + 0.35, z0 + 0.45, x1 + 0.35, z1 + 0.45, 'rgba(70,52,34,.24)') + R(x0, z0, x1, z1, col, `stroke="${shade(col, 0.72)}" stroke-width="0.16"`)
+        + (w >= 2 && d >= 2 ? (front === 'n' ? R(x0 + 0.08, z0 + 0.08, x1 - 0.08, mid, shade(col, 0.87)) : R(x0 + 0.08, mid, x1 - 0.08, z1 - 0.08, shade(col, 0.87))) : '');
+    };
+    const tree = (x, z, r) => `<circle cx="${x + r * 0.35}" cy="${z + r * 0.45}" r="${r}" fill="rgba(60,72,40,.22)"/><circle cx="${x}" cy="${z}" r="${r}" fill="${P.tree[Math.abs(Math.round(x * 7 + z)) % P.tree.length]}"/><circle cx="${x - r * 0.3}" cy="${z - r * 0.32}" r="${r * 0.5}" fill="rgba(255,255,230,.18)"/>`;
+    const pillT = (x, z, txt, fs, cls = '') => { const w = txt.length * fs * 0.56 + fs * 0.9, h = fs * 1.45; return `<rect x="${x - w / 2}" y="${z - h * 0.72}" width="${w}" height="${h}" rx="${h / 2}" fill="${P.label}" stroke="${P.labelEdge}" stroke-width="0.12"/><text class="bz-l${cls}" x="${x}" y="${z}" text-anchor="middle" font-size="${fs}">${txt}</text>`; };
     let s = `<svg class="bz-map" viewBox="-72 -20 158 55" preserveAspectRatio="xMidYMid meet">`;
-    s += `<defs><linearGradient id="bzw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4e8"/><stop offset="1" stop-color="#4a98c8"/></linearGradient></defs>`;
-    s += R(-72, -20, 86, 35, '#ece6d6');
-    s += R(-72, -7, 86, RC0 - 5.2, '#d8d2c4') + R(-72, RC0 - 5, 86, RC0 - 3, '#b8b4ac') + R(-72, RC0 - 3, 86, RC0 + 3, '#6a6c70') + R(-72, RC0 + 3, 86, RC0 + 5, '#b8b4ac');
-    s += R(-72, RC0 + 5.2, 86, RC0 + 7.6, '#c86a5a') + R(-72, RC0 + 7.6, 86, RC0 + 10.9, '#d8d2c4') + R(-72, deps.canal[0], 86, deps.canal[1], 'url(#bzw)') + R(-72, deps.canal[1], 86, FZ, '#c8a090');
-    for (const b of deps.bridges) s += R(b.x0, deps.canal[0] - 0.3, b.x1, deps.canal[1] + 0.3, '#d8d0bc', 'stroke="#7a7468" stroke-width="0.25"') + `<text x="${(b.x0 + b.x1) / 2}" y="${(deps.canal[0] + deps.canal[1]) / 2 + 0.4}" text-anchor="middle" font-size="1.05" fill="#4a463c" transform="rotate(-90 ${(b.x0 + b.x1) / 2} ${(deps.canal[0] + deps.canal[1]) / 2})">${b === deps.bridges[0] ? 'brug' : 'ophaalbrug'}</text>`;
-    for (let x = -70; x < 86; x += 4) s += R(x, RC0 - 0.08, x + 2, RC0 + 0.08, '#fff');
-    for (let i = 0; i < 6; i++) s += R(-19.6, RC0 - 2.9 + i, -16.4, RC0 - 2.5 + i, '#f4f4f4');
-    for (const h of H) s += R(h.x - h.w / 2 + 0.15, h.z - h.d / 2, h.x + h.w / 2 - 0.15, h.z + h.d / 2, '#c9bfae', 'rx="0.4"');
-    s += R(1.15, -7, 9.5, -3.4, '#a8a4a0'); // Eddy's parking
+    s += `<defs><filter id="bzgr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="1" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 .78  0 0 0 0 .74  0 0 0 0 .66  0 0 0 .55 0"/></filter></defs>`;
+    const c0 = deps.canal[0], c1 = deps.canal[1];
+    s += R(-72, -20, 86, 35, P.ground.start);
+    // pavement, parking lanes, the Kruidenstraat (yellow, as on the city map), the fietspad, the quay
+    s += R(-72, -7, 86, RC0 - 5, P.path) + R(-72, RC0 - 5.15, 86, RC0 + 5.15, P.mainCase) + R(-72, RC0 - 5, 86, RC0 - 3, P.street) + R(-72, RC0 + 3, 86, RC0 + 5, P.street) + R(-72, RC0 - 3, 86, RC0 + 3, P.main);
+    s += R(-72, RC0 - 3.06, 86, RC0 - 2.94, P.streetCase) + R(-72, RC0 + 2.94, 86, RC0 + 3.06, P.streetCase);
+    s += R(-72, RC0 + 5.2, 86, RC0 + 7.6, P.fiets) + R(-72, RC0 + 7.6, 86, c0, P.path);
+    // the Kipkruidengracht: stone quay edges, canal blue, the light lines along the walls
+    s += R(-72, c0 - 0.5, 86, c1 + 0.5, P.quay) + R(-72, c0, 86, c1, P.water) + R(-72, c0, 86, c0 + 0.35, 'rgba(203,231,238,.9)') + R(-72, c1 - 0.35, 86, c1, 'rgba(203,231,238,.9)');
+    for (let x = -68; x < 86; x += 9) s += `<path d="M${x},${(c0 + c1) / 2 + ((x / 9) % 2 ? 0.8 : -0.6)} q1.2,-0.35 2.4,0" stroke="rgba(255,255,255,.4)" stroke-width="0.14" fill="none"/>`;
+    s += R(-72, c1 + 0.5, 86, FZ, P.quay) + R(-72, c1 + 1.6, 86, FZ - 0.2, P.path);
+    for (const b of deps.bridges) s += R(b.x0 - 0.3, c0 - 0.6, b.x1 + 0.3, c1 + 0.6, '#a89a80') + R(b.x0, c0 - 0.6, b.x1, c1 + 0.6, P.street) + `<text x="${(b.x0 + b.x1) / 2}" y="${(c0 + c1) / 2 + 0.4}" text-anchor="middle" font-size="1.05" fill="#7a6a50" font-style="italic" font-family="Georgia,serif" transform="rotate(-90 ${(b.x0 + b.x1) / 2} ${(c0 + c1) / 2})">${b === deps.bridges[0] ? 'brug' : 'ophaalbrug'}</text>`;
+    for (let x = -70; x < 86; x += 4) s += R(x, RC0 - 0.08, x + 2, RC0 + 0.08, '#fffdf8');
+    for (let i = 0; i < 6; i++) s += R(-19.6, RC0 - 2.9 + i, -16.4, RC0 - 2.5 + i, '#fffdf8');
+    // iepen along both quays (not on a bridge)
+    const onBridge = (x) => deps.bridges.some((b) => x > b.x0 - 1.5 && x < b.x1 + 1.5);
+    for (let x = -69; x < 86; x += 5.5) if (!onBridge(x)) s += tree(x, c0 - 1.3, 1.25) + tree(x + 2.6, c1 + 1.25, 1.15);
+    // the houses: brick roofs, the slope away from the street a shade darker
+    for (const h of H) s += roof(h.x - h.w / 2 + 0.15, h.z - h.d / 2, h.x + h.w / 2 - 0.15, h.z + h.d / 2, roofCol('start', h.x, h.z), h.z < RC0 ? 'n' : 's');
+    s += R(1.15, -7, 9.5, -3.4, P.street, `stroke="${P.streetCase}" stroke-width="0.15"`) + [3, 5.1, 7.2].map((x) => R(x, -6.6, x + 0.08, -3.8, P.streetCase)).join(''); // Eddy's parking
     for (const b of BIZ) {
       if (b.x0 == null) continue; const k = KINDS[b.kind], z0 = b.side === 'n' ? (b.id === 'eddy' ? -21 : -15.5) : FZ, z1 = b.side === 'n' ? -6.5 : FZ + 8, x = cx(b), dim = filt && filt !== b.kind;
-      const op = openToday(b, now);
-      s += `<g class="bz-b${sel === b.id ? ' on' : ''}" data-b="${b.id}" opacity="${dim ? 0.25 : 1}"><rect x="${b.x0 + 0.2}" y="${z0}" width="${b.x1 - b.x0 - 0.4}" height="${z1 - z0}" rx="0.6" fill="${k.col}" stroke="#fff" stroke-width="${sel === b.id ? 0.6 : 0.25}"/>`;
-      const nm = b.x1 - b.x0 < 9 && b.short ? b.short : b.name, wds = nm.split(' '), narrow = b.x1 - b.x0 < 9 && nm.length > 9, half = Math.ceil(wds.length / 2), lines = narrow ? [wds.slice(0, half).join(' '), wds.slice(half).join(' ')] : [nm];
-      const L = Math.min(4.8, b.x1 - b.x0 - 1), fs = narrow ? 1.2 : 1.5, ty = z0 + L + 2.1;
-      s += logoSVG(b.id, 0, `x="${x - L / 2}" y="${z0 + 0.5}" width="${L}" height="${L}"`);
-      s += `<text class="bz-l" x="${x}" y="${ty}" text-anchor="middle" font-size="${fs}">${lines.map((l, i) => `<tspan x="${x}" dy="${i ? fs * 1.15 : 0}">${l}</tspan>`).join('')}</text>`;
-      s += `<circle cx="${b.x1 - 1.1}" cy="${z0 + 1.1}" r="0.6" fill="${op ? '#3ad04a' : '#e8302a'}" stroke="#fff" stroke-width="0.22"><title>${op ? 'open today' : 'closed today'}</title></circle>`;
+      const op = openToday(b, now), on = sel === b.id, col = b.id === 'eddy' ? P.warehouse : roofCol('start', b.x0, z0 + 1);
+      const aw = b.side === 'n' ? [z1 - 1.2, z1] : [z0, z0 + 1.2]; // the shop's awning on its street side, in its kind's colour
+      s += `<g class="bz-b${on ? ' on' : ''}" data-b="${b.id}" opacity="${dim ? 0.3 : 1}">${roof(b.x0 + 0.2, z0, b.x1 - 0.2, z1, col, b.side)}${R(b.x0 + 0.5, aw[0], b.x1 - 0.5, aw[1], k.col, 'stroke="rgba(60,40,20,.35)" stroke-width="0.12"')}`;
+      for (let sx = b.x0 + 0.5; sx < b.x1 - 0.9; sx += 1.4) s += R(sx, aw[0], sx + 0.7, aw[1], 'rgba(255,255,255,.35)');
+      if (on) s += R(b.x0 + 0.05, z0 - 0.15, b.x1 - 0.05, z1 + 0.15, 'none', `stroke="${P.you}" stroke-width="0.55" rx="0.5"`);
+      const nm = b.x1 - b.x0 < 9 && b.short ? b.short : b.name, narrow = b.x1 - b.x0 < 9 && nm.length > 9, fs = narrow ? 1.05 : 1.3;
+      const L = Math.min(4.8, b.x1 - b.x0 - 1), ty = b.side === 'n' ? z0 + L + 2.3 : z0 + 1.6 + L + 1.9, ly = b.side === 'n' ? z0 + 0.5 : z0 + 1.6;
+      s += logoSVG(b.id, 0, `x="${x - L / 2}" y="${ly}" width="${L}" height="${L}"`);
+      if (narrow) { const wds = nm.split(' '), half = Math.ceil(wds.length / 2); s += pillT(x, ty, wds.slice(0, half).join(' '), fs) + pillT(x, ty + fs * 1.6, wds.slice(half).join(' '), fs); } else s += pillT(x, ty, nm, fs);
+      s += `<circle cx="${b.x1 - 1.1}" cy="${z0 + 1.1}" r="0.6" fill="${op ? '#4caa3a' : '#d8322a'}" stroke="#fff" stroke-width="0.25"><title>${op ? 'open today' : 'closed today'}</title></circle>`;
       s += '</g>';
     }
-    for (const c of COLS) s += `<circle cx="${c.x}" cy="${Z}" r="0.8" fill="#1f4a32" stroke="#fff" stroke-width="0.2"><title>Plakzuil</title></circle>`;
-    s += `<rect x="${BOARD.x - 0.9}" y="${Z - 0.3}" width="1.8" height="0.6" fill="#2a2e34"><title>Plattegrond</title></rect>`;
+    for (const c of COLS) s += `<circle cx="${c.x}" cy="${Z}" r="0.8" fill="#2e6a48" stroke="#fff" stroke-width="0.22"><title>Plakzuil</title></circle>`;
+    s += `<rect x="${BOARD.x - 0.9}" y="${Z - 0.3}" width="1.8" height="0.6" fill="${P.ink}"><title>Plattegrond</title></rect>`;
+    // street names, and where the rest of the street goes (west and east as in the game: js/roam.js)
+    s += `<text class="bz-gr" x="-60" y="${(c0 + c1) / 2 + 0.5}">Kipkruidengracht</text><text class="bz-gr" x="30" y="${(c0 + c1) / 2 + 0.5}">Kipkruidengracht</text>`;
+    s += `<text class="bz-st" x="-46" y="${RC0 + 0.6}">Kruidenstraat</text><text class="bz-st" x="52" y="${RC0 + 0.6}">Kruidenstraat</text><text class="bz-kd" x="60" y="${c1 + 1.45}">Kipkruidenkade</text>`;
+    s += `<g class="bz-edge"><text x="-71" y="${RC0 - 3.6}">← Spekbuurt · Uitjesbuurt</text><text x="85" y="${RC0 - 3.6}" text-anchor="end">Kroketkade · A10 oprit →</text><text x="-71" y="-17.6">↑ Komijnstraat, achter de huizen</text></g>`;
+    { const nx = 83, nz = -16.5; s += `<g class="bz-n"><circle cx="${nx}" cy="${nz}" r="2.2" fill="${P.label}" stroke="${P.labelEdge}" stroke-width="0.15"/><path d="M${nx},${nz - 1.6} l0.7,1.9 h-1.4z" fill="#c8102e"/><text x="${nx}" y="${nz + 1.6}" text-anchor="middle" font-size="1.1">N</text></g>`; }
     if (route) s += `<circle cx="${route.x}" cy="${route.z}" r="1.4" fill="none" stroke="#ffc83a" stroke-width="0.45" class="bz-rt"/>`;
-    s += `<g id="bzme"><circle r="1.3" fill="#e8202a" stroke="#fff" stroke-width="0.35"/><text y="-1.9" text-anchor="middle" font-size="1.3" class="bz-me">Eddy</text></g>`;
-    s += `<text x="-70.5" y="16.9" font-size="1.4" fill="#e8f6ff" font-style="italic">Kipkruidengracht</text><text x="60" y="${FZ - 2}" font-size="1.2" fill="#6a3a2a">Kipkruidenkade</text><text x="60" y="${RC0 + 0.9}" font-size="1.2" fill="#e8e8e8">Kruidenstraat</text>`;
+    s += `<g id="bzme"><circle r="2.4" fill="rgba(26,115,232,.18)" class="bz-halo"/><circle r="1.15" fill="#fff"/><circle r="0.85" fill="${P.you}"/><text y="-1.8" text-anchor="middle" font-size="1.3" class="bz-me">Eddy</text></g>`;
+    s += `<rect x="-72" y="-20" width="158" height="55" filter="url(#bzgr)" style="mix-blend-mode:multiply;pointer-events:none" opacity=".5"/>`;
     return s + '</svg>';
   }
   function cardHTML() {
@@ -289,9 +316,9 @@ export function createBuurt(deps) {
 .bz-adl{display:block;flex:none;line-height:0}.bz-ad.sm .bz-adl{display:none}.bz-ad.sm{display:inline-block;width:132px;vertical-align:top;margin:3px;padding:5px}.bz-ad.sm b{font-size:15px}.bz-ads{text-align:center;margin-bottom:4px}
 .bz{font-family:inherit}.bz-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}.bz-chips{display:flex;flex-wrap:wrap;gap:4px}
 .bz-chip{border:1px solid var(--c);background:linear-gradient(#fff,#e8eef4);border-radius:12px;padding:2px 9px;font-size:12px;cursor:pointer}.bz-chip.on{background:var(--c);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
-.bz-body{display:grid;grid-template-columns:1fr 240px;gap:10px;align-items:start}.bz-mapw{background:linear-gradient(#f8fbff,#e2ecf4);border:1px solid #9ab4cc;border-radius:8px;padding:4px;overflow:auto}
-.bz-map{width:1350px;max-width:none;display:block}.bz-b{cursor:pointer}.bz-b:hover rect{filter:brightness(1.15)}.bz-b.on rect{filter:drop-shadow(0 0 0.8px #fff)}.bz-l{fill:#fff;font-family:Arial;font-weight:700;paint-order:stroke;stroke:rgba(0,0,0,.55);stroke-width:.3px}
-.bz-cl{fill:#ffd8d8;font-family:Arial;font-style:italic;font-weight:700;paint-order:stroke;stroke:rgba(80,0,0,.6);stroke-width:.25px}.bz-o{fill:#eaffea;font-family:Arial;font-weight:700;paint-order:stroke;stroke:rgba(0,60,0,.5);stroke-width:.25px}.bz-me{fill:#fff;font-family:Arial;font-weight:900;paint-order:stroke;stroke:#a00;stroke-width:.35px}.bz-rt{animation:bzp 1s ease-in-out infinite alternate}@keyframes bzp{to{stroke-width:.15}}
+.bz-body{display:grid;grid-template-columns:1fr 240px;gap:10px;align-items:start}.bz-mapw{background:#efe7d6;border:2px solid #8a6a48;box-shadow:inset 0 0 0 3px #fffdf8;border-radius:8px;padding:4px;overflow:auto}
+.bz-map{width:1350px;max-width:none;display:block}.bz-b{cursor:pointer}.bz-b:hover{filter:brightness(1.08)}.bz-l{fill:#3c3026;font-family:Rubik,Arial,sans-serif;font-weight:600}.bz-gr{font:italic 600 1.5px Georgia,serif;fill:#2f6f82;letter-spacing:.1px}.bz-st{font:600 1.25px Rubik,Arial,sans-serif;fill:#6b5520}.bz-kd{font:italic 600 1.1px Georgia,serif;fill:#7a6a50}.bz-edge text{font:600 1.15px Rubik,Arial,sans-serif;fill:#6b5a44;paint-order:stroke;stroke:#f6f0e0;stroke-width:.35px}.bz-n text{font-family:Georgia,serif;font-weight:700;fill:#3c3026}
+.bz-cl{fill:#ffd8d8;font-family:Arial;font-style:italic;font-weight:700;paint-order:stroke;stroke:rgba(80,0,0,.6);stroke-width:.25px}.bz-o{fill:#eaffea;font-family:Arial;font-weight:700;paint-order:stroke;stroke:rgba(0,60,0,.5);stroke-width:.25px}.bz-me{fill:#0b4fae;font-family:Rubik,Arial,sans-serif;font-weight:800;paint-order:stroke;stroke:#fffdf8;stroke-width:.35px}.bz-rt{animation:bzp 1s ease-in-out infinite alternate}@keyframes bzp{to{stroke-width:.15}}
 .bz-card{background:linear-gradient(#ffffff,#eef4fa);border:1px solid #9ab4cc;border-radius:8px;padding:8px 10px;font-size:13px}.bz-card h3{margin:4px 0 4px;font-size:16px}.bz-card p{margin:4px 0}.bz-kind{display:inline-block;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700}
 .bz-big{float:right;margin:0 0 4px 6px;line-height:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}.bz-gal{margin-top:8px;background:linear-gradient(#fff,#eef4fa);border:1px solid #9ab4cc;border-radius:8px;padding:6px 8px;font-size:13px}.bz-gal>div{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 .bz-gi{position:relative;width:74px;border:1px solid transparent;border-radius:8px;background:none;padding:4px 2px;cursor:pointer;font:inherit}.bz-gi:hover{background:rgba(90,160,232,.15);border-color:#9ab4cc}.bz-gi.on{background:rgba(90,160,232,.28);border-color:#3a7bd5}.bz-gi span{display:block;font-size:10.5px;line-height:1.1;margin-top:2px}.bz-gi i{position:absolute;right:8px;top:4px;width:10px;height:10px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 2px rgba(0,0,0,.5)}

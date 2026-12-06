@@ -45,13 +45,32 @@ export const REGIONS = {
 
 // where each territory sits
 export const PLACES = {
-  Spekbuurt: [440, 700], Kroketkade: [90, 640], Uitjesbuurt: [200, 712],
+  // the buurten on Eddy's own street, west to east as you walk them in the game (js/roam.js CHUNKS): Uitjesbuurt,
+  // Spekbuurt, the warehouse, Kroketkade, then the A10 oprit at the east end (2026-12-06)
+  Uitjesbuurt: [0, 0], Spekbuurt: [0, 0], Kroketkade: [0, 0],
   Mayonaisemarkt: [600, 352], Knoflooksteeg: [656, 398], Frietwijk: [520, 432], Sauzenbuurt: [420, 420], 'Halve Kip Plein': [690, 505], Loempialaan: [590, 480], Bitterbalbuurt: [790, 402], Pindasausplein: [360, 330],
   Joppiehaven: [118, 206], Frikandelhaven: [232, 214], Havermelkhaven: [360, 192], 'Kombucha-kwartier': [500, 176], Gembergracht: [640, 206], 'Avocado-akkers': [560, 78], 'Glutenvrije Gaarde': [760, 165], Quinoaplantage: [945, 95], 'Oat-oase': [1060, 120], Speltpolder: [1145, 48],
   Komijnkade: [892, 345], "Kaneelsilo's": [1160, 365], Paprikapakhuis: [965, 420], Kruidnagelkade: [1058, 380], Peperhaven: [1100, 462], Kurkumaloods: [880, 485], Saffraanpier: [1160, 600], Nootmuskade: [1000, 600], Smokkelsloot: [830, 636], Containerchaos: [935, 705], Kardemomdok: [1110, 720],
   'De Gouden Molen': [ISLAND.cx, ISLAND.cy],
 };
 export const HOME = [300, 600]; // the Eddy & Zn warehouse
+// Eddy's street (2026-12-06): the Kruidenstraat runs along the grid (12 degrees off east), the warehouse on its north side and
+// the Kipkruidengracht with the Kipkruidenkade on the south side, as in the game (main.js: warehouse, street, canal, far quay).
+// u runs east along the street from the warehouse, v south across it, in map units.
+export const STREET_ANG = -12 * Math.PI / 180;
+export const onStreet = (u, v = 0) => [HOME[0] + u * Math.cos(STREET_ANG) - v * Math.sin(STREET_ANG), HOME[1] + u * Math.sin(STREET_ANG) + v * Math.cos(STREET_ANG)];
+export const STREET = { v: 9, u0: -190, u1: 150 }; // the Kruidenstraat
+export const GRACHT = { v: 19, u0: -200, u1: 160, name: 'Kipkruidengracht' }; // the canal, with the Kipkruidenkade beyond it
+Object.assign(PLACES, { Uitjesbuurt: onStreet(-150, 2), Spekbuurt: onStreet(-78, 2), Kroketkade: onStreet(76, 2) });
+// De Peperpijp (2026-12-06): the old quarter round the Albert Kuipmarkt (js/wijk.js WIJKEN.pijp), between the Ringweg and the
+// A10 south of the canal ring, off the A10 at afrit S109. No gang, no joints: the spoed customers (js/spoed.js).
+export const PIJP = { poly: [[476, 606], [560, 600], [664, 597], [690, 628], [668, 664], [560, 666], [478, 668], [462, 640]], market: [[494, 634], [560, 628], [652, 622]], label: [570, 652] };
+// afritten and opritten on the A10 the game drives (js/rit.js ROUTES): where they leave the ring and the road they take in
+export const AFRITS = [
+  { id: 'S109', to: 'De Peperpijp', pts: [[535, 669], [548, 646], [560, 629]] },
+  { id: 'S100', to: 'Oude Kaaswijk', pts: [[744, 708], [722, 650], [700, 580]] },
+  { id: 'A10', to: 'Kipkruidenkwartier', home: true, pts: [onStreet(STREET.u1, STREET.v), [452, 610], [446, 650], [440, 677]] },
+];
 // Schiptagat, the little airport south of Kaaspark (Freddy Sr. flies back from Costa del Kaas here, js/freddy.js)
 export const AIRPORT = { x: 584, y: 736, w: 112, h: 58, pin: [636, 750] };
 export const ACT_AT = { start: [250, 770], lampas: [600, 560], nosh: [690, 112], abd: [980, 785], para: [150, 528] };
@@ -64,7 +83,7 @@ export const PARA_PLACES = {
 
 // main roads: nodes and named edges (with their polyline). Routes run over these, and the painter draws them.
 export const NODES = {
-  home: [...HOME, 'start'], s1: [440, 660, 'start'], s2: [140, 600, 'start'], s3: [140, 360, 'para'], p1: [150, 478, 'para'],
+  home: [...HOME, 'start'], kw: [...onStreet(STREET.u0, STREET.v), 'start'], ke: [...onStreet(STREET.u1, STREET.v), 'start'], s1: [440, 660, 'start'], s2: [140, 600, 'start'], s3: [140, 360, 'para'], p1: [150, 478, 'para'],
   rw: [...ring(178), 'start'], rsw: [...ring(150), 'start'], rs: [...ring(90), 'start'], rse: [...ring(30), 'abd'], re: [...ring(2), 'abd'],
   wbs: [400, 318, 'lampas'], c: [600, 352, 'lampas'], ow: [...polar(150, 170), 'lampas'], os: [...polar(90, 150), 'lampas'], oe: [...polar(30, 170), 'lampas'],
   nwb: [400, 218, 'nosh'], nc: [600, 232, 'nosh'], neb: [878, 196, 'nosh'],
@@ -74,6 +93,7 @@ export const NODES = {
 const R = (a, b, name, o = {}) => ({ a, b, name, ...o });
 export const ROADS = [
   R('rw', 'rsw', 'Ringweg', { ring: [178, 150] }), R('rsw', 'rs', 'Ringweg', { ring: [150, 90] }), R('rs', 'rse', 'Ringweg', { ring: [90, 30] }), R('rse', 're', 'Ringweg', { ring: [30, 2] }),
+  R('kw', 'home', 'Kruidenstraat', { via: [onStreet(-70, STREET.v), onStreet(0, STREET.v)] }), R('home', 'ke', 'Kruidenstraat', { via: [onStreet(0, STREET.v), onStreet(70, STREET.v)] }),
   R('home', 'rsw', 'Kaaswijkerweg'), R('home', 's1', 'Kipkruidenlaan'), R('s1', 'rs', 'Kipkruidenlaan'), R('home', 's2', 'Eddystraat'), R('s2', 'p1', 'Duinweg'), R('p1', 's3', 'Duinweg'), R('s3', 'rw', 'Kasbahkade'),
   R('rw', 'wbs', 'Frietkade'), R('wbs', 'ow', 'Sauslaan'), R('rsw', 'ow', 'Frietstraat'), R('ow', 'c', 'Frietstraat'), R('rs', 'os', 'Mayolaan'), R('os', 'c', 'Mayolaan'), R('rse', 'oe', 'Bitterbalstraat'), R('oe', 'c', 'Bitterbalstraat'),
   R('wbs', 'nwb', 'Westerbrug', { bridge: 1 }), R('c', 'nc', 'Kaasbrug', { bridge: 1 }), R('re', 'neb', 'Oosterbrug', { bridge: 1 }),
