@@ -9,6 +9,7 @@
 // While he is there main.js treats him as "away" (the same gate as a trip), so nothing at home interrupts.
 
 import { buildRotondes, buildGiveWays, DIMS } from './rotonde.js';
+import { buildLights, phase as lightPhase } from './stoplicht.js';
 import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, letters } from './landmarks.js';
 import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
 
@@ -202,6 +203,9 @@ export function createWijk(deps) {
     const RD = DIMS.wijk, ROT = XS.slice(1, -1), RING = ROT.filter((X, i) => i % 2 === 0), GAP = 13, nearRot = (x, m) => ROT.some((X) => Math.abs(x - X) < m), nearRing = (x, m) => RING.some((X) => Math.abs(x - X) < m);
     const segs = (a, b, half, at = ROT) => { let out = [[a, b]]; for (const X of at) out = out.flatMap(([p, q]) => (X + half <= p || X - half >= q ? [[p, q]] : [[p, X - half], [X + half, q]])); return out.filter(([p, q]) => q - p > 2); };
     t.lines[0].rings = RING.map((X) => ({ x: X, z: SA })); t.spins = [];
+    // (2026-12-07) verkeerslichten where a dwarsstraat crosses the middle street (js/stoplicht.js); the street traffic stops on red
+    const LZ = SZ.length > 2 ? SZ.slice(1, -1) : [], LX = XS.slice(1, -1), LIGHTS = LZ.flatMap((zs) => LX.map((X) => ({ x: X, z: zs }))), STOP_M = 8.8;
+    LZ.forEach((zs) => { t.lines[SZ.indexOf(zs)].lights = { list: LX.map((X) => ({ x: X, z: zs })), stop: STOP_M, phase: () => lightPhase('main') }; });
     const flat = (x0, x1, z0, z1, m, y, alongZ) => { const len = alongZ ? z1 - z0 : x1 - x0, wid = alongZ ? x1 - x0 : z1 - z0, geo = new THREE.PlaneGeometry(len, wid), uv = geo.attributes.uv, k = len / 200;
       for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k);
       const p = new THREE.Mesh(geo, m); p.rotation.x = -Math.PI / 2; if (alongZ) p.rotation.z = Math.PI / 2; p.position.set(O.x + (x0 + x1) / 2, y, O.z + (z0 + z1) / 2); p.receiveShadow = true; g.add(p); return p; };
@@ -271,7 +275,7 @@ export function createWijk(deps) {
       const K2 = deps.kit(), T2 = deps.kit(), inS = (x) => x >= sa && x < sa + 40;
       for (const zs of SZ) {
         for (let x = X0 + 9; x < X1; x += 18) if (inS(x) && !(zs === SA && nearRot(x, 11))) { deps.lamp(O.x + x, O.z + zs - RW - 0.5, K2); }
-        if (W.tree !== 0) for (let x = X0 + 5; x < X1; x += W.tree === 2 ? 9 : 14) if (inS(x) && XS.every((X) => Math.abs(x - X) > 7) && !(zs === SA && nearRot(x, 10))) deps.tree(O.x + x, O.z + zs + RW + 0.9, 0.8, T2);
+        if (W.tree !== 0) for (let x = X0 + 5; x < X1; x += W.tree === 2 ? 9 : 14) if (inS(x) && XS.every((X) => Math.abs(x - X) > (LZ.includes(zs) && LX.includes(X) ? 14 : 7)) /* (keep the verkeerslichten in view) */ && !(zs === SA && nearRot(x, 10))) deps.tree(O.x + x, O.z + zs + RW + 0.9, 0.8, T2);
         for (let x = X0 + 1.4; x < X1; x += 2.8) if (inS(x) && XS.every((X) => Math.abs(x - X) > 6.4) && !(zs === SA && nearRot(x, 9.4))) deps.bollard(O.x + x, O.z + zs + RW + 0.25, K2);
         if (W.messy) rubbish(K2, sa, zs, (x) => inS(x) && XS.every((X) => Math.abs(x - X) > 7) && !(zs === SA && nearRot(x, 12)));
       }
@@ -366,6 +370,7 @@ export function createWijk(deps) {
       const ar = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.35, depthWrite: false })); ar.rotation.x = -Math.PI / 2; ar.position.set(O.x + XE, 0.05, O.z + SA + 1); scene.add(ar); }
     // parked cars to borrow, along the north kerbs
     { let k = W.seed; for (const zs of SZ) for (let x = X0 + 14; x < X1 - 6; x += 5.6) { k++; if ((k * 7) % (low ? 6 : 3) !== 0 || XS.some((X) => Math.abs(x - X) < 7) || (zs === SA && nearRot(x, 11.5)) || Object.values(t.shops || {}).some((q) => Math.abs(O.x + x - q.kerb.x) < 6.5 && Math.abs(O.z + zs - RW + 1 - q.kerb.z) < 2)) continue; /* (the customers' loading bays stay free) */ deps.car(O.x + x, O.z + zs - RW + 1, W.cycle ? FANCY_PAINT[(k * 3 + (k >> 3)) % FANCY_PAINT.length] : null, (k % 2) * Math.PI, true, W.cycle ? FANCY_CARS[(k + (k >> 2)) % FANCY_CARS.length] : -1); } } // (De Zandwijk: every parked car is a fancy SUV or a sports car)
+    if (LIGHTS.length) { const LG = new THREE.Group(); scene.add(LG); t.lights = buildLights(deps, LIGHTS.map((q) => ({ x: O.x + q.x, z: O.z + q.z })), { hwM: RW, hwS: 3, stopM: STOP_M }, LG); }
     // the rotondes, their pleinen and the landmarks
     if (ROT.length) {
       const RG = new THREE.Group(); scene.add(RG);
@@ -501,11 +506,12 @@ export function createWijk(deps) {
     // the oprit: drive the Oofmobiel onto the yellow patch at the east end of the first street
     if (T.W.custom) airJob(dt);
     if (T.spins) for (const [m, v] of T.spins) m.rotation.z += v * dt;
+    if (T.lights) T.lights.tick();
     const near = deps.riding() === veh && Math.abs(veh.B.x - (T.O.x + T.oprit.x)) < 3.2 && Math.abs(veh.B.z - (T.O.z + T.oprit.z)) < 3.2;
     if (near && !atOprit && !deps.busy()) { atOprit = true; veh.B.v = 0; snelweg(); } else if (!near) atOprit = false;
   }
   let lineKey = null, lineOut = null;
-  const streets = () => { if (!T) return null; if (lineKey !== T) { lineKey = T; lineOut = T.lines.map((l) => ({ x0: T.O.x + l.x0, x1: T.O.x + l.x1, lanes: l.lanes.map((z) => T.O.z + z), walks: l.walks.map((z) => T.O.z + z), rings: l.rings && l.rings.map((r) => ({ x: T.O.x + r.x, z: T.O.z + r.z })), ring: RING_WIJK })); lineOut.quarter = T.key; } return lineOut; }; // (quarter: js/straatleven.js dresses the walkers for it)
+  const streets = () => { if (!T) return null; if (lineKey !== T) { lineKey = T; lineOut = T.lines.map((l) => ({ x0: T.O.x + l.x0, x1: T.O.x + l.x1, lanes: l.lanes.map((z) => T.O.z + z), walks: l.walks.map((z) => T.O.z + z), rings: l.rings && l.rings.map((r) => ({ x: T.O.x + r.x, z: T.O.z + r.z })), ring: RING_WIJK, lights: l.lights && { ...l.lights, list: l.lights.list.map((q) => ({ x: T.O.x + q.x, z: T.O.z + q.z })) } })); lineOut.quarter = T.key; } return lineOut; }; // (quarter: js/straatleven.js dresses the walkers for it)
   const debugRaid = (i = 0) => { const door = T && T.doors[i]; if (!door) return false; back = { x: door.x, z: door.z + 1.0 }; deps.dismount(); deps.raid(door.j.id, { apply: (R) => lineUp(T, door, R) }); return door.j.id; }; // tests: kick door i in without the choice box
   return { debugRaid, enter, leave, travel, snelweg, streets, update, AIR, WIJKEN, get XS() { return T && T.XS ? T.XS : XS; }, SZ, vehicle: () => veh, get active() { return !!T; }, get town() { return T; }, towns, rect: RECT, origin: (key) => origin(WIJKEN[key]) };
 }

@@ -80,7 +80,17 @@ export function createStraatLeven(deps) {
     }
   }
   // how far car c may still roll before it has to give way at the rotonde ahead (Infinity: nothing to give way to)
-  function giveWay(c, p) {
+  function giveWay(c, p) { return Math.min(redLight(c, p), ringWay(c, p)); }
+  // (2026-12-07) a verkeerslicht ahead (js/stoplicht.js): stop at the line on red, and on amber unless it is too late to stop
+  function redLight(c, p) {
+    const L = c.s.lights; if (!L) return Infinity;
+    const r = L.list.find((q) => { const d = (q.x - p.x) * c.dir; return d > 0 && d < L.stop + 40; }); if (!r) return Infinity;
+    const ph = L.phase(); if (ph === 'green') return Infinity;
+    const uF = Math.abs(r.x - p.x) - c.half; if (uF < L.stop - 0.6) return Infinity; // over the line already: drive on
+    if (ph === 'amber' && uF - L.stop < Math.max(3, c.v * c.v / 8)) return Infinity; // too close to brake for amber
+    return uF - L.stop + 1.5;
+  }
+  function ringWay(c, p) {
     const S = c.s; if (!S.rings || !S.ring || !S.ring.D) return Infinity;
     const D = S.ring.D, r = S.rings.find((q) => { const d = (q.x - p.x) * c.dir; return d > 0 && d < D.rw + 16; }); if (!r) return Infinity;
     const arm = c.dir > 0 ? 'w' : 'e', hw = D.hw, uF = Math.abs(r.x - p.x) - c.half, E = deps.eddy(); let g = Infinity;
