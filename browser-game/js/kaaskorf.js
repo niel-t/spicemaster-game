@@ -87,7 +87,14 @@ function glassesKit(K, L, ox = 0, oy = 0, oz = 0, s = 1) {
 // L.bz: a bezel in its own colour; L.ice: a bezel set with diamonds (into the ice kit I, which shines). s scales it for a vitrine.
 export function watchKit(K, L, ox = 0, oy = 0, oz = 0, I = null, s = 1) {
   const sh = L.shape || 'round', r = (L.r || 0.034) * s, x = ox + 0.07 * s, R = Math.PI / 2;
-  K.geo(new THREE_.TorusGeometry(0.062 * s, 0.014 * s, 5, 14), L.band, ox, oy, oz, R);
+  // the bracelet or strap round the wrist: flat links on a circle (not a ring), a lighter middle row on metal, the clasp underneath
+  { const BR = 0.06 * s, n = 18, metal = /^(c8ccd2|d0d4da|e8c050|e0b848|c0c4ca)$/i.test((L.band >>> 0).toString(16).padStart(6, '0')), wd = (r / s > 0.035 ? 0.044 : 0.04) * s, mid = new THREE_.Color(L.band).multiplyScalar(1.18).getHex();
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.45) continue; const ln = 2 * Math.PI * BR / n * 0.9;
+      K.box(0.009 * s, wd, ln, L.band, ox + Math.cos(a) * BR, oy, oz + Math.sin(a) * BR, -a); if (metal) K.box(0.0095 * s, wd * 0.34, ln * 0.85, mid, ox + Math.cos(a) * (BR + 0.0006 * s), oy, oz + Math.sin(a) * (BR + 0.0006 * s), -a); }
+    K.box(0.012 * s, wd * 0.8, 0.03 * s, metal ? mid : 0xc8ccd2, ox - BR - 0.002 * s, oy, oz); // the clasp / buckle
+    for (const sy of [-1, 1]) for (const sz of [-1, 1]) K.box(0.012 * s, 0.01 * s, 0.016 * s, L.cs, ox + 0.064 * s, oy + sy * wd * 0.38, oz + sz * r * 1.02); // the lugs, at 12 and 6
+    K.cyl(0.006 * s, 0.006 * s, 0.01 * s, L.cs, ox + 0.07 * s, oy + r * 1.05, oz, 8); // the crown at 3
+    if (L.chrono) for (const sz of [-1, 1]) K.cyl(0.0045 * s, 0.0045 * s, 0.01 * s, L.cs, ox + 0.07 * s, oy + r * 0.9, oz + sz * r * 0.55, 6); } // the pushers at 2 and 4
   const face = (kk, rr, hh, c, dx) => {
     if (sh === 'square') kk.box(hh, rr * 2.3, rr * 1.7, c, x + dx, oy, oz);
     else if (sh === 'tonneau') kk.geo(new THREE_.CylinderGeometry(rr, rr, hh, 10), c, x + dx, oy, oz, 0, 0, R, 1, 1, 1.32);

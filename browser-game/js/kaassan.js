@@ -32,13 +32,13 @@ const ICE = 0xf4fbff, GOLD = 0xe8c050, STEEL = 0xc8ccd2, PLAT = 0xe4e6ea, YELLOW
 // the stock: slot horloge | ring | ketting, perk keys as in js/woning.js PERKS, rank = minimum rank index
 export const KITEMS = [
   { id: 'ks_hutspot', spec: { Case: 'Black ceramic, 44 mm, six titanium screws', Movement: 'Automatic chronograph, 72 h reserve', 'Water resistance': '100 m', Strap: 'Black rubber (it smells of vanilla)' }, talk: ["Ceramic: you cannot scratch it. You could stir a pan of hutspot with it. Please don't.", "The six screws are real titanium. The rubber smells of vanilla. Go on, smell it.", "A chronograph: press here, it runs. Press again, it stops. The footballers use it to time their transfers."], slot: 'horloge', hall: 'w', brand: 'Hutspot', name: 'Hutspot Grote Knal', price: 26000, perk: { adren: 1, fleet: 1 },
-    look: { shape: 'round', r: 0.038, cs: 0x1a1a1c, bz: 0x2e2e32, dial: 0x3a3a40, band: 0x141416, hand: 0xd8b040 },
+    look: { shape: 'round', r: 0.038, cs: 0x1a1a1c, bz: 0x2e2e32, dial: 0x3a3a40, band: 0x141416, hand: 0xd8b040, chrono: 1 },
     desc: 'Black ceramic, a rubber strap, six screws in the bezel. Loud, like a scooter in a library. Faster, longer combos.' },
   { id: 'ks_zeemeester', spec: { Case: 'Steel, 42 mm, blue ceramic bezel', Movement: 'Co-axial automatic, 55 h reserve', 'Water resistance': '300 m, helium valve', Dial: 'Blue, laser-cut waves' }, talk: ["The waves on the dial are cut by laser. The real waves in the IJ are cut by the ferry.", "A helium valve, for divers who live in a pressure chamber. In Kaasland you use it to let off steam.", "A secret agent wears this one in the films. He never pays for it either."], slot: 'horloge', hall: 'w', brand: 'Omekaas', name: 'Omekaas Zeemeester 300', price: 22000, perk: { fleet: 1, steady: 1 },
     look: { shape: 'round', cs: STEEL, bz: 0x1a2a6a, dial: 0x1c2c6a, band: STEEL },
     desc: 'Steel, a blue wave dial, a helium valve for the brave. Faster, steadier.' },
   { id: 'ks_maan', spec: { Case: 'Steel, 42 mm, tachymeter bezel', Movement: 'Hand-wound chronograph', History: 'Worn on the moon (the cheese one)', Bracelet: 'Steel, five links' }, talk: ["The first watch on the moon. The moon was made of cheese, as you know. They brought some back. It was very mature.", "Hand-wound: no battery, no rotor, nothing that can fail at three hundred and eighty thousand kilometres.", "The tachymeter tells you your speed over a kilometre. On the A10, mostly zero."], slot: 'horloge', hall: 'w', brand: 'Omekaas', name: 'Omekaas Maanwandelaar', price: 31000, perk: { adren: 1, sense: 1 },
-    look: { shape: 'round', cs: STEEL, bz: 0x141416, dial: 0x141416, band: STEEL },
+    look: { shape: 'round', cs: STEEL, bz: 0x141416, dial: 0x141416, band: STEEL, chrono: 1 },
     desc: 'The chronograph that went to the moon. Black, three subdials, hand-wound. Longer combos, guards slower.' },
   { id: 'ks_tenk', spec: { Case: '18 kt yellow gold, 33 × 25 mm', Movement: 'Hand-wound, 38 h reserve', Crown: 'Set with a blue sapphire cabochon', Strap: 'Black alligator, gold buckle' }, talk: ["Square since 1917. Some things you do not improve.", "Hand-wound: twenty turns of the crown every morning. A small ritual for a big man.", "The blue stone in the crown is a sapphire. Nobody will notice. You will."], slot: 'horloge', hall: 'w', brand: 'Kaartier', name: 'Kaartier Tenk', price: 34000, perk: { sense: 1, steady: 1 },
     look: { shape: 'square', cs: 0xe0b848, dial: 0xf4efe4, band: 0x1a1210, hand: 0x2a3a8a },
@@ -470,13 +470,13 @@ export function createKaassan(deps) {
       camps.forEach((k, i) => { B(2.2, 3.1, 0.06, cap, pxs[i], 1.95, bz + 0.05); tile(k, 2.06, 2.96, pxs[i], 1.95, bz + 0.1); });
       const fw = Math.min(w - 0.8, 6.4); B(fw + 0.2, 0.62, 0.1, 0x14140f, cx, 3.85, bz + 0.07); fascia(Z.key, fw, Math.min(0.56, fw * 0.16), cx, 3.85, bz + 0.13);
       // the cases: the pieces for sale, and the rest 'op aanvraag'
-      for (const it of KITEMS.filter((q) => SPOT[q.id] && ZONE_OF[q.brand] === Z.key && (Z.key !== 'kaassan' || q.hall === 'd'))) { const [x, z] = SPOT[it.id], st = Z.key === 'kaassan' ? 'kaassan' : STYLE_OF[it.brand], [hx, hz] = vitrineS(K, GL, LT, x, z, st); sol(x, z, hx * 2, hz * 2); shaft(SH, x, z);
+      for (const it of KITEMS.filter((q) => SPOT[q.id] && ZONE_OF[q.brand] === Z.key && (Z.key !== 'kaassan' || q.hall === 'd'))) { const [x, z] = SPOT[it.id], st = Z.key === 'kaassan' ? 'kaassan' : STYLE_OF[it.brand], [hx, hz] = vitrineS(K, GL, LT, x, z, st); sol(x, z, hx * 2, hz * 2); shaft(SH, x, z); if (it.slot === 'horloge') K.box(0.36, 0.16, 0.26, VST[st].plate, x, 1.16, z);
         if (it.hall === 'd') { K.cyl(0.2, 0.24, 0.12, 0xc8a050, x, 1.12, z, 12); K.cyl(0.21, 0.21, 0.02, 0x14284a, x, 1.19, z, 12); }
         plaque(g, it.hall === 'd' ? it.name.split(',')[0].split('"')[0].trim().slice(0, 22) : it.brand, x, z + hz + 0.02); }
       DECO.filter((d) => d.zone === Z).forEach((d, n) => { const [hx, hz] = vitrineS(K, GL, LT, d.x, d.z, Z.key); sol(d.x, d.z, hx * 2, hz * 2); shaft(SH, d.x, d.z); plaque(g, 'Op aanvraag', d.x, d.z + hz + 0.02);
         const base = KITEMS.find((q) => ZONE_OF[q.brand] === Z.key && q.slot === 'horloge'); if (!base) return; const look = { ...base.look, ...((DECO_LOOK[Z.key] || [])[n % 2] || {}) };
-        const Kd = deps.kit(), Id = deps.kit(), outer = new THREE.Group(), inner = new THREE.Group(), S = 5.0; watchKit(Kd, look, -0.07 * S, 0, 0, Id, S); inner.rotation.set(-1.05, -Math.PI / 2, 0, 'XYZ'); outer.position.set(d.x, 1.45, d.z); outer.rotation.y = n % 2 ? -0.35 : 0.35;
-        for (const [kk, mt2] of [[Kd, dispMat], [Id, iceMaterial()]]) { const m = kk.build(mt2); if (m) { m.castShadow = false; inner.add(m); } } outer.add(inner); g.add(outer); });
+        K.box(0.36, 0.16, 0.26, VST[Z.key].plate, d.x, 1.16, d.z); // a velvet cushion
+        const w = viewer.displayWatch({ id: 'deco_' + Z.key + n, brand: base.brand, name: base.brand + ' ' + (n % 2 ? 'Classique' : 'Édition'), look }); w.rotation.x = 0.6; const outer = new THREE.Group(); outer.position.set(d.x, 1.3, d.z); outer.rotation.y = n % 2 ? -0.35 : 0.35; outer.add(w); g.add(outer); });
     }
     // Bram's salon, west by the doors: his desk, two chesterfields, the coffee bar with stroopwafels, portraits of old Kaassan
     B(7.6, 3.4, 0.24, 0x3a2414, -11.5, 1.7, 4.62); B(7.7, 0.1, 0.32, GOLDT, -11.5, 3.45, 4.62); sol(-11.5, 4.62, 7.6, 0.3);
@@ -515,7 +515,7 @@ export function createKaassan(deps) {
     { const vw = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.36), new THREE.MeshBasicMaterial({ map: ads.tex, toneMapped: false })); vw.position.set(19.0, 2.05, -hd + 0.13); g.add(vw); }
     const spin = [];
     KITEMS.forEach((it, n) => { if (!SPOT[it.id]) return; const [x, z] = SPOT[it.id], Kd = deps.kit(), Id = deps.kit(), outer = new THREE.Group(), inner = new THREE.Group();
-      if (it.slot === 'horloge') { const S = 5.0; watchKit(Kd, it.look, -0.07 * S, 0, 0, Id, S); inner.rotation.set(-1.05, -Math.PI / 2, 0, 'XYZ'); outer.position.set(x, 1.45, z); }
+      if (it.slot === 'horloge') { const w = viewer.displayWatch(it); w.rotation.x = 0.6; inner.add(w); mergeStatic(w); outer.position.set(x, 1.3, z); }
       else if (it.slot === 'ring') { ringKit(Kd, it.look, 0, 0.03 * 6, 0, Id, 6); inner.rotation.x = -0.45; outer.position.set(x, 1.38, z); }
       else { pendantKit(Kd, it.look, 0, 0, 0, Id, 2.6); outer.position.set(x, 1.55, z); }
       for (const [kk, mt2] of [[Kd, dispMat], [Id, iceMaterial()]]) { const m = kk.build(mt2); if (m) { m.castShadow = false; m.receiveShadow = false; inner.add(m); } }
@@ -681,7 +681,7 @@ export function createKaassan(deps) {
     if (front && front.portier && !inside && !deps.away()) { const dx = player.position.x - front.portier.position.x, dz = player.position.z - front.portier.position.z; if (dx * dx + dz * dz < 900) deps.animate(front.portier, 0, dt); }
     if (!inside || !room) return;
     for (const dk of room.discs) dk.rotation.y += dt * 30; room.star.rotation.y += dt * 0.6;
-    room.t += dt; if (!DBG.includes('nospin')) for (const sp of room.spin) sp.g.rotation.y = sp.watch ? Math.sin(room.t * 0.5 + sp.ph) * 0.7 : room.t * 0.6 + sp.ph;
+    room.t += dt; if (!DBG.includes('nospin')) for (const sp of room.spin) sp.g.rotation.y = sp.watch ? Math.sin(room.t * 0.4 + sp.ph) * 0.45 : room.t * 0.6 + sp.ph;
     if (!DBG.includes('noads')) room.ads.tick(dt);
     for (const [k, p] of Object.entries(room.staff)) if (!(viewer.busyWith && viewer.busyWith(k))) deps.animate(p, 0, dt); walkers(dt); viewer.update(dt);
   }
