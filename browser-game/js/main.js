@@ -1982,13 +1982,17 @@ const LAMPAS = [['Frietwijk', 'frietwijk', 1, () => !!state.district1], ['Sauzen
   ['Bitterbalbuurt', 'bitterbalbuurt', 7, () => ['sauzenbuurt', 'knoflooksteeg', 'mayonaisemarkt'].filter(owns).length >= 2, [5, 7]],
   ['Pindasausplein', 'pindasausplein', 8, () => LAMPAS.filter(([, id]) => id !== 'pindasausplein' && owns(id)).length >= 6, [0, 8]]]; // the act finale: Jan van Kaas // 5th: the drive's parking crossing (default: the Frietwijk plaza)
 // Act 2: Hipsterheuvel, the Noshgey Kariot (plan: Joppiehaven first, Speltpolder last). Opens once the Lampas are finished.
-const NOSH = [['Joppiehaven', 'joppiehaven', 1, () => !!state.act1, [1, 9]], ['Frikandelhaven', 'frikandelhaven', 2, () => owns('joppiehaven'), [0, 9]],
+// Story mode (Tristan 2026-12-06): a new chapter needs the business too (Game Bible: "buys his first extra warehouse and moves
+// into the trendy quarter"). Hipsterheuvel needs a Kruidenhandelaar with De Hal built; the docks need a Kruidenbaron.
+// A save that already holds a joint there keeps going.
+const actGate = (n) => (n === 2 ? rankNow() >= 2 && !!(loods && loods.has('hal')) : n === 3 ? rankNow() >= 3 : true);
+const NOSH = [['Joppiehaven', 'joppiehaven', 1, () => !!state.act1 && (actGate(2) || NOSH.some(([, id]) => owns(id))), [1, 9]], ['Frikandelhaven', 'frikandelhaven', 2, () => owns('joppiehaven'), [0, 9]],
   ['Havermelkhaven', 'havermelkhaven', 3, () => owns('joppiehaven'), [2, 9]], ['Kombucha-kwartier', 'kombuchakwartier', 4, () => owns('joppiehaven'), [3, 9]],
   ...[['Gembergracht', 'gembergracht', 5, [4, 9]], ['Avocado-akkers', 'avocadoakkers', 6, [5, 9]], ['Glutenvrije Gaarde', 'glutenvrijegaarde', 7, [2, 8]]].map(([n, id, k, tg]) => [n, id, k, () => ['frikandelhaven', 'havermelkhaven', 'kombuchakwartier'].filter(owns).length >= 2, tg]),
   ...[['Quinoaplantage', 'quinoaplantage', 8, [1, 8]], ['Oat-oase', 'oatoase', 9, [4, 8]]].map(([n, id, k, tg]) => [n, id, k, () => ['gembergracht', 'avocadoakkers', 'glutenvrijegaarde'].filter(owns).length >= 2, tg]),
   ['Speltpolder', 'speltpolder', 10, () => NOSH.filter(([, id]) => id !== 'speltpolder' && owns(id)).length >= 9, [5, 8]]]; // the act finale: Goeroe Granola
 // Act 3: De Duistere Dokken, the Abdavissies (plan: Komijnkade first, Kardemomdok last). Opens once the Noshgey Kariot are finished.
-const ABD = [['Komijnkade', 'komijnkade', 1, () => !!state.act2, [5, 6]], ["Kaneelsilo's", 'kaneelsilos', 2, () => owns('komijnkade'), [5, 5]],
+const ABD = [['Komijnkade', 'komijnkade', 1, () => !!state.act2 && (actGate(3) || ABD.some(([, id]) => owns(id))), [5, 6]], ["Kaneelsilo's", 'kaneelsilos', 2, () => owns('komijnkade'), [5, 5]],
   ['Paprikapakhuis', 'paprikapakhuis', 3, () => owns('komijnkade'), [4, 6]], ['Kruidnagelkade', 'kruidnagelkade', 4, () => owns('komijnkade'), [5, 4]],
   ...[['Peperhaven', 'peperhaven', 5, [4, 5]], ['Kurkumaloods', 'kurkumaloods', 6, [4, 4]]].map(([n, id, k, tg]) => [n, id, k, () => ['kaneelsilos', 'paprikapakhuis', 'kruidnagelkade'].filter(owns).length >= 2, tg]),
   ...[['Saffraanpier', 'saffraanpier', 7, [3, 5]], ['Nootmuskade', 'nootmuskade', 8, [3, 4]], ['Smokkelsloot', 'smokkelsloot', 9, [2, 5]]].map(([n, id, k, tg]) => [n, id, k, () => ['peperhaven', 'kurkumaloods'].some(owns), tg]),
@@ -4129,10 +4133,10 @@ const STORY_SCENES = {
     ['Eddy Jr.', 'So we take them back.'], ['Freddy Sr.', 'Freddy\'s Rule Number One: you do not take a street, you take a joint. Then the next one. Frietwijk first, it is the door to the rest.'], ['Freddy Sr.', 'And when you are halfway, go and see Ome Joop on his bench. He kept my notebook. He gives a page only to a man people talk about.']],
   nosh: [['Freddy Sr.', 'The Lampas are finished. FINISHED. Come here, let me kiss you. ...On the forehead, Ahaval, I am your father.'], ['Eddy Jr.', 'And now? Pa, where is the recipe? You said every faction wants it.'],
     ['Freddy Sr.', 'Across the river, on Hipsterheuvel. The Noshgey Kariot. Oat-milk people. They sell my paprika in a glass jar with a wooden spoon and call it "artisanal". Three times the price.'], ['Freddy Sr.', 'My first notebook page went missing the same winter I lost my last joints over there. The street says Goeroe Granola keeps it in his greenhouse at Speltpolder. Get it back.'],
-    ['Eddy Jr.', 'Then I need more spice than one warehouse can mix. Hipsterheuvel is big.'], ['Freddy Sr.', 'Now you talk like a trader. Joppiehaven first, the marina. That is where their boats come in.']],
+    ['Eddy Jr.', 'Then I need more spice than one warehouse can mix. Hipsterheuvel is big.'], ['Freddy Sr.', 'Now you talk like a trader. So first BE one: a Kruidenhandelaar, with De Hal built behind the shed. The Noshgey laugh at a man with one shed.'], ['Freddy Sr.', 'Then Joppiehaven, the marina. That is where their boats come in.']],
   abd: [['Eddy Jr.', '"De Gouden Mix begint waar de schepen aanleggen." It starts where the ships come in. Pa, that is the docks.'], ['Freddy Sr.', '...The docks. De Duistere Dokken. The Abdavissies.'],
     ['Freddy Sr.', 'Listen to me, jongen. The Lampas are clowns and the Noshgey are children. De Abdavis is neither. Everything that comes into Kaasland from outside comes through his cranes.'], ['Eddy Jr.', 'You are scared of him.'],
-    ['Freddy Sr.', 'I am scared of nobody. I am... careful. In 1994 I went to the docks to talk business. I came home without an empire. Find out what he knows. Komijnkade first.']],
+    ['Freddy Sr.', 'I am scared of nobody. I am... careful. In 1994 I went to the docks to talk business. I came home without an empire.'], ['Freddy Sr.', 'On the docks they do not open the door for a nobody. Be a Kruidenbaron first. Then Komijnkade, and find out what he knows.']],
   molen: [['Freddy Sr.', 'Thirty years I thought the Lampas beat me. Cardboard spice and cheap prices. I thought I got old.'], ['Freddy Sr.', 'It was Gerrit. My partner. My best man. He sold my joints to De Abdavis one by one and drank coffee with me every Sunday.'],
     ['Eddy Jr.', 'And the recipe?'], ['Freddy Sr.', 'De Gouden Molen. The windmill on the island. I hid it there in \'94, the night before the docks. I told one man where. One.'], ['Freddy Sr.', 'Go to the island, Eddy. If Gerrit is there, and he will be there, you tell him Freddy sends his regards. Then bring my recipe home.']],
 };
@@ -4152,7 +4156,7 @@ const STORY_CLOSE = {
     ['Freddy Sr.', 'Gerrit is in the river, holding on to a windmill sail and shouting for his lawyer. Let him shout.'], ['Freddy Sr.', 'Come here, jongen. Freddy\'s Rule Number One. The real one, the only one I never told you: family first. The rest is spice.'],
     ['Freddy Sr.', 'Now. A pita on the house. And then we mix De Gouden Mix together, you and me, like it should have been thirty years ago.']],
 };
-verhaal = createVerhaal({ state, econ, owns, rank: () => rankNow(), D1, LAMPAS, NOSH, ABD, PARA, FINAL, freddy: () => freddy, dialogue, toast, beep, save: () => writeSave(),
+verhaal = createVerhaal({ actGate, openPC: (t) => openPC(t), hasHal: () => !!(loods && loods.has('hal')), state, econ, owns, rank: () => rankNow(), D1, LAMPAS, NOSH, ABD, PARA, FINAL, freddy: () => freddy, dialogue, toast, beep, save: () => writeSave(),
   openMap: () => openPC('map'), route: (x, z, name) => { if (buurt) buurt.setPoint(x, z, name); },
   busy: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()),
   scene: (id) => STORY_SCENES[id] || null, closing: (id) => STORY_CLOSE[id] || null,
