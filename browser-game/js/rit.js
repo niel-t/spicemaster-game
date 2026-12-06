@@ -251,7 +251,7 @@ body.touch #ritRant{bottom:calc(196px + env(safe-area-inset-bottom));font-size:1
     c.dead = true; const s = makeBanana(); s.position.set(-2.37, 1.42, 0.3); s.rotation.set(0, Math.PI / 2, 0.4); s.scale.setScalar(1.3); s.userData.banana = true; c.g.add(s);
     deps.beep(180, 0.08, 'square', 0.05); setTimeout(() => deps.beep(1200, 0.05, 'square', 0.04), 90);
     rant({ nl: BAN_NL, he: BAN_HE }, 'Banaan op de lens: deze flitsbus ziet niks meer'); if (deps.onBanana) deps.onBanana();
-    if (!pol.on && Math.random() < 0.4) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('banaan', polInfo()); }, 1500); // the two agents inside did not find it funny
+    if (!pol.on && Math.random() < 0.2) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('banaan', polInfo()); }, 1500); // the two agents inside did not find it funny
   }
   addEventListener('keydown', (e) => {
     if (!R.active || R.over || e.repeat || state.inDialogue || state.inPC || (deps.isPaused && deps.isPaused())) return;
@@ -633,9 +633,10 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     gang.forEach((g) => { g.on = false; g.dead = false; g.g.visible = false; if (g.g.userData.paint) g.g.userData.paint.color.setHex(0xff7a1a); });
     flash.material.opacity = 0;
     const cx = [X0 + 270 + rnd() * 30, X0 + 560 + rnd() * 30, X0 + 90 + rnd() * 30, X0 + 640 + rnd() * 40]; // two palen, two flitsbussen
-    cams.forEach((c, i) => { c.x = cx[i]; c.seen = c.done = c.honked = c.dead = false; for (const k of [...c.g.children]) if (k.userData.banana) c.g.remove(k); if (c.kind === 'paal') c.g.position.set(c.x, 0, SEDGE + 1.0); else { c.g.position.set(c.x, 0, SEDGE - 1.25); box2(c.sol, c.x - 0.6, SEDGE - 1.25, 3.4, 1.0); c.sol.off = false; } });
+    const use = [false, false, false, rnd() < 0.3]; // (2026-12-07, Tristan: fewer flitsers and flitsbussen) the strip is only the last stretch now: a flitsbus there on about one trip in three
+    cams.forEach((c, i) => { c.x = use[i] ? cx[i] : X0 - 600 - i * 20; c.seen = c.done = c.honked = c.dead = false; for (const k of [...c.g.children]) if (k.userData.banana) c.g.remove(k); if (c.kind === 'paal') c.g.position.set(c.x, 0, SEDGE + 1.0); else { c.g.position.set(c.x, 0, SEDGE - 1.25); box2(c.sol, c.x - 0.6, SEDGE - 1.25, 3.4, 1.0); c.sol.off = false; } });
     far.forEach((f, i) => { f.g.position.x = X0 + i * 130 + rnd() * 60; });
-    pol.reset(); pol.park(rnd() < 0.55 ? X0 + 330 + rnd() * 240 : 0); // some days a patrol car waits on the vluchtstrook with a speed gun
+    pol.reset(); pol.park(rnd() < 0.2 ? X0 + 330 + rnd() * 240 : 0); // some days a patrol car waits on the vluchtstrook with a speed gun
   }
 
   // ---- start
@@ -710,7 +711,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   function honked() { // Eddy's claxon: at a flitser within earshot it is worth something
     if (!R.active || R.over || R.phase !== 'ring' || !veh) return; const B = veh.B;
     for (const c of cams) if (!c.honked && c.x - B.x < 110 && c.x - B.x > -50) { c.honked = true; const b = c.kind === 'bus' ? 30 : 15; R.bonus += b; rant('honk', `+W ${b} claxonbonus`); deps.beep(1047, 0.1, 'triangle', 0.05); if (deps.onHonk) deps.onHonk(c.kind);
-      if (c.kind === 'bus' && Math.random() < 0.25) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('honk', polInfo()); }, 1400); // two agents in the flitsbus did not find it funny
+      if (c.kind === 'bus' && Math.random() < 0.1) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('honk', polInfo()); }, 1400); // two agents in the flitsbus did not find it funny
       return; }
   }
   function giveUp() { if (!R.active || R.over) return; deps.choice('Eddy Jr.', 'Turn the Oofmobiel round and go home? The trip is lost.', ['Omkeren', 'Keep driving'], (i) => { if (i === 0) finish(false, 'OMGEKEERD', 'Back to the warehouse.'); }); }
@@ -782,7 +783,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
         if (c.dead) { if (F.fine) rant({ nl: BLIND_NL, he: BLIND_HE }); } // a banana on the lens: it sees nothing
         else if (F.fine) { const base = F.fine + (c.kind === 'bus' ? 30 : 0), r = deps.onFine ? deps.onFine(base, c.kind, F) : { amt: base, paid: 0, mul: 1 }; R.smart += r.amt; R.bumped++; flash.position.x = c.x; flash.material.opacity = 0.9; deps.beep(1400, 0.05, 'square', 0.05);
           deps.toast(F.ovj ? 'FLITS! OFFICIER VAN JUSTITIE' : 'FLITS!', `Gemeten ${Math.round(sp * 3.6)}, gecorrigeerd ${F.c} km/u: ${F.over} te hard. The CJIB will send W ${r.amt}${r.mul > 1 ? ` (×${r.mul}: your ${r.n === 2 ? 'second' : r.n === 3 ? 'third' : r.n + 'th'} this week)` : ''}, plus W 9 administratiekosten.${F.ovj ? ' Fifty over: that is not a boete any more, that is a court date.' : ''}`, 4.2);
-          if (!pol.on && (F.over > 20 || Math.random() < 0.3)) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('flits', polInfo()); }, 1200); } } }
+          if (!pol.on && (F.over > 30 || Math.random() < 0.12)) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('flits', polInfo()); }, 1200); } } }
     if (flash.material.opacity > 0) flash.material.opacity = Math.max(0, flash.material.opacity - dt * 4);
     if (rantT > 0 && (rantT -= dt) <= 0) rantEl.style.display = 'none';
     bananas(dt);
@@ -809,7 +810,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       p.x += g.v * dt; p.z += (B.z - p.z) * Math.min(1, dt * 0.9);
       const hitWork = works.some((w) => hitBox(p.x, p.z, 2.1, 0.9, w.g.position.x + 18.5, w.g.position.z, 14.5, 1.4) || hitBox(p.x, p.z, 2.1, 0.9, w.g.position.x + 0.4, w.g.position.z, 4.2, 1.2)), hitCar = cars.find((c) => !c.wreck && hitBox(p.x, p.z, 2.1, 0.9, c.g.position.x, c.g.position.z, c.half, 1.0) && g.v - c.vv > 4);
       if (hitWork || hitCar) { g.dead = true; if (g.g.userData.paint) g.g.userData.paint.color.setHex(0x3a2a20); R.wrecked++; ev('wreck'); deps.toast('WRAK!', `One of theirs is done. +W ${BOUNTY}.`, 1.8); deps.beep(90, 0.3, 'sawtooth', 0.07);
-        if (!pol.on && Math.random() < 0.5) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('wreck', polInfo()); }, 1800); continue; } // a wreck on the A10 brings blue lights
+        if (!pol.on && Math.random() < 0.25) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('wreck', polInfo()); }, 1800); continue; } // a wreck on the A10 brings blue lights
       if (!R.up && hitBox(p.x, p.z, 2.1, 0.9, B.x, B.z, 2.3, 1.0)) { damage(8); ev('crash'); B.v = Math.min(veh.k.vmax, B.v + 2.5); g.cool = 2.4; p.x -= 5; crashSound(10); }
       if (p.x < B.x - 90) p.x = B.x - 50;
     }
