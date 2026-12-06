@@ -1,5 +1,6 @@
 import { transit } from './transit.js';
 import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
+import { dressTable } from './weegzeef.js'; // the bench scale on the hall and tent mixing tables
 // De Loods: Eddy's warehouse grows in three stages, after the Drive concept art (02_Warehouse): Stage 01 is Dad's shed on the street,
 // Stage 02 a steel portal hall knocked through the back wall, Stage 03 a big tent hall (De Overkapping) for a real trader.
 // Every upgrade costs Wilders and takes market days to build (one builder crew at a time: Bouwbedrijf Gerrit & Zonen).
@@ -261,7 +262,7 @@ export function createLoods(deps) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.visible = false; parent.add(g);
     const st = new THREE.MeshPhongMaterial({ color: 0xb8bec4, shininess: 70 });
     box(2.6, 0.08, 1.3, st, 0, 0.92, 0, g); for (const [a, b] of [[-1.2, -0.55], [1.2, -0.55], [-1.2, 0.55], [1.2, 0.55]]) box(0.07, 0.92, 0.07, st, a, 0.46, b, g);
-    cyl(0.45, 0.3, 0.35, st, 0, 1.13, 0, g, 14); g.userData.bowl = cyl(0.42, 0.42, 0.04, mt(0xc8641e), 0, 1.28, 0, g, 14);
+    g.userData.bowl = dressTable(g, mt(0xc8641e)); // a bench scale and a weighing bowl (js/weegzeef.js)
     for (let i = 0; i < 4; i++) box(0.5, 0.7, 0.4, mt([0xc8b48a, C.paprika, 0xc8b48a, C.turmeric][i]), -1.9 + (i % 2) * 0.55, 0.35 + Math.floor(i / 2) * 0.7, -0.9, g);
     return g;
   }
