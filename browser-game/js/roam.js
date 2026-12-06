@@ -26,6 +26,7 @@ const NEAR = 95, FAR_HIDE = 150;
 // and the dwarsstraten that join them (x of their centre lines; each is 8 m between the house fronts)
 export const BZ = { wall: -47.5, pS: -50, road: -56, bay: -58, pN: -60.5, house: -65 };
 export const CROSS = [-330, -224, -104, 104, 210];
+const YARD = [10.9, 26.1]; // the laadplein behind De Hal, between its fences (De Vulhal stands on its north end, js/potjes.js)
 export const YARD_GATE = [14.5, 20.5]; // the gap in the garden wall where the laadplein behind De Hal meets the Komijnstraat (js/main.js)
 // where the dwarsstraten meet the Komijnstraat: a rotonde each (js/rotonde.js), the north row open on a plein with a landmark
 export const ROT_Z = -54, ROT_GAP = 13.5;
@@ -99,7 +100,7 @@ export function createRoam(deps) {
           else { K.box(2.7, 2.1, 0.08, GARAGE[(i * 5) % 6], x, 1.05, BZ.wall - 0.02); for (let r = 0; r < 4; r++) K.box(2.7, 0.03, 0.1, 0x1a1a1a, x, 0.4 + r * 0.5, BZ.wall - 0.03); K.box(3.0, 0.14, 0.5, 0x3a3c40, x, 2.5, BZ.wall + 0.2); } // a garage door under a flat roof
           if (i % 2 === 0 && !low) deps.tree(x + 4.5, BZ.wall + 2.6, 0.75, T);
         }
-        deps.solid(p, q, BZ.wall, -37.6);
+        for (const [u, v] of [[p, Math.min(q, YARD[0])], [Math.max(p, YARD[1]), q]]) if (v - u > 0.05) deps.solid(u, v, BZ.wall, -37.6); // the gardens behind the wall; the laadplein (the yard behind De Hal) stays open up to the wall
       }
       const km = K.build(), tm = T.build(); if (km) { km.castShadow = !low; scene.add(km); } if (tm) { tm.castShadow = true; scene.add(tm); }
     });

@@ -14,6 +14,7 @@ const HX = 0, HZ = -28.4; // the hall stands on the plot behind the shed (Trista
 const SHED_BACK = -21; // the shed's back wall (js/main.js WH.z0)
 const DX = -4.6; // x of the doorway / corridor between the shed and the hall
 const PLOT = { x0: -33.5, x1: 11.5, z0: -37.4, z1: -21.2 }; // the bouwkavel: for sale at the start
+const VUL = { x0: 11.15, x1: 22.6, z0: -44.5, z1: -30.4 }; // De Vulhal (world coords): the jar line's annex on the north end of the truck yard (js/potjes.js builds it)
 const HALL = { x0: -11, x1: 11, z0: -7, z1: 7, h: 4.8 }, TENT = { x0: -33, x1: -11, z0: -8.7, z1: 7 };
 // rack bays: shed (1), hall (6, along the north wall), tent (6, along its north wall). [x, z, rotY] of the bay centre, world coords
 const BAYS = [[-10.3, -15.05, Math.PI / 2],
@@ -40,7 +41,7 @@ export const UPGRADES = [
   { id: 'dock', name: 'Laadperron', what: 'A proper loading dock with a leveller and dock lights: the Groothandel buys 400 kg more a day, and three pallet deals a day instead of two.', cost: 4000, days: 2, rank: 2, need: ['heftruck'] },
   { id: 'tent', name: 'De Overkapping', what: 'A huge tent hall on the west side of the hall: 6 more racking bays, a third mixing table (2 more Naknikim), 10 more pallet places on the floor (+2.000 kg). Eddy\'s is a real groothandel now.', cost: 15000, days: 4, rank: 3, need: ['hal', 'dock'], stage: 3 },
   // the endgame (2026-12-06): a consumer jar line in De Overkapping, for the supermarkets (js/potjes.js)
-  { id: 'potjeslijn', name: 'Potjeslijn', what: 'A jar filling line across De Overkapping: a pallet of empty glass, a dosing hopper, a capping tower, a label roll and a carton table. Four new Naknik places at the line (the vullers), and a new program on the PC: Eddy\'s Potjes, for the supermarkets of Kaasland.', cost: 12000, days: 3, rank: 3, need: ['tent', 'tafel2'] },
+  { id: 'potjeslijn', name: 'De Vulhal + potjeslijn', what: "The next extension: a steel annex on the north end of the truck yard, through a new door in De Hal's east wall. Inside: a jar filling line (glass pallet, dosing hopper, capping tower, label roll), a box table where the jars go into cartons with Eddy's logo, and racking for the boxes. Four new Naknik places (the vullers), who do every step, and a new program on the PC: Eddy's Potjes, for the supermarkets of Kaasland.", cost: 15000, days: 4, rank: 3, need: ['tent', 'tafel2'], stage: 4 },
   { id: 'vulautomaat', name: 'Vulautomaat', what: 'A rotary filling and capping machine instead of the hand doser: a star wheel takes the jars round under twelve spouts. Every vuller fills two and a half times as many jars, and one more product fits the range.', cost: 18000, days: 3, rank: 3, need: ['potjeslijn'] },
   { id: 'ploeg2', name: 'Avondploeg', what: 'A second shift at the jar line: four more Naknik places on the far side of the belt, from five till midnight. Only a Spice Master can sell this many jars.', cost: 9000, days: 1, rank: 4, need: ['potjeslijn'] },
 ];
@@ -132,7 +133,9 @@ export function createLoods(deps) {
     // east wall with the dock door
     const east = new THREE.Group(); hall.add(east);
     const ew = (z0, z1) => { const len = z1 - z0, g = wall(len, HALL.x1, (z0 + z1) / 2, -Math.PI / 2, east); return g; };
-    ew(HALL.z0, -0.8); ew(4.4, HALL.z1);
+    hall.userData.eastA = ew(HALL.z0, -0.8); ew(4.4, HALL.z1);
+    const eastB = new THREE.Group(); eastB.visible = false; east.add(eastB); hall.userData.eastB = eastB; // with De Vulhal: a doorway at the north end (local z -7 .. -4.8)
+    wall(4.0, HALL.x1, -2.8, -Math.PI / 2, eastB); box(0.15, H - 2.6, 2.2, lam({ map: hiT }), HALL.x1, 2.6 + (H - 2.6) / 2, -5.9, eastB); box(0.12, 0.03, 2.0, mt(C.saffron), HALL.x1 - 0.4, 0.02, -5.9, eastB, false);
     box(0.15, H - 3.6, 5.2, lam({ map: hiT }), HALL.x1, 3.6 + (H - 3.6) / 2, 1.8, east);
     const roll = canvasTex(64, 256, (g, w, h) => { for (let y = 0; y < h; y += 8) { g.fillStyle = y % 16 ? '#8c9298' : '#a8aeb4'; g.fillRect(0, y, w, 8); } });
     hall.userData.roll = box(0.1, 3.6, 5.2, lam({ map: roll }), HALL.x1 + 0.05, 1.8, 1.8, east); // the dock door: js/johan.js rolls it up for the Miata
@@ -161,6 +164,7 @@ export function createLoods(deps) {
   const hallSol = [
     solid(HX + HALL.x0 - 0.3, HX + HALL.x1 + 0.3, HZ + HALL.z0 - 0.3, HZ + HALL.z0 + 0.1), // north
     solid(HX + HALL.x1 - 0.1, HX + HALL.x1 + 0.3, HZ + HALL.z0, HZ + HALL.z1), // east
+    solid(HX + HALL.x1 - 0.1, HX + HALL.x1 + 0.3, HZ - 4.8, HZ + HALL.z1), // east, with the door into De Vulhal (index 4)
     solid(HX + HALL.x0 - 0.3, HX + DX - 0.8, HZ + HALL.z1 - 0.1, HZ + HALL.z1 + 0.3), solid(HX + DX + 0.8, HX + HALL.x1 + 0.3, HZ + HALL.z1 - 0.1, HZ + HALL.z1 + 0.3), // south, with the doorway
   ];
   // the short corridor from the shed's back wall to the hall (z -19 .. -21.4)
@@ -265,7 +269,7 @@ export function createLoods(deps) {
   const tableSol = [solid(HX - 7.9, HX - 5.1, HZ + 2.85, HZ + 4.35), solid(HX - 23.4, HX - 20.6, HZ + 2.85, HZ + 4.35)]; tableSol.forEach((s) => { s.off = true; });
   // Naknik spots: 3 in the shed (main.js), 2 at the hall table, 2 at the tent table (world coords + the table they face)
   // the jar line's vullers (js/potjes.js): four south of the belt, four north (the Avondploeg). [x, z, faceX, faceZ, 'jar']
-  const JAR_SPOTS = [[-27.4, -1.2], [-25.5, -1.2], [-22.6, -1.2], [-17.0, -1.2], [-25.5, -3.5], [-23.6, -3.5], [-19.6, -3.5], [-16.2, -3.5]].map(([x, z]) => [HX + x, HZ + z, HX + x, HZ - 2.2, 'jar']);
+  const JAR_SPOTS = [[12.85, -37.5, 0], [14.6, -37.5, 1], [17.6, -37.5, 2], [21.0, -40.35, 3], [13.4, -39.95, 0], [16.2, -39.95, 1], [18.2, -39.95, 2], [20.0, -40.35, 3]].map(([x, z, r]) => [x, z, x, -38.6, 'jar', r]); // in De Vulhal (js/potjes.js), facing the belt at z -38.6; roles 0 glass, 1 hopper, 2 boxes, 3 racking
   const SPOTS = [[HX - 6.5, HZ + 4.6, HX - 6.5, HZ + 3.6], [HX - 4.85, HZ + 3.6, HX - 6.5, HZ + 3.6], [HX - 22, HZ + 4.6, HX - 22, HZ + 3.6], [HX - 20.35, HZ + 3.6, HX - 22, HZ + 3.6]];
 
   // ---- the loading dock (upgrade): bumpers, a leveller plate and dock lights
@@ -286,7 +290,7 @@ export function createLoods(deps) {
   function siteSpot(id) {
     const L = ensure();
     if (id === 'rek') { const b = BAYS[L.racks]; return b ? [b[0], b[1], Math.abs(Math.sin(b[2])) > 0.5 ? 1.4 : 3.0, Math.abs(Math.sin(b[2])) > 0.5 ? 3.0 : 1.4] : null; }
-    return { menger1: [-2.4, -15.5, 3.0, 3.0], menger2: [-2.4, -15.5, 3.0, 3.0], menger3: [-2.4, -15.5, 3.2, 3.2], inpak: [0.2, -8.6, 1.6, 2.6], molen: [-6.3, -14.9, 1.6, 1.4], roldeur: [-4.75, -7.9, 4.2, 0.9], hal: [HX - 2, HZ + 1, 12, 8], kavel: [DX - 2.6, PLOT.z1 - 3.2, 4, 1.4], heftruck: [HX + 4.5, HZ + 4.2, 3, 2], tafel2: [HX - 6.5, HZ + 3.6, 3.2, 2], dock: [HX + 9.6, HZ + 1.8, 2.4, 5.4], tent: [HX + HALL.x0 + 1, HZ, 2, 10], potjeslijn: [HX - 21.3, HZ - 2.2, 17, 3.4], vulautomaat: [HX - 25.5, HZ - 2.2, 3, 3.4], ploeg2: [HX - 21, HZ - 3.3, 10, 1.4], voorrek: [-7.0, -7.95, 3.0, 1.3] }[id] || null;
+    return { menger1: [-2.4, -15.5, 3.0, 3.0], menger2: [-2.4, -15.5, 3.0, 3.0], menger3: [-2.4, -15.5, 3.2, 3.2], inpak: [0.2, -8.6, 1.6, 2.6], molen: [-6.3, -14.9, 1.6, 1.4], roldeur: [-4.75, -7.9, 4.2, 0.9], hal: [HX - 2, HZ + 1, 12, 8], kavel: [DX - 2.6, PLOT.z1 - 3.2, 4, 1.4], heftruck: [HX + 4.5, HZ + 4.2, 3, 2], tafel2: [HX - 6.5, HZ + 3.6, 3.2, 2], dock: [HX + 9.6, HZ + 1.8, 2.4, 5.4], tent: [HX + HALL.x0 + 1, HZ, 2, 10], potjeslijn: [16.9, -37.4, 11, 14], vulautomaat: [15.2, -38.6, 3, 3], ploeg2: [16.7, -40.0, 8, 1.4], voorrek: [-7.0, -7.95, 3.0, 1.3] }[id] || null;
   }
   function showSite() {
     const j = ensure().job, s = j && siteSpot(j.id); site.visible = !!s; if (!s) return;
@@ -384,7 +388,7 @@ export function createLoods(deps) {
     if (j.id === 'rek') L.racks++; else L.built[j.id] = day();
     if (j.id === 'heftruck') { F.x = HX + 4.5; F.z = HZ + 4.2; F.h = Math.PI / 2; }
     apply(); deps.save();
-    const msg = { inpak: 'The Inpakmachine hums by the door: blue bags roll off the belt, labelled and all.', menger3: 'De Reuzenmenger is in. The Naknikim need the steps to tip their vaten.', rek: `Bay ${L.racks} of the racking is up: 6 pallet places (+${RACK_KG} kg).${L.racks === 1 ? ' Your stock now shows as pallets on it.' : ''}`, hal: 'The back wall is gone: De Hal is yours, and the mixer and the packing stand on its floor now. Go through the new door at the back of the shed.', heftruck: 'The heftruck is parked in the hall. Pallet deals are open on the Loods tab.', voorrek: `The Voorraadrek stands where the trucks used to unload: 6 pallet places (+${RACK_KG} kg) right inside the door.`, tent: "De Overkapping stands. Eddy's Groothandel: a real trader's warehouse.", potjeslijn: 'The Potjeslijn runs across De Overkapping. Hire four vullers at the Uitzendbureau, pick your range on the new Eddy\'s Potjes program, and get yourself onto a supermarket shelf.', vulautomaat: 'The Vulautomaat turns: twelve spouts, a star wheel, and jars coming off it like a fruit machine paying out.', ploeg2: 'The Avondploeg starts tonight: four more vullers fit at the jar line.' }[j.id] || u.what;
+    const msg = { inpak: 'The Inpakmachine hums by the door: blue bags roll off the belt, labelled and all.', menger3: 'De Reuzenmenger is in. The Naknikim need the steps to tip their vaten.', rek: `Bay ${L.racks} of the racking is up: 6 pallet places (+${RACK_KG} kg).${L.racks === 1 ? ' Your stock now shows as pallets on it.' : ''}`, hal: 'The back wall is gone: De Hal is yours, and the mixer and the packing stand on its floor now. Go through the new door at the back of the shed.', heftruck: 'The heftruck is parked in the hall. Pallet deals are open on the Loods tab.', voorrek: `The Voorraadrek stands where the trucks used to unload: 6 pallet places (+${RACK_KG} kg) right inside the door.`, tent: "De Overkapping stands. Eddy's Groothandel: a real trader's warehouse.", potjeslijn: "De Vulhal is open, through the new door at the north end of De Hal's east wall. Hire four vullers at the Uitzendbureau, pick your range on the new Eddy's Potjes program, and get yourself onto a supermarket shelf.", vulautomaat: 'The Vulautomaat turns: twelve spouts, a star wheel, and jars coming off it like a fruit machine paying out.', ploeg2: 'The Avondploeg starts tonight: four more vullers fit at the jar line.' }[j.id] || u.what;
     deps.toast('VERBOUWING KLAAR', `${u.name}: ${msg}`, 5);
   }
   function apply() { // show what's built
@@ -394,7 +398,7 @@ export function createLoods(deps) {
     shedSol.menger.off = true; shedSol.mill.off = !has('molen');
     cam.visible = has('roldeur'); if (deps.shutter && has('roldeur')) deps.shutter.material.color.setHex(0x6a7078);
     if (deps.hideShelf) deps.hideShelf(has('hal'));
-    hallDoor.visible = corr.visible = hall.visible = has('hal'); corr.userData.sol.forEach((x) => { x.off = !has('hal'); }); hallSol.forEach((x) => { x.off = !has('hal'); });
+    hallDoor.visible = corr.visible = hall.visible = has('hal'); corr.userData.sol.forEach((x) => { x.off = !has('hal'); }); hallSol.forEach((x) => { x.off = !has('hal'); }); { const v = has('potjeslijn'); hallSol[1].off = !has('hal') || v; hallSol[4].off = !has('hal') || !v; hall.userData.eastA.visible = !v; hall.userData.eastB.visible = v; } // De Vulhal: the door in the east wall
     plot.userData.wild.visible = !has('hal'); plot.userData.board.visible = !has('hal'); plot.userData.face.material.map = has('kavel') ? plot.userData.sold : plot.userData.face.material.map; plot.userData.face.material.needsUpdate = true;
     table2.visible = has('tafel2'); tableSol[0].off = !has('tafel2'); table3.visible = has('tent'); tableSol[1].off = !has('tent');
     dock.visible = has('dock');
@@ -414,7 +418,7 @@ export function createLoods(deps) {
   function enterHall() { if (!has('hal')) return; player.position.set(DX, 0, HZ + HALL.z1 - 0.9); player.rotation.y = Math.PI; if (deps.snapCam) deps.snapCam(); }
   function leaveHall() { if (F.drive) getOff(); player.position.set(DX, 0, SHED_BACK + 1.1); player.rotation.y = 0; if (deps.snapCam) deps.snapCam(); }
   const inRect = (p, x0, x1, z0, z1) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1;
-  const hallHere = (p) => has('hal') && (inRect(p, HX + HALL.x0, HX + HALL.x1, HZ + HALL.z0, SHED_BACK) && (p.z < HZ + HALL.z1 || Math.abs(p.x - DX) < 1)) || (has('tent') && inRect(p, HX + TENT.x0, HX + TENT.x1, HZ + TENT.z0, HZ + TENT.z1));
+  const hallHere = (p) => has('hal') && (inRect(p, HX + HALL.x0, HX + HALL.x1, HZ + HALL.z0, SHED_BACK) && (p.z < HZ + HALL.z1 || Math.abs(p.x - DX) < 1)) || (has('tent') && inRect(p, HX + TENT.x0, HX + TENT.x1, HZ + TENT.z0, HZ + TENT.z1)) || (has('potjeslijn') && (inRect(p, VUL.x0, VUL.x1, VUL.z0, VUL.z1) || inRect(p, HX + HALL.x1 - 0.3, VUL.x0 + 0.1, HZ - 7, HZ - 4.8)));
   const far = new THREE.Vector3(0, -99, 0);
   deps.addInteract({ pos: () => (has('kavel') || !deps.inWarehouse() ? far : new THREE.Vector3(DX, 0, SHED_BACK + 1.1)), r: 1.4, enabled: () => !has('kavel') && deps.inWarehouse(), label: () => 'Behind this wall: an empty plot, TE KOOP · Loods tab', act: () => deps.toast('BOUWKAVEL', 'The plot behind the shed is for sale. Buy it on the Loods tab and the warehouse can grow onto it.', 3) });
   deps.addInteract({ pos: () => (inHall && fork.visible && !F.drive ? new THREE.Vector3(F.x, 0, F.z) : far), r: 1.9, enabled: () => inHall && fork.visible && !F.drive, label: () => (A.phase ? `Take over the heftruck from ${A.who}` : 'Drive the heftruck'), act: getOn });
@@ -626,6 +630,7 @@ export function createLoods(deps) {
     const r = [];
     if (has('hal')) r.push({ x0: HX + HALL.x0, x1: HX + HALL.x1, z0: HZ + HALL.z0, z1: HZ + HALL.z1 }, { x0: DX - 0.85, x1: DX + 0.85, z0: HZ + HALL.z1 - 0.6, z1: SHED_BACK + 0.8 });
     if (has('tent')) r.push({ x0: HX + TENT.x0, x1: HX + TENT.x1 + 0.6, z0: HZ + TENT.z0, z1: HZ + TENT.z1 });
+    if (has('potjeslijn')) r.push({ x0: VUL.x0, x1: VUL.x1, z0: VUL.z0, z1: VUL.z1 }, { x0: HX + HALL.x1 - 0.6, x1: VUL.x0 + 0.9, z0: HZ - 6.8, z1: HZ - 5.0 });
     return r;
   }
   function workStations() {
@@ -655,7 +660,7 @@ export function createLoods(deps) {
     setMill, MILL_DEF, millSol: () => shedSol.mill, millAt: () => [mill.position.x, mill.position.z], HALL, workRooms, workStations, hallAt: [HX, HZ], forkJob, rackPick,
     UPGRADES, ensure, boost, has, stage, naknikCap, html, bind, update, apply, order, finish, buyDeal, rollDeals, enterHall, leaveHall, getOn, getOff, forkAction,
     inside: () => inHall, dockDoor: (k) => { const r = hall.userData.roll; r.position.y = 1.8 + k * 3.1; r.scale.y = 1 - k * 0.9; }, // 0 shut .. 1 rolled up
-    driving: () => F.drive, fork: F, auto: A, nightShift, spots: () => [...SPOTS, ...JAR_SPOTS.slice(0, jarPlaces())], jarPlaces, tentGroup: tent, TENT, bays, refreshSlots,
+    driving: () => F.drive, fork: F, auto: A, nightShift, spots: () => [...SPOTS, ...JAR_SPOTS.slice(0, jarPlaces())], jarPlaces, VUL, bays, refreshSlots,
     camFocus: (p) => p.clone(), loaded: () => { F.drive = false; F.carry = null; carried.visible = false; apply(); },
   };
 }
