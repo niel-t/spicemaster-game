@@ -213,6 +213,15 @@ const CONTACTS = {
           R('(op gelezen laten)', [['i see the blue ticks eddy'], ['read', 'and nothing', 'shoarma?'], ['gelezen en niks gezegd', 'i learned this one for you', 'shoarma?']], { read: true }),
         ],
       },
+      // (2026-12-06) he asked and gave up in the same burst: too tired (weekday night) or too gezellig (weekend)
+      bail: {
+        texts: [],
+        replies: [
+          R('Sleep well, Razim.', [['thank you eddy', 'you are a good friend', 'shoarma tomorrow. promise'], ['welterusten eddy', 'is right?']]),
+          R('You literally just asked me.', [['i know', 'is a journey eddy', 'from hungry to tired in 4 messages'], ['the razim of 2 minutes ago was very brave', 'this razim is horizontal']]),
+          R('Gezellig. Enjoy.', [['gezellig!!', 'you understand me'], ['next time you come here', 'i have 2 blankets']]),
+        ],
+      },
       // (2026-12-06) he is already sitting at one of Eddy's joints (js/razmeet.js): yes sets the route there
       meet: {
         texts: [],
@@ -342,7 +351,7 @@ export function createChats(d) {
     if (state.step !== 'free' || (state.tut && !state.tut.done)) return;
     for (const id of Object.keys(CONTACTS)) {
       const c = CONTACTS[id];
-      if (nudge[id] > 0 && (nudge[id] -= dt) <= 0 && canReply(id) && Math.random() < (c.ext ? 0.6 : 0.15)) { if (c.ext && d.razimText) d.razimText(rnd(NUDGE[id])); else queue(id, rnd(NUDGE[id]), box(id).topic); return; }
+      if (nudge[id] > 0 && (nudge[id] -= dt) <= 0 && canReply(id) && Math.random() < (c.ext ? 0.6 * (d.razWin ? d.razWin() : 1) : 0.15)) { if (c.ext && d.razimText) d.razimText(rnd(NUDGE[id])); else queue(id, rnd(NUDGE[id]), box(id).topic); return; }
       if (!c.p || !c.unlock(ctxU)) continue;
       const b = box(id);
       if (b.day !== day()) { b.day = day(); due[id] = Math.random() < c.p ? 60 + Math.random() * 400 : 0; }

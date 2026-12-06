@@ -145,6 +145,10 @@ export function initPhone(d) {
     ['make it rain tonight?', 'i mean shoarma', 'i always mean shoarma'],
     ['bro i got a new phone', 'it\'s the same phone', 'but i put a sticker on it', 'shoarma to celebrate?'],
   ];
+  // (2026-12-06, Tristan) halfway through a burst he gives up: on a weekday night he is tired, at the weekend too gezellig
+  const BAIL_TIRED = [['wait', 'actually i am so tired', 'i go to bed', 'shoarma tomorrow', 'welterusten. is right?'], ['nvm', 'my eyes are closing', 'the bed is calling', 'it says razim come'], ['ok forget it', 'i fell asleep on the bank while typing', 'bank means couch', 'goodnight eddy'], ['actually no', 'i have pyjama on already', 'shoarma can come to me', 'thuisbezorgd'], ['hmm', 'too tired for shoarma', 'never thought i say this', 'is the job, eddy. the job is killing me']];
+  const BAIL_COZY = [['wait no', 'i am on the bank with a blanket', 'is too gezellig', 'i do not move today'], ['nvm', 'it is raining and i have thee', 'gezellig mode activated', 'shoarma tomorrow'], ['ok forget it', 'netflix started the next episode by itself', 'i cannot fight this'], ['actually', 'i am in my joggingbroek', 'i cannot go outside in this', 'is a law'], ['hmm no', 'the cat is sleeping on me', 'i cannot move the cat', 'you understand']];
+  const bail = () => rnd(d.razWeekend && d.razWeekend() ? BAIL_COZY : BAIL_TIRED);
   const SPAM_BACK = ['you back in Nederland yet?', 'how about now', 'and now?', 'i\'ll wait. at Schmatzel. eating.'];
   const SPAM_MISSED = ['why u no pick up', 'i called', 'jij neemt niet op', 'i learned this sentence just for you', 'it was about shoarma'];
   // his texts land in WhatsKaas (js/whatskaas.js): bubbles under each other; the whole chat under Razim > WhatsKaas
@@ -481,8 +485,13 @@ export function initPhone(d) {
     if (e.razimDay !== e.day) { e.razimDay = e.day; smsBurst = 0; }
     if (d.meet && d.meet.calm()) return; // waiting at a joint for Eddy, or full and happy after Eddy paid (js/razmeet.js)
     if (smsBurst >= 6 || (razWait -= dt) > 0) return; // Razim spams (Tristan 2026-11-29: McWey and Razim spam, the others not so much)
-    razWait = 60 + Math.random() * 90; smsBurst++;
-    razimText(rnd(SPAM)); smsGap = 0;
+    razWait = 60 + Math.random() * 90;
+    // (2026-12-06, Tristan) weekdays only late in the evening, weekends mostly in the afternoon (main.js razWin: 0..1)
+    if (d.razWin && Math.random() >= d.razWin()) return;
+    smsBurst++;
+    const sp = rnd(SPAM);
+    if (Math.random() < 0.3) razimText([...sp.slice(0, 1 + Math.floor(Math.random() * Math.min(3, sp.length))), ...bail()], 'bail'); else razimText(sp);
+    smsGap = 0;
   }
 
   function update(dt) {
@@ -509,7 +518,8 @@ export function initPhone(d) {
     const e = econ.ensure(), hakanOk = !e.phoneOrder && e.phoneDay !== e.day;
     e.callDay = e.day; // one random call a market day, answered or not
     const r = Math.random();
-    ring(hakanOk && r < 0.5 ? 'hakan' : r < 0.75 ? 'razim' : 'shooki');
+    const rz = !d.razWin || Math.random() < d.razWin(); // Razim rings in his spam hours only
+    ring(hakanOk && r < 0.5 ? 'hakan' : r < 0.75 && rz ? 'razim' : 'shooki');
   }
-  return { update, ring, ringWith, answer, warnHenk, callRas, razimText, open, openAt, close, refresh: (end) => { if (!isOpen) return; if (end && cur && sel >= cur.items.length - 2) sel = -1; render(); }, get screen() { return isOpen ? stack.at(-1) : null; }, get isOpen() { return isOpen; }, get ringing() { return ringing > 0; }, get caller() { return ringing > 0 ? who : null; } };
+  return { razimBail: bail, update, ring, ringWith, answer, warnHenk, callRas, razimText, open, openAt, close, refresh: (end) => { if (!isOpen) return; if (end && cur && sel >= cur.items.length - 2) sel = -1; render(); }, get screen() { return isOpen ? stack.at(-1) : null; }, get isOpen() { return isOpen; }, get ringing() { return ringing > 0; }, get caller() { return ringing > 0 ? who : null; } };
 }
