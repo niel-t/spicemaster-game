@@ -104,7 +104,7 @@ export function createMedia(deps) {
     timer = setInterval(schedule, 25); deps.duck(0); tray(); draw();
   }
   function pause() { if (!on) return; on = false; clearInterval(timer); if (A) out.gain.setTargetAtTime(0, A.currentTime, 0.15); deps.duck(1); tray(); }
-  function stop() { pause(); step = 0; }
+  function stop() { pause(); step = 0; cancelAnimationFrame(raf); raf = 0; }
   function go(i) { pause(); cur = (i + TRACKS.length) % TRACKS.length; step = 0; setTimeout(() => { play_(); refreshUi(); }, 180); refreshUi(); } // picking a track plays it
   function setVol(v) { vol = v; if (A && on) out.gain.setTargetAtTime(vol * 0.55, A.currentTime, 0.05); }
   // ---- the tray note
@@ -144,7 +144,7 @@ export function createMedia(deps) {
   const fbuf = new Uint8Array(128);
   function draw() {
     cancelAnimationFrame(raf);
-    if (!canvas || !canvas.isConnected) return;
+    if (!canvas || !canvas.isConnected || !canvas.getClientRects().length) { raf = 0; return; } // the PC closed (only hidden) or the window minimised: stop, the next render of the player starts it again (perf audit C11)
     const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     let lvl = 0; if (an) { an.getByteFrequencyData(fbuf); for (let i = 0; i < 48; i++) lvl += fbuf[i]; lvl /= 48 * 255; }
     const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#04315c'); sky.addColorStop(0.6, '#0a6fae'); sky.addColorStop(1, '#3fc0ee');

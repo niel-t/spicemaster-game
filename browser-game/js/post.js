@@ -56,6 +56,7 @@ void main(){
 }`;
 
 const INK = (() => { try { const q = new URLSearchParams(location.search).get('ink'); if (q !== null) return +q; const v = localStorage.getItem('spiceMasterEddy.ink'); return v === null ? 1 : +v; } catch (e) { return 1; } })();
+export const bootGfx = () => load(); // the graphics mode at boot: main.js asks for canvas antialiasing only when 'simple' draws straight to the screen (perf audit A4)
 function load() { try { const m = localStorage.getItem(KEY); return GFX_MODES.includes(m) ? m : defaultGfx(); } catch (e) { return defaultGfx(); } } // phones start light (js/mobile.js)
 
 export function createPost(renderer) {

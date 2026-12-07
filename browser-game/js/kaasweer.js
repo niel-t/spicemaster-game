@@ -225,6 +225,7 @@ export function createKaasweer(deps) {
   // a Dutch umbrella over most heads in the rain (not on joggers, couriers, kids or the police)
   const UMB_COL = [0x1a1a1e, 0x1d3a8a, 0xc8102e, 0x2a6a4a, 0xe8862c, 0x6a3a8a, 0xd8d8d8];
   const canopyGeo = new THREE.ConeGeometry(0.62, 0.26, 8, 1, true), shaftGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.95, 5), tipGeo = new THREE.SphereGeometry(0.025, 5, 4);
+  const umbMats = [], umbMat = (i) => umbMats[i % UMB_COL.length] || (umbMats[i % UMB_COL.length] = new THREE.MeshLambertMaterial({ color: UMB_COL[i % UMB_COL.length], side: THREE.DoubleSide }));
   const shaftMat = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
   const umbs = [];
   function umbrellas(on) {
@@ -234,7 +235,7 @@ export function createKaasweer(deps) {
       let g = p.userData.umbrella;
       if (on && !g) {
         g = new THREE.Group(); const i = umbs.length;
-        const can = new THREE.Mesh(canopyGeo, new THREE.MeshLambertMaterial({ color: UMB_COL[i % UMB_COL.length], side: THREE.DoubleSide })); can.position.y = 0.95 / 2 + 0.1; can.castShadow = true; g.add(can);
+        const can = new THREE.Mesh(canopyGeo, umbMat(i)); can.position.y = 0.95 / 2 + 0.1; can.castShadow = false; /* shared per colour, no shadow on a grey rain day (perf audit A3) */ g.add(can);
         g.add(new THREE.Mesh(shaftGeo, shaftMat)); const tip = new THREE.Mesh(tipGeo, shaftMat); tip.position.y = 0.95 / 2 + 0.24; g.add(tip);
         g.position.set(0.12, 1.85, 0.18); g.rotation.z = -0.12; g.userData.can = can; p.add(g); p.userData.umbrella = g; umbs.push(g);
       }

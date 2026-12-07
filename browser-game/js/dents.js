@@ -100,7 +100,7 @@ export function createDents({ THREE, scene, beep }) {
     m.position.copy(p).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3 + Math.random() * 0.4, (Math.random() - 0.5) * 0.4));
     const s = 0.6 + power * 0.08; m.userData.v = new THREE.Vector3(-D.x * s * (1 + Math.random()) + (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2.5, -D.z * s * (1 + Math.random()) + (Math.random() - 0.5) * 2);
     m.userData.spin = new THREE.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12); m.userData.life = 5 + Math.random() * 3;
-    m.castShadow = true; scene.add(m); bits.push(m);
+    m.castShadow = false; scene.add(m); bits.push(m); // small flying bits: no shadow pass (perf audit A3)
     if (bits.length > 90) { const o = bits.shift(); scene.remove(o); o.material.dispose(); }
   }
   function shards(p, D, n) { for (let k = 0; k < n; k++) spawnBit(p, D, 0xdfeaf0, shardGeo, 4); }

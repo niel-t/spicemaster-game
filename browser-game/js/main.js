@@ -11,7 +11,7 @@ import { CombatScore } from './combatmusic.js'; // adaptive shootout score: laye
 import { initInput, virt, isPaused, glyph, inputMode, onInputMode, controlsTable } from './input.js';
 import { createGunShop } from './gunshop.js';
 import { initMission } from './mission.js';
-import { createPost } from './post.js';
+import { createPost, bootGfx } from './post.js';
 import { LOW as RICH_LOW, klinker, asphalt as asphaltTex, surface, macro, clapTexture, hardsteen, decal, mergeStatic, kit, kitMat, blobGeo, rng, rippleNormal, roadWear } from './richtex.js'; // richer street surfaces, trees, roofs and street furniture
 import { createAeroWorld } from './aeroworld.js'; // the Aero setting's 3D look: clear sky, glossy canal, glass shop signs
 import { bindAudio, horn as carHorn, crash as carCrash2 } from './carsound.js'; // real car horns and crash sounds
@@ -163,7 +163,7 @@ function bootDone() { const el = document.getElementById('loader'); if (!el) ret
 
 // ------------------------------------------------------------------ renderer / scene
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: bootGfx() === 'simple' }); // enhanced/retro draw into post.js's own MSAA target and only a full-screen quad reaches the canvas: a multisampled canvas there was memory and bandwidth for nothing (perf audit A4)
 const PIXEL = 1.0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * PIXEL);
 renderer.setSize(innerWidth, innerHeight, false);
@@ -206,8 +206,8 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(shadowSize(), shadowSize());
 { const r = IS_PHONE ? 24 : 40; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 }); } // phones see ~20 m of street: a tighter box draws far fewer casters (and sharper)
 sun.shadow.bias = -0.0008;
-if (IS_PHONE) sun.shadow.autoUpdate = false; // phones redraw the shadow map every other frame (the tick sets needsUpdate): half the shadow draw calls
-let shadowTick = 0;
+sun.shadow.autoUpdate = false; // the shadow map is redrawn every other frame (the tick sets needsUpdate): half the shadow draw calls. Phones did this first; desktop redrew ~1,600 casters every frame (perf audit A2)
+let shadowTick = 0, incomeLblT = 0, clockTxt = "";
 const rootCull = createRootCull(scene, camera, sun);
 scene.add(sun, sun.target);
 
@@ -2741,7 +2741,7 @@ function updateObjective() {
 // it hides and catches up by itself the frame it shows again.
 // one E for everything (2026-11-26): the [E] label floats over the thing it belongs to (a person, a door, a crate),
 // so it's always clear what E does; tap or click the label to do it. Off screen it sits at the bottom as before.
-let promptFor = null, promptKey = '';
+let promptFor = null, promptKey = '', promptFloat = null, promptW = 0;
 const promptV = new THREE.Vector3(), promptBox = new THREE.Box3();
 function promptAnchor(it) {
   if (it.lift === undefined) { let h = 1.7; if (it.obj) { if (it.obj.userData && it.obj.userData.ps2) h = 2.15; else { promptBox.setFromObject(it.obj); if (isFinite(promptBox.max.y)) h = Math.max(1.1, Math.min(3.2, promptBox.max.y - it.pos().y + 0.35)); } } it.lift = h; }
@@ -2749,12 +2749,12 @@ function promptAnchor(it) {
 }
 function showPrompt(it) {
   const key = `${glyph('E')}|${it.label()}`;
-  if (key !== promptKey || promptFor !== it) { ui.prompt.innerHTML = `<b style="color:#ffd36b">[${glyph('E')}]</b> ${it.label()}`; promptKey = key; promptFor = it; }
-  ui.prompt.style.display = 'block';
+  if (key !== promptKey || promptFor !== it) { ui.prompt.innerHTML = `<b style="color:#ffd36b">[${glyph('E')}]</b> ${it.label()}`; promptKey = key; promptFor = it; promptW = 0; }
+  if (ui.prompt.style.display !== 'block') { ui.prompt.style.display = 'block'; promptW = 0; }
   const v = promptAnchor(it).project(camera), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
   const ok = v.z < 1 && x > 20 && x < innerWidth - 20 && y > 70 && y < innerHeight - 40;
-  ui.prompt.classList.toggle('float', ok);
-  if (ok) { const w = ui.prompt.offsetWidth, cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, x)); ui.prompt.style.left = cx + 'px'; ui.prompt.style.top = y + 'px'; ui.prompt.style.setProperty('--tail', (x - cx) + 'px'); }
+  if (ok !== promptFloat) { ui.prompt.classList.toggle('float', ok); promptFloat = ok; promptW = 0; }
+  if (ok) { const w = promptW || (promptW = ui.prompt.offsetWidth), cx = Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, x)); ui.prompt.style.left = cx + 'px'; ui.prompt.style.top = y + 'px'; ui.prompt.style.setProperty('--tail', (x - cx) + 'px'); }
   else { ui.prompt.style.left = ui.prompt.style.top = ''; }
 }
 // touch (Tristan 2026-11-29: the action showed twice): no floating [E] label; the ACTIE button carries the action's name
@@ -4144,7 +4144,7 @@ function tick(ts) {
     music.setStyle(mOn || tripOn() ? null : venues && venues.inClub(P_) ? 'disco' : venues && venues.inShow(P_) ? 'bollywood' : isInShop(P_) ? 'russian' : isInJoint(P_) ? 'arabic' : null); }
   if (prod && !mOn) prod.update(dt);
   if (inricht) { inricht.tick(); inricht.update(); }
-  ui.income.textContent = state.naknik || econ.helpKg() ? `${state.naknik ? `${state.naknik} Naknik${state.naknik === 1 ? '' : 'im'}` : 'Your own hands'} · mixing ${econ.dayKg()} kg a market day` : ''; // (the old W 30 / 6 sec timer is gone)
+  if ((incomeLblT -= dt) <= 0) { incomeLblT = 0.25; const t = state.naknik || econ.helpKg() ? `${state.naknik ? `${state.naknik} Naknik${state.naknik === 1 ? '' : 'im'}` : 'Your own hands'} · mixing ${econ.dayKg()} kg a market day` : ''; if (ui.income.textContent !== t) ui.income.textContent = t; } // (the old W 30 / 6 sec timer is gone) 4 Hz and only on change: it was rebuilt and written every frame (perf audit B5)
   // money counter
   if (state.shown !== state.money) { const d = state.money - state.shown; state.shown += Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) * dt * 4)); if (Math.sign(state.money - state.shown) !== Math.sign(d)) state.shown = state.money; }
   { const t = 'W ' + Math.max(0, state.shown).toLocaleString('nl-NL'); if (ui.money.textContent !== t) ui.money.textContent = t; } // W 14.345, like every other amount in the game (playtest 2026-12-06: "W 0014345" read as odd)
@@ -4220,7 +4220,7 @@ function tick(ts) {
   clutter.visible = post.mode !== 'simple'; // Simpel: no street clutter (js/richtex.js)
   if (post.mode === 'enhanced') { waterRip.offset.x = (waterRip.offset.x + dt * 0.01) % 1; waterRip.offset.y = (waterRip.offset.y + dt * 0.017) % 1; }
   if (!aeroWorld || !aeroWorld.on) water.material.color.setHSL(0.5, 0.55, 0.2 + Math.sin(performance.now() * 0.001) * 0.01);
-  $('clock').textContent = new Date().toTimeString().slice(0, 5);
+  { const t = new Date().toTimeString().slice(0, 5); if (t !== clockTxt) { clockTxt = t; const c = $('clock'); if (c) c.textContent = t; } } // only when the minute changes (perf audit B5)
   // fade houses that stand between the camera and the player (Neon Vice-style cutaway)
   occl.set(camera.position, player.position.clone().add(new THREE.Vector3(0, 1, 0)).sub(camera.position).normalize());
   occl.far = camera.position.distanceTo(player.position);
