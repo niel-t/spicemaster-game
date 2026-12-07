@@ -431,15 +431,17 @@ export function makeOofmobiel(THREE, canvasTex) {
   const g = new THREE.Group();
   const blue = new THREE.MeshPhysicalMaterial({ color: 0x2c4fa6, metalness: 0.5, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 });
   const S = {
-    key: 'oof', W: 1.92, wr: 0.345, sill: 0.4, belt: 1.2, roofY: 2.0, zF: 2.46, zR: -2.44, kT: 0.075, kN: 0.07, noseLen: 0.55, bev: 0.11, bs: 0.06, tyreIn: 0.04, cover: false,
+    // (2026-12-07, Tristan: "more like a Transporter T5, rounder shapes, black plastic bumpers") softer edges all round (bev/bs),
+    // a nose that rounds off in plan (kN/noseLen), a roof that curves into the windscreen and the tail, a raked bonnet
+    key: 'oof', W: 1.92, wr: 0.345, sill: 0.4, belt: 1.2, roofY: 2.0, zF: 2.48, zR: -2.44, kT: 0.085, kN: 0.15, noseLen: 0.85, bev: 0.17, bs: 0.09, tyreIn: 0.04, cover: false,
     arches: [{ z: 1.56, y: 0.345, R: 0.47 }, { z: -1.44, y: 0.345, R: 0.47 }],
     // rear-bottom → rear → roof → windscreen → bonnet → nose → front-bottom (profile, the bevel adds ~6 cm all round)
-    upper: [[-2.39, 0.4, 0.05], [-2.4, 1.1, 0], [-2.39, 1.94, 0.16], [0.86, 1.95, 0.22], [1.0, 1.9, 0.06], [1.66, 1.16, 0.12], [2.22, 1.03, 0.2], [2.4, 0.86, 0.1], [2.42, 0.4, 0.04]],
+    upper: [[-2.39, 0.4, 0.05], [-2.41, 1.1, 0], [-2.37, 1.93, 0.3], [0.86, 1.96, 0.5], [1.04, 1.89, 0.14], [1.7, 1.13, 0.26], [2.2, 1.0, 0.36], [2.43, 0.8, 0.24], [2.44, 0.4, 0.04]],
     liv: { z0: 0.47, z1: -2.3, y0: 0.47, y1: 1.84 }, handles: [[0.36, 1.0]],
   };
   const T = vanTools(THREE, g, S), { D, add, sidePoly, gapPath, slopePoly, proj } = T, X = D.X, bs = S.bs;
   T.body = vanBody(THREE, g, S, T, blue);
-  const ws0 = [1.66 + bs * 0.7, 1.16 + bs * 0.7], ws1 = [1.0 + bs * 0.7, 1.9 + bs * 0.7], wsL = Math.hypot(ws1[0] - ws0[0], ws1[1] - ws0[1]);
+  const ws0 = [1.7 + bs * 0.7, 1.13 + bs * 0.7], ws1 = [1.04 + bs * 0.7, 1.89 + bs * 0.7], wsL = Math.hypot(ws1[0] - ws0[0], ws1[1] - ws0[1]);
   // windscreen: black frit border, then the glass; two wipers parked on the scuttle
   slopePoly(ws0, ws1, [[-0.86, 0.02, 0.08], [0.86, 0.02, 0.08], [0.82, wsL - 0.03, 0.1], [-0.82, wsL - 0.03, 0.1]], 0.004, V.seal);
   slopePoly(ws0, ws1, [[-0.8, 0.07, 0.07], [0.8, 0.07, 0.07], [0.76, wsL - 0.07, 0.09], [-0.76, wsL - 0.07, 0.09]], 0.008, V.glass);
@@ -458,26 +460,37 @@ export function makeOofmobiel(THREE, canvasTex) {
     // handles: cab door and sliding door (front edge, below the lettering)
     for (const [z, y] of [[0.76, 1.14], ...S.handles]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.045, 0.2), V.trimDark); h.position.set(sx * X(S.W / 2 + 0.018, y, z), y, z); add(h); }
     const mk = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.09), V.amberLens); mk.position.set(sx * X(S.W / 2 + 0.01, 0.98, 1.98), 0.98, 1.98); add(mk);
+    // black rubbing strips along the doors, as on a working T5 (2026-12-07)
+    sidePoly([[1.06, 0.6, 0.05], [1.06, 0.71, 0.05], [-0.94, 0.71, 0.05], [-0.94, 0.6, 0.05]], sx, 0.016, V.trim, 0.05);
     // mirror on the door's front corner
-    const mi = vanMirror(THREE, sx, blue); mi.position.set(sx * X(S.W / 2, 1.3, 1.42), 1.3, 1.42); add(mi);
+    const mi = vanMirror(THREE, sx, V.trim); // black plastic housings, like a working T5
+    mi.position.set(sx * X(S.W / 2, 1.3, 1.42), 1.3, 1.42); add(mi);
   }
   // nose: bonnet shut line, grille, headlights, bumper with intake, fogs, plate
-  const frontZ = 2.4 + bs;
+  const frontZ = 2.43 + bs;
   const grille = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), V.mesh(6, 1.5)); grille.position.set(0, 0.84, frontZ + 0.005); add(grille);
   for (const y of [0.92, 0.78]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.035, 0.03), blue); sl.position.set(0, y, frontZ + 0.01); add(sl); }
   { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.014, 0.02), K.chrome); ch.position.set(0, 0.86, frontZ + 0.022); add(ch); }
-  { const em = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.025, 24), K.chrome); em.rotation.x = Math.PI / 2; em.position.set(0, 0.86, frontZ + 0.03); add(em);
-    const eo = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.01, 6, 20), blue); eo.position.set(0, 0.86, frontZ + 0.045); add(eo); }
+  { const em = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.02), K.chrome); em.position.set(0, 0.86, frontZ + 0.03); add(em); } // a plain chrome badge (no maker's roundel)
   for (const sx of [-1, 1]) {
-    proj([[sx * 0.47, 0.76, 0.03], [sx * 0.89, 0.76, 0.05], [sx * 0.89, 0.98, 0.08], [sx * 0.47, 0.96, 0.03]], 1, lampTex(THREE, canvasTex, 'head'));
+    proj([[sx * 0.44, 0.77, 0.03], [sx * 0.76, 0.76, 0.06], [sx * 0.79, 0.96, 0.12], [sx * 0.48, 0.99, 0.04]], 1, lampTex(THREE, canvasTex, 'head')); // big lamps that sweep up at the outer corner
   }
-  // front bumper: wraps round the corners (top view rounded shape, extruded up)
-  const bumper = (zFront, zBack, y0, h, half, mat) => {
-    const sh = roundPoly(THREE, [[-half, -zBack, 0.03], [half, -zBack, 0.03], [half, -(zFront - 0.18), 0.12], [half - 0.15, -zFront, 0.16], [-half + 0.15, -zFront, 0.16], [-half, -(zFront - 0.18), 0.12]]);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 3, curveSegments: 6 }); geo.rotateX(-Math.PI / 2); geo.translate(0, y0, 0);
-    return add(new THREE.Mesh(geo, mat), true);
+  // bumpers in unpainted black plastic that wrap right round to the wheel arches, following the body's own taper in plan,
+  // with soft corners (2026-12-07). zEnd: the nose / tail line, zArch: where the wrap meets the arch, r: corner radius
+  const bumperM = new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.86, metalness: 0 });
+  const bumper = (zEnd, zArch, y0, h, r, mat) => {
+    const dir = Math.sign(zEnd), zc = zEnd - dir * 0.34;
+    const outline = (o) => { const hw = (z) => X(S.W / 2, y0 + h / 2, z) + 0.035 + o, ze = zEnd + dir * o; return [[-hw(zArch), zArch, 0], [hw(zArch), zArch, 0], [hw(zc), zc, r * 0.8], [hw(zc) - r, ze, r], [-(hw(zc) - r), ze, r], [-hw(zc), zc, r * 0.8]]; };
+    const P = outline(0);
+    const sh = roundPoly(THREE, P.map(([x, z, rr]) => [x, -z, rr]));
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 4, curveSegments: 10 }); geo.rotateX(-Math.PI / 2); geo.translate(0, y0, 0);
+    const m = add(new THREE.Mesh(geo, mat), true);
+    // a recessed rubbing groove along the face
+    const gr = roundPoly(THREE, outline(0.028).map(([x, z, rr]) => [x, -z, rr]));
+    const gg = new THREE.ExtrudeGeometry(gr, { depth: 0.03, bevelEnabled: false, curveSegments: 10 }); gg.rotateX(-Math.PI / 2); gg.translate(0, y0 + h * 0.62, 0); add(new THREE.Mesh(gg, V.trimDark));
+    return m;
   };
-  bumper(frontZ + 0.1, 1.98, 0.27, 0.36, S.W / 2 * (1 - S.kN) + 0.04, V.trim);
+  bumper(frontZ + 0.1, 2.05, 0.24, 0.38, 0.32, bumperM);
   { const it = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.13), V.mesh(7, 1)); it.position.set(0, 0.38, frontZ + 0.135); add(it); }
   for (const sx of [-1, 1]) { const fg = lampUnit(THREE, 0.13, 0.08, 0.04, 0.035, V.lensClear, { bowls: [[0, 0.03]] }); fg.position.set(sx * 0.7, 0.4, frontZ + 0.12); add(fg); }
   { const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), K.plate('OOF-87-K')); pf.position.set(0, 0.56, frontZ + 0.15); add(pf); }
@@ -492,7 +505,7 @@ export function makeOofmobiel(THREE, canvasTex) {
     proj([[sx * 0.77, 0.76, 0.03], [sx * 0.93, 0.76, 0.03], [sx * 0.93, 1.5, 0.05], [sx * 0.77, 1.5, 0.04]], -1, lampTex(THREE, canvasTex, 'tail'));
   }
   { const b3 = lampUnit(THREE, 0.32, 0.05, 0.03, 0.015, V.redLens); b3.rotation.y = Math.PI; b3.position.set(0, 1.9, rearZ + 0.01); add(b3); }
-  bumper(-rearZ + 0.12, 2.2, 0.27, 0.32, S.W / 2 * 0.975 + 0.03, V.trim).rotation.y = Math.PI;
+  bumper(rearZ - 0.1, -1.93, 0.3, 0.26, 0.14, bumperM);
   { const step = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.012, 0.14), V.mesh(8, 1.2)); step.position.set(0, 0.622, rearZ - 0.06); add(step); }
   { const pb = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), K.plate('OOF-87-K')); pb.rotation.y = Math.PI; pb.position.set(0, 0.86, rearZ - 0.008); add(pb);
     const pl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.03), V.whiteLens); pl.position.set(0, 0.935, rearZ - 0.012); add(pl); }
@@ -506,7 +519,7 @@ export function makeOofmobiel(THREE, canvasTex) {
   const roofM = vinylM(THREE, liveryTex(canvasTex, 'zn', 'roof'));
   { const rd = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.42), roofM); rd.rotation.x = -Math.PI / 2; rd.rotation.z = -Math.PI / 2; rd.position.set(0, 1.95 + bs + 0.03, -0.85); T.skin(add(rd)); }
   g.userData.paint = blue; g.userData.livery = { sides, roof: roofM, id: 'zn', toJSON: () => null }; // toJSON: clone() copies userData through JSON
-  g.userData.half = 2.55; g.userData.width = S.W; g.userData.eng = 't5'; // the five-cylinder TDI (js/enginesound.js): only ever driven by Eddy, so not tracked as traffic
+  g.userData.half = 2.6; g.userData.width = S.W; g.userData.eng = 't5'; // the five-cylinder TDI (js/enginesound.js): only ever driven by Eddy, so not tracked as traffic
   mergeVan(g, THREE, canvasTex);
   return g;
 }
