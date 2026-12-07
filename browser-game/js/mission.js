@@ -252,10 +252,22 @@ export function initMission(ctx) {
   }
   function teardown() {
     if (!root) return;
-    scene.remove(root);
-    root.traverse((o) => { if (o.geometry && o.geometry !== partGeo && o.geometry !== decalGeo) o.geometry.dispose(); });
+    scene.remove(root); clearDecals();
+    // give back to the GPU what this level made for itself: geometry, materials (their shader programs) and textures (canvas signs,
+    // floors, faces, bone data). Before, only geometry went, and with it the shared kinds too, so every raid left its materials and
+    // textures behind (perf audit C7). Kept: the objects every level reuses, the session caches below, and anything the rest of
+    // the scene still draws with (the street shares character bodies, weapons and textures). A cache that only raids use is
+    // freed too; three.js uploads it again on its next use.
+    for (const o of [flashL, flashSp, arrow, meterHit, nadeRing]) if (o.parent === root) root.remove(o);
+    const keep = new Set([partGeo, decalGeo, ...tracerG, ...tracerM, ...bloodMs, casingM, shellM, laserM, ...gibMats.values(), scene.environment, scene.background]);
+    const mats = (o) => (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []);
+    const texOf = (m, f) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) f(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) f(v); } };
+    scene.traverse((o) => { if (o.geometry) keep.add(o.geometry); for (const m of mats(o)) { keep.add(m); texOf(m, (t) => keep.add(t)); } });
+    const free = new Set();
+    root.traverse((o) => { if (o.geometry && !keep.has(o.geometry)) free.add(o.geometry); if (o.isSkinnedMesh && o.skeleton) free.add(o.skeleton); for (const m of mats(o)) { if (!keep.has(m)) free.add(m); texOf(m, (t) => { if (!keep.has(t) && !t.isRenderTargetTexture) free.add(t); }); } });
+    for (const x of free) x.dispose();
     for (const s of levelSolids) { const i = ctx.solids.indexOf(s); if (i >= 0) ctx.solids.splice(i, 1); }
-    levelSolids = []; doors.length = 0; enemies.length = 0; lootCrates.length = 0; items.length = 0; bullets.length = 0; parts.length = 0; gibs.length = 0; clearDecals();
+    levelSolids = []; doors.length = 0; enemies.length = 0; lootCrates.length = 0; items.length = 0; bullets.length = 0; parts.length = 0; gibs.length = 0;
     root = null; LV = null;
   }
 
@@ -1753,6 +1765,7 @@ export function initMission(ctx) {
   Object.defineProperty(M, 'crowd', { get: () => CROWD && { k: CROWD.k, off: CROWD.off.size }, enumerable: true });
   M.prebuild = (id) => { if (!M.active && LEVELS[id] && (!LV || LV.id !== id || LV.looksKey)) buildLevel(LEVELS[id]); }; // at the joint's door: build while Eddy makes up his mind, so kicking it in has no wait
   M.REMIX_MODS = REMIX_MODS; M.remixFor = remixFor;
+  M.testExit = () => exit(); /* test hook (perf checks): leave the raid without walking back to the van */
   M.testKill = (e, type = 'shot', dir = [0, 1]) => killEnemy(e, type, dir); // test hook (perf checks): a kill without aiming
   Object.defineProperty(M, 'remix', { get: () => REMIX, enumerable: true });
   const R = { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, taken: 0, time: 0, cleared: false, results: false, ammoAtStart: {}, poolAtStart: {}, lootAtStart: 0, lastOneShown: false };
