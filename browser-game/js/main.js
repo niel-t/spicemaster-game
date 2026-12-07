@@ -1375,9 +1375,10 @@ function lamp(x, z, K = streetKit) { // Amsterdam-style mast: stepped foot, coll
   if (K === streetKit) { box(0.34, 0.1, 0.4, lampHeadMat, x, 4.86, z + dir * 0.95, scene, false); LAMPS.push([x, z]); } else K.box(0.34, 0.1, 0.4, 0xfff4d0, x, 4.86, z + dir * 0.95);
 }
 for (let x = -66; x <= 78; x += 12) { if (x > DEALER.x0 && x < DEALER.x1) { lamp(x + 6, ROAD.bike1 + 0.2); continue; } lamp(x === 6 ? 10.6 : x, RC - 5.3); lamp(x + 6, ROAD.bike1 + 0.2); }
+const BOLLARD_DOME = new THREE.SphereGeometry(0.088, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2);
 function bollard(x, z, K = streetKit) { // Amsterdammertje: dark paprika cast iron, three white-cross rings, a domed top
   const c = 0x5a1a14; K.cyl(0.085, 0.11, 0.86, c, x, 0.43, z, 10); K.cyl(0.1, 0.1, 0.05, 0x6a2418, x, 0.62, z, 10); K.cyl(0.095, 0.095, 0.04, 0x6a2418, x, 0.72, z, 10);
-  K.geo(new THREE.SphereGeometry(0.088, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), c, x, 0.86, z);
+  K.geo(BOLLARD_DOME, c, x, 0.86, z); // one dome for them all: a kit only reads it
   for (let k = 0; k < 3; k++) K.box(0.025, 0.07, 0.025, 0xf2efe6, x + 0.09 * Math.cos(k * 2.1), 0.55 - k * 0.1, z + 0.09 * Math.sin(k * 2.1));
 }
 for (let x = -70; x <= 84; x += 2.6) if (offBridge(x)) bollard(x, ROAD.walk1 + 0.05);
@@ -1418,8 +1419,19 @@ const ST = { road: wetMats[0], bay: bayMat, paveN: wetMats[3], paveS: wetMats[4]
 // ---- free roaming (js/roam.js): one more stretch of the same street, from x = a to b, as a single group.
 // Same materials as the home street (so rain, snow and the Graphics setting follow), with the UVs scaled to the piece's
 // length; lines, bollards, lamps and lindens go into two kits, so a whole piece is about twenty draw calls.
-function streetPiece(a, b) {
-  const g = new THREE.Group(), L = b - a, cx = (a + b) / 2, k = L / (SX * 2);
+// streetPieceSteps(): the same street piece in steps, for js/roam.js to spread over frames (one step a frame): first the
+// surfaces and every kit part, then the markings/bollards/lamps kit baked in `slices` parts, then the trees and the meshes.
+// streetPiece() runs them all at once and gives the identical group.
+function streetPiece(a, b) { const sp = streetPieceSteps(a, b, 1); for (const f of sp.steps) f(); return sp.g; }
+function streetPieceSteps(a, b, slices = 4) {
+  const g = new THREE.Group(), K = kit(), T = kit(); let kb = null, tb = null;
+  const steps = [() => { streetPieceParts(g, K, T, a, b); kb = K.buildSteps(slices); tb = T.buildSteps(1); }];
+  for (let s = 0; s < slices; s++) steps.push(() => kb.steps[s]());
+  steps.push(() => { tb.steps[0](); const km = kb.mesh(), tm = tb.mesh(); if (km) g.add(km); if (tm) { tm.castShadow = true; g.add(tm); } });
+  return { g, steps };
+}
+function streetPieceParts(g, K, T, a, b) {
+  const L = b - a, cx = (a + b) / 2, k = L / (SX * 2);
   const scaleU = (geo) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k); return geo; };
   const pl = (z0, z1, m, y) => { const p = new THREE.Mesh(scaleU(new THREE.PlaneGeometry(L, z1 - z0)), m); p.rotation.x = -Math.PI / 2; p.position.set(cx, y, (z0 + z1) / 2); p.receiveShadow = true; g.add(p); return p; };
   const bx = (w, h, d, m, y, z) => { const q = new THREE.Mesh(scaleU(new THREE.BoxGeometry(w, h, d)), m); q.position.set(cx, y, z); q.receiveShadow = true; g.add(q); };
@@ -1430,7 +1442,7 @@ function streetPiece(a, b) {
   bx(L, 0.08, 0.12, kerbMat, 0.04, ROAD.bike1); bx(L, 0.14, 0.4, ST.coping, 0.07, CZ - 3.9); bx(L, 0.14, 0.4, kerbMat, 0.07, FAR.edge + 0.15);
   const w = new THREE.Mesh(scaleU(new THREE.PlaneGeometry(L, 7.5)), water.material); w.rotation.x = -Math.PI / 2; w.position.set(cx, -1.1, CZ); w.renderOrder = 10; g.add(w);
   for (const [z, ry] of [[CZ - 3.74, 0], [CZ + 3.74, Math.PI]]) { const q = new THREE.Mesh(scaleU(new THREE.PlaneGeometry(L, 1.2)), quayMat); q.position.set(cx, -0.55, z); q.rotation.y = ry; g.add(q); }
-  const K = kit(), T = kit(), W = 0xf4f2ec;
+  const W = 0xf4f2ec;
   for (let x = a; x < b; x += 5.6) for (const z of [RC - 4, RC + 4]) K.box(0.1, 0.01, 1.9, W, x, 0.032, z);
   for (const z of [RC - ROAD.lane, RC + ROAD.lane]) K.box(L, 0.01, 0.1, W, cx, 0.032, z);
   for (let x = a + 2; x < b; x += 4) K.box(2, 0.01, 0.14, W, x, 0.035, RC);
@@ -1439,8 +1451,6 @@ function streetPiece(a, b) {
   for (let x = a + 6; x < b; x += 12) { lamp(x, RC - 5.3, K); lamp(x + 6 < b ? x + 6 : x, ROAD.bike1 + 0.2, K); }
   for (let x = a + 12; x < b; x += 24) { lamp(x, FAR.edge + 0.9, K); tree(x + 11 < b ? x + 11 : x - 5, FAR.edge + 1.5, 0.9, T); }
   for (let x = a + 3; x < b; x += 12) tree(x, ROAD.bike1 + 0.45, 0.9, T);
-  const km = K.build(), tm = T.build(); if (km) g.add(km); if (tm) { tm.castShadow = true; g.add(tm); }
-  return g;
 }
 // 80s Kaasland cars: side profiles with rounded corners, extruded with a bevel, glass greenhouses, chrome bits
 const CAR_PAINT = [0xc8102e, 0xf2e8c8, 0x1f4fa0, 0x2f6a3a, 0xe8b020, 0x7a2a5a, 0xd8d8d8, 0x1a1a1a, 0xff7a3a, 0x5ac8c0, 0xff8fb8, 0x8a6a4a, 0x3a3a6a];
@@ -4587,7 +4597,7 @@ politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie'
   paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(), busy: () => !!(mission.active || tripOn()) || state.step !== 'free', riding: () => fiets.current, dismount: () => fiets.dismount(), speedOf: () => (fiets.current ? Math.abs(fiets.state.v) : 0),
   near: (x, z, r) => walkers.some((w) => w.visible && !(w.userData.walk && w.userData.walk.home) && Math.hypot(w.position.x - x, w.position.z - z) < r),
   onChase: () => stats.add('chases'), onEscape: () => stats.add('escapes'), onArrest: (paid) => { stats.add('arrests'); stats.add('fines', paid); brep.add('kade', -4, 'arrested on the street'); }, passTime: (h) => klok.pass(h) });
-roam = createRoam({ lampPool, THREE, scene, player, state, streetPiece, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
+roam = createRoam({ lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
   busy: () => !!(mission.active || tripOn()) || state.inDialogue || choiceOpen, SROW, RC, FAR, WALK, HOME: { x0: -70, x1: 84 }, low: IS_PHONE, snapCam: () => window.__sme.snapCam(),
   owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && (!tutorial.active() || tutorial.at('raid')) /* the first raid: Eddy drives to Spekbuurt down the kade himself */, setArea: (t) => { $('area').textContent = t; },
   raid: (id) => raidOnFoot(id), raidBlock: () => raidBlock(), enterJoint: (j) => zaak && zaak.enter(j), razimAt: (id) => !!(razmeet && razmeet.active(id)), venue: (t, sign, at) => { const v = wleven && wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, at.face || 1, at.dep || 1.9); return v; }, geveltuin: (sp, z, f) => stoep && stoep.geveltuin(sp, z, f), locals: (t, spots, opt) => wleven && wleven.locals(t, spots, opt), // (2026-12-06) the buurten's shops and locals (js/wijkleven.js)

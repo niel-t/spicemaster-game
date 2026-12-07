@@ -268,14 +268,19 @@ const NM = new THREE.Matrix3(), BV = new THREE.Vector3();
 function bake(arr, off, size, name, g, mx) {
   const a = g.attributes[name], idx = g.index, n = idx ? idx.count : a.count, ia = idx ? idx.array : null, flat = !a.isInterleavedBufferAttribute && !a.normalized;
   const src = a.array, isz = a.itemSize, pos = name === 'position', nor = name === 'normal';
-  if (nor) NM.getNormalMatrix(mx);
+  if (pos || nor) { // the matrix arithmetic of three's Vector3.applyMatrix4 / applyMatrix3 + normalize, written out in the same order (same numbers, no calls per vertex)
+    const r = pos ? mx.elements : NM.getNormalMatrix(mx).elements;
+    for (let i = 0; i < n; i++) {
+      const v = ia ? ia[i] : i, o = (off + i) * size; let x, y, z;
+      if (flat) { x = src[v * isz]; y = src[v * isz + 1]; z = src[v * isz + 2]; } else { BV.fromBufferAttribute(a, v); x = BV.x; y = BV.y; z = BV.z; }
+      if (pos) { const w = 1 / (r[3] * x + r[7] * y + r[11] * z + r[15]); arr[o] = (r[0] * x + r[4] * y + r[8] * z + r[12]) * w; arr[o + 1] = (r[1] * x + r[5] * y + r[9] * z + r[13]) * w; arr[o + 2] = (r[2] * x + r[6] * y + r[10] * z + r[14]) * w; }
+      else { const X = r[0] * x + r[3] * y + r[6] * z, Y = r[1] * x + r[4] * y + r[7] * z, Z = r[2] * x + r[5] * y + r[8] * z, q = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); arr[o] = X * q; arr[o + 1] = Y * q; arr[o + 2] = Z * q; }
+    }
+    return off + n;
+  }
   for (let i = 0; i < n; i++) {
     const v = ia ? ia[i] : i, o = (off + i) * size;
-    if (pos || nor) {
-      if (flat) BV.set(src[v * isz], src[v * isz + 1], src[v * isz + 2]); else BV.fromBufferAttribute(a, v);
-      if (pos) BV.applyMatrix4(mx); else BV.applyMatrix3(NM).normalize();
-      arr[o] = BV.x; arr[o + 1] = BV.y; arr[o + 2] = BV.z;
-    } else if (flat) { for (let k = 0; k < size; k++) arr[o + k] = k < isz ? src[v * isz + k] : 0; }
+    if (flat) { for (let k = 0; k < size; k++) arr[o + k] = k < isz ? src[v * isz + k] : 0; }
     else { for (let k = 0; k < size; k++) arr[o + k] = k < isz ? a.getComponent(v, k) : 0; }
   }
   return off + n;
@@ -316,7 +321,8 @@ export function kit() {
   // each part is kept as (geometry, matrix, colour) and only baked at build(): straight into the merged arrays, unrolled and
   // moved by bake() above. The numbers are the ones the old per-part toNonIndexed() + clone() + applyMatrix4() gave, without
   // three throwaway geometries per box (a 120 m street piece pushes ~300 boxes). A geometry must not change after push().
-  const parts = [], tmp = new THREE.Object3D(), col = new THREE.Color();
+  const parts = [], tmp = new THREE.Object3D(), col = new THREE.Color(), shapes = new Map();
+  const shape = (t, a, b, c, d, make) => { const k = t + a + '|' + b + '|' + c + '|' + d; let g = shapes.get(k); if (!g) shapes.set(k, (g = make())); return g; }; // the same box or cylinder again (180 bollards a street piece): one geometry, baked once per use
   function push(geo, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
     tmp.position.set(x, y, z); tmp.rotation.set(rx, ry, rz); tmp.scale.set(sx, sy, sz); tmp.updateMatrix(); col.set(color);
     parts.push({ geo, mx: tmp.matrix.clone(), r: col.r, g: col.g, b: col.b, canopy: !!geo.userData.canopy, jitter: geo.userData.jitter || 0 });
@@ -330,25 +336,34 @@ export function kit() {
       }
     } else for (let i = 0; i < n; i++) { const j = (o + i) * 3, v = 0.92 + ((i * 2654435761) % 97) / 97 * 0.16 * p.jitter; c[j] = p.r * v; c[j + 1] = p.g * v; c[j + 2] = p.b * v; }
   }
-  return {
-    box(w, h, d, color, x, y, z, ry = 0, rx = 0, rz = 0) { push(new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz); },
-    cyl(rt, rb, h, color, x, y, z, seg = 8, rx = 0, ry = 0, rz = 0) { push(new THREE.CylinderGeometry(rt, rb, h, seg), color, x, y, z, rx, ry, rz); },
+  const api = {
+    box(w, h, d, color, x, y, z, ry = 0, rx = 0, rz = 0) { push(shape('b', w, h, d, 0, () => new THREE.BoxGeometry(w, h, d)), color, x, y, z, rx, ry, rz); },
+    cyl(rt, rb, h, color, x, y, z, seg = 8, rx = 0, ry = 0, rz = 0) { push(shape('c', rt, rb, h, seg, () => new THREE.CylinderGeometry(rt, rb, h, seg)), color, x, y, z, rx, ry, rz); },
     geo(g, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { push(g, color, x, y, z, rx, ry, rz, sx, sy, sz); },
     get count() { return parts.length; },
-    build(mat) {
-      if (!parts.length) return null;
-      const cnt = parts.map((p) => (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count)); let total = 0; for (const n of cnt) total += n;
-      const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), uv = new Float32Array(total * 2), c = new Float32Array(total * 3);
-      let off = 0;
-      for (let k = 0; k < parts.length; k++) { const p = parts[k];
-        bake(pos, off, 3, 'position', p.geo, p.mx); bake(nor, off, 3, 'normal', p.geo, p.mx); if (p.geo.attributes.uv) bake(uv, off, 2, 'uv', p.geo, p.mx); // no uv: zeros, as before
-        paint(c, pos, nor, off, cnt[k], p); off += cnt[k]; }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      parts.length = 0; geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, mat || kitMat()); m.castShadow = true; m.receiveShadow = true; return m;
+    // the same mesh as build(), baked over k calls (one a frame, js/roam.js): a slice of the parts each, into arrays sized up
+    // front; the last call makes the mesh, which mesh() then returns (null for an empty kit, as build() does)
+    buildSteps(k = 1, mat) {
+      let st = null, m = null; const steps = [];
+      for (let s = 0; s < k; s++) steps.push(() => {
+        if (!st) { const cnt = parts.map((p) => (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count)), at = []; let total = 0; for (const n of cnt) { at.push(total); total += n; }
+          st = { n: parts.length, cnt, at, pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), uv: new Float32Array(total * 2), c: new Float32Array(total * 3) }; }
+        if (!st.n) return;
+        const { pos, nor, uv, c, cnt, at } = st;
+        for (let q = Math.floor((st.n * s) / k), q1 = Math.floor((st.n * (s + 1)) / k); q < q1; q++) { const p = parts[q], off = at[q];
+          bake(pos, off, 3, 'position', p.geo, p.mx); bake(nor, off, 3, 'normal', p.geo, p.mx); if (p.geo.attributes.uv) bake(uv, off, 2, 'uv', p.geo, p.mx); // no uv: zeros, as before
+          paint(c, pos, nor, off, cnt[q], p); }
+        if (s < k - 1) return;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+        parts.length = 0; shapes.clear(); geo.computeBoundingSphere();
+        m = new THREE.Mesh(geo, mat || kitMat()); m.castShadow = true; m.receiveShadow = true;
+      });
+      return { steps, mesh: () => m };
     },
+    build(mat) { const b = api.buildSteps(1, mat); b.steps[0](); return b.mesh(); },
   };
+  return api;
 }
 export function kitMat() { return once('kitMat', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.05 })); }
 
