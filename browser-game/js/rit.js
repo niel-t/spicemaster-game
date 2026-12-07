@@ -655,6 +655,11 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     Object.assign(R, { active: true, phase: 'street', t: 0, hp: 100, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
     vBase = Math.max(15, ((o.van && o.van.maxV) || 26) * 0.72); Object.assign(veh.k, { vmax: vBase, acc: 7, curve: 0, turn: 1.5, grip: 4.5 }); veh.cruise.on = false; R.bananas = 3; veh.gripMul = Math.max(0.35, o.grip || 1);
     johanCue = o.johan || null;
+    // (2026-12-07) Snelreis (js/snelreis.js): Mo's chauffeur drives, Eddy skips the ring. A district or home arrives at once, through
+    // the usual arrival card; Schiptagat and Almere start on the last stretch of the A4/A6, where the forecourt and the hall are.
+    const jumpKey = /kipkruiden/i.test(String(o.to)) ? null : o.airport || o.theme === 'air' ? 'air' : o.theme === 'almere' ? 'almere' : null;
+    if (o.jump) { johanCue = null; R.jump = true; } else R.jump = false;
+    if (o.jump && !jumpKey) { deps.oof.visible = false; deps.oofSolid.off = true; van.visible = true; van.position.copy(deps.oof.position); deps.fiets.mount(veh); R.phase = 'fade'; ev('start', { to: o.to }); finish(true); return true; }
     fadeTo(() => {
       if (!strip) buildStrip(); // the first trip builds the snelweg: behind the loading card now, not before the fade
       deps.oof.visible = false; deps.oofSolid.off = true; van.visible = true;
@@ -664,8 +669,9 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       const B = deps.buurt(); if (B) B.setPoint(deps.exit.x, deps.exit.z, 'Eddylaan · naar de A10');
       if (!o.skipStreet) deps.toast(`${o.from} → ${o.to}`, `Pull out and drive <b>east</b> to the end of the street: the <b>Eddylaan</b> (80) takes you to the <b>A10</b>${R.trip && R.trip.exit.street ? `, afrit ${R.trip.exit.id}` : `, then the <b>${R.route.a}</b>`}.${o.mission ? ' ' + o.mission : ''}`, 4.8);
       deps.snapCam(); ev('start', { to: o.to });
-      if (o.skipStreet) enterBig(); // from another district: straight onto the A10 at its exit (js/wijk.js)
-    }, roadCard(o, R.route));
+      if (o.jump) { R.off = EXIT0 - 120; enterRing(); } // snelreis to Schiptagat / Almere: the chauffeur hands over just before the afrit
+      else if (o.skipStreet) enterBig(); // from another district: straight onto the A10 at its exit (js/wijk.js)
+    }, o.jump ? { kicker: `Snelreis · ${R.route.a} · afrit ${R.route.afrit}`, title: o.to, sub: "Mo's chauffeur drives, Eddy naps in the passenger seat", theme: 'snelweg', art: `${R.route.a}|${o.to}`, tips: 'drive' } : roadCard(o, R.route));
     return true;
   }
   function toRing() { R.phase = 'fade'; fadeTo(enterBig, roadCard(R.opts, R.route)); }
@@ -723,6 +729,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     const o = R.opts, pay = !arrived ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M))) + (R.bonus | 0); // the flitsboetes went to the CJIB on the spot (deps.onFine)
     if (arrived) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(100 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160); }
     else { ev('fail', { title }); deps.beep(160, 0.3, 'sawtooth', 0.06); }
+    if (arrived && R.jump && !(sch && sch.on)) deps.toast('SNELREIS', `${o.to}. Mo's chauffeur hands Eddy the keys and takes the tram back.${o.arrived ? ' ' + o.arrived : ''}`, 3.4); else
     deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
     const J = R.job, res = { arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title };
     const wk = WIJKEN[o.theme], home = !arrived || res.air || /kipkruiden/i.test(o.to);
@@ -730,7 +737,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       : { kicker: `Afrit ${R.route.afrit} · welkom in`, title: o.to, sub: wk ? [wk.real, wk.gang && !wk.market && !wk.custom ? `${wk.gang} turf` : ''].filter(Boolean).join(' · ') : '', theme: o.airport ? 'air' : o.theme || 'lampas', art: o.to, tips: o.airport || o.theme === 'air' ? 'air' : 'wijk' };
     setTimeout(() => fadeTo(() => { stop(); if (o.onDone) o.onDone(res);
       if (res.air) { if (deps.home) deps.home(); if (J && J.aboard && !J.done) { J.done = true; if (J.onHome) J.onHome(res); } } // off the A4 at home: back on the kade at the wheel, the passenger with you
-    }, card), arrived ? 900 : 1400);
+    }, card), R.jump && arrived && !(sch && sch.on) ? 0 : arrived ? 900 : 1400);
   }
   function stop() { // everything back where it was: the van on its parking, Eddy next to it
     if (!R.active) return;

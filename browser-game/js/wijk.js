@@ -45,7 +45,7 @@ const SA = SZ[0], PLEIN = [0, 1]; // strip, block
 // deps: THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat,
 //       signTex, addInteract, toast, dialogue, choice, setBounds, snapCam, setArea, makeVan, fadeTo(fn, hold, card), route(x, z, label) / route(null),
 //       joints(key) -> [{ name, id, open(), owned(), retaken() }], raid(id), raidBlock() -> why not today | null, clientLine(id), goHome(), dismount(), busy(), low,
-//       adoptVan(van, solid) -> the ride system's vehicle, mount(v), riding() -> vehicle | null, isOpen(key), trip({ from, to, theme, onDone })
+//       adoptVan(van, solid) -> the ride system's vehicle, mount(v), riding() -> vehicle | null, isOpen(key), trip({ from, to, theme, jump, onDone }), snelreis(fromKey, dests, go(dest)) (the oprit's Snelreis option)
 const RING_WIJK = { car: (DIMS.wijk.ra + DIMS.wijk.ro) / 2 + 0.2, walk: (DIMS.wijk.rf + DIMS.wijk.rw) / 2, L: 10, Lw: 13, D: DIMS.wijk }; // (D: the rotonde's own measures, for who gives way where: js/straatleven.js)
 export function createWijk(deps) {
   const { THREE, scene, player } = deps;
@@ -465,11 +465,12 @@ export function createWijk(deps) {
     if (!T || deps.busy()) return;
     const aboard = T.job && T.job.aboard && !T.job.done; // with a passenger from the airport there is one way: home
     const dests = [null, ...(aboard ? [] : Object.keys(WIJKEN).filter((k) => k !== T.key && deps.isOpen(k)))];
-    deps.choice(T.W.road || 'A10', `From ${T.W.name}. Where to?`, [...dests.map((k) => (k ? `${WIJKEN[k].name} (${WIJKEN[k].gang})`.replace(' (airport)', ' (airport, A4)') : 'Kipkruidenkwartier (home)')), 'Stay here'], (i) => { if (i < dests.length) travel(dests[i]); });
+    const snel = !!deps.snelreis; // (2026-12-07) or let Mo's chauffeur drive (js/snelreis.js, main.js snelreisFrom)
+    deps.choice(T.W.road || 'A10', `From ${T.W.name}. Where to?`, [...dests.map((k) => (k ? `${WIJKEN[k].name} (${WIJKEN[k].gang})`.replace(' (airport)', ' (airport, A4)') : 'Kipkruidenkwartier (home)')), ...(snel ? ["Snelreis · Mo's chauffeur drives"] : []), 'Stay here'], (i) => { if (i < dests.length) travel(dests[i]); else if (snel && i === dests.length) deps.snelreis(T.key, dests, (d) => travel(d, { jump: true })); });
   }
-  function travel(dest) { // onto the snelweg in the Oofmobiel: to another district, or home
+  function travel(dest, x = {}) { // onto the snelweg in the Oofmobiel: to another district, or home (x.jump: snelreis, no driving)
     if (!T) return; const from = T.W.name, J = T.job && T.job.aboard && !T.job.done ? T.job : null;
-    deps.fadeTo(() => { quit(); deps.trip({ from, to: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', theme: dest || (from === 'Schiptagat' ? 'air' : 'lampas'), onDone: (res) => { if (J) { J.done = true; if (J.onHome) J.onHome(res); } else if (dest && res && res.arrived && !res.air) enter(dest); } }); }, 0, { kicker: `${T.W.road || 'A10'} · oprit`, title: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', sub: `from ${from}`, theme: 'snelweg', art: `${T.W.road || 'A10'}|${dest ? WIJKEN[dest].name : 'Kipkruiden'}`, tips: 'drive' });
+    deps.fadeTo(() => { quit(); deps.trip({ from, to: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', theme: dest || (from === 'Schiptagat' ? 'air' : 'lampas'), ...(x.jump ? { jump: true } : {}), onDone: (res) => { if (J) { J.done = true; if (J.onHome) J.onHome(res); } else if (dest && res && res.arrived && !res.air) enter(dest); } }); }, 0, x.jump ? null : { kicker: `${T.W.road || 'A10'} · oprit`, title: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', sub: `from ${from}`, theme: 'snelweg', art: `${T.W.road || 'A10'}|${dest ? WIJKEN[dest].name : 'Kipkruiden'}`, tips: 'drive' });
   }
   function quit() { const t = T; if (!t) return; deps.dismount(); T = null; target = null; back = null; atOprit = false; setVis(t, false); if (t.fig) t.fig.visible = false; if (van) { van.visible = false; vanSol.off = true; } deps.setBounds(null); deps.route(null); deps.goHome(); deps.setArea('KAASLAND · KIPKRUIDENKWARTIER'); deps.snapCam(); }
   const bounds = (t) => ({ x0: t.O.x + t.rect.x0, x1: t.O.x + t.rect.x1, z0: t.O.z + t.rect.z0, z1: t.O.z + t.rect.z1 });
