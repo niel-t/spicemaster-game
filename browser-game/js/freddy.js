@@ -4,6 +4,7 @@
 // outside every raid, and he says what he thinks, good or bad. He joins the meetings too: Nabil, Schmatzel, The Russian,
 // Ome Joop, Shooki and the rest get a word from him (chime() adds his line to their dialogue).
 // state.freddy = { called, back, follow, met: { who: true }, said: { key: n }, day }
+// (2026-12-07) + housed (has shown Eddy the house: the key), atHome (Eddy left him in his house), keyHint. Pa's house visits: homeTalk below
 import { createPortraits } from './portrait.js';
 import { M } from './schaal.js'; // (2026-12-06) fixed money x M: Pa's "in the bank" and "thin wallet" remarks and his duty-free gift scale with it
 
@@ -149,7 +150,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   ] } : null);
   function home() { // the Oofmobiel is back on its parking, with Pa in it
     const again = (F().trips | 0) > 0 && F().housed;
-    d.afterDrive(); F().back = true; F().follow = true; F().day = d.econ.ensure().day; F().welcome = !again;
+    d.afterDrive(); F().back = true; F().follow = true; F().atHome = false; F().day = d.econ.ensure().day; F().welcome = !again;
     if (again) { appear(true); d.addMoney(200 * M); d.save(); d.objective(); dialogue([['Freddy Sr.', rnd(['Duty-free, jongen. Two thousand florins of it. Do not ask what, sell it.', 'I brought you a fridge magnet and W 2.000 I won at the hotel bingo. The lady who called the numbers gave me extra numbers. You understand.', 'Costa del Kaas was the same as always. Warm, loud, and the shoarma is cardboard. Here: your share of the buffet money.', 'Three nights, four phone numbers, W 2.000 from a man who bet I could not do the limbo. He was a Frayer. Take it.'])], ['Freddy Sr.', 'Now drive past the house. I have to check the bed.']], () => toast('PA IS HOME', '+W 2.000 from his suitcase. He rides along again.', 4)); return; }
     appear(true); d.save(); d.objective();
     if (d.paHouse) { d.paHouse(); toast('PA IS HOME', 'First stop: his own house on the <b>Komijnstraat</b>, one street behind the kade. Follow the arrow and go in with him.', 6.5); }
@@ -171,7 +172,8 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
     ['Freddy Sr.', 'Freddy\'s Rule Number One while I am away: if Nabil asks for money, you are in Costa del Kaas too.'],
     ['Freddy Sr.', 'I call you when I land. Bring the Oofmobiel. And a broodje. From Schmatzel. Not the chara from the station.'],
   ] });
-  function gone() { const f = F(); f.back = false; f.called = false; f.follow = true; f.away = today() + 3; f.trips = (f.trips | 0) + 1; dad.visible = false; dadSolid.off = true; d.save(); d.objective(); }
+  function gone() { const f = F(); f.back = false; f.called = false; f.follow = true; f.atHome = false; f.away = today() + 3; f.trips = (f.trips | 0) + 1; dad.visible = false; dadSolid.off = true; d.save(); d.objective();
+    if (!f.keyHint) { f.keyHint = true; d.save(); setTimeout(() => toast('PA\'S HUIS IS VRIJ', 'Pa left you his key. While he is in Costa del Kaas you can sleep in his rotating bed on the <b>Komijnstraat</b>: it ends the day, like your own bed.', 6.5), 2500); } }
   function fly() { // from the talk menu: the drive to Schiptagat with Pa in the van, then the forecourt up to Vertrek
     if (!canFly() || d.drive().active) return;
     d.drive().start({ van: d.van(), from: 'Kipkruidenkwartier', to: 'Schiptagat', target: [5, 3], airport: true, noPay: true, job: dropJob(), arrived: 'Now the forecourt: Pa has to be at Vertrek.', doneLabel: 'To the terminal',
@@ -198,7 +200,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
 
   // ------------------------------------------------------------------ in the street: Pa walks behind Eddy
   const trail = []; let seen = false;
-  const hidden = () => !back() || state.step !== 'free' || d.hidden();
+  const hidden = () => !back() || F().atHome || state.step !== 'free' || d.hidden();
   function appear(snap) { // put him a step behind Eddy (after a drive, a mission, a door)
     const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
     if (snap || F().follow) { dad.position.set(player.position.x - fx * 1.5, 0, player.position.z - fz * 1.5); dad.rotation.y = player.rotation.y; }
@@ -212,7 +214,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
     tick(dt);
     if (canCall() && !(d.phone() && d.phone().ringing)) { callWait -= dt; if (callWait <= 0) { callWait = 40; if (d.phone() && d.phone().ring('freddy')) { /* ringing */ } else onCall(); } }
     if (!back()) { landed(); return false; }
-    if (canFly() && !F().flyHint) { F().flyHint = true; toast('PA WANTS A WEEKEND AWAY', 'Talk to Pa: he has a ticket to Costa del Kaas and needs a lift to <b>Vertrek</b> at Schiptagat.', 5.5); } else if (!canFly() && F().flyHint && today() - (F().day || 0) < 3) F().flyHint = false;
+    if (canFly() && !F().flyHint) { F().flyHint = true; toast('PA WANTS A WEEKEND AWAY', (F().atHome ? 'Pa is packing at home on the <b>Komijnstraat</b>. Fetch him there and take him along: he has' : 'Talk to Pa: he has') + ' a ticket to Costa del Kaas and needs a lift to <b>Vertrek</b> at Schiptagat.', 5.5); } else if (!canFly() && F().flyHint && today() - (F().day || 0) < 3) F().flyHint = false;
     const off = hidden();
     dad.visible = !off; dad.userData.leaving = false; dad.userData.walkTo = null;
     if (off) { seen = false; dadSolid.off = true; return true; }
@@ -291,14 +293,14 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   // ------------------------------------------------------------------ on the job
   const near = (r = 9) => back() && dad.visible && dad.position.distanceTo(player.position) < r;
   function driveEvent(type, x) { // js/rit.js opts.onEvent: Pa is in the passenger seat on every drive
-    if (!back()) return;
+    if (!back() || F().atHome) return; // (2026-12-07) unless Eddy left him at home
     if (type === 'start') { gap = 0; setTimeout(() => say('driveStart', true), 3600); }
     else if (type === 'arrive') say(x && x.t <= x.par ? 'arriveFast' : 'arriveSlow', true, true);
     else if (type === 'fail') say('fail', true, true);
     else if (SAY[type]) say(type);
   }
   function onMission(type, x) {
-    if (!back()) return;
+    if (!back() || F().atHome) return;
     if (type === 'enter') setTimeout(() => say(x && x.heist ? 'heist' : x && x.defend ? 'siege' : 'raid', true), 2600);
     else if (type === 'results') say(/^(S|A)/.test(x.grade) ? 'great' : x.grade === 'D' ? 'bad' : 'ok', true, true);
     else if (type === 'dead') say('dead', false, true);
@@ -321,5 +323,81 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
     const f = F(); f.met = f.met || {}; if (f.met[who]) return null;
     f.met[who] = true; d.save(); chimeT = performance.now(); return m.first;
   }
-  return { airJob, welcome, fly, canFly, landed, preChoice, update, tick, say, talk, talkable, chat, pickup, onCall, onMissed, objective, due, back, driveEvent, onMission, hit, chime, appear, owns: back, mapState: () => (due() ? 'due' : 'air'), SAY, MEET };
+  // ------------------------------------------------------------------ Pa's house (js/pahuis.js), 2026-12-07
+  // Tristan: visit Pa at his house when he is in the country, sleep there when he is away. The key comes with the first
+  // welcome (f.housed). Pa is in the house when he walked in with Eddy (follow) or when Eddy left him there (f.atHome: he
+  // stays home, off the street and out of the van, until Eddy fetches him). While he is in Costa del Kaas the house is
+  // empty and the bed is Eddy's: sleeping there ends the day like home (main.js endDay).
+  const houseOpen = () => back() || !!F().housed || (F().trips | 0) > 0;
+  const paHome = () => back() && (!!F().follow || !!F().atHome);
+  const abroad = () => !back() && houseOpen();
+  const hr = () => { const k = d.klok && d.klok(); return k ? k.hour() : 12; };
+  let greetAt = -1e9;
+  function homeGreet() { // the line Pa says when Eddy comes in (not more than once a minute and a half)
+    if (!paHome() || F().welcome || performance.now() - greetAt < 90000) return; greetAt = performance.now();
+    const h = hr();
+    say0(F().atHome ? rnd(h >= 22 ? ['Eddy? At this hour? Come in, come in. I was watching four programmes at once.', 'The prince visits the king at night. Like in the films. Sit. Not on the bed.'] : ['Jongen! You came to fetch me? Or you came to admire? Both is allowed.', 'Shoes off. The shag is from 1979 and it has been through enough.', 'Eddy! Look, the bed still turns. Every day I check. Every day: yes.'])
+      : rnd(['Home sweet home. Smell that, Eddy? Ash and cologne. The smell of a man who made it.', 'Wait, wait. ...Yes. It still turns. Good.']));
+  }
+  const say0 = (t) => dialogue([['Freddy Sr.', t]]);
+  function news() { // "What's new, Pa?": what he thinks of the day, the weather, the hour, Eddy
+    const f = F(), h = hr(), w = d.weather && d.weather(), e = d.econ, plan = e.today ? e.today().plan : null, out = [];
+    if (h < 10) out.push('Before ten and you are at my door. At your age I was still asleep with my shoes on. Sit, there is coffee. It is from 1994 but coffee does not die.');
+    else if (h >= 22) out.push('Late, jongen. At your age, at this hour, I was at the Kruidenbeurs ball with three ladies at once. And you visit your father. ...I am touched. Now go to bed.');
+    if (plan === 'raid') out.push('You raided today. I can smell it on you. Paprika and trouble. The perfume of a winner.');
+    else if (!plan && h >= 14) out.push('Nothing done today? A day off is fine. A week off is Nabil.');
+    else if (plan) out.push('A working day. Good. Work in the day, television at night. That is the whole secret of life. Do not tell Nabil, he will sell it.');
+    if (w && w.temp != null) out.push(w.temp < 9 ? `${w.temp} degrees. In Costa del Kaas the pool is twenty-six right now, and the ladies are lying next to it without me. Terrible.` : w.temp >= 20 ? `${w.temp} degrees! Almost Costa del Kaas. Almost. Here the ladies wear a coat over the swimsuit.` : w.wet ? `${w.name} again. Kaasland. Thirty years I sold spice in this rain and not once did I melt. Sugar melts. Nabil melts.` : `${w.name}. Good weather for television.`);
+    if ((f.trips | 0) > 0 && today() - (f.day || 0) <= 1) out.push('Feel my arm. Leather. Three nights in the sun, like the bed. The colour stays a week if I do not wash. So I do not wash.');
+    if (state.lastRaid && state.lastRaid.grade) out.push(/^(S|A)/.test(state.lastRaid.grade) ? `That last raid, a ${state.lastRaid.grade}. I told the man at the kiosk. He did not ask. I told him anyway.` : state.lastRaid.grade === 'D' ? 'The last raid. A D. I put it on television number five, the snow one. It fits there.' : 'The last raid was fine. Fine is cardboard with sauce. Next time gold.');
+    out.push(PA_HOME[(homeN++) % PA_HOME.length]);
+    const pick = out.sort(() => Math.random() - 0.5).slice(0, 2);
+    dialogue(pick.map((t) => ['Freddy Sr.', t]));
+  }
+  let homeN = Math.floor(Math.random() * 6), ruleN = Math.floor(Math.random() * 9), tvN = Math.floor(Math.random() * 7);
+  const PA_HOME = ['I had the walls panelled in 1977. The man said: Freddy, it is too dark. I said: it is not dark, it is intimate. He was a Frayer.', 'The mirror ball? A gift. From a lady. I do not say which lady, I am a gentleman. It was Truus.', 'Your mother never liked the house. She liked the man in it. Most days.', 'Every remote control has its own television. Seven remotes. One of them also opens the garage of the neighbour. We do not talk about it.', 'One day this house will be yours, jongen. The bed stays. That is in the will. Henk wrote it down.', 'I am not lonely. I have seven televisions and the telephone number of every widow on the Komijnstraat.'];
+  // Freddy's Rule Number One: how the game works, in his words
+  const RULES = ['Order your spice early, jongen. What you order today comes in two days. Express is one day, and you pay for the hurry. Freddy\'s Rule Number One.',
+    'A raid takes the whole day. Warehouse work and deliveries share a day. Then you sleep, and tomorrow is a new day. A king plans his week.',
+    'The Maboota stays in the holster in the street. People see it, people talk, and then Wijkagent Bakker is at your door with his little notebook.',
+    'Park in a bay, Eddy. A box with lines. Park on the stoep and the handhaver writes you a ticket faster than Nabil writes an IOU.',
+    'Rest, but not too much. One lazy day every few days, fine. Two in a row and your father is ashamed and the Naknikim are bored.',
+    'Shops keep hours, the Nachtklussen only start after dark. If you are early, watch television with your father. An hour, two. It is educational.',
+    'The bills come every week. Pay them. A man who pays his bills sleeps on suede. A man who does not, sleeps in the van.',
+    'Before you hire a Naknik, look at the Werkethiek. A low one is asleep on the paprika within the week. I know, I hired Nabil.',
+    'When the Naknikim ring because the raw spice is low, order. Do not wait for the bottom of the sack. Only Frayers see the bottom of the sack.'];
+  function rule() { dialogue([['Freddy Sr.', RULES[(ruleN++) % RULES.length]]]); }
+  // the seven channels (the screens in js/pahuis.js); watching with Pa takes an hour off the clock (js/klok.js pass)
+  const TV = [[['Eddy Jr.', 'Kaasland 1. The test card.'], ['Freddy Sr.', 'Leave it. It is the most honest programme on television. No lies, no Lampas, just colours.']],
+    [['Eddy Jr.', 'Ajaks are 2-1 up.'], ['Freddy Sr.', 'I played football once. 1966. I scored, the ladies screamed, then they told me it was the wrong goal. Still a goal, Eddy.']],
+    [['Eddy Jr.', 'Het weer. Rain tomorrow.'], ['Freddy Sr.', 'The weather lady. Motek. Thirty years she tells me it rains and thirty years I believe her. That is love.']],
+    [['Eddy Jr.', 'Telekoop. The Kaasschaaf 3000, W 19,95.'], ['Freddy Sr.', 'I have four. They are in the box with the cologne. You never know when the cheese comes.']],
+    [['Eddy Jr.', 'This one is just snow.'], ['Freddy Sr.', 'That is the Lampas channel. Nothing on it, all day. Like their spice.']],
+    [['Eddy Jr.', 'The Journaal. "Kaas duurder."'], ['Freddy Sr.', 'Everything is duurder. Except Nabil. Nabil you can still have for nothing, and still you pay too much.']],
+    [['Eddy Jr.', 'Kaastekst. Page 702, the Kruidenbeurs.'], ['Freddy Sr.', 'Komijn up, kardemom down. Good. Read me page 888 too, I like the subtitles. They speak more clearly than people.']]];
+  function tv() {
+    const k = d.klok && d.klok(), late = k && k.hour() >= 26;
+    const lines = [...TV[(tvN++) % TV.length], ['Freddy Sr.', rnd(['Another one. Switch to the next. No, the NEXT. Freddy\'s Rule Number One: never one programme when you can have seven.', 'You see, this is a good evening. Father, son, television. Your mother would say: talk to each other. We are talking. To the television.', 'Hm. Hm-hm. ...What were we watching? Doesn\'t matter. It was gold.'])]];
+    dialogue(lines, () => { if (k && !late) { k.pass(1); toast('EEN UURTJE TV', `It is ${k.label()} now. Pa fell asleep during the weather and woke up for the football.`, 3); } });
+  }
+  function homeTalk() { // [E] on Pa inside his house
+    const f = F(); if (!paHome()) return;
+    if (f.welcome) { welcome(); return; }
+    const day = today(), ed = state.eddy && typeof state.eddy === 'object' ? state.eddy : null;
+    const greet = canFly() ? rnd(['My suitcase is packed. Costa del Kaas is waiting. Take me along and drive me to Vertrek, jongen.', 'The sombrero is on the bed. That means I am leaving. Take me along, the van, Schiptagat.']) : rnd(['Ja, jongen? Speak, I have the remote.', 'My prince, in my palace. What do you need?', 'Eddy. Sit. Not on the bed, it is turning.']);
+    choice('Freddy Sr.', greet, ['What\'s new, Pa?', 'Watch TV with Pa (an hour)', 'Freddy\'s Rule Number One', 'Anything to eat, Pa?', f.atHome ? 'Come along, Pa' : 'Stay home, Pa', 'Nothing'], (i) => {
+      if (i === 0) news();
+      else if (i === 1) tv();
+      else if (i === 2) rule();
+      else if (i === 3) {
+        if (ed && f.pitaDay !== day && ed.fedDay !== day) { f.pitaDay = day; ed.fedDay = day; d.save(); dialogue([['Freddy Sr.', rnd(['Eat? In MY house? ...From the fridge. Shoarma from last night, my own spice. Cold shoarma is still gold. A pita on the house.', 'You look thin. Thin like Lampas spice. Here. Pita. Extra sauce. Do not drip on the suede, I will know.'])]], () => toast('PITA VAN PA', 'Freddy Sr. fed you. +1 hit on your next raid.', 3.5)); }
+        else dialogue([['Freddy Sr.', rnd(['You ate today. I can see it. A man eats one good meal a day, the rest is snacking. Snacking is for Frayers.', 'The fridge is empty. I gave you the last pita. A father gives everything. Then he orders more.'])]]);
+      } else if (i === 4) {
+        if (f.atHome) { f.atHome = false; f.follow = true; d.save(); dialogue([['Freddy Sr.', rnd(['Finally! I put on my good jacket two hours ago.', 'Coming. One moment. ...Cologne. Now I am coming.'])]]); }
+        else { f.atHome = true; f.follow = false; d.save(); dialogue([['Freddy Sr.', rnd(['Good. I stay. Seven televisions do not watch themselves. Come and get me when you need a king.', 'Go, go. Do your business. I will be here, turning slowly. Me and the bed.', 'I stay home. If a lady rings, I am not here. If two ladies ring, I am here.'])]], () => toast('PA STAYS HOME', 'Freddy Sr. stays on the Komijnstraat. Come back and talk to him to take him along again.', 4)); }
+        d.objective();
+      }
+    });
+  }
+  return { houseOpen, paHome, abroad, homeTalk, homeGreet, airJob, welcome, fly, canFly, landed, preChoice, update, tick, say, talk, talkable, chat, pickup, onCall, onMissed, objective, due, back, driveEvent, onMission, hit, chime, appear, owns: back, mapState: () => (due() ? 'due' : 'air'), SAY, MEET };
 }

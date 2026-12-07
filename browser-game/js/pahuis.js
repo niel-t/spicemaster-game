@@ -6,7 +6,10 @@ import { transit } from './transit.js';
 // The room is built far from the street the first time Eddy walks in, and reached with a fade (like the shops).
 //
 // deps: THREE, scene, player, state, box, cyl, lam, canvasTex, signTex, solid, addInteract, setBounds, snapCam, dialogue, toast, beep,
-//       busy(), open() (Pa is back), door: { x, z } on the Komijnstraat, makePa() -> a figure of Pa, animate(p, v, dt), onFirst()
+//       busy(), open() (Eddy has the key), door: { x, z } on the Komijnstraat, makePa() -> a figure of Pa, animate(p, v, dt), onFirst()
+//       paHere() (Pa is in), away() (Pa is in Costa del Kaas: the bed is Eddy's), talkPa(), greet(), endDay(), day(), addMoney(n), save()
+// (2026-12-07) Tristan: visit Pa at home when he is in the country; sleep in his bed when he is away. Pa's half (talk, TV,
+// rules, a pita, stay home) is in js/freddy.js homeTalk; the sleep and the mornings after are here.
 
 const OX = 80, OZ = -150, W = 10, D = 8.4, H = 3.2, BED = { x: OX, z: OZ - 0.4, r: 1.9 };
 
@@ -76,23 +79,51 @@ export function createPaHuis(deps) {
     const glow = new THREE.PointLight(0x6aa0ff, 0, 9, 1.5); glow.position.set(BED.x, 1.4, BED.z - 2.2); scene.add(glow);
     deps.solid(BED.x - 1.55, BED.x + 1.55, BED.z - 1.55, BED.z + 1.55);
     const pa = deps.makePa(); pa.visible = false; pa.position.set(OX - 2.7, 0, OZ + 1.2); pa.rotation.y = Math.PI * 0.6;
-    deps.addInteract({ pos: () => new THREE.Vector3(BED.x, 0, BED.z + BED.r + 0.2), r: 1.5, enabled: () => inside && !deps.busy(), label: () => "Pa's bed · have a look", act: look });
+    deps.addInteract({ pos: () => new THREE.Vector3(BED.x, 0, BED.z + BED.r + 0.2), r: 1.5, enabled: () => inside && !deps.busy(), label: () => (canSleep() ? (deps.state.step === 'free' ? "Sleep in Pa's bed · end day " + deps.day() : "Sleep in Pa's bed") : "Pa's bed · have a look"), act: () => (canSleep() ? sleep() : look()) });
     deps.addInteract({ pos: () => new THREE.Vector3(OX, 0, OZ + D / 2 - 0.5), r: 1.2, enabled: () => inside && !deps.busy(), label: () => 'Naar buiten · Komijnstraat', act: () => leave() });
-    deps.addInteract({ pos: () => pa.position, r: 1.6, enabled: () => inside && !deps.busy(), label: () => 'Talk to Pa', act: () => deps.dialogue([['Freddy Sr.', PA[(paN++) % PA.length]]]) });
+    deps.addInteract({ pos: () => pa.position, r: 1.6, enabled: () => inside && pa.visible && !deps.busy(), label: () => 'Talk to Pa', act: () => (deps.talkPa ? deps.talkPa() : deps.dialogue([['Freddy Sr.', PA[(paN++) % PA.length]]])) });
     return (room = { g, bed, tvs, smoke, ball, light, glow, pa });
   }
   let paN = 0, lookN = 0;
   const PA = ['Seven televisions. One for every channel. You never have to choose, jongen. That is freedom.', 'The bed turns. It always turned. Your mother said it made her seasick. She was right.', 'Do not touch the remote controls. They are in an order. I know the order.', 'Suede, Eddy. Camel suede. You cannot clean it and you must never try.', 'The boxes? I bought in bulk. In 1986. A man must be an optimist. Freddy\'s Rule Number One.', 'Ash goes in the ashtray. The ashtray goes on the bed. The bed goes round. It is a system.', 'Why does it turn? So every lady gets the good side, jongen. I have only good sides, but still.', 'Nabil came here once. He sat on the bed while it was turning and fell off. Twice. Hamor.', 'Listen to me. A man\'s house is his stage. Nabil has a sofa from the Kringloop. You see the difference.', 'Your friend Razim wanted to see the bed. I said: Ahaval, this is not a museum. It is a temple.'];
   const LOOK = [['Eddy Jr.', 'It turns. Why does it turn.'], ['Eddy Jr.', 'There is an ashtray IN the bed. On the suede.'], ['Eddy Jr.', '"Extra Pittig." "Mild." "Familiepak." Pa, how many of these are there?'], ['Eddy Jr.', 'I am not sitting on that.']];
-  function look() { deps.dialogue([LOOK[(lookN++) % LOOK.length], ['Freddy Sr.', PA[(paN++) % PA.length]]]); }
+  const EMPTY = [['Eddy Jr.', 'All seven televisions are still on. For nobody. "Do NOT switch off the bed," he said. I did not know you could.'], ['Eddy Jr.', 'A note on the pillow: "EDDY. DO NOT TOUCH THE REMOTES. THEY ARE IN AN ORDER." He knew I would come.'], ['Eddy Jr.', 'The ashtray is still warm. How. He left days ago.']];
+  function look() { deps.dialogue(room && room.pa.visible ? [LOOK[(lookN++) % LOOK.length], ['Freddy Sr.', PA[(paN++) % PA.length]]] : [LOOK[(lookN++) % LOOK.length]]); }
+  const canSleep = () => !!(deps.away && deps.away()) && !!deps.endDay;
+  // ---- sleeping in Pa's bed while he is away: ends the market day like Eddy's own bed (main.js endDay keeps the rest-day rule),
+  // then one morning thing per day, Pa-flavoured (Eddy's own mornings in js/woning.js stay at home). state.pahuis = { slept, mornDay }
+  const MORNING = [
+    { who: 'Freddy Sr. (telefoon)', msg: 'Eddy. Did you switch off the bed? Do NOT switch off the bed. ...You slept in it? Then you know. It turns, like the world. Like my heart. Now go to work.', fx: () => 'Pa checked on the bed. From the pool.' },
+    { who: 'A postcard on the mat', msg: '"COSTA DEL KAAS. Weather gold, shoarma cardboard, ladies very interested. The man on the next sunbed is a Frayer. Kisses, El Rey."', fx: () => 'Pa is having a lovely time.' },
+    { who: 'De buurvrouw', msg: 'You are the son? You have his eyes. Tell Freddy the soup pan from 1991 is still mine. ...Here, there is soup in it. Eat, you look like you slept on a roundabout.', fx: () => { const e = deps.state.eddy; if (e && typeof e === 'object') { e.fedDay = deps.day(); return 'Soup from the neighbour: +1 hit on your next raid.'; } return 'Soup from the neighbour.'; } },
+    { who: 'Eddy Jr.', msg: 'Something hard in the suede rim. ...Folded notes. Old Wilders, rolled up with a rubber band. Pa, you magnificent hamster.', fx: () => { deps.addMoney(150); return '+W 150 from the bed'; } },
+    { who: 'Eddy Jr.', msg: 'I fell asleep facing the weather and woke up facing the football. Then the weather again. I need a minute.', fx: () => 'You slept like a king. A dizzy king.' },
+    { who: 'A lady at the door', msg: 'Freddy? ...Oh. You are the son. Tell him Yvonne came by. He will know which Yvonne. Tell him I forgive him for the bingo.', fx: () => 'Pa has some explaining to do.' },
+    { who: 'Nabil', need: () => !!deps.state.metNabil, msg: 'Habibi! Is your father... oh. Costa del Kaas? Then nothing. I was never here. I did not bring this box. This box is not for him.', fx: () => 'Nabil was never here. Neither was the box.' },
+  ];
+  function sleep() {
+    deps.beep(220, 0.3, 'sine', 0.04);
+    fadeTo(() => {
+      if (deps.state.step === 'free') { if (!deps.endDay()) return; } // not tired yet (rest-day rule): stay up
+      player.position.set(BED.x, 0, BED.z + BED.r + 0.9); player.rotation.y = Math.PI; deps.snapCam();
+      const S = deps.state, P = S.pahuis && typeof S.pahuis === 'object' ? S.pahuis : (S.pahuis = {}), day = deps.day();
+      P.slept = (P.slept | 0) + 1;
+      if (P.mornDay === day) { deps.toast('ZZZ...', 'The bed turns, the televisions hum. Nothing happens.', 2.2); deps.save(); return; }
+      P.mornDay = day;
+      const pool = MORNING.filter((m) => !m.need || m.need()), ev = pool[Math.floor(Math.random() * pool.length)];
+      setTimeout(() => deps.dialogue([['Eddy Jr.', P.slept === 1 ? '*yawn* ...why is the ceiling moving. Oh. The bed.' : "*yawn* ...seven televisions. Good morning, Pa's house."], [ev.who, ev.msg]], () => { deps.toast('GOEDEMORGEN', ev.fx(), 3.2); deps.save(); }), 300);
+    });
+  }
   function enter() {
     if (inside || deps.busy()) return;
     deps.beep(440, 0.06, 'sine', 0.04);
     fadeTo(() => { const r = build(); inside = true; r.g.visible = true; r.pa.visible = true; r.light.intensity = 1.9; r.glow.intensity = 1.4;
       player.position.set(OX, 0, OZ + D / 2 - 1.1); player.rotation.y = Math.PI;
       deps.setBounds({ x0: OX - W / 2 + 0.4, x1: OX + W / 2 - 0.4, z0: OZ - D / 2 + 0.4, z1: OZ + D / 2 - 0.3 }); deps.snapCam();
-      deps.toast("PA'S HUIS", 'One room. One bed. Seven televisions.', 3);
-      if (deps.onFirst) setTimeout(() => deps.onFirst(), 700); });
+      const here = !deps.paHere || deps.paHere(); r.pa.visible = here;
+      if (here) { deps.toast("PA'S HUIS", 'One room. One bed. Seven televisions.', 3); if (deps.onFirst) setTimeout(() => deps.onFirst(), 700); if (deps.greet) setTimeout(() => { if (!deps.busy()) deps.greet(); }, 900); }
+      else if (canSleep()) { deps.toast("PA'S HUIS", 'Pa is in Costa del Kaas. The bed still turns, the televisions are still on. Sleep here if you like.', 4.5); setTimeout(() => { if (!deps.busy()) deps.dialogue([EMPTY[(lookN++) % EMPTY.length]]); }, 900); }
+      else deps.toast("PA'S HUIS", 'Pa is not in. He is still standing where you left him.', 3.5); });
   }
   function leave(quick) {
     if (!inside) return; const r = room;
@@ -105,10 +136,11 @@ export function createPaHuis(deps) {
     room.smoke.rotation.y = -room.bed.rotation.y; room.smoke.position.x = 0.15 + Math.sin(t * 1.3) * 0.01;
     room.tvs.forEach((m, i) => { if (i === 4) { m.map.offset.set(Math.random(), Math.random()); } else if (i === 5 || i === 3) m.map.offset.x = Math.floor(t * (i === 5 ? 0.5 : 0.25)) % 2 ? 0.004 : 0; });
     room.glow.intensity = 1.2 + Math.sin(t * 9) * 0.15 + Math.sin(t * 23) * 0.1; // seven screens flicker on the walls
-    deps.animate(room.pa, 0, dt);
+    if (deps.paHere) room.pa.visible = deps.paHere(); // "Stay home, Pa" / "Come along" while Eddy is in
+    if (room.pa.visible) deps.animate(room.pa, 0, dt);
   }
   // the front door on the Komijnstraat
-  deps.addInteract({ pos: () => new THREE.Vector3(deps.door.x, 0, deps.door.z), r: 1.5, enabled: () => !inside && deps.open() && !deps.busy(), label: () => "Freddy Sr.'s huis · naar binnen", act: enter });
+  deps.addInteract({ pos: () => new THREE.Vector3(deps.door.x, 0, deps.door.z), r: 1.5, enabled: () => !inside && deps.open() && !deps.busy(), label: () => (deps.away && deps.away() ? "Pa's huis · naar binnen (Pa is weg)" : "Freddy Sr.'s huis · naar binnen"), act: enter });
   const camFocus = (p) => new THREE.Vector3(OX * 0.6 + p.x * 0.4, 0, (OZ - 0.3) * 0.6 + p.z * 0.4);
   const camHeight = () => D * 1.1 + 4.2;
   return { enter, leave, update, camFocus, camHeight, inside: () => inside, get room() { return room; }, BED };
