@@ -1673,7 +1673,7 @@ const HEADS = {
 };
 function makePerson(o) {
   // Neon Vice-style model (js/characters.js): a named look, or one derived from these options. ps2: false keeps the old capsule figure
-  if (o.ps2 !== false) return makePS2Person(o.ps2 || lookFromPerson(o, HEADS), { scale: o.scale, scene, lazy: !o.ps2 }); // extras finish in the background
+  if (o.ps2 !== false) return makePS2Person(o.ps2 || lookFromPerson(o, HEADS), { scale: o.scale, scene, lazy: o.lazy ?? !o.ps2 }); // extras finish in the background (and anyone built while Eddy walks: o.lazy)
   const s = o.scale || 1, belly = o.belly || 0;
   const root = new THREE.Group();
   const body = new THREE.Group(); body.scale.setScalar(s); root.add(body);
@@ -4590,7 +4590,7 @@ politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie'
 roam = createRoam({ lampPool, THREE, scene, player, state, streetPiece, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
   busy: () => !!(mission.active || tripOn()) || state.inDialogue || choiceOpen, SROW, RC, FAR, WALK, HOME: { x0: -70, x1: 84 }, low: IS_PHONE, snapCam: () => window.__sme.snapCam(),
   owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && (!tutorial.active() || tutorial.at('raid')) /* the first raid: Eddy drives to Spekbuurt down the kade himself */, setArea: (t) => { $('area').textContent = t; },
-  raid: (id) => raidOnFoot(id), raidBlock: () => raidBlock(), enterJoint: (j) => zaak && zaak.enter(j), razimAt: (id) => !!(razmeet && razmeet.active(id)), venue: (t, sign, at) => { const v = wleven && wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, at.face || 1, at.dep || 1.9); return v; }, geveltuin: (sp, z, f) => stoep && stoep.geveltuin(sp, z, f), locals: (t, spots) => wleven && wleven.locals(t, spots), // (2026-12-06) the buurten's shops and locals (js/wijkleven.js)
+  raid: (id) => raidOnFoot(id), raidBlock: () => raidBlock(), enterJoint: (j) => zaak && zaak.enter(j), razimAt: (id) => !!(razmeet && razmeet.active(id)), venue: (t, sign, at) => { const v = wleven && wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, at.face || 1, at.dep || 1.9); return v; }, geveltuin: (sp, z, f) => stoep && stoep.geveltuin(sp, z, f), locals: (t, spots, opt) => wleven && wleven.locals(t, spots, opt), // (2026-12-06) the buurten's shops and locals (js/wijkleven.js)
   clientLine: (cid) => { const c = CLIENTS.find((x) => x.id === cid); if (!c) return null; const b = BLENDS.find((x) => x.id === c.blend), have = Math.floor((econ.ensure().blends[c.blend] || { kg: 0 }).kg), st = brep ? brep.tierOf(brep.get(cid)).name : ''; return [c.who, `${c.kg} kg ${b ? b.name : c.blend} every market day, Eddy. ${have >= c.kg ? 'I see you have it on the shelf. Good.' : `You have ${have} kg. Don\u2019t make me call the Lampas.`}${st ? ` (The buurt: ${st}.)` : ''}`]; } });
 // (2026-12-06) the joint doors show whose spice they sell: a queue, a sticker and a stoepbord at yours, a Lampas lookout and blinds at theirs (js/imperium.js)
 function imperiumJoints() {
@@ -4609,7 +4609,7 @@ function wlevenHere() {
 }
 // the venues behind the district shop signs and the locals on their pavements (js/wijkleven.js); wijk.js calls venue() and locals() as it builds a town
 wleven = createWijkLeven({ enterRoom: (v) => { if (!binnen) return false; binnen.enter(v); return true; }, initTex: (tx) => { try { renderer.initTexture(tx); } catch (e) { /* uploads on first draw instead */ } }, THREE, scene, player, state, econ, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
-  makePerson: (look, scale) => makePerson({ ps2: look, scale }), animate: (p, dt, v) => animate(p, v || 0, dt), day: () => econ.ensure().day, hour: () => (klok ? klok.hour() : 12),
+  makePerson: (look, scale, lazy) => makePerson({ ps2: look, scale, lazy }), animate: (p, dt, v) => animate(p, v || 0, dt), day: () => econ.ensure().day, hour: () => (klok ? klok.hour() : 12),
   here: () => wlevenHere(), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), levels: () => mission.LEVELS,
   rep: (id, d, why) => brep.add(id, d, why), landmark: (t) => t.lm || null, route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
   nextJointIn: (key) => { const rc = roam && roam.chunks.find((c) => c.id === key); if (rc) return owns(rc.joint) ? null : rc.joint; const j = ACT_JOINTS.find((q) => wijkOf(q[1]) === key && q[3]() && !owns(q[1])); return j ? j[1] : null; } });

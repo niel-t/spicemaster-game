@@ -261,6 +261,25 @@ export function normalOf(t) { const n = t && NORMALS.get(t.source); if (!n) retu
 // ------------------------------------------------------------------ static merge: one mesh per material look inside a group
 // The street's houses are built from dozens of little boxes, each with its own material clone. mergeStatic() bakes the
 // plain ones (no texture flagged as a sign, no additive glow) into one mesh per look, which pays for the new detail.
+// bake(): one part's attribute straight into the merged array, unrolled from its index and moved by its matrix. It gives
+// the same numbers as toNonIndexed() + applyMatrix4() + a copy (positions: the full matrix with the w divide; normals: the
+// normal matrix, then normalised), without the two throwaway geometries per part that made a house cost ~11 ms to merge.
+const NM = new THREE.Matrix3(), BV = new THREE.Vector3();
+function bake(arr, off, size, name, g, mx) {
+  const a = g.attributes[name], idx = g.index, n = idx ? idx.count : a.count, ia = idx ? idx.array : null, flat = !a.isInterleavedBufferAttribute && !a.normalized;
+  const src = a.array, isz = a.itemSize, pos = name === 'position', nor = name === 'normal';
+  if (nor) NM.getNormalMatrix(mx);
+  for (let i = 0; i < n; i++) {
+    const v = ia ? ia[i] : i, o = (off + i) * size;
+    if (pos || nor) {
+      if (flat) BV.set(src[v * isz], src[v * isz + 1], src[v * isz + 2]); else BV.fromBufferAttribute(a, v);
+      if (pos) BV.applyMatrix4(mx); else BV.applyMatrix3(NM).normalize();
+      arr[o] = BV.x; arr[o + 1] = BV.y; arr[o + 2] = BV.z;
+    } else if (flat) { for (let k = 0; k < size; k++) arr[o + k] = k < isz ? src[v * isz + k] : 0; }
+    else { for (let k = 0; k < size; k++) arr[o + k] = k < isz ? a.getComponent(v, k) : 0; }
+  }
+  return off + n;
+}
 export function mergeStatic(group, keep = () => false) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), buckets = new Map(), drop = [];
@@ -271,23 +290,21 @@ export function mergeStatic(group, keep = () => false) {
     const key = [m.type, m.color ? m.color.getHex() : 0, m.map ? m.map.uuid : '', m.normalMap ? m.normalMap.uuid : '', m.bumpMap ? m.bumpMap.uuid : '', m.emissive ? m.emissive.getHex() : '', m.transparent, m.side, m.flatShading, m.vertexColors, o.castShadow, m.userData.mergeKey || ''].join('|');
     if (!buckets.has(key)) buckets.set(key, { m, cast: o.castShadow, recv: o.receiveShadow, parts: [], objs: [] });
     const mx = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
-    let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(mx);
-    buckets.get(key).parts.push(geo); buckets.get(key).objs.push(o);
+    buckets.get(key).parts.push({ g: o.geometry, mx }); buckets.get(key).objs.push(o);
   });
   for (const b of buckets.values()) {
-    if (b.parts.length < 2) { for (const p of b.parts) p.dispose(); continue; }
+    if (b.parts.length < 2) continue;
     drop.push(...b.objs);
-    const names = ['position', 'normal', 'uv', 'color'].filter((n) => b.parts.every((p) => p.attributes[n]));
-    let total = 0; for (const p of b.parts) total += p.attributes.position.count;
+    const names = ['position', 'normal', 'uv', 'color'].filter((n) => b.parts.every((p) => p.g.attributes[n]));
+    let total = 0; for (const p of b.parts) total += p.g.index ? p.g.index.count : p.g.attributes.position.count;
     const geo = new THREE.BufferGeometry();
     for (const n of names) {
-      const size = b.parts[0].attributes[n].itemSize, arr = new Float32Array(total * size); let off = 0;
-      for (const p of b.parts) { const a = p.attributes[n]; for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) arr[(off + i) * size + k] = a.array[i * a.itemSize + k] ?? 0; off += a.count; }
+      const size = b.parts[0].g.attributes[n].itemSize, arr = new Float32Array(total * size); let off = 0;
+      for (const p of b.parts) off = bake(arr, off, size, n, p.g, p.mx);
       geo.setAttribute(n, new THREE.BufferAttribute(arr, size));
     }
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, b.m); mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.userData.merged = true; group.add(mesh);
-    for (const p of b.parts) p.dispose();
   }
   for (const o of drop) o.parent.remove(o);
   return group;
@@ -296,22 +313,22 @@ export function mergeStatic(group, keep = () => false) {
 // ------------------------------------------------------------------ vertex-coloured detail kit: one geometry, one material
 // Builders push coloured boxes / cylinders into a kit; build() returns a single mesh (vertexColors) for one draw call.
 export function kit() {
+  // each part is kept as (geometry, matrix, colour) and only baked at build(): straight into the merged arrays, unrolled and
+  // moved by bake() above. The numbers are the ones the old per-part toNonIndexed() + clone() + applyMatrix4() gave, without
+  // three throwaway geometries per box (a 120 m street piece pushes ~300 boxes). A geometry must not change after push().
   const parts = [], tmp = new THREE.Object3D(), col = new THREE.Color();
   function push(geo, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
-    tmp.position.set(x, y, z); tmp.rotation.set(rx, ry, rz); tmp.scale.set(sx, sy, sz); tmp.updateMatrix();
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(tmp.matrix); col.set(color);
-    const n = g.attributes.position.count, c = new Float32Array(n * 3);
-    if (geo.userData.canopy) { // leaf mass, painted like a spotprent: dark hollow underneath, sunlit crown, smooth across facets
-      const nr = g.attributes.normal, ps = g.attributes.position;
+    tmp.position.set(x, y, z); tmp.rotation.set(rx, ry, rz); tmp.scale.set(sx, sy, sz); tmp.updateMatrix(); col.set(color);
+    parts.push({ geo, mx: tmp.matrix.clone(), r: col.r, g: col.g, b: col.b, canopy: !!geo.userData.canopy, jitter: geo.userData.jitter || 0 });
+  }
+  function paint(c, pos, nor, o, n, p) { // vertex colours, from the baked (moved) normals and positions, as before
+    if (p.canopy) { // leaf mass, painted like a spotprent: dark hollow underneath, sunlit crown, smooth across facets
       for (let i = 0; i < n; i++) {
-        const ny = nr.getY(i), lit = Math.max(0, nr.getX(i) * 0.35 + ny * 0.8 + nr.getZ(i) * 0.25), w = Math.sin(ps.getX(i) * 2.1 + ps.getZ(i) * 1.7) * 0.04;
+        const j = (o + i) * 3, ny = nor[j + 1], lit = Math.max(0, nor[j] * 0.35 + ny * 0.8 + nor[j + 2] * 0.25), w = Math.sin(pos[j] * 2.1 + pos[j + 2] * 1.7) * 0.04;
         const v = 0.58 + lit * 0.55 + w, sun = Math.max(0, ny - 0.55) * 0.5; // the top catches warm light
-        c[i * 3] = col.r * v + sun * 0.16; c[i * 3 + 1] = col.g * v + sun * 0.1; c[i * 3 + 2] = col.b * v * 0.92;
+        c[j] = p.r * v + sun * 0.16; c[j + 1] = p.g * v + sun * 0.1; c[j + 2] = p.b * v * 0.92;
       }
-    } else
-    for (let i = 0; i < n; i++) { const v = 0.92 + ((i * 2654435761) % 97) / 97 * 0.16 * (geo.userData.jitter || 0); c[i * 3] = col.r * v; c[i * 3 + 1] = col.g * v; c[i * 3 + 2] = col.b * v; }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-    parts.push(g);
+    } else for (let i = 0; i < n; i++) { const j = (o + i) * 3, v = 0.92 + ((i * 2654435761) % 97) / 97 * 0.16 * p.jitter; c[j] = p.r * v; c[j + 1] = p.g * v; c[j + 2] = p.b * v; }
   }
   return {
     box(w, h, d, color, x, y, z, ry = 0, rx = 0, rz = 0) { push(new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz); },
@@ -320,14 +337,15 @@ export function kit() {
     get count() { return parts.length; },
     build(mat) {
       if (!parts.length) return null;
-      let total = 0; for (const p of parts) total += p.attributes.position.count;
+      const cnt = parts.map((p) => (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count)); let total = 0; for (const n of cnt) total += n;
+      const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), uv = new Float32Array(total * 2), c = new Float32Array(total * 3);
+      let off = 0;
+      for (let k = 0; k < parts.length; k++) { const p = parts[k];
+        bake(pos, off, 3, 'position', p.geo, p.mx); bake(nor, off, 3, 'normal', p.geo, p.mx); if (p.geo.attributes.uv) bake(uv, off, 2, 'uv', p.geo, p.mx); // no uv: zeros, as before
+        paint(c, pos, nor, off, cnt[k], p); off += cnt[k]; }
       const geo = new THREE.BufferGeometry();
-      for (const [n, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) {
-        const arr = new Float32Array(total * size); let off = 0;
-        for (const p of parts) { arr.set(p.attributes[n].array, off); off += p.attributes[n].array.length; p.attributes[n] = null; }
-        geo.setAttribute(n, new THREE.BufferAttribute(arr, size));
-      }
-      for (const p of parts) p.dispose(); parts.length = 0; geo.computeBoundingSphere();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      parts.length = 0; geo.computeBoundingSphere();
       const m = new THREE.Mesh(geo, mat || kitMat()); m.castShadow = true; m.receiveShadow = true; return m;
     },
   };
