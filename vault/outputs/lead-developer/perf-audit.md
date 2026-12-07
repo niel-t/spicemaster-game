@@ -91,6 +91,7 @@ Effort: S = under an hour, M = half a day, L = a day or more. **⚑ = inconsiste
 ## Status
 - **Done (PR #41, 2026-12-07):** A2, A4, A5, B5, C1, C2, C4, C11, plus the shadow flags on gibs, crash bits and umbrellas (part of A3). 20 shots now add 0 GPU geometries (was 30–31); street draw calls alternate ~690 / ~250.
 - **Done (light pool, 2026-12-07):** A1 and, for the home areas, C5. `js/lightpool.js` turns every PointLight into a virtual one and copies the 6 most useful lit ones near Eddy into 6 real lights. Shaders in the home areas see 7 lights instead of 19, and entering the pawnshop or the joint compiles nothing new. Raids are unchanged: the pool steps aside (`mission.js` hubLights) and a raid entry still compiles the same 27 programs.
+- **Done (fight drops, 2026-12-07):** C6 (blood is queued and painted for at most one character per frame: a 4-enemy multi-kill's worst frame went from 27 texture uploads / 2.2 MB to 10 / 0.5 MB), dead bodies stop being re-posed once their ragdoll settles, and the per-frame garbage in `ps2Animate` and `applyHold` (part of B3) is gone.
 - **Platforms (2026-12-07):** the OnePlus Pad and PC come first; the phone is a test device only.
 
 ## Suggested order
