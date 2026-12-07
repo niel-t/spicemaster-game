@@ -4482,6 +4482,7 @@ chats = createChats({ state, econ, wk, beep, toast, met: (id) => npcs.met(id), p
   order: () => { const e = econ.ensure(); if (e.phoneOrder || e.phoneDay === e.day) return null; const kg = [5, 6, 8, 10][Math.floor(Math.random() * 4)]; econ.phoneOrder(kg); e.phoneDay = e.day; return `${kg} kg Kip Shoarma for Hakan. Shooki drops it off at the next market day: keep enough in stock (Dagrapport).`; } });
 if (faces) { faces[MCW_NAME] = null; const im = new Image(); im.onload = () => { faces[MCW_NAME] = MCW_IMG; }; im.src = MCW_IMG; }
 freddy = createFreddy({ airport: (job) => !!(wijk && job && wijk.enter('air', { job, drive: true })), paHouse: () => { if (buurt) buurt.setPoint(PA_DOOR.x, PA_DOOR.z, "Pa's huis"); }, state, econ, dad, dadSolid, player, animate, dialogue, choice, toast, beep, addMoney, save: () => writeSave(), objective: () => updateObjective(), phone: () => phone, drive: () => oofDrive, van: () => garage.stats(), afterDrive: () => { clearPlayerSplats(); clock.getDelta(); },
+  klok: () => klok, weather: () => (world ? world.weather() : null), // (2026-12-07) Pa at home talks about the hour and the weather
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) || isPaused(),
   hidden: () => state.step === 'title' || mission.active || tripOn() || !!(woning && woning.inside()) || !!(pahuis && pahuis.inside()) || !!(henk && henk.inside()) });
 activists = createActivists({ keepOut, bell: ringBell, knock: (vx, vz, up) => bump(vx, vz, up), indoors: () => isInside(player.position) || !!(loods && loods.inside()) || !!(woning && woning.inside()),
@@ -4747,7 +4748,9 @@ wijk = createWijk({ extras: (t, spots) => kaassan && kaassan.townAbris(spots), s
   raid: raidOnFoot, raidBlock: () => raidBlock(), clientLine: () => null, dismount: () => { if (fiets && fiets.riding()) fiets.dismount(); }, busy: () => !!mission.active || state.inDialogue || choiceOpen,
   goHome: () => { player.visible = true; player.position.set(oof.position.x + 1.9, 0, oof.position.z + 2.2); player.rotation.set(0, 0, 0); } });
 pahuis = createPaHuis({ THREE, scene, player, state, box, cyl, lam, canvasTex, signTex, solid, addInteract, dialogue, toast, beep, makePa, animate: (p, v, dt) => animate(p, v, dt), door: PA_DOOR,
-  setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), busy: () => !!mission.active || tripOn() || state.inDialogue || choiceOpen, open: () => !!(freddy && freddy.back()),
+  setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), busy: () => !!mission.active || tripOn() || state.inDialogue || choiceOpen, open: () => !!(freddy && freddy.houseOpen()),
+  paHere: () => !!(freddy && freddy.paHome()), away: () => !!(freddy && freddy.abroad()), talkPa: () => freddy && freddy.homeTalk(), greet: () => freddy && freddy.homeGreet(), // (2026-12-07) visit Pa / sleep there while he is away
+  endDay: () => endDay(), day: () => econ.ensure().day, addMoney: (n) => addMoney(n), save: () => writeSave(),
   onFirst: () => { if (buurt && buurt.route && buurt.route.name === "Pa's huis") buurt.clearRoute(); if (freddy) freddy.welcome(); } });
 { // his nameplate, a red doormat and two geraniums on the Komijnstraat, so the door can be found
   const K = kit(), x = PA_DOOR.x, z = PA_DOOR.z - 0.55; K.box(1.3, 0.03, 0.7, 0xa01828, x, 0.03, z + 0.5); for (const s of [-1, 1]) { K.cyl(0.2, 0.15, 0.34, 0xb0542a, x + s * 1.0, 0.17, z + 0.35, 10); K.geo(new THREE.SphereGeometry(0.26, 8, 6), 0xd8202a, x + s * 1.0, 0.52, z + 0.35); }
