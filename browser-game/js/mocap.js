@@ -79,7 +79,7 @@ export class Gait {
     if (yaw !== undefined && this.lastYaw !== null && dt > 0) { let d = yaw - this.lastYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); turn = d / dt; }
     this.lastYaw = yaw ?? null;
     this.bank += (Math.max(-0.2, Math.min(0.2, -turn * s * 0.012)) - this.bank) * Math.min(1, dt * 6);
-    for (const b of BONE_NAMES) this.R[b] = qm.makeRotationFromQuaternion(this.nodes[b].quaternion).toArray();
+    for (const b of BONE_NAMES) this.R[b] = qm.makeRotationFromQuaternion(this.nodes[b].quaternion).toArray(this.R[b] || []); // into the same arrays every frame (perf audit B3); ps2c.pose() reads them without copying
     const h = this.nodes.hips.position; this.root[0] = h.x; this.root[1] = h.y; this.root[2] = h.z;
     return this;
   }

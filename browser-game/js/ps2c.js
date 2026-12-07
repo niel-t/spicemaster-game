@@ -477,10 +477,23 @@ const SW_W1=+(globalThis.__W1??-0.9),SW_W2=+(globalThis.__W2??-0.2);
 const SWING={sw0:[[-0.9,0.2,1.05,0,0.04,0],[-1.25,-1.05,1.7,-0.45,0,0.3],[-1.35,0.95,0.1,0.55,0.1,SW_W1],[-0.9,0.25,1.1,0,0.04,0]],
  sw1:[[-0.9,0.25,1.1,0,0.04,0],[-1.35,1.0,1.5,0.42,0,0.3],[-1.4,-1.05,0.1,-0.5,0.1,SW_W1],[-0.9,0.2,1.05,0,0.04,0]],
  sw2:[[-0.9,0.25,1.1,0,0.04,0],[-2.95,0.15,1.35,0.15,-0.16,0.2],[-1.05,-0.1,0.05,-0.1,0.4,SW_W2],[-0.9,0.25,1.1,0,0.04,0]]};
-function pose(t,anim,jab,arms,kick,gait,extra){const R={},rot=(b,ax,a)=>{R[b]=M4.mul(M4.R(ax,a),R[b]||M4.id());};let root=[0,0,0];const fem=gait==='fem';
- const armHinge=s=>V.norm(V.cross([AD[0]*s,AD[1],0],Z));
- const lower=(s,a)=>rot(s>0?'uarmL':'uarmR',Z,-a*s);
- if(anim&&anim.R){/* Spice Master: a motion-capture base pose (js/mocap.js); everything below layers on top */for(const k in anim.R)R[k]=anim.R[k].slice();root=anim.root.slice();}
+/* perf audit B3/B4: pose() runs for every visible character every frame. It used to make ~200 throwaway 16-number arrays per
+   call (every rot(), every bone of the chain); now it writes into a pool of arrays it reuses, with the same arithmetic in the
+   same order, so the matrices come out bit-identical. The pool is reset at the start of each call: the W it returns (and its
+   arrays) are only valid until the next pose() call, which is how js/characters.js uses it (posed, then copied to the bones). */
+function mulTo(o,a,b){for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;}
+function rotTo(o,ax,a){const l=Math.hypot(ax[0],ax[1],ax[2])||1,x=ax[0]/l,y=ax[1]/l,z=ax[2]/l,c=Math.cos(a),s=Math.sin(a),t=1-c;
+ o[0]=t*x*x+c;o[1]=t*x*y+s*z;o[2]=t*x*z-s*y;o[3]=0;o[4]=t*x*y-s*z;o[5]=t*y*y+c;o[6]=t*y*z+s*x;o[7]=0;o[8]=t*x*z+s*y;o[9]=t*y*z-s*x;o[10]=t*z*z+c;o[11]=0;o[12]=0;o[13]=0;o[14]=0;o[15]=1;return o;}
+function tTo(o,x,y,z){o[0]=1;o[1]=0;o[2]=0;o[3]=0;o[4]=0;o[5]=1;o[6]=0;o[7]=0;o[8]=0;o[9]=0;o[10]=1;o[11]=0;o[12]=x;o[13]=y;o[14]=z;o[15]=1;return o;}
+/* ID16 and the hinge axes are read-only by convention: Object.freeze() would give them generic elements, and a frozen array
+   reaching mulTo()/rotTo() makes V8 box every number they compute (measured: 2 -> 57 KB per call) */
+const POOL=[],ID16=M4.id(),RS=new Array(16).fill(0),TA=new Array(16).fill(0),TB=new Array(16).fill(0),TC=new Array(16).fill(0),PW=[];let poolN=0,PR=null;
+function poolM(){let m=POOL[poolN];if(!m)m=POOL[poolN]=new Array(16).fill(0);poolN++;return m;}
+function rot(b,ax,a){const o=poolM();mulTo(o,rotTo(RS,ax,a),PR[b]||ID16);PR[b]=o;} /* R[b] = R(ax, a) * R[b]: a fresh pool array, never the caller's own (mocap, extras) */
+const HINGE={};function armHinge(s){if(s!==1&&s!==-1)return V.norm(V.cross([AD[0]*s,AD[1],0],Z));return HINGE[s]||(HINGE[s]=V.norm(V.cross([AD[0]*s,AD[1],0],Z)));}
+function lower(s,a){rot(s>0?'uarmL':'uarmR',Z,-a*s);}
+function pose(t,anim,jab,arms,kick,gait,extra){const R={};PR=R;poolN=0;let root=[0,0,0];const fem=gait==='fem';
+ if(anim&&anim.R){/* Spice Master: a motion-capture base pose (js/mocap.js); everything below layers on top */for(const k in anim.R)R[k]=anim.R[k];root=anim.root.slice();}/* no copies: rot() never writes into R's arrays, it swaps in pool ones */
  else if(anim==='idle'&&fem){/* contrapposto: weight on the right leg, hip up on that side, left knee eased, shoulders counter-tilted */
   const br=Math.sin(t*1.6),sw=Math.sin(t*0.45)*0.012;lower(1,0.6);lower(-1,0.58);rot('uarmL',X,-0.04);rot('uarmR',X,-0.08);rot('farmL',armHinge(1),0.3);rot('farmR',armHinge(-1),0.38);
   rot('pelvis',Z,-0.07-sw);rot('pelvis',Y,0.06);rot('thighR',Z,0.075+sw);rot('thighL',Z,0.03+sw);rot('thighL',X,-0.1);rot('shinL',X,0.2);rot('footL',X,-0.08);rot('thighR',X,0.02);
@@ -525,9 +538,9 @@ function pose(t,anim,jab,arms,kick,gait,extra){const R={},rot=(b,ax,a)=>{R[b]=M4
  if(FX.exlean){rot('spine',X,0.35*FX.exlean);rot('chest',X,0.2*FX.exlean);rot('thighL',X,-0.35*FX.exlean);rot('thighR',X,-0.1*FX.exlean);rot('shinL',X,0.55*FX.exlean);rot('shinR',X,0.3*FX.exlean);root[1]-=0.08*FX.exlean;}
  if(FX.crouch){const c=FX.crouch;/* W7 cover crouch: deep knee bend, feet flat, chest over knees */
   rot('thighL',X,-1.45*c);rot('thighR',X,-1.3*c);rot('shinL',X,2.2*c);rot('shinR',X,2.05*c);rot('footL',X,-0.75*c);rot('footR',X,-0.75*c);rot('spine',X,0.4*c);rot('chest',X,0.15*c);root[1]-=0.47*c;}
- if(extra)extra(R,rot,lower,armHinge);R.head=M4.mul(M4.R(X,0.06),R.head||M4.id());
- const W=[];for(let i=0;i<NB;i++){const b=BONES[i],pv=b[2],L=M4.mul(M4.mul(M4.T(pv[0],pv[1],pv[2]),R[b[0]]||M4.id()),M4.T(-pv[0],-pv[1],-pv[2]));W[i]=b[1]<0?M4.mul(M4.T(root[0],root[1],root[2]),L):M4.mul(W[b[1]],L);}
- return W;}
+ if(extra)extra(R,rot,lower,armHinge);rot('head',X,0.06);
+ const W=PW;W.length=NB;for(let i=0;i<NB;i++){const b=BONES[i],pv=b[2];mulTo(TA,tTo(TB,pv[0],pv[1],pv[2]),R[b[0]]||ID16);const L=mulTo(TC,TA,tTo(TB,-pv[0],-pv[1],-pv[2]));W[i]=b[1]<0?mulTo(poolM(),tTo(TB,root[0],root[1],root[2]),L):mulTo(poolM(),W[b[1]],L);}
+ PR=null;return W;}
 const NB=BONES.length;
 function paintSmile(cv,F){const x=cv.getContext('2d'),C=256,my=277,hw=36;
  if(F.beard){x.fillStyle=rgb(F.beard);x.fillRect(188,0,24,6);}
