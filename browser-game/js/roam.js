@@ -115,7 +115,7 @@ export function createRoam(deps) {
     if (deps.locals) { // a few Komijnstraat locals on this stretch, against the garden wall, one a step
       const n = Math.max(1, Math.round((b - a) / (low ? 110 : 60))), sp = [];
       for (let i = 0; i < n; i++) { let x = a + (b - a) * (i + 0.5) / n; for (let t = 0; t < 8 && !(LOCAL_FREE(x) && Math.abs(((x - a - 4) % 13 + 13) % 13 - 6.5) > 1.6 && Math.abs(x - YARD_GATE[0]) > 6 && Math.abs(x - YARD_GATE[1]) > 6); t++) x += 2.3; sp.push({ x, z: BZ.wall - 0.55, face: Math.PI }); }
-      for (const q of sp) S.push(() => deps.locals(komijnTown, [q]));
+      for (const q of sp) S.push(() => deps.locals(komijnTown, [q], { lazy: true }));
     }
   }
   function crossSteps(S, X, seed, low, c) {
@@ -204,12 +204,12 @@ export function createRoam(deps) {
     if (deps.locals) { // the buurt's locals: against the shop fronts on the kade and on the quay across the canal, one a step
       const sp = [], n = low ? 3 : 5;
       for (let i = 0; i < n; i++) { const farSide = i % 3 === 2; let x = c.a + (c.b - c.a) * (i + 0.5) / n; for (let t = 0; t < 8 && !LOCAL_FREE(x, c, farSide); t++) x += (t % 2 ? -1 : 1) * 2.9 * (t + 1); x = Math.max(c.a + 6, Math.min(c.b - 8, x)); sp.push(farSide ? { x, z: deps.FAR.front - 0.75, face: Math.PI } : { x, z: -6.05, face: 0 }); }
-      for (const q of sp) S.push(() => deps.locals(c.town, [q]));
+      for (const q of sp) S.push(() => deps.locals(c.town, [q], { lazy: true }));
     }
     return S;
   }
   function buildStep(c) {
-    if (!c.steps) { c.steps = steps(c); c.total = c.steps.length; c.st = 'building'; }
+    if (!c.steps) { c.steps = steps(c); c.total = c.steps.length; c.st = c.total ? 'building' : 'done'; if (!c.total) c.steps = null; return; } // the plan gets a frame of its own; the first step runs next frame
     const n0 = scene.children.length, s0 = deps.solids.length, f0 = deps.fadeables.length;
     try { c.steps[c.built](); } catch (e) { console.error('roam: ' + c.id + ' step ' + c.built, e); }
     c.built++;

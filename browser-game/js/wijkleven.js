@@ -332,15 +332,15 @@ export function createWijkLeven(deps) {
   }
 
   // ---------------------------------------------------------------- locals
-  function locals(t, spots) {
+  function locals(t, spots, opt = {}) { // opt.lazy (js/roam.js, built while Eddy walks): the model finishes in the background queue and its skins upload on first draw, so one local is no longer a 20-40 ms frame
     const out = T(t.key).locals, done = out.length; // (2026-12-06) a town built in pieces (the Komijnstraat, js/roam.js) carries on down the list
     const named = (LOCALS[t.key] || []).slice(0, deps.low ? 4 : 6).slice(done, done + spots.length), cap = Math.min(spots.length, deps.low ? 8 : 14);
     const list = named.slice(); for (let i = done; list.length < cap; i++) { const n = (i * 5 + t.key.length) % XNAMES.length; list.push({ name: XNAMES[n], act: i % 4 === 2 ? 'buyer' : 'chat', look: XLOOKS[(i + t.key.length) % XLOOKS.length], hi: XLINES[t.key] || XLINES.lampas }); }
     list.forEach((c, i) => {
       const sp = spots[i % spots.length]; if (!sp) return;
       const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); g.rotation.y = sp.face || 0; deps.scene.add(g);
-      const p = deps.makePerson(c.look, 1); g.add(p);
-      if (deps.initTex) p.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k]) deps.initTex(m[k]); }); // upload their painted skins now, behind the loading card, not when they first walk into view
+      const p = deps.makePerson(c.look, 1, opt.lazy); g.add(p);
+      if (deps.initTex && !opt.lazy) p.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k]) deps.initTex(m[k]); }); // upload their painted skins now, behind the loading card, not when they first walk into view
       const r = { ...c, key: t.key, t, g, p, id: `${t.key}:${c.name}` }; out.push(r);
       deps.addInteract({ obj: p, pos: () => g.position, r: 1.9, enabled: () => deps.here() === t && g.visible && !deps.busy() && !deps.riding(), label: () => `${c.name} · ${ACT_NAMES[c.act] || 'talk'}`, act: () => meet(r) });
     });
