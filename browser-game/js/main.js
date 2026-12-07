@@ -26,6 +26,7 @@ import { createRit } from './rit.js'; // every drive in the Oofmobiel, in 3D: th
 import { createEconomy, rankOf, CLIENTS, BLENDS } from './economy.js';
 import { createHeists } from './heist.js'; // Nachtklussen: the Plannenbord, tools and the fence
 import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, errands
+import { setPlaces as setMapPlaces } from './kaasgeo.js';
 import { createKaasMap } from './kaasmap.js'; // the Map of Kaasland: aerial view + place list (PC + Oofmobiel)
 import { createJohan } from './johan.js';
 import { createStations } from './stations.js';
@@ -2400,6 +2401,7 @@ function mapHTML(van) {
     for (const [n, x, y, r] of PINS) terr.push({ n, k: kindOf(n, reg[r]), region: reg[r], box: [x - 40, y - 24, x + 40, y - 8], dot: [x - 46, y - 16] });
   }
   const e = econ.ensure(), wh = Object.keys(e.wh || {}).map((id) => { const j = JOINTS.find((x) => x[1] === id); return j && { n: j[0], name: j[0] + ' warehouse' }; }).filter(Boolean);
+  setMapPlaces((id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }); // the pins sit on the joints' real doors (js/stadsplan.js townDoors)
   return kmap.html({ van: true, air: freddy ? freddy.mapState() : 'air', terr, warehouses: wh, heat: e.heat, turf: state.table ? econ.turfHTML(true) : '', para: Object.fromEntries(PARA.map(([n]) => [n, kindOf(n, 'para')])), almere: blokaas ? blokaas.mapState() : null, done: { district1: state.district1, act1: state.act1, act2: state.act2, act3: state.act3 } });
 }
 // the daily challenge: one seeded raid per real day on one of your joints, the same for every player that day

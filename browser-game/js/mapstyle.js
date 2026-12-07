@@ -96,3 +96,29 @@ export function block(g, x0, z0, w, d, style, px) {
   row(g, x0, z0, w, dep, true, style, px); row(g, x0, z0 + d - dep, w, dep, true, style, px);
   row(g, x0, z0 + dep, d - 2 * dep, dep, false, style, px); row(g, x0 + w - dep, z0 + dep, d - 2 * dep, dep, false, style, px);
 }
+// ---- a whole quarter from its street plan (js/stadsplan.js planOf), in the plan's own metres: the caller has translated and
+// scaled the context so one unit is one metre. The Map of Kaasland paints every quarter with this (small, in the city picture,
+// and again large for when you zoom in), so the map shows the streets that are really built. px: metres per pixel.
+export function paintQuarter(g, P, px, o = {}) {
+  const st = P.style, b = P.box, m = o.margin ?? 3;
+  g.fillStyle = PAL.ground[st] || PAL.ground.start; g.fillRect(b.x0 - m, b.z0 - m, b.x1 - b.x0 + 2 * m, b.z1 - b.z0 + 2 * m);
+  for (const q of P.quay || []) { g.fillStyle = PAL.path; g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); }
+  for (const w of P.water || []) water(g, w, px);
+  for (const q of P.gardens || []) { g.fillStyle = '#d5dcae'; g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); const n = Math.round((q.x1 - q.x0) * (q.z1 - q.z0) / 220); for (let i = 0; i < n; i++) tree(g, q.x0 + 2 + hsh(q.x0 + i, q.z0) * (q.x1 - q.x0 - 4), q.z0 + 2 + hsh(q.z0 + i * 3, q.x0) * (q.z1 - q.z0 - 4), 1.5 + hsh(i, q.x0) * 1.2); }
+  if (P.plein) { const q = P.plein; g.fillStyle = PAL.path; g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); g.strokeStyle = PAL.streetCase; g.lineWidth = Math.max(0.3, px); g.strokeRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0);
+    for (let x = q.x0 + 5; x < q.x1 - 3; x += 9) for (const z of [q.z0 + 3, q.z1 - 3]) tree(g, x, z, 1.9);
+    const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2;
+    if (st === 'pijp') { const cols = ['#e8e2d2', '#c4473a', '#2f6fb5', '#e09a3c', '#3d7a4a', '#f2f0ea']; for (let i = 0; i < 8; i++) { const x = cx - 13.5 + (i % 4) * 9, z = cz + (i < 4 ? -4.2 : 4.2); g.fillStyle = 'rgba(70,50,25,.25)'; g.fillRect(x - 3.4, z - 1.2, 7.4, 3); g.fillStyle = cols[i % cols.length]; g.fillRect(x - 3.7, z - 1.5, 7.4, 3); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x - 3.7, z - 1.5, 7.4, 0.9); } } // the Albert Kuipmarkt
+    else { g.fillStyle = 'rgba(70,52,34,.24)'; g.beginPath(); g.arc(cx + 0.6, cz + 0.8, 4.4, 0, 7); g.fill(); g.fillStyle = '#2e6a48'; g.beginPath(); g.arc(cx, cz, 4.4, 0, 7); g.fill(); g.fillStyle = '#d8b040'; g.beginPath(); g.arc(cx, cz, 0.9, 0, 7); g.fill(); } } // the muziektent
+  for (const r of P.roads) road(g, r, px, r.main); for (const r of P.roads) roadTop(g, r, r.main);
+  for (const r of P.bridges || []) bridge(g, r, px);
+  // the middle line of the long streets, and the rotondes
+  g.fillStyle = 'rgba(255,255,255,.9)'; for (const r of P.roads) if (!r.cross && px < 0.6) for (let x = r.x0 + 2; x < r.x1; x += 6) g.fillRect(x, (r.z0 + r.z1) / 2 - 0.1, 3, 0.2);
+  for (const c of P.rings || []) { g.fillStyle = PAL.streetCase; g.beginPath(); g.arc(c.x, c.z, 9.6, 0, 7); g.fill(); g.fillStyle = PAL.street; g.beginPath(); g.arc(c.x, c.z, 9, 0, 7); g.fill(); g.fillStyle = PAL.parkEdge; g.beginPath(); g.arc(c.x, c.z, 4.6, 0, 7); g.fill(); g.fillStyle = PAL.park; g.beginPath(); g.arc(c.x, c.z, 4, 0, 7); g.fill(); }
+  if (P.parking) { const q = P.parking; g.fillStyle = PAL.street; g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); }
+  for (const r of P.rows) { if (r.store) { house(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, '#d9c08a', px); continue; } row(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, true, st, px); }
+  if (P.warehouse) { const q = P.warehouse; house(g, q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0, PAL.warehouse, px); }
+  // lindens along the long streets, iepen along a canal
+  if (px < 1.2) { for (const r of P.roads) if (!r.cross) for (let x = r.x0 + 5; x < r.x1; x += 14) if (!(P.rings || []).some((c) => Math.abs(c.x - x) < 11 && Math.abs(c.z - (r.z0 + r.z1) / 2) < 6)) tree(g, x, r.z1 + 1.2, 1.3);
+    for (const w of P.water || []) for (let x = w.x0 + 4; x < w.x1; x += 11) if (!(P.bridges || []).some((q) => x > q.x0 - 2 && x < q.x1 + 2)) { tree(g, x, w.z0 - 2.4, 1.9); tree(g, x + 5, w.z1 + 2.2, 1.8); } }
+}

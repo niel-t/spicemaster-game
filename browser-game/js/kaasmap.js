@@ -4,6 +4,7 @@
 // it always opens on the whole city. main.js keeps the game logic: it hands over each territory's kind and
 // binds the [data-pin] clicks (bindMap fills #pininfo), then calls bind().
 import { paintKaasland } from './kaasaerial.js';
+import { paintQuarter, grain } from './mapstyle.js';
 import * as G from './kaasgeo.js';
 
 const ACTS = [
@@ -89,6 +90,31 @@ function aerial() {
   }, 0));
   return aerialBusy;
 }
+// (2026-12-07) the quarters you can walk in, painted again from their street plans (js/stadsplan.js) at ten pixels a map unit,
+// laid over the city picture: zoom in and the district's own streets stay sharp
+const quarterURL = {}; let quartersBusy = null;
+function quarters() {
+  if (quartersBusy) return quartersBusy;
+  quartersBusy = new Promise((done) => setTimeout(async () => {
+    for (const k of G.QUARTERS) { try { const [x0, y0, x1, y1] = G.mapBox(k), Q = k === 'home' ? 8 : 10, cv = document.createElement('canvas'); cv.width = Math.round((x1 - x0) * Q); cv.height = Math.round((y1 - y0) * Q);
+      const g = cv.getContext('2d'), P = G.planOf(k); g.scale(Q / G.TS, Q / G.TS); g.translate(-P.box.x0, -P.box.z0); paintQuarter(g, P, G.TS / Q, { margin: 0 }); grain(g, cv.width, cv.height, 0.16);
+      quarterURL[k] = await new Promise((r) => cv.toBlob((b) => r(b ? URL.createObjectURL(b) : cv.toDataURL('image/png')), 'image/png')); } catch (e) { console.error(e); } }
+    done(quarterURL);
+  }, 0));
+  return quartersBusy;
+}
+const QUARTER_OF = { start: 'home', lampas: 'lampas', nosh: 'nosh', abd: 'docks', para: 'sand' }; // the act's own quarter (the list header frames it)
+// names inside a quarter, shown when zoomed in: its streets, the plein, what stands out
+function quarterNames() {
+  let s = '';
+  for (const k of G.QUARTERS) { const P = G.planOf(k), T = (x, z, t, c = '', a = 'middle') => { const [mx, my] = G.quarterToMap(k, x, z); return `<text class="km-qn ${c}" x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="${a}">${esc(t)}</text>`; };
+    for (const r of P.roads) if (r.name) for (const f of r.x1 - r.x0 > 400 ? [0.2, 0.5, 0.8] : [0.3, 0.72]) s += T(r.x0 + (r.x1 - r.x0) * f, (r.z0 + r.z1) / 2 + 1.5, r.name, r.main ? 'km-qmain' : '');
+    if (P.plein) s += T((P.plein.x0 + P.plein.x1) / 2, P.plein.z1 - 3, k === 'pijp' ? 'Albert Kuipmarkt' : 'Plein', 'km-qsq');
+    for (const r of P.rows) if (r.store) s += T((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2 + 1.2, r.store, 'km-qsq');
+    if (k !== 'home') { s += T(P.gate.x + 8, P.gate.z - 6, 'afrit · van de A10', 'km-qsq', 'start') + T(P.oprit.x - 2, P.oprit.z - 6, 'oprit · naar de A10', 'km-qsq', 'end'); }
+    else { s += T(P.warehouse.x0 + 7.5, P.warehouse.z0 + 8, 'Eddy & Zn', 'km-qsq') + T(P.gate.x - 4, P.gate.z - 6, 'naar de A10 →', 'km-qsq', 'end'); for (const w of P.water) s += T(60, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater') + T(-250, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater'); } }
+  return s;
+}
 // one label per road name, on its longest piece, written left to right
 const ROAD_LABELS = (() => {
   const best = {};
@@ -109,15 +135,18 @@ export function createKaasMap() {
     if (o.almere && o.almere.known) terr.push({ n: 'Blokaas Specijeren', k: 'blk', st: 'blk', region: 'almere', almere: true, x: G.ALMERE.hal[0], y: G.ALMERE.hal[1] - 2 }); // the rivals' hall (js/blokaas.js)
     cur = { ...o, terr, openAct };
     let s = `<svg class="km-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
-<defs>${ROAD_LABELS.map(([, p], i) => `<path id="kmRd${i}" d="${path(p).slice(0, -1)}"/>`).join('')}${CANALS.map((r, i) => `<path id="kmCn${i}" d="${path(arc(150, 30, r, 3)).slice(0, -1)}"/>`).join('')}<path id="kmRiver" d="M80,268 C300,262 500,286 760,276"/><path id="kmGracht" d="${path([G.onStreet(-170, G.GRACHT.v), G.onStreet(-40, G.GRACHT.v)]).slice(0, -1)}"/></defs>
+<defs>${ROAD_LABELS.map(([, p], i) => `<path id="kmRd${i}" d="${path(p).slice(0, -1)}"/>`).join('')}${CANALS.map((r, i) => `<path id="kmCn${i}" d="${path(arc(150, 30, r, 3)).slice(0, -1)}"/>`).join('')}<path id="kmRiver" d="M80,268 C300,262 500,286 760,276"/><path id="kmGracht" d="${path(G.GRACHT.pts).slice(0, -1)}"/></defs>
 <rect x="-3000" y="-3000" width="${W + 6000}" height="${H + 6000}" fill="#94c9d7"/>
 <image class="km-air" href="${aerialURL || ''}" width="${W}" height="${H}" ${aerialURL ? '' : 'style="opacity:0"'}/>
+${G.QUARTERS.map((k) => { const [x0, y0, x1, y1] = G.mapBox(k); return `<image class="km-q" data-q="${k}" href="${quarterURL[k] || ''}" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" preserveAspectRatio="none" ${quarterURL[k] ? '' : 'style="opacity:0"'}/>`; }).join('')}
 <clipPath id="kmCity"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath><g class="km-locks" clip-path="url(#kmCity)">${ACTS.filter((a) => !openAct(a.r)).map((a) => (a.r === 'fin' ? `<ellipse cx="${ISLAND.cx}" cy="${ISLAND.cy}" rx="${ISLAND.rx}" ry="${ISLAND.ry}"/>` : `<path d="${path(REGIONS[a.r])}"/>`)).join('')}</g>
-<g class="km-snelweg">${G.HIGHWAYS.map((h) => h.shields.map(([x, y]) => `<g transform="translate(${x},${y})"><rect x="-19" y="-10" width="38" height="20" rx="4.5" fill="#c8102e" stroke="#fff" stroke-width="1.8"/><text y="5" text-anchor="middle" font-size="13.5" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${h.id}</text></g>`).join('')).join('')}</g>
+<g class="km-snelweg">${G.HIGHWAYS.map((h) => h.shields.map(([x, y]) => `<g class="km-t" data-x="${x}" data-y="${y}"><rect x="-19" y="-10" width="38" height="20" rx="4.5" fill="#c8102e" stroke="#fff" stroke-width="1.8"/><text y="5" text-anchor="middle" font-size="13.5" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${h.id}</text></g>`).join('')).join('')}</g>
 <g class="km-roadnames">${ROAD_LABELS.map(([n], i) => `<text dy="3.4"><textPath href="#kmRd${i}" startOffset="50%" text-anchor="middle">${esc(n)}</textPath></text>`).join('')}</g>
 <g class="km-canalnames">${CANAL_NAMES.map((n, i) => `<text dy="3.4"><textPath href="#kmCn${i}" startOffset="50%" text-anchor="middle">${esc(n)}</textPath></text>`).join('')}</g>
 <text class="km-gracht" dy="2.6"><textPath href="#kmGracht" startOffset="50%" text-anchor="middle">${G.GRACHT.name}</textPath></text>
-<g class="km-afrit">${G.RING_EXITS.filter((e) => e.kind === 'S').map((e) => { const [ex, ey] = e.at, dx = ex - 600, dy = ey - 390, l = Math.hypot(dx, dy) || 1, x = ex + dx / l * 17, y = ey + dy / l * 13; return `<g class="${e.dest ? 'km-ax-on' : 'km-ax'}" transform="translate(${x},${y})"><title>Afrit ${e.id} · ${e.to || e.name}${e.home ? ' (your oprit)' : ''}</title><rect x="-13" y="-7" width="26" height="14" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.4"/><text y="3.6" text-anchor="middle" font-size="9.5" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${e.id}</text></g>`; }).join('')}</g>
+<g class="km-afrit">${G.RING_EXITS.filter((e) => e.kind === 'S').map((e) => { const [ex, ey] = e.at, dx = ex - 600, dy = ey - 390, l = Math.hypot(dx, dy) || 1, x = ex + dx / l * 17, y = ey + dy / l * 13; return `<g class="km-t ${e.dest ? 'km-ax-on' : 'km-ax'}" data-x="${x}" data-y="${y}"><title>Afrit ${e.id} · ${e.to || e.name}${e.home ? ' (your oprit)' : ''}</title><rect x="-13" y="-7" width="26" height="14" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.4"/><text y="3.6" text-anchor="middle" font-size="9.5" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${e.id}</text></g>`; }).join('')}</g>
+<g class="km-afrit km-sroute">${G.RING_EXITS.filter((e) => e.road).map((e) => { const p = [e.at, ...e.road], i = Math.max(1, Math.floor(p.length / 2)), x = (p[i - 1][0] + p[i][0]) / 2, y = (p[i - 1][1] + p[i][1]) / 2; return `<g class="km-t" data-x="${x}" data-y="${y}"><title>${e.id} ${e.street} · 80 km/u · ${e.to}</title><rect x="-11" y="-6" width="22" height="12" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.2"/><text y="3.2" text-anchor="middle" font-size="8" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${e.id}</text></g>`; }).join('')}</g>
+<g class="km-qnames">${quarterNames()}</g>
 <text class="km-water"><textPath href="#kmRiver" startOffset="50%" text-anchor="middle">D e   K a a s</textPath></text>
 ${o.almere && o.almere.known ? almereSVG() : ''}
 <path class="km-route-case" d="" fill="none"/><path class="km-route" d="" fill="none"/>
@@ -156,7 +185,7 @@ ${o.almere && o.almere.known ? almereSVG() : ''}
     const rt = svg.querySelector('.km-route'), rtc = svg.querySelector('.km-route-case'), hov = root.querySelector('.km-hover'), hovIdle = hov.textContent;
     const rn = svg.querySelector('.km-roadnames'), cn = svg.querySelector('.km-canalnames'), wn = svg.querySelector('.km-water');
     const ihead = root.querySelector('.km-ihead'), sbar = root.querySelector('.km-scale i'), stxt = root.querySelector('.km-scale span');
-    const ZMAX = 5; let sc = 1, s0 = 1, vw = 800, vh = 450;
+    const ZMAX = 16; let sc = 1, s0 = 1, vw = 800, vh = 450;
     view = { cx: W / 2, cy: H / 2, z: 1 }; // always opens on the whole city
     const lw = new Map();
     function measure() { for (const g of pls) { const t = g.querySelector('.km-lab text'), r = g.querySelector('.km-lab rect'); if (!t) continue; try { const w = t.getComputedTextLength(); if (w) { lw.set(g, w); r.setAttribute('width', w + 12); } } catch (e) { /* hidden */ } } }
@@ -170,7 +199,7 @@ ${o.almere && o.almere.known ? almereSVG() : ''}
       const x0 = view.cx - bw / 2, y0 = view.cy - bh / 2;
       svg.setAttribute('viewBox', `${x0} ${y0} ${bw} ${bh}`);
       const k = 1 / sc;
-      svg.style.setProperty('--k', k); svg.classList.toggle('km-z2', sc >= 1.6); svg.classList.toggle('km-z3', sc >= 2.6);
+      svg.style.setProperty('--k', k); svg.classList.toggle('km-z2', sc >= 1.6); svg.classList.toggle('km-z3', sc >= 2.6); svg.classList.toggle('km-z4', sc >= 4.6);
       rn.setAttribute('font-size', 10 * k); cn.setAttribute('font-size', 9.5 * k); wn.setAttribute('font-size', Math.max(13, 15 * k));
       for (const g of txts) g.setAttribute('transform', `translate(${g.dataset.x},${g.dataset.y}) scale(${k})`);
       const placed = [], hit = (b) => placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]);
@@ -200,7 +229,7 @@ ${o.almere && o.almere.known ? almereSVG() : ''}
       const step = (t) => { if (id !== anim) return; const u = Math.min(1, (t - t0) / 450), e = 1 - Math.pow(1 - u, 3); view.cx = a.cx + (b.cx - a.cx) * e; view.cy = a.cy + (b.cy - a.cy) * e; view.z = a.z + (b.z - a.z) * e; apply(); if (u < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
-    function frame(r) { const [x0, y0, x1, y1] = bboxOf(r); flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(vw / ((x1 - x0) * s0), vh / ((y1 - y0) * s0)) * 0.92); }
+    function frame(r) { const q = QUARTER_OF[r], qb = q && G.mapBox(q), [x0, y0, x1, y1] = qb ? [qb[0] - 14, qb[1] - 10, qb[2] + 14, qb[3] + 10] : bboxOf(r); /* an act's header frames its own quarter: the streets you walk */ flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(vw / ((x1 - x0) * s0), vh / ((y1 - y0) * s0)) * 0.92); }
     function drawRoute(t) {
       if (!t) { rt.setAttribute('d', ''); rtc.setAttribute('d', ''); return; }
       const d = 'M' + route([t.x, t.y], t.air ? 'air' : t.region).pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d);
@@ -255,14 +284,16 @@ ${o.almere && o.almere.known ? almereSVG() : ''}
     });
     root.querySelectorAll('[data-z]').forEach((b) => b.onclick = () => {
       const r = vp.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2, z = b.dataset.z;
-      if (z === 'in') zoomAt(1.6, mx, my); else if (z === 'out') zoomAt(1 / 1.6, mx, my); else if (z === 'fit') flyTo(W / 2, H / 2, 1); else flyTo(HOME[0], HOME[1], 3.2);
+      if (z === 'in') zoomAt(1.6, mx, my); else if (z === 'out') zoomAt(1 / 1.6, mx, my); else if (z === 'fit') flyTo(W / 2, H / 2, 1); else flyTo(HOME[0], HOME[1], 6);
     });
-    root.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { const t = cur.terr.find((x) => x.n === b.dataset.go); if (!t) return; clickPin(t.n); flyTo(t.x, t.y, Math.max(view.z, 2.6)); });
+    root.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { const t = cur.terr.find((x) => x.n === b.dataset.go); if (!t) return; clickPin(t.n); flyTo(t.x, t.y, Math.max(view.z, t.air || t.almere || t.n === 'De Gouden Molen' ? 2.6 : 5)); });
     root.querySelectorAll('[data-frame]').forEach((b) => b.onclick = () => frame(b.dataset.frame));
 
     const img = svg.querySelector('.km-air'), loading = root.querySelector('.km-loading');
     if (aerialURL) loading.remove();
     else aerial().then((u) => { if (!u || !img.isConnected) return; img.setAttribute('href', u); img.style.transition = 'opacity .35s'; img.style.opacity = 1; loading.remove(); });
+    const setQ = (U) => svg.querySelectorAll('.km-q').forEach((im) => { const u = U[im.dataset.q]; if (u) { im.setAttribute('href', u); im.style.opacity = 1; } });
+    aerial().then(() => quarters()).then((U) => { if (svg.isConnected) setQ(U); });
     if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { if (!vp.isConnected) { ro.disconnect(); return; } apply(); }); ro.observe(vp); }
     measure(); apply();
     if (sel && svg.querySelector(`.km-pl[data-pin="${CSS.escape(sel)}"], .km-pl[data-para="${CSS.escape(sel)}"]`)) setTimeout(() => clickPin(sel), 0); else sel = null;

@@ -1,0 +1,85 @@
+// Het stadsplan (Tristan 2026-12-07: "harmonize the districts and the overall map ... zoom in on the map to see the districts
+// and its streets ... should represent whatever is in there. So also the shapes of the roads"). The real street plan of every
+// quarter you can walk in, as plain numbers in its own metres, and where it lies on the Map of Kaasland. The map painter
+// (js/kaasaerial.js), the map itself (js/kaasmap.js) and the drivable road network (js/ringweg.js) all read it, so what the map
+// shows is what is built.
+//   - the district towns (js/wijk.js build): three long streets (z 0, 46, 92) of 8 m, a dwarsstraat every 76 m, the plein in the
+//     second block of the first strip, house rows 9 m deep. A town is as long as its joints need (blocksOf).
+//   - Eddy's own quarter (js/main.js, js/roam.js): the Kruidenstraat with the warehouse, the Kipkruidengracht and the far quay,
+//     the Komijnstraat one block north, five dwarsstraten.
+// These numbers are copied from the builders, not shared with them (the builders are old and careful); dev check: the
+// plattegrond of a built town drawn over townPlan() must line up.
+import { IS_PHONE } from './mobile.js';
+
+export const TS = 2; // metres per map unit inside a quarter: a 316 m town is 158 map units long
+const SZ = [0, 46, 92], RW = 4, PV = 2.5, HZ = 11, HD = 4.5, STEP = 76, GAP = 13, DW = 3;
+// the joints of each district, in the order js/main.js hands them to the town builder (LAMPAS, NOSH, ABD + the finale, PARA)
+export const TOWN_JOINTS = {
+  lampas: [['Frietwijk', 'frietwijk'], ['Sauzenbuurt', 'sauzenbuurt'], ['Knoflooksteeg', 'knoflooksteeg'], ['Mayonaisemarkt', 'mayonaisemarkt'], ['Loempialaan', 'loempialaan'], ['Halve Kip Plein', 'halvekipplein'], ['Bitterbalbuurt', 'bitterbalbuurt'], ['Pindasausplein', 'pindasausplein']],
+  nosh: [['Joppiehaven', 'joppiehaven'], ['Frikandelhaven', 'frikandelhaven'], ['Havermelkhaven', 'havermelkhaven'], ['Kombucha-kwartier', 'kombuchakwartier'], ['Gembergracht', 'gembergracht'], ['Avocado-akkers', 'avocadoakkers'], ['Glutenvrije Gaarde', 'glutenvrijegaarde'], ['Quinoaplantage', 'quinoaplantage'], ['Oat-oase', 'oatoase'], ['Speltpolder', 'speltpolder']],
+  docks: [['Komijnkade', 'komijnkade'], ["Kaneelsilo's", 'kaneelsilos'], ['Paprikapakhuis', 'paprikapakhuis'], ['Kruidnagelkade', 'kruidnagelkade'], ['Peperhaven', 'peperhaven'], ['Kurkumaloods', 'kurkumaloods'], ['Saffraanpier', 'saffraanpier'], ['Nootmuskade', 'nootmuskade'], ['Smokkelsloot', 'smokkelsloot'], ['Containerchaos', 'containerchaos'], ['Kardemomdok', 'kardemomdok'], ['De Gouden Molen', 'goudenmolen']],
+  sand: [['Couscouskade', 'couscouskade'], ["Za'atarmarkt", 'zaatarmarkt'], ['Sumaksteeg', 'sumaksteeg'], ['Harissahof', 'harissahof'], ['Dadelplein', 'dadelplein'], ['Kasbah al Gara', 'kasbahalgara']],
+  pijp: [],
+};
+// where each quarter lies on the map: the map position of its own (0, 0). For a town that is the west end of its first street
+// (where the afrit comes in); for home it is the kerb in front of the warehouse.
+export const AT = { home: [300, 600], lampas: [524, 345], nosh: [430, 150], docks: [850, 552], sand: [150, 440], pijp: [500, 606] };
+export const STYLE = { home: 'start', lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp' };
+export const NAMES = { home: 'Kipkruidenkwartier', lampas: 'Oude Kaaswijk', nosh: 'Hipsterheuvel', docks: 'De Duistere Dokken', sand: 'De Zandwijk', pijp: 'De Peperpijp' };
+export const toMap = (key, x, z) => [AT[key][0] + x / TS, AT[key][1] + z / TS];
+export const blocksOf = (key, low = IS_PHONE) => Math.max(low ? 3 : 4, Math.ceil(((TOWN_JOINTS[key] || []).length + 1) / 3));
+
+const cut = (a, b, half, at) => { let out = [[a, b]]; for (const X of at) out = out.flatMap(([p, q]) => (X + half <= p || X - half >= q ? [[p, q]] : [[p, X - half], [X + half, q]])); return out.filter(([p, q]) => q - p > 2); };
+const R = (x0, x1, z0, z1, o = {}) => ({ x0, x1, z0, z1, ...o });
+
+// a district town, as js/wijk.js builds it. All rectangles are { x0, x1, z0, z1 } in metres, x east, z south.
+const planCache = {};
+export function townPlan(key, low = IS_PHONE) {
+  const ck = key + (low ? 'L' : ''); if (planCache[ck]) return planCache[ck];
+  const nB = blocksOf(key, low), XS = Array.from({ length: nB + 1 }, (q, i) => i * STEP), XE = XS[nB], X0 = -6, X1 = XE + 6, ZN = SZ[SZ.length - 1];
+  const BLK = XS.slice(1).map((x, i) => [XS[i] + 6, x - 6]), ROT = XS.slice(1, -1), RING = ROT.filter((X, i) => i % 2 === 0), isPlein = (si, bi) => si === 0 && bi === 1;
+  const roads = [...SZ.map((zs, i) => R(X0, X1, zs - RW, zs + RW, { main: i === 0, name: ['Lange straat', 'Middenstraat', 'Achterstraat'][i] }))];
+  for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) roads.push(R(X - DW, X + DW, SZ[si] + RW, SZ[si + 1] - RW, { cross: true }));
+  const rows = [], gardens = [], jrows = [];
+  const north = cut(X0, X1, GAP, ROT), pm = (BLK[1][0] + BLK[1][1]) / 2, storeSeg = key === 'lampas' ? north.find(([a, b]) => a < pm && b > pm) : null; // De Kaaskorf faces the plein (js/kaaskorf.js)
+  for (const [a, b] of north) { rows.push(R(a, b, -HZ - HD, -HZ + HD, { store: storeSeg && a === storeSeg[0] ? 'De Kaaskorf' : null })); if (!(storeSeg && a === storeSeg[0])) jrows.push([a, b, -HZ]); }
+  for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { if (isPlein(si, bi)) return;
+    const ta = si === 0 && ROT.includes(XS[bi]) ? 3 : 0, tb = si === 0 && ROT.includes(XS[bi + 1]) ? 3 : 0;
+    rows.push(R(a + ta, b - tb, SZ[si] + HZ - HD, SZ[si] + HZ + HD), R(a, b, SZ[si + 1] - HZ - HD, SZ[si + 1] - HZ + HD)); jrows.push([a, b, SZ[si + 1] - HZ]);
+    gardens.push(R(a, b, SZ[si] + HZ + HD, SZ[si + 1] - HZ - HD)); });
+  rows.push(R(X0, X1, ZN + HZ - HD, ZN + HZ + HD));
+  jrows.sort((p, q) => (p[0] + Math.max(0, p[2]) * 0.9) - (q[0] + Math.max(0, q[2]) * 0.9));
+  return (planCache[ck] = { key, nB, XS, XE, SZ, roads, rows, gardens, jrows, plein: R(BLK[1][0], BLK[1][1], SZ[0] + RW + PV, SZ[1] - RW - PV), rings: RING.map((X) => ({ x: X, z: 0 })),
+    lights: ROT.map((X) => ({ x: X, z: SZ[1] })), gate: { x: X0, z: 0 }, oprit: { x: XE, z: 0 }, box: R(X0, X1, -HZ - HD, ZN + HZ + HD), style: STYLE[key], name: NAMES[key] });
+}
+// where each joint's door is: one row of shops per joint, spread over the rows from the afrit on, its door where the level's
+// front door is (js/wijk.js). size(id) -> { W, sx } is the joint's own width and door offset; without it the door is mid-row.
+export function townDoors(key, size = () => null, low = IS_PHONE) {
+  const P = townPlan(key, low), jl = TOWN_JOINTS[key] || [], free = P.jrows.slice(P.jrows.length > jl.length ? 1 : 0).map((r) => ({ r, used: false })), out = [];
+  jl.forEach(([name, id], n) => { const S = size(id) || { W: 30, sx: 15 }, want = Math.floor(n * free.length / Math.max(1, jl.length)), ok = (f) => f && !f.used && f.r[1] - f.r[0] >= S.W;
+    let f = null; for (let d = 0; d < free.length && !f; d++) f = ok(free[want + d]) ? free[want + d] : ok(free[want - d]) ? free[want - d] : null;
+    if (!f) f = free.find((q) => !q.used) || free[n % free.length]; f.used = true;
+    const [a, b, zc] = f.r, slack = b - a - S.W; let r0 = a + slack / 2; if (r0 - a < 5) r0 = a;
+    out.push({ name, id, x: Math.max(a + 1, Math.min(b - 1, r0 + S.sx)), z: zc + HD + 0.6, row: f.r }); });
+  return out;
+}
+
+// Eddy's quarter (js/main.js: RC 1.6, the canal at CZ 16.6, the far fronts at 25.6; js/roam.js: CHUNKS, BZ, CROSS, KRING)
+const CROSS = [-330, -224, -104, 104, 210], HX0 = -345, HX1 = 226;
+export const HOME_PLAN = (() => {
+  const roads = [R(HX0, HX1, -3.4, 6.6, { main: true, name: 'Kruidenstraat' }), R(HX0, HX1, -60.5, -50, { name: 'Komijnstraat' }), ...CROSS.map((x) => R(x - 4, x + 4, -50, -3.4, { cross: true }))];
+  const rows = [], gardens = [];
+  for (const [a, b] of cut(HX0, HX1, 8, CROSS)) { // between the dwarsstraten: the kade row, its gardens, the Komijnstraat's own row behind the wall
+    for (const [p, q] of cut(a, b, 0, []).flatMap(([p, q]) => (p < -14 && q > 9.5 ? [[p, -14], [9.5, q]] : [[p, q]]))) rows.push(R(p, q, -15.5, -6.5));
+    gardens.push(R(a, b, -47.5, -15.5)); }
+  for (const [a, b] of cut(HX0, HX1, 13.5, [-224, 104])) rows.push(R(a, b, -69.5, -60.5)); // north of the Komijnstraat, open at its two rotondes
+  rows.push(R(HX0, HX1, 25.6, 33.6, { far: true })); // across the canal: the Kipkruidenkade
+  return { key: 'home', roads, rows, gardens, water: [R(HX0, HX1, 12.85, 20.35, { name: 'Kipkruidengracht' })], bridges: [R(11.5, 16.5, 12.4, 20.8), R(56.2, 59.8, 12.4, 20.8)],
+    quay: [R(HX0, HX1, 6.6, 12.85), R(HX0, HX1, 20.35, 25.6)], warehouse: R(-14, 1, -21, -7), parking: R(1.15, 9.5, -7, -3.4), rings: [{ x: -224, z: -54 }, { x: 104, z: -54 }],
+    buurten: [{ name: 'Uitjesbuurt', id: 'uitjesbuurt', x: -280, z: -5.6 }, { name: 'Spekbuurt', id: 'spekbuurt', x: -160, z: -5.6 }, { name: 'Kroketkade', id: 'kroketkade', x: 160, z: -5.6 }],
+    gate: { x: HX1, z: 1.6 }, pin: { x: -6.5, z: -14 }, box: R(HX0, HX1, -69.5, 33.6), style: 'start', name: NAMES.home };
+})();
+export const planOf = (key, low) => (key === 'home' ? HOME_PLAN : townPlan(key, low));
+export const QUARTERS = ['home', 'lampas', 'nosh', 'docks', 'sand', 'pijp'];
+// the quarter's bounding box on the map: [x0, y0, x1, y1] in map units
+export const mapBox = (key, low) => { const b = planOf(key, low).box, [x0, y0] = toMap(key, b.x0, b.z0), [x1, y1] = toMap(key, b.x1, b.z1); return [x0, y0, x1, y1]; };
