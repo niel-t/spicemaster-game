@@ -1,213 +1,285 @@
-// De Ringweg A10 (Tristan 2026-12-07: "make the ringroad a whole road that you can take, take exits etc. corners left and right
-// exactly how the map is showing this, so technically you could drive around the ring"). The whole A10 in 3D, laid along the
-// map's own A10 curve (js/kaasgeo.js HIGHWAYS[0], RING_EXITS), at SC metres per map unit, far from everything else in the world.
-//   - two carriageways of three lanes, a middenberm with a rail, vluchtstroken, guard rails, lamp masts
-//   - at every exit on the map, on both carriageways: a uitvoegstrook that leaves on the right and ends at the afrit, an
-//     invoegstrook back on after it, a blue gantry 500 m before, the number on the puntstuk
-//   - the city on both sides, coloured by the district it passes (the river De Kaas where the ring crosses it), stubs of the
-//     motorways that leave at the knooppunten
-//   - traffic in every lane; the van stays on the tarmac (the rails push it back)
-// js/rit.js drives it: start() puts the van on the oprit of an exit, update() returns the exit the van took (or null).
-// Positions along the road are (s, l): s metres along the ring clockwise, l metres right of the clockwise direction
-// (the clockwise carriageway is l > 0, the inner side; the other way round is l < 0).
+// Het wegennet (Tristan 2026-12-07: "make the ringroad a whole road that you can take, take exits etc. corners left and right
+// exactly how the map is showing this" and "when a highway stops into a busy 80 road, those 80 roads should also be part of the
+// driving experience"). The roads of the Map of Kaasland in 3D, laid along the map's own lines (js/kaasgeo.js) at SC metres per
+// map unit, far from everything else in the world:
+//   - the A10: two carriageways of three lanes round the whole city
+//   - at every exit on the map a Dutch aansluiting: an afrit and an oprit on each carriageway that climb to a viaduct over
+//     the snelweg, and a crossing road over it
+//   - the stadsroutes: from the viaduct the crossing road runs on as a 2x2 road (80 km/u) along the map's line to the gate of
+//     its quarter; at a knooppunt it runs out as the motorway that leaves there
+//   - the city on both sides in the district's colours, traffic on the ring and on the stadsroutes
+// Everything is a "road": a sampled centre line with a half width and a height. The van may be wherever some road is under
+// it at its own height (so ramps join the carriageway, the viaduct passes over it); anywhere else the rail pushes it back.
+// js/rit.js drives it: start() puts the van at an exit's gate, update() keeps it on the tarmac and returns what it reached.
 import * as G from './kaasgeo.js';
 import { PAL } from './mapstyle.js';
 
-export const SC = 3; // metres per map unit: the ring is ~10 km round
+export const SC = 3; // metres per map unit
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
-const LANE = 3.5, MED = 1.3, EDGE = MED + 3 * LANE, HW = EDGE + 2.8; // middenberm half width, outer lane edge, road half width (with vluchtstrook)
-const SLIP_IN = 300, SLIP_OUT = 260, SLIP_OFF = 30; // uitvoegstrook length, invoegstrook length, how far out an afrit ends
+const STEP = 4, LANE = 3.5, MED = 1.3, CW0 = MED - 0.1, CW1 = MED + 0.6 + 3 * LANE + 2.5, CLC = (CW0 + CW1) / 2, CHW = (CW1 - CW0) / 2, HW = CW1 + 0.4; // a carriageway spans l = CW0..CW1 from the ring's centre
+const KHW = 7.6, KLANE = 3.3, RHW = 3.3, DECK = 6.2, JD = 62, FLAT = 80, FALL = 115, RAMP = 204, PAR = 70; // crossing road half width; ramp half width; deck height; junctions at +-JD from the ring; ramp length; parallel lane
 const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-const toW = ([x, y]) => [OX + x * SC, OZ + y * SC];
-const toMap = (x, z) => [(x - OX) / SC, (z - OZ) / SC];
+const toW = ([x, y]) => [OX + x * SC, OZ + y * SC], toMap = (x, z) => [(x - OX) / SC, (z - OZ) / SC];
 
 export function createRingweg(deps) {
-  const { THREE, scene } = deps;
-  // ---- the centreline: a smooth closed curve through the map's A10 corners, sampled every STEP metres
-  const STEP = 4;
-  const curve = new THREE.CatmullRomCurve3(G.HIGHWAYS[0].pts.map((p) => { const [x, z] = toW(p); return new THREE.Vector3(x, 0, z); }), true, 'centripetal');
-  const LEN = curve.getLength(), N = Math.round(LEN / STEP), D = LEN / N;
-  const PX = new Float32Array(N), PZ = new Float32Array(N), TX = new Float32Array(N), TZ = new Float32Array(N);
-  curve.getSpacedPoints(N).slice(0, N).forEach((p, i) => { PX[i] = p.x; PZ[i] = p.z; });
-  for (let i = 0; i < N; i++) { const a = (i + N - 1) % N, b = (i + 1) % N, dx = PX[b] - PX[a], dz = PZ[b] - PZ[a], l = Math.hypot(dx, dz) || 1; TX[i] = dx / l; TZ[i] = dz / l; }
-  const wrap = (s) => ((s % LEN) + LEN) % LEN;
-  function at(s) { // centre, tangent and right normal at s (interpolated)
-    const f = wrap(s) / D, i = Math.floor(f) % N, j = (i + 1) % N, u = f - Math.floor(f);
-    const x = PX[i] + (PX[j] - PX[i]) * u, z = PZ[i] + (PZ[j] - PZ[i]) * u; let tx = TX[i] + (TX[j] - TX[i]) * u, tz = TZ[i] + (TZ[j] - TZ[i]) * u; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-    return { x, z, tx, tz, rx: -tz, rz: tx };
+  const { THREE, scene } = deps, lam = (o) => deps.lam(o);
+  // ---- roads
+  const roads = [];
+  // a road from points [[x, z, y?]...] already spaced about STEP apart
+  function addRoad(pts, o) {
+    const n = pts.length, P = new Float32Array(n * 2), Y = new Float32Array(n), cum = new Float32Array(n), Wd = new Float32Array(n); // Wd: the half width at each sample (a ramp flares where it meets the crossing road)
+    for (let i = 0; i < n; i++) { P[i * 2] = pts[i][0]; P[i * 2 + 1] = pts[i][1]; Y[i] = pts[i][2] || 0; Wd[i] = pts[i][3] || o.hw; if (i) cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); }
+    const r = { i: roads.length, P, Y, Wd, cum, n, L: cum[n - 1] + (o.closed ? Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) : 0), hw: o.hw, ...o }; roads.push(r); return r;
   }
-  const pos = (s, l) => { const a = at(s); return [a.x + a.rx * l, a.z + a.rz * l]; };
-  // nearest (s, l) of a world point; hint: the sample to search around
-  function locate(x, z, hint) {
-    let best = 1e18, bi = 0; const lo = hint == null ? 0 : hint - 60, hi = hint == null ? N : hint + 60;
-    for (let k = lo; k < hi; k++) { const i = ((k % N) + N) % N, d = (PX[i] - x) ** 2 + (PZ[i] - z) ** 2; if (d < best) { best = d; bi = i; } }
-    if (hint != null && best > 2500) return locate(x, z, null); // moved far (a teleport, a fade): search the whole ring
-    // refine on the segment either side
-    let bs = bi * D, bl = 0, bq = 1e18;
-    for (const j of [bi - 1, bi]) { const i0 = ((j % N) + N) % N, i1 = (i0 + 1) % N, ax = PX[i0], az = PZ[i0], dx = PX[i1] - ax, dz = PZ[i1] - az, ll = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / ll)), qx = ax + dx * t, qz = az + dz * t, q = (x - qx) ** 2 + (z - qz) ** 2;
-      if (q < bq) { bq = q; bs = (i0 + t) * D; const a = at(bs); bl = (x - qx) * a.rx + (z - qz) * a.rz; } }
-    return { s: wrap(bs), l: bl, i: bi };
+  const smooth = (pts, closed = false) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), closed, 'centripetal'), n = Math.max(2, Math.round(c.getLength() / STEP)); const q = c.getSpacedPoints(n).map((p) => [p.x, p.z]); return closed ? q.slice(0, n) : q; };
+  // position, direction and height at arc length s
+  function at(r, s) {
+    if (r.closed) s = ((s % r.L) + r.L) % r.L; else s = Math.max(0, Math.min(r.L, s));
+    let lo = 0, hi = r.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= s) lo = m; else hi = m; }
+    let i = lo, j = lo + 1; if (r.closed && s >= r.cum[r.n - 1]) { i = r.n - 1; j = 0; } if (j >= r.n) { j = r.n - 1; i = j - 1; }
+    const a0 = r.cum[i], seg = (j === 0 ? r.L : r.cum[j]) - a0 || 1, u = Math.max(0, Math.min(1, (s - a0) / seg)), ax = r.P[i * 2], az = r.P[i * 2 + 1], bx = r.P[j * 2], bz = r.P[j * 2 + 1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
+    return { x: ax + dx * u, z: az + dz * u, tx: dx / l, tz: dz / l, y: r.Y[i] + (r.Y[j] - r.Y[i]) * u };
+  }
+  const pos = (r, s, d) => { const a = at(r, s); return [a.x - a.tz * d, a.z + a.tx * d, a.y]; }; // d: metres right of the road's direction
+  // the nearest point of a road: s, the signed distance d (+ right) and the true distance q; i0: a sample to search around
+  function near(r, x, z, i0, span = 14) {
+    let best = 1e18, bi = 0; const lo = i0 == null ? 0 : i0 - span, hi = i0 == null ? r.n - 1 : i0 + span;
+    for (let k = lo; k <= hi; k++) { let i = k; if (r.closed) i = ((k % r.n) + r.n) % r.n; else if (i < 0 || i >= r.n) continue; const d = (r.P[i * 2] - x) ** 2 + (r.P[i * 2 + 1] - z) ** 2; if (d < best) { best = d; bi = i; } }
+    let out = null;
+    for (const j of [bi - 1, bi]) { let i0b = j, i1; if (r.closed) { i0b = ((j % r.n) + r.n) % r.n; i1 = (i0b + 1) % r.n; } else { if (j < 0 || j >= r.n - 1) continue; i1 = j + 1; }
+      const ax = r.P[i0b * 2], az = r.P[i0b * 2 + 1], dx = r.P[i1 * 2] - ax, dz = r.P[i1 * 2 + 1] - az, ll = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / ll)), qx = ax + dx * t, qz = az + dz * t, q = Math.hypot(x - qx, z - qz);
+      if (!out || q < out.q) { const l = Math.sqrt(ll); out = { s: r.cum[i0b] + t * l, d: (x - qx) * (-dz / l) + (z - qz) * (dx / l), q, x: qx, z: qz, i: bi, y: r.Y[i0b] + (r.Y[i1] - r.Y[i0b]) * t, hw: r.Wd[i0b] + (r.Wd[i1] - r.Wd[i0b]) * t }; } }
+    return out || { s: r.cum[bi], d: 0, q: Math.sqrt(best), x: r.P[bi * 2], z: r.P[bi * 2 + 1], i: bi, y: r.Y[bi], hw: r.Wd[bi] };
   }
 
-  // ---- the exits: where each map exit lies along the curve, on both carriageways
-  const EXITS = G.RING_EXITS.map((e) => { const [x, z] = toW(e.at); return { e, s: locate(x, z).s }; });
-  // a slip road: dir +1 runs clockwise (right side is l > 0), -1 the other way (right side is l < 0).
-  // 'out' (uitvoegstrook) runs from SLIP_IN before the exit to the exit; 'in' (invoegstrook) from the exit on for SLIP_OUT.
-  const SLIPS = [];
-  for (const X of EXITS) for (const dir of [1, -1]) {
-    SLIPS.push({ X, dir, kind: 'out', s0: X.s - dir * SLIP_IN, s1: X.s });
-    SLIPS.push({ X, dir, kind: 'in', s0: X.s, s1: X.s + dir * SLIP_OUT });
+  // ---- the ring's centre line (not a road itself: the carriageways and the ramps are offsets of it)
+  const C = (() => { const q = smooth(G.HIGHWAYS[0].pts.map(toW), true), n = q.length, cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+    return { q, n, cum, L: cum[n - 1] + Math.hypot(q[0][0] - q[n - 1][0], q[0][1] - q[n - 1][1]) }; })();
+  const wrap = (s) => ((s % C.L) + C.L) % C.L;
+  function cAt(s) { s = wrap(s); let lo = 0, hi = C.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (C.cum[m] <= s) lo = m; else hi = m; } const i = s >= C.cum[C.n - 1] ? C.n - 1 : lo, j = (i + 1) % C.n, a0 = C.cum[i], seg = (j === 0 ? C.L : C.cum[j]) - a0 || 1, u = (s - a0) / seg;
+    const [ax, az] = C.q[i], [bx, bz] = C.q[j], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1; return { x: ax + dx * u, z: az + dz * u, tx: dx / l, tz: dz / l, rx: -dz / l, rz: dx / l }; }
+  const cPos = (s, l) => { const a = cAt(s); return [a.x + a.rx * l, a.z + a.rz * l]; }; // l: metres right of clockwise (the inner side)
+  function cNear(x, z) { let best = 1e18, bi = 0; for (let i = 0; i < C.n; i++) { const d = (C.q[i][0] - x) ** 2 + (C.q[i][1] - z) ** 2; if (d < best) { best = d; bi = i; } } return C.cum[bi]; }
+  // the carriageways: clockwise on the inner side, the other way round on the outer side (its own direction runs against s)
+  const CWAY = {};
+  { const a = [], b = []; for (let s = 0; s < C.L - STEP / 2; s += STEP) { a.push(cPos(s, CLC)); b.unshift(cPos(s, -CLC)); }
+    CWAY[1] = addRoad(a, { kind: 'ring', dir: 1, closed: true, hw: CHW, name: 'A10' }); CWAY[-1] = addRoad(b, { kind: 'ring', dir: -1, closed: true, hw: CHW, name: 'A10' }); }
+  const ringS = (r, s) => { const a = at(r, s); return cNear(a.x, a.z); }; // where a carriageway point lies along the centre line
+
+  // ---- the exits: an aansluiting each
+  const EXITS = G.RING_EXITS.map((e) => { const [x, z] = toW(e.at); return { e, s: cNear(x, z), ramps: {} }; });
+  for (const X of EXITS) {
+    const c = cAt(X.s), P = (l) => [c.x + c.rx * l, c.z + c.rz * l];
+    // the crossing road, from the outer side inwards: the motorway (a knooppunt) or a stub, the viaduct, then the stadsroute to the gate
+    let pts = [];
+    if (X.e.kind === 'K') { const h = G.HIGHWAYS.find((q) => q.id === X.e.hw).pts.map(toW); let acc = 0; const far = []; for (let i = 1; i < h.length && acc < 520; i++) { far.push(h[i]); acc += Math.hypot(h[i][0] - h[i - 1][0], h[i][1] - h[i - 1][1]); } pts = far.reverse().filter((p) => Math.hypot(p[0] - c.x, p[1] - c.z) > 150); pts.push(P(-JD - 55), P(-JD), P(0), P(JD), P(JD + 12)); }
+    else if (X.e.road) { pts = [P(-JD - 12), P(-JD), P(0), P(JD), P(JD + 55), ...X.e.road.map(toW).filter((p) => Math.hypot(p[0] - c.x, p[1] - c.z) > 140)]; }
+    else pts = [P(-JD - 12), P(-JD), P(0), P(JD), P(JD + 12)]; // an afrit to nowhere yet: the viaduct, closed at both ends
+    const q = smooth(pts); let sC = 0, bd = 1e9; { let acc = 0; for (let i = 0; i < q.length; i++) { if (i) acc += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); const d = Math.hypot(q[i][0] - c.x, q[i][1] - c.z); if (d < bd) { bd = d; sC = acc; } } }
+    { let acc = 0; for (let i = 0; i < q.length; i++) { if (i) acc += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); q[i][2] = DECK * (1 - ss((Math.abs(acc - sC) - FLAT) / FALL)); } }
+    X.K = addRoad(q, { kind: 'cross', X, hw: KHW, sC, name: X.e.kind === 'K' ? X.e.hw : `${X.e.id} ${X.e.street || X.e.name}`, limit: X.e.kind === 'K' ? 100 : 80 });
+    // the four ramps, as offsets of the ring: a parallel lane, a long S out to the junction, climbing to the deck
+    for (const dir of [1, -1]) for (const kind of ['afrit', 'oprit']) {
+      const out = [], n = Math.round(RAMP / STEP);
+      for (let k = 0; k <= n; k++) { const t = k / n * (RAMP - 1.5), back = kind === 'afrit' ? RAMP - 1.5 - t : t, // t: metres along the ramp; back: metres from the junction
+        l = 16.8 + (JD - 16.8) * (1 - ss((back - 10) / (RAMP - PAR - 10))), y = DECK * (1 - ss((back - 12) / (RAMP - 104 - 12)));
+        const s = kind === 'afrit' ? X.s - dir * (1.5 + back) : X.s + dir * (1.5 + back), p = cPos(s, dir * l); out.push([p[0], p[1], y, RHW + 6.5 * ss((20 - back) / 20)]); } // (a wide mouth at the junction, so the turn is easy)
+      X.ramps[kind + dir] = addRoad(out, { kind, X, dir, hw: RHW, name: `${kind} ${X.e.kind === 'K' ? X.e.hw : X.e.id}` });
+    }
+    X.sJ = { 1: sC + JD, [-1]: sC - JD };
+    X.K.run = X.e.kind === 'K' ? [22, sC - JD - 14] : [sC + JD + 14, X.K.L - 22]; // traffic keeps to the road itself: it comes and goes at the foot of the aansluiting (cars do not take the ramps) // where each carriageway's ramps meet the crossing road (along it)
   }
-  // progress u (0..1) along a slip at s, or -1 when s is not on it
-  const slipU = (q, s) => { const len = Math.abs(q.s1 - q.s0); let d = q.dir > 0 ? wrap(s - q.s0) : wrap(q.s0 - s); return d <= len ? d / len : -1; };
-  // the slip's lane centre, as |l|: a parallel lane along the road first, then a long S out to the afrit (or the reverse)
-  const slipL = (q, u) => { const k = q.kind === 'out' ? ss((u - 0.45) / 0.55) : 1 - ss(u / 0.55); return EDGE + LANE / 2 + 0.6 + k * SLIP_OFF; };
+
+  // ---- a spatial hash of every road's samples
+  const CELL = 28, grid = new Map(), key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
+  for (const r of roads) for (let i = 0; i < r.n; i++) { const k = key(Math.floor(r.P[i * 2] / CELL), Math.floor(r.P[i * 2 + 1] / CELL)); let a = grid.get(k); if (!a) grid.set(k, (a = [])); const last = a.length - 2; if (last < 0 || a[last] !== r.i) a.push(r.i, i); }
+  function around(x, z) { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), out = new Map(); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const a = grid.get(key(cx + dx, cz + dz)); if (a) for (let k = 0; k < a.length; k += 2) if (!out.has(a[k])) out.set(a[k], a[k + 1]); } return out; }
 
   // ---- build it
   const root = new THREE.Group(); root.visible = false; scene.add(root);
-  const lam = (o) => deps.lam(o);
-  // the tarmac texture across the road: lanes, dashes 3 m on 9 m off, edge lines, the middenberm
-  const TEX_W = 512, texV = 12;
-  const roadTex = (() => { const cv = document.createElement('canvas'); cv.width = TEX_W; cv.height = 64; const g = cv.getContext('2d'), X = (l) => (l + HW) / (2 * HW) * TEX_W;
-    g.fillStyle = '#4c4e52'; g.fillRect(0, 0, TEX_W, 64);
-    g.fillStyle = '#5a5a58'; g.fillRect(X(-MED), 0, X(MED) - X(-MED), 64); // the middenberm
-    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},.05)`; g.fillRect(Math.random() * TEX_W, Math.random() * 64, 2, 2); }
-    g.fillStyle = '#f2f0e8'; const line = (l, w = 0.15) => g.fillRect(X(l - w), 0, Math.max(1, X(l + w) - X(l - w)), 64), dash = (l) => g.fillRect(X(l - 0.08), 0, Math.max(1, X(l + 0.08) - X(l - 0.08)), 16);
-    for (const s of [1, -1]) { line(s * (MED + 0.3)); line(s * EDGE); for (let k = 1; k < 3; k++) dash(s * (MED + k * LANE)); }
-    const t = new THREE.CanvasTexture(cv); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  // a ribbon along the curve from s0 to s1 (s1 > s0, may pass LEN), lateral edges l0(s), l1(s), at height y
-  function ribbon(s0, s1, l0, l1, y = 0, uv = false) {
-    const n = Math.max(2, Math.ceil((s1 - s0) / STEP)), pos = [], uvs = [], idx = [];
-    for (let k = 0; k <= n; k++) { const s = s0 + (s1 - s0) * k / n, a = at(s), A = l0(s), B = l1(s);
-      pos.push(a.x + a.rx * A, y, a.z + a.rz * A, a.x + a.rx * B, y, a.z + a.rz * B); uvs.push(0, s / texV, 1, s / texV);
-      if (k) { const b = (k - 1) * 2; if (B > A) idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); else idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } } // facing up whichever way the edges run
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
-  }
-  const merge = (geos) => { // a plain merge (positions, normals, uvs when all have them)
-    let nv = 0, ni = 0; const hasUV = geos.every((g) => g.attributes.uv); for (const g of geos) { nv += g.attributes.position.count; ni += g.index.count; }
+  const merge = (geos) => { let nv = 0, ni = 0; const hasUV = geos.every((g) => g.attributes.uv); for (const g of geos) { nv += g.attributes.position.count; ni += g.index.count; }
     const P = new Float32Array(nv * 3), Nn = new Float32Array(nv * 3), U = hasUV ? new Float32Array(nv * 2) : null, I = new Uint32Array(ni); let ov = 0, oi = 0;
     for (const g of geos) { P.set(g.attributes.position.array, ov * 3); Nn.set(g.attributes.normal.array, ov * 3); if (U) U.set(g.attributes.uv.array, ov * 2); const ix = g.index.array; for (let k = 0; k < ix.length; k++) I[oi + k] = ix[k] + ov; ov += g.attributes.position.count; oi += ix.length; g.dispose(); }
     const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); if (U) out.setAttribute('uv', new THREE.BufferAttribute(U, 2)); out.setIndex(new THREE.BufferAttribute(I, 1)); return out; };
-  // the main road
-  { const m = new THREE.Mesh(ribbon(0, LEN, () => -HW, () => HW, 0.03, true), lam({ map: roadTex })); m.receiveShadow = true; root.add(m); }
-  // the slip roads (one mesh), with a white edge line on each side
-  { const tar = [], lines = [];
-    for (const q of SLIPS) { const a = Math.min(q.s0, q.s1), b = Math.max(q.s0, q.s1), len = b - a, u = (s) => (q.dir > 0 ? (s - q.s0) : (q.s0 - s)) / len, L = (s) => q.dir * slipL(q, Math.max(0, Math.min(1, u(s))));
-      tar.push(ribbon(a, b, (s) => L(s) - q.dir * 2.6, (s) => L(s) + q.dir * 2.6, 0.025));
-      for (const e of [-2.1, 2.1]) lines.push(ribbon(a, b, (s) => L(s) + q.dir * (e - 0.08), (s) => L(s) + q.dir * (e + 0.08), 0.045)); }
-    root.add(new THREE.Mesh(merge(tar), lam({ color: 0x4c4e52 }))); root.add(new THREE.Mesh(merge(lines), lam({ color: 0xf2f0e8 }))); }
-  // the rails: the middenberm (both sides) and the outer edges, interrupted where a slip road leaves or joins
-  { const geos = [], wall = (s0, s1, l) => { const n = Math.max(2, Math.ceil((s1 - s0) / STEP)), P = [], I = []; for (let k = 0; k <= n; k++) { const s = s0 + (s1 - s0) * k / n, a = at(s), x = a.x + a.rx * l, z = a.z + a.rz * l; P.push(x, 0.35, z, x, 0.78, z); if (k) { const b = (k - 1) * 2; I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); geos.push(g); };
-    wall(0, LEN, 0.25); wall(0, LEN, -0.25);
-    for (const dir of [1, -1]) { const gaps = SLIPS.filter((q) => q.dir === dir).map((q) => [Math.min(q.s0, q.s1), Math.max(q.s0, q.s1)]).sort((a, b) => a[0] - b[0]); let s = 0;
-      for (const [a, b] of gaps) { if (a > s + 8) wall(s, a, dir * (HW - 0.3)); s = Math.max(s, b); } if (s < LEN - 8) wall(s, LEN, dir * (HW - 0.3)); }
-    root.add(new THREE.Mesh(merge(geos), lam({ color: 0xb8bcc2, side: THREE.DoubleSide }))); }
-  // lamp masts in the middenberm, one arm over each carriageway
+  // a strip between two rows of points [x, y, z] (left row, right row, seen along the direction), facing up
+  function strip(A, B, vs) { const pos = [], uv = [], idx = []; for (let k = 0; k < A.length; k++) { pos.push(...A[k], ...B[k]); if (vs) uv.push(0, vs[k], 1, vs[k]); if (k) { const b = (k - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (vs) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+  const rows = (r, dl, dr, lift = 0, s0 = 0, s1 = r.L) => { const A = [], B = [], V = []; const n = Math.max(1, Math.ceil((s1 - s0) / STEP)); for (let k = 0; k <= n; k++) { const s = s0 + (s1 - s0) * k / n, a = at(r, s); A.push([a.x - a.tz * dl, a.y + lift, a.z + a.tx * dl]); B.push([a.x - a.tz * dr, a.y + lift, a.z + a.tx * dr]); V.push(s / 12); } return [A, B, V]; };
+  const tex = (draw, w = 256) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = 64; const g = cv.getContext('2d'); g.fillStyle = '#4c4e52'; g.fillRect(0, 0, w, 64); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},.05)`; g.fillRect(Math.random() * w, Math.random() * 64, 2, 2); } g.fillStyle = '#f2f0e8'; draw(g, w); const t = new THREE.CanvasTexture(cv); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t; };
+  // the A10: one ribbon across both carriageways and the middenberm
+  { const X = (l) => (l + HW) / (2 * HW) * 512, t = tex((g) => { g.fillStyle = '#5a5a58'; g.fillRect(X(-MED), 0, X(MED) - X(-MED), 64); g.fillStyle = '#f2f0e8'; const line = (l, w = 0.15) => g.fillRect(X(l - w), 0, Math.max(1, X(l + w) - X(l - w)), 64), dash = (l) => g.fillRect(X(l - 0.08), 0, Math.max(1, X(l + 0.08) - X(l - 0.08)), 16);
+      for (const s of [1, -1]) { line(s * (MED + 0.45)); line(s * (MED + 0.6 + 3 * LANE)); for (let k = 1; k < 3; k++) dash(s * (MED + 0.6 + k * LANE)); } }, 512);
+    const A = [], B = [], V = []; for (let s = 0; s <= C.L + 0.01; s += STEP) { const a = cAt(s); A.push([a.x - a.rx * HW, 0.03, a.z - a.rz * HW]); B.push([a.x + a.rx * HW, 0.03, a.z + a.rz * HW]); V.push(s / 12); }
+    const m = new THREE.Mesh(strip(A, B, V), lam({ map: t })); m.receiveShadow = true; root.add(m); }
+  // the crossing roads (2x2, a double line in the middle) and the ramps (one lane)
+  { const X = (d) => (d + KHW) / (2 * KHW) * 256, t = tex((g) => { const line = (d, w = 0.12) => g.fillRect(X(d - w), 0, Math.max(1, X(d + w) - X(d - w)), 64); line(-0.22, 0.09); line(0.22, 0.09); line(-2 * KLANE - 0.3); line(2 * KLANE + 0.3); for (const s of [1, -1]) g.fillRect(X(s * (KLANE + 0.1) - 0.07), 0, Math.max(1, X(0.14) - X(0)), 16); });
+    const kg = [], rg = [], lg = [];
+    for (const r of roads) { if (r.kind === 'cross') { const [A, B, V] = rows(r, -KHW, KHW, 0.035); kg.push(strip(A, B, V)); }
+      if (r.kind === 'afrit' || r.kind === 'oprit') { const A = [], B = []; for (let k = 0; k < r.n; k++) { const a = at(r, r.cum[k]), w = r.Wd[k]; A.push([a.x + a.tz * w, a.y + 0.028, a.z - a.tx * w]); B.push([a.x - a.tz * w, a.y + 0.028, a.z + a.tx * w]); } rg.push(strip(A, B)); for (const e of [-RHW + 0.5, RHW - 0.5]) { const [A2, B2] = rows(r, e - 0.08, e + 0.08, 0.05); lg.push(strip(A2, B2)); } } }
+    const km = new THREE.Mesh(merge(kg), lam({ map: t })); km.receiveShadow = true; root.add(km); root.add(new THREE.Mesh(merge(rg), lam({ color: 0x4c4e52 }))); root.add(new THREE.Mesh(merge(lg), lam({ color: 0xf2f0e8 }))); }
+  // the banks under everything that is raised (1 : 1.6), parapets on the viaducts, pillars in the middenberm, rails
+  { const bank = [], wall = [], K2 = deps.kit(), over = (x, z) => { const s = cNear(x, z), a = cAt(s); return Math.abs((x - a.x) * a.rx + (z - a.z) * a.rz) < HW + 3 && Math.hypot(x - a.x, z - a.z) < HW + 6; };
+    for (const r of roads) { if (r.kind === 'ring') continue;
+      for (const side of [-1, 1]) { let A = [], B = [], WA = [], WB = []; const flush = () => { if (A.length > 1) bank.push(side > 0 ? strip(A, B) : strip(B, A)); if (WA.length > 1) wall.push(strip(WA, WB)); A = []; B = []; WA = []; WB = []; };
+        for (let k = 0; k < r.n; k++) { const x = r.P[k * 2], z = r.P[k * 2 + 1], y = r.Y[k], hw = r.Wd[k], a = at(r, r.cum[k]), nx = -a.tz * side, nz = a.tx * side, ex = x + nx * hw, ez = z + nz * hw;
+          if (y < 0.08) { flush(); continue; }
+          if (over(x, z)) { if (A.length) { if (A.length > 1) bank.push(side > 0 ? strip(A, B) : strip(B, A)); A = []; B = []; } } else { A.push([ex, y + 0.02, ez]); B.push([ex + nx * y * 1.6, 0, ez + nz * y * 1.6]); }
+          const sk = r.cum[k], atJ = r.kind === 'cross' ? Math.abs(sk - r.X.sJ[1]) < RHW + 2.5 || Math.abs(sk - r.X.sJ[-1]) < RHW + 2.5 : r.kind === 'afrit' ? sk > r.L - KHW - 2 : sk < KHW + 2; // no parapet across a junction
+          if (y > 0.6 && !atJ) { WA.push([ex, y + 0.35, ez]); WB.push([ex, y + 0.95, ez]); } else if (WA.length) { if (WA.length > 1) wall.push(strip(WA, WB)); WA = []; WB = []; } }
+        flush(); } }
+    for (const X of EXITS) { const c = cAt(X.s); for (const l of [0, -(HW + 1.2), HW + 1.2]) for (const d of [-5, 5]) { const x = c.x + c.rx * l + c.tx * d, z = c.z + c.rz * l + c.tz * d; K2.box(1.1, DECK - 0.3, 1.1, 0x9a9a94, x, (DECK - 0.3) / 2, z, Math.atan2(c.tx, c.tz)); }
+      const k0 = at(X.K, X.K.sC - HW - 2), k1 = at(X.K, X.K.sC + HW + 2); K2.box(2 * KHW + 0.6, 0.7, Math.hypot(k1.x - k0.x, k1.z - k0.z), 0x8a8a84, (k0.x + k1.x) / 2, DECK - 0.38, (k0.z + k1.z) / 2, Math.atan2(k1.x - k0.x, k1.z - k0.z)); }
+    if (bank.length) { const m = new THREE.Mesh(merge(bank), lam({ color: 0x6f8f52 })); m.receiveShadow = true; root.add(m); }
+    // rails: the middenberm, and the outer edges where no ramp runs alongside
+    const rail = (l, s0, s1) => { const A = [], B = []; for (let s = s0; s <= s1 + 0.01; s += STEP) { const p = cPos(s, l); A.push([p[0], 0.35, p[1]]); B.push([p[0], 0.8, p[1]]); } if (A.length > 1) wall.push(strip(A, B)); };
+    rail(0.3, 0, C.L); rail(-0.3, 0, C.L);
+    for (const side of [1, -1]) { const gaps = EXITS.flatMap((X) => [[X.s - RAMP - 6, X.s - RAMP + PAR + 70], [X.s + RAMP - PAR - 70, X.s + RAMP + 6]]).map(([a, b]) => [wrap(a), wrap(b)]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]); let s = 0; for (const [a, b] of gaps) { if (a > s + 8) rail(side * (HW - 0.2), s, a); s = Math.max(s, b); } if (s < C.L - 8) rail(side * (HW - 0.2), s, C.L); }
+    root.add(new THREE.Mesh(merge(wall), lam({ color: 0xb8bcc2, side: THREE.DoubleSide }))); const pm = K2.build(); if (pm) { pm.castShadow = true; root.add(pm); } }
+  // lamp masts in the middenberm
   { const K = deps.kit(); K.cyl(0.1, 0.16, 11, 0x8a8e94, 0, 5.5, 0, 8); K.box(0.16, 0.1, 6.4, 0x8a8e94, 0, 10.9, 0); for (const s of [1, -1]) K.box(0.5, 0.12, 0.9, 0xfff4d0, 0, 10.95, s * 3.3);
-    const proto = K.build(), n = Math.floor(LEN / 55), inst = new THREE.InstancedMesh(proto.geometry, proto.material, n), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    for (let k = 0; k < n; k++) { const a = at(k * 55); q4.setFromAxisAngle(up, Math.atan2(a.rx, a.rz)); m4.compose(new THREE.Vector3(a.x, 0, a.z), q4, new THREE.Vector3(1, 1, 1)); inst.setMatrixAt(k, m4); }
-    inst.frustumCulled = false; root.add(inst); }
-  // the city beside the ring: ground tiles in the district's colour, houses with its roofs, water where the river crosses
-  { const tiles = [], houses = [], rnd = (() => { let s = 1987; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
-    const hex = (c) => new THREE.Color(c), key = (mx, my) => { const r = G.regionOf(mx, my); return r === 'start' && G.PIJP && G.inPoly(mx, my, G.PIJP.poly) ? 'pijp' : r; };
-    const ground = { ...PAL.ground, water: PAL.water };
-    for (let s = 0; s < LEN; s += 30) for (const side of [1, -1]) for (let l = HW + 32; l < 260; l += 30) { const [x, z] = pos(s, side * l), [mx, my] = toMap(x, z), r = key(mx, my); tiles.push([x, z, hex(ground[r] || PAL.land)]);
-      if (r === 'water' || l < HW + 40) continue; if (EXITS.some((X) => Math.abs(wrap(s - X.s + LEN / 2) - LEN / 2) < SLIP_IN + 20) && l < 90) continue;
+    const proto = K.build(), n = Math.floor(C.L / 55), inst = new THREE.InstancedMesh(proto.geometry, proto.material, n), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (let k = 0; k < n; k++) { const a = cAt(k * 55); q4.setFromAxisAngle(up, Math.atan2(a.rx, a.rz)); m4.compose(new THREE.Vector3(a.x, 0, a.z), q4, new THREE.Vector3(1, 1, 1)); inst.setMatrixAt(k, m4); } inst.frustumCulled = false; root.add(inst); }
+  // the city beside the roads: ground tiles in the district's colour, houses with its roofs, water where a river or a canal is crossed
+  { const tiles = new Map(), houses = [], trees = [], rnd = (() => { let s = 1987; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(), hex = (c) => new THREE.Color(c), ground = { ...PAL.ground, water: PAL.water };
+    const kind = (mx, my) => { const r = G.regionOf(mx, my); if (r === 'lampas') { const d = Math.hypot(mx - G.C0[0], my - G.C0[1]); if (G.CANALS.some((c) => Math.abs(d - c) < 3.4)) return 'water'; } return r === 'start' && G.inPoly(mx, my, G.PIJP.poly) ? 'pijp' : r; };
+    const onRoad = (x, z, m) => { for (const [ri, i0] of around(x, z)) { const r = roads[ri], q = near(r, x, z, i0, 10); if (q.q < q.hw + m + q.y * 1.6) return true; } return false; };
+    const put = (x, z, depth) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
+      if (r === 'water' || depth < 36 || onRoad(wx, wz, 16)) return;
       const P = PAL.roofs[r] || PAL.roofs.start, h = r === 'abd' ? 8 + rnd() * 6 : r === 'nosh' ? 6 + rnd() * 5 : r === 'para' ? 5 + rnd() * 4 : 10 + rnd() * 9, w = r === 'abd' ? 24 : r === 'nosh' ? 10 : 14;
-      if (rnd() < (r === 'nosh' ? 0.55 : 0.85)) houses.push([x + (rnd() - 0.5) * 8, z + (rnd() - 0.5) * 8, w * (0.7 + rnd() * 0.6), h, w * (0.7 + rnd() * 0.6), hex(P[Math.floor(rnd() * P.length)])]); }
-    const t = new THREE.InstancedMesh(new THREE.PlaneGeometry(31, 31).rotateX(-Math.PI / 2), lam({ color: 0xffffff }), tiles.length), m4 = new THREE.Matrix4();
-    tiles.forEach(([x, z, c], i) => { m4.makeTranslation(x, 0.005, z); t.setMatrixAt(i, m4); t.setColorAt(i, c); }); t.frustumCulled = false; t.receiveShadow = true; root.add(t);
+      if (rnd() < (r === 'nosh' ? 0.55 : 0.85)) houses.push([wx + (rnd() - 0.5) * 8, wz + (rnd() - 0.5) * 8, w * (0.7 + rnd() * 0.6), h, w * (0.7 + rnd() * 0.6), hex(P[Math.floor(rnd() * P.length)])]); };
+    for (let s = 0; s < C.L; s += 28) for (const side of [1, -1]) for (let l = HW + 20; l < 230; l += 28) { const [x, z] = cPos(s, side * l); put(x, z, l - HW); }
+    for (const X of EXITS) { const r = X.K; for (let s = 0; s < r.L; s += 26) for (const side of [1, -1]) for (let d = 26; d < 160; d += 26) { const [x, z] = pos(r, s, side * d); put(x, z, d + 12); } }
+    for (let s = 6; s < C.L; s += 17) for (const side of [1, -1]) { if (rnd() < 0.3) continue; const [x, z] = cPos(s, side * (HW + 6 + rnd() * 6)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 5)) continue; trees.push([x, z, 0.8 + rnd() * 0.5]); }
+    for (const X of EXITS) { const r = X.K; for (let s = 30; s < r.L; s += 19) for (const side of [1, -1]) { const a = at(r, s); if (a.y > 0.3) continue; const [x, z] = pos(r, s, side * (KHW + 3.5)), [mx, my] = toMap(x, z); if (kind(mx, my) === 'water' || onRoad(x, z, 1.5)) continue; trees.push([x, z, 0.75 + rnd() * 0.4]); } }
+    const T = [...tiles.values()], m4 = new THREE.Matrix4(), ti = new THREE.InstancedMesh(new THREE.PlaneGeometry(30.2, 30.2).rotateX(-Math.PI / 2), lam({ color: 0xffffff }), T.length);
+    T.forEach(([x, z, c], i) => { m4.makeTranslation(x, 0.005, z); ti.setMatrixAt(i, m4); ti.setColorAt(i, c); }); ti.frustumCulled = false; ti.receiveShadow = true; root.add(ti);
     const hb = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), lam({ color: 0xffffff }), houses.length);
     houses.forEach(([x, z, w, h, d, c], i) => { m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)); hb.setMatrixAt(i, m4); hb.setColorAt(i, c); }); hb.frustumCulled = false; hb.castShadow = true; root.add(hb);
-    // the grass verge under and beside the road
-    const verge = new THREE.Mesh(ribbon(0, LEN, () => -(HW + 16), () => HW + 16, 0.0), lam({ color: 0x6f8f52 })); verge.receiveShadow = true; root.add(verge);
-    const xs = PX.reduce((a, v) => [Math.min(a[0], v), Math.max(a[1], v)], [1e9, -1e9]), zs = PZ.reduce((a, v) => [Math.min(a[0], v), Math.max(a[1], v)], [1e9, -1e9]);
-    const base = new THREE.Mesh(new THREE.PlaneGeometry(xs[1] - xs[0] + 1200, zs[1] - zs[0] + 1200).rotateX(-Math.PI / 2), lam({ color: hex(PAL.ground.start) })); base.position.set((xs[0] + xs[1]) / 2, -0.02, (zs[0] + zs[1]) / 2); root.add(base);
-    root.userData.box = { x0: xs[0] - 400, x1: xs[1] + 400, z0: zs[0] - 400, z1: zs[1] + 400 };
-    // trees along the verges
-    const tr = [], K = deps.kit(); K.cyl(0.18, 0.26, 3, 0x5e4a36, 0, 1.5, 0, 6); K.geo(new THREE.SphereGeometry(2.4, 7, 5), 0x5f8a3c, 0, 5, 0); const tp = K.build();
-    for (let s = 6; s < LEN; s += 17) for (const side of [1, -1]) { if (EXITS.some((X) => Math.abs(wrap(s - X.s + LEN / 2) - LEN / 2) < SLIP_IN + 40)) continue; if (rnd() < 0.3) continue; const [x, z] = pos(s, side * (HW + 6 + rnd() * 6)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water') continue; tr.push([x, z, 0.8 + rnd() * 0.5]); }
-    const ti = new THREE.InstancedMesh(tp.geometry, tp.material, tr.length); tr.forEach(([x, z, k], i) => { m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(k, k, k)); ti.setMatrixAt(i, m4); }); ti.frustumCulled = false; root.add(ti);
-  }
-  // the motorways that leave at the knooppunten: the first few hundred metres, as on the map
-  { const geos = []; for (const h of G.HIGHWAYS.slice(1)) { if (!h.pts.some(([x, y]) => x > -50 && x < G.W + 50)) continue; const pts = h.pts.map(toW); let acc = 0;
-      for (let i = 1; i < pts.length && acc < 700; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l, w = 11; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([ax + nx * w, 0.02, az + nz * w, ax - nx * w, 0.02, az - nz * w, bx + nx * w, 0.02, bz + nz * w, bx - nx * w, 0.02, bz - nz * w], 3)); g.setIndex([0, 2, 1, 1, 2, 3]); g.computeVertexNormals(); geos.push(g); acc += l; } }
-    if (geos.length) root.add(new THREE.Mesh(merge(geos), lam({ color: 0x4c4e52 }))); }
-  // the signs: a gantry 500 m before every exit, the number on the puntstuk
-  const label = (X) => (X.e.kind === 'K' ? [X.e.hw, X.e.name.replace('Knooppunt ', 'Kp. '), X.e.dest ? '' : ''] : [X.e.id, X.e.to || X.e.name, '']);
+    const A = [], B = []; for (let s = 0; s <= C.L + 0.01; s += STEP * 2) { const a = cAt(s); A.push([a.x - a.rx * (HW + 22), 0, a.z - a.rz * (HW + 22)]); B.push([a.x + a.rx * (HW + 22), 0, a.z + a.rz * (HW + 22)]); }
+    const verge = new THREE.Mesh(strip(A, B), lam({ color: 0x6f8f52 })); verge.receiveShadow = true; root.add(verge);
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const r of roads) for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.P[i * 2]); x1 = Math.max(x1, r.P[i * 2]); z0 = Math.min(z0, r.P[i * 2 + 1]); z1 = Math.max(z1, r.P[i * 2 + 1]); }
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 1600, z1 - z0 + 1600).rotateX(-Math.PI / 2), lam({ color: hex(PAL.ground.start) })); base.position.set((x0 + x1) / 2, -0.03, (z0 + z1) / 2); root.add(base);
+    root.userData.box = { x0: x0 - 500, x1: x1 + 500, z0: z0 - 500, z1: z1 + 500 };
+    const K = deps.kit(); K.cyl(0.18, 0.26, 3, 0x5e4a36, 0, 1.5, 0, 6); K.geo(new THREE.SphereGeometry(2.4, 7, 5), 0x5f8a3c, 0, 5, 0); const tp = K.build(), tr = new THREE.InstancedMesh(tp.geometry, tp.material, trees.length);
+    trees.forEach(([x, z, k], i) => { m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(k, k, k)); tr.setMatrixAt(i, m4); }); tr.frustumCulled = false; root.add(tr); }
+  // ---- signs
+  const exLabel = (e) => (e.kind === 'K' ? e.hw : e.id), exName = (e) => (e.kind === 'K' ? e.name.replace('Knooppunt ', 'Kp. ') : e.to || e.name);
+  const nextOn = (dir, s, n = 2) => EXITS.map((X) => ({ X, d: dir > 0 ? wrap(X.s - s) : wrap(s - X.s) })).filter((q) => q.d > 40).sort((a, b) => a.d - b.d).slice(0, n);
   { const K = deps.kit();
+    const board = (lines, w, h, x, y, z, fx, fz, bg = '#14499a', fg = '#ffffff') => { const t = deps.signTex(lines.map(([tx, size, color]) => ({ t: tx, size, color: color || '#ffffff' })), bg, fg, 384, Math.round(384 * h / w)), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lam({ map: t, emissive: bg === '#14499a' ? 0x0a2040 : 0x101010 })); m.position.set(x, y, z); m.rotation.y = Math.atan2(fx, fz); root.add(m); };
     for (const X of EXITS) for (const dir of [1, -1]) {
-      const sg = X.s - dir * 520, a = at(sg), fx = -a.tx * dir, fz = -a.tz * dir, ry = Math.atan2(fx, fz), side = dir; // the board faces the oncoming traffic on its carriageway
-      const lc = side * (MED + LANE * 1.5), [cx, cz] = pos(sg, lc), legs = [side * (MED + 0.4), side * (HW - 0.2)];
-      for (const l of legs) { const [x, z] = pos(sg, l); K.box(0.4, 7.4, 0.4, 0x9a9ea6, x, 3.7, z); }
-      { const [x, z] = pos(sg, side * (MED + HW) / 2); K.box(0.3, 0.3, HW - MED, 0x9a9ea6, x, 7.2, z, Math.atan2(a.rx, a.rz)); }
-      const [t1, t2] = label(X), tex = deps.signTex([{ t: `${X.e.kind === 'K' ? '' : 'afrit '}${t1}`, size: 40, color: X.e.kind === 'K' ? '#ff6a7a' : '#ffe14a' }, { t: t2, size: 34, color: '#ffffff' }, { t: '500 m ↗', size: 28, color: '#ffffff' }], '#14499a', '#ffffff', 384, 192);
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), lam({ map: tex, emissive: 0x0a2040 })), [bx, bz] = pos(sg, side * (EDGE - LANE)); board.position.set(bx, 6.2, bz); board.rotation.y = ry; root.add(board);
-      // the number on the puntstuk where the afrit splits off
-      const sp = X.s - dir * 30, ap = at(sp), [px, pz] = pos(sp, side * (EDGE + 4.2)), nt = deps.signTex([{ t: X.e.kind === 'K' ? X.e.hw : X.e.id, size: 70, color: '#ffffff' }], X.e.kind === 'K' ? '#c8102e' : '#14499a', '#ffffff', 192, 128);
-      const num = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2), lam({ map: nt })); num.position.set(px, 1.6, pz); num.rotation.y = Math.atan2(-ap.tx * dir, -ap.tz * dir); root.add(num); K.box(0.12, 1.1, 0.12, 0x8a8e94, px, 0.55, pz);
+      // a gantry over the carriageway 500 m before the afrit, and the number on the puntstuk
+      const sg = X.s - dir * (RAMP + 300), a = cAt(sg), fx = -a.tx * dir, fz = -a.tz * dir;
+      for (const l of [dir * (MED + 0.4), dir * (HW - 0.2)]) { const [x, z] = cPos(sg, l); K.box(0.4, 7.4, 0.4, 0x9a9ea6, x, 3.7, z); }
+      { const [x, z] = cPos(sg, dir * (MED + HW) / 2); K.box(0.3, 0.3, HW - MED, 0x9a9ea6, x, 7.2, z, Math.atan2(a.rx, a.rz)); }
+      { const [x, z] = cPos(sg, dir * (HW - 5)); board([[`${X.e.kind === 'K' ? '' : 'afrit '}${exLabel(X.e)}`, 40, X.e.kind === 'K' ? '#ff6a7a' : '#ffe14a'], [exName(X.e), 34], ['300 m ↗', 28]], 6, 3, x, 6.2, z, fx, fz); }
+      { const sp = X.s - dir * (RAMP - PAR - 40), ap = cAt(sp), [x, z] = cPos(sp, dir * (HW + 2.4)); board([[exLabel(X.e), 70]], 1.8, 1.2, x, 1.6, z, -ap.tx * dir, -ap.tz * dir, X.e.kind === 'K' ? '#c8102e' : '#14499a'); K.box(0.12, 1.1, 0.12, 0x8a8e94, x, 0.55, z); }
+      // on the crossing road before each junction: which way round the ring each oprit goes
+      const J = at(X.K, X.sJ[dir]), nx = nextOn(dir, X.s + dir * RAMP, 2).map((q) => `${exLabel(q.X.e)} ${exName(q.X.e)}`);
+      for (const from of [1, -1]) { // from 1: coming from the outer side (s rising), -1: from the gate
+        const sb = X.sJ[dir] - from * 38; if (sb < 6 || sb > X.K.L - 6) continue; const b = at(X.K, sb), hx = b.tx * from, hz = b.tz * from, c = cAt(X.s), right = (c.tx * dir) * (-hz) + (c.tz * dir) * hx > 0;
+        const x = b.x - hz * (KHW + 1.6), z = b.z + hx * (KHW + 1.6); board([['A10', 40, '#ff6a7a'], [nx[0] || '', 26], [nx[1] || '', 26], [right ? 'rechts ↱' : '↰ links', 30, '#ffe14a']], 4.2, 3.2, x, b.y + 3.2, z, -hx, -hz); K.box(0.16, 3.2 + 1.6, 0.16, 0x8a8e94, x, b.y + 0.8, z); }
+      void J;
     }
-    const m = K.build(); if (m) root.add(m); }
+    // the stadsroutes: 80 signs, and the quarter's name at its gate
+    for (const X of EXITS) { const r = X.K; if (!X.e.road) continue;
+      for (let s = r.sC + FLAT + FALL + 20; s < r.L - 60; s += 260) for (const from of [1, -1]) { const b = at(r, s), hx = b.tx * from, hz = b.tz * from, x = b.x - hz * (KHW + 1.2), z = b.z + hx * (KHW + 1.2); board([['80', 150, '#1a1a1a']], 1.5, 1.5, x, 2.6, z, -hx, -hz, '#ffffff', '#d8202a'); K.box(0.12, 2.0, 0.12, 0x8a8e94, x, 1.0, z); }
+      const g = at(r, r.L - 14); for (const side of [-1, 1]) { const x = g.x - g.tz * side * (KHW + 2), z = g.z + g.tx * side * (KHW + 2); K.box(0.3, 5.2, 0.3, 0x8a8e94, x, 2.6, z); }
+      board([[X.e.to || X.e.name, 54, '#ffe14a'], ['welkom', 30]], 2 * KHW + 3, 2.4, g.x, 5.4, g.z, -g.tx, -g.tz);
+      const P = PAL.roofs[{ nosh: 'nosh', docks: 'abd', lampas: 'lampas', pijp: 'pijp', sand: 'para', home: 'start' }[X.e.dest[0]]] || PAL.roofs.start, e = at(r, r.L + 0); // a wall of the quarter's houses behind the gate
+      for (let i = -5; i <= 5; i++) { if (Math.abs(i) < 1) continue; const d = i * 9, x = e.x + e.tx * (14 + Math.abs(i) * 0.4) - e.tz * d, z = e.z + e.tz * (14 + Math.abs(i) * 0.4) + e.tx * d; K.box(8.6, 9 + (Math.abs(i * 7) % 4), 9, parseInt(P[Math.abs(i * 3) % P.length].slice(1), 16), x, 5, z, Math.atan2(e.tx, e.tz)); } }
+    const m = K.build(); if (m) { m.castShadow = true; root.add(m); } }
 
-  // ---- traffic: cars that keep their lane and speed, placed round the van, recycled when far behind or ahead
+  // ---- traffic
   const cars = [];
-  for (let i = 0; i < 26; i++) { const g = deps.makeCar ? deps.makeCar({}) : new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, 1.8), lam({ color: 0x8899aa })); root.add(g); cars.push({ g, half: (g.userData && g.userData.half) || 2.2, dir: i % 2 ? 1 : -1, lane: i % 3, s: 0, v: 24 + (i % 4) * 3, vv: 0 }); }
-  const laneL = (c) => c.dir * (MED + LANE / 2 + c.lane * LANE);
-  function placeCar(c, s) { c.s = wrap(s); c.vv = c.v; const [x, z] = pos(c.s, laneL(c)), a = at(c.s); c.g.position.set(x, 0, z); c.g.rotation.y = Math.atan2(-a.tz * c.dir, a.tx * c.dir); }
+  const mkCar = () => { const g = deps.makeCar ? deps.makeCar({}) : new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, 1.8), lam({ color: 0x8899aa })); root.add(g); return g; };
+  for (let i = 0; i < 22; i++) cars.push({ g: mkCar(), ring: true, r: CWAY[i % 2 ? 1 : -1], way: 1, lane: i % 3, s: 0, v: 24 + (i % 4) * 3, vv: 0 });
+  for (let i = 0; i < 14; i++) cars.push({ g: mkCar(), ring: false, r: null, way: i % 2 ? 1 : -1, lane: (i >> 1) % 2, s: 0, v: 17 + (i % 4) * 1.6, vv: 0 });
+  for (const c of cars) c.half = (c.g.userData && c.g.userData.half) || 2.2;
+  const laneD = (c) => (c.ring ? -CHW + 0.7 + LANE / 2 + c.lane * LANE : c.way * (KLANE / 2 + 0.25 + c.lane * KLANE));
+  function setCar(c) { const a = at(c.r, c.s), d = laneD(c); c.g.position.set(a.x - a.tz * d, a.y, a.z + a.tx * d); c.g.rotation.y = Math.atan2(-a.tz * c.way, a.tx * c.way);
+    if (!c.ring) { const k = Math.max(0.02, Math.min(1, (c.s - c.r.run[0]) / 10, (c.r.run[1] - c.s) / 10)); c.g.scale.setScalar(k); c.g.visible = c.r.run[1] - c.r.run[0] > 60; } } // (grows in and out at the ends of its run)
+  const ahead = (r, from, to) => (r.closed ? ((to - from + r.L * 1.5) % r.L) - r.L / 2 : to - from); // signed distance along r from 'from' to 'to'
 
   // ---- driving
-  const R = { on: false, dir: 1, i: null, side: 1, last: null, exitT: 0, target: null };
-  function start(o) { // o: { from: RING_EXITS entry, dir, target }
-    const X = EXITS.find((q) => q.e === o.from) || EXITS[0]; R.on = true; R.dir = o.dir || 1; R.target = o.target || null; root.visible = true;
-    const q = SLIPS.find((p) => p.X === X && p.dir === R.dir && p.kind === 'in'), s = q.s0 + R.dir * 30, [x, z] = pos(s, R.dir * slipL(q, 30 / SLIP_OUT)), a = at(s);
-    R.i = null; R.side = R.dir; R.exitT = 0;
-    cars.forEach((c, k) => placeCar(c, s + c.dir * R.dir * (60 + k * 37)));
-    return { x, z, h: Math.atan2(a.tx * R.dir, a.tz * R.dir), box: root.userData.box };
+  const R = { on: false, cur: null, s: 0, d: 0, y: 0, i: null, trip: null, busy: [] };
+  const lanePos = (r, s, way, lane = 1) => pos(r, s, way * (KLANE / 2 + 0.25 + lane * KLANE));
+  // put the van at an exit: at the gate of its quarter (or the far end of its motorway), heading for the ring
+  function start(o) {
+    const X = EXITS.find((q) => q.e === o.from) || EXITS[0], K = X.K, inner = X.e.kind !== 'K', s = inner ? K.L - 30 : 30, way = inner ? -1 : 1, p = lanePos(K, s, way), a = at(K, s);
+    R.on = true; R.cur = K; R.s = s; R.d = 0; R.y = p[2]; R.i = null; R.trip = o.trip || null; root.visible = true;
+    // traffic: the ring round the van's way in, the stadsroutes of where it starts and where it goes
+    const busy = [K, ...(o.trip && o.trip.exit ? [EXITS.find((q) => q.e === o.trip.exit).K] : [])].filter((r, i, arr) => arr.indexOf(r) === i); R.busy = busy;
+    let k = 0; for (const c of cars) { if (c.ring) { c.s = (ringSOf(c.r, X.s) + (k++ * 61) % 900 - 300 + c.r.L) % c.r.L; c.vv = c.v; } else { c.r = busy[k++ % busy.length]; const [a, b] = c.r.run; c.s = a + 4 + ((k * 137) % Math.max(20, b - a - 8)); c.vv = c.v; } setCar(c); }
+    return { x: p[0], z: p[1], y: p[2], h: Math.atan2(a.tx * way, a.tz * way), box: root.userData.box };
   }
+  const ringSOf = (r, sRing) => { const p = cPos(sRing, r.dir * CLC); return near(r, p[0], p[1], null).s; };
   function stop() { R.on = false; root.visible = false; }
-  // after the vehicle moved: keep it on the tarmac, run the traffic, and say which exit it took
+  function groundAt(x, z) { if (!R.on || !R.cur) return 0; const q = near(R.cur, x, z, R.i, 10); return q.q < q.hw + 4 ? q.y : R.y; }
+  // after the vehicle moved: keep it on the tarmac, run the traffic, and say what it reached
   function update(dt, B, hooks = {}) {
     if (!R.on) return null;
-    const L = locate(B.x, B.z, R.i); R.i = L.i;
-    // which side of the middenberm the van is on (it cannot cross it: the rail)
-    if (Math.abs(L.l) > MED + 0.5) R.side = Math.sign(L.l);
-    const dirHere = R.side; // the carriageway the van is on (+1 clockwise)
-    // where may it be: the road, or a slip road on its own side
-    let lo = R.side > 0 ? MED + 1.1 : -(HW - 1.0), hi = R.side > 0 ? HW - 1.0 : -(MED + 1.1), slip = null, su = -1;
-    for (const q of SLIPS) { if (q.dir !== dirHere) continue; const u = slipU(q, L.s); if (u < 0) continue;
-      const c = q.dir * slipL(q, u), a2 = c - 2.2, b2 = c + 2.2;
-      if (Math.abs(c) - EDGE < 6) { lo = Math.min(lo, a2); hi = Math.max(hi, b2); if (Math.abs(L.l - c) < 2.6) { slip = q; su = u; } }
-      else { const dSlip = Math.abs(L.l - c), dMain = L.l < lo ? lo - L.l : L.l > hi ? L.l - hi : 0; if (dSlip < dMain) { lo = a2; hi = b2; slip = q; su = u; } }
-      if (slip) break; }
-    if (L.l < lo || L.l > hi) { // the rail: back onto the tarmac, with a scrape
-      const l2 = Math.max(lo, Math.min(hi, L.l)), [x, z] = pos(L.s, l2); B.x = x; B.z = z; const sp = Math.abs(B.v); if (sp > 6 && hooks.scrape) hooks.scrape(sp); B.v *= 0.985; }
+    // which road is under the van, at the van's own height
+    let best = null, mine = null;
+    for (const [ri, i0] of around(B.x, B.z)) { const r = roads[ri], q = near(r, B.x, B.z, r === R.cur && R.i != null ? R.i : i0, r === R.cur ? 14 : 8); if (Math.abs(q.y - R.y) > 1.6) continue;
+      const end = !r.closed && (q.s <= 0.01 || q.s >= r.L - 0.01), inside = end ? q.q < 1.2 : Math.abs(q.d) <= q.hw;
+      if (r === R.cur) mine = { r, q, inside }; if (inside && (!best || Math.abs(q.d) / q.hw < Math.abs(best.q.d) / best.q.hw)) best = { r, q }; }
+    if (!mine) { const q = near(R.cur, B.x, B.z, null); mine = { r: R.cur, q, inside: Math.abs(q.d) <= q.hw && Math.abs(q.y - R.y) < 2 }; }
+    if (mine.inside) best = mine; // stay on the road you are on while it is under you
+    if (best) { R.cur = best.r; R.s = best.q.s; R.d = best.q.d; R.i = best.q.i; R.y = best.q.y; }
+    else { // off the tarmac: the rail (or the kerb) puts the van back on the edge of its road, with a scrape
+      const r = R.cur, q = mine.q, end = !r.closed && (q.s <= 0.01 || q.s >= r.L - 0.01);
+      if (end) { const d = Math.max(-q.hw + 0.05, Math.min(q.hw - 0.05, q.d)), p = pos(r, Math.max(0.5, Math.min(r.L - 0.5, q.s)), d); B.x = p[0]; B.z = p[1]; R.d = d; } // the end of a road: a wall across it
+      else { const k = (q.hw - 0.05) / Math.max(0.01, q.q); B.x = q.x + (B.x - q.x) * k; B.z = q.z + (B.z - q.z) * k; R.d = Math.sign(q.d) * (q.hw - 0.05); } // straight back towards the centre line (never along it: a van on the outside of a bend must keep moving)
+      R.s = q.s; R.i = q.i; R.y = q.y; const sp = Math.abs(B.v); if (sp > 6 && hooks.scrape) hooks.scrape(sp); B.v *= 0.985; }
     // traffic
-    const vanTravel = (s) => (dirHere > 0 ? wrap(s - L.s + LEN / 2) - LEN / 2 : -(wrap(s - L.s + LEN / 2) - LEN / 2)); // + ahead of the van, along its carriageway
+    const vr = R.cur, va = at(vr, R.s), cosv = Math.sin(B.h) * va.tx + Math.cos(B.h) * va.tz, vway = vr.kind === 'cross' ? (cosv >= 0 ? 1 : -1) : 1, vAlong = B.v * cosv, across = Math.abs(cosv) < 0.8; // the van along its road: which way, how fast, or turning across it
     for (const c of cars) {
-      const rel = c.dir * (wrap(c.s - L.s + LEN / 2) - LEN / 2); // + ahead of the van in the car's own direction
-      let want = c.v;
-      if (c.dir === dirHere) { const ahead = rel < 0 ? -rel : null; const vl = L.l; if (Math.abs(vl - laneL(c)) < 2.2 && rel < 0 && -rel < c.half + 2.6 + 12 + c.vv) want = Math.min(want, Math.max(0, B.v - 1)); void ahead; }
-      for (const o of cars) if (o !== c && o.dir === c.dir && o.lane === c.lane) { const d = c.dir * (wrap(o.s - c.s + LEN / 2) - LEN / 2); if (d > 0 && d < c.half + o.half + 10 + c.vv) want = Math.min(want, o.vv - 1); }
-      c.vv += Math.max(-12 * dt, Math.min(4 * dt, Math.max(0, want) - c.vv)); c.s = wrap(c.s + c.dir * c.vv * dt);
-      const t = c.dir * (wrap(c.s - L.s + LEN / 2) - LEN / 2) * (c.dir === dirHere ? 1 : -1); // distance ahead along the van's way
-      if (t < -180) placeCar(c, L.s + dirHere * (380 + Math.random() * 200)); else if (t > 650) placeCar(c, L.s - dirHere * (150 + Math.random() * 40));
-      else { const [x, z] = pos(c.s, laneL(c)), a = at(c.s); c.g.position.set(x, 0, z); c.g.rotation.y = Math.atan2(-a.tz * c.dir, a.tx * c.dir); }
-      // a touch with the van: the difference in speed counts
-      if (c.dir === dirHere && Math.abs(L.l - laneL(c)) < 2.0) { const d = c.dir * (wrap(c.s - L.s + LEN / 2) - LEN / 2); if (Math.abs(d) < c.half + 2.4) { const relv = Math.abs(B.v - c.vv); if (hooks.bump) hooks.bump(relv); if (d > 0) { B.v = Math.min(B.v, c.vv - 1); } else c.vv = Math.min(c.vv, B.v - 1); } }
+      let want = c.v; const r = c.r;
+      if (r === vr && Math.abs(R.d - laneD(c)) < (across ? 6.5 : 2.6)) { const gap = c.way * ahead(r, c.s, R.s); if (gap > 0 && gap < c.half + 2.6 + 12 + c.vv * 1.4) want = Math.min(want, c.way === vway && !across ? Math.max(0, Math.abs(B.v) - 1) : 0); } // the van is in front (or turning across): brake
+      for (const o of cars) if (o !== c && o.r === r && o.way === c.way && o.lane === c.lane) { const gap = c.way * ahead(r, c.s, o.s); if (gap > 0 && gap < c.half + o.half + 8 + c.vv) want = Math.min(want, o.vv - 1); }
+      if (c.hit > 0) c.hit -= dt;
+      c.vv += Math.max(-16 * dt, Math.min(4 * dt, Math.max(0, want) - c.vv)); c.s += c.way * c.vv * dt;
+      if (c.ring) { c.s = ((c.s % r.L) + r.L) % r.L; const ringCur = vr.kind === 'ring' ? vr : null, ref = ringCur === r ? R.s : null;
+        if (ref != null) { const t = ahead(r, ref, c.s); if (t < -200) { c.s = (ref + 380 + Math.random() * 220) % r.L; c.vv = c.v; } else if (t > 680) { c.s = (ref - 150 - Math.random() * 40 + r.L) % r.L; c.vv = c.v; } } }
+      else { const [a, b] = r.run; if (c.s > b) c.s = a + 0.5; else if (c.s < a) c.s = b - 0.5; // round and round: in at one end of the run, out at the other
+        if (vr.kind === 'cross' && (r !== vr || Math.abs(c.s - R.s) > 280)) { const [a2, b2] = vr.run, s2 = R.s + vway * (130 + Math.random() * 140), s3 = R.s - vway * (110 + Math.random() * 60), ok = (q) => q > a2 + 12 && q < b2 - 12; if (ok(s2) || ok(s3)) { c.r = vr; c.s = ok(s2) ? s2 : s3; c.vv = c.v; } } } // all of it on the road the van is on, never far from it 
+      setCar(c);
+      if (r === vr && Math.abs(R.d - laneD(c)) < 2.0) { const gap = ahead(r, R.s, c.s); if (Math.abs(gap) < c.half + 2.4) { // a touch
+        const head = c.way !== vway && !across, front = gap * vway > 0; // head-on; or the car is in front of the van
+        if (head) { if (!(c.hit > 0)) { if (hooks.bump) hooks.bump(Math.abs(vAlong - c.way * c.vv)); B.v *= 0.4; c.hit = 1.5; } c.vv = 0; }
+        else if (front && !across) { const rel = Math.abs(B.v) - c.vv; if (rel > 0 && hooks.bump) hooks.bump(rel); B.v = Math.sign(B.v || 1) * Math.min(Math.abs(B.v), Math.max(0, c.vv - 1)); } // the van ran into its back
+        else c.vv = Math.min(c.vv, Math.max(0, Math.abs(vAlong) - 1)); } } // it ran into the van (from behind, or while the van was turning): it brakes, no harm done
     }
-    void vanTravel;
-    // the afrit: the end of an uitvoegstrook
-    if (slip && slip.kind === 'out' && su > 0.96) { const X = slip.X; R.on = false; return { exit: X.e, dir: slip.dir }; }
-    R.last = { s: L.s, l: L.l, side: dirHere };
+    // what the van reached: the gate of a quarter, or the end of a motorway
+    if (vr.kind === 'cross') { const X = vr.X; if (X.e.road && R.s > vr.L - 9) { R.on = false; return { type: 'gate', exit: X.e }; } if (X.e.kind === 'K' && R.s < 12) { R.on = false; return { type: 'motorway', exit: X.e }; } }
     return null;
   }
-  // what the HUD says: the next exits on the van's carriageway
-  function next(n = 2) {
-    if (!R.last) return []; const { s, side } = R.last;
-    return EXITS.map((X) => ({ X, d: side > 0 ? wrap(X.s - s) : wrap(s - X.s) })).filter((q) => q.d > 25).sort((a, b) => a.d - b.d).slice(0, n).map((q) => ({ e: q.X.e, d: q.d }));
+  // ---- where to next (the yellow light, the HUD, and the test autopilot): the end of the stretch the van is on
+  function guide() {
+    if (!R.cur || !R.trip) return null; const r = R.cur, T = R.trip, XT = EXITS.find((q) => q.e === T.exit), goalEnd = (K) => (K.X.e.kind === 'K' ? 12 : K.L - 9);
+    const P = (road, s, d = 0) => { const p = pos(road, s, d); return { x: p[0], z: p[1] }; };
+    if (r.kind === 'ring') { const ramp = XT.ramps['afrit' + r.dir], p0 = at(ramp, 0), sg = near(r, p0.x, p0.z, null).s, d = ahead(r, R.s, sg);
+      if (d < 0 && d > -(PAR + 70)) return { road: r, s: R.s, way: 1, dist: 0, ...P(ramp, -d + 25), next: P(ramp, -d + 45), label: `afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: CHW - 2.5 - LANE / 2 }; // alongside the uitvoegstrook: keep pointing into it
+      return { road: r, s: sg, way: 1, dist: d < -5 ? d + r.L : d, ...P(ramp, 10), next: P(ramp, 55), label: `afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: CHW - 2.5 - LANE / 2 }; }
+    if (r.kind === 'afrit') { const K = r.X.K, sJ = r.X.sJ[r.dir];
+      if (r.X === XT) { const way = goalEnd(K) > sJ ? 1 : -1; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(K, sJ + way * 22, way * (KLANE + 0.25)), next: P(K, sJ + way * 30, way * (KLANE + 0.25)), label: `${way * r.dir > 0 ? 'rechts' : 'links'}: ${exName(T.exit)}`, lane: 0, slow: 9 }; }
+      const op = r.X.ramps['oprit' + r.dir]; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(op, 14), next: P(op, 26), label: 'rechtdoor: terug de A10 op', lane: 0, slow: 9 }; }
+    if (r.kind === 'oprit') { const c = CWAY[r.dir], e = at(r, r.L), sc = near(c, e.x, e.z, null).s; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(c, sc + 30, CHW - 2.5 - LANE / 2), next: P(c, sc + 50, CHW - 2.5 - LANE / 2), label: 'A10', lane: 0 }; }
+    // a crossing road: on to the gate if this is the one, else to the oprit that goes the right way round
+    const X = r.X;
+    if (X === XT) { const sg = goalEnd(r), way = sg > R.s ? 1 : -1; return { road: r, s: sg, way, dist: Math.abs(sg - R.s), ...P(r, sg, way * (KLANE + 0.25)), next: P(r, sg, way * (KLANE + 0.25)), label: exName(T.exit), lane: way * (KLANE / 2 + 0.25 + KLANE), goal: true }; }
+    const dir = X.e === T.from.e || X.e === T.from ? T.dir : shorter(X, XT), sJ = X.sJ[dir], way = sJ > R.s ? 1 : -1, op = X.ramps['oprit' + dir];
+    return { road: r, s: sJ - way * 5, way, dist: Math.abs(sJ - R.s), ...P(op, 12), next: P(op, 24), label: `oprit A10 → ${nextOn(dir, X.s + dir * RAMP, 1).map((q) => `${exLabel(q.X.e)} ${exName(q.X.e)}`)[0] || ''}`, lane: way * (KLANE / 2 + 0.25 + KLANE), slow: 9 };
   }
-  const ringKm = (from, to, dir) => { const A = EXITS.find((q) => q.e === from), B2 = EXITS.find((q) => q.e === to); if (!A || !B2) return 0; return (dir > 0 ? wrap(B2.s - A.s) : wrap(A.s - B2.s)) / 1000; };
-  // where to steer at s to take exit e (for the test autopilot): its uitvoegstrook when in it, else the slow lane
-  function aimL(s, side, e) { for (const q of SLIPS) { if (q.dir !== side || q.kind !== 'out' || q.X.e !== e) continue; const u = slipU(q, s); if (u >= 0) return side * slipL(q, Math.min(1, u + 0.04)); } return side * (MED + LANE * 2.5); }
-  return { start, stop, update, next, ringKm, aimL, get on() { return R.on; }, get side() { return R.last ? R.last.side : R.dir; }, LEN, root, at, locate, pos, EXITS, SLIPS };
+  const shorter = (A, B2) => (wrap(B2.s - A.s) <= C.L / 2 ? 1 : -1);
+  // what the HUD says
+  function hud() {
+    if (!R.cur) return ''; const r = R.cur, fmt = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.max(0, Math.round(d / 10) * 10)} m`), tag = (e) => (e.kind === 'K' ? `<span class="an">${e.hw}</span>` : `<span class="an" style="background:#14499a">${e.id}</span>`), g = guide();
+    if (r.kind === 'ring') { const sR = ringS(r, R.s), nx = nextOn(r.dir, sR, 3), mine = R.trip && nx.find((q) => q.X.e === R.trip.exit); return `<span class="an">A10</span> ${nx.map((q) => `${tag(q.X.e)} ${fmt(q.d - RAMP)}`).join(' · ')}${R.trip && !mine ? ` · <small>jouw afrit: ${exLabel(R.trip.exit)} ${exName(R.trip.exit)}</small>` : ''}`; }
+    if (r.kind === 'cross') return `${r.X.e.kind === 'K' ? `<span class="an">${r.X.e.hw}</span>` : `${tag(r.X.e)} ${r.X.e.street} · <b>80</b>`} · ${g ? `${g.label} ${fmt(g.dist)}` : ''}`;
+    return `${r.name} · ${g ? g.label : ''}`;
+  }
+  const tripM = (T) => ({ ring: T.units * SC, road: (EXITS.find((q) => q.e === T.from).K.L - 70) + (EXITS.find((q) => q.e === T.exit).K.L - 70) });
+  return { start, stop, update, guide, hud, groundAt, tripM, get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
 }

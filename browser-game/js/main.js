@@ -4816,7 +4816,7 @@ function parkOofBay() { oof.position.set(OOF_BAY.x, 0, OOF_BAY.z); oof.rotation.
 function driveOof() {
   if (!oofVeh || mission.active || tripOn() || fiets.riding() || !oof.visible) return;
   fiets.mount(oofVeh); if (fiets.current !== oofVeh) return; oofT = 0; opritAsk = false;
-  if (tripPlan) { if (buurt) buurt.setPoint(opritX(), RC + 1.5, `A10 · ${tripPlan.o.to}`); toast(tripPlan.o.to.toUpperCase(), `Drive <b>east</b> along the kade to the <b>A10 oprit</b> (the arrow). The snelweg takes you to ${tripPlan.o.to}.`, 4.5); }
+  if (tripPlan) { if (buurt) buurt.setPoint(opritX(), RC + 1.5, `A10 · ${tripPlan.o.to}`); toast(tripPlan.o.to.toUpperCase(), `Drive <b>east</b> along the kade to its end (the arrow): the <b>Eddylaan</b> takes you to the <b>A10</b>, and the A10 to ${tripPlan.o.to}.`, 4.5); }
   else toast('OOFMOBIEL', 'Drive anywhere in Kipkruidenkwartier and park where you like (<b>E</b> to get out). The other districts are down the <b>A10</b>: the oprit is at the east end of the kade.', 4.5);
 }
 { const startIn = oofDrive.start; oofDrive.start = (o) => { // the outermost wrapper: a trip from home waits for Eddy at the oprit
@@ -4826,7 +4826,7 @@ function driveOof() {
   tripPlan = { o, cue: johan.driveCue() }; // Johan's Miata only meets the van on the kade (js/johan.js)
   const riding = fiets.current === oofVeh;
   if (buurt) { if (riding) buurt.setPoint(opritX(), RC + 1.5, `A10 · ${o.to}`); else buurt.setPoint(oof.position.x, oof.position.z + 2.6, 'Oofmobiel'); }
-  toast(`ROUTE · ${o.to.toUpperCase()}`, riding ? `East along the kade to the <b>A10 oprit</b>, then the snelweg to ${o.to}.` : `Get in the <b>Oofmobiel</b> and drive east along the kade to the <b>A10 oprit</b>. The snelweg takes you to ${o.to}.`, 5);
+  toast(`ROUTE · ${o.to.toUpperCase()}`, riding ? `East along the kade to its end, the Eddylaan to the <b>A10</b>, then on to ${o.to}.` : `Get in the <b>Oofmobiel</b> and drive east to the end of the kade. The Eddylaan takes you to the <b>A10</b>, and the A10 to ${o.to}.`, 5);
   updateObjective(); return true;
 };
 oofDrive.go = (o) => startIn(o); }
