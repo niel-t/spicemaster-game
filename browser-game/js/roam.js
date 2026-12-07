@@ -177,7 +177,7 @@ export function createRoam(deps) {
   function steps(c) {
     const S = []; if (c.backOnly) { backSteps(S, c); return S; }
     const { north, south } = c.plan, low = deps.low;
-    S.push(() => { const g = deps.streetPiece(c.a, c.b); scene.add(g); });
+    { const sp = deps.streetPieceSteps(c.a, c.b, 4); S.push(() => { sp.steps[0](); scene.add(sp.g); }); for (const f of sp.steps.slice(1)) S.push(f); } // the street itself over six frames: ~20 ms in one was the worst frame walking in
     for (const h of north) {
       const joint = h === c.jointHouse, sign = joint ? c.jointSign : c.signs[h.k] || null;
       S.push(() => { deps.house(h.x, NZ, h.w, 9, joint ? 10.5 : 9 + ((h.k + c.seed) % 4) * 1.1, 0, h.k + c.seed, sign); deps.solid(h.x - h.w / 2, h.x + h.w / 2, -15.5, -6.5); });
