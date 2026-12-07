@@ -538,72 +538,84 @@ export function makeKangoo(THREE, canvasTex, opts = {}) {
   const body = new THREE.Group(); g.add(body);
   const white = new THREE.MeshPhysicalMaterial({ color: opts.paint ?? 0xbfbdb6, metalness: 0, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.1 });
   const S = {
-    key: 'kangoo', W: 1.82, wr: 0.31, sill: 0.37, belt: 1.08, roofY: 1.8, zF: 2.08, zR: -2.06, kT: 0.08, kN: 0.12, noseLen: 0.75, bev: 0.12, bs: 0.06, tyreIn: 0.05, cover: true,
-    arches: [{ z: 1.34, y: 0.31, R: 0.43 }, { z: -1.36, y: 0.31, R: 0.43 }],
-    upper: [[-2.0, 0.37, 0.05], [-2.02, 1.0, 0], [-1.97, 1.73, 0.18], [0.3, 1.76, 0.3], [0.5, 1.7, 0.08], [1.3, 1.04, 0.14], [1.86, 0.92, 0.26], [2.02, 0.7, 0.14], [2.04, 0.37, 0.04]],
-    liv: { z0: 0.1, z1: -1.92, y0: 0.76, y1: 1.64 }, handles: [[0.02, 0.98]],
+    // (2026-12-07) proportions from Tristan's Kangoo drawing: 4.49 m over bumpers, 2.72 m wheelbase, 0.97 m front / 0.83 m rear
+    // overhang, 1.86 m wide, 1.85 m tall; a long bonnet that runs into a steeply raked windscreen, a near-upright tail
+    key: 'kangoo', W: 1.86, wr: 0.33, sill: 0.33, belt: 1.13, roofY: 1.77, zF: 2.17, zR: -2.14, kT: 0.07, kN: 0.14, noseLen: 0.8, bev: 0.13, bs: 0.06, tyreIn: 0.05, cover: true,
+    arches: [{ z: 1.29, y: 0.33, R: 0.45 }, { z: -1.43, y: 0.33, R: 0.45 }],
+    upper: [[-2.14, 0.33, 0.05], [-2.13, 1.17, 0], [-2.07, 1.77, 0.2], [0.44, 1.67, 0.3], [1.21, 1.14, 0.12], [2.08, 0.95, 0.22], [2.17, 0.74, 0.12], [2.17, 0.33, 0.04]],
+    liv: { z0: -0.28, z1: -1.88, y0: 0.74, y1: 1.62 }, handles: [[-0.43, 0.99]],
   };
   const T = vanTools(THREE, body, S), { D, add, sidePoly, gapPath, slopePoly, proj } = T, X = D.X, bs = S.bs;
   T.body = vanBody(THREE, body, S, T, white);
-  const ws0 = [1.3 + bs * 0.7, 1.04 + bs * 0.7], ws1 = [0.5 + bs * 0.7, 1.7 + bs * 0.7], wsL = Math.hypot(ws1[0] - ws0[0], ws1[1] - ws0[1]);
+  const ws0 = [1.21 + bs * 0.7, 1.14 + bs * 0.7], ws1 = [0.62 + bs * 0.7, 1.545 + bs * 0.7], wsL = Math.hypot(ws1[0] - ws0[0], ws1[1] - ws0[1]);
   slopePoly(ws0, ws1, [[-0.8, 0.02, 0.1], [0.8, 0.02, 0.1], [0.74, wsL - 0.03, 0.14], [-0.74, wsL - 0.03, 0.14]], 0.004, V.seal);
   slopePoly(ws0, ws1, [[-0.74, 0.07, 0.09], [0.74, 0.07, 0.09], [0.68, wsL - 0.07, 0.12], [-0.68, wsL - 0.07, 0.12]], 0.008, V.glass);
-  for (const [x, a] of [[-0.38, 0.1], [0.34, 0.14]]) { const wp = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.02, 0.022), V.trimDark); wp.position.set(x, ws0[1] + 0.05, ws0[0] - 0.05); wp.rotation.set(-0.9, 0, a); add(wp); }
-  const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.03, 0.12), V.trimDark); cowl.position.set(0, ws0[1] + 0.005, ws0[0] + 0.02); cowl.rotation.x = -0.3; add(cowl);
+  for (const [x, a] of [[-0.38, 0.1], [0.34, 0.14]]) { const wp = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.02, 0.022), V.trimDark); wp.position.set(x, ws0[1] + 0.05, ws0[0] - 0.05); wp.rotation.set(-0.95, 0, a); add(wp); }
+  const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.03, 0.12), V.trimDark); cowl.position.set(0, ws0[1] + 0.005, ws0[0] + 0.02); cowl.rotation.x = -0.25; add(cowl);
   for (const sx of [-1, 1]) {
-    const glass = [[0.24, 1.1], [1.16, 1.1], [0.56, 1.62], [0.24, 1.62]];
-    sidePoly(glass.map(([z, y]) => [z + (z > 0.8 ? 0.03 : -0.03), y + (y > 1.4 ? 0.03 : -0.03)]), sx, 0.002, V.seal, 0.07);
+    const glass = [[-0.19, 1.14], [0.84, 1.14], [0.44, 1.63], [-0.19, 1.63]];
+    sidePoly(glass.map(([z, y]) => [z + (z > 0.3 ? 0.03 : -0.03), y + (y > 1.4 ? 0.03 : -0.03)]), sx, 0.002, V.seal, 0.07);
     sidePoly(glass, sx, 0.006, V.glass, 0.06);
-    // gaps: front door (with its shut line rising up the A-pillar), sliding door with its rail, fuel flap
-    gapPath([[0.9, 0.42], [0.92, 0.84], [1.3, 1.02], [0.52, 1.72]], sx);
-    gapPath([[0.52, 1.73], [0.18, 1.73], [0.18, 0.42]], sx);
-    gapPath([[0.12, 0.42], [0.12, 1.69], [-0.92, 1.69], [-0.92, 0.42]], sx);
-    // the Kangoo's wide black protective strip low down the doors
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.17, 1.76), V.trim); strip.position.set(sx * X(S.W / 2 + 0.012, 0.62, 0), 0.62, -0.03); add(strip, true);
-    for (const [z, y] of [[0.36, 0.98], ...S.handles]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.17), V.trimDark); h.position.set(sx * X(S.W / 2 + 0.016, y, z), y, z); add(h); }
-    const mi = vanMirror(THREE, sx); mi.scale.setScalar(0.85); mi.position.set(sx * X(S.W / 2, 1.16, 1.12), 1.16, 1.12); add(mi);
-    const rep = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.035, 0.08), V.amberLens); rep.position.set(sx * X(S.W / 2 + 0.008, 0.82, 1.5), 0.82, 1.5); add(rep);
+    sidePoly([[0.88, 1.13, 0.01], [1.14, 1.13, 0.02], [0.88, 1.37, 0.02]], sx, 0.004, V.seal); // the black sail ahead of the door glass
+    // gaps: front door (shut line up the A-pillar), sliding door that steps round the rear arch
+    gapPath([[0.87, 0.54], [0.88, 1.12], [1.22, 1.16], [0.5, 1.65]], sx);
+    gapPath([[0.5, 1.65], [-0.25, 1.65], [-0.25, 0.42]], sx);
+    gapPath([[-0.31, 0.42], [-0.31, 1.65], [-1.17, 1.65], [-1.17, 0.8], [-1.0, 0.64], [-0.93, 0.42]], sx);
+    for (const [z, y] of [[-0.07, 0.99], ...S.handles]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.17), V.trimDark); h.position.set(sx * X(S.W / 2 + 0.016, y, z), y, z); add(h); }
+    const mi = vanMirror(THREE, sx, V.trim); mi.scale.setScalar(0.85); mi.position.set(sx * X(S.W / 2, 1.22, 0.96), 1.22, 0.96); add(mi);
+    const rep = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.035, 0.08), V.amberLens); rep.position.set(sx * X(S.W / 2 + 0.008, 0.86, 1.62), 0.86, 1.62); add(rep);
   }
-  // nose: big swept-back headlights up the bonnet corners, a slim grille with a chrome badge, a deep black bumper
-  const frontZ = 2.02 + bs;
+  // nose: long slim headlights that sweep back over the wing corners, a black grille with two chrome bars, a big black bumper
+  const frontZ = 2.17 + bs;
   for (const sx of [-1, 1]) {
-    proj([[sx * 0.3, 0.68, 0.04], [sx * 0.8, 0.66, 0.06], [sx * 0.88, 0.8, 0.08], [sx * 0.84, 0.95, 0.06], [sx * 0.52, 0.86, 0.1]], 1, lampTex(THREE, canvasTex, 'headK'));
+    proj([[sx * 0.35, 0.83, 0.02], [sx * 0.82, 0.8, 0.04], [sx * 0.9, 0.88, 0.05], [sx * 0.84, 0.97, 0.04], [sx * 0.37, 0.93, 0.02]], 1, lampTex(THREE, canvasTex, 'headK'));
   }
-  { proj([[-0.27, 0.7, 0.03], [0.27, 0.7, 0.03], [0.27, 0.78, 0.03], [-0.27, 0.78, 0.03]], 1, V.mesh(4, 1), 0.004);
-    const em = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 20), K.chrome); em.rotation.set(Math.PI / 2, 0, 0); em.scale.set(1.3, 1, 0.8); em.position.set(0, 0.79, frontZ - 0.035); add(em); }
-  const bumper = (zFront, zBack, y0, h, half, mat) => {
-    const sh = roundPoly(THREE, [[-half, -zBack, 0.03], [half, -zBack, 0.03], [half, -(zFront - 0.24), 0.16], [half - 0.22, -zFront, 0.2], [-half + 0.22, -zFront, 0.2], [-half, -(zFront - 0.24), 0.16]]);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 6 }); geo.rotateX(-Math.PI / 2); geo.translate(0, y0, 0);
+  proj([[-0.34, 0.81, 0.02], [0.34, 0.81, 0.02], [0.36, 0.95, 0.03], [-0.36, 0.95, 0.03]], 1, V.mesh(4, 1), 0.004);
+  for (const y of [0.85, 0.9]) proj([[-0.33, y - 0.008, 0.004], [0.33, y - 0.008, 0.004], [0.33, y + 0.008, 0.004], [-0.33, y + 0.008, 0.004]], 1, K.chrome, 0.01);
+  proj([[-0.06, 0.84, 0.03], [0.06, 0.84, 0.03], [0.06, 0.92, 0.03], [-0.06, 0.92, 0.03]], 1, K.chrome, 0.014); // a plain badge, no maker's diamond
+  // bumpers wrap round to the arches following the body's taper in plan (as on the Oofmobiel)
+  const bumper = (zEnd, zArch, y0, h, r, mat) => {
+    const dir = Math.sign(zEnd), zE = zEnd - dir * 0.12;
+    const outline = (o) => {
+      const hw = (z) => X(S.W / 2, y0 + h / 2, z) + 0.02 + o, ze = zEnd + dir * o, R = [];
+      for (let k = 1; k <= 6; k++) { const z = zArch + (zE - zArch) * k / 6; R.push([hw(z), z, 0.3]); }
+      const cw = hw(zE) - 0.05;
+      return [[-hw(zArch), zArch, 0], [hw(zArch), zArch, 0], ...R, [cw, ze, r], [-cw, ze, r], ...R.reverse().map(([x, z, rr]) => [-x, z, rr])];
+    };
+    const geo = new THREE.ExtrudeGeometry(roundPoly(THREE, outline(0).map(([x, z, rr]) => [x, -z, rr])), { depth: h, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 8 }); geo.rotateX(-Math.PI / 2); geo.translate(0, y0, 0);
     return add(new THREE.Mesh(geo, mat), true);
   };
-  bumper(frontZ + 0.08, 1.7, 0.24, 0.4, S.W / 2 + 0.025, V.trim);
-  { const it = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.16), V.mesh(7, 1.2)); it.position.set(0, 0.4, frontZ + 0.115); add(it); }
-  for (const sx of [-1, 1]) { const fg = lampUnit(THREE, 0.1, 0.1, 0.04, 0.05, V.lensClear, { bowls: [[0, 0.035]] }); fg.position.set(sx * 0.66, 0.4, frontZ + 0.09); fg.rotation.y = sx * 0.25; add(fg); }
-  { const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.1), K.plate(opts.plate || 'SH-00-KI')); pf.position.set(0, 0.56, frontZ + 0.125); add(pf); }
-  // rear: asymmetric barn doors (60/40) with glass, tail lights on the pillars, black bumper, plate, Kangoofie badge
-  const rearZ = -2.02 - bs;
-  const rear = (w, h, x, y, mat, dz = 0, r = 0.05) => { const s = roundPoly(THREE, [[-w / 2, -h / 2, r], [w / 2, -h / 2, r], [w / 2, h / 2, r], [-w / 2, h / 2, r]]); const m = new THREE.Mesh(new THREE.ShapeGeometry(s, 5), mat); m.rotation.y = Math.PI; m.position.set(x, y, rearZ - dz); return add(m); };
-  const split = -0.14; // seen from behind the wide door is on the left
-  rear(0.78, 0.46, 0.27, 1.38, V.seal, 0.003, 0.07); rear(0.72, 0.4, 0.27, 1.38, V.glass, 0.006, 0.06);
-  rear(0.5, 0.46, -0.44, 1.38, V.seal, 0.003, 0.07); rear(0.44, 0.4, -0.44, 1.38, V.glass, 0.006, 0.06);
-  rear(0.012, 1.3, split, 1.06, V.gap, 0.007, 0);
-  for (const y of [0.42, 1.68]) rear(1.42, 0.01, 0, y, V.gap, 0.007, 0);
-  { const h = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.04), V.trimDark); h.position.set(split + 0.14, 1.06, rearZ - 0.015); add(h); }
+  const bF = frontZ + 0.07, bFace = bF + 0.03;
+  bumper(bF, 1.78, 0.28, 0.5, 0.16, V.trim);
+  { const it = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.14), V.mesh(7, 1.2)); it.position.set(0, 0.42, bFace + 0.004); add(it); }
   for (const sx of [-1, 1]) {
-    proj([[sx * 0.72, 0.78, 0.03], [sx * 0.88, 0.78, 0.03], [sx * 0.87, 1.32, 0.06], [sx * 0.72, 1.32, 0.04]], -1, lampTex(THREE, canvasTex, 'tail'));
-  }
-  { const b3 = lampUnit(THREE, 0.26, 0.04, 0.03, 0.015, V.redLens); b3.rotation.y = Math.PI; b3.position.set(0, 1.71, rearZ + 0.012); add(b3); }
-  bumper(-rearZ + 0.1, 1.85, 0.24, 0.36, S.W / 2 * 0.975 + 0.03, V.trim).rotation.y = Math.PI;
-  { const pb = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.1), K.plate(opts.plate || 'SH-00-KI')); pb.rotation.y = Math.PI; pb.position.set(0.3, 0.84, rearZ - 0.008); add(pb); }
-  { const bd = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.09), badgeM(THREE, canvasTex, 'Kangoofie')); bd.rotation.y = Math.PI; bd.position.set(-0.42, 1.06, rearZ - 0.009); add(bd); }
-  // roof: two shallow pressed channels, and Shooki's roof logo for the camera up top
-  for (const x of [-0.42, 0.42]) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.015, 2.2), white); ch.position.set(x, 1.76 + bs + 0.004, -0.8); T.skin(add(ch)); }
+    const rc = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), V.trimDark); rc.position.set(sx * 0.64, 0.46, bFace + 0.003); add(rc);
+    const fg = lampUnit(THREE, 0.1, 0.06, 0.04, 0.04, V.lensClear, { bowls: [[0, 0.025]] }); fg.position.set(sx * 0.64, 0.46, bFace + 0.012); add(fg); }
+  { const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.1), K.plate(opts.plate || 'SH-00-KI')); pf.position.set(0, 0.64, bFace + 0.006); add(pf); }
+  // rear: asymmetric barn doors (60/40) with glass, tall tail lights wrapping round the corners, a black handle bar, black bumper
+  const rearZ = -2.13 - bs;
+  const rear = (w, h, x, y, mat, dz = 0, r = 0.05) => { const s = roundPoly(THREE, [[-w / 2, -h / 2, r], [w / 2, -h / 2, r], [w / 2, h / 2, r], [-w / 2, h / 2, r]]); const m = new THREE.Mesh(new THREE.ShapeGeometry(s, 5), mat); m.rotation.y = Math.PI; m.position.set(x, y, rearZ - dz); return add(m); };
+  const rbox = (cx, cy, w, h, r) => [[cx - w / 2, cy - h / 2, r], [cx + w / 2, cy - h / 2, r], [cx + w / 2, cy + h / 2, r], [cx - w / 2, cy + h / 2, r]];
+  const split = -0.14; // seen from behind the wide door is on the left
+  proj(rbox(0.27, 1.4, 0.78, 0.44, 0.07), -1, V.seal, 0.004); proj(rbox(0.27, 1.4, 0.72, 0.38, 0.06), -1, V.glass, 0.008);
+  proj(rbox(-0.44, 1.4, 0.5, 0.44, 0.07), -1, V.seal, 0.004); proj(rbox(-0.44, 1.4, 0.44, 0.38, 0.06), -1, V.glass, 0.008);
+  rear(0.012, 1.24, split, 1.06, V.gap, 0.007, 0);
+  rear(1.42, 0.01, 0, 0.46, V.gap, 0.007, 0);
+  rear(1.24, 0.07, 0, 0.98, V.trimDark, 0.01, 0.03); // the wide black handle bar across both doors
+  for (const sx of [-1, 1]) proj([[sx * 0.72, 0.82, 0.03], [sx * 0.9, 0.82, 0.03], [sx * 0.9, 1.27, 0.06], [sx * 0.72, 1.27, 0.04]], -1, lampTex(THREE, canvasTex, 'tail'));
+  { const b3 = lampUnit(THREE, 0.26, 0.04, 0.03, 0.015, V.redLens); b3.rotation.y = Math.PI; b3.position.set(0, 1.7, rearZ + 0.03); add(b3); }
+  bumper(rearZ - 0.07, -1.95, 0.28, 0.2, 0.12, V.trim);
+  { const pb = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.1), K.plate(opts.plate || 'SH-00-KI')); pb.rotation.y = Math.PI; pb.position.set(0, 0.8, rearZ - 0.008); add(pb); }
+  { const bd = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.09), badgeM(THREE, canvasTex, 'Kangoofie')); bd.rotation.y = Math.PI; bd.position.set(-0.42, 1.12, rearZ - 0.009); add(bd); }
+  // roof: two shallow pressed channels following the roof's slight fall to the front, and Shooki's roof logo for the camera up top
+  const roofAt = (z) => 1.77 - 0.1 * (z + 2.07) / 2.51 + bs, tilt = Math.atan(0.1 / 2.51);
+  for (const x of [-0.42, 0.42]) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.015, 1.8), white); ch.position.set(x, roofAt(-0.8) + 0.004, -0.8); ch.rotation.x = tilt; T.skin(add(ch)); }
   const sides = [-1, 1].map((sx) => cargoVinyl(THREE, canvasTex, T, S, sx, opts.livery || 'shooki'));
   const roofM = vinylM(THREE, liveryTex(canvasTex, opts.livery || 'shooki', 'roof'));
-  { const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.16), roofM); rd.rotation.x = -Math.PI / 2; rd.rotation.z = -Math.PI / 2; rd.position.set(0, 1.76 + bs + 0.02, -0.8); T.skin(add(rd)); }
+  { const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.16), roofM); rd.rotation.order = 'YXZ'; rd.rotation.set(-Math.PI / 2 + tilt, 0, -Math.PI / 2); rd.position.set(0, roofAt(-0.85) + 0.02, -0.85); T.skin(add(rd)); }
   body.rotation.y = Math.PI / 2; // nose +x
   g.userData.paint = white; g.userData.livery = { sides, roof: roofM, id: opts.livery || 'shooki', toJSON: () => null };
-  g.userData.half = 2.18; g.userData.width = S.W; g.userData.model = 'Kangoo'; trackEngine(g, 'diesel4'); // a 1.5 dCi
+  g.userData.half = 2.3; g.userData.width = S.W; g.userData.model = 'Kangoo'; trackEngine(g, 'diesel4'); // a 1.5 dCi
   mergeVan(g, THREE, canvasTex);
   return g;
 }
