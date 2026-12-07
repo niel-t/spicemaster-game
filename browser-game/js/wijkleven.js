@@ -267,17 +267,29 @@ export function createWijkLeven(deps) {
     talk(name, [`${jointName(def)}. Everybody knows that's next for you.`, (t.bossDown ? `The boss in there is ${t.bossDown[0].replace(/ IS DOWN$/, '').toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase())}. ` : '') + tip, [E, 'Noted.']]);
   }
 
+  function gok(who) { // the fruitautomaat: W 10 a go, five goes a day in all the gokhallen together
+    const left = 5 - (S().gok | 0);
+    if (left <= 0) return talk(who, ['Five goes a day, meneer. The gemeente counts. I count. Even the machine counts.']);
+    deps.choice(who, `A fruitautomaat that has seen things. <b>W 10 a go</b>, ${left} left today.`, ['Spin (W 10)', 'Walk away'], (i) => {
+      if (i !== 0 || !pay(10)) return; S().gok = (S().gok | 0) + 1; deps.save();
+      const r = Math.random(), win = r < 0.02 ? 250 : r < 0.1 ? 50 : r < 0.32 ? 20 : 0, reels = win === 250 ? '🌶️🌶️🌶️' : win === 50 ? '🧀🧀🧀' : win === 20 ? '🍋🍋🍒' : pick(['🍋🧀🌶️', '🍒🍋🧀', '🌶️🍒🍋']);
+      if (win) { deps.addMoney(win); deps.beep(784, 0.08, 'square', 0.04); setTimeout(() => deps.beep(1047, 0.18, 'square', 0.04), 120); }
+      deps.toast(win === 250 ? 'JACKPOT!' : win ? 'PRIJS' : 'NIKS', `${reels} ${win ? `+${fmt(win)}` : 'The machine plays a little tune at you. It sounds smug.'}`, 2.6);
+    });
+  }
+
   // ---------------------------------------------------------------- venues
   function venue(t, sign, at) {
-    const key = t.key, kind = kindOf(sign), name = sign.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase()), v = { key, kind, sign, name, x: at.x, z: at.z, id: `${key}:${sign}` };
+    const key = t.key, kind = kindOf(sign), name = sign.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase()), v = { key, kind, sign, name, x: at.x, z: at.z, face: at.face || 1, id: `${key}:${sign}` };
     T(key).venues.push(v);
-    deps.addInteract({ pos: () => new THREE.Vector3(v.x, 0, v.z), r: 1.8, enabled: () => deps.here() === t && !deps.busy() && !deps.riding(), label: () => `${v.name} · ${open(kind, deps.hour()) ? VERB[kind] : 'gesloten'}`, act: () => enterVenue(v) });
+    deps.addInteract({ pos: () => new THREE.Vector3(v.x, 0, v.z), r: 1.8, enabled: () => deps.here() === t && !deps.busy() && !deps.riding(), label: () => (!open(kind, deps.hour()) ? `${v.name} · gesloten` : deps.enterRoom ? `Naar binnen · ${v.name}` : `${v.name} · ${VERB[kind]}`), act: () => enterVenue(v) });
     return v;
   }
   function enterVenue(v) {
     const h = deps.hour(), key = v.key;
     if (errand && errand.to === v) return errandDone();
     if (!open(v.kind, h)) { const [a, b] = HOURS[v.kind]; deps.toast('GESLOTEN', `${v.name} opens ${String(a).padStart(2, '0')}:00 till ${String(b % 24).padStart(2, '0')}:00.`, 2.5); return; }
+    if (deps.enterRoom && deps.enterRoom(v)) return; // (2026-12-07) every shop has a door you walk through: the room, its keeper and the menu are js/binnen.js
     deps.beep(1320, 0.05, 'sine', 0.04); setTimeout(() => deps.beep(990, 0.12, 'sine', 0.035), 90); // de winkelbel
     const who = v.name;
     if (v.kind === 'eten') {
@@ -297,17 +309,7 @@ export function createWijkLeven(deps) {
       });
       return;
     }
-    if (v.kind === 'gok') {
-      const left = 5 - (S().gok | 0);
-      if (left <= 0) return talk(who, ['Five goes a day, meneer. The gemeente counts. I count. Even the machine counts.']);
-      deps.choice(who, `A fruitautomaat that has seen things. <b>W 10 a go</b>, ${left} left today.`, ['Spin (W 10)', 'Walk away'], (i) => {
-        if (i !== 0 || !pay(10)) return; S().gok = (S().gok | 0) + 1; deps.save();
-        const r = Math.random(), win = r < 0.02 ? 250 : r < 0.1 ? 50 : r < 0.32 ? 20 : 0, reels = win === 250 ? '🌶️🌶️🌶️' : win === 50 ? '🧀🧀🧀' : win === 20 ? '🍋🍋🍒' : pick(['🍋🧀🌶️', '🍒🍋🧀', '🌶️🍒🍋']);
-        if (win) { deps.addMoney(win); deps.beep(784, 0.08, 'square', 0.04); setTimeout(() => deps.beep(1047, 0.18, 'square', 0.04), 120); }
-        deps.toast(win === 250 ? 'JACKPOT!' : win ? 'PRIJS' : 'NIKS', `${reels} ${win ? `+${fmt(win)}` : 'The machine plays a little tune at you. It sounds smug.'}`, 2.6);
-      });
-      return;
-    }
+    if (v.kind === 'gok') return gok(who);
     if (v.kind === 'kruid') {
       const gs = INGREDIENTS.filter((g) => ingOpen(g, state)); if (!gs.length || !state.table) return talk(who, [pick(SHOPKEEP[key] || SHOPKEEP.lampas)]);
       if (used(v.id)) return talk(who, ['That was all I had for today. Tomorrow a new crate. Insha\'allah, or whatever the crate wants.']);
@@ -426,5 +428,7 @@ export function createWijkLeven(deps) {
   }
   // for the minimap (js/minimap.js): what is worth a dot in this district
   function marks(key) { const t = towns.get(key); if (!t) return []; return [...t.venues.map((v) => ({ x: v.x, z: v.z, kind: v.kind, done: used(v.id), name: v.name, note: VERB[v.kind] })), ...t.locals.map((r) => ({ x: r.g.position.x, z: r.g.position.z, kind: 'npc', done: used(r.id), name: r.name, note: ACT_NAMES[r.act] }))]; }
-  return { encNow: () => { encT = 0; }, get enc() { return enc; }, venue, locals, update, marks, kindOf, get errand() { return errand; } };
+  // (2026-12-07) for the rooms behind the shop doors (js/binnen.js): the shared once-a-day book, buurt rep and the district's voice
+  const api = { used, use, pay, rep, rumour, spotSale, gok, line: (key) => pick(SHOPKEEP[key] || SHOPKEEP.lampas), snack: (key) => pick(SNACK[key] || SNACK.lampas) };
+  return { encNow: () => { encT = 0; }, get enc() { return enc; }, venue, locals, update, marks, kindOf, open: (v) => open(v.kind, deps.hour()), api, get errand() { return errand; } };
 }
