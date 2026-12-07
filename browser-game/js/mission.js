@@ -1753,6 +1753,7 @@ export function initMission(ctx) {
   Object.defineProperty(M, 'crowd', { get: () => CROWD && { k: CROWD.k, off: CROWD.off.size }, enumerable: true });
   M.prebuild = (id) => { if (!M.active && LEVELS[id] && (!LV || LV.id !== id || LV.looksKey)) buildLevel(LEVELS[id]); }; // at the joint's door: build while Eddy makes up his mind, so kicking it in has no wait
   M.REMIX_MODS = REMIX_MODS; M.remixFor = remixFor;
+  M.testKill = (e, type = 'shot', dir = [0, 1]) => killEnemy(e, type, dir); // test hook (perf checks): a kill without aiming
   Object.defineProperty(M, 'remix', { get: () => REMIX, enumerable: true });
   const R = { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, taken: 0, time: 0, cleared: false, results: false, ammoAtStart: {}, poolAtStart: {}, lootAtStart: 0, lastOneShown: false };
   const saved = {};

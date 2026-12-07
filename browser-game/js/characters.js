@@ -384,12 +384,12 @@ export function ps2Animate(p, speed, dt) {
     q.gaitV = v / (u.body.scale.y || 1); q.gaitDt = (q.gaitDt || 0) + dt;
   }
   // a limb rotation nobody set since the last call relaxes back to the built-in animation
-  const vals = [u.arms[0].rotation.x, u.arms[0].rotation.z, u.arms[1].rotation.x, u.arms[1].rotation.z, u.legs[0].rotation.x, u.legs[1].rotation.x];
-  const set = [(v) => (u.arms[0].rotation.x = v), (v) => (u.arms[0].rotation.z = v), (v) => (u.arms[1].rotation.x = v), (v) => (u.arms[1].rotation.z = v), (v) => (u.legs[0].rotation.x = v), (v) => (u.legs[1].rotation.x = v)];
+  // (no arrays or closures per call: this runs for every animated person every frame, perf audit B3)
   const k = Math.pow(0.8, dt * 60);
   for (let i = 0; i < 6; i++) {
-    let v = vals[i];
-    if (v === q.last[i]) { v *= k; if (Math.abs(v) < 0.01) v = 0; set[i](v); }
+    const r = i < 4 ? u.arms[i >> 1].rotation : u.legs[i - 4].rotation, zAx = i < 4 && (i & 1);
+    let v = zAx ? r.z : r.x;
+    if (v === q.last[i]) { v *= k; if (Math.abs(v) < 0.01) v = 0; if (zAx) r.z = v; else r.x = v; }
     q.last[i] = v;
   }
 }
@@ -483,6 +483,7 @@ const REST = [-1, 1].map((s) => { // each hand's rest frame at the fist: z = han
   const m = new THREE.Matrix4().makeBasis(x, y, a).setPosition(V3(...w).addScaledVector(a, 0.065));
   return { m, inv: m.clone().invert(), sh: V3(...(s > 0 ? P.SH : P.mir(P.SH))), el: V3(...(s > 0 ? P.EL : P.mir(P.EL))), wr: V3(...w), hinge: V3(P.AD[0] * s, P.AD[1], 0).cross(V3(0, 0, 1)).normalize() };
 });
+const HV = [0, 1, 2, 3, 4, 5, 6].map(() => new THREE.Vector3()); // applyHold's scratch
 const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tE = new THREE.Euler(), tv = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3());
 const mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), mR = new THREE.Matrix4(), mT1 = new THREE.Matrix4(), mT2 = new THREE.Matrix4(), mU = new THREE.Matrix4(), mF = new THREE.Matrix4();
 export function setHold(p, h) {
@@ -568,16 +569,16 @@ function applyHold(p, W, dt) {
   if (u.arms[0].visible) reach(W, 0, G1, poles[0]);
   if (st === 'dual') { gunFrame(G2, st, h.a, 1, h.r2, chestOff); if (u.arms[1].visible) reach(W, 1, G2, poles[1]); }
   else if (st !== 'pistol1' && u.arms[1].visible) {
-    const gx = new THREE.Vector3().setFromMatrixColumn(G1, 0), gy = new THREE.Vector3().setFromMatrixColumn(G1, 1), gz = new THREE.Vector3().setFromMatrixColumn(G1, 2);
+    const gx = HV[0].setFromMatrixColumn(G1, 0), gy = HV[1].setFromMatrixColumn(G1, 1), gz = HV[2].setFromMatrixColumn(G1, 2); // scratch vectors: this runs for every armed two-handed character every frame (perf audit B3)
     let o, z, y;
     if (rifle && h.gun && h.gun.userData.fore) { // support hand under the handguard, palm up, thumb along the barrel
-      o = h.gun.userData.fore.clone().addScaledVector(tv[3].set(0, 0, 1), -0.083 * rack).applyMatrix4(G1).addScaledVector(gy, -0.03);
-      z = gx.clone().multiplyScalar(-1).addScaledVector(gy, 0.45).normalize(); y = gz.clone();
+      o = HV[3].copy(h.gun.userData.fore).addScaledVector(tv[3].set(0, 0, 1), -0.083 * rack).applyMatrix4(G1).addScaledVector(gy, -0.03);
+      z = HV[4].copy(gx).multiplyScalar(-1).addScaledVector(gy, 0.45).normalize(); y = HV[5].copy(gz);
     } else { // cupping the shooting hand
-      o = new THREE.Vector3(0.035, -0.03, -0.005).applyMatrix4(G1);
-      y = gy.clone(); z = gz.clone().multiplyScalar(0.75).addScaledVector(gx, -0.66).normalize();
+      o = HV[3].set(0.035, -0.03, -0.005).applyMatrix4(G1);
+      y = HV[5].copy(gy); z = HV[4].copy(gz).multiplyScalar(0.75).addScaledVector(gx, -0.66).normalize();
     }
-    y.addScaledVector(z, -y.dot(z)).normalize(); const x = y.clone().cross(z);
+    y.addScaledVector(z, -y.dot(z)).normalize(); const x = HV[6].copy(y).cross(z);
     reach(W, 1, HT.makeBasis(x, y, z).setPosition(o), poles[1]);
   }
   const sc = u.body.scale;
@@ -620,12 +621,15 @@ export function syncCharacters(camera) {
   // finish queued extras within a small time budget per frame (always at least one)
   for (let n = 0; queue.length && (n === 0 || performance.now() - now < 6); n++) finishModel(queue.shift());
   stats.queued = queue.length;
+  if (bloodQ.length) paintBlood(bloodQ.shift());
   if (camera) { pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pv); }
   for (const p of live) {
     if (!visibleInScene(p)) { const q = p.userData.ps2; if (++q.away > 600 && !inScene(p)) live.delete(p); continue; }
     p.userData.ps2.away = 0;
     if (!p.userData.ps2.md.done) continue;
     if (camera) { ball.copy(SPHERE).applyMatrix4(p.userData.body.matrixWorld); if (!frustum.intersectsSphere(ball)) continue; } // off screen: keep the last pose
+    { const rg = p.userData.rag, q = p.userData.ps2; // a dead body that has stopped moving keeps its last pose (perf audit: corpses were re-posed every frame); a hit un-settles it
+      if (rg && rg.dead && rg.settled) { if ((q.still = (q.still || 0) + 1) > 2) continue; } else q.still = 0; }
     const u = p.userData, W = poseOf(p, now), bones = u.ps2.md.bones;
     if (u.ps2.md.jig) jiggleStep(p, W, now);
     for (let i = 0; i < bones.length; i++) { bones[i].matrix.fromArray(W[i]); bones[i].matrixWorldNeedsUpdate = true; bones[i].updateMatrixWorld(); }
@@ -655,8 +659,15 @@ function splat(cv, regions, n, big) {
     if (Math.random() < 0.6) x.fillRect(px - 1.5 * k, py, 3 * k, sz * (1 + Math.random() * 2));
   }
 }
+// Blood on a hit or a kill used to be painted and uploaded (texture plus mipmaps) inside that frame, several at once on a
+// multi-kill, the busiest frames there are. Now a hit only asks; syncCharacters paints one character per frame (perf audit C6).
+const bloodQ = [];
 export function bloody(p, lvl) {
-  const q = p && p.userData && p.userData.ps2; if (!q || lvl <= (q.bl || 0)) return;
+  const q = p && p.userData && p.userData.ps2; if (!q || lvl <= Math.max(q.bl || 0, q.blWant || 0)) return;
+  q.blWant = lvl; if (!q.blQ) { q.blQ = true; bloodQ.push(p); }
+}
+function paintBlood(p) {
+  const q = p.userData.ps2; q.blQ = false; const lvl = q.blWant || 0; if (lvl <= (q.bl || 0)) return;
   finishModel(q.md);
   const [bm, hm] = q.md.meshes.map((m) => m.material.map);
   if (!q.clean) q.clean = [bm, hm].map((t) => { const c = document.createElement('canvas'); c.width = t.image.width; c.height = t.image.height; c.getContext('2d').drawImage(t.image, 0, 0); return c; });
@@ -668,7 +679,7 @@ export function bloody(p, lvl) {
   bm.needsUpdate = true;
 }
 export function cleanBlood(p) {
-  const q = p && p.userData && p.userData.ps2; if (!q || !q.clean) return;
+  const q = p && p.userData && p.userData.ps2; if (q) q.blWant = 0; if (!q || !q.clean) return;
   q.md.meshes.forEach((m, i) => { const t = m.material.map; t.image.getContext('2d').drawImage(q.clean[i], 0, 0); t.needsUpdate = true; });
   q.bl = 0;
 }
