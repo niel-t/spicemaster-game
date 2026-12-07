@@ -15,7 +15,8 @@ export function rain(THREE, root, rects, n = 700) {
   lines.frustumCulled = false; root.add(lines);
   const splashes = [];
   const splM = new THREE.MeshBasicMaterial({ color: 0xb8d0ff, transparent: true, opacity: 0.28, depthWrite: false });
-  for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.07, 10), splM); m.rotation.x = -Math.PI / 2; m.visible = false; root.add(m); splashes.push({ m, t: 0 }); }
+  const splG = new THREE.RingGeometry(0.03, 0.07, 10); // one ring shared by the pool: 40 copies were uploaded one by one the first time each splash showed, mid-fight (perf audit C1)
+  for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(splG, splM); m.rotation.x = -Math.PI / 2; m.visible = false; root.add(m); splashes.push({ m, t: 0 }); }
   let si = 0;
   return (dt) => {
     for (let i = 0; i < n; i++) {

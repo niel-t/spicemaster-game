@@ -92,9 +92,10 @@ export default souk({
     // the lookouts and their flares
     let looks = null, last = 0;
     const flareM = new THREE.MeshBasicMaterial({ color: 0xff3a2a });
-    const mkFlare = () => { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), flareM); s.position.y = 2.1; g.add(s); const l = new THREE.PointLight(0xff2a1a, 0, 7, 1.5); l.position.y = 2.2; g.add(l); g.userData.l = l; g.visible = false; root.add(g); return g; };
+    const mkFlare = () => { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), flareM); s.position.y = 2.1; g.add(s); const l = new THREE.PointLight(0xff2a1a, 0, 7, 1.5); l.position.y = 2.2; g.add(l); g.userData.l = l; g.userData.s = s; s.visible = false; root.add(g); return g; }; // the group and its light stay visible (intensity 0 when out): flipping a light's visibility changes the light count and recompiles every lit material mid-fight (perf audit C4)
+    const out = (L2) => { L2.fl.userData.s.visible = false; L2.fl.userData.l.intensity = 0; };
     const find = () => NICHES.map(([x, z]) => ({ e: foes().find((o) => { const sp = o.userData.foe.spawn; return Math.floor(sp[0]) === x && Math.floor(sp[1]) === z; }), t: -1, done: false, fl: mkFlare() }));
-    const resetLooks = () => { if (!looks) looks = find(); for (const L2 of looks) { L2.t = -1; L2.done = false; L2.fl.visible = false; L2.fl.userData.l.intensity = 0; } };
+    const resetLooks = () => { if (!looks) looks = find(); for (const L2 of looks) { L2.t = -1; L2.done = false; out(L2); } };
     return {
       reset() { hang(); resetLooks(); },
       tick(dt) {
@@ -102,12 +103,12 @@ export default souk({
         if (R.results) return;
         for (const L2 of looks) {
           const e = L2.e; if (!e || L2.done) continue; const f = e.userData.foe;
-          if (!f.alive || f.down > 0) { if (L2.t >= 0) popup(e.position, 'FAKKEL UIT', '#b9d46e'); L2.t = -1; L2.fl.visible = false; if (!f.alive) L2.done = true; continue; }
+          if (!f.alive || f.down > 0) { if (L2.t >= 0) popup(e.position, 'FAKKEL UIT', '#b9d46e'); L2.t = -1; out(L2); if (!f.alive) L2.done = true; continue; }
           if (L2.t < 0 && (f.state === 'chase' || f.state === 'search')) { L2.t = 0; banner('DE FAKKEL!', 'A lookout is lighting a flare. Stop him before it burns out.', 1.6); }
           if (L2.t >= 0) {
-            L2.t += dt; L2.fl.visible = true; L2.fl.position.copy(e.position); L2.fl.userData.l.intensity = 1.5 + Math.sin(R.time * 30) * 0.6 + L2.t * 0.4;
+            L2.t += dt; L2.fl.userData.s.visible = true; L2.fl.position.copy(e.position); L2.fl.userData.l.intensity = 1.5 + Math.sin(R.time * 30) * 0.6 + L2.t * 0.4;
             if (Math.floor(L2.t) !== Math.floor(L2.t - dt)) popup(e.position, String(Math.max(0, Math.ceil(FLARE_T - L2.t))), '#ff3a2a');
-            if (L2.t >= FLARE_T) { L2.done = true; L2.fl.visible = false; if (reserves()) reinforce(3, OX + 22.5, Z0 + 27.5, ['De fakkel! Waar is hij?!', 'Daar! In de steeg!', 'Sumaksteeg is van ons!']); paraAlarm(e.position); banner('TE LAAT!', 'The flare is up. More Paravim are coming.', 2); }
+            if (L2.t >= FLARE_T) { L2.done = true; out(L2); if (reserves()) reinforce(3, OX + 22.5, Z0 + 27.5, ['De fakkel! Waar is hij?!', 'Daar! In de steeg!', 'Sumaksteeg is van ons!']); paraAlarm(e.position); banner('TE LAAT!', 'The flare is up. More Paravim are coming.', 2); }
           }
         }
       },

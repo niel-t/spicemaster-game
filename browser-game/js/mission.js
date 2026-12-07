@@ -601,8 +601,9 @@ export function initMission(ctx) {
   const casingM = new THREE.MeshBasicMaterial({ color: 0xd0a040 }), shellM = new THREE.MeshBasicMaterial({ color: 0xc8202a });
   function casing(at, a, shell) { const side = a - Math.PI / 2; const m = new THREE.Mesh(partGeo, shell ? shellM : casingM); m.scale.set(0.03, 0.03, shell ? 0.09 : 0.05); m.position.set(at.x - Math.sin(a) * 0.25, at.y > 0.5 ? at.y : 1.1, at.z - Math.cos(a) * 0.25); root.add(m); parts.push({ m, vx: Math.sin(side) * (1.5 + Math.random()), vy: 1.5 + Math.random(), vz: Math.cos(side) * (1.5 + Math.random()), life: 40, kind: 'casing' }); }
   // gibs: heads, limbs and chunks (Neon Vice's gib / headPop / limbGib)
-  const gibs = [];
-  function gib(x, y, z, vx, vy, vz, s, color) { const m = new THREE.Mesh(partGeo, new THREE.MeshLambertMaterial({ color })); m.scale.set(s[0], s[1], s[2]); m.position.set(x, y, z); m.castShadow = true; root.add(m); gibs.push({ m, vx, vy, vz, wx: rnd(-12, 12), wy: rnd(-12, 12) }); if (gibs.length > 220) root.remove(gibs.shift().m); }
+  const gibs = [], gibMats = new Map(); // one material per colour, kept for the session; chunks cast no shadow (perf audit C2: a new material per chunk, never disposed, each with its own shadow draw)
+  const gibMat = (color) => { const k = String(color); let m = gibMats.get(k); if (!m) gibMats.set(k, m = new THREE.MeshLambertMaterial({ color })); return m; };
+  function gib(x, y, z, vx, vy, vz, s, color) { const m = new THREE.Mesh(partGeo, gibMat(color)); m.scale.set(s[0], s[1], s[2]); m.position.set(x, y, z); m.castShadow = false; root.add(m); gibs.push({ m, vx, vy, vz, wx: rnd(-12, 12), wy: rnd(-12, 12) }); if (gibs.length > 220) root.remove(gibs.shift().m); }
   function headPop(e, dir) {
     const u = e.userData, f = u.foe; if (f.headless) return; f.headless = true; u.head.visible = false; R.heads++;
     const x = e.position.x, z = e.position.z;
@@ -903,6 +904,7 @@ export function initMission(ctx) {
   // ================================================================== BULLETS (cover stops them, glass shatters, barrels explode, corpses get pushed)
   const bullets = [];
   const tracerM = [new THREE.MeshBasicMaterial({ color: 0xfff0a0 }), new THREE.MeshBasicMaterial({ color: 0xff5a3a })];
+  const tracerG = [new THREE.BoxGeometry(0.05, 0.05, 1.1), new THREE.BoxGeometry(0.05, 0.05, 0.45)]; // shared by every pellet: a new geometry per shot was a GPU upload in the busiest frames and was never disposed (perf audit C1)
   // Neon Vice fireGun: spread = base + moving + bloom (players) or the Easy enemy spread; dual pistols alternate hands;
   // .357 / M16 / AK / Deagles go through bodies (pierce) and the rifles through one thin wall (pen); thrown knives fly
   const sprNow = (id, moving) => (WD[id].spr + (moving ? WD[id].mv : 0) + P.bloom) * Math.max(0.4, 1 - 0.15 * pk('steady'));
@@ -920,7 +922,7 @@ export function initMission(ctx) {
     const ca = Math.cos(a), sa = Math.sin(a), bx = from.x + ca * ox, bz = from.z - sa * ox;
     for (let i = 0; i < W2.pel; i++) {
       const aa = a + (W2.pel > 1 ? rnd(-spr, spr) : (Math.random() + Math.random() - 1) * spr), sp = byPlayer ? 58 : EASY.ebSpd;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, byPlayer ? 1.1 : 0.45), tracerM[byPlayer ? 0 : 1]);
+      const m = new THREE.Mesh(tracerG[byPlayer ? 0 : 1], tracerM[byPlayer ? 0 : 1]);
       m.position.set(bx + sa * 0.3, muzY, bz + ca * 0.3); m.rotation.y = aa; root.add(m);
       bullets.push({ m, dx: Math.sin(aa), dz: Math.cos(aa), sp, byPlayer, id, life: 1.2, pierce: byPlayer ? (W2.pierce || 1) : 1, pen: byPlayer ? (W2.pen || 0) : 0, hit: new Set() });
     }

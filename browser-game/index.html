@@ -582,6 +582,11 @@
   #loader .bar b { display: block; height: 100%; width: 3%; border-radius: 6px; background: linear-gradient(180deg, #f6d36a, #e8a33d 55%, #b5442a); transition: width .3s ease; }
   #loader .lstep { margin-top: 9px; min-height: 1.3em; font: italic 500 14px "Rubik", Arial, sans-serif; color: #e9d3a0; }
   @keyframes ldSpin { to { transform: rotate(360deg); } }
+  /* perf audit A5: on phones and tablets no frosted glass over the moving 3D view. Every backdrop-filter panel (HUD plates, prompt, dialogue,
+     Shooki's cards, balloons) made the compositor re-read and re-blur the canvas behind it every frame, one of the most expensive things CSS
+     can do on a mobile GPU. The panels are 0.46-0.74 opaque, so they read the same. The Kaasdows PC keeps its glass. */
+  @media (pointer: coarse) { :not(#pc):not(#pc *) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+  body.touch :not(#pc):not(#pc *) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 </style>
 </head>
 <body class="on-title">
