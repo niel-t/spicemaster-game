@@ -215,6 +215,25 @@ function lampTex(THREE, canvasTex, kind) {
       c.strokeStyle = '#c8d0d8'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
       sheen(c, w, h);
     });
+  } else if (kind === 'headT5') { // one clear lens over a silver interior: a big dipped-beam projector, the main beam, an amber wedge outboard
+    t = canvasTex(512, 256, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#eef2f6'); g.addColorStop(0.55, '#aab3bd'); g.addColorStop(1, '#5d666f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#ffab30'; c.beginPath(); c.moveTo(w * 0.8, h); c.lineTo(w, h * 0.3); c.lineTo(w, h); c.fill();
+      prism(c, w * 0.8, h * 0.3, w * 0.2, h * 0.7, 12, 'rgba(255,240,200,.3)');
+      c.fillStyle = '#23272c'; c.beginPath(); c.arc(w * 0.3, h * 0.52, h * 0.42, 0, 7); c.fill(); bowl(c, w * 0.3, h * 0.52, h * 0.36, true);
+      bowl(c, w * 0.63, h * 0.46, h * 0.27, false);
+      c.strokeStyle = '#2a2e33'; c.lineWidth = 7; c.strokeRect(3, 3, w - 6, h - 6);
+      sheen(c, w, h);
+    });
+  } else if (kind === 'headK3') { // a slim dark LED unit: a bright C-shaped running light on the inner side, three LED cells, amber tip
+    t = canvasTex(512, 160, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3a4048'); g.addColorStop(1, '#101317'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 3; i++) { const x = w * (0.34 + i * 0.17), cg = c.createLinearGradient(x, 0, x + w * 0.13, h); cg.addColorStop(0, '#ffffff'); cg.addColorStop(0.5, '#b9c4cf'); cg.addColorStop(1, '#5a6470'); c.fillStyle = cg; c.fillRect(x, h * 0.3, w * 0.13, h * 0.4); c.strokeStyle = '#0c0e11'; c.lineWidth = 4; c.strokeRect(x, h * 0.3, w * 0.13, h * 0.4); }
+      c.fillStyle = '#ffab30'; c.fillRect(w * 0.88, h * 0.3, w * 0.12, h * 0.4);
+      c.strokeStyle = '#f4f9ff'; c.lineWidth = h * 0.11; c.lineJoin = 'round'; c.lineCap = 'round'; c.shadowColor = '#cfe4ff'; c.shadowBlur = 10;
+      c.beginPath(); c.moveTo(w * 0.86, h * 0.14); c.lineTo(w * 0.12, h * 0.14); c.lineTo(w * 0.06, h * 0.5); c.lineTo(w * 0.24, h * 0.86); c.lineTo(w * 0.86, h * 0.86); c.stroke(); c.shadowBlur = 0;
+      sheen(c, w, h);
+    });
   } else { // tail cluster, top → bottom: brake/tail red, amber indicator, white reverse, rear fog red
     t = canvasTex(128, 512, (c, w, h) => {
       const seg = [[0, 0.4, '#d0101a', '#ff4a50'], [0.4, 0.6, '#e07010', '#ffb040'], [0.6, 0.76, '#d8dce2', '#ffffff'], [0.76, 1, '#8a0610', '#d02028']];
@@ -426,6 +445,19 @@ function mergeVan(g, THREE, canvasTex) {
     geo.setAttribute('color', new THREE.BufferAttribute(arr, 3)); me.material = m.metalness > 0.6 ? CK.metal : CK.trim; });
   mergeStatic(g, (o) => live.has(o) || !!(o.userData && o.userData.cargo));
 }
+// a moulded bumper (2026-12-07): the lower nose or tail as its own skin, cut from the body's own side profile between the
+// wheel arch and the end, pushed `out` proud of the paint and `prot` beyond the nose, bevelled and tapered exactly like the
+// body. So it sits flush round the corners and into the arch instead of reading as a box bolted on.
+function vanClad(THREE, T, S, end, yb, yT, prot, mat, out = 0.012) {
+  const a = end > 0 ? S.arches[0] : S.arches[S.arches.length - 1], R = a.R, N = 8, pts = [];
+  const t0 = Math.asin(Math.max(-0.99, (yb - a.y) / R)), t1 = Math.asin(Math.min(0.99, (yT - a.y) / R)), zN = (end > 0 ? S.zF : S.zR) + end * prot;
+  if (end > 0) { pts.push([a.z + Math.cos(t1) * R, yT, 0.02], [zN, yT, 0.1], [zN, yb, 0.05]); for (let k = 0; k < N; k++) { const t = t0 + (t1 - t0) * k / N; pts.push([a.z + Math.cos(t) * R, a.y + Math.sin(t) * R, 0]); } }
+  else { pts.push([zN, yb, 0.05], [zN, yT, 0.1], [a.z - Math.cos(t1) * R, yT, 0.02]); for (let k = 1; k <= N; k++) { const t = t1 + (t0 - t1) * k / N; pts.push([a.z - Math.cos(t) * R, a.y + Math.sin(t) * R, 0]); } }
+  const geo = new THREE.ExtrudeGeometry(roundPoly(THREE, pts), { depth: S.W + 2 * out - 2 * S.bev, bevelEnabled: true, bevelThickness: S.bev, bevelSize: S.bs + out, bevelSegments: IS_PHONE ? 3 : 5, curveSegments: 6 });
+  geo.rotateY(-Math.PI / 2); geo.translate(S.W / 2 + out - S.bev, 0, 0);
+  const bg = tessellate(THREE, geo, IS_PHONE ? 0.2 : 0.1); T.D.apply(bg);
+  return T.add(new THREE.Mesh(bg, mat), true);
+}
 export function makeOofmobiel(THREE, canvasTex) {
   kit(THREE, canvasTex); const V = vanKit(THREE);
   const g = new THREE.Group();
@@ -472,35 +504,15 @@ export function makeOofmobiel(THREE, canvasTex) {
   for (const y of [0.87, 0.915, 0.96]) proj([[-0.41, y - 0.009, 0.004], [0.41, y - 0.009, 0.004], [0.41, y + 0.009, 0.004], [-0.41, y + 0.009, 0.004]], 1, K.chrome, 0.01);
   proj([[-0.08, 0.89, 0.02], [0.08, 0.89, 0.02], [0.08, 0.94, 0.02], [-0.08, 0.94, 0.02]], 1, K.chrome, 0.014); // a plain badge (no maker's roundel)
   for (const sx of [-1, 1]) {
-    proj([[sx * 0.45, 0.82, 0.02], [sx * 0.8, 0.82, 0.05], [sx * 0.86, 0.98, 0.08], [sx * 0.47, 1.01, 0.03]], 1, lampTex(THREE, canvasTex, 'head')); // wide lamps that wrap round the corner
+    proj([[sx * 0.44, 0.83, 0.03], [sx * 0.84, 0.83, 0.05], [sx * 0.9, 0.97, 0.07], [sx * 0.86, 1.03, 0.04], [sx * 0.46, 1.0, 0.03]], 1, lampTex(THREE, canvasTex, 'headT5')); // big one-piece clear lamps that wrap round the corner
   }
-  // bumpers in unpainted black plastic that wrap right round to the wheel arches, following the body's own taper in plan,
-  // with soft corners (2026-12-07). zEnd: the nose / tail line, zArch: where the wrap meets the arch, r: corner radius
-  const bumperM = new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.86, metalness: 0 });
-  const bumper = (zEnd, zArch, y0, h, r, mat) => {
-    // the wrap follows the body's own taper in plan (sampled along z), so the nose corners never poke through it
-    const dir = Math.sign(zEnd), zE = zEnd - dir * 0.12;
-    const outline = (o) => {
-      const hw = (z) => X(S.W / 2, y0 + h / 2, z) + 0.02 + o, ze = zEnd + dir * o, R = [];
-      for (let k = 1; k <= 6; k++) { const z = zArch + (zE - zArch) * k / 6; R.push([hw(z), z, 0.3]); }
-      const cw = hw(zE) - 0.05;
-      return [[-hw(zArch), zArch, 0], [hw(zArch), zArch, 0], ...R, [cw, ze, r], [-cw, ze, r], ...R.reverse().map(([x, z, rr]) => [-x, z, rr])];
-    };
-    const P = outline(0);
-    const sh = roundPoly(THREE, P.map(([x, z, rr]) => [x, -z, rr]));
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 4, curveSegments: 10 }); geo.rotateX(-Math.PI / 2); geo.translate(0, y0, 0);
-    const m = add(new THREE.Mesh(geo, mat), true);
-    // a recessed rubbing groove along the face
-    const gr = roundPoly(THREE, outline(0.028).map(([x, z, rr]) => [x, -z, rr]));
-    const gg = new THREE.ExtrudeGeometry(gr, { depth: 0.03, bevelEnabled: false, curveSegments: 10 }); gg.rotateX(-Math.PI / 2); gg.translate(0, y0 + h * 0.62, 0); add(new THREE.Mesh(gg, V.trimDark));
-    return m;
-  };
+  const bumperM = new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.86, metalness: 0 }); // unpainted black plastic
   // the big T5 front bumper: from 0.33 m up to the lamps, a wide lower grille across it, the plate under that, round fogs at the corners
-  const bF = frontZ + 0.09, bFace = bF + 0.035;
-  bumper(bF, 2.02, 0.33, 0.44, 0.16, bumperM);
-  { const it = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.12), V.mesh(7, 1)); it.position.set(0, 0.66, bFace + 0.004); add(it); }
-  for (const sx of [-1, 1]) { const fg = lampUnit(THREE, 0.12, 0.08, 0.04, 0.035, V.lensClear, { bowls: [[0, 0.03]] }); fg.position.set(sx * 0.68, 0.5, bFace + 0.012); add(fg); }
-  { const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), K.plate('OOF-87-K')); pf.position.set(0, 0.5, bFace + 0.006); add(pf); }
+  const bFace = S.zF + 0.06 + bs + 0.012;
+  vanClad(THREE, T, S, 1, S.sill - 0.01, 0.74, 0.06, bumperM);
+  { const it = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.1), V.mesh(7, 1)); it.position.set(0, 0.62, bFace + 0.004); add(it); }
+  for (const sx of [-1, 1]) { const fg = lampUnit(THREE, 0.11, 0.07, 0.04, 0.03, V.lensClear, { bowls: [[0, 0.028]] }); fg.position.set(sx * 0.58, 0.44, bFace + 0.012); add(fg); }
+  { const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), K.plate('OOF-87-K')); pf.position.set(0, 0.46, bFace + 0.006); add(pf); }
   // rear: barn doors with glass, tall tail-light clusters, third brake light, bumper with a step, plate, Oofmobiel badge
   const rearZ = -2.26 - bs;
   const rear = (w, h, x, y, mat, dz = 0, r = 0.05) => { const s = roundPoly(THREE, [[-w / 2, -h / 2, r], [w / 2, -h / 2, r], [w / 2, h / 2, r], [-w / 2, h / 2, r]]); const m = new THREE.Mesh(new THREE.ShapeGeometry(s, 5), mat); m.rotation.y = Math.PI; m.position.set(x, y, rearZ - dz); return add(m); };
@@ -512,8 +524,8 @@ export function makeOofmobiel(THREE, canvasTex) {
     proj([[sx * 0.76, 0.6, 0.03], [sx * 0.92, 0.6, 0.03], [sx * 0.92, 1.2, 0.05], [sx * 0.76, 1.2, 0.04]], -1, lampTex(THREE, canvasTex, 'tail'));
   }
   { const b3 = lampUnit(THREE, 0.32, 0.05, 0.03, 0.015, V.redLens); b3.rotation.y = Math.PI; b3.position.set(0, 1.77, rearZ + 0.01); add(b3); }
-  bumper(rearZ - 0.09, -1.88, 0.31, 0.24, 0.14, bumperM);
-  { const step = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.012, 0.14), V.mesh(8, 1.2)); step.position.set(0, 0.59, rearZ - 0.06); add(step); }
+  vanClad(THREE, T, S, -1, S.sill - 0.01, 0.47, 0.05, bumperM);
+  { const step = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.012, 0.14), V.mesh(8, 1.2)); step.position.set(0, 0.575, rearZ - 0.05); add(step); }
   { const pb = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), K.plate('OOF-87-K')); pb.rotation.y = Math.PI; pb.position.set(0, 0.86, rearZ - 0.008); add(pb);
     const pl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.03), V.whiteLens); pl.position.set(0, 0.935, rearZ - 0.012); add(pl); }
   { const bd = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.11), badgeM(THREE, canvasTex, 'Oofmobiel')); bd.rotation.y = Math.PI; bd.position.set(-0.46, 1.06, rearZ - 0.009); add(bd); }
@@ -526,7 +538,7 @@ export function makeOofmobiel(THREE, canvasTex) {
   const roofM = vinylM(THREE, liveryTex(canvasTex, 'zn', 'roof'));
   { const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.44, 1.16), roofM); rd.rotation.x = -Math.PI / 2; rd.rotation.z = -Math.PI / 2; rd.position.set(0, 1.8 + bs + 0.03, -0.72); T.skin(add(rd)); }
   g.userData.paint = blue; g.userData.livery = { sides, roof: roofM, id: 'zn', toJSON: () => null }; // toJSON: clone() copies userData through JSON
-  g.userData.half = 2.5; g.userData.width = S.W; g.userData.eng = 't5'; // the five-cylinder TDI (js/enginesound.js): only ever driven by Eddy, so not tracked as traffic
+  g.userData.half = 2.46; g.userData.width = S.W; g.userData.eng = 't5'; // the five-cylinder TDI (js/enginesound.js): only ever driven by Eddy, so not tracked as traffic
   mergeVan(g, THREE, canvasTex);
   return g;
 }
@@ -568,29 +580,17 @@ export function makeKangoo(THREE, canvasTex, opts = {}) {
   // nose: long slim headlights that sweep back over the wing corners, a black grille with two chrome bars, a big black bumper
   const frontZ = 2.17 + bs;
   for (const sx of [-1, 1]) {
-    proj([[sx * 0.35, 0.83, 0.02], [sx * 0.82, 0.8, 0.04], [sx * 0.9, 0.88, 0.05], [sx * 0.84, 0.97, 0.04], [sx * 0.37, 0.93, 0.02]], 1, lampTex(THREE, canvasTex, 'headK'));
+    proj([[sx * 0.36, 0.84, 0.02], [sx * 0.8, 0.83, 0.03], [sx * 0.9, 0.9, 0.04], [sx * 0.86, 0.99, 0.03], [sx * 0.38, 0.94, 0.02]], 1, lampTex(THREE, canvasTex, 'headK3'));
   }
   proj([[-0.34, 0.81, 0.02], [0.34, 0.81, 0.02], [0.36, 0.95, 0.03], [-0.36, 0.95, 0.03]], 1, V.mesh(4, 1), 0.004);
   for (const y of [0.85, 0.9]) proj([[-0.33, y - 0.008, 0.004], [0.33, y - 0.008, 0.004], [0.33, y + 0.008, 0.004], [-0.33, y + 0.008, 0.004]], 1, K.chrome, 0.01);
   proj([[-0.06, 0.84, 0.03], [0.06, 0.84, 0.03], [0.06, 0.92, 0.03], [-0.06, 0.92, 0.03]], 1, K.chrome, 0.014); // a plain badge, no maker's diamond
-  // bumpers wrap round to the arches following the body's taper in plan (as on the Oofmobiel)
-  const bumper = (zEnd, zArch, y0, h, r, mat) => {
-    const dir = Math.sign(zEnd), zE = zEnd - dir * 0.12;
-    const outline = (o) => {
-      const hw = (z) => X(S.W / 2, y0 + h / 2, z) + 0.02 + o, ze = zEnd + dir * o, R = [];
-      for (let k = 1; k <= 6; k++) { const z = zArch + (zE - zArch) * k / 6; R.push([hw(z), z, 0.3]); }
-      const cw = hw(zE) - 0.05;
-      return [[-hw(zArch), zArch, 0], [hw(zArch), zArch, 0], ...R, [cw, ze, r], [-cw, ze, r], ...R.reverse().map(([x, z, rr]) => [-x, z, rr])];
-    };
-    const geo = new THREE.ExtrudeGeometry(roundPoly(THREE, outline(0).map(([x, z, rr]) => [x, -z, rr])), { depth: h, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 8 }); geo.rotateX(-Math.PI / 2); geo.translate(0, y0, 0);
-    return add(new THREE.Mesh(geo, mat), true);
-  };
-  const bF = frontZ + 0.07, bFace = bF + 0.03;
-  bumper(bF, 1.78, 0.28, 0.5, 0.16, V.trim);
+  const bFace = S.zF + 0.04 + bs + 0.012;
+  vanClad(THREE, T, S, 1, S.sill - 0.01, 0.755, 0.04, V.trim); // the black lower mask, moulded round the corners up to the lamps
   { const it = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.14), V.mesh(7, 1.2)); it.position.set(0, 0.42, bFace + 0.004); add(it); }
   for (const sx of [-1, 1]) {
-    const rc = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), V.trimDark); rc.position.set(sx * 0.64, 0.46, bFace + 0.003); add(rc);
-    const fg = lampUnit(THREE, 0.1, 0.06, 0.04, 0.04, V.lensClear, { bowls: [[0, 0.025]] }); fg.position.set(sx * 0.64, 0.46, bFace + 0.012); add(fg); }
+    const rc = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), V.trimDark); rc.position.set(sx * 0.6, 0.46, bFace + 0.003); add(rc);
+    const fg = lampUnit(THREE, 0.1, 0.06, 0.04, 0.04, V.lensClear, { bowls: [[0, 0.025]] }); fg.position.set(sx * 0.6, 0.46, bFace + 0.012); add(fg); }
   { const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.1), K.plate(opts.plate || 'SH-00-KI')); pf.position.set(0, 0.64, bFace + 0.006); add(pf); }
   // rear: asymmetric barn doors (60/40) with glass, tall tail lights wrapping round the corners, a black handle bar, black bumper
   const rearZ = -2.13 - bs;
@@ -604,7 +604,7 @@ export function makeKangoo(THREE, canvasTex, opts = {}) {
   rear(1.24, 0.07, 0, 0.98, V.trimDark, 0.01, 0.03); // the wide black handle bar across both doors
   for (const sx of [-1, 1]) proj([[sx * 0.72, 0.82, 0.03], [sx * 0.9, 0.82, 0.03], [sx * 0.9, 1.27, 0.06], [sx * 0.72, 1.27, 0.04]], -1, lampTex(THREE, canvasTex, 'tail'));
   { const b3 = lampUnit(THREE, 0.26, 0.04, 0.03, 0.015, V.redLens); b3.rotation.y = Math.PI; b3.position.set(0, 1.7, rearZ + 0.03); add(b3); }
-  bumper(rearZ - 0.07, -1.95, 0.28, 0.2, 0.12, V.trim);
+  vanClad(THREE, T, S, -1, S.sill - 0.01, 0.42, 0.04, V.trim);
   { const pb = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.1), K.plate(opts.plate || 'SH-00-KI')); pb.rotation.y = Math.PI; pb.position.set(0, 0.8, rearZ - 0.008); add(pb); }
   { const bd = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.09), badgeM(THREE, canvasTex, 'Kangoofie')); bd.rotation.y = Math.PI; bd.position.set(-0.42, 1.12, rearZ - 0.009); add(bd); }
   // roof: two shallow pressed channels following the roof's slight fall to the front, and Shooki's roof logo for the camera up top
@@ -615,7 +615,7 @@ export function makeKangoo(THREE, canvasTex, opts = {}) {
   { const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.16), roofM); rd.rotation.order = 'YXZ'; rd.rotation.set(-Math.PI / 2 + tilt, 0, -Math.PI / 2); rd.position.set(0, roofAt(-0.85) + 0.02, -0.85); T.skin(add(rd)); }
   body.rotation.y = Math.PI / 2; // nose +x
   g.userData.paint = white; g.userData.livery = { sides, roof: roofM, id: opts.livery || 'shooki', toJSON: () => null };
-  g.userData.half = 2.3; g.userData.width = S.W; g.userData.model = 'Kangoo'; trackEngine(g, 'diesel4'); // a 1.5 dCi
+  g.userData.half = 2.28; g.userData.width = S.W; g.userData.model = 'Kangoo'; trackEngine(g, 'diesel4'); // a 1.5 dCi
   mergeVan(g, THREE, canvasTex);
   return g;
 }
