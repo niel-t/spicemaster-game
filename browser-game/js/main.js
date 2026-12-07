@@ -210,6 +210,35 @@ sun.position.set(-18, 30, 14);
 sun.castShadow = true;
 sun.shadow.mapSize.set(shadowSize(), shadowSize());
 { const r = IS_PHONE ? 24 : 40; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 }); } // phones see ~20 m of street: a tighter box draws far fewer casters (and sharper)
+// (perf audit A3) the box above is the most the sun's shadow ever covers; fitShadowBox() shrinks it, at every shadow redraw, to what the
+// camera can actually see. The sun is an orthographic light, so a caster and its shadow sit at the same spot in the shadow map: covering
+// the visible ground and walls (0 to 12 m up) is enough, and every caster outside that box is skipped by three's shadow-frustum test. The
+// usual top-down view needs about a quarter of the old 80 x 80 m square, so the shadow pass draws fewer casters and its texels are smaller
+// (sharper shadows). Bounds snap outward to a 2 m grid and only shrink past a 4 m margin, so the projection changes rarely; a camera that
+// sees the horizon (the low chase cam) gets the full box.
+const SHADOW_R = IS_PHONE ? 24 : 40;
+const fitShadowBox = (() => {
+  const Z = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), q = new THREE.Vector3(), B = [0, 0, 0, 0];
+  const snap = (v, dir) => (dir < 0 ? Math.floor(v / 2) : Math.ceil(v / 2)) * 2;
+  return () => { // the shadow camera's axes, as three's lookAt builds them (z from the target to the sun, x = up × z, y = z × x)
+    const cam = sun.shadow.camera, focus = sun.target.position; camera.updateMatrixWorld(); const cp = camera.position;
+    Z.subVectors(sun.position, focus).normalize(); X.crossVectors(cam.up.lengthSq() ? cam.up : UP, Z).normalize(); Y.crossVectors(Z, X);
+    let x0 = 0, x1 = 0, y0 = 0, y1 = 0, ok = true;
+    for (let k = 0; k < 4 && ok; k++) {
+      d.set(k & 1 ? 1 : -1, k & 2 ? 1 : -1, 0.5).unproject(camera).sub(cp).normalize();
+      for (const h of [0, Math.min(12, cp.y - 0.5)]) {
+        const t = (h - cp.y) / d.y; if (!(d.y < -0.05) || t > 120) { ok = false; break; } // looking at (or near) the horizon: keep the full box
+        q.copy(d).multiplyScalar(t).add(cp).sub(focus); const lx = q.dot(X), ly = q.dot(Y);
+        x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly);
+      }
+    }
+    const R = SHADOW_R, m = 2; // m: the camera moves a little between redraws (every 2nd to 4th frame)
+    const want = ok ? [Math.max(-R, snap(x0 - m, -1)), Math.min(R, snap(x1 + m, 1)), Math.max(-R, snap(y0 - m, -1)), Math.min(R, snap(y1 + m, 1))] : [-R, R, -R, R];
+    const cur = [cam.left, cam.right, cam.bottom, cam.top]; let changed = false;
+    for (let i = 0; i < 4; i++) { const out = i & 1 ? want[i] > cur[i] : want[i] < cur[i], shrink = Math.abs(want[i] - cur[i]) >= 4; B[i] = out || shrink ? want[i] : cur[i]; if (B[i] !== cur[i]) changed = true; }
+    if (changed) { cam.left = B[0]; cam.right = B[1]; cam.bottom = B[2]; cam.top = B[3]; cam.updateProjectionMatrix(); }
+  };
+})();
 sun.shadow.bias = -0.0008;
 autoQ.attachSun(sun); // auto-quality steps the map size and how often it is redrawn (js/mobile.js)
 sun.shadow.autoUpdate = false; // the shadow map is redrawn every other frame (the tick sets needsUpdate): half the shadow draw calls. Phones did this first; desktop redrew ~1,600 casters every frame (perf audit A2)
@@ -4256,7 +4285,7 @@ function tick(ts) {
     else engines.update(dt, { ear: { x: ex, z: ez }, earV, right: { x: ce[0], z: ce[2] }, drive: inCar ? { obj: cur.obj, type: cur.obj.userData.eng || engineFor(cur.obj.userData.model || cur.name), v: B.v, thr: B.thr || 0 } : null });
   }
   lightPool.update(player.position); // the 6 most useful lit room lights near Eddy go into the real ones (js/lightpool.js)
-  if (sun.shadow.autoUpdate || (++shadowTick % autoQ.shadowEvery === 0)) { sun.position.set(player.position.x - 18, 30, player.position.z + 14); sun.target.position.copy(player.position); sun.shadow.needsUpdate = true; } // (the light only moves when its map is redrawn, so shadows never swim)
+  if (sun.shadow.autoUpdate || (++shadowTick % autoQ.shadowEvery === 0)) { sun.position.set(player.position.x - 18, 30, player.position.z + 14); sun.target.position.copy(player.position); fitShadowBox(); sun.shadow.needsUpdate = true; } // (the light only moves when its map is redrawn, so shadows never swim)
   if (aeroWorld) aeroWorld.tick(dt);
   clutter.visible = post.mode !== 'simple'; // Simpel: no street clutter (js/richtex.js)
   if (post.mode === 'enhanced') { waterRip.offset.x = (waterRip.offset.x + dt * 0.01) % 1; waterRip.offset.y = (waterRip.offset.y + dt * 0.017) % 1; }
