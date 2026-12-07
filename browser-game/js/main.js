@@ -333,8 +333,8 @@ const RC = 1.6;
 // the street runs east-west from -SX to SX (was ±70; made longer 2026-11-24 for Club Monique in the west and Tryshtahn's showroom in the east)
 const SX = 100, SXK = SX / 70; // half length, and how much longer the tiled textures repeat
 const WALK = { x0: -70, x1: 84, z0: -37.2 }; // how far Eddy can walk along it (js/roam.js stretches it once the buurten open)
-let lifeLast = [-(SX - 2), SX - 2];
-const lifeWin = (m = 100) => { if (BOUNDS.cur) return lifeLast; const lo = Math.max(WALK.x0 - 4, player.position.x - m), hi = Math.min(WALK.x1 + 4, player.position.x + m); return (lifeLast = WALK.x0 > -80 ? [-(SX - 2), SX - 2] : [lo, hi]); }; // traffic, bikes and walkers stay within ~100 m of Eddy; on the home street alone it is the old ±SX
+let lifeLast = [-(SX - 2), SX - 2]; // reused: every caller reads the pair straight away (no new array per car, bike and walker each frame)
+const lifeWin = (m = 100) => { if (BOUNDS.cur) return lifeLast; const lo = Math.max(WALK.x0 - 4, player.position.x - m), hi = Math.min(WALK.x1 + 4, player.position.x + m); if (WALK.x0 > -80) { lifeLast[0] = -(SX - 2); lifeLast[1] = SX - 2; } else { lifeLast[0] = lo; lifeLast[1] = hi; } return lifeLast; }; // traffic, bikes and walkers stay within ~100 m of Eddy; on the home street alone it is the old ±SX
 const ROAD = { pN: RC - 5.0, lane: 3.0, pS: RC + 5.0, bike0: RC + 5.2, bike1: RC + 7.6, walk1: RC + 10.9 };
 const CZ = 15 + RC;
 // across the canal: the even side of the Kipkruidengracht. The houses stand back from the water, a klinker quay runs in front of them,
@@ -3847,8 +3847,9 @@ function updateCanal(dt) {
 // box (centre, length axis, half length, half width); traffic brakes for any car standing in its lane (a borrowed car left in
 // the road, Eddy at the wheel, a car shoved out of its bay), steers round one that does not move, and when they touch anyway
 // it is a crash: both dent (js/dents.js), the one that was hit gets shoved, Eddy's car gets pushed.
-function footOf(obj, half, width) { const a = obj.rotation.y, ux = Math.cos(a), uz = -Math.sin(a), h = half, w = width / 2;
-  return { obj, x: obj.position.x, z: obj.position.z, ux, uz, h, w, ex: Math.abs(ux) * h + Math.abs(uz) * w, ez: Math.abs(uz) * h + Math.abs(ux) * w }; }
+function footOf(obj, half, width) { return footInto({}, obj, half, width); }
+function footInto(o, obj, half, width) { const a = obj.rotation.y, ux = Math.cos(a), uz = -Math.sin(a), h = half, w = width / 2;
+  o.obj = obj; o.x = obj.position.x; o.z = obj.position.z; o.ux = ux; o.uz = uz; o.h = h; o.w = w; o.ex = Math.abs(ux) * h + Math.abs(uz) * w; o.ez = Math.abs(uz) * h + Math.abs(ux) * w; return o; }
 function boxHit(A, B) { // separating axes of two boxes on the ground: null, or { d: overlap, nx, nz: pushes A out of B }
   const axes = [[A.ux, A.uz], [-A.uz, A.ux], [B.ux, B.uz], [-B.uz, B.ux]], dx = A.x - B.x, dz = A.z - B.z;
   let best = null;
@@ -3860,7 +3861,17 @@ function boxHit(A, B) { // separating axes of two boxes on the ground: null, or 
   return best;
 }
 // the cars standing or driving about that are not traffic: borrowed cars, Eddy's own wheels, the Oofmobiel
-function roadCars() { return fiets ? fiets.fleet.filter((f) => f.kind === 'car' && f.obj.visible).map((f) => ({ ...footOf(f.obj, f.half || 2, f.width || 1.8), v: f, eddy: f === fiets.current })) : []; }
+// one reused list and one reused entry per fleet car, refilled on every call: it is asked ~3 times per traffic car a frame,
+// and building fresh objects for every parked car each time was the street's biggest garbage (~260 KB a frame). Callers
+// use the entries within the call; an entry kept longer simply shows the car's latest footprint.
+const RC_LIST = [], RC_ENTRY = new WeakMap();
+function roadCars() {
+  RC_LIST.length = 0; if (!fiets) return RC_LIST;
+  for (const f of fiets.fleet) { if (f.kind !== 'car' || !f.obj.visible) continue;
+    let e = RC_ENTRY.get(f); if (!e) RC_ENTRY.set(f, (e = { obj: null, x: 0, z: 0, ux: 0, uz: 0, h: 0, w: 0, ex: 0, ez: 0, v: f, eddy: false }));
+    footInto(e, f.obj, f.half || 2, f.width || 1.8); e.eddy = f === fiets.current; RC_LIST.push(e); }
+  return RC_LIST;
+}
 function carCrash(c, ob, hitN, power) { // traffic car c ran into ob (a roadCars() entry); hitN pushes c out of ob
   const u = c.userData, px = (c.position.x + ob.x) / 2, pz = (c.position.z + ob.z) / 2, P = new THREE.Vector3(px, 0.65, pz);
   u.v = 0; u.crashT = 1.6; c.position.x += hitN.nx * hitN.d; // it does not go through
@@ -3898,21 +3909,32 @@ function streetCrashed(x, z) { // a crash on the street: traffic crawls past to 
   for (const c of traffic) { const u = c.userData, d = Math.hypot(c.position.x - x, c.position.z - z); if (d > 38) continue; u.rubber = 2 + Math.random() * 2.5; if (d > 8 && Math.random() < 0.35) setTimeout(() => streetHorn(c), 400 + Math.random() * 900); }
   let n = 0; for (const w of walkers) { if (n > 1 || !w.visible || !vkNear(w.position.x, w.position.z, x, z, 16)) continue; n++; personBubble(w, vkPick(VK.gawk), '#9a9a9a'); }
 }
+// traffic car c (its userData u) brakes for whatever stands at x, z in its lane ahead: the room left, given the room so far
+function aheadOf(c, u, x, z, half, free) { if (Math.abs(z - c.position.z) < 1.5) { const d = (x - c.position.x) * u.dir - u.half - half; if (d > -1) return Math.min(free, d); } return free; }
+const nearAhead = (w, u, x, z, r) => { const dx = (x - w.position.x) * u.dir, dz = Math.abs(z - w.position.z); return dx > 0 && dx < r && dz < 0.6; }; // a walker's way ahead: someone within r
+const LEASH_V = new THREE.Vector3(); // the leash end in the walker's hand, worked out fresh each frame and used at once
+// the hot inner loops of updateStreet live in small functions of their own: the engine optimises these, while updateStreet is
+// too big to be, and its loop arithmetic made a heap number for every step (~35 KB of garbage a frame over the parked cars)
+let WALL = null; // set by wallAhead(): the road car that limits the room, or null
+function wallAhead(c, u, obs, free) { WALL = null; for (const ob of obs) { if (Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5 && d < free) { free = d; WALL = ob; } } return free; }
+const TOUCH_FOOT = new WeakMap(); // a reused footprint per traffic car (not in userData: it points back at the car)
+function trafficTouch(c, u) { let me = TOUCH_FOOT.get(c); if (!me) TOUCH_FOOT.set(c, (me = {})); footInto(me, c, u.half, (c.userData.width || 1.8) + 0.06);
+  for (const ob of roadCars()) { if (Math.abs(ob.x - c.position.x) > ob.ex + u.half + 1 || Math.abs(ob.z - c.position.z) > ob.ez + 1.5) continue; const h = boxHit(me, ob); if (!h) continue; if (ob.eddy && (ob.x - c.position.x) * u.dir < 0) continue; // Eddy's car on our tail is his to bump (js/bikes.js stops him): not a crash that halts us (playtest 2026-11-30)
+    const pw = Math.abs(u.v) + (ob.eddy ? Math.abs(fiets.state.v) * 0.6 : 0); if (u.crashT > 0 && pw < 1.8) { c.position.x += h.nx * h.d; continue; } carCrash(c, ob, h, Math.max(pw, u.v)); me.x = c.position.x; } }
+function bikeLaneFree(b, u, free) { for (const o of cyclists) if (o !== b && o.userData.dir === u.dir) { const d = (o.position.x - b.position.x) * u.dir - u.len - o.userData.len - 0.6; if (d > -1) free = Math.min(free, d); } return free; }
 function updateStreet(dt) {
   const P = player.position;
   for (const c of traffic) {
     const u = c.userData;
     // brake for the player (or anyone) in our lane ahead, and for the car in front
     let free = 99;
-    const ahead = (x, z, half) => { if (Math.abs(z - c.position.z) < 1.5) { const d = (x - c.position.x) * u.dir - u.half - half; if (d > -1) free = Math.min(free, d); } };
     if (u.z0 === undefined) u.z0 = c.position.z;
     const eddyCar = fiets && fiets.current && fiets.current.kind === 'car';
-    if (!eddyCar) ahead(P.x, P.z, 0.4);
+    if (!eddyCar) free = aheadOf(c, u, P.x, P.z, 0.4, free);
     let byPlayer = free < 4;
-    for (const o of traffic) if (o !== c && (o.userData.dir === u.dir || Math.abs(o.position.z - c.position.z) < 1.5)) ahead(o.position.x, o.position.z, o.userData.half);
+    for (const o of traffic) if (o !== c && (o.userData.dir === u.dir || Math.abs(o.position.z - c.position.z) < 1.5)) free = aheadOf(c, u, o.position.x, o.position.z, o.userData.half, free);
     // cars standing in the road: brake for them (the box, not just the middle)
-    const obs = roadCars(); let wall = null;
-    for (const ob of obs) { if (Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5 && d < free) { free = d; wall = ob; } }
+    const obs = roadCars(); free = wallAhead(c, u, obs, free); let wall = WALL;
     if (wall && (wall.eddy || wall.v.own) && free < 4) byPlayer = true;
     // a car that is not going anywhere: after a while, round it through the other lane (when that is clear)
     const wallStill = wall && (!wall.eddy || Math.abs(fiets.state.v) < 0.4); // (2026-12-05) Eddy's own van standing in the lane, or Eddy sitting in it: round it as well, after a longer wait
@@ -3920,7 +3942,7 @@ function updateStreet(dt) {
     if (!u.swerve && u.waitObs > (wall && (wall.eddy || wall.v.own) ? 3.2 : 2.2)) { const other = RC + (u.dir > 0 ? -1.5 : 1.5); let clear = true; for (const o of traffic) if (o !== c && o.userData.dir !== u.dir) { const d = (o.position.x - c.position.x) * u.dir; if (d > -6 && d < 32) clear = false; } if (clear) { u.swerve = { z: other, ob: wall.obj, back: wall.ex + u.half + 2 }; u.waitObs = 0; if (wall.eddy || wall.v.own) streetSay(c, VK.swerve); } }
     if (u.swerve) { const ob = u.swerve.ob; if (!ob.visible || (c.position.x - ob.position.x) * u.dir > u.swerve.back) u.swerve = null; }
     { const tz = u.swerve ? u.swerve.z : u.z0, dz = tz - c.position.z; if (Math.abs(dz) > 0.01 && !u.shoved) { c.position.z += dz * Math.min(1, dt * 1.6); c.rotation.y = (u.dir > 0 ? 0 : Math.PI) + Math.max(-0.35, Math.min(0.35, -dz * 0.25 * u.dir)) ; } else if (!u.shoved) c.rotation.y = u.dir > 0 ? 0 : Math.PI; }
-    if (u.swerve) { free = 99; for (const ob of obs) { if (ob.obj === u.swerve.ob || Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5) free = Math.min(free, d); } for (const o of traffic) if (o !== c && Math.abs(o.position.z - c.position.z) < 1.5) ahead(o.position.x, o.position.z, o.userData.half); }
+    if (u.swerve) { free = 99; for (const ob of obs) { if (ob.obj === u.swerve.ob || Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5) free = Math.min(free, d); } for (const o of traffic) if (o !== c && Math.abs(o.position.z - c.position.z) < 1.5) free = aheadOf(c, u, o.position.x, o.position.z, o.userData.half, free); }
     if (u.crashT > 0) { u.crashT -= dt; free = 0; }
     // (2026-12-05, js/verkeer.js) Eddy at the wheel pulling out across us, or coming the wrong way down our lane: brake hard and lean on the horn
     u.warnT = (u.warnT || 0) - dt; u.nmT = (u.nmT || 0) - dt; u.rubber = (u.rubber || 0) - dt; u.hurry = (u.hurry || 0) - dt; u.sayT = (u.sayT || 0) - dt;
@@ -3942,9 +3964,7 @@ function updateStreet(dt) {
     { const v0 = u.v; u.hard = Math.max(0, (u.hard || 0) - dt); u.v += Math.max((u.hard > 0 ? -18 : -12) * dt, Math.min(5 * dt, want - u.v)); // (2026-11-30) the body answers: nose down under braking, a squat pulling away
       const a = (u.v - v0) / Math.max(dt, 1e-3); u.pitch = (u.pitch || 0) + (Math.max(-0.045, Math.min(0.03, a * 0.005)) - (u.pitch || 0)) * Math.min(1, dt * 8); if (!u.shoved) c.rotation.z = u.pitch; }
     c.position.x += u.v * u.dir * dt;
-    if (!u.shoved) { const me = footOf(c, u.half, (c.userData.width || 1.8) + 0.06); // touching a road car anyway (Eddy pulled out in front of it): a crash, never a pass-through
-      for (const ob of roadCars()) { if (Math.abs(ob.x - c.position.x) > ob.ex + u.half + 1 || Math.abs(ob.z - c.position.z) > ob.ez + 1.5) continue; const h = boxHit(me, ob); if (!h) continue; if (ob.eddy && (ob.x - c.position.x) * u.dir < 0) continue; // Eddy's car on our tail is his to bump (js/bikes.js stops him): not a crash that halts us (playtest 2026-11-30)
-        const pw = Math.abs(u.v) + (ob.eddy ? Math.abs(fiets.state.v) * 0.6 : 0); if (u.crashT > 0 && pw < 1.8) { c.position.x += h.nx * h.d; continue; } carCrash(c, ob, h, Math.max(pw, u.v)); me.x = c.position.x; } }
+    if (!u.shoved) trafficTouch(c, u); // touching a road car anyway (Eddy pulled out in front of it): a crash, never a pass-through
     { const [lo, hi] = lifeWin(); if (u.dir > 0 ? c.position.x > hi : c.position.x < lo) c.position.x = u.dir > 0 ? lo : hi; else if (u.dir > 0 ? c.position.x < lo - 30 : c.position.x > hi + 30) c.position.x = u.dir > 0 ? lo : hi; }
     const bu = u.bubble.userData; if (bu.life > 0) { bu.life -= dt; if (bu.life <= 0) u.bubble.visible = false; }
     const sd = u.solid; sd.off = knock.t > 0; sd.minx = c.position.x - u.half; sd.maxx = c.position.x + u.half; sd.minz = c.position.z - (c.userData.width || 1.8) / 2 - 0.03; sd.maxz = c.position.z + (c.userData.width || 1.8) / 2 + 0.03; // its own width (2026-11-30: was 1.9 m for every model)
@@ -3959,7 +3979,7 @@ function updateStreet(dt) {
     }
     let free = 99, byPlayer = false;
     if (Math.abs(P.z - b.position.z) < 0.9) { const d = (P.x - b.position.x) * u.dir - u.len - 0.3; if (d > -0.8) { free = Math.min(free, d); byPlayer = d < 2.5; } }
-    for (const o of cyclists) if (o !== b && o.userData.dir === u.dir) { const d = (o.position.x - b.position.x) * u.dir - u.len - o.userData.len - 0.6; if (d > -1) free = Math.min(free, d); }
+    free = bikeLaneFree(b, u, free);
     const want = free < 0.8 ? 0 : free < 5 ? u.vmax * free / 5 : u.vmax;
     u.v += Math.max(-10 * dt, Math.min(3 * dt, want - u.v));
     if (byPlayer && u.v < 0.6) { u.shoutT -= dt; if (u.shoutT <= 0) { bell(); say(u.bubble, BIKE_SHOUTS[Math.floor(Math.random() * BIKE_SHOUTS.length)], '#2fb8a8'); u.shoutT = 3; } }
@@ -3968,7 +3988,7 @@ function updateStreet(dt) {
     { const [lo, hi] = lifeWin(96); if (u.dir > 0 ? b.position.x > hi : b.position.x < lo) b.position.x = u.dir > 0 ? lo : hi; else if (u.dir > 0 ? b.position.x < lo - 30 : b.position.x > hi + 30) b.position.x = u.dir > 0 ? lo : hi; }
     for (const w of b.children) if (w.userData.r) w.rotation.z -= u.v * dt / w.userData.r; else if (w.userData.crank) w.rotation.z -= u.v * dt * 1.6;
     u.phase += u.v * dt * 1.6;
-    u.riders.forEach((r, k) => { const ru = r.userData, ph = u.phase + k * 0.7; const base = ru.squat ? -1.55 : -0.9, amp = ru.squat ? 0.25 : 0.5; ru.legs[0].rotation.x = base + Math.sin(ph * (ru.squat ? 2 : 1)) * amp; ru.legs[1].rotation.x = base - Math.sin(ph * (ru.squat ? 2 : 1)) * amp; });
+    for (let k = 0; k < u.riders.length; k++) { const ru = u.riders[k].userData, ph = u.phase + k * 0.7; const base = ru.squat ? -1.55 : -0.9, amp = ru.squat ? 0.25 : 0.5; ru.legs[0].rotation.x = base + Math.sin(ph * (ru.squat ? 2 : 1)) * amp; ru.legs[1].rotation.x = base - Math.sin(ph * (ru.squat ? 2 : 1)) * amp; }
     const bu = u.bubble.userData; if (bu.life > 0) { bu.life -= dt; if (bu.life <= 0) u.bubble.visible = false; }
   }
   mutterT -= dt; const now = performance.now() / 1000;
@@ -3984,7 +4004,7 @@ function updateStreet(dt) {
     if (u.flee) { // running off the map; comes back later as an ordinary passer-by
       w.position.x += u.dir * 4.6 * dt; w.rotation.y = u.dir > 0 ? Math.PI / 2 : -Math.PI / 2; animate(w, 4.6, dt);
       { const [lo, hi] = lifeWin(90); if (w.position.x > hi || w.position.x < lo) { u.flee = false; w.position.x = w.position.x > hi ? lo + 4 : hi - 4; u.wait = 20 + Math.random() * 30; } }
-      if (cp) { cp.obj.position.x += (w.position.x + u.dir * cp.ahead - cp.obj.position.x) * Math.min(1, dt * 6); cp.obj.rotation.y = cp.type === 'kid' ? w.rotation.y : (u.dir > 0 ? 0 : Math.PI); if (cp.type === 'kid') animate(cp.obj, 4.6, dt); if (cp.type === 'dog' && cp.line) { const a = cp.line.geometry.attributes.position, hand = w.userData.arms[0].localToWorld(new THREE.Vector3(0, -0.66, 0.03)); a.setXYZ(0, hand.x, hand.y, hand.z); a.setXYZ(1, cp.obj.position.x, 0.45 * cp.obj.scale.x, cp.obj.position.z); a.needsUpdate = true; } }
+      if (cp) { cp.obj.position.x += (w.position.x + u.dir * cp.ahead - cp.obj.position.x) * Math.min(1, dt * 6); cp.obj.rotation.y = cp.type === 'kid' ? w.rotation.y : (u.dir > 0 ? 0 : Math.PI); if (cp.type === 'kid') animate(cp.obj, 4.6, dt); if (cp.type === 'dog' && cp.line) { const a = cp.line.geometry.attributes.position, hand = w.userData.arms[0].localToWorld(LEASH_V.set(0, -0.66, 0.03)); a.setXYZ(0, hand.x, hand.y, hand.z); a.setXYZ(1, cp.obj.position.x, 0.45 * cp.obj.scale.x, cp.obj.position.z); a.needsUpdate = true; } }
       continue;
     }
     if (u.wait > 0) u.wait -= dt;
@@ -3993,9 +4013,8 @@ function updateStreet(dt) {
       { const tl = stoep && stoep.lane(w.position.x, lane); if (tl != null) lane = tl; } // round a terrace (js/stoep.js)
       const reach = 1.0 + (cp ? Math.max(0, cp.ahead) : 0);
       let blocked = false;
-      const near = (x, z, r) => { const dx = (x - w.position.x) * u.dir, dz = Math.abs(z - w.position.z); return dx > 0 && dx < r && dz < 0.6; };
-      if (near(P.x, P.z, reach) || near(dad.position.x, dad.position.z, reach)) blocked = true;
-      for (const o of walkers) if (o !== w && near(o.position.x, o.position.z, reach - 0.1)) blocked = true;
+      if (nearAhead(w, u, P.x, P.z, reach) || nearAhead(w, u, dad.position.x, dad.position.z, reach)) blocked = true;
+      for (const o of walkers) if (o !== w && nearAhead(w, u, o.position.x, o.position.z, reach - 0.1)) blocked = true;
       if (blocked) { u.blocked += dt; if (u.blocked > 1.6) { u.dir *= -1; u.blocked = 0; } }
       else {
         u.blocked = 0; moving = true;
@@ -4020,9 +4039,9 @@ function updateStreet(dt) {
       if (cp.type === 'kid') animate(cp.obj, moving ? u.v * 1.3 : 0, dt);
       if (cp.type === 'dog') {
         const du = cp.obj.userData; du.ph += dt * (moving ? 12 : 3);
-        du.legs.forEach((l, k) => { l.rotation.z = moving ? Math.sin(du.ph + (k % 2 ? Math.PI : 0) + (k > 1 ? 0.6 : 0)) * 0.5 : 0; });
+        for (let k = 0; k < du.legs.length; k++) du.legs[k].rotation.z = moving ? Math.sin(du.ph + (k % 2 ? Math.PI : 0) + (k > 1 ? 0.6 : 0)) * 0.5 : 0;
         du.tail.rotation.x = Math.sin(du.ph * 1.5) * 0.6;
-        const a = cp.line.geometry.attributes.position, hand = w.userData.arms[0].localToWorld(new THREE.Vector3(0, -0.66, 0.03));
+        const a = cp.line.geometry.attributes.position, hand = w.userData.arms[0].localToWorld(LEASH_V.set(0, -0.66, 0.03));
         a.setXYZ(0, hand.x, hand.y, hand.z); a.setXYZ(1, cp.obj.position.x + (u.dir > 0 ? 0.25 : -0.25) * cp.obj.scale.x, 0.45 * cp.obj.scale.x, cp.obj.position.z); a.needsUpdate = true;
       }
     }
