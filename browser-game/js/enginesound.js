@@ -161,6 +161,9 @@ export function makeVoice(ac, B, type, dest) {
 }
 
 // ---- the game side: which cars play, how loud, where
+// (2026-12-07, Tristan: "make the noises of passing cars disappear it's horrible") other cars are silent; only the car Eddy
+// drives has an engine. Flip TRAFFIC to bring the pass-by voices back.
+const TRAFFIC = false;
 export function createEngines(getCtx) {
   const MAXV = IS_PHONE ? 3 : 6, RANGE = 75, MASTER = 0.8;
   let bus = null, loading = false, failed = false, scanT = 0, lastT = 0;
@@ -209,7 +212,7 @@ export function createEngines(getCtx) {
     const ex = info.ear.x, ez = info.ear.z;
     scanT -= dt;
     let want = null;
-    if (scanT <= 0) {
+    if (TRAFFIC && scanT <= 0) {
       const sdt = 0.1 - scanT; scanT = 0.1;
       const cand = [];
       for (let i = REG.length - 1; i >= 0; i--) {
