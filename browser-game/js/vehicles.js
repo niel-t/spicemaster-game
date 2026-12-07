@@ -174,20 +174,28 @@ function vanDeform(S) {
 // split triangles until no edge spans more than L in the side plane (y, z), so the beltline kink of the deformation
 // lands on real vertices and decals follow the body exactly
 export function tessellate(THREE, geo, L, ax = [1, 2]) { // (2026-11-30) typed arrays and a depth-first split: the same triangles, ~10x faster (a first dent no longer hitches)
+  // (2026-12-07, perf audit) no garbage per triangle: vertices live in 21 scratch slots (the source triangle, then three midpoints per
+  // depth, reused by the next sibling) and the output grows in typed arrays. Same arithmetic in the same order: bit-identical output.
   const g0 = geo.index ? geo.toNonIndexed() : geo, names = ['position', 'normal', 'uv'].filter((n) => g0.attributes[n]);
   const S = names.map((n) => g0.attributes[n].itemSize), src = names.map((n) => g0.attributes[n].array), NA = names.length, nrm = names.indexOf('normal');
-  const out = names.map(() => []), L2 = L * L, a0 = ax[0], a1 = ax[1];
-  const midV = (A, B) => { const M = new Array(NA); for (let ai = 0; ai < NA; ai++) { const s = S[ai], m = new Float32Array(s), x = A[ai], y = B[ai]; for (let c = 0; c < s; c++) m[c] = (x[c] + y[c]) / 2; if (ai === nrm) { const l = Math.hypot(m[0], m[1], m[2]) || 1; m[0] /= l; m[1] /= l; m[2] /= l; } M[ai] = m; } return M; };
-  const e2 = (P, Q) => { const dx = P[0][a0] - Q[0][a0], dy = P[0][a1] - Q[0][a1]; return dx * dx + dy * dy; };
-  function rec(A, B, C, depth) {
-    if (depth >= 6 || Math.max(e2(A, B), e2(B, C), e2(C, A)) <= L2) { for (let ai = 0; ai < NA; ai++) { const o = out[ai]; for (const V of [A, B, C]) { const v = V[ai]; for (let c = 0; c < v.length; c++) o.push(v[c]); } } return; }
-    const m01 = midV(A, B), m12 = midV(B, C), m20 = midV(C, A);
-    rec(A, m01, m20, depth + 1); rec(m01, B, m12, depth + 1); rec(m20, m12, C, depth + 1); rec(m01, m12, m20, depth + 1);
+  const L2 = L * L, a0 = ax[0], a1 = ax[1], W = S.map((s) => new Float32Array(21 * s)), P = W[0], s0 = S[0];
+  const T = g0.attributes.position.count / 3; let cap = Math.max(48, T * 6), n = 0, out = S.map((s) => new Float32Array(cap * s));
+  const e2 = (p, q) => { const dx = P[p * s0 + a0] - P[q * s0 + a0], dy = P[p * s0 + a1] - P[q * s0 + a1]; return dx * dx + dy * dy; };
+  const mid = (d, a, b) => { for (let ai = 0; ai < NA; ai++) { const s = S[ai], w = W[ai], o = d * s, x = a * s, y = b * s; for (let c = 0; c < s; c++) w[o + c] = (w[x + c] + w[y + c]) / 2;
+    if (ai === nrm) { const l = Math.hypot(w[o], w[o + 1], w[o + 2]) || 1; w[o] /= l; w[o + 1] /= l; w[o + 2] /= l; } } };
+  const emit = (a, b, c) => {
+    if (n + 3 > cap) { cap *= 2; out = out.map((o, ai) => { const g = new Float32Array(cap * S[ai]); g.set(o); return g; }); }
+    for (let ai = 0; ai < NA; ai++) { const s = S[ai], w = W[ai], o = out[ai]; let k = n * s; for (let j = 0; j < s; j++) o[k++] = w[a * s + j]; for (let j = 0; j < s; j++) o[k++] = w[b * s + j]; for (let j = 0; j < s; j++) o[k++] = w[c * s + j]; }
+    n += 3;
+  };
+  function rec(a, b, c, depth) {
+    if (depth >= 6 || Math.max(e2(a, b), e2(b, c), e2(c, a)) <= L2) { emit(a, b, c); return; }
+    const m01 = 3 + depth * 3, m12 = m01 + 1, m20 = m01 + 2; mid(m01, a, b); mid(m12, b, c); mid(m20, c, a);
+    rec(a, m01, m20, depth + 1); rec(m01, b, m12, depth + 1); rec(m20, m12, c, depth + 1); rec(m01, m12, m20, depth + 1);
   }
-  const T = g0.attributes.position.count / 3, vtx = (t, k) => { const V = new Array(NA); for (let ai = 0; ai < NA; ai++) V[ai] = src[ai].subarray((t * 3 + k) * S[ai], (t * 3 + k + 1) * S[ai]); return V; };
-  for (let t = 0; t < T; t++) rec(vtx(t, 0), vtx(t, 1), vtx(t, 2), 0);
+  for (let t = 0; t < T; t++) { for (let ai = 0; ai < NA; ai++) { const s = S[ai], w = W[ai], f = src[ai], o = t * 3 * s; for (let c = 0; c < 3 * s; c++) w[c] = f[o + c]; } rec(0, 1, 2, 0); }
   const g = new THREE.BufferGeometry();
-  names.forEach((n, ai) => g.setAttribute(n, new THREE.Float32BufferAttribute(new Float32Array(out[ai]), S[ai])));
+  names.forEach((nm, ai) => g.setAttribute(nm, new THREE.Float32BufferAttribute(out[ai].subarray(0, n * S[ai]), S[ai])));
   if (!g.attributes.normal) g.computeVertexNormals();
   return g;
 }
