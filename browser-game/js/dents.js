@@ -34,17 +34,20 @@ export function createDents({ THREE, scene, beep }) {
   // glass: mirror-smooth and dark or see-through (the paint is clearcoated too, but rougher)
   const isGlass = (m) => !!(m && !Array.isArray(m) && m.roughness !== undefined && m.roughness <= 0.06 && (m.transparent || (m.color && m.color.r + m.color.g + m.color.b < 0.35)));
 
+  // the split-up template of a shared geometry: own() copies it for each mesh it bends. Boxes stay boxes (a bumper bends as a
+  // whole) and big meshes stay as they are; those use the geometry itself as the template (it is only ever read and copied),
+  // instead of keeping a second full copy (perf audit 2026-12-07: the van body's was 183k vertices)
+  function splitCopy(g) {
+    if (g.type === 'BoxGeometry' || g.attributes.position.count >= 20000) return g;
+    let t = g.clone(); t.clearGroups && t.clearGroups();
+    t = tessellate(THREE, t, SPLIT, [0, 1]); return tessellate(THREE, t, SPLIT, [1, 2]);
+  }
   // make a mesh's geometry its own and fine enough to bend
   function own(mesh) {
     const u = mesh.userData; if (u.dentOwn) return true;
     const g = mesh.geometry; if (!g || !BENDABLE.has(g.type) || Array.isArray(mesh.material) || !g.attributes.position) return false;
     let tpl = TESS.get(g); // (2026-11-30) the split-up copy is made once per shared geometry (the van and its trip/district clones), then copied
-    if (!tpl) { tpl = g.clone();
-      if (g.type !== 'BoxGeometry' && tpl.attributes.position.count < 20000) { // boxes stay boxes (a bumper bends as a whole)
-        tpl.clearGroups && tpl.clearGroups();
-        tpl = tessellate(THREE, tpl, SPLIT, [0, 1]); tpl = tessellate(THREE, tpl, SPLIT, [1, 2]);
-      }
-      TESS.set(g, tpl); }
+    if (!tpl) { tpl = splitCopy(g); TESS.set(g, tpl); }
     let geo = tpl.clone();
     geo.userData = { rest: Float32Array.from(geo.attributes.position.array), n0: geo.attributes.normal ? Float32Array.from(geo.attributes.normal.array) : null };
     mesh.geometry = geo; u.dentOwn = true; return true;
@@ -52,7 +55,7 @@ export function createDents({ THREE, scene, beep }) {
 
   // prime(obj): make the split-up copies ahead of the first crash, one mesh per idle moment, so the first dent costs nothing
   function prime(obj) { const ms = []; obj.traverse((m) => { if (m.isMesh && m.geometry && BENDABLE.has(m.geometry.type) && !Array.isArray(m.material) && !isGlass(m.material)) ms.push(m.geometry); });
-    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200)); const step = () => { const g = ms.shift(); if (!g) return; if (!TESS.has(g) && g.attributes.position) { let t = g.clone(); if (g.type !== 'BoxGeometry' && t.attributes.position.count < 20000) { t.clearGroups && t.clearGroups(); t = tessellate(THREE, t, SPLIT, [0, 1]); t = tessellate(THREE, t, SPLIT, [1, 2]); } TESS.set(g, t); } idle(step, { timeout: 3000 }); }; idle(step, { timeout: 3000 }); }
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200)); const step = () => { const g = ms.shift(); if (!g) return; if (!TESS.has(g) && g.attributes.position) TESS.set(g, splitCopy(g)); idle(step, { timeout: 3000 }); }; idle(step, { timeout: 3000 }); }
   function hit(obj, point, dir, power) {
     if (!obj || power < 3) return; // (playtest 2026-11-30) a nudge at parking speed leaves no dent: only a real knock bends metal
     const u = obj.userData; u.dmg = Math.min(1, (u.dmg || 0) + power * 0.035);
