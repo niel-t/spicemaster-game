@@ -87,7 +87,8 @@ export function createRingweg(deps) {
       X.ramps[kind + dir] = addRoad(out, { kind, X, dir, hw: RHW, name: `${kind} ${X.e.kind === 'K' ? X.e.hw : X.e.id}` });
     }
     X.sJ = { 1: sC + JD, [-1]: sC - JD };
-    X.K.run = X.e.kind === 'K' ? [22, sC - JD - 14] : [sC + JD + 14, X.K.L - 22]; // traffic keeps to the road itself: it comes and goes at the foot of the aansluiting (cars do not take the ramps) // where each carriageway's ramps meet the crossing road (along it)
+    X.K.run = X.e.kind === 'K' ? [22, sC + JD - 10] : [sC - JD + 10, X.K.L - 22]; // traffic runs the road and over the viaduct, through the lights (cars do not take the ramps: they come and go at the far junction)
+    X.K.lightS = X.e.kind === 'K' ? sC - JD : sC + JD; // the junction on its run // where each carriageway's ramps meet the crossing road (along it)
   }
 
   // ---- a spatial hash of every road's samples
@@ -144,7 +145,7 @@ export function createRingweg(deps) {
     const kind = (mx, my) => { const r = G.regionOf(mx, my); if (r === 'lampas') { const d = Math.hypot(mx - G.C0[0], my - G.C0[1]); if (G.CANALS.some((c) => Math.abs(d - c) < 3.4)) return 'water'; } return r === 'start' && G.inPoly(mx, my, G.PIJP.poly) ? 'pijp' : r; };
     const onRoad = (x, z, m) => { for (const [ri, i0] of around(x, z)) { const r = roads[ri], q = near(r, x, z, i0, 10); if (q.q < q.hw + m + q.y * 1.6) return true; } return false; };
     const put = (x, z, depth) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
-      if (r === 'water' || depth < 36 || onRoad(wx, wz, 16)) return;
+      if (r === 'water' || depth < 36 || onRoad(wx, wz, 16) || G.SIGHTS.some((q) => Math.hypot(OX + q.at[0] * SC - wx, OZ + q.at[1] * SC - wz) < 95)) return;
       const P = PAL.roofs[r] || PAL.roofs.start, h = r === 'abd' ? 8 + rnd() * 6 : r === 'nosh' ? 6 + rnd() * 5 : r === 'para' ? 5 + rnd() * 4 : 10 + rnd() * 9, w = r === 'abd' ? 24 : r === 'nosh' ? 10 : 14;
       if (rnd() < (r === 'nosh' ? 0.55 : 0.85)) houses.push([wx + (rnd() - 0.5) * 8, wz + (rnd() - 0.5) * 8, w * (0.7 + rnd() * 0.6), h, w * (0.7 + rnd() * 0.6), hex(P[Math.floor(rnd() * P.length)])]); };
     for (let s = 0; s < C.L; s += 28) for (const side of [1, -1]) for (let l = HW + 20; l < 230; l += 28) { const [x, z] = cPos(s, side * l); put(x, z, l - HW); }
@@ -190,6 +191,58 @@ export function createRingweg(deps) {
       for (let i = -5; i <= 5; i++) { if (Math.abs(i) < 1) continue; const d = i * 9, x = e.x + e.tx * (14 + Math.abs(i) * 0.4) - e.tz * d, z = e.z + e.tz * (14 + Math.abs(i) * 0.4) + e.tx * d; K.box(8.6, 9 + (Math.abs(i * 7) % 4), 9, parseInt(P[Math.abs(i * 3) % P.length].slice(1), 16), x, 5, z, Math.atan2(e.tx, e.tz)); } }
     const m = K.build(); if (m) { m.castShadow = true; root.add(m); } }
 
+  // ---- verkeerslichten at the two junctions of every aansluiting (2026-12-07): the crossing road and the afrit take turns.
+  // One clock for the whole city; six lamp materials (crossing road / afrit x red, amber, green) lit and dimmed by it.
+  const CYCLE = 26, lightOf = (t) => { const u = ((t % CYCLE) + CYCLE) % CYCLE; return { k: u < 13 ? 'g' : u < 15 ? 'a' : 'r', r: u >= 16.5 && u < 23 ? 'g' : u >= 23 && u < 24.5 ? 'a' : 'r' }; };
+  const LAMP = {}; let lampKey = '';
+  { const K = deps.kit(), spots = { k: { r: [], a: [], g: [] }, r: { r: [], a: [], g: [] } }, WHT = 0xf2f0e8;
+    const head = (grp, x, y, z, fx, fz) => { K.box(0.16, y + 0.2, 0.16, 0x3a3e44, x, (y + 0.2) / 2, z); K.box(0.42, 1.25, 0.36, 0x1a1c20, x, y + 0.75, z, Math.atan2(fx, fz)); ['r', 'a', 'g'].forEach((c, i) => spots[grp][c].push([x + fx * 0.2, y + 1.14 - i * 0.39, z + fz * 0.2])); };
+    for (const X of EXITS) for (const dir of [1, -1]) { const r = X.K, sj = X.sJ[dir];
+      for (const way of [1, -1]) { // the crossing road, coming from either side: a stop line across its own two lanes, a light on the right and one over the road
+        const ss0 = sj - way * 11.5; if (ss0 < 4 || ss0 > r.L - 4) continue; const b = at(r, ss0), hx = b.tx * way, hz = b.tz * way, rx = -hz, rz = hx;
+        head('k', b.x + rx * (KHW + 0.9), b.y + 2.3, b.z + rz * (KHW + 0.9), -hx, -hz); head('k', b.x + rx * 0.2, b.y + 4.6, b.z + rz * 0.2, -hx, -hz);
+        K.box(0.14, 0.14, KHW + 0.9, 0x3a3e44, b.x + rx * (KHW + 0.9) / 2 + rx * 0.2, b.y + 5.9, b.z + rz * (KHW + 0.9) / 2 + rz * 0.2, Math.atan2(rx, rz)); K.box(0.16, 6.0, 0.16, 0x3a3e44, b.x + rx * (KHW + 1.1), b.y + 3.0, b.z + rz * (KHW + 1.1));
+        K.box(0.45, 0.02, 2 * KLANE + 0.2, WHT, b.x + rx * (KLANE + 0.3), b.y + 0.06, b.z + rz * (KLANE + 0.3), Math.atan2(rx, rz));
+        // the priority road: a yellow diamond on the way to the lights
+        const sp = sj - way * 46; if (sp > 6 && sp < r.L - 6) { const q = at(r, sp), px = q.x - q.tz * way * (KHW + 1.3), pz = q.z + q.tx * way * (KHW + 1.3), ry = Math.atan2(-hx, -hz); K.box(0.1, 2.4, 0.1, 0x8a8e94, px, q.y + 1.2, pz); K.box(0.86, 0.86, 0.05, 0xf4f2ec, px, q.y + 2.6, pz, ry, 0, Math.PI / 4); K.box(0.62, 0.62, 0.07, 0xf2c31a, px, q.y + 2.6, pz, ry, 0, Math.PI / 4); } }
+      // the afrit: a light at its end, a stop line and haaientanden
+      const rp = X.ramps['afrit' + dir], e = at(rp, rp.L - KHW - 4.5), hx = e.tx, hz = e.tz, rx = -hz, rz = hx;
+      head('r', e.x + rx * 4.6, e.y + 2.3, e.z + rz * 4.6, -hx, -hz); head('r', e.x - rx * 4.6, e.y + 2.3, e.z - rz * 4.6, -hx, -hz);
+      K.box(0.45, 0.02, 6.4, WHT, e.x, e.y + 0.06, e.z, Math.atan2(rx, rz)); for (let i = -3; i <= 3; i++) K.box(0.5, 0.02, 0.5, WHT, e.x - hx * 1.2 + rx * i * 0.95, e.y + 0.06, e.z - hz * 1.2 + rz * i * 0.95, Math.atan2(hx, hz) + Math.PI / 4);
+    }
+    const m = K.build(); if (m) root.add(m);
+    const geo = new THREE.SphereGeometry(0.15, 8, 6), COL = { r: 0xff2a1a, a: 0xffb020, g: 0x30e060 }, m4 = new THREE.Matrix4();
+    for (const grp of ['k', 'r']) for (const c of ['r', 'a', 'g']) { const mat = new THREE.MeshBasicMaterial({ color: COL[c] }), P2 = spots[grp][c], im = new THREE.InstancedMesh(geo, mat, P2.length); P2.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); }); im.frustumCulled = false; root.add(im); LAMP[grp + c] = { mat, on: new THREE.Color(COL[c]), off: new THREE.Color(COL[c]).multiplyScalar(0.12) }; } }
+  function setLamps(L) { const key = L.k + L.r; if (key === lampKey) return; lampKey = key; for (const grp of ['k', 'r']) for (const c of ['r', 'a', 'g']) { const q = LAMP[grp + c]; q.mat.color.copy(L[grp] === c ? q.on : q.off); } }
+
+  // ---- what you see from the road: Kaasland's versions of the buildings along Amsterdam's ring and S-routes (js/kaasgeo.js SIGHTS)
+  { const K = deps.kit(), spinner = [];
+    const name = (txt, w, x, y, z, ry, bg = '#14499a', fg = '#ffffff') => { for (const a of [0, Math.PI]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.2), lam({ map: deps.signTex([{ t: txt, size: 60, color: fg }], bg, fg, 512, 102), emissive: 0x181818 })); m.position.set(x + Math.sin(ry + a) * 0.3, y, z + Math.cos(ry + a) * 0.3); m.rotation.y = ry + a; root.add(m); } };
+    for (const S of G.SIGHTS) { const [x, z] = toW(S.at), s0 = cNear(x, z), c = cAt(s0), ry = 0, B = (w, h, d, col, dx = 0, dy = 0, dz = 0, r = 0) => K.box(w, h, d, col, x + dx, dy + h / 2, z + dz, ry + r);
+      if (S.kind === 'stadium') { for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; K.box(15, 30 + (i % 2) * 2, 9, i % 2 ? 0xd8d8d4 : 0xc8ccd0, x + Math.cos(a) * 44, 15, z + Math.sin(a) * 34, -a + Math.PI / 2); } K.cyl(50, 50, 3, 0x9aa0a8, x, 33, z, 24); K.cyl(30, 30, 3.4, 0x6f8f52, x, 31, z, 20); B(26, 6, 3, 0xd8202a, 0, 22, 38); name(S.name, 34, x, 38, z, ry); }
+      else if (S.kind === 'dome') { B(58, 26, 58, 0x16181c); for (let i = -3; i <= 3; i++) B(1.2, 22, 0.6, 0x3a6ad8, i * 8, 2, 29.4); name(S.name, 30, x, 30, z, ry, '#16181c', '#6ab0ff'); }
+      else if (S.kind === 'hall') { B(110, 16, 46, 0xe8e4da); for (let i = -4; i <= 4; i++) K.cyl(11, 11, 46, 0xb8c4cc, x + Math.sin(ry) * 0 + Math.cos(ry) * i * 12.2, 16, z - Math.sin(ry) * i * 12.2, 12, Math.PI / 2, ry); K.box(4, 46, 4, 0x1f4fa0, x + Math.cos(ry) * 66, 23, z - Math.sin(ry) * 66); K.box(12, 12, 4.4, 0x1f4fa0, x + Math.cos(ry) * 66, 46, z - Math.sin(ry) * 66, ry); name(S.name, 22, x + Math.cos(ry) * 66, 46, z - Math.sin(ry) * 66, ry + Math.PI / 2, '#1f4fa0'); name(S.name, 30, x, 22, z, ry, '#1f4fa0'); }
+      else if (S.kind === 'towers') { const T = [[-46, 78, 0x4a6a8a], [-20, 104, 0x2a3a4a], [8, 66, 0x8ab0c8], [34, 92, 0x3a4a5a], [58, 56, 0xb8c8d0]]; for (const [dx, h, col] of T) { B(20, h, 20, col, dx * Math.cos(ry), 0, -dx * Math.sin(ry)); for (let y = 6; y < h - 4; y += 7) B(20.3, 0.5, 20.3, 0xd8e4ec, dx * Math.cos(ry), y, -dx * Math.sin(ry)); } name(S.name, 34, x, 30, z + 0, ry); }
+      else if (S.kind === 'shoe') { for (const dx of [-22, 22]) for (const dz of [-8, 8]) K.box(2, 14, 2, 0x8a8e94, x + dx * Math.cos(ry) + dz * Math.sin(ry), 7, z - dx * Math.sin(ry) + dz * Math.cos(ry)); K.box(74, 16, 26, 0xc8d8e0, x, 24, z, ry, 0, 0.1); K.box(40, 9, 24, 0xa8c0d0, x - 14 * Math.cos(ry), 36, z + 14 * Math.sin(ry), ry, 0, 0.16); name(S.name, 30, x, 46, z, ry, '#e86a10'); }
+      else if (S.kind === 'tower') { B(26, 118, 26, 0x4a5a6a); for (let y = 8; y < 112; y += 8) B(26.4, 0.6, 26.4, 0xc8d4dc, 0, y); B(20, 8, 20, 0x2a3440, 0, 118); K.cyl(0.4, 0.8, 22, 0xd8d8d8, x, 137, z, 6); name(S.name, 24, x, 60, z, ry, '#2a3440'); }
+      else if (S.kind === 'chimneys') { B(70, 34, 40, 0x8a8478); B(40, 52, 30, 0x9a948a, -10, 0, 0); for (const dx of [-34, 30]) { K.cyl(4, 6, 150, 0xd8d4cc, x + dx * Math.cos(ry), 75, z - dx * Math.sin(ry), 12); for (const y of [120, 132, 144]) K.cyl(4.6, 4.8, 5, 0xc8102e, x + dx * Math.cos(ry), y, z - dx * Math.sin(ry), 12); } name(S.name, 34, x, 40, z, ry, '#3a3a36'); }
+      else if (S.kind === 'turbines') { for (let i = -2; i <= 2; i++) { const tx = x + i * 70 * c.tx, tz = z + i * 70 * c.tz; K.cyl(1.2, 2.2, 78, 0xf4f4f0, tx, 39, tz, 10); K.box(7, 3, 3, 0xf4f4f0, tx, 79, tz, ry); const hub = new THREE.Group(), kb = deps.kit(); for (let a = 0; a < 3; a++) { const an = a * Math.PI * 2 / 3; kb.box(1.6, 30, 0.5, 0xf4f4f0, 0, Math.cos(an) * 15, Math.sin(an) * 15, 0, an, 0); } hub.add(kb.build()); hub.position.set(tx + c.rx * 3.4, 79, tz + c.rz * 3.4); hub.rotation.y = Math.atan2(c.tx, c.tz); root.add(hub); spinner.push(hub); } }
+      else if (S.kind === 'adam') { B(30, 84, 30, 0xe8e4dc); for (let y = 6; y < 80; y += 6) B(30.4, 1.6, 30.4, 0x6a7a8a, 0, y); K.cyl(26, 22, 6, 0x2a2e34, x, 87, z, 8); K.cyl(27, 27, 1.2, 0xd8202a, x, 90.6, z, 8); K.box(1.2, 10, 1.2, 0xd8202a, x + 22, 96, z); K.box(8, 0.6, 0.6, 0xd8202a, x + 26, 100, z); name(S.name, 26, x, 50, z, ry, '#d8202a'); } // the swing over the edge
+      else if (S.kind === 'oldstadium') { for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; K.box(13, 14, 7, 0x9a5a3a, x + Math.cos(a) * 36, 7, z + Math.sin(a) * 26, -a + Math.PI / 2); } K.cyl(28, 28, 1, 0x6f8f52, x, 0.6, z, 20); K.box(5, 44, 5, 0x9a5a3a, x + 46, 22, z); K.cyl(2.6, 1.6, 3, 0xd8b040, x + 46, 45.5, z, 8); name(S.name, 30, x, 20, z, ry, '#7a3a20'); } // the marathontoren with its flame bowl
+      else if (S.kind === 'bigbox') { B(96, 18, 64, 0x1f4fa0); B(96.4, 3, 64.4, 0xf2c31a, 0, 15); K.box(3, 30, 3, 0x1f4fa0, x + 58 * Math.cos(ry), 15, z - 58 * Math.sin(ry)); name(S.name, 22, x + 58 * Math.cos(ry), 33, z - 58 * Math.sin(ry), ry, '#f2c31a', '#1f4fa0'); name(S.name, 40, x, 11, z + 0, ry, '#1f4fa0', '#f2c31a'); }
+      else if (S.kind === 'bank') { B(64, 20, 64, 0xd8d0c0); B(34, 62, 34, 0xc8c0ae, 0, 20); K.cyl(20, 20, 26, 0xb8a060, x + 30, 13, z + 30, 16); name(S.name, 34, x, 26, z, ry, '#3a3428', '#f2c31a'); }
+      else if (S.kind === 'markthal') { B(120, 12, 40, 0xe0d8c4); for (let i = -5; i <= 5; i++) K.box(10, 6, 40, i % 2 ? 0xc8402a : 0xe8e0d0, x + i * 10.8 * Math.cos(ry), 15, z - i * 10.8 * Math.sin(ry), ry, 0, 0.5); B(16, 26, 16, 0xd0c8b4, 0, 0, 0); name(S.name, 34, x, 30, z, ry, '#7a3a20'); }
+      else if (S.kind === 'brewery') { B(60, 26, 34, 0x8a4a3a); B(22, 40, 22, 0x7a3a2e, 24, 0, 0); for (const dx of [-20, -8]) K.cyl(5, 5, 30, 0xb87a3a, x + dx * Math.cos(ry), 15, z - dx * Math.sin(ry) + 22, 12); K.cyl(1.6, 2.2, 54, 0x9a5a44, x - 30 * Math.cos(ry), 27, z + 30 * Math.sin(ry), 8); name(S.name, 30, x, 32, z, ry, '#1f6a3a'); }
+    }
+    // a brown sign on the verge before each of them, both ways, on whichever road it stands by
+    for (const S of G.SIGHTS) { const [x, z] = toW(S.at); let best = null; for (const road of [CWAY[1], CWAY[-1], ...EXITS.map((X) => X.K)]) { const n = near(road, x, z, null); if (!best || n.q < best.n.q - (road.kind === 'ring' ? 12 : 0)) best = { road, n }; }
+      const put = (road, s0, d, way) => { if (!road.closed && (s0 < 8 || s0 > road.L - 8)) return; const a = at(road, s0), hx = a.tx * way, hz = a.tz * way, px = a.x - a.tz * d, pz = a.z + a.tx * d, ry = Math.atan2(-hx, -hz);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.2), lam({ map: deps.signTex([{ t: S.name, size: 50, color: '#ffffff' }, { t: `★ ${S.kind === 'turbines' ? 'kijk omhoog' : 'bezienswaardigheid'}`, size: 26, color: '#f2e0b0' }], '#6a4428', '#ffffff', 512, 176), emissive: 0x181008 })); m.position.set(px, a.y + 2.9, pz); m.rotation.y = ry; root.add(m);
+        for (const e of [-2.6, 2.6]) K.box(0.14, 2.9, 0.14, 0x8a8e94, px - hz * e * 0 + (-hz) * e, a.y + 1.45, pz + hx * e); };
+      if (best.road.kind === 'ring') for (const dir of [1, -1]) { const r = CWAY[dir], n = near(r, x, z, null); put(r, n.s - 150, CHW + 2.4, 1); }
+      else for (const way of [1, -1]) put(best.road, best.n.s - way * 120, way * (KHW + 2.2), way); }
+    const m = K.build(); if (m) { m.castShadow = true; root.add(m); } root.userData.spin = spinner; }
+
   // ---- traffic
   const cars = [];
   const mkCar = () => { const g = deps.makeCar ? deps.makeCar({}) : new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, 1.8), lam({ color: 0x8899aa })); root.add(g); return g; };
@@ -232,12 +285,14 @@ export function createRingweg(deps) {
       if (end) { const d = Math.max(-q.hw + 0.05, Math.min(q.hw - 0.05, q.d)), p = pos(r, Math.max(0.5, Math.min(r.L - 0.5, q.s)), d); B.x = p[0]; B.z = p[1]; R.d = d; } // the end of a road: a wall across it
       else { const k = (q.hw - 0.05) / Math.max(0.01, q.q); B.x = q.x + (B.x - q.x) * k; B.z = q.z + (B.z - q.z) * k; R.d = Math.sign(q.d) * (q.hw - 0.05); } // straight back towards the centre line (never along it: a van on the outside of a bend must keep moving)
       R.s = q.s; R.i = q.i; R.y = q.y; const sp = Math.abs(B.v); if (sp > 6 && hooks.scrape) hooks.scrape(sp); B.v *= 0.985; }
+    R.clock = (R.clock || 0) + dt; const LT = lightOf(R.clock); setLamps(LT); for (const h of root.userData.spin || []) h.rotateX(dt * 0.9);
     // traffic
     const vr = R.cur, va = at(vr, R.s), cosv = Math.sin(B.h) * va.tx + Math.cos(B.h) * va.tz, vway = vr.kind === 'cross' ? (cosv >= 0 ? 1 : -1) : 1, vAlong = B.v * cosv, across = Math.abs(cosv) < 0.8; // the van along its road: which way, how fast, or turning across it
     for (const c of cars) {
       let want = c.v; const r = c.r;
       if (r === vr && Math.abs(R.d - laneD(c)) < (across ? 6.5 : 2.6)) { const gap = c.way * ahead(r, c.s, R.s); if (gap > 0 && gap < c.half + 2.6 + 12 + c.vv * 1.4) want = Math.min(want, c.way === vway && !across ? Math.max(0, Math.abs(B.v) - 1) : 0); } // the van is in front (or turning across): brake
       for (const o of cars) if (o !== c && o.r === r && o.way === c.way && o.lane === c.lane) { const gap = c.way * ahead(r, c.s, o.s); if (gap > 0 && gap < c.half + o.half + 8 + c.vv) want = Math.min(want, o.vv - 1); }
+      if (!c.ring && LT.k !== 'g') { const dl = c.way * (r.lightS - c.way * 11.5 - c.s); if (dl > 0.5 && dl < 5 + c.vv * c.vv / 18 && !(LT.k === 'a' && dl < c.vv * 0.9)) want = 0; } // the lights
       if (c.hit > 0) c.hit -= dt;
       c.vv += Math.max(-16 * dt, Math.min(4 * dt, Math.max(0, want) - c.vv)); c.s += c.way * c.vv * dt;
       if (c.ring) { c.s = ((c.s % r.L) + r.L) % r.L; const ringCur = vr.kind === 'ring' ? vr : null, ref = ringCur === r ? R.s : null;
@@ -251,6 +306,10 @@ export function createRingweg(deps) {
         else if (front && !across) { const rel = Math.abs(B.v) - c.vv; if (rel > 0 && hooks.bump) hooks.bump(rel); B.v = Math.sign(B.v || 1) * Math.min(Math.abs(B.v), Math.max(0, c.vv - 1)); } // the van ran into its back
         else c.vv = Math.min(c.vv, Math.max(0, Math.abs(vAlong) - 1)); } } // it ran into the van (from behind, or while the van was turning): it brakes, no harm done
     }
+    // through a red light?
+    if (vr.kind === 'cross' && R.prevS != null && R.prevRoad === vr) for (const dir of [1, -1]) { const line = vr.X.sJ[dir] - vway * 11.5; if (LT.k === 'r' && (R.prevS - line) * vway < 0 && (R.s - line) * vway >= 0 && hooks.red) hooks.red(); }
+    if (vr.kind === 'afrit' && R.prevRoad === vr && LT.r === 'r' && R.prevS < vr.L - KHW - 4.5 && R.s >= vr.L - KHW - 4.5 && hooks.red) hooks.red();
+    R.prevS = R.s; R.prevRoad = vr;
     // what the van reached: the gate of a quarter, or the end of a motorway
     if (vr.kind === 'cross') { const X = vr.X; if (X.e.road && R.s > vr.L - 9) { R.on = false; return { type: 'gate', exit: X.e }; } if (X.e.kind === 'K' && R.s < 12) { R.on = false; return { type: 'motorway', exit: X.e }; } }
     return null;
@@ -281,5 +340,5 @@ export function createRingweg(deps) {
     return `${r.name} · ${g ? g.label : ''}`;
   }
   const tripM = (T) => ({ ring: T.units * SC, road: (EXITS.find((q) => q.e === T.from).K.L - 70) + (EXITS.find((q) => q.e === T.exit).K.L - 70) });
-  return { start, stop, update, guide, hud, groundAt, tripM, get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
+  return { start, stop, update, guide, hud, groundAt, tripM, light: () => lightOf(R.clock || 0), get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
 }

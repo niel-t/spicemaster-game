@@ -116,6 +116,26 @@ export function ringTrip(key, from = 'home') {
   return { exit: to, from: fe, dir, km: d * M_PER_UNIT / 1000, units: d, roadUnits: (fe.road ? plen([fe.at, ...fe.road]) : 0) + (to.road ? plen([to.at, ...to.road]) : 0), passed, pts, toward: (passed[0] || to) };
 }
 
+// ---- what stands beside the ring and the stadsroutes (2026-12-07, Tristan: "get inspiration from the amsterdam ring buildings
+// and put some of them next to the highway like it is in real life ... do the same with the S roads and mark them on the map").
+// Kaasland's own versions of what you see from the A10 and the S-routes. at: map position; kind: how js/ringweg.js builds it.
+export const SIGHTS = [
+  { id: 'arena', name: 'Kaas ArenA', real: 'Johan Cruijff ArenA', kind: 'stadium', at: [905, 776], near: 'A10 / A2' },
+  { id: 'dome', name: 'Kaasdome', real: 'Ziggo Dome', kind: 'dome', at: [1010, 760], near: 'A10 / A2' },
+  { id: 'kai', name: 'De KAI', real: 'RAI', kind: 'hall', at: [615, 722], near: 'A10 · S109' },
+  { id: 'zuidkaas', name: 'De Zuidkaas', real: 'Zuidas', kind: 'towers', at: [438, 722], near: 'A10 · S110' },
+  { id: 'schoen', name: 'Het Strijkijzer', real: 'ING House', kind: 'shoe', at: [285, 744], near: 'A10 · A4' },
+  { id: 'rembrandt', name: 'Rembrandkaastoren', real: 'Rembrandttoren', kind: 'tower', at: [742, 676], near: 'A10 · S108' },
+  { id: 'hemweg', name: 'Centrale Kaasweg', real: 'Hemwegcentrale', kind: 'chimneys', at: [58, 236], near: 'A10 · A5' },
+  { id: 'molens', name: 'Windpark Westpoort', real: 'the Westpoort turbines', kind: 'turbines', at: [-2, 520], near: 'A10 west' },
+  { id: 'adam', name: "K'DAM Toren", real: "A'DAM Toren", kind: 'adam', at: [448, 104], near: 'S101 Granolalaan' },
+  { id: 'olympisch', name: 'Olympisch Kaasstadion', real: 'Olympisch Stadion', kind: 'oldstadium', at: [352, 664], near: 'S110 Eddylaan' },
+  { id: 'ikaaea', name: 'IKAAS', real: 'IKEA', kind: 'bigbox', at: [776, 652], near: 'S106 Dokweg' },
+  { id: 'dnb', name: 'De Kaaslandsche Bank', real: 'De Nederlandsche Bank', kind: 'bank', at: [574, 520], near: 'S108 Mayolaan' },
+  { id: 'markthal', name: 'Centrale Kaasmarkthallen', real: 'Centrale Markthallen', kind: 'markthal', at: [86, 492], near: 'S113 Duinlaan' },
+  { id: 'heineken', name: 'Brouwerij Kaaineken', real: 'the Heineken brewery', kind: 'brewery', at: [458, 652], near: 'S109 Kuiplaan' },
+];
+
 // ---- main roads: the Ringweg round the old town, the stadsroutes from the A10 (s80), and the roads that tie the quarters in.
 // The painter draws them, the map names them.
 const rs = ring(90), rsw = ring(150), rse = ring(30), rw = ring(178), re = ring(2), ow = polar(150, 170), os = polar(90, 150), oe = polar(30, 170);

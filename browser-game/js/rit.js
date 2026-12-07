@@ -756,7 +756,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       hud(); btnState(); return;
     }
     if (R.phase === 'aring') { // on the A10 itself (js/ringweg.js)
-      const res = rw.update(dt, B, { scrape: (s) => { if (R.t - crashT > 0.8) { crashT = R.t; damage(Math.max(0, s - 12) * 0.12); } },
+      const res = rw.update(dt, B, { red: () => { if (R.t - (R.redT || -9) > 6) { R.redT = R.t; deps.toast('DOOR ROOD', 'That light was red. Nobody saw it. This time.', 2.4); deps.beep(300, 0.12, 'square', 0.04); } }, scrape: (s) => { if (R.t - crashT > 0.8) { crashT = R.t; damage(Math.max(0, s - 12) * 0.12); } },
         bump: (rel) => { if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.1); crashSound(rel); } } });
       if (res) { reached(res); hud(); btnState(); return; }
       if ((R.gt = (R.gt || 0) - dt) <= 0) { R.gt = 0.25; const g = rw.guide(), Bu = deps.buurt(); if (g && Bu && g.label + '|' + Math.round(g.x) !== R.gl) { R.gl = g.label + '|' + Math.round(g.x); Bu.setPoint(g.x, g.z, g.label, true, rw.groundAt(g.x, g.z)); } } // the sat-nav: the yellow light stands at the next turn

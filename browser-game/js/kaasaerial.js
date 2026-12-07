@@ -74,6 +74,7 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   for (const r of CANALS) { trace(m, arc(0, 180, r, 1.5), false); m.lineWidth = 9.5; m.stroke(); }
   trace(m, SLOOT, false); m.lineWidth = 9; m.stroke();
   for (const [x0, y0, x1, y1] of QB) m.fillRect(x0 - 1.5, y0 - 1.5, x1 - x0 + 3, y1 - y0 + 3);
+  for (const q of G.SIGHTS) { m.beginPath(); m.arc(q.at[0], q.at[1], 17, 0, 7); m.fill(); } // the landmarks beside the ring and the stadsroutes
   for (const p of parkPolys) { trace(m, p); m.fill(); }
   trace(m, FIELDS); m.fill();
   m.fillRect(AIRPORT.x - 2, AIRPORT.y - 2, AIRPORT.w + 4, AIRPORT.h + 4); // Schiptagat
@@ -245,6 +246,17 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
 
   // ---- the quarters you can walk in, from their real street plans (js/stadsplan.js), in the same hand as the rest
   for (const k of G.QUARTERS) { const [ax, ay] = G.QUARTER_AT[k]; ctx.save(); ctx.translate(ax, ay); ctx.scale(1 / G.TS, 1 / G.TS); paintQuarter(ctx, G.planOf(k), G.TS / R, { margin: 0 }); ctx.restore(); }
+
+  // ---- the landmarks you see from the A10 and the stadsroutes (kaasgeo SIGHTS), each a little picture of itself from above
+  for (const q of G.SIGHTS) { const [x, y] = q.at, sh = (f) => { ctx.save(); ctx.translate(0.9, 1.1); ctx.fillStyle = 'rgba(70,52,34,.25)'; f(); ctx.fill(); ctx.restore(); }, box = (w, h, col, dx = 0, dy = 0) => { sh(() => { ctx.beginPath(); ctx.rect(x + dx - w / 2, y + dy - h / 2, w, h); }); ctx.fillStyle = col; ctx.fillRect(x + dx - w / 2, y + dy - h / 2, w, h); ctx.strokeStyle = shade(col, 0.7); ctx.lineWidth = 0.3; ctx.strokeRect(x + dx - w / 2, y + dy - h / 2, w, h); }, ell = (rx, ry, col, dx = 0, dy = 0) => { sh(() => { ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx, ry, 0, 0, 7); }); ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx, ry, 0, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = shade(col, 0.7); ctx.lineWidth = 0.3; ctx.stroke(); };
+    ctx.fillStyle = '#e4dcc8'; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill();
+    if (q.kind === 'stadium') { ell(15, 11.5, '#c8ccd0'); ell(9.5, 6.8, '#8fb86a'); } else if (q.kind === 'oldstadium') { ell(12, 8.6, '#a8644a'); ell(8.6, 5.6, '#8fb86a'); box(2, 2, '#8a4a34', 14.5, 0); }
+    else if (q.kind === 'dome') box(18, 18, '#2a2e34'); else if (q.kind === 'hall') { box(28, 12, '#dcd6c8'); for (let i = -3; i <= 3; i++) { ctx.fillStyle = '#b8c4cc'; ctx.fillRect(x + i * 3.8 - 1.5, y - 6, 3, 12); } box(3, 3, '#1f4fa0', 16.5, 0); }
+    else if (q.kind === 'towers') [[-11, 0, '#4a6a8a'], [-4, 1, '#2a3a4a'], [3, -1, '#8ab0c8'], [10, 0, '#3a4a5a']].forEach(([dx, dy, c]) => box(6, 6, c, dx, dy));
+    else if (q.kind === 'shoe') { box(22, 8, '#c8d8e0'); box(12, 7, '#a8c0d0', -4, 0); } else if (q.kind === 'tower') { box(8, 8, '#4a5a6a'); box(5, 5, '#2a3440'); }
+    else if (q.kind === 'chimneys') { box(20, 12, '#8a8478'); ell(2.2, 2.2, '#d8d4cc', -10, -2); ell(2.2, 2.2, '#d8d4cc', 9, 3); } else if (q.kind === 'turbines') { for (let i = -2; i <= 2; i++) { ell(1.4, 1.4, '#f4f4f0', 0, i * 7); ctx.strokeStyle = '#f4f4f0'; ctx.lineWidth = 0.7; for (let a = 0; a < 3; a++) { ctx.beginPath(); ctx.moveTo(x, y + i * 7); ctx.lineTo(x + Math.cos(a * 2.094 + i) * 4.5, y + i * 7 + Math.sin(a * 2.094 + i) * 4.5); ctx.stroke(); } } }
+    else if (q.kind === 'adam') { box(9, 9, '#e8e4dc'); ell(5.2, 5.2, '#2a2e34'); ell(1.2, 1.2, '#d8202a', 6, 0); } else if (q.kind === 'bigbox') { box(26, 17, '#1f4fa0'); box(26, 2.4, '#f2c31a', 0, -7.3); }
+    else if (q.kind === 'bank') { box(18, 18, '#d8d0c0'); box(9, 9, '#c8c0ae'); ell(5, 5, '#b8a060', 8, 8); } else if (q.kind === 'markthal') { box(30, 11, '#e0d8c4'); for (let i = -4; i <= 4; i++) { ctx.fillStyle = i % 2 ? '#c8402a' : '#e8e0d0'; ctx.fillRect(x + i * 3.2 - 1.4, y - 5.5, 2.8, 11); } } else if (q.kind === 'brewery') { box(18, 10, '#8a4a3a'); box(7, 7, '#7a3a2e', 7, 0); ell(1.8, 1.8, '#b87a3a', -6, 7); ell(1.8, 1.8, '#b87a3a', -2, 7); } }
 
   // ---- trees
   const tree = (x, y, r) => { ctx.fillStyle = 'rgba(60,72,40,.22)'; ctx.beginPath(); ctx.arc(x + r * 0.35, y + r * 0.45, r, 0, 7); ctx.fill(); ctx.fillStyle = pick(PAL.tree); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,230,.16)'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.32, r * 0.5, 0, 7); ctx.fill(); };
