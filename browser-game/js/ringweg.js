@@ -191,6 +191,49 @@ export function createRingweg(deps) {
       for (let i = -5; i <= 5; i++) { if (Math.abs(i) < 1) continue; const d = i * 9, x = e.x + e.tx * (14 + Math.abs(i) * 0.4) - e.tz * d, z = e.z + e.tz * (14 + Math.abs(i) * 0.4) + e.tx * d; K.box(8.6, 9 + (Math.abs(i * 7) % 4), 9, parseInt(P[Math.abs(i * 3) % P.length].slice(1), 16), x, 5, z, Math.atan2(e.tx, e.tz)); } }
     const m = K.build(); if (m) { m.castShadow = true; root.add(m); } }
 
+  // ---- markings and signs, the Rijkswaterstaat way (2026-12-07, Tristan: "a full refinement of all lines on the road, yielding
+  // signs etc"): blokmarkering along every uitvoeg- and invoegstrook, a striped puntstuk where an afrit leaves and where an
+  // oprit joins, afritbakens at 300/200/100 m, lane arrows and a solid lane line before every stop line, B6 under the afrit's
+  // lights, no-entry on the afrit's mouth, 50 on the afrit, 100 after the oprit. Paint is one merged mesh; plates share textures.
+  { const paint = [], K = deps.kit(), WHT = 0xf2f0e8, plates = new Map(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const ringBar = (s0, s1, l0, l1, y = 0.05) => { const a = Math.min(l0, l1), b = Math.max(l0, l1), n = Math.max(1, Math.ceil((s1 - s0) / STEP)), A = [], B = []; for (let k = 0; k <= n; k++) { const s = s0 + (s1 - s0) * k / n, p = cPos(s, a), q = cPos(s, b); A.push([p[0], y, p[1]]); B.push([q[0], y, q[1]]); } paint.push(strip(A, B)); };
+    const plate = (key, lines, bg, fg, w, h, x, y, z, fx, fz) => { let P = plates.get(key); if (!P) plates.set(key, (P = { tex: deps.signTex(lines, bg, fg, 256, Math.round(256 * h / w)), geos: [] })); const g = new THREE.PlaneGeometry(w, h); q4.setFromAxisAngle(up, Math.atan2(fx, fz)); g.applyMatrix4(m4.compose(new THREE.Vector3(x, y, z), q4, new THREE.Vector3(1, 1, 1))); P.geos.push(g); };
+    const post = (x, y, z, h) => K.box(0.1, h, 0.1, 0x8a8e94, x, y + h / 2, z);
+    const rampL = (ds) => 16.8 + (JD - 16.8) * (1 - ss((ds - 1.5 - 10) / (RAMP - PAR - 10))); // a ramp's lane centre at ds metres along the ring from its junction
+    const EL = MED + 0.6 + 3 * LANE; // the edge line of the right-hand lane
+    const outer = (s) => { let o = HW; for (const Y of EXITS) { let ds = Math.abs(wrap(s - Y.s)); ds = Math.min(ds, C.L - ds); if (ds < RAMP) o = Math.max(o, rampL(ds) + RHW); } return o; }; // the outer edge of the tarmac at s: a neighbour's oprit may still run alongside
+    for (const X of EXITS) for (const side of [1, -1]) for (const sg of [-1, 1]) { // side: carriageway; sg: before (-1) or after (+1) the exit along s. An afrit lies before its exit in its own direction of travel
+      const isAfrit = sg === -side, far = X.s + sg * RAMP, splitS = X.s + sg * (RAMP - PAR - 22);
+      // blokmarkering between the right-hand lane and the uitvoeg-/invoegstrook: 3 m blocks, 3 m apart
+      for (let d = 2; d < PAR + 22; d += 6) { const a = far - sg * d, b = far - sg * (d + 3); ringBar(Math.min(a, b), Math.max(a, b), side * (EL - 0.22), side * (EL + 0.23)); }
+      // the puntstuk: bars across the wedge between the snelweg and the ramp, as long as it is wide enough to stripe
+      for (let ds = RAMP - PAR - 6; ds > 60; ds -= 2.6) { const inner = rampL(ds) - RHW + 0.35; if (inner - CW1 < 0.9) continue; if (inner - CW1 > 16) break; const s0 = X.s + sg * ds; ringBar(s0 - 0.35, s0 + 0.35, side * (CW1 + 0.15), side * inner); }
+      { const a = Math.min(splitS, X.s + sg * (RAMP - PAR - 70)), b = Math.max(splitS, X.s + sg * (RAMP - PAR - 70)); ringBar(a, b, side * (CW1 - 0.05), side * (CW1 + 0.13)); } // the snelweg's own edge line round the nose
+      const c0 = cAt(far), fx = -c0.tx * side, fz = -c0.tz * side; // boards face the traffic of this carriageway
+      if (isAfrit) { // afritbakens 300, 200 and 100 m before the uitvoegstrook, and 50 where the ramp bends away
+        [[300, '╱ ╱ ╱'], [200, '╱ ╱'], [100, '╱']].forEach(([m, t]) => { const sb = far - side * m, o = outer(sb); if (o > HW + 9) return; const [x, z] = cPos(sb, side * (o + 1.5)); plate('bk' + m, [{ t, size: 120, color: '#ffffff', weight: 900 }], '#1f4fa0', '#ffffff', 0.75, 1.5, x, 1.55, z, fx, fz); post(x, 0, z, 0.8); });
+        const [x, z] = cPos(X.s + sg * (RAMP - PAR - 40), side * (rampL(RAMP - PAR - 40) + RHW + 1.1)); plate('v50', [{ t: '50', size: 120, color: '#1a1a1a' }], '#ffffff', '#d8202a', 1.2, 1.2, x, 2.5, z, fx, fz); post(x, 0, z, 1.9); }
+      else { const sb = far + side * 60, [x, z] = cPos(sb, side * (outer(sb) + 1.5)); plate('v100', [{ t: '100', size: 100, color: '#1a1a1a' }], '#ffffff', '#d8202a', 1.3, 1.3, x, 2.6, z, fx, fz); post(x, 0, z, 2.0); } // back up to speed after the oprit
+    }
+    // on the crossing roads: arrows in each lane and a solid lane line on the way to every stop line; on the afrit: arrows, B6, and no-entry on its mouth
+    const arrow = (x, y, z, hx, hz, turn) => { const ry = Math.atan2(hx, hz), rx = -hz, rz = hx, tipX = x + hx * 1.9, tipZ = z + hz * 1.9; K.box(0.2, 0.02, 3.2, WHT, x + hx * 0.2, y, z + hz * 0.2, ry);
+      for (const sd of [-1, 1]) K.box(0.2, 0.02, 1.1, WHT, tipX - hx * 0.45 + rx * sd * 0.3, y, tipZ - hz * 0.45 + rz * sd * 0.3, ry + sd * 0.62);
+      if (turn) { const bx = x - hx * 0.4 + rx * turn * 0.7, bz = z - hz * 0.4 + rz * turn * 0.7; K.box(1.4, 0.02, 0.2, WHT, bx, y, bz, ry); for (const sd of [-1, 1]) K.box(0.18, 0.02, 0.8, WHT, bx + rx * turn * 0.55 - hx * sd * 0.22, y, bz + rz * turn * 0.55 - hz * sd * 0.22, ry + Math.PI / 2 * turn + sd * 0.62 * turn); } };
+    for (const X of EXITS) for (const dir of [1, -1]) { const r = X.K, sj = X.sJ[dir];
+      for (const way of [1, -1]) { const stop = sj - way * 11.5; if (stop < 6 || stop > r.L - 6) continue;
+        const a = Math.min(stop, stop - way * 34), b = Math.max(stop, stop - way * 34); if (a > 2 && b < r.L - 2) { const d = way * (KLANE + 0.2), [A, B] = rows(r, Math.min(d - 0.08, d + 0.08), Math.max(d - 0.08, d + 0.08), 0.062, a, b); paint.push(strip(A, B)); }
+        for (const back of [9, 26]) { const sA = stop - way * back; if (sA < 4 || sA > r.L - 4) continue; const q = at(r, sA), hx = q.tx * way, hz = q.tz * way; for (const lane of [0, 1]) { const d = way * (KLANE / 2 + 0.25 + lane * KLANE); arrow(q.x - q.tz * d, q.y + 0.065, q.z + q.tx * d, hx, hz, lane ? 1 : -1); } } }
+      const rp = X.ramps['afrit' + dir], e = at(rp, rp.L - KHW - 4.5), hx = e.tx, hz = e.tz, rx = -hz, rz = hx;
+      for (const sd of [-1, 1]) { const q = at(rp, rp.L - KHW - 13), w = 1.7; arrow(q.x + rx * sd * w, q.y + 0.065, q.z + rz * sd * w, hx, hz, sd); plate('b6', [{ t: '▽', size: 190, color: '#d8202a' }], '#ffffff', '#ffffff', 0.95, 0.95, e.x + rx * sd * 4.6 - hx * 0.25, e.y + 1.75, e.z + rz * sd * 4.6 - hz * 0.25, -hx, -hz); }
+      for (let i = -3; i <= 3; i++) { const cx = e.x + rx * i * 0.9, cz = e.z + rz * i * 0.9, y = e.y + 0.064, ap = [cx - hx * 1.55, y, cz - hz * 1.55]; paint.push(strip([ap, [cx - hx * 0.8 - rx * 0.28, y, cz - hz * 0.8 - rz * 0.28]], [ap, [cx - hx * 0.8 + rx * 0.28, y, cz - hz * 0.8 + rz * 0.28]])); } // haaientanden, points toward whoever comes down the afrit
+      { const m = at(rp, rp.L - 3); for (const sd of [-1, 1]) { const x = m.x + rx * sd * (rp.Wd[rp.n - 1] - 0.6), z = m.z + rz * sd * (rp.Wd[rp.n - 1] - 0.6); plate('c2', [{ t: '▬', size: 150, color: '#ffffff' }], '#d8202a', '#ffffff', 0.9, 0.9, x, m.y + 2.3, z, hx, hz); post(x, m.y, z, 1.9); } } // no entry: this is where the afrit comes out
+      // the oprit: a blue "this way" arrow where it leaves the junction, an edge-to-edge dashed line across its mouth
+      { const op = X.ramps['oprit' + dir], o = at(op, KHW + 3), ox = o.tx, oz = o.tz; plate('d4', [{ t: '↑', size: 170, color: '#ffffff' }], '#1f4fa0', '#ffffff', 0.9, 0.9, o.x - oz * 4.4, o.y + 2.2, o.z + ox * 4.4, -ox, -oz); post(o.x - oz * 4.4, o.y, o.z + ox * 4.4, 1.8); arrow(o.x, o.y + 0.065, o.z, ox, oz, 0); }
+    }
+    if (paint.length) root.add(new THREE.Mesh(merge(paint), lam({ color: WHT })));
+    for (const P of plates.values()) root.add(new THREE.Mesh(merge(P.geos), lam({ map: P.tex, emissive: 0x141414 })));
+    const km = K.build(); if (km) root.add(km); }
+
   // ---- verkeerslichten at the two junctions of every aansluiting (2026-12-07): the crossing road and the afrit take turns.
   // One clock for the whole city; six lamp materials (crossing road / afrit x red, amber, green) lit and dimmed by it.
   const CYCLE = 26, lightOf = (t) => { const u = ((t % CYCLE) + CYCLE) % CYCLE; return { k: u < 13 ? 'g' : u < 15 ? 'a' : 'r', r: u >= 16.5 && u < 23 ? 'g' : u >= 23 && u < 24.5 ? 'a' : 'r' }; };
@@ -208,7 +251,7 @@ export function createRingweg(deps) {
       // the afrit: a light at its end, a stop line and haaientanden
       const rp = X.ramps['afrit' + dir], e = at(rp, rp.L - KHW - 4.5), hx = e.tx, hz = e.tz, rx = -hz, rz = hx;
       head('r', e.x + rx * 4.6, e.y + 2.3, e.z + rz * 4.6, -hx, -hz); head('r', e.x - rx * 4.6, e.y + 2.3, e.z - rz * 4.6, -hx, -hz);
-      K.box(0.45, 0.02, 6.4, WHT, e.x, e.y + 0.06, e.z, Math.atan2(rx, rz)); for (let i = -3; i <= 3; i++) K.box(0.5, 0.02, 0.5, WHT, e.x - hx * 1.2 + rx * i * 0.95, e.y + 0.06, e.z - hz * 1.2 + rz * i * 0.95, Math.atan2(hx, hz) + Math.PI / 4);
+      K.box(0.45, 0.02, 6.4, WHT, e.x, e.y + 0.06, e.z, Math.atan2(rx, rz));
     }
     const m = K.build(); if (m) root.add(m);
     const geo = new THREE.SphereGeometry(0.15, 8, 6), COL = { r: 0xff2a1a, a: 0xffb020, g: 0x30e060 }, m4 = new THREE.Matrix4();
