@@ -6,7 +6,8 @@
 //   line 2: the last 5 seconds: the worst frame, the 1% low (the frame time 99% of frames beat) and how many frames
 //           took longer than 33 ms (each of those is at least one frame dropped at 60 fps)
 //   line 3: since it started (or was last tapped): the worst frame and the frames over 33 / 100 ms; the pixel ratio
-//           the game renders at (auto-quality lowers it when the device struggles)
+//           the game renders at, the auto-quality step (q0 = full quality) and how often the sun's shadow is redrawn (sh/2 = every
+//           other frame); auto-quality steps these down when the device struggles
 // Tap the meter to reset line 3, e.g. just before walking into a buurt or starting a raid.
 const KEY = 'sme.fps';
 
@@ -19,7 +20,7 @@ function wanted() {
   } catch (e) { return false; }
 }
 
-export function createFpsMeter(renderer) {
+export function createFpsMeter(renderer, autoQ) {
   if (typeof document === 'undefined' || !wanted()) return null;
   const el = document.createElement('div');
   el.id = 'fpsmeter';
@@ -47,7 +48,7 @@ export function createFpsMeter(renderer) {
     sorted.sort((a, b) => a - b);
     const low = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.99))] : 0;
     const fps = s1 > 0 ? (1000 * c1) / s1 : 0, mins = Math.floor((now - since) / 60000), secs = Math.floor((now - since) / 1000) % 60;
-    let pr = ''; try { pr = renderer && renderer.getPixelRatio ? ` · px ${renderer.getPixelRatio().toFixed(2)}` : ''; } catch (e) { /* none */ }
+    let pr = ''; try { pr = renderer && renderer.getPixelRatio ? ` · px ${renderer.getPixelRatio().toFixed(2)}` : ''; if (autoQ) pr += ` · q${autoQ.step} sh/${autoQ.shadowEvery}`; } catch (e) { /* none */ } // q: the auto-quality step (0 = full); sh/n: the shadow redrawn every n-th frame
     el.textContent = `${fps.toFixed(0).padStart(3)} fps · ${(c1 ? s1 / c1 : 0).toFixed(1)} ms avg\n`
       + `5 s: worst ${w5.toFixed(0)} ms · 1% low ${low.toFixed(0)} ms · >33ms ${o5}\n`
       + `${mins}:${String(secs).padStart(2, '0')}: worst ${worst.toFixed(0)} ms · >33ms ${over33} · >100ms ${over100} / ${frames}${pr}`;

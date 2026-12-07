@@ -45,11 +45,26 @@ export const defaultGfx = () => (IS_PHONE ? 'simple' : 'enhanced');
 export const msaaSamples = () => (IS_TOUCH_DEVICE ? 0 : 4);
 export const shadowSize = () => (IS_PHONE ? 1024 : 2048);
 
-const STEPS = [1, 0.85, 0.72, 0.6];
+// the quality ladder, one step down per 2 s under 40 fps and back up after 10 s over 57: the pixel ratio, and the sun's
+// shadow (map size, redrawn every n-th frame). A shadow redraw is ~400 draw calls on the home street, about twice the scene
+// pass, so its cadence is the strongest lever after resolution. Shadows are never switched off: that recompiles every lit shader.
+const STEPS = [
+  { pr: 1, sh: 2048, every: 2 }, // as before (perf audit A2: every other frame)
+  { pr: 0.85, sh: 2048, every: 2 },
+  { pr: 0.85, sh: 1024, every: 3 },
+  { pr: 0.72, sh: 1024, every: 3 },
+  { pr: 0.72, sh: 1024, every: 4 },
+  { pr: 0.6, sh: 1024, every: 4 },
+];
 export function createAutoQuality(renderer, post) {
   const base = Math.min(devicePixelRatio || 1, IS_TOUCH_DEVICE ? 1.5 : 2);
-  let step = 0, acc = 0, frames = 0, good = 0, last = 0, hold = 0, dropped = false;
-  const apply = () => { const pr = Math.max(0.75, base * STEPS[step]); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) renderer.setPixelRatio(pr); }; // three.js resizes the drawing buffer itself
+  let step = 0, acc = 0, frames = 0, good = 0, last = 0, hold = 0, dropped = false, sun = null;
+  const apply = () => {
+    const S = STEPS[step], pr = Math.max(0.75, base * S.pr); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) renderer.setPixelRatio(pr); // three.js resizes the drawing buffer itself
+    if (!sun) return;
+    const sz = Math.min(shadowSize(), S.sh), sh = sun.shadow;
+    if (sh.mapSize.x !== sz) { sh.mapSize.set(sz, sz); if (sh.map) { sh.map.dispose(); sh.map = null; } sh.needsUpdate = true; } // a new map of the new size, drawn this very frame (no frame without one)
+  };
   apply();
   // call once per rendered frame; `busy` frames (title, loading, a paused game) don't count
   function tick(now, busy) {
@@ -64,7 +79,7 @@ export function createAutoQuality(renderer, post) {
     if (fps < 28 && step === STEPS.length - 1 && !dropped && post.mode !== 'simple' && !userPickedGfx()) { dropped = true; post.setAuto('simple'); hold = 1; return; }
     if (fps > 57) { if (++good >= 5 && step > 0) { step--; good = 0; hold = 1; apply(); } } else good = 0;
   }
-  return { tick, get scale() { return STEPS[step]; }, get pixelRatio() { return renderer.getPixelRatio(); }, base };
+  return { tick, attachSun: (s) => { sun = s; apply(); }, force: (n) => { step = Math.max(0, Math.min(STEPS.length - 1, n)); good = 0; hold = 1; apply(); }, /* test hook: __sme.autoQ.force(2) */ get shadowEvery() { return STEPS[step].every; }, get step() { return step; }, get scale() { return STEPS[step].pr; }, get pixelRatio() { return renderer.getPixelRatio(); }, base };
 }
 
 // ------------------------------------------------------------------ words: Shooki's cards name the touch buttons on a touch screen
