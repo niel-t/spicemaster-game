@@ -14,6 +14,7 @@ import { createGunShop } from './gunshop.js';
 import { initMission } from './mission.js';
 import { createPost, bootGfx } from './post.js';
 import { createLightPool } from './lightpool.js'; // the home areas light through a pool of 6 real point lights (perf audit A1)
+import { createFpsMeter } from './fpsmeter.js'; // ?fps=1: a frame meter for measuring on the tablet or a PC (off by default)
 import { LOW as RICH_LOW, klinker, asphalt as asphaltTex, surface, macro, clapTexture, hardsteen, decal, mergeStatic, kit, kitMat, blobGeo, rng, rippleNormal, roadWear } from './richtex.js'; // richer street surfaces, trees, roofs and street furniture
 import { createAeroWorld } from './aeroworld.js'; // the Aero setting's 3D look: clear sky, glossy canal, glass shop signs
 import { bindAudio, horn as carHorn, crash as carCrash2 } from './carsound.js'; // real car horns and crash sounds
@@ -181,6 +182,7 @@ const autoQ = createAutoQuality(renderer, post); // caps the pixel ratio on touc
 
 const scene = new THREE.Scene();
 const lightPool = createLightPool(scene);
+createFpsMeter(renderer);
 installCharacters(scene); // Neon Vice-style skinned characters pose themselves right before each render
 scene.background = new THREE.Color(0xf0b4b8);
 scene.fog = new THREE.Fog(0xf0b4b8, 70, 140);
