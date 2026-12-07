@@ -106,6 +106,7 @@ export function createGuide(d) {
       card.querySelector('.g-wait').style.display = st.wait ? '' : 'none';
       card.querySelector('.g-wait').textContent = st.wait ? (txt(st.doing) || 'Your move, bro') : '';
     }
+    { const pad = document.body.classList.contains('pad'), nk = card.querySelector('.g-next small'), sk = card.querySelector('.g-skip'), a = pad ? 'Y' : 'Enter', b = pad ? 'Skip tutorial [Back]' : 'Skip tutorial'; if (nk.textContent !== a) nk.textContent = a; if (sk.textContent !== b) sk.textContent = b; } // a controller presses Y / Back (js/input.js, TUT-1)
     if (st.wait && typeof st.doing === 'function') { const w = card.querySelector('.g-wait'), t = txt(st.doing) || 'Your move, bro'; if (w.textContent !== t) w.textContent = t; } // a live count ("Sell all (3/6)") ticks up between sentences (playtest 2026-12-06)
     portrait(now);
     // what Shooki points at: an element (ring), or a spot in the street (arrow)

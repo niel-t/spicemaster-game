@@ -1921,6 +1921,7 @@ const junkDefs = [
   { id: 'buckets', name: '14 buckets of garlic sauce (empty?)', price: 90 * M, x: -9.6, z: -14.0 },
   { id: 'oven', name: 'Pita oven "Vulkaan"', price: 470 * M, x: -5.0, z: -15.0 },
 ];
+const JUNK_FOOT = { doner: [0.48, -0.49, 0.48], fryer: [0.53, -0.41, 0.41], griddle: [0.73, -0.43, 0.43], fridge: [0.83, -0.43, 0.43], buckets: [0.73, -0.25, 0.37], oven: [0.63, -0.55, 0.55] }; // half-width, back, front
 function buildJunk(d) {
   const g = new THREE.Group(); g.position.set(d.x, 0, d.z); scene.add(g);
   if (d.id === 'doner') {
@@ -1948,7 +1949,7 @@ function buildJunk(d) {
   }
   const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.3), lam({ map: signTex([{ t: 'FOR SALE', size: 54 }], '#ffd36b', '#7a1a14', 256, 128), side: THREE.DoubleSide }));
   tag.position.set(0, 2.2, 0.2); tag.visible = false; g.add(tag);
-  d.group = g; d.tag = tag; d.solid = solid(d.x - 0.8, d.x + 0.8, d.z - 0.55, d.z + 0.55);
+  d.group = g; d.tag = tag; const [hx, z0, z1] = JUNK_FOOT[d.id] || [0.8, -0.55, 0.55]; d.solid = solid(d.x - hx, d.x + hx, d.z + z0, d.z + z1); // the footprint you see, plus 3 cm: a 1.6 × 1.1 box on everything snagged Eddy (playtest 2026-12-06)
   return g;
 }
 junkDefs.forEach(buildJunk);
@@ -1972,6 +1973,8 @@ box(2.6, 0.08, 1.3, mat.steel, 0, 0.92, 0, mixTable); for (const [x, z] of [[-1.
 const spiceInBowl = dressTable(mixTable, lam({ color: 0xc8641e })); // (2026-12-06) a bench scale and a weighing bowl, no more big mixing bowl and paddle
 for (let i = 0; i < 4; i++) box(0.5, 0.7, 0.4, lam({ color: 0xc8b48a }), -3.2 + (i % 2) * 0.55, 0.35 + Math.floor(i / 2) * 0.7, -0.3, mixTable);
 let mixSolid = null;
+// the table top and the stack of sacks beside it, each as big as it looks: one 4.8 × 1.6 box over both (and the empty floor between them) snagged Eddy (playtest 2026-12-06)
+const mixSolids = () => [solid(-5.95, -3.25, -13.3, -11.9), solid(-8.08, -6.97, -13.18, -12.72)];
 
 // ------------------------------------------------------------------ UI
 const $ = (id) => document.getElementById(id);
@@ -2146,7 +2149,10 @@ function closePC() { if (buurt && buurt.isOpen()) { buurt.close(); return; } med
 // the window's ×: shuts the program and shows the desktop (the Oofmobiel planner has no desktop, so it logs off)
 $('pcclose').onclick = (e) => { e.stopPropagation(); if (pcMode === 'van') closePC(); else kd.closeWindow(); };
 const PC_TITLE = { wijzer: 'Wegwijzer · how it all fits together', buurt: 'Buurtkaart', krant: 'Krant voor het Kaasvolk', sell: 'Kaasplaats', hire: 'Naknik Uitzendbureau', shop: 'Mixing table', inkoop: 'Inkoop · Willem de Inkoper', beurs: 'Kruidenbeurs', meng: 'Mengkamer', rapport: 'Dagrapport', jobs: 'Klusbord', ideas: 'Ideeënboek', werk: 'Werkplaats', garage: 'Garage Mo', plan: 'Plannenbord', map: 'Map of Kaasland', woning: 'Woning', loods: 'De Loods', potjes: "Eddy's Potjes", bank: 'My Wilders', media: 'Kaasdows Mediaspeler' };
-function renderPC() { renderPCInner(); if (pcMode === 'pc' && kd.winOpen && pcHelp) pcHelp.decorate($('winbody'), pcTab); }
+function renderPC() {
+  const bar = $('winbody') && $('winbody').firstElementChild, keep = bar && bar.classList.contains('pch') && bar.dataset.t === pcTab ? bar.classList.contains('open') : null; // the same program re-rendering keeps its help bar as it was
+  renderPCInner(); if (pcMode === 'pc' && kd.winOpen && pcHelp) pcHelp.decorate($('winbody'), pcTab, keep);
+}
 function renderPCInner() {
   kd.setTab(pcTab);
   kd.render(pcPrograms(), pcTab, pcMode === 'van' ? 'Oofmobiel' : PC_TITLE[pcTab] || 'Kaasdows', pcMode === 'van' ? 'van' : pcTab);
@@ -2168,11 +2174,12 @@ function renderPCInner() {
   if (pcTab === 'sell') {
     title.textContent = 'Kaasplaats.kl · Second-hand catering gear';
     const rows = junkDefs.filter((d) => state.listed.has(d.id) && !state.sold.has(d.id));
-    let h = `<div class="well" style="margin-bottom:10px"><b>Welcome to Kaasplaats!</b> Your listings and the best bids. Balance: <b data-bal>${fmt(state.money)}</b></div>`;
-    if (!rows.length) h += `<div class="well">${state.sold.size === junkDefs.length ? 'Everything sold! Dad would be proud. (Or jealous.)' : 'No listings yet. Walk around the warehouse and list your old junk (E).'}</div>`;
+    const shown = [...rows, ...junkDefs.filter((d) => state.listed.has(d.id) && state.sold.has(d.id))]; // fixed columns, the next Sell always on top and the sold ones greyed below: the button never moves between clicks (playtest 2026-12-06)
+    let h = `<div class="well" style="margin-bottom:10px"><b>Welcome to Kaasplaats!</b> Your listings and the best bids.<br>Balance: <b data-bal>${fmt(state.money)}</b></div>`;
+    if (!shown.length || state.sold.size === junkDefs.length) h += `<div class="well">${state.sold.size === junkDefs.length ? 'Everything sold! Dad would be proud. (Or jealous.)' : 'No listings yet. Walk around the warehouse and list your old junk (E).'}</div>`;
     else {
-      h += '<table class="list"><tr><th>Listing</th><th>Asking</th><th>Best bid</th><th></th></tr>';
-      for (const d of rows) { const b = bidFor(d); h += `<tr><td>${d.name}</td><td>${fmt(d.price)}</td><td class="bid">${fmt(b.amount)}<br><small>${b.who}</small></td><td><button class="b95" data-sell="${d.id}">Sell</button></td></tr>`; }
+      h += '<table class="list" style="table-layout:fixed;width:100%"><colgroup><col><col style="width:22%"><col style="width:26%"><col style="width:84px"></colgroup><tr><th>Listing</th><th>Asking</th><th>Best bid</th><th></th></tr>';
+      for (const d of shown) { const b = bidFor(d), done = state.sold.has(d.id); h += `<tr${done ? ' style="opacity:.45"' : ''}><td>${d.name}</td><td>${fmt(d.price)}</td><td class="bid">${fmt(b.amount)}<br><small>${b.who}</small></td><td>${done ? '<button class="b95" disabled style="white-space:nowrap">Sold ✓</button>' : `<button class="b95" data-sell="${d.id}">Sell</button>`}</td></tr>`; }
       h += '</table>';
     }
     if (state.loot) h += `<table class="list" style="margin-top:8px"><tr><th>Listing</th><th>Asking</th><th>Best bid</th><th></th></tr><tr><td>Lampas spice, crate (×${state.loot})<br><small>"slightly borrowed"</small></td><td>${fmt(LOOT_PRICE)}</td><td class="bid">${fmt(LOOT_PRICE)}<br><small>Kees from Spekbuurt</small></td><td><button class="b95" id="sellLoot">Sell all</button></td></tr></table>`;
@@ -2479,7 +2486,7 @@ function sellItem(id, btn) {
 function buyTable() {
   if (state.table || state.money < TABLE_COST) return;
   addMoney(-TABLE_COST, $('tableBtn')); state.table = true; mixTable.visible = true;
-  mixSolid = solid(-8.0, -3.2, -13.4, -11.8);
+  mixSolid = mixSolids();
   updateObjective(); renderPC(); writeSave();
 }
 const naknikim = [];
@@ -2840,7 +2847,7 @@ function applySave(d) {
   if ((s.schaal | 0) < SAVE_SCALE) migrateSchaal(); // a save from before the bulk rescale (2026-12-06)
   for (const j of junkDefs) { if (state.sold.has(j.id)) { j.solid.off = true; j.group.visible = false; } else if (state.listed.has(j.id)) j.tag.visible = true; }
   if (state.step !== 'talk') { shutterTarget = shutterOpen = 1; shutterSolid.off = true; }
-  if (state.table) { mixTable.visible = true; if (!mixSolid) mixSolid = solid(-8.0, -3.2, -13.4, -11.8); }
+  if (state.table) { mixTable.visible = true; if (!mixSolid) mixSolid = mixSolids(); }
   if (stations) stations.apply();
   if (loods) loods.loaded(); state.naknik = 0; for (let i = 0; i < Math.min(loods ? loods.naknikCap() : 3, +s.naknik || 0); i++) spawnNaknik(false);
   if (state.step !== 'talk') dadOutside(); // the keys were handed over: Freddy Sr. is out front (or gone)
@@ -3360,6 +3367,7 @@ addInteract({ obj: schmatzel, pos: () => schmatzel.position, r: 2.6, enabled: ()
 addInteract({ obj: nabil, pos: () => nabil.position, r: 1.9, enabled: () => isInJoint(player.position), label: () => nabilHasAsk() ? 'Talk to Nabil  (!)' : 'Talk to Nabil', act: talkNabil });
 cardPlayers.slice(1).forEach((p, i) => addInteract({ obj: p, pos: () => p.position, r: 1.7, enabled: () => isInJoint(player.position), label: () => 'Talk', act: () => dialogue([['Card player', ['Fuhgeddaboudit.', 'You in or you out? We play for real Wilders here.', 'Nabil, it\'s your deal. AGAIN.', 'Hey. Respect the table.'][i]]]) }));
 function updateJoint(dt) {
+  if (jDoorTarget === 0 && isInJoint(player.position)) openJointDoor(); // same as the pawnshop: never shut in
   jDoorOpen += (jDoorTarget - jDoorOpen) * Math.min(1, dt * 3); jDoor.rotation.y = jDoorOpen * 1.7;
   const inJ = isInJoint(player.position);
   jointRoof.visible = !inJ; jointFront.visible = !inJ;
@@ -4152,6 +4160,7 @@ function tick(ts) {
   // pawnshop: door swings open, roof + façade hide while you're inside, bunker lights come on
   shopDoorOpen += (shopDoorTarget - shopDoorOpen) * Math.min(1, dt * 3); shopDoor.rotation.y = shopDoorOpen * 1.7;
   const inShop = isInShop(player.position);
+  if (inShop && shopDoorTarget === 0) openShopDoor(); // Eddy inside with the door shut (a load, a respawn): it opens by itself, never traps him (playtest 2026-12-06)
   shopRoof.visible = !inShop; shopFrontHigh.visible = !inShop;
   for (const [l, k] of shopLights) l.intensity += ((inShop ? k : 0) - l.intensity) * Math.min(1, dt * 4);
   // interaction prompt
