@@ -75,6 +75,7 @@ import goudenmolen from './levels/goudenmolen.js';
 import warehouse from './levels/warehouse.js'; // the spice war: defend Eddy & Zn's own warehouse
 import { NOSHGEY } from './levels/noshgey.js';
 import { ABDAVISSIES } from './levels/docks.js';
+import { poolSuspend, poolResume } from './lightpool.js';
 const SIEGE_LOOKS = { noshgey: NOSHGEY, abdavissies: ABDAVISSIES }; // a rival siege dresses the attackers in that faction's colours
 
 export const LEVELS = { blokaashal, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara };
@@ -1877,8 +1878,8 @@ export function initMission(ctx) {
   // shader per light setup, so after the first trip neither going in nor coming home recompiles anything.
   let hubOff = [];
   function hubLights(off) {
-    if (off) { hubOff = []; scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.visible && o !== flashL && !lights.some(([l]) => l === o)) { let x = o.parent; while (x && x !== root) x = x.parent; if (!x) { o.visible = false; hubOff.push(o); } } }); }
-    else { for (const o of hubOff) o.visible = true; hubOff = []; }
+    if (off) { poolSuspend(); hubOff = []; /* js/lightpool.js steps aside first: a raid lights itself the old way */ scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.visible && o !== flashL && !lights.some(([l]) => l === o)) { let x = o.parent; while (x && x !== root) x = x.parent; if (!x) { o.visible = false; hubOff.push(o); } } }); }
+    else { for (const o of hubOff) o.visible = true; hubOff = []; poolResume(); }
   }
   function exit() {
     fleePay(); closeInv(); const vis = VISIT;

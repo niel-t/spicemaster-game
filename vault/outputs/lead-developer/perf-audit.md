@@ -88,6 +88,11 @@ Effort: S = under an hour, M = half a day, L = a day or more. **⚑ = inconsiste
 | C13 | Low | mission.js:2569-2573 popups; balloons.js:61 (`offsetWidth` per alert line); mission.js:270-281 `path()` (two new `Int32Array(W*H)` per path) | Small event-time costs in fights. | Pools; reuse buffers; `transform` instead of `left`/`top`. | S |
 | C14 | Low | mobile.js:65 | Auto-quality only steps back up above 57 fps, so on 48/50 Hz screens quality never recovers. | Compare against the measured refresh rate. | S |
 
+## Status
+- **Done (PR #41, 2026-12-07):** A2, A4, A5, B5, C1, C2, C4, C11, plus the shadow flags on gibs, crash bits and umbrellas (part of A3). 20 shots now add 0 GPU geometries (was 30–31); street draw calls alternate ~690 / ~250.
+- **Done (light pool, 2026-12-07):** A1 and, for the home areas, C5. `js/lightpool.js` turns every PointLight into a virtual one and copies the 6 most useful lit ones near Eddy into 6 real lights. Shaders in the home areas see 7 lights instead of 19, and entering the pawnshop or the joint compiles nothing new. Raids are unchanged: the pool steps aside (`mission.js` hubLights) and a raid entry still compiles the same 27 programs.
+- **Platforms (2026-12-07):** the OnePlus Pad and PC come first; the phone is a test device only.
+
 ## Suggested order
 1. **Quick wins (one PR, about a day): A2, A4, A5, B5, C1, C2, C4, C11, plus the shadow flags in A3.** Mostly one-liners with the biggest effect per line. A5 and A2 matter most on the Pixel and the OnePlus Pad.
 2. **Hitches: C5, C6, C7, C8, C3.** These are the "huge drops" in fights and on first room entry.

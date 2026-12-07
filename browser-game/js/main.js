@@ -12,6 +12,7 @@ import { initInput, virt, isPaused, glyph, inputMode, onInputMode, controlsTable
 import { createGunShop } from './gunshop.js';
 import { initMission } from './mission.js';
 import { createPost, bootGfx } from './post.js';
+import { createLightPool } from './lightpool.js'; // the home areas light through a pool of 6 real point lights (perf audit A1)
 import { LOW as RICH_LOW, klinker, asphalt as asphaltTex, surface, macro, clapTexture, hardsteen, decal, mergeStatic, kit, kitMat, blobGeo, rng, rippleNormal, roadWear } from './richtex.js'; // richer street surfaces, trees, roofs and street furniture
 import { createAeroWorld } from './aeroworld.js'; // the Aero setting's 3D look: clear sky, glossy canal, glass shop signs
 import { bindAudio, horn as carHorn, crash as carCrash2 } from './carsound.js'; // real car horns and crash sounds
@@ -178,6 +179,7 @@ const post = createPost(renderer);
 const autoQ = createAutoQuality(renderer, post); // caps the pixel ratio on touch devices, lowers it when the frame rate sags (js/mobile.js) // Neon Vice-style screen pass: bloom, grade, vignette; GRAPHICS in the pause menu (js/post.js)
 
 const scene = new THREE.Scene();
+const lightPool = createLightPool(scene);
 installCharacters(scene); // Neon Vice-style skinned characters pose themselves right before each render
 scene.background = new THREE.Color(0xf0b4b8);
 scene.fog = new THREE.Fog(0xf0b4b8, 70, 140);
@@ -4215,6 +4217,7 @@ function tick(ts) {
     if (state.step === 'title') engines.silence();
     else engines.update(dt, { ear: { x: ex, z: ez }, earV, right: { x: ce[0], z: ce[2] }, drive: inCar ? { obj: cur.obj, type: cur.obj.userData.eng || engineFor(cur.obj.userData.model || cur.name), v: B.v, thr: B.thr || 0 } : null });
   }
+  lightPool.update(player.position); // the 6 most useful lit room lights near Eddy go into the real ones (js/lightpool.js)
   if (sun.shadow.autoUpdate || (++shadowTick & 1)) { sun.position.set(player.position.x - 18, 30, player.position.z + 14); sun.target.position.copy(player.position); sun.shadow.needsUpdate = true; } // (the light only moves when its map is redrawn, so shadows never swim)
   if (aeroWorld) aeroWorld.tick(dt);
   clutter.visible = post.mode !== 'simple'; // Simpel: no street clutter (js/richtex.js)
