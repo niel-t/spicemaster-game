@@ -92,7 +92,8 @@ export function createRoam(deps) {
     });
     const gsp = []; // the Komijnstraat's stokrozen (js/stoep.js)
     { let k = 0; for (const [p0, q0] of cut(a, b, ROT_GAP, 1)) { let x = p0; for (const w of deps.spanWidths(q0 - p0, seed + 11 + k)) { const xx = x + w / 2, kk = k; if ((kk * 5 + seed) % 3 === 0 && x + w < q0 - 1) gsp.push([x + w, kk + seed]); // the north side: houses and corner shops (open where a rotonde is)
-      S.push(() => { const sg = kk % 4 === 1 ? KOMIJN_SIGNS[Math.floor((xx - CHUNKS[0].a) / 26) % KOMIJN_SIGNS.length] : null; deps.house(xx, BZ.house, w, 9, 9 + ((kk + seed) % 4) * 1.1, 0, kk + seed + 6, sg, low ? { simple: true } : {}); venueAt(komijnTown, sg, xx + (w * 0.9 / 2 - 0.72), BZ.house + 4.5 + 0.6, 1, 1.0); }); x += w; k++; } } }
+      const sg = kk % 4 === 1 ? KOMIJN_SIGNS[Math.floor((xx - CHUNKS[0].a) / 26) % KOMIJN_SIGNS.length] : null;
+      S.push(() => deps.house(xx, BZ.house, w, 9, 9 + ((kk + seed) % 4) * 1.1, 0, kk + seed + 6, sg, low ? { simple: true } : {})); if (sg) S.push(() => venueAt(komijnTown, sg, xx + (w * 0.9 / 2 - 0.72), BZ.house + 4.5 + 0.6, 1, 1.0)); /* a corner shop's venue: a step of its own */ x += w; k++; } } }
     if (deps.geveltuin) S.push(() => deps.geveltuin(gsp, BZ.house + 4.5, 1));
     const gate = ([p, q]) => (YARD_GATE[1] <= p || YARD_GATE[0] >= q ? [[p, q]] : [[p, YARD_GATE[0]], [YARD_GATE[1], q]].filter(([u, v]) => v - u > 1));
     for (const [p0, q0] of cut(a, b, 13, 1).flatMap(gate)) for (let p = p0; p < q0; p += 50) S.push(() => { // the south side: the back of the kade's gardens, a long brick wall with garage doors and gates, trees over it
@@ -109,7 +110,7 @@ export function createRoam(deps) {
       }
       const km = K.build(), tm = T.build(); if (km) { km.castShadow = !low; scene.add(km); } if (tm) { tm.castShadow = true; scene.add(tm); }
     });
-    S.push(() => { let k = seed; for (let x = a + 2.8; x < b - 3; x += 5.6) { k++; if ((k * 7) % (low ? 6 : 3) === 0 && CROSS.every((X) => Math.abs(x - X) > 10.5)) deps.car(x, (BZ.bay + BZ.road) / 2, null, (k % 2) * Math.PI, true); } }); // parked along the north kerb
+    { let k = seed; for (let x = a + 2.8; x < b - 3; x += 5.6) { k++; if ((k * 7) % (low ? 6 : 3) === 0 && CROSS.every((X) => Math.abs(x - X) > 10.5)) { const kk = k, xx = x; S.push(() => deps.car(xx, (BZ.bay + BZ.road) / 2, null, (kk % 2) * Math.PI, true)); } } } // parked along the north kerb, one car a step
     for (const X of CROSS) if (X > a && X < b) crossSteps(S, X, seed + Math.abs(X), low, c);
     if (deps.locals) { // a few Komijnstraat locals on this stretch, against the garden wall, one a step
       const n = Math.max(1, Math.round((b - a) / (low ? 110 : 60))), sp = [];
@@ -177,20 +178,20 @@ export function createRoam(deps) {
     const S = []; if (c.backOnly) { backSteps(S, c); return S; }
     const { north, south } = c.plan, low = deps.low;
     S.push(() => { const g = deps.streetPiece(c.a, c.b); scene.add(g); });
-    for (const h of north) S.push(() => {
+    for (const h of north) {
       const joint = h === c.jointHouse, sign = joint ? c.jointSign : c.signs[h.k] || null;
-      deps.house(h.x, NZ, h.w, 9, joint ? 10.5 : 9 + ((h.k + c.seed) % 4) * 1.1, 0, h.k + c.seed, sign); deps.solid(h.x - h.w / 2, h.x + h.w / 2, -15.5, -6.5);
-      if (!joint) venueAt(c.town, sign, h.x + (h.w * 0.9 / 2 - 0.72), -5.9); // the shop is a venue (js/wijkleven.js)
-    });
+      S.push(() => { deps.house(h.x, NZ, h.w, 9, joint ? 10.5 : 9 + ((h.k + c.seed) % 4) * 1.1, 0, h.k + c.seed, sign); deps.solid(h.x - h.w / 2, h.x + h.w / 2, -15.5, -6.5); });
+      if (!joint && sign) S.push(() => venueAt(c.town, sign, h.x + (h.w * 0.9 / 2 - 0.72), -5.9)); // the shop is a venue (js/wijkleven.js), a step of its own
+    }
     if (deps.geveltuin) S.push(() => { // stokrozen against the house fronts (js/stoep.js), at the party walls, not in front of a door
       const doors = [c.door.x, ...c.vxN], sp = [];
       for (const h of north) { const x = h.x + h.w / 2; if ((h.k * 7 + c.seed) % 3 !== 0 && CROSS.every((X) => Math.abs(x - X) > 6.5) && doors.every((d) => Math.abs(x - d) > 1.6) && x < c.b - 2) sp.push([x, h.k + c.seed]); }
       deps.geveltuin(sp, -6.5, 1); });
-    for (const h of south) S.push(() => { deps.house(h.x, deps.SROW + SZoff, h.w, 8, 9 + ((h.k + c.seed) % 4), Math.PI, h.k + c.seed + 3, c.far[h.k] || null); venueAt(c.town, c.far[h.k], h.x - (h.w * 0.9 / 2 - 0.72), deps.FAR.front - 0.7, -1); });
+    for (const h of south) { S.push(() => deps.house(h.x, deps.SROW + SZoff, h.w, 8, 9 + ((h.k + c.seed) % 4), Math.PI, h.k + c.seed + 3, c.far[h.k] || null)); if (c.far[h.k]) S.push(() => venueAt(c.town, c.far[h.k], h.x - (h.w * 0.9 / 2 - 0.72), deps.FAR.front - 0.7, -1)); }
     if (!low) { let x = c.a, i = 0; while (x < c.b) { const w = 5 + (i % 3), xx = x, ii = i; if (CROSS.every((X) => Math.abs(xx + w / 2 - X) > 13 + w / 2)) S.push(() => { deps.house(xx + w / 2, -25.5, w, 9, 10 + (ii % 4) * 1.2, 0, ii + c.seed, null, { simple: true }); }); x += w; i++; } }
-    S.push(() => { // parked cars, thinner than on the home street
-      let k = c.seed; for (let x = c.a + 2.8; x < c.b - 3; x += 5.6) for (const z of [deps.RC - 4, deps.RC + 4]) { k++; if ((k * 7) % (low ? 5 : 3) !== 0 || Math.abs(x - c.door.x) < 3.5 || (z < deps.RC && CROSS.some((X) => Math.abs(x - X) < 6))) continue; /* not across the mouth of a dwarsstraat */ deps.car(x, z, null, (k % 2) * Math.PI, true); }
-    });
+    { // parked cars, thinner than on the home street; one car a step (all in one step was a 120 ms frame walking into a buurt)
+      let k = c.seed; for (let x = c.a + 2.8; x < c.b - 3; x += 5.6) for (const z of [deps.RC - 4, deps.RC + 4]) { k++; if ((k * 7) % (low ? 5 : 3) !== 0 || Math.abs(x - c.door.x) < 3.5 || (z < deps.RC && CROSS.some((X) => Math.abs(x - X) < 6))) continue; /* not across the mouth of a dwarsstraat */ const kk = k, xx = x; S.push(() => deps.car(xx, z, null, (kk % 2) * Math.PI, true)); }
+    }
     if (c.end) S.push(() => { // where the street stops for now: roadworks
       const x = c.end > 0 ? c.b - 3 : c.a + 3, K = deps.kit();
       for (let z = -6; z <= deps.RC + 10.5; z += 2.4) { K.box(0.12, 1.0, 0.12, 0x8a8a8a, x, 0.5, z - 1.0); K.box(0.12, 1.0, 0.12, 0x8a8a8a, x, 0.5, z + 1.0); for (let q = 0; q < 4; q++) K.box(0.06, 0.22, 0.5, q % 2 ? 0xf4f2ec : 0xd8202a, x, 0.85, z - 0.75 + q * 0.5); }
