@@ -265,7 +265,7 @@ export function createSpoed(deps) {
     const who = KLANT[r.cust] || 'De baas', line = (r.fast ? 'Dat was snel, man! ' : '') + pick(THANKS);
     D().run = null; deps.route(null); bayG.visible = false;
     deps.klok.pass(1.5); // there and back, and a coffee on the terrace
-    econ.spoedPaid(r.n, r.day, r.reward + tip, 80, null, `${r.cust}: ${fmt(r.reward)}${tip ? ` + ${fmt(tip)} tip${r.fast ? ' (on time)' : ''}${quick ? ' (quick hands)' : ''}` : ''}. The A10 oprit is at the east end of the street.`);
+    econ.spoedPaid(r.n, r.day, r.reward + tip, 80, null, `${r.cust}: ${fmt(r.reward)}${tip ? ` + ${fmt(tip)} tip${r.fast ? ' (on time)' : ''}${quick ? ' (quick hands)' : ''}` : ''}. The way back to the A10 is the yellow patch at the west end, where you came in.`);
     if (deps.onDelivered) deps.onDelivered('eddy');
     setTimeout(() => deps.dialogue([[`${who} · ${r.cust}`, line]]), 400);
     deps.objective();

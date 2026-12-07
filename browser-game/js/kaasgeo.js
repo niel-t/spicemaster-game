@@ -51,7 +51,7 @@ export { QUARTERS, AT as QUARTER_AT, TS, planOf, mapBox, toMap as quarterToMap }
 export const inQuarter = (x, y, m = 2) => QUARTERS.find((k) => { const [x0, y0, x1, y1] = mapBox(k); return x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m; }) || null;
 export const HOME = toMap('home', HOME_PLAN.pin.x, HOME_PLAN.pin.z); // the Eddy & Zn warehouse
 export const GRACHT = { name: 'Kipkruidengracht', pts: [toMap('home', -330, 16.6), toMap('home', -40, 16.6)] };
-export const PIJP = { poly: (([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])(mapBox('pijp')), label: [576, 675] };
+export const PIJP = { poly: (([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])(mapBox('pijp')), label: [576, 674] };
 // every territory's pin: its own door in its quarter. De Gouden Molen keeps its island (its door is in the docks all the same).
 export const PLACES = {}, PARA_PLACES = {};
 export function setPlaces(size) { // size(id) -> { W, sx }: js/main.js hands in the joints' real widths, so the pins sit on the real doors
@@ -62,7 +62,7 @@ export function setPlaces(size) { // size(id) -> { W, sx }: js/main.js hands in 
 setPlaces();
 // Schiptagat, the airport outside the ring in the south-west, on the A4 (Freddy Sr. flies back from Costa del Kaas here, js/freddy.js)
 export const AIRPORT = { x: 96, y: 740, w: 112, h: 58, pin: [150, 754] };
-export const ACT_AT = { start: [262, 676], lampas: [600, 545], nosh: [690, 112], abd: [980, 785], para: [150, 528] };
+export const ACT_AT = { start: [270, 636], lampas: [600, 432], nosh: [508, 226], abd: [945, 636], para: [226, 520] }; // each district's name sits under its own quarter
 // De Zandwijk: the Paravim came from the desert and took the west quay. Six missions (main.js PARA), open after Act 2.
 export const KASBAH = { cx: 78, cy: 340, s: 34 }; // Ras al Gara's fortress
 export const SOUK = [[150, 380], [178, 392], [205, 402], [232, 410], [262, 414]];
@@ -119,7 +119,7 @@ export function ringTrip(key, from = 'home') {
 // ---- main roads: the Ringweg round the old town, the stadsroutes from the A10 (s80), and the roads that tie the quarters in.
 // The painter draws them, the map names them.
 const rs = ring(90), rsw = ring(150), rse = ring(30), rw = ring(178), re = ring(2), ow = polar(150, 170), os = polar(90, 150), oe = polar(30, 170);
-const east = (key) => { const P = planOf(key); return toMap(key, P.oprit.x + 6, P.oprit.z); }, west = (key) => gate(key);
+const east = (key) => { const P = planOf(key); return toMap(key, P.east.x, P.east.z); }, west = (key) => gate(key);
 const wbs = [400, 318], nwb = [400, 218], nc = [600, 232], neb = [878, 196], n1 = [150, 192], n3 = [600, 168], n4 = [800, 158], n5 = [960, 128], n6 = [1080, 82], n7 = [578, 60], d1 = [895, 392], d3 = [1165, 525], d4 = [1080, 690], s3 = [140, 360];
 const lamS = toMap('lampas', 152, 107.5), lamN = toMap('lampas', 152, -15.5), homeW = toMap('home', -345, 1.6), homeN = toMap('home', 0, -60);
 const R = (name, pts, o = {}) => ({ name, pts, ...o });

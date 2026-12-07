@@ -50,7 +50,7 @@ export function townPlan(key, low = IS_PHONE) {
   rows.push(R(X0, X1, ZN + HZ - HD, ZN + HZ + HD));
   jrows.sort((p, q) => (p[0] + Math.max(0, p[2]) * 0.9) - (q[0] + Math.max(0, q[2]) * 0.9));
   return (planCache[ck] = { key, nB, XS, XE, SZ, roads, rows, gardens, jrows, plein: R(BLK[1][0], BLK[1][1], SZ[0] + RW + PV, SZ[1] - RW - PV), rings: RING.map((X) => ({ x: X, z: 0 })),
-    lights: ROT.map((X) => ({ x: X, z: SZ[1] })), gate: { x: X0, z: 0 }, oprit: { x: XE, z: 0 }, box: R(X0, X1, -HZ - HD, ZN + HZ + HD), style: STYLE[key], name: NAMES[key] });
+    lights: ROT.map((X) => ({ x: X, z: SZ[1] })), rot: ROT, gate: { x: X0, z: 0 }, oprit: { x: -2.6, z: -1.6 }, east: { x: X1, z: 0 }, box: R(X0, X1, -HZ - HD, ZN + HZ + HD), style: STYLE[key], name: NAMES[key] });
 }
 // where each joint's door is: one row of shops per joint, spread over the rows from the afrit on, its door where the level's
 // front door is (js/wijk.js). size(id) -> { W, sx } is the joint's own width and door offset; without it the door is mid-row.

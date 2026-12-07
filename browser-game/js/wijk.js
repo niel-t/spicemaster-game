@@ -27,7 +27,7 @@ export const WIJKEN = {
   pijp: { name: 'De Peperpijp', real: 'De Pijp', market: true, gang: 'customers', seed: 89, at: 5, colors: [0x8a4a3a, 0x9a5a44, 0x6a3a30, 0x7a4a38, 0xa0644a], brick: true, old: 'pijp', tree: 1,
     shops: ['Grillroom Zuid', 'Restaurant De Lepel', 'Kapsalon King', 'Snackbar Bij Henk', 'Eetcafé Het Kuipje', 'Toko Sranang', 'Shoarma Ferdinand Bol', 'Nachtwinkel Abdel'],
     signs: ['ALBERT KUIPMARKT', 'BRUIN CAFE DE ZWAAN', 'FIETSENMAKER', 'STROOPWAFELS', 'HARING & ZO', 'BLOEMEN', 'KAPPER', 'SIGARENMAGAZIJN'],
-    intro: 'Albert Kuipmarkt, terrasjes, bakfietsen. Your spoed customers have their kitchens here. The A10 oprit is at the east end of this street.' },
+    intro: 'Albert Kuipmarkt, terrasjes, bakfietsen. Your spoed customers have their kitchens here. The road back to the A10 is at the west end, where you came in.' },
   air: { name: 'Schiptagat', gang: 'airport', seed: 71, at: 4, custom: true },
   // Almere (2026-11-28): the polder town over the IJmeer, off the A6. No joints: Blokaas Specijeren has its hall here (js/blokaas.js).
   // New, flat and tidy: yellow brick, wide streets, free parking, a woonboulevard and a kringloop.
@@ -196,7 +196,7 @@ export function createWijk(deps) {
     // a district is as long as its joints need: every joint gets a row of shops to itself (three rows a block, less the plein)
     const nB = Math.max(deps.low ? 3 : 4, Math.ceil((deps.joints(key).length + 1) / 3)), XS = Array.from({ length: nB + 1 }, (q, i) => i * 76), BLK = XS.slice(1).map((x, i) => [XS[i] + 6, x - 6]), XE = XS[XS.length - 1];
     const RECT = { x0: -5.6, x1: XE + 5.6, z0: SZ[0] - RW - PV + 0.4, z1: SZ[SZ.length - 1] + RW + PV - 0.4 }; t.XS = XS;
-    t.rect = XS.length > 2 ? { ...RECT, z0: SA - RW - PV - 9.3 } : RECT; t.vanAt = { x: XS[0] + 1, z: SA + RW - 1.2 }; t.oprit = { x: XE, z: SA + 1 }; t.lines = SZ.map((zs) => ({ x0: -4, x1: XE + 4, lanes: [zs - 0.5, zs + 2.5], walks: [zs - RW - 1.3, zs + RW + 1.5] }));
+    t.rect = XS.length > 2 ? { ...RECT, z0: SA - RW - PV - 9.3 } : RECT; t.vanAt = { x: XS[0] + 1, z: SA + RW - 1.2 }; t.oprit = { x: XS[0] - 2.6, z: SA - 1.6 }; /* (2026-12-07) the way out is the way in: the stadsroute to the A10 leaves from the west end (js/stadsplan.js, js/ringweg.js) */ t.lines = SZ.map((zs) => ({ x0: -4, x1: XE + 4, lanes: [zs - 0.5, zs + 2.5], walks: [zs - RW - 1.3, zs + RW + 1.5] }));
     const g = new THREE.Group(), K = deps.kit(), WH = 0xf4f2ec, X0 = XS[0] - 6, X1 = XE + 6, L = X1 - X0, ZN = SZ[SZ.length - 1];
     // the dwarsstraten that run north into the first street end at a rotonde, with a plein and a landmark behind it
     // (2026-12-06 tidy: a rotonde at every other one only, 152 m apart; the ones between are plain T-junctions with haaientanden)
@@ -365,9 +365,9 @@ export function createWijk(deps) {
     for (const [x, f] of [[X0 - 4.5, Math.PI / 2], [X1 + 4.5, -Math.PI / 2]]) { let z = SA - HZ - 4.5, k = 0; for (const w of deps.spanWidths(ZN - SA + 2 * HZ + 9, W.seed + 2)) { deps.house(O.x + x, O.z + z + w / 2, w, 9, 9.5 + (k % 3), f, k + W.seed, null, { ...opt(k), simple: true }); z += w; k++; } }
     { const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.3), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  Kipkruidenkwartier`, size: 34 }, { t: 'stap in de Oofmobiel', size: 22 }], '#14499a', '#ffffff', 512, 196) })); sg.position.set(O.x + XS[0] + 7.5, 3.2, O.z + SA + RW + 1.2); scene.add(sg);
       const pole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), deps.lam({ color: 0x8a8e94 })); pole.position.set(O.x + XS[0] + 7.5, 1.3, O.z + SA + RW + 1.14); scene.add(pole);
-      const s2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  oprit`, size: 44 }, { t: 'alle richtingen · rij hier de snelweg op', size: 20 }], '#14499a', '#ffffff', 512, 184) })); s2.position.set(O.x + XE - 1, 3.4, O.z + SA - RW - 1.6); scene.add(s2);
-      const p2 = pole.clone(); p2.position.set(O.x + XE - 1, 1.3, O.z + SA - RW - 1.66); scene.add(p2);
-      const ar = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.35, depthWrite: false })); ar.rotation.x = -Math.PI / 2; ar.position.set(O.x + XE, 0.05, O.z + SA + 1); scene.add(ar); }
+      const s2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  oprit`, size: 44 }, { t: 'alle richtingen · rij hier de wijk uit', size: 20 }], '#14499a', '#ffffff', 512, 184) })); s2.position.set(O.x + XS[0] + 1.5, 3.4, O.z + SA - RW - 1.6); scene.add(s2);
+      const p2 = pole.clone(); p2.position.set(O.x + XS[0] + 1.5, 1.3, O.z + SA - RW - 1.66); scene.add(p2);
+      const ar = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.35, depthWrite: false })); ar.rotation.x = -Math.PI / 2; ar.position.set(O.x + t.oprit.x, 0.05, O.z + t.oprit.z); scene.add(ar); }
     // parked cars to borrow, along the north kerbs
     { let k = W.seed; for (const zs of SZ) for (let x = X0 + 14; x < X1 - 6; x += 5.6) { k++; if ((k * 7) % (low ? 6 : 3) !== 0 || XS.some((X) => Math.abs(x - X) < 7) || (zs === SA && nearRot(x, 11.5)) || Object.values(t.shops || {}).some((q) => Math.abs(O.x + x - q.kerb.x) < 6.5 && Math.abs(O.z + zs - RW + 1 - q.kerb.z) < 2)) continue; /* (the customers' loading bays stay free) */ deps.car(O.x + x, O.z + zs - RW + 1, W.cycle ? FANCY_PAINT[(k * 3 + (k >> 3)) % FANCY_PAINT.length] : null, (k % 2) * Math.PI, true, W.cycle ? FANCY_CARS[(k + (k >> 2)) % FANCY_CARS.length] : -1); } } // (De Zandwijk: every parked car is a fancy SUV or a sports car)
     if (LIGHTS.length) { const LG = new THREE.Group(); scene.add(LG); t.lights = buildLights(deps, LIGHTS.map((q) => ({ x: O.x + q.x, z: O.z + q.z })), { hwM: RW, hwS: 3, stopM: STOP_M }, LG); }
@@ -455,7 +455,7 @@ export function createWijk(deps) {
   }
   function placeVan(t) {
     if (!van) { van = deps.makeVan(); scene.add(van); vanSol = deps.solid(0, 0, 0, 0); veh = deps.adoptVan(van, vanSol);
-      deps.addInteract({ pos: () => van.position, r: 3.2, enabled: () => !!T && !deps.busy() && !deps.riding(), label: () => `Oofmobiel · get in (the ${T.W.road || 'A10'} oprit is at the east end)`, act: () => deps.mount(veh) }); } // (2026-11-30) no menu: drive to the oprit to leave
+      deps.addInteract({ pos: () => van.position, r: 3.2, enabled: () => !!T && !deps.busy() && !deps.riding(), label: () => `Oofmobiel · get in (the ${T.W.road || 'A10'} oprit is ${T.W.polder || T.W.custom ? 'at the east end' : 'just behind you, the yellow patch'})`, act: () => deps.mount(veh) }); } // (2026-11-30) no menu: drive to the oprit to leave
     const x = t.O.x + t.vanAt.x, z = t.O.z + t.vanAt.z; van.position.set(x, 0, z); van.rotation.y = 0; van.visible = true; // nose east, down the street
     Object.assign(veh.B, { x, z, h: Math.PI / 2, v: 0 });
     Object.assign(vanSol, { minx: x - 2.6, maxx: x + 2.6, minz: z - 1.05, maxz: z + 1.05, off: false });
@@ -492,7 +492,7 @@ export function createWijk(deps) {
       deps.toast('SCHIPTAGAT', J && J.kind === 'pickup' ? `${J.who} is at <b>Aankomst</b>. Step into the Oofmobiel, drive up the forecourt and stop on the yellow bay.` : J ? `${J.who} has a plane to catch: stop on the blue bay at <b>Vertrek</b>.` : 'Aankomst to pick people up, Vertrek to drop them off. The A4 oprit is at the far end.', 6);
       return true; }
     if (t.W.intro && !d) { deps.toast(t.W.name.toUpperCase(), t.W.intro, 5); if (deps.onEnter) deps.onEnter(t); return true; }
-    deps.toast(t.W.name.toUpperCase(), d ? `${d.j.name} is down the street. Walk or drive there. The A10 oprit is at the east end of this street.` : `${t.W.gang} turf. Every joint has its own door. The A10 oprit is at the east end of this street.`, 5);
+    deps.toast(t.W.name.toUpperCase(), d ? `${d.j.name} is down the street. Walk or drive there. The way back to the A10 is the yellow patch at the west end, where you came in.` : `${t.W.gang} turf. Every joint has its own door. The way back to the A10 is the yellow patch at the west end, where you came in.`, 5);
     return true;
   }
   function leave(quiet) { if (!T) return; if (quiet) quit(); else deps.fadeTo(quit, 0, { kicker: 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }); } // straight home, without the drive
@@ -503,7 +503,7 @@ export function createWijk(deps) {
       wasMission = false; unline(); deps.setBounds(bounds(T)); const p = back || { x: van.position.x + 0.4, z: van.position.z + 2.4 }; back = null;
       player.position.set(p.x, 0, p.z); deps.setArea(`KAASLAND · ${T.W.name.toUpperCase()}`); deps.route(null); deps.snapCam();
     }
-    // the oprit: drive the Oofmobiel onto the yellow patch at the east end of the first street
+    // the oprit: drive the Oofmobiel onto the yellow patch (west end of the first street in a district town; east end at Schiptagat and Almere)
     if (T.W.custom) airJob(dt);
     if (T.spins) for (const [m, v] of T.spins) m.rotation.z += v * dt;
     if (T.lights) T.lights.tick();

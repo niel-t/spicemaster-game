@@ -5,6 +5,7 @@
 // binds the [data-pin] clicks (bindMap fills #pininfo), then calls bind().
 import { paintKaasland } from './kaasaerial.js';
 import { paintQuarter, grain } from './mapstyle.js';
+import { LANDMARKS, WIJK_LANDMARKS } from './landmarks.js';
 import * as G from './kaasgeo.js';
 
 const ACTS = [
@@ -111,8 +112,9 @@ function quarterNames() {
     for (const r of P.roads) if (r.name) for (const f of r.x1 - r.x0 > 400 ? [0.2, 0.5, 0.8] : [0.3, 0.72]) s += T(r.x0 + (r.x1 - r.x0) * f, (r.z0 + r.z1) / 2 + 1.5, r.name, r.main ? 'km-qmain' : '');
     if (P.plein) s += T((P.plein.x0 + P.plein.x1) / 2, P.plein.z1 - 3, k === 'pijp' ? 'Albert Kuipmarkt' : 'Plein', 'km-qsq');
     for (const r of P.rows) if (r.store) s += T((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2 + 1.2, r.store, 'km-qsq');
-    if (k !== 'home') { s += T(P.gate.x + 8, P.gate.z - 6, 'afrit · van de A10', 'km-qsq', 'start') + T(P.oprit.x - 2, P.oprit.z - 6, 'oprit · naar de A10', 'km-qsq', 'end'); }
-    else { s += T(P.warehouse.x0 + 7.5, P.warehouse.z0 + 8, 'Eddy & Zn', 'km-qsq') + T(P.gate.x - 4, P.gate.z - 6, 'naar de A10 →', 'km-qsq', 'end'); for (const w of P.water) s += T(60, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater') + T(-250, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater'); } }
+    if (k !== 'home') { const e = G.exitFor(k); s += T(P.gate.x + 6, P.gate.z - 6, `${e.id} ${e.street} · van en naar de A10`, 'km-qsq', 'start');
+      (WIJK_LANDMARKS[k] || []).forEach((id, i) => { if (P.rot[i] != null && LANDMARKS[id]) s += T(P.rot[i], P.box.z0 - 2.5, LANDMARKS[id].name, 'km-qsq'); }); } // the landmark behind each rotonde (js/landmarks.js)
+    else { s += T(P.warehouse.x0 + 7.5, P.warehouse.z0 + 8, 'Eddy & Zn', 'km-qsq') + T(P.gate.x - 4, P.gate.z - 6, 'S110 Eddylaan · naar de A10 →', 'km-qsq', 'end'); for (const w of P.water) s += T(60, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater') + T(-250, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater'); } }
   return s;
 }
 // one label per road name, on its longest piece, written left to right
@@ -191,11 +193,11 @@ ${o.almere && o.almere.known ? almereSVG() : ''}
     function measure() { for (const g of pls) { const t = g.querySelector('.km-lab text'), r = g.querySelector('.km-lab rect'); if (!t) continue; try { const w = t.getComputedTextLength(); if (w) { lw.set(g, w); r.setAttribute('width', w + 12); } } catch (e) { /* hidden */ } } }
     function apply() {
       const r = vp.getBoundingClientRect(); vw = r.width || 800; vh = r.height || 450;
-      s0 = Math.max(vw / W, vh / H); // fill the window: no empty bands around the city
+      s0 = Math.min(vw / W, vh / H); // (2026-12-07) Whole city shows the whole city, the ring and Schiptagat included; water fills what is left of the window
       view.z = Math.max(1, Math.min(ZMAX, view.z)); sc = s0 * view.z;
       const bw = vw / sc, bh = vh / sc;
       const EW = cur && cur.almere && cur.almere.known ? G.ALMERE.east : W; // Almere lies east of the painted city
-      view.cx = Math.max(bw / 2, Math.min(EW - bw / 2, view.cx)); view.cy = Math.max(bh / 2, Math.min(H - bh / 2, view.cy));
+      view.cx = bw >= EW ? EW / 2 : Math.max(bw / 2, Math.min(EW - bw / 2, view.cx)); view.cy = bh >= H ? H / 2 : Math.max(bh / 2, Math.min(H - bh / 2, view.cy));
       const x0 = view.cx - bw / 2, y0 = view.cy - bh / 2;
       svg.setAttribute('viewBox', `${x0} ${y0} ${bw} ${bh}`);
       const k = 1 / sc;
@@ -216,7 +218,7 @@ ${o.almere && o.almere.known ? almereSVG() : ''}
       }
       if (sel) { const g = pls.find((x) => (x.dataset.pin || x.dataset.para) === sel); selpin.style.display = ''; selpin.setAttribute('transform', `translate(${g.dataset.x},${g.dataset.y}) scale(${k})`); } else selpin.style.display = 'none';
       rt.setAttribute('stroke-width', 4.5 * k); rtc.setAttribute('stroke-width', 7.5 * k);
-      { const mpp = M_PER_UNIT / sc, nice = [25, 50, 100, 200, 250, 500, 1000, 2000].find((m) => m / mpp >= 50) || 2000; sbar.style.width = (nice / mpp) + 'px'; stxt.textContent = nice >= 1000 ? String(nice / 1000).replace('.', ',') + ' km' : nice + ' m'; }
+      { const mpp = (sc >= 4.6 && G.inQuarter(view.cx, view.cy, 6) ? G.TS : M_PER_UNIT) / sc, /* inside a quarter the map is at the quarter's own scale */ nice = [25, 50, 100, 200, 250, 500, 1000, 2000].find((m) => m / mpp >= 50) || 2000; sbar.style.width = (nice / mpp) + 'px'; stxt.textContent = nice >= 1000 ? String(nice / 1000).replace('.', ',') + ' km' : nice + ' m'; }
     }
     function zoomAt(f, px, py) {
       const r = vp.getBoundingClientRect(), mx = view.cx + (px - r.left - r.width / 2) / sc, my = view.cy + (py - r.top - r.height / 2) / sc;
@@ -284,9 +286,9 @@ ${o.almere && o.almere.known ? almereSVG() : ''}
     });
     root.querySelectorAll('[data-z]').forEach((b) => b.onclick = () => {
       const r = vp.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2, z = b.dataset.z;
-      if (z === 'in') zoomAt(1.6, mx, my); else if (z === 'out') zoomAt(1 / 1.6, mx, my); else if (z === 'fit') flyTo(W / 2, H / 2, 1); else flyTo(HOME[0], HOME[1], 6);
+      if (z === 'in') zoomAt(1.6, mx, my); else if (z === 'out') zoomAt(1 / 1.6, mx, my); else if (z === 'fit') flyTo(W / 2, H / 2, 1); else flyTo(HOME[0], HOME[1], 6 / s0);
     });
-    root.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { const t = cur.terr.find((x) => x.n === b.dataset.go); if (!t) return; clickPin(t.n); flyTo(t.x, t.y, Math.max(view.z, t.air || t.almere || t.n === 'De Gouden Molen' ? 2.6 : 5)); });
+    root.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { const t = cur.terr.find((x) => x.n === b.dataset.go); if (!t) return; clickPin(t.n); flyTo(t.x, t.y, Math.max(view.z, (t.air || t.almere || t.n === 'De Gouden Molen' ? 2.6 : 5.2) / s0)); }); // (a zoom is so many pixels a map unit, whatever the window)
     root.querySelectorAll('[data-frame]').forEach((b) => b.onclick = () => frame(b.dataset.frame));
 
     const img = svg.querySelector('.km-air'), loading = root.querySelector('.km-loading');
