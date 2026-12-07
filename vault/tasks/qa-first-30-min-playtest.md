@@ -21,3 +21,6 @@ Check the lead designer's acceptance test for priority 3 ("cut what the first ho
 
 ## Result
 [[outputs/qa-tester/first-30-min-playtest]]. Not passed yet: the player never saw blend money in 30 minutes, but the run was slowed by a 2 fps test browser.
+
+## Review (2026-12-06, Claude for the human)
+Accepted. The main finding (no blend money in 30 minutes) is fixed: Chapter 0 now has the first batch and the sale to Schmatzel (#27). Bugs fixed: the two counters, the cut-off day line and the kilo amounts (#26), the sell-all chip and the popups over Buy (#26, #19), the bike through the shop front and the holster banner (#30), the portrait (#32), money without leading zeros (#31), the guide arrow on the HUD (#26). Still open: the pawn shop door blocking the way out, the Sell button jumping after each sale, snagging on boxes and the mixing table, and no way to see how long a market day is. The last box (a human repeats the test on the Pixel or OnePlus Pad) stays open; this task is done when that's ticked.

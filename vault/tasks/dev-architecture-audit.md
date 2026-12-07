@@ -1,5 +1,5 @@
 ---
-status: review
+status: done
 owner: lead-developer
 priority: medium
 ---
@@ -19,3 +19,6 @@ Map the modules in browser-game/js, find the biggest pain points (e.g. main.js s
 
 ## Result
 [[outputs/lead-developer/dev-architecture-audit]]
+
+## Review (2026-12-06, Claude for the human)
+Accepted. The save track is done: **F1 fixed** (#21), plan **steps 1–2 done** and **step 3 mostly** (`js/save.js`, `SAVE_VER` 2, `dev/saves.html`; #22). The rest of the plan hasn't started: no `js/util.js`, `js/debug.js`, `js/street.js` or `js/world/`, no lazy-loaded levels, no texture disposal. `main.js` grew from 4.699 to 4.923 lines. Docs: the drive section (#37) and the Pages branch (this review) are fixed. Open items in [[inbox/open-from-first-reviews]].

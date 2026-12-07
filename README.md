@@ -60,12 +60,10 @@ Another part of the game is beating up customers that don't pay,
 docs/          Design notes, decisions, and the ideas backlog
   ideas.md     Raw ideas: mechanics, characters, levels, art, sound
   decisions.md Decisions that have been made, with the reason
-  characters.md Character bios (The Consigliere, The Money Man, The Don)
-src/           Game code (empty until an engine is chosen)
-assets/        Art, sound, and level data
-  art/
-  audio/
-  levels/
+  characters.md Character bios (the Kipkruidenkwartier advisers, the haggling cast)
+browser-game/  The game: three.js in the browser, plain ES modules, no build step (see browser-game/README.md)
+tools/         Helper scripts outside the game (portraits)
+vault/         The agent vault: roles, tasks and their outputs (Obsidian; see vault/CLAUDE.md)
 CONTRIBUTING.md How we work together
 ```
 

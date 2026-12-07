@@ -182,6 +182,7 @@ html.hux body.hux-compact #toast small{font-size:11.5px!important;white-space:no
 html.hux body.hux-compact.inraid #toast{top:auto!important} /* a phone on its side in a raid: only the bottom edge, low between the sticks (the raid rule's top edge stretched it) */
 html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open){top:calc(6px + env(safe-area-inset-top))!important;bottom:auto!important;left:calc(min(46vw,380px) + 22px)!important;transform:none!important;max-width:calc(100vw - min(46vw,380px) - 190px)!important;width:auto!important;padding:4px 12px 4px 4px!important;border-radius:999px!important;align-items:center!important;cursor:pointer;gap:7px!important}
 html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-text,html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-btns{display:none!important}
+html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open){pointer-events:auto!important} /* the pill takes the tap that opens it (index.html lets touches through the tip) */
 html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-av img{width:28px!important;height:28px!important}
 html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-title{font-size:12.5px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-from{font-size:9.5px!important}
