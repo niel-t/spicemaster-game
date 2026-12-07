@@ -3,10 +3,10 @@
 Collected when the five review tasks were closed, for the planner to turn into tasks. Each line says where it comes from.
 
 ## Bugs
-- Pawn shop door blocks the way out (playtest bug 2).
-- Kaasplaats: the Sell button jumps after each sale, because rows are removed and the table reflows (playtest bug 3b).
-- Eddy snags on boxes and the mixing table (playtest bug 1, the part not explained by the slow test browser).
-- Tutorial card can't be used with a controller: the guide only listens for Enter, pad A sends E (UX TUT-1, high).
+- ~~Pawn shop door blocks the way out (playtest bug 2).~~ Fixed 2026-12-07: with Eddy inside, the pawnshop and joint doors open by themselves.
+- ~~Kaasplaats: the Sell button jumps after each sale, because rows are removed and the table reflows (playtest bug 3b).~~ Fixed 2026-12-07: fixed columns, next Sell always on top, sold rows greyed below; the help bar and the icon column no longer change size mid-visit.
+- ~~Eddy snags on boxes and the mixing table (playtest bug 1, the part not explained by the slow test browser).~~ Fixed 2026-12-07: Dad's junk and the mixing table collide at the size you see.
+- ~~Tutorial card can't be used with a controller: the guide only listens for Enter, pad A sends E (UX TUT-1, high).~~ Fixed 2026-12-07: pad Y = Next (and OK on a tip), Back = Skip tutorial, D-pad + A on the confirmation.
 
 ## Controller and readability (UX review, medium/low)
 - Gun shop pad navigation bypasses its own model (GS-2); the PC's spatial nav drifts and B logs off (PC-2); missing pad actions in the controls table (PA-2); glyph names (PA-3); no `padWords()` (HUD-5); the results screen isn't reachable by pad (RES-1).

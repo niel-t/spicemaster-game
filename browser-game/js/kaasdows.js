@@ -256,7 +256,8 @@ export function createKaasdows(deps) {
       tasks.innerHTML = winState === 'closed' ? '' : `<button class="task${winState === 'open' ? ' on' : ''}" id="pctask">${ICONS[iconId] || ICONS.logo}<span>${title}</span></button>`;
       const t = $('pctask'); if (t) t.onclick = (e) => { e.stopPropagation(); winState === 'open' ? (winState = 'min', applyWin(), deps.refresh()) : api.restore(); };
       // leave room for the icon columns beside a window that isn't maximised
-      requestAnimationFrame(() => { if (!phone()) pc.style.setProperty('--iconsW', icons.scrollWidth + 'px'); });
+      const fit = () => { if (!phone() && icons.scrollWidth) pc.style.setProperty('--iconsW', icons.scrollWidth + 'px'); };
+      requestAnimationFrame(fit); setTimeout(fit, 120); setTimeout(fit, 400); // again once the desktop has laid out: the first measure on opening came out one column short, and the window jumped narrower at the first re-render (a sale on Kaasplaats, playtest 2026-12-06)
     },
   };
   return api;

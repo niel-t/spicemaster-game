@@ -55,11 +55,21 @@ function overlay() {
   if (!ctx) return null;
   const st = ctx.state;
   if (st.step === 'title' && shown($('title'))) return $('title');
+  const gd = $('guide'); if (shown(gd) && gd.classList.contains('ask')) return gd; // "Skip all of Shooki's lessons?": the D-pad picks Yes / Keep going (TUT-1)
   for (const id of ['nieuwcard', 'ovz', 'bzov', 'nvInv', 'shop', 'pc', 'shmokia', 'ksview']) if (shown($(id))) return $(id);
   const dl = $('dialogue'); if (shown(dl) && dl.querySelector('button')) return dl; // a choice box
   return null;
 }
 let focusEl = null, lastRect = null, lastRoot = null;
+// Shooki's cards on a pad (TUT-1): Y is Next on his guide card, then OK on a tip; Back asks to skip the tutorial
+function padY() {
+  const g = $('guide'), n = shown(g) && !g.classList.contains('ask') ? g.querySelector('.g-next') : null;
+  if (n && shown(n)) { n.click(); return true; }
+  const t = $('shookitip'), ok = shown(t) ? t.querySelector('.st-ok') : null;
+  if (ok) { ok.click(); return true; }
+  return false;
+}
+function padSkip() { const g = $('guide'), k = shown(g) && !g.classList.contains('ask') ? g.querySelector('.g-skip') : null; if (k && shown(k)) { k.click(); return true; } return false; }
 const focusables = (root) => [...root.querySelectorAll('button, [data-pin], .icon, [data-t]')].filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
 function setFocus(el) {
   if (focusEl) focusEl.classList.remove('sme-focus');
@@ -78,7 +88,7 @@ function ensureFocus(root) {
     setFocus(best); return;
   }
   const skip = (el) => ['pcclose', 'shopclose'].includes(el.id) || el.classList.contains('start');
-  setFocus(list.find((el) => el.dataset.t === 'cont' || el.dataset.t === 'no' || el.dataset.p === 'resume' || el.dataset.p === 'back') || list.find((el) => !skip(el)) || list[0]);
+  setFocus(list.find((el) => el.dataset.t === 'cont' || el.dataset.t === 'no' || el.classList.contains('g-no') || el.dataset.p === 'resume' || el.dataset.p === 'back') || list.find((el) => !skip(el)) || list[0]);
 }
 function nav(dx, dy) {
   const root = overlay(); if (!root) return; const list = focusables(root); if (!list.length) return;
@@ -192,7 +202,8 @@ function pollPad(dt) {
     if (edge(0)) { if (focusEl) focusEl.click(); else press('Enter'); }
     if (edge(1)) press('Escape');
     if (edge(9) && paused) setPaused(false);
-    if (edge(2) || edge(3)) { if (st.step === 'title') press('KeyN'); } // X / Y on the title: New Game
+    if (edge(2) || edge(3)) { if (st.step === 'title') press('KeyN'); else if (edge(3)) padY(); } // X / Y on the title: New Game; Y elsewhere: Shooki's Next (a PC lesson)
+    if (edge(8)) padSkip();
     return;
   }
   // in the world
@@ -204,9 +215,9 @@ function pollPad(dt) {
   const rt = PAD.b[7];
   if (rt && !PAD.pb[7]) { press('KeyF'); PAD.fireT = 0.3; } else if (rt && (PAD.fireT -= dt) <= 0) { press('KeyF'); PAD.fireT = 0.16; }
   if (edge(2) || edge(6)) press('KeyR');
-  if (edge(3)) press('Tab');
+  if (edge(3) && !padY()) press('Tab');
   if (edge(5)) press('KeyM');
-  if (edge(8)) press('Backspace');
+  if (edge(8) && ((m && m.active) || !padSkip())) press('Backspace');
   if (edge(9)) setPaused(true);
   if (edge(1)) press('Escape');
   if (edge(14)) press('Digit1'); if (edge(12)) press('Digit2'); if (edge(15)) press('Digit3'); if (edge(13)) press('KeyI');
