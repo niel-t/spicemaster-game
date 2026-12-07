@@ -1,0 +1,33 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maboota bench</title>
+<style>html,body{margin:0;height:100%;background:#1b1820;color:#eee;font:14px system-ui}#ui{position:fixed;left:10px;top:10px;display:flex;gap:6px}button{background:#333;color:#eee;border:1px solid #666;border-radius:6px;padding:5px 10px;cursor:pointer}</style>
+</head><body><div id="ui"></div><canvas id="c"></canvas>
+<script>const _q=new URLSearchParams(location.search);if(_q.get('w1'))globalThis.__W1=_q.get('w1');if(_q.get('w2'))globalThis.__W2=_q.get('w2');</script>
+<script type="module">
+// Maboota bench (js/weapons.js mabootaMesh, js/ps2c.js sw0..sw2): the truncheon close up, and Eddy's three combo swings.
+// ?k=0.45 freezes every swing at that point (0 rest, 0.34 wound up, 0.58 struck through, 1 guard); ?view=game|side|top|model
+import * as THREE from '../vendor/three.module.min.js';
+import { makePS2Person, ps2Animate, installCharacters, lookFromPerson } from '../js/characters.js';
+import { mabootaMesh } from '../js/weapons.js';
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a2633); installCharacters(scene);
+const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new (class extends THREE.Scene { constructor() { super(); this.background = new THREE.Color(0x8890a0); } })()).texture;
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.01, 100);
+scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x3a2a20, 1.2)); const sun = new THREE.DirectionalLight(0xfff0dc, 2.4); sun.position.set(3, 6, 4); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x8a8070 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const big = mabootaMesh(); big.scale.setScalar(1); big.position.set(-4.2, 1.1, 0.6); big.rotation.set(0.2, 0.6, -1.35); scene.add(big);
+const eddy = { head: { skin: 0xf0c8a8, hair: '#2a1a12', hairLine: 60 }, front: '#9aa8b8', shirt: 0x9aa8b8, pants: 0xc8b89a, belly: 0.5 };
+const ppl = [0, 1, 2].map((i) => { const p = makePS2Person(lookFromPerson(eddy, {}), { scene }); p.userData.inPlace = true; p.position.set((i - 1) * 1.6, 0, 0); const m = mabootaMesh(); m.position.set(0, -0.68, 0.06); m.rotation.x = -1.2; p.userData.arms[0].add(m); p.userData.swing = { step: i, k: 0 }; return p; });
+const K = q.get('k') != null ? +q.get('k') : null, view = q.get('view') || 'game', DUR = [0.3, 0.3, 0.46];
+const clock = new THREE.Clock(); let t = 0;
+(function tick() {
+  const dt = Math.min(0.05, clock.getDelta()); t += dt;
+  ppl.forEach((p, i) => { p.userData.swing.k = K != null ? K : ((t % (DUR[i] + 0.5)) / DUR[i]); if (p.userData.swing.k > 1) p.userData.swing.k = 1; ps2Animate(p, 0, dt); });
+  big.rotation.y += dt * 0.4;
+  if (view === 'side') { camera.position.set(0, 1.4, 6); camera.lookAt(0, 1.0, 0); } else if (view === 'top') { camera.position.set(0, 9, 2); camera.lookAt(0, 0.5, 0); } else if (view === 'model') { camera.position.set(-4.2, 1.35, 2.6); camera.lookAt(-4.2, 0.95, 0.6); } else { camera.position.set(-1, 5.5, 5.5); camera.lookAt(-0.8, 0.8, 0); }
+  renderer.render(scene, camera); requestAnimationFrame(tick);
+})();
+</script></body></html>

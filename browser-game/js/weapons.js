@@ -356,3 +356,45 @@ export function weaponMesh(id, opts = {}) {
 }
 export const isTwoGun = (id) => id === 'dual' || id === 'dualuzi' || id === 'golddeagle';
 export const weaponKind = (id) => KIND[id] || 'melee';
+
+// The Maboota: The Russian's police truncheon, a moulded rubber baton with a side handle (the PR-90 kind), a ribbed
+// grip, a steel collar, a stamped badge and a leather wrist strap. Hand convention like the other melee weapons: the
+// origin is the fist, the shaft hangs down -Y. Built once; mabootaMesh() hands out clones that share geometry and textures.
+let MABOOTA = null;
+export function mabootaMesh() {
+  if (!MABOOTA) {
+    const g = new THREE.Group(); g.name = 'maboota';
+    // moulded rubber: fine pitted skin, a mould seam down the length, the odd scuff from use
+    const skin = canvasT(64, 256, (x, w, h) => { x.fillStyle = '#1b1c21'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 900; i++) { x.fillStyle = Math.random() < 0.5 ? '#121317' : '#262830'; x.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+      x.fillStyle = '#2c2e36'; x.fillRect(w * 0.25, 0, 1, h); x.fillRect(w * 0.75, 0, 1, h); // the seams
+      x.globalAlpha = 0.5; x.strokeStyle = '#4a4c54'; for (let i = 0; i < 9; i++) { const y = h * 0.25 + Math.random() * h * 0.7, xx = Math.random() * w; x.lineWidth = 1; x.beginPath(); x.moveTo(xx, y); x.lineTo(xx + 3 + Math.random() * 6, y + (Math.random() - 0.5) * 3); x.stroke(); } x.globalAlpha = 1;
+      // stamped near the collar: МВД and a small red star
+      x.save(); x.translate(w * 0.5, h * 0.22); x.rotate(-Math.PI / 2); x.fillStyle = '#5a5c66'; x.font = 'bold 13px Arial'; x.textAlign = 'center'; x.fillText('МВД', 0, 5); x.restore();
+      x.fillStyle = '#b8231c'; x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.4 : 5.5; x.lineTo(w * 0.5 + Math.cos(a) * r, h * 0.33 + Math.sin(a) * r); } x.fill(); });
+    const ribs = canvasT(32, 128, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { x.fillStyle = '#d0d0d0'; x.fillRect(0, y, w, 3); x.fillStyle = '#404040'; x.fillRect(0, y + 4, w, 2); } }, false);
+    const rubber = std(0xffffff, 0.78, 0, { map: skin, bumpMap: STIPPLE, bumpScale: 0.6 });
+    const gripM = std(0x24252b, 0.92, 0, { bumpMap: ribs, bumpScale: 2.2 });
+    const steel = metal(0x9aa0a8, 0.32), leather = std(0x5a2e16, 0.8, 0, { bumpMap: STIPPLE, bumpScale: 0.4 }), brass = GM.brass;
+    // the shaft: a lathe profile from the knob at the fist down to the rounded tip (radius, y)
+    const prof = [[0, 0.085], [0.03, 0.082], [0.039, 0.07], [0.036, 0.058], [0.034, -0.1], [0.04, -0.108], [0.04, -0.122], [0.033, -0.13], [0.031, -0.3], [0.033, -0.5], [0.034, -0.57], [0.03, -0.6], [0.018, -0.615], [0, -0.618]];
+    const lathe = (pts, mat, seg = 18) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), mat); m.castShadow = true; g.add(m); return m; };
+    lathe(prof.slice(7).reverse(), rubber);              // shaft and tip (points run up the axis: normals face out)
+    lathe([[0.033, -0.13], [0.04, -0.122], [0.04, -0.108], [0.034, -0.1]], steel); // the steel collar
+    lathe([[0.034, -0.1], [0.036, 0.058], [0.039, 0.07], [0.03, 0.082], [0, 0.085]], gripM); // ribbed grip and knob
+    // the side handle, at right angles a hand's width below the grip, with its own knob
+    const k = kit(g);
+    k.C(0.019, 0.13, gripM, 0.075, -0.16, 0, 'x', 12);
+    k.C(0.024, 0.02, rubber, 0.145, -0.16, 0, 'x', 12);
+    k.C(0.024, 0.024, steel, 0.026, -0.16, 0, 'x', 12);
+    // badge plate on the shaft: brass with a red enamel star
+    k.B(0.004, 0.05, 0.03, brass, -0.034, -0.2, 0);
+    k.B(0.002, 0.016, 0.016, std(0xb8231c, 0.4, 0.2), -0.037, -0.2, 0, 0, 0, Math.PI / 4);
+    // the leather wrist strap: a loop through the knob, hanging round the fist
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.007, 6, 18, Math.PI * 1.6), leather); strap.position.set(0, 0.11, 0.035); strap.rotation.set(Math.PI / 2.4, 0, 0.5); strap.castShadow = true; g.add(strap);
+    k.C(0.009, 0.014, brass, 0, 0.088, 0, 'y', 8); // the eyelet
+    g.userData = { kind: 'melee' };
+    MABOOTA = g;
+  }
+  const c = MABOOTA.clone(); c.userData = { kind: 'melee' }; return c;
+}

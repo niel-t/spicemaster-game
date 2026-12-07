@@ -472,6 +472,11 @@ const M4={id:()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
  look(e,c,u){const z=V.norm(V.sub(e,c)),x=V.norm(V.cross(u,z)),y=V.cross(z,x);return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-V.dot(x,e),-V.dot(y,e),-V.dot(z,e),1];},
  ap(m,p){return[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];}};
 const X=[1,0,0],Y=[0,1,0],Z=[0,0,1];
+// Maboota combo keyframes [uarmR X, uarmR Y, forearm hinge, chest twist Y, spine lean X]: rest/guard, wound up, struck through, guard
+const SW_W1=+(globalThis.__W1??-0.9),SW_W2=+(globalThis.__W2??-0.2);
+const SWING={sw0:[[-0.9,0.2,1.05,0,0.04,0],[-1.25,-1.05,1.7,-0.45,0,0.3],[-1.35,0.95,0.1,0.55,0.1,SW_W1],[-0.9,0.25,1.1,0,0.04,0]],
+ sw1:[[-0.9,0.25,1.1,0,0.04,0],[-1.35,1.0,1.5,0.42,0,0.3],[-1.4,-1.05,0.1,-0.5,0.1,SW_W1],[-0.9,0.2,1.05,0,0.04,0]],
+ sw2:[[-0.9,0.25,1.1,0,0.04,0],[-2.95,0.15,1.35,0.15,-0.16,0.2],[-1.05,-0.1,0.05,-0.1,0.4,SW_W2],[-0.9,0.25,1.1,0,0.04,0]]};
 function pose(t,anim,jab,arms,kick,gait,extra){const R={},rot=(b,ax,a)=>{R[b]=M4.mul(M4.R(ax,a),R[b]||M4.id());};let root=[0,0,0];const fem=gait==='fem';
  const armHinge=s=>V.norm(V.cross([AD[0]*s,AD[1],0],Z));
  const lower=(s,a)=>rot(s>0?'uarmL':'uarmR',Z,-a*s);
@@ -513,6 +518,9 @@ function pose(t,anim,jab,arms,kick,gait,extra){const R={},rot=(b,ax,a)=>{R[b]=M4
   else if(arms==='low'){lower(-1,0.5);rot('uarmR',X,-0.15);rot('farmR',armHinge(-1),0.35);lower(1,0.5);rot('farmL',armHinge(1),0.25);}
   else if(arms==='cash'){lower(-1,0.5);rot('uarmR',X,-0.12);rot('farmR',armHinge(-1),0.3);up(1,-0.7,-0.35,1.4);}
   else if(arms==='melee'){up(-1,-1.0-0.45*k,0.75-1.7*k,1.15-0.95*k);lower(1,0.5);rot('farmL',armHinge(1),0.4);}
+  else if(arms==='sw0'||arms==='sw1'||arms==='sw2'){/* the Maboota combo (js/main.js swing): wind-up, strike, recover; k runs 0..1 over one swing */
+   const K=SWING[arms],e=(a,b,u)=>a+(b-a)*u*u*(3-2*u);let A,B,u;if(k<0.34){A=K[0];B=K[1];u=k/0.34;}else if(k<0.58){A=K[1];B=K[2];u=(k-0.34)/0.24;}else{A=K[2];B=K[3];u=(k-0.58)/0.42;}
+   const f=(i)=>e(A[i],B[i],u);up(-1,f(0),f(1),f(2));rot('handR',armHinge(-1),f(5));rot('chest',Y,f(3));rot('spine',X,f(4));rot('pelvis',Y,f(3)*0.4);root[1]-=Math.max(0,f(4))*0.12;up(1,-0.85,-0.35,1.55);}
   else if(arms==='talk'){const g=Math.sin(t*2.3)*0.22,g2=Math.sin(t*1.7+1)*0.22;up(-1,-0.5+g,0.25,1.2+g2);up(1,-0.55-g2,-0.25,1.1+g);}}
  if(FX.exlean){rot('spine',X,0.35*FX.exlean);rot('chest',X,0.2*FX.exlean);rot('thighL',X,-0.35*FX.exlean);rot('thighR',X,-0.1*FX.exlean);rot('shinL',X,0.55*FX.exlean);rot('shinR',X,0.3*FX.exlean);root[1]-=0.08*FX.exlean;}
  if(FX.crouch){const c=FX.crouch;/* W7 cover crouch: deep knee bend, feet flat, chest over knees */

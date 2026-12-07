@@ -417,6 +417,7 @@ function poseOf(p, now) {
   let arms = q.arms || null, kick = q.kick || 0;
   const holding = !!(u.hold && u.hold.gun && !u.seated && Math.abs(u.body.rotation.x) < 1); // a gun in setHold(): the IK below places the arms
   if (holding) arms = null;
+  else if (u.swing && !u.seated && Math.abs(u.body.rotation.x) < 1) { arms = 'sw' + u.swing.step; kick = u.swing.k; } // the Maboota combo (js/main.js swing)
   else if (!arms && !u.seated && u.arms[0].visible) {
     if (a0 < -2.2) { arms = 'melee'; kick = 0; }
     else if (a0 > 0.3) { arms = 'melee'; kick = 1; }

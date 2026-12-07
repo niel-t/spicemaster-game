@@ -58,6 +58,8 @@ On phones the page can't zoom or scroll, it respects notches (safe areas) and th
   green window on the bar above Eddy for an instant reload; miss it and the gun jams (slower reload). An empty gun reloads by itself when you attack.
 - **Ammo:** bought boxes go to your pocket. Grab (E) a Lampas gun of the calibre you hold to strip its rounds; picking up a new gun also pockets its spare rounds.
 - **Sprint:** Shift. Loud: any Lampas within ~4.5 m hears your footsteps and comes looking.
+- **Maboota combo:** forehand, backhand, overhead slam; press during a swing and the next hit follows on. Each swing turns Eddy to the nearest Lampas in reach and steps in. One hit floors a Lampas who hasn't seen you, one caught winding up (COUNTER!, his arm goes back with a click) or one you sprint into; anyone else reels from the first hit (dazed: no swing, no shot, sometimes drops his knife or bat) and goes down on the second or on the slam. Hit a floored Lampas again to finish him. Hits freeze a frame, thump the camera and sound heavier on a knockdown. Walking into a joint gives you 1.8 s before an unaware Lampas can spot you.
+- **Fight focus:** while the threat pips show GEVECHT or BAAS (or the protester brawl, or just after a street swing), the HUD keeps hearts, weapons, the current step and the boss bar; other toasts and Shooki's tips wait and come back after the fight (`js/fightfocus.js`). The joint's opening banner shows the controls only on your first two raids.
 
 ## Layout
 | Path | What |
@@ -78,6 +80,9 @@ On phones the page can't zoom or scroll, it respects notches (safe areas) and th
 | `tools/mocap.mjs` | Bakes CMU BVH files into `js/mocapclips.js`: retargets onto the Neon Vice skeleton (rest-direction alignment for T-pose vs A-pose), finds a seamless gait cycle or a calm still window, levels the head, starts cycles on the left heel strike. `node tools/mocap.mjs <folder with 16_15, 17_08, 16_35, 16_55, 40_10, 86_15 .bvh>` (from github.com/una-dinosauria/cmu-mocap) |
 | `tools/econ-sim.mjs` | Economy balance check: imports the real numbers from `js/economy.js` and prints, for the end of District 1, what each grade earns per client and blend, which choices the biggest news swing (`NEWS_MAX`, 55%) flips, and daily trade profit against the rules before 2026-12-06. `node tools/econ-sim.mjs` |
 | `js/ps2c.js` | The character builder ported from Neon Vice's `models.js`: skeleton, mesh lofting, face/body painters, `pose()`. Spice Master additions are marked |
+| `js/fightfocus.js` | Trims the HUD and holds toasts / tips while a fight is on (body.fightfocus) |
+| `js/meleefx.js` | Maboota sounds: swish per swing, thwack on a hit (noise through filters) |
+| `dev/maboota.html` | Maboota bench: the truncheon close up and the three combo swings (`?k=` freezes the swing, `?view=game|side|top|model`); not deployed |
 | `dev/characters.html` | Turntable test page for the character models (idle / walk / aim, front / top view); not deployed |
 | `js/save.js` | Saving and loading: the save key, the format version (`SAVE_VER`, now 2), which state fields are saved (`registerSave(...)`; a field that isn't registered resets on reload) and the upgrades an older save runs once. main.js decides when to save and rebuilds the scene (`applySave`) |
 | `dev/saves.html` + `dev/saves/*.json` | Save checks (not deployed): loads each test save (current, old district names, before the rescale, before the level engine) into the game, checks money, owned joints and kit, that every saved field survives a save + read, that it becomes v2, and that a second load applies nothing twice. Backs up and restores your own save. Hooks: `__sme.save.export()`, `.import(json)`, `.roundTrip()` |

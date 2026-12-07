@@ -85,6 +85,9 @@ import { createTutorial } from './tutorial.js';
 import { createGuide, lessons, GUIDE_TIPS } from './guide.js'; // Shooki's click-through tutorial cards with highlights // the first fifteen minutes: Shooki's tour of the spice trade
 import { createLoods } from './loods.js'; // De Loods: timed warehouse upgrades, racking, the heftruck, the hall and the tent
 import { createSollicitanten, naknikLook, drawFace, feeOf } from './sollicitanten.js'; // the Uitzendbureau: pick your Naknikim one by one
+import { mabootaMesh } from './weapons.js'; // the Maboota model
+import { swish, thwack } from './meleefx.js'; // Maboota swing / hit sounds
+import { createFightFocus } from './fightfocus.js'; // trims the HUD and holds toasts / tips while a fight is on
 import { createProductie } from './productie.js'; // the production line: pallets of vaten, the mixer, blue bags
 import { createInrichten } from './inrichten.js'; // Eddy places the bought machines himself: a shorter walk, more kilos
 import { createNaknikWork } from './naknikwork.js'; // the Naknikim at work: scooping and weighing, carrying sacks, racking, sieving
@@ -1978,7 +1981,10 @@ let toastT = 0;
 // a burst of long toasts (the morning: market day, Maandag bills, a strike) queues up instead of wiping each other out;
 // short ones still replace each other as before (playtest 2026-11-28: Pa's first-bills note was never seen)
 const toastQ = []; let toastAt = 0, toastLong = false;
-function toast(big, small = '', t = 2.6) {
+let ffocus = null, lastToast = null; // js/fightfocus.js (made once state exists)
+function toast(big, small = '', t = 2.6, opts) {
+  if (ffocus && ffocus.hold(big, small, t, (a, b, c) => toast(a, b, c, { urgent: true }), opts || {})) return; // a fight is on: it waits
+  lastToast = { big, small, t, raid: !!(opts && (opts.raid || opts.urgent)) };
   const now = performance.now();
   const tk = (b) => String(b).replace(/<[^>]*>/g, '').replace(/[^a-z]/gi, '').slice(0, 7).toUpperCase(), k = tk(big); // a newer toast on the same subject supersedes a queued one (POLITIE ★★ after POLITIE!)
   for (let i = toastQ.length - 1; i >= 0; i--) if (tk(toastQ[i][0]) === k) toastQ.splice(i, 1);
@@ -2062,8 +2068,9 @@ const econ = createEconomy({ regularsKg: () => (stam ? stam.expectKg() : null), 
 brep = createBuurtRep({ state, econ, toast, save: () => writeSave() });
 const haggle = createHaggle({ onDeal: (who, how) => (how === 'deal' && stats && stats.add('haggles'), how === 'deal' && vandaag && vandaag.note('haggle'), brep.add('kade', how === 'caught' ? -3 : 1, how === 'caught' ? `caught telling ${who} a story` : null)), state, day: () => econ.ensure().day, toast, beep, save: () => writeSave() });
 let guide = null; // js/guide.js, set up once the street, the van and the NPCs exist
+ffocus = createFightFocus({ state });
 const RAID_TIPS = ['mission', 'remix', 'heist', 'siege', 'nv', 'nade', 'plate', 'park', 'parking', 'clamp']; // tips that belong in a raid; the rest wait until Eddy is back on the street
-const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(mission.active && !RAID_TIPS.includes(k)) || !!(oofDrive.active && oofDrive.pol.on); } catch (e) { return false; } }, away: () => { try { return !!(state.inDialogue || choiceOpen); } catch (e) { return false; } } }); // a dialogue or choice is up: the tip card waits (choiceOpen is declared further down)
+const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(ffocus && ffocus.on) || !!(mission.active && !RAID_TIPS.includes(k)) || !!(oofDrive.active && oofDrive.pol.on); } catch (e) { return false; } }, away: () => { try { return !!(state.inDialogue || choiceOpen); } catch (e) { return false; } } }); // a dialogue or choice is up: the tip card waits (choiceOpen is declared further down)
 const tutorial = createTutorial({ state, econ, toast, beep, save: () => writeSave(), dialogue, choice, objective: () => updateObjective(), guided: () => !!(guide && guide.on()), refresh: () => { if (state.inPC && pcMode === 'pc' && $('pc').style.display === 'block') renderPC(); } });
 const stall = createSpiceStall({ state, econ, haggle, addMoney, toast, save: () => writeSave() });
 const rankNow = () => rankOf(econ.ensure().rep).i;
@@ -3364,19 +3371,27 @@ function updateJoint(dt) {
   return inJ;
 }
 
-// ================================================================== MABOOTA (melee)
-const maboota = new THREE.Group();
-{ const b = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.62, 10), new THREE.MeshStandardMaterial({ color: 0x141418, roughness: 0.4 })); b.position.y = -0.31; maboota.add(b);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0x6a1a1a, roughness: 0.9 })); grip.position.y = 0.02; maboota.add(grip);
-  const side = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), b.material); side.rotation.z = Math.PI / 2; side.position.set(0.07, -0.05, 0); maboota.add(side); }
+// ================================================================== MABOOTA (melee): a three-hit combo
+// Forehand, backhand, overhead slam. A press during the second half of a swing is remembered and the next hit follows on;
+// a press shortly after a swing ends carries the chain on, a pause starts it again. The pose comes from js/ps2c.js (sw0..sw2).
+const maboota = mabootaMesh(); // js/weapons.js
 maboota.position.set(0, -0.68, 0.06); maboota.rotation.x = -1.2; maboota.visible = false;
 player.userData.arms[0].add(maboota);
-let swingT = 0, swingHit = false;
+const SW = [{ t: 0.3, hit: 0.44 }, { t: 0.3, hit: 0.44 }, { t: 0.46, hit: 0.54 }]; // seconds per swing, the moment it lands (share of the swing)
+let swingT = 0, swingHit = false, swingStep = 0, swingDur = 0.3, swingQ = false, chainT = 0;
+const swingPose = { step: 0, k: 0 };
 function equip(on) { state.armed = on; maboota.visible = on; $('weapon').style.display = state.kit.includes('maboota') ? 'block' : 'none'; $('weapon').className = 'hud' + (on ? ' on' : ''); if (on) beep(300, 0.06, 'square', 0.03); }
 function swing() {
   if (!state.armed && document.body.classList.contains('touch') && state.kit.includes('maboota') && !(mission && mission.active) && !state.inPC && !state.inDialogue) equip(true); // touch has no holster key: SLAAN draws it (js/maboota.js tucks it away again)
-  if (!state.armed || swingT > 0 || knock.t > 0) return;
-  swingT = 0.38; swingHit = false; beep(180, 0.08, 'sawtooth', 0.02);
+  if (!state.armed || knock.t > 0) return;
+  if (swingT > 0) { if (1 - swingT / swingDur > 0.3) swingQ = true; return; } // mid-swing: the next hit is queued
+  startSwing(chainT > 0);
+}
+function startSwing(chain) {
+  swingStep = chain ? (swingStep + 1) % 3 : 0; swingDur = SW[swingStep].t; swingT = swingDur; swingHit = false; swingQ = false; chainT = 0;
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no audio */ }
+  swish(actx, swingStep);
+  if (mission && mission.active) mission.meleeAim(swingStep); // turn to the nearest Lampas in reach and step in
 }
 function personBubble(p, text, col, name = '') { if (!p.userData.bubble) { p.userData.bubble = bubble(); p.add(p.userData.bubble); const u_ = p.userData, top = u_.ps2 ? u_.body.scale.y * 2.05 + 0.25 : (new THREE.Box3().setFromObject(p).max.y - p.getWorldPosition(new THREE.Vector3()).y) / (p.scale.y || 1) + 0.35; p.userData.bubble.position.set(0, isFinite(top) ? Math.min(2.6, Math.max(0.8, top)) : 2.5, 0); } say(p.userData.bubble, text, col, 2.2, name); }
 const OUCH = ['AU!', 'Hé! Doe normaal!', 'AAAH!', 'Waarom?!', 'Ik bel de politie!', 'Mijn bril!'];
@@ -3397,27 +3412,28 @@ function hitStreetPerson(p, f, speed = 0) { // speed: run over (m/s), 0: the Mab
   const copSaw = !!(ramming && ramming.seen('hit', p.position.x, p.position.z));
   if (speed && !copSaw && politie) politie.witness('hit', p.position.x, p.position.z);
 }
-function doHit() {
+function doHit(step = 0) {
   const f = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
-  if (mission && mission.active) { mission.melee(f); return; }
+  if (mission && mission.active) { mission.melee(f, step); return; }
   const targets = [...walkers.filter((w) => !w.userData.walk.police && !w.userData.walk.flee), ...officers.map((o) => o.p)];
   let any = false;
   for (const p of targets) {
     if (p.userData.down > 0 || !p.visible) continue;
     const d = p.position.clone().sub(player.position); d.y = 0; const L = d.length();
-    if (L < 1.6 && d.normalize().dot(f) > 0.25) { any = true; hitStreetPerson(p, f); }
+    if (L < (step === 2 ? 1.9 : 1.6) && d.normalize().dot(f) > (step === 2 ? 0.1 : 0.25)) { any = true; hitStreetPerson(p, f); }
   }
   if (activists && activists.melee(f)) any = true; // the protesters' picket scatters (js/activists.js)
   if (blokaas && blokaas.melee(f)) any = true; // the Blokaas run for their bikes (js/blokaas.js)
-  if (any) { /* screen thump */ camPos.y += 0.25; }
+  if (any) { camPos.y += step === 2 ? 0.4 : 0.25; thwack(actx, step === 2 ? 2 : 1); ffocus.street(4); } // screen thump; the HUD steps back for a moment
 }
 function updateMelee(dt) {
   if (swingT > 0) {
-    swingT -= dt; const k = 1 - swingT / 0.38; const a = player.userData.arms[0];
-    a.rotation.x = k < 0.35 ? -0.6 - k / 0.35 * 2.2 : -2.8 + (k - 0.35) / 0.65 * 3.6; a.rotation.z = -0.3;
-    if (k > 0.5 && !swingHit) { swingHit = true; doHit(); }
-    if (swingT <= 0) a.rotation.z = -0.07;
-  } else if (state.armed) { const a = player.userData.arms[0]; a.rotation.x = Math.min(a.rotation.x, -0.25); }
+    swingT -= dt; const k = Math.min(1, 1 - swingT / swingDur);
+    swingPose.step = swingStep; swingPose.k = k; player.userData.swing = state.armed ? swingPose : null;
+    if (k >= SW[swingStep].hit && !swingHit) { swingHit = true; doHit(swingStep); }
+    if (swingT <= 0) { if (swingQ && state.armed && knock.t <= 0) startSwing(true); else { chainT = 0.42; player.userData.swing = null; } }
+  } else { player.userData.swing = null; if (chainT > 0) chainT -= dt;
+    if (state.armed) { const a = player.userData.arms[0]; a.rotation.x = Math.min(a.rotation.x, -0.25); } }
   // people who got knocked over lie down, then get back up
   for (const p of [...walkers, ...officers.map((o) => o.p)]) {
     const u = p.userData; if (!(u.down > 0) || u.ram) continue; // (a ragdoll: js/ramming.js gets him up)
@@ -4075,6 +4091,8 @@ function tick(ts) {
   animate(russian, 0, dt);
   if (!mOn && cjibPost) cjibPost.tick();
   if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); if (ramming) ramming.update(dt); dents.update(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); if (vbel) vbel.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); }
+  if (ffocus.on && lastToast && !lastToast.raid && ui.toast.style.display === 'block') { ui.toast.style.display = 'none'; toastT = 0; const L = lastToast; lastToast = null; ffocus.hold(L.big, L.small, L.t, (a, b, c) => toast(a, b, c, { urgent: true }), {}); } // a toast from before the fight started goes back in the queue
+  ffocus.update(dt, { threat: mOn && mission.threat ? mission.threat() : 0, brawl: !!(activists && activists.brawl), mission: mOn && !mission.arriving(), screen: mOn && mission.frozen() && !mission.arriving() });
   setDuck('fight', score.on ? 0 : 1); // the fight score replaces the street song
   const inJ = !mOn && updateJoint(dt);
   // naknikim walk to the table, then work: stir, and run little jobs around De Loods (js/naknikwork.js)
@@ -4168,7 +4186,7 @@ function tick(ts) {
   const rc = roomCam(), wf = rc ? rc.camFocus(player.position) : null; // in Eddy's woning or a shop: frame the room, follow Eddy a little
   if (wf) { const ch = rc.camHeight(); off.set(0, ch * zoom, ch * 0.43 * zoom); }
   const jc = new THREE.Vector3(((JS.x0 + JS.x1) / 2) * 0.4 + player.position.x * 0.6, 0, -11.5 * 0.5 + player.position.z * 0.5);
-  camPos.lerp((inJ ? jc.clone() : inShop ? new THREE.Vector3((PS.x0 + PS.x1) / 2 * 0.4 + player.position.x * 0.6, 0, -12.2 * 0.5 + player.position.z * 0.5) : wf ? wf.clone() : driveFocus()).add(off), fiets && fiets.riding() ? 1 - Math.exp(-dt * 7) : Math.min(1, dt * 4));
+  if (!mOn) camPos.lerp((inJ ? jc.clone() : inShop ? new THREE.Vector3((PS.x0 + PS.x1) / 2 * 0.4 + player.position.x * 0.6, 0, -12.2 * 0.5 + player.position.z * 0.5) : wf ? wf.clone() : driveFocus()).add(off), fiets && fiets.riding() ? 1 - Math.exp(-dt * 7) : Math.min(1, dt * 4));
   const lookAt = inJ ? jc.clone().setY(0.8) : inShop ? new THREE.Vector3((PS.x0 + PS.x1) / 2 * 0.4 + player.position.x * 0.6, 0.8, -12.2 * 0.5 + player.position.z * 0.5) : wf ? wf.clone().setY(0.8) : driveFocus().add(new THREE.Vector3(0, 0.8, 0));
   if (state.step === 'title') { const tt = performance.now() * 0.001; camPos.set(-14 + Math.sin(tt * 0.045) * 16, 5.2 + Math.sin(tt * 0.11) * 0.6, 7.5); camLook.set(camPos.x * 0.85 + 2, 1.6, -7); }
   else if (mOn) { const mc = mission.cameraFor(zoom); if (mission.snap) { camPos.copy(mc.pos); mission.snap = false; } camPos.lerp(mc.pos, Math.min(1, dt * 5)); camLook.copy(camPos).sub(mc.pos).add(mc.look); }
@@ -4210,8 +4228,8 @@ function tick(ts) {
 }
 camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0], CAM_H[1])); camLook.copy(player.position);
 updateObjective();
-mission = initMission({ tod: () => (klok ? klok.tod() : null), onEvent: (t, x) => { if (freddy) freddy.onMission(t, x); if (t === 'results' && stats) { stats.add('raids'); stats.add('kos', (x && x.kills) || 0); if (x && /^S/.test(x.grade || '')) stats.add('sGrades'); } if (t === 'results' && vandaag) vandaag.note('raid', x && x.grade); if (t === 'results' && state.lastRaid && brep) brep.raid(state.lastRaid.id, x && x.grade, { vettenburg: LAMPAS.map((j) => j[1]), hipster: NOSH.map((j) => j[1]), dokken: ABD.map((j) => j[1]), zandwijk: PARA.map((j) => j[1]) }); }, score, musicOn: () => music.on, perk: (k) => (woning ? woning.perk(k) : 0) + (k === 'medic' && regulars && regulars.haringOn() ? 2 : 0) /* a broodje haring (js/regulars.js): faster healing this raid */, THREE, scene, camera, player, state, box, cyl, lam, solid, solids, collide, makePerson, animate, toast, beep, addMoney,
-  neonTube, neonRect, signTex, canvasTex, car, $, maboota, equip, swing, bubble, say, addInteract, clearPlayerSplats, sun, hemi, canvas,
+mission = initMission({ tod: () => (klok ? klok.tod() : null), onEvent: (t, x) => { if (freddy) freddy.onMission(t, x); if (t === 'results' && stats) { stats.add('raids'); stats.add('kos', (x && x.kills) || 0); if (x && /^S/.test(x.grade || '')) stats.add('sGrades'); } if (t === 'results' && vandaag) vandaag.note('raid', x && x.grade); if (t === 'results' && state.lastRaid && brep) brep.raid(state.lastRaid.id, x && x.grade, { vettenburg: LAMPAS.map((j) => j[1]), hipster: NOSH.map((j) => j[1]), dokken: ABD.map((j) => j[1]), zandwijk: PARA.map((j) => j[1]) }); }, score, musicOn: () => music.on, perk: (k) => (woning ? woning.perk(k) : 0) + (k === 'medic' && regulars && regulars.haringOn() ? 2 : 0) /* a broodje haring (js/regulars.js): faster healing this raid */, THREE, scene, camera, player, state, box, cyl, lam, solid, solids, collide, makePerson, animate, toast: (a, b, t, o) => toast(a, b, t, { raid: true, ...(o || {}) }), bannerControls: () => ffocus.bannerControls(), beep, addMoney,
+  neonTube, neonRect, signTex, canvasTex, car, $, maboota, equip, swing, thwack: (pw) => thwack(actx, pw), bubble, say, addInteract, clearPlayerSplats, sun, hemi, canvas,
   tip: (k) => tips.show(k), dialogue: (lines, done) => dialogue(lines, done), choiceOpen: () => choiceOpen, interacting: () => current, // the [E] prompt on screen (the van, a task): E acts on it instead of throwing the weapon // Shooki's tips; the clamp choice must not lose its keys to the mission
   parkTicket: () => garage.addTicket(mission.levelName()), clampVan: () => writeSave(), parkDone: () => garage.parkingDone(), // paid bays (js/garage.js)
   clampChoice: (cb) => { tips.show('clamp'); const tix = garage.ticketSum(); choice('Oofmobiel', `The handhaver left a <b>wheel clamp</b> on the front wheel. Pay at the parking office (W ${garage.CLAMP_FINE + tix}${tix ? ', with your open tickets' : ''}) or get Monteur Mo to cut it off (W ${garage.MO_CLAMP})?`, ['Pay the fine', 'Call Mo', 'Leave it'], (i) => cb(i < 2 && garage.unclamp(i ? 'mo' : 'pay'))); },

@@ -1,0 +1,48 @@
+// Fight focus (Tristan 2026-12-07: "the HUD swamps you in a raid"). While a fight is on (a raid's threat pips at
+// GEVECHT or BAAS, the protester brawl, the first seconds after Eddy swings on the street) body.fightfocus trims the
+// screen to what the fight needs: hearts, weapon slots, the current step only, the boss bar. Everything else waits:
+//   - toasts from the rest of the game are held and come back one by one, a moment after the fight ends
+//     (the raid's own messages and anything marked urgent still show);
+//   - Shooki's tips wait (tips.js hold), phone calls already wait while a raid is on (js/phone.js busy);
+//   - the in-world score popups shrink to a small tag next to the hit; callouts (COUNTER!, DUBBEL!, FLOOR CLEAR) stay big;
+//   - the joint's opening banner sits higher and smaller and shows the controls only for the first two raids.
+export function createFightFocus({ state }) {
+  const css = document.createElement('style');
+  css.textContent = `
+body.fightfocus #objective .rs li:not(.now),body.fightfocus #objective .rs .more{display:none!important}
+body.fightfocus #objective .rs .then{display:block!important}
+body.fightfocus #objective .rs-h i{display:none}
+body.fightfocus #objective{opacity:.82;transition:opacity .3s}
+body.fightfocus #vandaag,body.fightfocus #dstrip,body.fightfocus #area,body.fightfocus #income,body.fightfocus #help,body.fightfocus #minimap,body.fightfocus #mmap,body.fightfocus #shookitip,body.fightfocus #smsPop,body.fightfocus .fly{display:none!important}
+body.fightfocus #nvScore .l,body.fightfocus #nvScore .r{display:none}
+body.fightfocus .nvPop:not(.big){font-size:11px!important;opacity:.8}
+html body.inraid #nvBanner{top:13%!important;padding:6px 0 8px!important}
+html body.inraid #nvBanner .b1{font-size:clamp(16px,2.8vw,26px)!important}
+html body.inraid.hux-compact #nvBanner{top:22%!important}html body.inraid.hux-compact #nvBanner .b1{font-size:17px!important}
+html body.inraid #nvBanner .b2{font-size:14px!important;margin:4px auto 0!important;max-width:min(640px,80vw);padding:0!important;line-height:1.35}`;
+  document.head.appendChild(css);
+  let on = false, offT = 0, streetT = 0;
+  const held = [];
+  let releaseT = 0;
+  let wait = false; // a results screen or a death screen: toasts keep waiting, the HUD is left alone
+  function update(dt, { threat = 0, brawl = false, mission = false, screen = false } = {}) {
+    wait = screen;
+    if (streetT > 0) streetT -= dt;
+    const want = (mission && threat >= 2) || brawl || streetT > 0;
+    if (want) { offT = 1.5; } else if (offT > 0) offT -= dt; // a short tail so the screen does not flicker between waves
+    const now = want || offT > 0;
+    if (now !== on) { on = now; document.body.classList.toggle('fightfocus', on); if (!on) releaseT = 1.2; }
+    if (!on && !wait && held.length && (releaseT -= dt) <= 0) { const [big, small, t, show] = held.shift(); releaseT = Math.max(2.2, t + 0.6); show(big, small, t); }
+  }
+  // toast gate: returns true when the toast was held for later
+  function hold(big, small, t, show, opts = {}) {
+    if ((!on && !wait) || opts.urgent || opts.raid) return false;
+    const k = String(big).replace(/<[^>]*>/g, '').slice(0, 24);
+    for (let i = held.length - 1; i >= 0; i--) if (String(held[i][0]).replace(/<[^>]*>/g, '').slice(0, 24) === k) held.splice(i, 1);
+    held.push([big, small, t, show]); if (held.length > 5) held.shift();
+    return true;
+  }
+  // the raid's opening banner: controls only for the first raids
+  function bannerControls() { state.ctrlRaids = (state.ctrlRaids | 0) + 1; return state.ctrlRaids <= 2; }
+  return { update, hold, bannerControls, street: (t = 4) => { streetT = Math.max(streetT, t); }, get on() { return on; }, get held() { return held.length; } };
+}

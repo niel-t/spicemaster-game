@@ -324,22 +324,28 @@ export function createActivists(d) {
     const g = G(), dist = near(), busy = d.busy();
     if (brawl) { fight(dt, g); return; }
     if (scat > 0) { scatter(dt, g); return; }
-    for (const p of [left, right]) animate(p, 0, dt);
+    const flat = (q) => q.userData.down > 0;
+    for (const q of ppl) { const u = q.userData; if (!flat(q)) continue; // smacked flat: lie there a while, then get back up where they stood
+      u.down -= dt; if (u.kb && u.kb.t > 0) { u.kb.t -= dt; q.position.x += u.kb.x * dt; q.position.z += u.kb.z * dt; }
+      const lying = u.down > 0.5 ? 1 : Math.max(0, u.down / 0.5); u.body.rotation.x = -1.5 * lying; u.body.position.y = 0.12 * lying; animate(q, 0, dt);
+      if (Math.random() < dt * 0.12) personBubble(q, rnd(KO_ACT), '#ff7a1a', g.tag);
+      if (u.down <= 0) { u.body.rotation.x = 0; u.body.position.y = 0; u.kb = null; q.position.copy(u.base.pos); q.rotation.y = u.base.ry; personBubble(q, rnd([...ANGRY, ...BACK]), '#ff2a1a', g.tag); } }
+    for (const p of [left, right]) if (!flat(p)) animate(p, 0, dt);
     // the megaphone: a chant every few seconds while Eddy is in earshot, fist pumping on the beat
     chantT -= dt;
     const rage = Math.min(5, s.smacks | 0);
     if (dist < 16 + rage * 4 && chantT <= 0 && !busy) { chantT = (4.5 + Math.random() * 3) / (1 + rage * 0.55); chantBeat = 1.6; squawk(); if (rage > 1) setTimeout(squawk, 180); if (rage > 3) setTimeout(squawk, 360);
       const line = backShout ? rnd(BACK) : rage && Math.random() < 0.35 + rage * 0.12 ? rnd(rage >= 3 ? [...ANGRY, ...FURY] : ANGRY) : Math.random() < 0.55 ? rnd(g.chants) : rnd(CHANTS);
-      personBubble(horn, rage >= 2 ? line.replace(/[!.]*$/, '!'.repeat(Math.min(4, rage))) : line, rage >= 3 ? '#ff2a1a' : g.col, g.tag); backShout = false;
+      personBubble(flat(horn) ? (ppl.find((q) => !flat(q)) || horn) : horn, rage >= 2 ? line.replace(/[!.]*$/, '!'.repeat(Math.min(4, rage))) : line, rage >= 3 ? '#ff2a1a' : g.col, g.tag); backShout = false;
       if (rage >= 2 && Math.random() < 0.5) setTimeout(() => { if (root.visible && !brawl) personBubble(rnd([left, right]), rnd(BOO), g.col, g.tag); }, 700); }
     // past a certain point they do not wait for him to swing first
     if (rage >= 4 && dist < 5.5 && !busy && s.jumpDay !== s.day && !brawl) { s.jumpDay = s.day; startBrawl('them'); return; }
     if (chantBeat > 0) { chantBeat -= dt; fl[2].hands[1] = Math.sin(chantBeat * 9) > 0 ? 'fist' : null; } else fl[2].hands[1] = null;
     if (booT > 0 && (booT -= dt) <= 0) { squawk(); personBubble(horn, rnd(BOO), g.col, g.tag); chantT = 5; }
-    { const want = dist < 9 ? Math.atan2(player.position.x - horn.position.x - SPOT.x, player.position.z - horn.position.z - SPOT.z) : -0.35; horn.rotation.y += Math.atan2(Math.sin(want - horn.rotation.y), Math.cos(want - horn.rotation.y)) * Math.min(1, dt * 2); }
-    animate(horn, 0, dt);
+    if (!flat(horn)) { const want = dist < 9 ? Math.atan2(player.position.x - horn.position.x - SPOT.x, player.position.z - horn.position.z - SPOT.z) : -0.35; horn.rotation.y += Math.atan2(Math.sin(want - horn.rotation.y), Math.cos(want - horn.rotation.y)) * Math.min(1, dt * 2); animate(horn, 0, dt); }
     // the canvasser: walks up to Eddy with the clipboard, follows him a few steps, gives up, goes back to the table
     if (pitchCd > 0) pitchCd -= dt;
+    if (flat(can)) { follow = 0; for (const f of fl) if (f.tmp && f.tmp.t > 0 && (f.tmp.t -= dt) <= 0) f.tmp = null; if (s.due.razim && s.razimIn > 0 && !busy && (s.razimIn -= dt) <= 0) callRazim(); return; }
     const P = player.position, cw = can.getWorldPosition(tmpV.clone());
     let target = HOME, sp = 0;
     if (!busy && dist < 7.5 && pitchCd <= 0) {
@@ -424,24 +430,33 @@ export function createActivists(d) {
   const OUCH_ACT = ['AU! Dit is geweld tegen activisten!', 'Mijn havermelk!', 'Ik zet dit op Instagram!', 'Dit is onderdrukking! Letterlijk!', 'Mijn bril! Mijn tote bag!', 'Ik bel mijn vader! Hij is advocaat!'];
   const RUN = ['WEGWEZEN, KAMERADEN!', 'Tactische terugtrekking!', 'Ik schrijf hier een thread over!', 'Dit is nog niet voorbij!', 'We komen terug! Met MEER megafoons!', 'Wie heeft de flyers?!'];
   const BACK = ['WIJ ZIJN TERUG!', 'JE KRIJGT ONS NIET WEG!', 'MEER MEGAFOONS!', 'WE ZIJN NOOIT WEGGEWEEST!'];
-  function regroup() { for (const c of CREWS) for (const q of c.ppl) { const u = q.userData; u.down = 0; u.body.rotation.x = 0; u.body.position.y = 0; u.run = null; q.position.copy(u.base.pos); q.rotation.y = u.base.ry; q.visible = true; } follow = 0; if (flyer) flyer.visible = false; }
+  function regroup() { visitHit = false; for (const c of CREWS) for (const q of c.ppl) { const u = q.userData; u.down = 0; u.kb = null; u.body.rotation.x = 0; u.body.position.y = 0; u.run = null; q.position.copy(u.base.pos); q.rotation.y = u.base.ry; q.visible = true; } follow = 0; if (flyer) flyer.visible = false; }
   // melee(f): Eddy swings in the hub; true when the Maboota connected with a protester
+  let visitHit = false; // the first smack of this visit counts towards their anger; the next ones on the same visit don't add to it
   function melee(f) {
     if (!root.visible || (scat > 0 && !brawl)) return false;
     let hit = null, best = 1e9;
-    for (const q of (brawl ? [...ppl, ...watchers] : ppl)) { if (brawl && (!q.visible || (q.userData.fight && q.userData.fight.hp <= 0))) continue; const w = q.getWorldPosition(new THREE.Vector3()), dx = w.x - player.position.x, dz = w.z - player.position.z, L = Math.hypot(dx, dz); const dot = (dx * f.x + dz * f.z) / (L || 1), sc = L - dot * 1.4 - (q.userData.fight && q.userData.fight.film ? 0.25 : 0); if (L < 1.7 && dot > 0.25 && sc < best) { best = sc; hit = q; } } // the one Eddy is facing (a raised phone draws the eye)
+    for (const q of (brawl ? [...ppl, ...watchers] : ppl)) { if (brawl ? (!q.visible || (q.userData.fight && q.userData.fight.hp <= 0)) : q.userData.down > 0) continue; const w = q.getWorldPosition(new THREE.Vector3()), dx = w.x - player.position.x, dz = w.z - player.position.z, L = Math.hypot(dx, dz); const dot = (dx * f.x + dz * f.z) / (L || 1), sc = L - dot * 1.4 - (q.userData.fight && q.userData.fight.film ? 0.25 : 0); if (L < 1.7 && dot > 0.25 && sc < best) { best = sc; hit = q; } } // the one Eddy is facing (a raised phone draws the eye)
     if (!hit) return false;
     lastHit = performance.now();
     const s = A(), g = G(), u = hit.userData;
     if (brawl) { punch(hit, g); return true; }
     if ((s.smacks | 0) >= 2) { s.smacks = (s.smacks | 0) + 1; s.calmDay = s.day; startBrawl('eddy'); punch(hit, g); return true; }
-    u.down = 2.2; personBubble(hit, rnd(OUCH_ACT), '#ff7a1a', g.tag);
+    // one at a time (Tristan 2026-12-07): the one Eddy hits goes flat on the stones, the rest stay put and get louder.
+    // Floor all four and, as they get up, the picket packs it in for today.
+    const hw = hit.getWorldPosition(new THREE.Vector3()); let fx = hw.x - player.position.x, fz = hw.z - player.position.z; if (fz < 0.3) { fx = Math.sign(fx) || 1; fz = 0.35; } // falls away from Eddy, never back into the wall: along the pavement instead
+    { const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; } hit.rotation.y = Math.atan2(-fx, -fz); // lying on his back, feet towards Eddy
+    u.down = 6 + Math.random() * 2; u.kb = { x: fx * 2.2, z: fz * 2.2, t: 0.25 }; personBubble(hit, rnd(OUCH_ACT), '#ff7a1a', g.tag);
     beep(90, 0.18, 'square', 0.06); setTimeout(() => beep(60, 0.2, 'sawtooth', 0.05), 50);
-    scat = 9; follow = 0; flyer.visible = false;
-    ppl.forEach((q, i) => { if (q !== hit) setTimeout(() => { if (scat > 0) personBubble(q, rnd(RUN), g.col, g.tag); }, 300 + i * 450); q.userData.run = { dir: Math.sign(q.position.x + SPOT.x - player.position.x) || (i % 2 ? 1 : -1), wait: q === hit ? 2.4 : 0.25 + i * 0.25 }; });
-    s.smacks = (s.smacks || 0) + 1; s.calmDay = s.day;
-    s.here = false; s.gone = true; s.backIn = (120 + Math.random() * 120) / s.smacks; // back sooner every time, and louder
-    encounter('smack');
+    if (hit === can) { follow = 0; flyer.visible = false; fl[3].hands[1] = null; }
+    if (!visitHit) { visitHit = true; s.smacks = (s.smacks || 0) + 1; s.calmDay = s.day; encounter('smack'); }
+    const standing = ppl.filter((q) => !(q.userData.down > 0));
+    standing.forEach((q, i) => setTimeout(() => { if (root.visible && !brawl && !(q.userData.down > 0)) personBubble(q, rnd([...ANGRY, ...BOO]), g.col, g.tag); }, 350 + i * 500));
+    if (!standing.length) { // all four down: when they get up they run for it
+      scat = 14; ppl.forEach((q, i) => { q.userData.run = { dir: Math.sign(q.position.x + SPOT.x - player.position.x) || (i % 2 ? 1 : -1), wait: 0.3 + i * 0.25 }; q.userData.down = Math.min(q.userData.down, 2.5 + i * 0.6); });
+      setTimeout(() => { if (scat > 0) personBubble(rnd(ppl), rnd(RUN), g.col, g.tag); }, 2600);
+      s.here = false; s.gone = true; s.backIn = (120 + Math.random() * 120) / s.smacks; // back sooner every time, and louder
+    } else { chantT = Math.min(chantT, 1.2); booT = 0; }
     return true;
   }
   // ---------- the brawl (Tristan 2026-11-27): after two smacks they stop running. Two of them come at Eddy at a time with

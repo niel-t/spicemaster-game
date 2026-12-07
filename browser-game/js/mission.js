@@ -585,9 +585,10 @@ export function initMission(ctx) {
   const popLayer = document.createElement('div'); popLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden'; document.body.appendChild(popLayer);
   const pops = [];
   function popup(at, txt, col = '#b9d46e', big) {
-    const el = document.createElement('div'); el.textContent = txt;
+    const el = document.createElement('div'); el.textContent = txt; el.className = big ? 'nvPop big' : 'nvPop';
     el.style.cssText = `position:absolute;transform:translate(-50%,-50%);font:${big ? 18 : 12}px 'Press Start 2P',monospace;color:${col};text-shadow:2px 2px 0 #000,0 0 8px ${col};white-space:nowrap`;
-    popLayer.appendChild(el); pops.push({ el, p: new THREE.Vector3(at.x, 2.2, at.z), t: 0 });
+    const n = pops.filter((q) => q.t < 0.6 && Math.hypot(q.p.x - at.x, q.p.z - at.z) < 2).length; // two callouts on one hit (COUNTER! and DUBBEL!) stack instead of printing over each other
+    popLayer.appendChild(el); pops.push({ el, p: new THREE.Vector3(at.x, 2.2 + n * 0.6, at.z), t: 0 });
   }
   const parts = [], partGeo = new THREE.BoxGeometry(1, 1, 1), bloodMs = [0x9a0a14, 0x7a0610, 0xc8141e].map((c) => new THREE.MeshBasicMaterial({ color: c }));
   const sparkM = new THREE.MeshBasicMaterial({ color: 0xffd880 }), woodM = new THREE.MeshBasicMaterial({ color: 0xb08050 }), shardM = new THREE.MeshBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.8 }), fireM = [0xffa020, 0xff6010, 0x3a3030].map((c) => new THREE.MeshBasicMaterial({ color: c }));
@@ -1865,7 +1866,7 @@ export function initMission(ctx) {
       resetFloor(); placeTin(); parkSetup();
       setArea(LV.text.area);
       raidSteps.reset(); stepT = 0; // the objective box becomes the live step list (stepsTick)
-      startArrive(() => { if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, REMIX.m.line, 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1] + ' ' + controlsLine(), 4.5); });
+      startArrive(() => { if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, REMIX.m.line, 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1] + (ctx.bannerControls && !ctx.bannerControls() ? '' : ' ' + controlsLine()), 3.5); }); // the controls only for the first raids (js/fightfocus.js)
     }, card ? { card } : { label: (tx.banner && tx.banner[0]) || id, theme: 'raid' });
   }
   // the home street's lamps, shop and warehouse lights stay behind while a mission runs: switched off (not just dimmed),
@@ -2279,7 +2280,7 @@ export function initMission(ctx) {
       if (W2.toss && P.held.ammo <= 0) { P.guns[P.slot - 2] = null; P.slot = 1; syncHeld(); hud(); return; }
       if (!player.userData.hold) player.userData.arms[0].rotation.x = -1.2; saveOwnAmmo(); if (P.held.ammo <= 0) reloadStart(); hud(); return;
     }
-    if (state.armed) { ctx.swing(); sfx('swing'); alertNoise(player.position, 3); }
+    if (state.armed) { ctx.swing(); alertNoise(player.position, 3); }
   }
   function throwHeld() {
     const h = P.held; if (!h) return false;
@@ -2536,7 +2537,7 @@ export function initMission(ctx) {
     if (ARR) { if (!transit.holding) updateArrive(dt); return; } // the van waits behind the loading card, then pulls up in view
     R.time += dt; updateTin(dt); if (smoke.size) for (const [k, t] of smoke) if (t < R.time) smoke.delete(k);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) bannerEl.style.opacity = 0; }
-    if (!P.dead) { if (P.exec > 0) P.exec -= dt; else aimAtMouse(dt); holdPose(dt); }
+    if (!P.dead) { if (P.lockT > 0) P.lockT -= dt; if (P.exec > 0) P.exec -= dt; else if (P.lockT > 0) player.rotation.y += angDiff(player.rotation.y, P.lockA) * Math.min(1, dt * 30); else aimAtMouse(dt); holdPose(dt); } // a Maboota swing locked onto a Lampas keeps facing him until it lands
     else { P.deadT += dt; const u = player.userData; u.body.rotation.x = Math.max(-1.5, -P.deadT * 6); u.body.position.y = 0.1; slide(player, P, dt, 0.38); }
     if (!P.dead && (P.vx || P.vz)) { player.position.x += P.vx * dt; player.position.z += P.vz * dt; ctx.collide(player.position, 0.38); P.vx *= Math.exp(-dt * 8); P.vz *= Math.exp(-dt * 8); if (Math.hypot(P.vx, P.vz) < 0.05) P.vx = P.vz = 0; }
     const pv = [(player.position.x - P.last.x) / Math.max(dt, 1e-4), (player.position.z - P.last.z) / Math.max(dt, 1e-4)];
@@ -2699,6 +2700,7 @@ export function initMission(ctx) {
     if (f.leanT > 0) { f.leanT -= dt; u.body.rotation.z = Math.sin(Math.min(1, f.leanT / 0.45) * Math.PI) * 0.45 * f.leanS; } else if (FT) u.body.rotation.z = 0;
     rag.joltTick(e, dt);
     if (f.flinch > 0) { f.flinch -= dt; u.body.rotation.x = f.flinch > 0 ? -Math.sin(f.flinch / 0.24 * Math.PI) * 0.32 : 0; } // rocks back from the hit
+    if (f.dazeT > 0) { f.dazeT -= dt; f.wind = 0; f.cd = Math.max(f.cd, 0.2); f.react = Math.max(f.react, 0.3); u.body.rotation.z = f.dazeT > 0 ? Math.sin(f.dazeT * 16) * 0.12 * Math.min(1, f.dazeT * 3) : 0; if (f.dazeT <= 0) f.daze = 0; } // reeling from a Maboota hit: no swing, no shot
     f.cd -= dt; f.laser.visible = false;
     const wid = f.weapon || 'fists', W2 = WD[wid];
     const pp = player.position, dx = pp.x - e.position.x, dz = pp.z - e.position.z, dist = Math.hypot(dx, dz) || 0.001, ang = Math.atan2(dx, dz);
@@ -2710,6 +2712,7 @@ export function initMission(ctx) {
       const cone = f.state === 'chase' || dist < ((HEIST && !HS.loud) || NIGHT() ? 0.7 : 1.6) || Math.abs(angDiff(e.rotation.y, ang)) < (f.state === 'search' ? 1.3 : EASY.cone + (f.wary ? 0.35 : 0));
       if (cone && los(e.position, pp)) see = true;
     }
+    if (see && f.state !== 'chase' && R.time < GRACE && !HEIST && !DEF) see = false; // walking in: a breath to look round before the first one turns (playtest 2026-12-07: a bat at the door floored Eddy in 2 s)
     if (!see && !mate && !P.dead && f.state !== 'chase') { const spd = Math.hypot(pv[0], pv[1]); const hear = (spd > 5 ? 3.2 : 1.4) * (spd > 0.6 ? 1 : 0) * (HEIST && HEIST.shoes ? 0.5 : 1) * (HEIST && HEIST.faction === 'noshgey' ? 1.5 : 1) /* Noshgey back rooms are silent: footsteps carry */; if (dist < hear && los(e.position, pp)) { f.state = 'search'; f.sx = pp.x; f.sz = pp.z; f.searchT = 0; f.path = null; } }
     if (!see && f.state === 'idle') for (const o of enemies) { const of = o.userData.foe; if (of.alive || of.found || o === e || !o.visible) continue;
       const bd = o.position.distanceTo(e.position); if (bd < EASY.vision * 0.8 && Math.abs(angDiff(e.rotation.y, Math.atan2(o.position.x - e.position.x, o.position.z - e.position.z))) < EASY.cone && los(e.position, o.position)) {
@@ -2749,7 +2752,7 @@ export function initMission(ctx) {
               const direct = !isBlock(cellAt(e.position.x + dx / dist * 0.7, e.position.z + dz / dist * 0.7));
               if (direct) { tvx = dx / dist * sp; tvz = dz / dist * sp; } else goTo(pp.x, pp.z, sp);
               if (gunOut() && dist > 2.2 && direct) { const zz = Math.sin(R.time * 5 + f.id * 1.7) * 0.85; tvx += dz / dist * sp * zz; tvz -= dx / dist * sp * zz; } }
-            if (dist < 1.05 && f.wind <= 0 && f.cd <= 0 && !(FT && FT.harmless)) f.wind = 0.28 * Math.min(EASY.react, 1.6); }
+            if (dist < 1.05 && f.wind <= 0 && f.cd <= 0 && !(FT && FT.harmless) && !(f.dazeT > 0)) { f.wind = 0.34 * Math.min(EASY.react, 1.6); beep(560, 0.05, 'square', 0.025); } } // the tell: arm back, a click. Hit him now for a counter
           else { f.aiming = true; f.react -= dt; const want = f.pers === 'rush' ? 3.2 : f.pers === 'careful' ? 6.5 : 4.8;
             if (dist > want + 1.5) { tvx = dx / dist * 2.2; tvz = dz / dist * 2.2; } else if (dist < want - 1.5 && f.pers !== 'rush') { tvx = -dx / dist * 1.8; tvz = -dz / dist * 1.8; }
             f.strT -= dt; if (f.strT <= 0) { f.strT = 0.7 + Math.random() * 0.9; f.strD = Math.random() < 0.5 ? -1 : 1; } if (f.pers === 'rush') { tvx += dz / dist * 1.5 * f.strD; tvz -= dx / dist * 1.5 * f.strD; }
@@ -2762,6 +2765,7 @@ export function initMission(ctx) {
     if (f.wind > 0) { f.wind -= dt; tvx *= 0.3; tvz *= 0.3;
       if (f.wind <= 0) { f.atkT = 0.2; f.cd = 0.8; sfx('swing'); const d2 = Math.hypot(pp.x - e.position.x, pp.z - e.position.z);
         if (!P.dead && d2 < 1.25 && Math.abs(angDiff(e.rotation.y, Math.atan2(pp.x - e.position.x, pp.z - e.position.z))) < 1.1) { const hd = [(pp.x - e.position.x) / (d2 || 1), (pp.z - e.position.z) / (d2 || 1)]; if (FT && FT.grab) wristLock(e, hd); else { sfx('hit'); hurtPlayer(hd, wid); } } } }
+    if (f.dazeT > 0) { tvx *= 0.15; tvz *= 0.15; face = null; }
     if (face !== null) { const turn = f.state === 'chase' ? 8 : 3; e.rotation.y += Math.max(-turn * dt, Math.min(turn * dt, angDiff(e.rotation.y, face))); }
     if (rage) { tvx *= PARA.rageSpd; tvz *= PARA.rageSpd; }
     const k = 1 - Math.exp(-dt * 10); f.mvx += (tvx - f.mvx) * k; f.mvz += (tvz - f.mvz) * k;
@@ -2772,21 +2776,56 @@ export function initMission(ctx) {
     else if (f.wind > 0) u.arms[0].rotation.x = -2.6; else if (f.atkT > 0) { f.atkT -= dt; u.arms[0].rotation.x = W2.melee ? 0.6 : -1.3; } else if (f.aiming && see) u.arms[0].rotation.x = -1.45;
     f.aiming = false;
   }
-  // melee from main.js swing(): lunge at the target (Neon Vice), Maboota and fists knock down, a bat kills, downed = execution
-  function melee(fv) {
-    const id = P.slot === 1 && P.held && isMelee(P.held.id) ? P.held.id : 'maboota', W2 = WD[id];
-    const sprinting = Math.hypot(player.position.x - P.last.x, player.position.z - P.last.z) * 60 > 5.5;
-    let tgt = null, bd = W2.range + 0.45 + (sprinting ? 0.4 : 0) + 0.2 * pk('grip');
-    for (const e of enemies) { const f = e.userData.foe; if (!f.alive) continue;
-      const d = e.position.clone().sub(player.position); d.y = 0; const L2 = d.length();
-      if (L2 < bd && Math.abs(angDiff(Math.atan2(fv.x, fv.z), Math.atan2(d.x, d.z))) < (W2.arc || 1) && los(player.position, e.position)) { bd = L2; tgt = e; } }
-    if (!tgt) return;
-    const f = tgt.userData.foe, d = tgt.position.clone().sub(player.position).setY(0), dist = d.length() || 1, dir = [d.x / dist, d.z / dist];
-    player.rotation.y = Math.atan2(dir[0], dir[1]);
-    if (dist > W2.range * 0.8) { P.vx += dir[0] * 7; P.vz += dir[1] * 7; } // lunge
-    if (f.down > 0) { execute(tgt); return; }
-    sfx('hit'); shake(0.15);
-    if (W2.kill) hitEnemy(tgt, id, dir, 2); else if (f.boss) stagger(tgt, dir); else { knockdown(tgt, dir); popup(tgt.position, 'DOWN!', '#ffd36b'); }
+  // ================================================================== THE MABOOTA COMBO (main.js swing: forehand, backhand, overhead slam)
+  // meleeAim() at the start of each swing turns Eddy to the best Lampas in reach and steps in; melee() lands at the hit
+  // frame. One clean hit floors a Lampas who hasn't seen Eddy, one caught winding up (COUNTER) or one run at (sprint);
+  // anyone else reels from the first hit (dazed: no swing, no shot for a moment) and goes down on the second or on the
+  // slam. Floored = executed by the next hit. A bat still kills outright, bosses take a hit and stagger.
+  const GRACE = 1.8; // seconds after walking in before an unaware Lampas can spot Eddy
+  function meleeTargets(fv, reach, arc) {
+    const out = [], fa = Math.atan2(fv.x, fv.z);
+    for (const e of enemies) { const f = e.userData.foe; if (!f.alive || !e.visible) continue;
+      const dx = e.position.x - player.position.x, dz = e.position.z - player.position.z, L2 = Math.hypot(dx, dz);
+      if (L2 < reach && Math.abs(angDiff(fa, Math.atan2(dx, dz))) < arc && los(player.position, e.position)) out.push([L2 - (f.wind > 0 ? 0.4 : 0) - (f.down > 0 ? 0.2 : 0), e]); }
+    return out.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  }
+  function meleeAim(step) {
+    if (!M.active || P.dead) return;
+    P.swingSprint = Math.hypot(player.position.x - P.last.x, player.position.z - P.last.z) * 60 > 5.5;
+    const fv = { x: Math.sin(player.rotation.y), z: Math.cos(player.rotation.y) };
+    const t = meleeTargets(fv, 2.5 + (P.swingSprint ? 0.6 : 0) + 0.2 * pk('grip'), inputMode() === 'mouse' ? 1.2 : 1.6)[0]; if (!t) return;
+    const dx = t.position.x - player.position.x, dz = t.position.z - player.position.z, d = Math.hypot(dx, dz) || 1;
+    player.rotation.y = P.lockA = Math.atan2(dx, dz); P.lockT = step === 2 ? 0.3 : 0.2;
+    if (d > 0.95) { const k = Math.min(7.5, (d - 0.8) * 6 + 2) * (step === 2 ? 1.15 : 1); P.vx += dx / d * k; P.vz += dz / d * k; } // step in
+  }
+  function melee(fv, step = 0) {
+    const id = P.slot === 1 && P.held && isMelee(P.held.id) ? P.held.id : 'maboota', W2 = WD[id], slam = step === 2;
+    const reach = W2.range + 0.55 + (P.swingSprint ? 0.4 : 0) + 0.2 * pk('grip') + (slam ? 0.25 : 0);
+    const hit = meleeTargets(fv, reach, (W2.arc || 1) * (slam ? 1.35 : 1.1)).slice(0, slam ? 3 : 1);
+    if (!hit.length) return;
+    let pw = 0;
+    for (const tgt of hit) {
+      const f = tgt.userData.foe, d = tgt.position.clone().sub(player.position).setY(0), dist = d.length() || 1, dir = [d.x / dist, d.z / dist];
+      if (f.down > 0) { execute(tgt); return; }
+      markHit(tgt, false);
+      if (W2.kill) { hitEnemy(tgt, id, dir, 2); pw = Math.max(pw, 1); continue; } // a bat
+      if (f.boss) { stagger(tgt, dir); hitEnemy(tgt, 'door', dir, 1); pw = Math.max(pw, slam ? 2 : 1); continue; }
+      const counter = f.wind > 0, unaware = f.state !== 'chase', charge = P.swingSprint && step === 0;
+      f.daze = (f.daze || 0) + 1;
+      if (counter || unaware || charge || slam || f.daze >= 2) {
+        knockdown(tgt, dir); f.daze = 0; f.dazeT = 0;
+        popup(tgt.position, counter ? 'COUNTER!' : unaware ? 'VERRAST!' : slam ? 'BAM!' : 'NEER!', counter ? '#9fd3ff' : '#ffd36b', counter);
+        if (counter) { R.score += 200; slowmo(0.28, 0.35); }
+        pw = Math.max(pw, counter || slam ? 2 : 1);
+      } else { // reels: knocked back a step, weapon arm down, stars
+        flinch(tgt, dir, 1.6); f.dazeT = 1.15; f.wind = 0; f.react = Math.max(f.react, 0.6); f.state = 'chase';
+        bloodBurst(tgt.position, dir, 4, 1.5); say(tgt.userData.bubble, ['Au!', 'Oef!', 'Mijn kop!', 'Hé!'][Math.floor(Math.random() * 4)], '#ffd36b');
+        if (f.weapon && !isGun(f.weapon) && Math.random() < 0.35) { dropItem(f.weapon, tgt.position, dir[0] * 4, dir[1] * 4); setFoeWeapon(tgt, null); popup(tgt.position, 'ONTWAPEND', '#9fd3ff'); } // a knife or bat knocked out of his hand
+      }
+    }
+    // the hit itself: a freeze frame, a camera thump and the sound, all heavier on a knockdown, a counter or the slam
+    FX.freeze = Math.max(FX.freeze, [0.05, 0.085, 0.12][pw]); punch([0.03, 0.06, 0.1][pw]); shake([0.12, 0.22, 0.34][pw]);
+    if (ctx.thwack) ctx.thwack(pw); else sfx('hit');
   }
   function cameraFor(zoom) {
     if (ARR && ARR.ph === 'intro') return introCam(ARR.t);
@@ -3038,7 +3077,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
     return { nades: have.reduce((n, k) => n + state.nades[k], 0), nade: have.length ? NADES[nadeSel()].name : '', types: have.length, plate: P.armourT === 'carrier' && state.spares > 0 && P.armor < ARMOUR.carrier.plates && !(P.plateT > 0) };
   }, enumerable: true });
   Object.defineProperty(M, 'nvOK', { get: () => !!(M.active && ((HEIST && HEIST.nv) || state.gear.nvg)), enumerable: true });
-  Object.assign(M, { enter, exit, update, street, melee, cameraFor, hitstop, onBuy, frozen: () => P.dead || R.results || !!ARR, arriving: () => !!ARR, aiming: () => M.active, invOpen: () => invOpen, openInv, closeInv,
+  Object.assign(M, { enter, exit, update, street, melee, meleeAim, threat: () => Math.max(0, threatK), cameraFor, hitstop, onBuy, frozen: () => P.dead || R.results || !!ARR, arriving: () => !!ARR, aiming: () => M.active, invOpen: () => invOpen, openInv, closeInv,
     enemies, items, doors, glass, barrels, P, R, lootCrates, OX, L, G, resetFloor, hud, validate, LEVELS, buildLevel, ownsLevel, setOwned, migrateLevels,
     canRestart: () => M.active && !!LV && !ownsLevel(LV.id) && !DEF, levelName: () => (LV ? LV.name : ''),
     _hit: (e) => killEnemy(e, 'maboota', [0, 1]), _hurt: (c) => hurtPlayer([0, 1], c || 'makarov'), _knock: (e) => knockdown(e, [0, 1]), _attack: attack, _grab: grab, _select: selectSlot, FOE_TYPES, _wristLock: wristLock, _tryDodge: tryDodge, endArrive, arriving: () => !!ARR, openStash, equipFromBag, unequip, slotOf, openInv, migrateKit, owns, canBuy, kitSummary, commitKit, _cycle: cycleSlot, _putInHand: putInHand, _explode: explode, _breakGlass: breakGlass, _fire: (a, id) => fireGun(player.position, a, id || 'makarov', true, false), _reload: reloadInput, _strip: stripAmmo, shift, WD, _P: () => P, NV, setNV, receive, sellables, sellKey, armour, setArmour, swapGuns, ownCals, setMod, hasMod, capOf, armourOf, STASH_CAP });
@@ -3046,10 +3085,10 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
   M.attackLabel = () => (!M.active || P.dead ? '' : nearestDowned() && !(gunOut() && P.held.ammo <= 0) ? 'AFMAKEN' : gunOut() ? (P.held.ammo > 0 ? 'SCHIET' : 'GOOI') : 'SLAAN'); // the touch SLAAN button says what it does (js/main.js touchLabels)
   M.debugArm = (i, id) => { enemies[i].userData.foe.weapon = id; setFoeWeapon(enemies[i], id); }; M.debugDrop = (id, x, z) => dropItem(id, new THREE.Vector3(x, 0, z)); M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
-  M.debugFoes = () => enemies.map((e) => ({ alive: e.userData.foe.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: e.userData.foe.weapon }));
+  M.debugFoes = () => enemies.map((e) => { const f = e.userData.foe; return { alive: f.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: f.weapon, d: +e.position.distanceTo(player.position).toFixed(1), st: f.state, down: +(f.down || 0).toFixed(1), daze: +(f.dazeT || 0).toFixed(1), hp: f.hp }; });
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
-  M.debugWave = () => ({ fired: WV.fired, arrived: WV.arrived, t: +WV.t.toFixed(1), pending: pendingN(), room: navRoom, arrow: arrow.visible });
+  M.debugWave = () => ({ fired: WV.fired, arrived: WV.arrived, t: +WV.t.toFixed(1), pending: pendingN(), room: navRoom, arrow: arrow.visible, left: alive().length, cleared: R.cleared, results: R.results, flee: R.flee ? +R.flee.t.toFixed(1) : null, tasks: tasksLeft() });
   M.debugTasks = () => tasks.map((t) => ({ label: typeof t.label === 'function' ? t.label() : t.label, done: !!t.done, optional: !!t.optional, x: +t.pos.x.toFixed(1), z: +t.pos.z.toFixed(1) })); M._doTask = (i) => doTask(tasks[i]);
   M.debugClear = () => { for (const e of enemies) e.userData.foe.alive = false; R.score = R.score || 9000; results(); };
   buildLevel(spekbuurt); // Mission 1 is built up front (as before); other levels replace it when they're launched
