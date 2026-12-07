@@ -4643,6 +4643,7 @@ kaassan = createKaassan({ camera, say: (p, t, c) => personBubble(p, t, c), abriZ
   addRep: (n) => econ.addRep && econ.addRep(n), kadeRep: (n, why) => { if (brep) brep.add('kade', n, why); }, kaaskorf: () => kaaskorf, woning: () => woning });
 // (2026-12-06) walk into a joint that buys from Eddy & Zn and talk to its owner (js/zaak.js)
 zaak = createZaak({ THREE, scene, player, state, econ, kit, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
+  visit: (j, o) => { if (mission.active || !mission.LEVELS[j.id]) return false; mission.enter(j.id, { onFoot: true, inStreet: j.apply ? { apply: j.apply } : null, visit: o }); return true; }, // (2026-12-07) Eddy's own joint: the raid's own level, on the spot, nobody to fight (js/mission.js VISIT)
   reserved: (j) => (razmeet ? razmeet.reserved(j) : []), onEnter: (j, room) => !!(razmeet && razmeet.onEnter(j, room)), onLeave: () => razmeet && razmeet.onLeave(),
   makePerson: (look) => makePerson({ ps2: look }), sit: (p, y) => sit(p, y), animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), busy: () => !!(mission.active || state.inDialogue || choiceOpen),
   setBounds: (b) => { BOUNDS.cur = b; }, bounds: () => BOUNDS.cur, snapCam: () => window.__sme.snapCam(), hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day | 0,

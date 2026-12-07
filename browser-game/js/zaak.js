@@ -75,6 +75,11 @@ const RW = 10, RD = 7, RH = 3.0, BACK = 110; // the room: 10 x 7 m, 110 m behind
 export function createZaak(deps) {
   const { THREE, scene, player, state } = deps;
   let room = null, inside = null, prev = null;
+  // (2026-12-07, Tristan: "I want the shop to be exactly the same in the free roam as when triggering the raids") a joint of
+  // Eddy's own is entered as the very level its raid is fought in (js/mission.js VISIT), in the same spot in the street: nobody
+  // to fight, the owner inside and people eating. lvl: that visit ({ j, ow, owner, people }); the old shared room is only used
+  // when Razim has a table booked (js/razmeet.js needs its chairs).
+  let lvl = null; const owners = new Map(), standers = [];
   const S = () => { const d = deps.day(); if (!state.zaak || state.zaak.day !== d) state.zaak = { day: d, done: {} }; return state.zaak; };
   const done = (id, what) => !!S().done[`${id}:${what}`], mark = (id, what) => { S().done[`${id}:${what}`] = 1; deps.save(); };
 
@@ -115,10 +120,11 @@ export function createZaak(deps) {
     x.fillStyle = '#ffd890'; x.font = '700 30px Arial'; x.fillText('LAHMACUN W 4  ·  AYRAN W 2  ·  MUNTTHEE W 2  ·  HALAL', 512, 192); x.fillStyle = '#e8862c'; x.font = 'italic 26px Arial'; x.fillText(`met kruiden van Eddy & Zn · sinds ${ow.from}`, 512, 234);
     room.mt.needsUpdate = true;
   }
-  const ox = () => room.g.position.x, oz = () => room.g.position.z;
+  const ox = () => (room ? room.g.position.x : 0), oz = () => (room ? room.g.position.z : 0);
   function enter(j) {
     const ow = ownerOf(j.id);
     if (deps.hour() < 11 || deps.hour() >= 27) { deps.toast('GESLOTEN', `${ow.sign} opens at 11:00. ${ow.name} is asleep, or at the groothandel.`, 2.5); return; }
+    if (deps.visit && !(deps.reserved && deps.reserved(j).length)) { interacts(); enterLevel(j, ow); return; }
     if (!room) { room = build(); interacts(); }
     deps.beep(1320, 0.05, 'sine', 0.04); setTimeout(() => deps.beep(990, 0.12, 'sine', 0.035), 90);
     transit.go(() => {
@@ -137,14 +143,30 @@ export function createZaak(deps) {
       deps.snapCam(); const raz = deps.onEnter ? deps.onEnter(j, room) : false; deps.toast(ow.sign, raz ? `${j.name}. Razim waves from the table by the window.` : `${j.name}. ${ow.name}, from ${ow.from}, behind the counter.`, 3);
     }, { label: ow.sign, theme: 'room' });
   }
+  function enterLevel(j, ow) {
+    deps.beep(1320, 0.05, 'sine', 0.04); setTimeout(() => deps.beep(990, 0.12, 'sine', 0.035), 90);
+    const ok = deps.visit(j, { label: ow.sign, onIn: (L) => {
+      let owner = owners.get(ow.name); if (!owner) { owner = deps.makePerson(ow.look); scene.add(owner); owners.set(ow.name, owner); }
+      // where everybody stands: the spots the level itself uses for its people. The owner near the door, not in the doorway
+      const d = (q) => Math.hypot(q.x - L.start.x, q.z - L.start.z), spots = L.spots.filter((q) => !q.boss && d(q) > 3.2).sort((a, b) => d(a) - d(b));
+      const os = spots.shift() || { x: L.start.x, z: L.start.z - 4, r: 0 };
+      owner.position.set(os.x, 0, os.z); owner.rotation.y = Math.atan2(L.start.x - os.x, L.start.z - os.z); owner.visible = true;
+      const m = deps.mood(j.id), n = Math.min(spots.length, m.k === 'away' ? 1 : m.tr >= 70 ? (deps.low ? 3 : 5) : m.tr >= 45 ? 3 : 2), people = [];
+      while (standers.length < n) { const p = deps.makePerson(DINE[standers.length % DINE.length]); scene.add(p); standers.push(p); }
+      standers.forEach((p, i) => { p.visible = i < n; if (i < n) { const q = spots[Math.min(spots.length - 1, Math.floor((i + 0.5) * spots.length / n))]; p.position.set(q.x + (i % 2 ? 0.5 : -0.4), 0, q.z + 0.3); p.rotation.y = q.r + i; people.push(p); } });
+      lvl = { j, ow, owner, people };
+      deps.toast(ow.sign, `${j.name}. ${ow.name}, from ${ow.from}, is in. The way out is the door you came in by.`, 3.5);
+    }, onOut: () => { if (lvl) { lvl.owner.visible = false; for (const p of standers) p.visible = false; } const was = lvl; lvl = null; if (was && !j.apply) { player.position.set(j.x, 0, j.z + 1.1); player.rotation.y = 0; deps.snapCam(); } } });
+    if (ok === false) { if (!room) room = build(); }
+  }
   function leave() {
     if (!inside) return; const p = prev;
     deps.beep(990, 0.08, 'sine', 0.03);
     transit.go(() => { if (deps.onLeave) deps.onLeave(); inside = null; room.g.visible = false; room.light.intensity = 0; deps.setBounds(p ? p.bounds : null); if (p) player.position.set(p.door.x, 0, p.door.z + 1.1); player.rotation.y = 0; prev = null; deps.snapCam(); });
   }
   function talk() {
-    const { j, ow } = inside, nm = ow.name.split(' ')[0] === 'Abu' ? ow.name : ow.name.split(' ')[0], m = deps.mood(j.id), E = 'Eddy Jr.';
-    room.owner.rotation.y = Math.atan2(player.position.x - room.owner.position.x - ox(), player.position.z - room.owner.position.z - oz());
+    const { j, ow } = inside || lvl, own = lvl ? lvl.owner : room.owner, nm = ow.name.split(' ')[0] === 'Abu' ? ow.name : ow.name.split(' ')[0], m = deps.mood(j.id), E = 'Eddy Jr.';
+    own.rotation.y = lvl ? Math.atan2(player.position.x - own.position.x, player.position.z - own.position.z) : Math.atan2(player.position.x - own.position.x - ox(), player.position.z - own.position.z - oz());
     const opts = [['Hoe gaat de zaak?', 'how']];
     opts.push([done(j.id, 'eat') ? 'Proeven (gehad vandaag)' : 'Proeven (op het huis)', 'eat']);
     if (m.k === 'away') opts.push([done(j.id, 'back') ? 'Kom terug (morgen weer)' : 'Kom terug naar Eddy & Zn', 'back']);
@@ -182,9 +204,11 @@ export function createZaak(deps) {
   function interacts() {
     if (inOn) return; inOn = true;
     deps.addInteract({ pos: () => new THREE.Vector3(ox() - 1.6, 0, oz() - 1.05), r: 1.8, enabled: () => !!inside && !deps.busy(), label: () => `${inside ? inside.ow.name : ''} · praten`, act: talk });
+    deps.addInteract({ pos: () => (lvl ? lvl.owner.position : player.position), r: 2.0, enabled: () => !!lvl && !state.inDialogue, label: () => `${lvl ? lvl.ow.name : ''} · praten`, act: talk });
     deps.addInteract({ pos: () => new THREE.Vector3(ox() + 3.6, 0, oz() + RD / 2 - 0.3), r: 1.2, enabled: () => !!inside && !deps.busy(), label: () => 'Naar buiten', act: leave });
   }
   function update(dt) {
+    if (lvl) { deps.animate(lvl.owner, 0, dt); for (const p of lvl.people) { deps.animate(p, 0, dt); const u = p.userData; u.eat = (u.eat || Math.random() * 6) + dt; if (u.arms && u.arms[1]) u.arms[1].rotation.x = -1.0 - Math.max(0, Math.sin(u.eat * 1.4)) * 0.5; } return; }
     if (!inside || !room) return;
     room.spit.rotation.y += dt * 0.6;
     if (room.owner) deps.animate(room.owner, 0, dt);
@@ -192,5 +216,5 @@ export function createZaak(deps) {
   }
   const camFocus = (p) => new THREE.Vector3(ox() * 0.6 + p.x * 0.4, 0, (oz() - 0.4) * 0.6 + p.z * 0.4);
   const camHeight = () => RD * 1.1 + 4.2;
-  return { enter, leave, update, inside: () => !!inside, where: () => inside, camFocus, camHeight, OWNERS, ownerOf };
+  return { enter, leave, update, visiting: () => lvl, inside: () => !!inside, where: () => inside, camFocus, camHeight, OWNERS, ownerOf };
 }
