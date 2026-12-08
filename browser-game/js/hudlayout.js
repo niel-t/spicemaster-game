@@ -83,6 +83,11 @@ html.hux #objective .hx-li small{flex:none;margin-left:auto;color:#ffd36b;font-w
 html.hux #objective .hx-li b{color:#ffd36b}
 html.hux #objective .hx-note{font-size:11px;font-weight:400;opacity:.7;margin-top:3px}
 html.hux body.hux-tabs #vandaag{display:none!important}
+/* (gameplay audit G1) #objective is a .hud element, and .hud lets every click through to the game: the tabs, the lines and
+   "klik voor alles" never got a click or a tap, so the week-one plan on Vandaag could not be opened. Off a raid, the parts you
+   can use take the pointer (the rest of the card stays see-through); a compact card takes the whole tap that opens it. In a raid
+   on a mouse the card stays see-through: a click there is a shot. */
+html.hux body:not(.in-mission) #objective :is(.hx-tabs button,.hx-li,[data-vh],.ob-main,.ob-more),html.hux body.hux-compact:is(.touch,:not(.in-mission)) #objective{pointer-events:auto}
 @media (max-width:600px) and (orientation:portrait){html.hux #objective .hx-li{font-size:12.5px}html.hux #objective .hx-tabs button{font-size:10px;padding:4px 7px}}`;
   const obj = document.getElementById('objective');
   const H = () => (state.hud && typeof state.hud === 'object' ? state.hud : (state.hud = { tab: 'nu', seen: '' }));
