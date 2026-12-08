@@ -4,7 +4,7 @@
 // Eddy sets (goedkoop / gewoon / duur). Good spice at a fair price earns hearts: more kilos, a tip, and at five hearts
 // they send a friend. Dust at a silly price loses hearts; at zero they stay away for a few days.
 // state.stam = { price: 0|1|2, open, r: { [id]: { h, q, p, day, say, away, n, miss } } }
-import { BLENDS, qualityPay } from './economy.js';
+import { BLENDS, qualityPay, blendOpenSt } from './economy.js';
 
 export const REGS = [
   { id: 'sjaan', name: 'Tante Sjaan', likes: 'kip', taste: 2, purse: 'krap', kg: 1, bio: 'Three floors up, forty years on the Kipkruidenkade.' },
@@ -87,7 +87,7 @@ export function createStamklanten(deps) {
   // kg the regulars take on an average market day, by the blend they like (the Mengkamer's capacity line, js/economy.js)
   function expectKg() {
     const out = {}; if (!state.table || state.step !== 'free') return out;
-    for (const g of known()) { const r = R(g.id); if (r.away > 0) continue; const p = Math.min(1, 0.42 + r.h * 0.1); /* the same chance onDay() uses */ out[g.likes] = (out[g.likes] || 0) + p * (g.kg + (r.h >= 4 ? 1 : 0)); }
+    for (const g of known()) { const r = R(g.id); if (r.away > 0) continue; const bid = [g.likes, g.alt].find((id) => { const b = id && BLENDS.find((x) => x.id === id); return b && blendOpenSt(b, state); }); if (!bid) continue; /* a blend that can't be mixed yet: they can't buy it (gameplay audit G5) */ const p = Math.min(1, 0.42 + r.h * 0.1); /* the same chance onDay() uses */ out[bid] = (out[bid] || 0) + p * (g.kg + (r.h >= 4 ? 1 : 0)); }
     return out;
   }
   return { onDay, html, bind, ensure: S, maxHearts, known, REGS, expectKg };
