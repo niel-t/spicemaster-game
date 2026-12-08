@@ -21,7 +21,7 @@ const defs = `<defs>
 </defs>`;
 const frame = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 320" width="256" height="320">${defs}<rect width="256" height="320" fill="url(#bg)"/>${inner}<rect width="256" height="320" fill="url(#vig)"/></svg>`;
 
-function hans(blink) {
+function hans(blink, m = 0) {
   const eye = (x) => blink ? `<path d="M${x - 15} 168 q15 5 30 0" ${ST} stroke-width="3" fill="none"/>`
     : `<path d="M${x - 16} 168 q16 -9 32 0 q-16 5 -32 0z" fill="#fff" ${ST} stroke-width="2.4"/><circle cx="${x + 1}" cy="166.5" r="3.6" fill="#4a6a7a"/><circle cx="${x + 2}" cy="165.5" r="1.1" fill="#fff"/><path d="M${x - 17} 173 q17 7 34 0" stroke="#a8665a" stroke-width="2" fill="none" opacity=".7"/>`;
   return frame(`
@@ -50,12 +50,13 @@ function hans(blink) {
   ${eye(110)}${eye(152)}
   <path d="M128 168 q-4 18 -12 28 q-6 10 6 12 q6 4 12 0 q14 0 6 -12 q-8 -10 -12 -28" fill="#e2a084" ${ST} stroke-width="2.4"/><ellipse cx="120" cy="204" rx="4" ry="2.5" fill="#8a4a3a" opacity=".6"/><ellipse cx="138" cy="204" rx="4" ry="2.5" fill="#8a4a3a" opacity=".6"/>
   <ellipse cx="92" cy="200" rx="18" ry="11" fill="url(#cheek)"/><ellipse cx="166" cy="200" rx="18" ry="11" fill="url(#cheek)"/>
-  <path d="M108 226 q20 4 42 -2" ${ST} stroke-width="3.2" fill="none"/><path d="M106 224 q-2 3 0 6 M152 222 q2 3 0 6" ${ST} stroke-width="2" fill="none"/>
+  ${!m ? `<path d="M108 226 q20 4 42 -2" ${ST} stroke-width="3.2" fill="none"/><path d="M106 224 q-2 3 0 6 M152 222 q2 3 0 6" ${ST} stroke-width="2" fill="none"/>`
+    : `<path d="M108 224 q20 4 42 -2 q-4 ${m * 9 + 4} -20 ${m * 9 + 6} q-18 -2 -22 ${-(m * 9 + 4)}z" fill="#4a1a14" ${ST} stroke-width="2.8"/><path d="M112 225 q17 3 34 -1 l-1 4 q-16 3 -32 0z" fill="#f6f0e4"/>`}
   <path d="M110 244 q18 8 38 0" stroke="#b8705a" stroke-width="2" fill="none" opacity=".6"/>
   `);
 }
 
-function conny(blink) {
+function conny(blink, m = 0) {
   const eye = (x) => blink ? `<path d="M${x - 14} 162 q14 6 28 0" ${ST} stroke-width="3" fill="none"/>`
     : `<path d="M${x - 15} 163 q15 -13 30 0 q-15 7 -30 0z" fill="#fff" ${ST} stroke-width="2.4"/><circle cx="${x}" cy="160" r="5" fill="#6a8a78"/><circle cx="${x}" cy="160" r="2.2" fill="#1a1a1a"/><circle cx="${x + 2}" cy="158" r="1.5" fill="#fff"/><path d="M${x - 15} 163 q15 -15 30 0" ${ST} stroke-width="3.4" fill="none"/>`;
   const curls = []; // a huge cloud of brown curls
@@ -78,7 +79,8 @@ function conny(blink) {
   ${eye(100)}${eye(156)}
   ${blink ? '' : '<path d="M164 172 q-5 9 0 14 q5 -5 0 -14z" fill="#bfe6ff" stroke="#5a8ab0" stroke-width="1.6"/>'}
   <path d="M128 166 q-3 14 -10 22 q-4 8 6 10 q4 3 8 0 q10 0 6 -10 q-7 -8 -10 -22" fill="#eaa48a" ${ST} stroke-width="2.2"/>
-  <path d="M94 210 q34 30 70 0 q-34 10 -70 0z" fill="#fbf6ee" ${ST} stroke-width="2.6"/><path d="M94 210 q34 34 70 0" ${ST} stroke-width="3" fill="none"/><path d="M110 214 v6 M122 216 v7 M134 216 v7 M146 214 v6" stroke="#d8cfc0" stroke-width="1.4"/>
+  ${!m ? `<path d="M94 210 q34 30 70 0 q-34 10 -70 0z" fill="#fbf6ee" ${ST} stroke-width="2.6"/><path d="M94 210 q34 34 70 0" ${ST} stroke-width="3" fill="none"/><path d="M110 214 v6 M122 216 v7 M134 216 v7 M146 214 v6" stroke="#d8cfc0" stroke-width="1.4"/>`
+    : `<path d="M94 208 q35 10 70 0 q-4 ${m * 14 + 14} -35 ${m * 14 + 16} q-31 -2 -35 ${-(m * 14 + 14)}z" fill="#4a1410" ${ST} stroke-width="2.6"/><path d="M98 209 q31 8 62 0 l-2 7 q-29 5 -58 0z" fill="#fbf6ee"/><path d="M114 ${226 + m * 12} q15 -7 30 0 q-15 6 -30 0z" fill="#d8605a"/>`}
   <!-- a tissue at the ready -->
   <path d="M196 262 q10 -16 28 -10 q10 4 6 18 q-6 14 -22 12 q-14 -4 -12 -20z" fill="#f8f8fc" ${ST} stroke-width="2.2"/><path d="M204 262 q8 -6 16 0" stroke="#b8b8c8" stroke-width="1.6" fill="none"/>
   <path d="M188 320 q-6 -30 8 -52 q10 -6 18 2 q-8 20 -4 50z" fill="url(#skinC)" ${ST} stroke-width="2.4"/>

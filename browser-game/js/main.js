@@ -3368,7 +3368,7 @@ schmatzel.position.set(JS.x1 - 2.6, 0, -14.1);
 // chef's toque and moustache are part of his look (chefHat / stache)
 // Nabil and the card players (Soprano types)
 const CTp = joint.userData.CT;
-const nabil = makePerson({ head: { skin: 0xc89070, hair: '#1a1410', brow: '#14100c', hairLine: 92, sideLine: 120, backLine: 150, mouth: 'laugh', iris: '#4a2e1a', beard: '#241c16', beard3d: '#241c16' }, feltHat: 0x3e4e36, cigarette: true, front: '#6a3e24', shirt: 0x6a3e24, pants: 0x2a2a30, shoes: 0x111111, belly: 0.5, skin: 0xc89070 });
+const nabil = makePerson({ head: { skin: 0xc89070, hair: '#1a1410', brow: '#14100c', hairLine: 92, sideLine: 120, backLine: 150, mouth: 'laugh', iris: '#4a2e1a', beard: '#241c16', beard3d: '#241c16' }, feltHat: 0x3e4e36, cigarette: true, coat: true, under: 0x3a2a22, fleece: 0xefe2c4, front: '#7a4a2a', shirt: 0x7a4a2a, pants: 0x2a2a30, shoes: 0x111111, belly: 0.5, skin: 0xc89070 });
 const SOPRANOS = [
   { head: { skin: 0xe8b890, hair: '#151515', brow: '#111', hairLine: 78, sideLine: 110, backLine: 140, mouth: 'smile', iris: '#3a2a1a' }, front: '#2a2a2e', shirt: 0x2a2a2e, belly: 1.2, chain: true },
   { head: { skin: 0xdca07a, hair: '#2a2a2a', brow: '#222', hairLine: 60, sideLine: 100, backLine: 150, mouth: 'laugh', iris: '#3a2a1a', glasses: true }, front: '#f2efe6', shirt: 0xf2efe6, belly: 1.4, chain: true },
@@ -3660,7 +3660,7 @@ const law = createMabootaLaw({ fine: (n) => scaleFine(n, rankNow()), callMult: (
 // you're not in Nederland while he's standing right in front of you. Good-natured: he just wants shoarma with Eddy.
 let razim = null;
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
-const RAZIM_LOOK = { head: { skin: 0xd6a888, hair: '#1e1814', brow: '#1a1410', bald: true, hairLine: 64, sideLine: 112, backLine: 140, mouth: 'smile', glasses: true, iris: '#3a2a1e' }, shirt: 0x1c1c22, pants: 0x2c3446, shoes: 0x1a1a1a, belly: 0.05, skin: 0xd6a888 };
+const RAZIM_LOOK = { knit: 'crew', head: { skin: 0xd6a888, hair: '#1e1814', brow: '#1a1410', bald: true, hairLine: 64, sideLine: 112, backLine: 140, mouth: 'smile', glasses: true, iris: '#3a2a1e' }, shirt: 0x1c1c22, pants: 0x2c3446, shoes: 0x1a1a1a, belly: 0.05, skin: 0xd6a888 };
 // Razim is Neon Vice's Money Man (same person), but in his own black sweater (Tristan's call): slim, glasses, bald (only a scatter of hair, so head.bald). Portrait: assets/face_razim.jpg.
 // He talks like him too: fast, transactional, always pricing something. And shoarma.
 const RAZ_ASK = ['That machine? W 400. I\'d give you 350. Today only.', 'Everybody has a price, Eddy. Your Naknikim? Priceless. Also W 9 an hour.', 'You know what this place needs? A receipt printer.', 'What does this machine do?', 'Is that a Naknik? Hi Naknik!', 'Eddy. Shoarma after this?', 'Can I press this button?', 'Your dad still has that moustache?', 'I could work here. I\'d be good.', 'Ok but after this, shoarma.', 'Eddy, look, I can do a cartwheel. ...No I can\'t.', 'Wat doet deze machine? ...I practise Dutch. How was it?', 'Ik werk hier ook, ja? Joke. Unless?', 'Hoeveel kost? That one I know. Hoeveel kost everything?'];
@@ -4457,7 +4457,7 @@ stations = createStations({ THREE, scene, box, cyl, lam, solid, signTex, addInte
     else if (t === 'canal') { garage.addWear(8); if (!garage.insured() && state.money >= 450) { addMoney(-450); toast('SLEEPDIENST', 'The tow truck wants W 450 for fishing the Oofmobiel out. Van insurance at Garage Mo covers that.', 3); } }
   } }); }; } // Johan may cut the Oofmobiel off, early game
 venues = createVenues({ renderer, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, dialogue, choice, toast, beep, addMoney, save: () => writeSave(),
-  day: () => econ.ensure().day, makePerson: (look, scale) => makePerson({ ps2: look, scale }), sit, animate: (p, dt) => animate(p, 0, dt), passerBy: (seed) => passerBy(seed), makeCar: (o) => makeCar(THREE, canvasTex, o), orders: () => autobestel,
+  day: () => econ.ensure().day, makePerson: (look, scale) => makePerson({ ps2: look, scale }), sit, animate: (p, dt, v) => animate(p, v || 0, dt), passerBy: (seed) => passerBy(seed), makeCar: (o) => makeCar(THREE, canvasTex, o), orders: () => autobestel,
   fiets: () => fiets, politie: () => politie, rank: () => rankNow(), chats: () => chats, stats: () => stats, refresh: () => updateObjective() }); // the last six: Tryshtahn's story (js/tryshtahn.js)
 // the production line in the shed: pallets of vaten, the mixer, the packing table (js/productie.js)
 prod = createProductie({ rank: () => rankNow(), goods: () => goederen, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, econ, loods, toast, beep, glyph, save: () => writeSave(),

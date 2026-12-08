@@ -53,7 +53,7 @@ const INK = '#2a1a10';
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-const LOOKS = {
+export const LOOKS = {
   // Bryan: Neon Vice's Victory Vic Velour (the same face, assets/face_bryan.jpg) as the sketchiest salesman on the kade
   // (Tristan 2026-11-30): hair slicked back with a litre of gel, gold aviators, a pencil moustache, a cheap cream suit over a
   // hot-pink shirt open to the sternum, a gold medallion on a chain, rings, a fat watch, a sigaar, white loafers.
@@ -522,6 +522,25 @@ export function createDealer(deps) {
   const text = (lines) => { try { const c = deps.chats && deps.chats(); if (c) c.text('tryshtahn', lines, 'showroom'); } catch (e) { /* no phone yet */ } };
   const refresh = () => { if (deps.refresh) deps.refresh(); };
 
+  // Bryan works the floor (2026-12-08, Tristan: "Bryan needs to be an animated character like Eddy"): he strolls a loop past the
+  // Zuidwester, along the glass front and round to the Kombi with the mocap walk, lingers at each car (peace sign now and then),
+  // and stops to face Eddy when he comes close. The lane keeps clear of the turntables, the podium, the plants and the desk.
+  const BW = [[64.6, -22.4, 0.9], [65.0, -20.85, 2.6], [60.2, -20.6, 3.3], [58.6, -22.6, -2.2], [60.2, -20.6, 0], [65.0, -20.85, 0]].map(([x, z, f]) => ({ x, z: z + DZ, f }));
+  const BS = { i: 0, wait: 2, v: 0 };
+  function bryanWalk(dt, inside) {
+    const P = player.position, b = bryan.position, near = inside && !KEUR.on && Math.hypot(P.x - b.x, P.z - b.z) < 3.2;
+    const turnTo = (a, k) => { bryan.rotation.y += Math.atan2(Math.sin(a - bryan.rotation.y), Math.cos(a - bryan.rotation.y)) * Math.min(1, dt * k); };
+    let v = 0;
+    if (near || state.inDialogue) { turnTo(Math.atan2(P.x - b.x, P.z - b.z), 5); } // the peace sign keeps coming, now at Eddy
+    else if (BS.wait > 0) { BS.wait -= dt; const w = BW[BS.i]; if (w.f) turnTo(w.f, 3); if (BS.wait <= 0) BS.i = (BS.i + 1) % BW.length; }
+    else {
+      const w = BW[BS.i], dx = w.x - b.x, dz = w.z - b.z, L = Math.hypot(dx, dz);
+      if (L < 0.08) { BS.wait = w.f ? 3 + Math.random() * 4 : 0; if (!w.f) BS.i = (BS.i + 1) % BW.length; PEACE.t = 0; }
+      else { v = 1.35; const st = Math.min(L, v * dt); b.x += dx / L * st; b.z += dz / L * st; turnTo(Math.atan2(dx, dz), 8); PEACE.w = 0; }
+    }
+    BS.v += (v - BS.v) * Math.min(1, dt * 6);
+    deps.animate(bryan, dt, BS.v > 0.1 ? BS.v : 0);
+  }
   // beat 1: Neef Bryan, the one who actually sells the cars (Tristan 2026-11-30: from Neon Vice's car salesman, Victory Vic)
   const metBryan = () => { const s = ST(); return !!(s.bryan || s.jasper); };
   const BRYAN_HI = ['Hey hey HEY! Look who\'s back! The showroom missed you. I missed you. My commission missed you.', 'Kick the tyres, friend. Kick \'em hard, they kick back.', 'Every car on this floor is pre-loved. By me. Personally.',
@@ -676,7 +695,7 @@ export function createDealer(deps) {
     t += dt; if (nagT > 0) nagT -= dt; ownedTick();
     const p = player.position, inside = inB(p);
     if (inside !== wasIn) { wasIn = inside; hi.visible = !inside; inner.visible = inside; bryan.visible = inside || KEUR.on; if (phantom && !K3.drive && (ST().phantom || 'home') === 'home') phantom.visible = inside; light.intensity = inside ? 1.5 : 0; }
-    if (deps.animate) { deps.animate(tryshtahn, dt); if (bryan.visible) { PEACE.t += dt; const ph = PEACE.t % 7; PEACE.w = ph < 0.4 ? ph / 0.4 : ph < 2.2 ? 1 : ph < 2.6 ? (2.6 - ph) / 0.4 : 0; deps.animate(bryan, dt); } if (buyer.visible) deps.animate(buyer, dt); if (inspector.visible) deps.animate(inspector, dt); if (bailiff.visible) deps.animate(bailiff, dt); }
+    if (deps.animate) { deps.animate(tryshtahn, dt); if (bryan.visible) { PEACE.t += dt; const ph = PEACE.t % 7; PEACE.w = ph < 0.4 ? ph / 0.4 : ph < 2.2 ? 1 : ph < 2.6 ? (2.6 - ph) / 0.4 : 0; bryanWalk(dt, inside); } if (buyer.visible) deps.animate(buyer, dt); if (inspector.visible) deps.animate(inspector, dt); if (bailiff.visible) deps.animate(bailiff, dt); }
     for (const c of cars) c.spin.rotation.y += dt * 0.25;
     if (Math.hypot(p.x - 62.25, p.z + 6.5) < 7 && !D().seen && !D().hinted) { D().hinted = 1; toast('TRYSHTAHN AUTO', 'Somebody is buying a car inside. Walk in and listen.', 3); }
     for (const fg of [FLAG.a, FLAG.b]) if (fg) { const pa = fg.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const u = Math.abs(pa.getX(i)) + Math.abs(pa.getY(i)); pa.setZ(i, Math.sin(t * 3 + u * 3) * 0.08 * u); } pa.needsUpdate = true; }

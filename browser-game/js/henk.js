@@ -21,7 +21,7 @@ export const HENK_CAR = { x: 88.6, z: -2.4 }; // in the parking strip in front o
 const OX = 40, OZ = -150, W = 9, D = 7.2, H = 3.1;
 const IMG = './assets/face_henk.jpg';
 export const HENK = 'Henk Cijfer', HENK_TEL = 'Henk Cijfer (telefoon)';
-export const HENK_LOOK = { front: '#1e2a46', shirt: 0x1e2a46, pants: 0x4a4a52, head: { skin: 0xeec4a4, hair: '#8a7658', brow: '#6a5a40', hairLine: 52, mouth: 'flat', glasses: true, iris: '#5a7a8a' }, belly: 0.3, skin: 0xeec4a4 }; // navy sweater, thin glasses (assets/face_henk.jpg)
+export const HENK_LOOK = { knit: 'v', under: 0xcfe0f2, front: '#1e2a46', shirt: 0x1e2a46, pants: 0x4a4a52, head: { skin: 0xeec4a4, hair: '#8a7658', brow: '#6a5a40', hairLine: 52, mouth: 'flat', glasses: true, iris: '#5a7a8a' }, belly: 0.3, skin: 0xeec4a4 }; // navy sweater, thin glasses (assets/face_henk.jpg)
 
 // Henk's car: a 911-shaped coupe. Low nose, frog-eye wings, a long fastback and a whale tail. Paid for by the business.
 // Side profile for js/vehicles.js makeCar (front is +x): 0 tail foot, 1 nose foot, 2 nose top, 3 bonnet, 4 windscreen

@@ -7,7 +7,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { makePS2Person, ps2Animate, installCharacters, lookFromPerson, bloody, LOOKS } from '../js/characters.js';
 import { REG_CAST } from '../js/regulars.js';
-import { DANCER_LOOKS, danceExtra, danceY } from '../js/venues.js';
+import { DANCER_LOOKS, danceExtra, danceY, LOOK as VLOOK } from '../js/venues.js';
+import { LOOKS as DLOOK } from '../js/tryshtahn.js';
+import { HENK_LOOK } from '../js/henk.js';
 const q = new URLSearchParams(location.search);
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -34,7 +36,7 @@ const HEADS = {
 };
 SETS.cast = [
   { ps2: 'eddyJr' }, { ps2: 'eddySr' },
-  { front: '#1e1f24a', shirt: 0x1e1f24, apron: 0x3a4248, pants: 0x34343a, head: { skin: 0xc8946c, hair: '#2a2420', brow: '#1a1410', bald: true, hairLine: 64, mouth: 'laugh', iris: '#3a2a1a', beard: '#3a3430' }, belly: 0.3, skin: 0xc8946c },
+  { denim: true, front: '#1e1f24a', shirt: 0x1e1f24, apron: 0x4a5e76, pants: 0x34343a, head: { skin: 0xc8946c, hair: '#2a2420', brow: '#1a1410', bald: true, hairLine: 64, mouth: 'laugh', iris: '#3a2a1a', beard: '#3a3430' }, belly: 0.3, skin: 0xc8946c },
   { front: '#1e2a46', shirt: 0x1e2a46, pants: 0x4a4a52, head: { skin: 0xeec4a4, hair: '#8a7658', brow: '#6a5a40', hairLine: 52, mouth: 'flat', glasses: true, iris: '#5a7a8a' }, belly: 0.3, skin: 0xeec4a4 },
   { head: { skin: 0xd6a888, hair: '#1e1814', brow: '#1a1410', bald: true, hairLine: 64, mouth: 'smile', glasses: true, iris: '#3a2a1e' }, shirt: 0x1c1c22, pants: 0x2c3446, shoes: 0x1a1a1a, belly: 0.05, skin: 0xd6a888 },
   { head: { skin: 0xf0c4a4, hair: '#8a7a62', brow: '#6a5a48', hairLine: 70, mouth: 'flat', iris: '#4a5a6a' }, suit: true, shirt: 0x5a5a60, suitShirt: 0xf2f2ee, pants: 0x5a5a60, belly: 0.4, skin: 0xf0c4a4 },
@@ -42,6 +44,11 @@ SETS.cast = [
   { ps2: 'naknik' }, { ps2: 'johan' }, { reg: 0 }, { reg: 1 }, { reg: 5 },
 ];
 SETS.dancers = DANCER_LOOKS().map((l) => ({ look: l })); // ?set=dancers&bounce=1: Club Monique's dancers bouncing like on the stage
+// ?set=named: the named people Eddy deals with, as the game builds them (Eddy first for comparison)
+SETS.named = [{ ps2: 'eddyJr' }, { look: DLOOK.bryan }, { look: VLOOK.tryshtahn }, SETS.cast[2], HENK_LOOK,
+  { knit: 'crew', head: { skin: 0xd6a888, hair: '#1e1814', brow: '#1a1410', bald: true, hairLine: 64, sideLine: 112, backLine: 140, mouth: 'smile', glasses: true, iris: '#3a2a1e' }, shirt: 0x1c1c22, pants: 0x2c3446, shoes: 0x1a1a1a, belly: 0.05, skin: 0xd6a888 },
+  { head: { skin: 0xc89070, hair: '#1a1410', brow: '#14100c', hairLine: 92, sideLine: 120, backLine: 150, mouth: 'laugh', iris: '#4a2e1a', beard: '#241c16', beard3d: '#241c16' }, feltHat: 0x3e4e36, cigarette: true, coat: true, under: 0x3a2a22, fleece: 0xefe2c4, front: '#7a4a2a', shirt: 0x7a4a2a, pants: 0x2a2a30, shoes: 0x111111, belly: 0.5, skin: 0xc89070 },
+  { ps2: 'johan' }, { look: VLOOK.jossi }, { look: VLOOK.creplach }, { ps2: 'eddySr' }, { ps2: 'russian' }];
 SETS.reg = REG_CAST.map((_, i) => ({ reg: i })); // ?set=reg: all street regulars
 const set0 = SETS[q.get('set')], set = set0 && q.get('pick') ? q.get('pick').split(',').map((i) => set0[+i]) : set0; // ?pick=0,2,1 picks and orders set members
 const names = set ? set.map((_, i) => 'set' + i) : (q.get('looks') || Object.keys(LOOKS).join(',')).split(',');

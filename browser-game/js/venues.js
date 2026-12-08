@@ -103,16 +103,14 @@ function paintLingerie(cv, skin, col) {
 }
 
 // looks (js/characters.js fields)
-const LOOK = {
+export const LOOK = {
   creplach: { tex: 512, skin: hex01(0xe8c0a0), hair: hex01(0x1a1410), hs: 'normal', beard: hex01(0x2a2018), fluff: 1, glasses: 1, hat: 'fedora', hatC: hex01(0x111114), calm: 1, body: 'big', B: { nowatch: true },
-    shirt: hex01(0x111114), jacket: hex01(0x111114), pants: hex01(0x111114), shoes: hex01(0x0a0a0a), tee: 1,
-    shirtPaint: { shirt: [0x11, 0x11, 0x14], pants: [0x11, 0x11, 0x14], skin: [0xf4, 0xf2, 0xec], belt: [0x0a, 0x0a, 0x0a], vDepth: 1.4, chain: false, sleeves: 'long', buttons: true } },
+    shirt: hex01(0xf4f2ec), jacket: hex01(0x111114), pants: hex01(0x111114), shoes: hex01(0x0a0a0a), tee: 0 }, // long black coat over a white shirt (2026-12-08)
   jossi: { tex: 512, skin: hex01(0xf0c4a8), hair: hex01(0x2a1e16), hs: 'normal', stubble: 1, smile: 1, calm: 0.4, body: 'fat', B: { nowatch: true },
     shirt: hex01(0x1e3a8a), jacket: hex01(0x1e3a8a), pants: hex01(0x2a2c34), shoes: hex01(0x1a1410), tee: 1,
     shirtPaint: { shirt: [0x1e, 0x3a, 0x8a], pants: [0x2a, 0x2c, 0x34], skin: [0xf0, 0xc4, 0xa8], belt: [0x1a, 0x14, 0x10], vDepth: 1.38, chain: false, sleeves: 'long', buttons: true } },
   tryshtahn: { tex: 512, skin: hex01(0xc8906a), hair: hex01(0x1a1410), hs: 'buzz', stubble: 1, stache: 1, smile: 1, calm: 1, hat: 'wrap', hatC: hex01(0x1c2a5a), body: 'big', watch: 1, B: { nowatch: false },
-    shirt: hex01(0x14161c), jacket: hex01(0x14161c), pants: hex01(0x14161c), shoes: hex01(0x0e0c0a), tee: 1,
-    shirtPaint: { shirt: [0x14, 0x16, 0x1c], pants: [0x14, 0x16, 0x1c], skin: [0xf6, 0xf6, 0xf2], belt: [0x0e, 0x0c, 0x0a], vDepth: 1.42, chain: false, sleeves: 'long', buttons: true } },
+    shirt: hex01(0xf6f6f2), jacket: hex01(0x14161c), pants: hex01(0x14161c), shoes: hex01(0x0e0c0a), tee: 0 }, // a real black suit jacket over an open white shirt (2026-12-08, was a buttoned tunic)
   dancer: (skin, hair, outfit, hs, lingerie, extra, bust = 1.3, hairK) => ({ ...(extra || {}), bustJig: 0.7 + bust * 0.3, paintBody: (cv) => paintLingerie(cv, skin, lingerie || outfit), tex: 512, fem: 1, skin: hex01(skin), hair: hex01(hair), hs, smile: 1, calm: 1, body: 'slim', heels: 1, jiggle: 1, glam: 1, B: { nowatch: true, gluteK: 4.4, hourglass: 1, bustK: bust, hairK: hairK || null },
     shirt: hex01(outfit), jacket: hex01(outfit), pants: hex01(outfit), shoes: hex01(0x111111), tee: 1, /* a stage catsuit: no skirt tube over the hips */
     shirtPaint: { shirt: [(outfit >> 16) & 255, (outfit >> 8) & 255, outfit & 255], pants: [(outfit >> 16) & 255, (outfit >> 8) & 255, outfit & 255], skin: [(skin >> 16) & 255, (skin >> 8) & 255, skin & 255], neck: 'crew', sleeves: 'rolled', buttons: false } }),
