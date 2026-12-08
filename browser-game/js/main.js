@@ -2125,7 +2125,7 @@ const BUYERS = ['Snackbar Bij Henk', 'Mo van de markt', 'Grillroom Zuid', 'Tante
 const bids = {};
 function bidFor(d) { if (!bids[d.id]) bids[d.id] = { who: BUYERS[Math.floor(Math.random() * BUYERS.length)], amount: Math.round(d.price * (0.9 + Math.random() * 0.25) / 5) * 5 }; return bids[d.id]; }
 const TABLE_COST = 600 * M, NAKNIK_COST = 450 * M, NAKNIK_INCOME = 0;
-// balance 2026-11-19, the slow start: a Hulpje runs one Naknik, a Mengmeester three (T9 rescale), a Kruidenhandelaar as many as there are tables
+// balance 2026-11-19, the slow start: a Hulpje runs one Naknik, a Mengmeester five (T9 rescale; one Naknik per mixer, T1), a Kruidenhandelaar as many as there are tables
 const nakCap = () => Math.min(loods.naknikCap(), rankNow() < NAK_BY_RANK.length ? Math.max(0, NAK_BY_RANK[rankNow()] - econ.whNaknik()) : Infinity); // the rank's Naknikim count the Panden too (economy.js NAK_BY_RANK) // balance 2026-11-15: no passive timer, Naknikim earn by mixing
 let pcTab = 'sell', pcMode = 'pc';
 const LOOT_PRICE = 150 * M;
