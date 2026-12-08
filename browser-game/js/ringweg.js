@@ -139,11 +139,11 @@ export function createRingweg(deps) {
   // lamp masts in the middenberm
   { const K = deps.kit(); K.cyl(0.1, 0.16, 11, 0x8a8e94, 0, 5.5, 0, 8); K.box(0.16, 0.1, 6.4, 0x8a8e94, 0, 10.9, 0); for (const s of [1, -1]) K.box(0.5, 0.12, 0.9, 0xfff4d0, 0, 10.95, s * 3.3);
     const proto = K.build(), n = Math.floor(C.L / 55), inst = new THREE.InstancedMesh(proto.geometry, proto.material, n), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    for (let k = 0; k < n; k++) { const a = cAt(k * 55); q4.setFromAxisAngle(up, Math.atan2(a.rx, a.rz)); m4.compose(new THREE.Vector3(a.x, 0, a.z), q4, new THREE.Vector3(1, 1, 1)); inst.setMatrixAt(k, m4); } inst.frustumCulled = false; root.add(inst); }
+    let m = 0; for (let k = 0; k < n; k++) { if (EXITS.some((X) => Math.abs(wrap(k * 55 - X.s + C.L / 2) - C.L / 2) < KHW + 8)) continue; const a = cAt(k * 55); q4.setFromAxisAngle(up, Math.atan2(a.rx, a.rz)); m4.compose(new THREE.Vector3(a.x, 0, a.z), q4, new THREE.Vector3(1, 1, 1)); inst.setMatrixAt(m++, m4); } inst.count = m; inst.frustumCulled = false; root.add(inst); } // (2026-12-08) no mast under a viaduct: they stood through the deck of the crossing road
   // the city beside the roads: ground tiles in the district's colour, houses with its roofs, water where a river or a canal is crossed
   { const tiles = new Map(), houses = [], trees = [], rnd = (() => { let s = 1987; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(), hex = (c) => new THREE.Color(c), ground = { ...PAL.ground, water: PAL.water };
     const kind = (mx, my) => { const r = G.regionOf(mx, my); if (r === 'lampas') { const d = Math.hypot(mx - G.C0[0], my - G.C0[1]); if (G.CANALS.some((c) => Math.abs(d - c) < 3.4)) return 'water'; } return r === 'start' && G.inPoly(mx, my, G.PIJP.poly) ? 'pijp' : r; };
-    const onRoad = (x, z, m) => { for (const [ri, i0] of around(x, z)) { const r = roads[ri], q = near(r, x, z, i0, 10); if (q.q < q.hw + m + q.y * 1.6) return true; } return false; };
+    const onRoad = (x, z, m) => { for (const [ri, i0] of around(x, z)) { const r = roads[ri], q = near(r, x, z, i0, 40); if (q.q < q.hw + m + q.y * 1.6) return true; } return false; }; // span 40 (was 10): a tree stood on two afrits
     const put = (x, z, depth) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
       if (r === 'water' || depth < 36 || onRoad(wx, wz, 16) || G.SIGHTS.some((q) => Math.hypot(OX + q.at[0] * SC - wx, OZ + q.at[1] * SC - wz) < 95)) return;
       const P = PAL.roofs[r] || PAL.roofs.start, h = r === 'abd' ? 8 + rnd() * 6 : r === 'nosh' ? 6 + rnd() * 5 : r === 'para' ? 5 + rnd() * 4 : 10 + rnd() * 9, w = r === 'abd' ? 24 : r === 'nosh' ? 10 : 14;
@@ -375,6 +375,18 @@ export function createRingweg(deps) {
     const dir = X.e === T.from.e || X.e === T.from ? T.dir : shorter(X, XT), sJ = X.sJ[dir], way = sJ > R.s ? 1 : -1, op = X.ramps['oprit' + dir];
     return { road: r, s: sJ - way * 5, way, dist: Math.abs(sJ - R.s), ...P(op, 12), next: P(op, 24), label: `oprit A10 → ${nextOn(dir, X.s + dir * RAMP, 1).map((q) => `${exLabel(q.X.e)} ${exName(q.X.e)}`)[0] || ''}`, lane: way * (KLANE / 2 + 0.25 + KLANE), slow: 9 };
   }
+  // (2026-12-08) the route guide's ground arrows (js/routeguide.js): points along the way to go from the van, at the lane to be in,
+  // on the road's own height; along the road the van is on up to the next turn, then straight to the turn and the point after it
+  function path(step = 6, max = 120) {
+    const g = guide(); if (!g || !R.cur) return null; const r = R.cur, way = g.way || 1, pts = [], run = Math.min(Math.max(0, g.dist), max), d0 = R.d, d1 = g.lane != null ? g.lane : d0;
+    for (let t = step; t <= run; t += step) { const k = Math.min(1, t / 30), p = pos(r, R.s + way * t, d0 + (d1 - d0) * (k * k * (3 - 2 * k))); pts.push(p); }
+    let last = pts.length ? pts[pts.length - 1] : pos(r, R.s, d0);
+    for (const q of [g, g.next]) { if (!q) continue; const L = Math.hypot(q.x - last[0], q.z - last[1]), n = Math.floor(L / step);
+      for (let i = 1; i <= n && pts.length * step < max + 40; i++) { const x = last[0] + (q.x - last[0]) * i / n, z = last[1] + (q.z - last[1]) * i / n; pts.push([x, z, hAt(x, z, pts.length ? pts[pts.length - 1][2] : R.y)]); }
+      last = [q.x, q.z, hAt(q.x, q.z, last[2])]; }
+    return pts;
+  }
+  function hAt(x, z, yPrev) { let best = null; for (const [ri, i0] of around(x, z)) { const q = near(roads[ri], x, z, i0, 20); if (q.q < q.hw + 1 && (best == null || Math.abs(q.y - yPrev) < Math.abs(best - yPrev))) best = q.y; } return best == null ? yPrev : best; }
   const shorter = (A, B2) => (wrap(B2.s - A.s) <= C.L / 2 ? 1 : -1);
   // what the HUD says
   function hud() {
@@ -384,5 +396,5 @@ export function createRingweg(deps) {
     return `${r.name} · ${g ? g.label : ''}`;
   }
   const tripM = (T) => ({ ring: T.units * SC, road: (EXITS.find((q) => q.e === T.from).K.L - 70) + (EXITS.find((q) => q.e === T.exit).K.L - 70) });
-  return { start, stop, update, guide, hud, groundAt, tripM, light: () => lightOf(R.clock || 0), get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
+  return { start, stop, update, guide, path, hud, groundAt, tripM, light: () => lightOf(R.clock || 0), get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
 }

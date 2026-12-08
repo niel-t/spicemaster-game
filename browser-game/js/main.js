@@ -114,6 +114,7 @@ import { createPortraits } from './portrait.js'; // Freddy Sr. and Eddy Jr. phot
 import { fitFov, createAutoQuality, shadowSize, IS_PHONE } from './mobile.js';
 import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
 import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
+import { createRouteGuide } from './routeguide.js'; // (2026-12-08) floating 3D arrow + ground chevrons toward the route while driving
 import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schiptagat and rides along
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
 let mission = null; // Mission 1: Spekbuurt (js/mission.js)
@@ -3173,7 +3174,7 @@ world = createKaasweer({ stories: (y, d) => [...(blokaas ? blokaas.stories(y) : 
   onApply: (w, c, tod) => { if (state.step === 'free' && !['zon', 'bewolkt'].includes(w.id)) tips.show('weer');
     const n = tod ? tod.n : 0; lampHeadMat.emissive.setHex(0x806a30).multiplyScalar(1 + 3.2 * n); lampPools.visible = n > 0.05; for (const q of morePools) q.visible = n > 0.05; lampPools.material.opacity = 0.42 * n; oldGlassLit.emissiveIntensity = 0.3 + 1.0 * n; shopLit.emissiveIntensity = 0.16 + 0.9 * n; } }); // lamps and windows come on at dusk (js/klok.js)
 buurt = createBuurt({ far: FAR, bridges: BRIDGES, canal: [CZ - 3.75, CZ + 3.75], THREE, scene, state, player, world: () => world, z: ROAD.walk1 - 0.6, rc: RC, walk: WALK, houses: () => streetHouses, solid, addInteract, choice, toast, beep, tip: (k) => tips.show(k),
-  busy: () => !!mission.active, indoors: () => isInside(player.position) || !!(winkels && winkels.inside()) || !!(binnen && binnen.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()) });
+  riding: () => !!(fiets && fiets.riding()), busy: () => !!mission.active, indoors: () => isInside(player.position) || !!(winkels && winkels.inside()) || !!(binnen && binnen.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()) });
 bfolk = createBuurtFolk({ openNow: (id, days, wd) => (klok ? klok.openNow(id, days, wd) : true), serve: (f) => { if (vandaag) vandaag.note('talk'); return winkels ? winkels.serve(f) : false; }, scene, player, far: FAR, world: () => world, addInteract, dialogue, makePerson: (look, scale) => makePerson({ ps2: look, scale }), animate: (p, dt) => animate(p, 0, dt), busy: () => !!(mission.active || tripOn()) });
 regulars = createRegulars({ THREE, scene, player, state, box, cyl, lam, signTex, solid, sit, addInteract, dialogue, choice, toast, beep, addMoney, save: () => writeSave(), world: () => world,
   makePerson: (look, scale) => makePerson({ ps2: look, scale }), animate: (p, dt) => animate(p, 0, dt), busy: () => !!(mission.active || tripOn()), levels: () => mission.LEVELS,
@@ -4207,7 +4208,7 @@ function tick(ts) {
   if (loods && !mOn) loods.update(dt);
   if (johan && !mOn) johan.update(dt);
   if (venues && !mOn) venues.update(dt);
-  buurt.update(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wlevenHere()); if (imperium) imperium.update(dt); if (stoep) stoep.update(dt); if (markt) markt.update(dt); if (zaak) zaak.update(dt); if (binnen) binnen.update(dt); if (razmeet) razmeet.update(dt); if (kaaskorf) kaaskorf.update(dt); if (kaassan) kaassan.update(dt); if (shoarmawijk) shoarmawijk.update(dt); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (verhaal) verhaal.update(dt); if (top10) top10.update(dt); if (potjes && !mOn) potjes.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
+  buurt.update(dt); routeGuideTick(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wlevenHere()); if (imperium) imperium.update(dt); if (stoep) stoep.update(dt); if (markt) markt.update(dt); if (zaak) zaak.update(dt); if (binnen) binnen.update(dt); if (razmeet) razmeet.update(dt); if (kaaskorf) kaaskorf.update(dt); if (kaassan) kaassan.update(dt); if (shoarmawijk) shoarmawijk.update(dt); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (verhaal) verhaal.update(dt); if (top10) top10.update(dt); if (potjes && !mOn) potjes.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
   world.update(dt, player.position, state.step !== 'title' && !mOn && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(zaak && zaak.inside()) && !(binnen && binnen.inside()) && !(kaaskorf && kaaskorf.inside()) && !(kaassan && kaassan.inside()) && !(pahuis && pahuis.inside()) && !(henk && henk.inside()) && !isInside(player.position) && !(loods && loods.inside()) && !(venues && venues.inside())); // rain, snow and lightning on the street (js/kaasweer.js)
   { const P_ = player.position; // the song restyles inside some buildings (js/music.js setStyle), and goes back to the street version outside
     music.setStyle(mOn || tripOn() ? null : venues && venues.inClub(P_) ? 'disco' : venues && venues.inShow(P_) ? 'bollywood' : isInShop(P_) ? 'russian' : isInJoint(P_) ? 'arabic' : null); }
@@ -4916,6 +4917,18 @@ const opritX = () => Math.min(213, WALK.x1 - 3);
 let oofT = 0, opritAsk = false, tutRoute = false;
 oofVeh = fiets.adopt(oof, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: oofSolid, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } });
 function parkOofBay() { oof.position.set(OOF_BAY.x, 0, OOF_BAY.z); oof.rotation.set(0, OOF_BAY.r, 0); Object.assign(oofSolid, OOF_SOL); }
+// (2026-12-08) the route guide while driving (js/routeguide.js): the arrow over the van points at the route point of js/buurt.js,
+// and on the A10 and its 80 roads chevrons on the road show the lane to take (js/ringweg.js path())
+let routeGuide = null, rgPathT = 0, rgPath = null;
+function routeGuideTick(dt) {
+  if (!routeGuide) routeGuide = createRouteGuide({ THREE, scene });
+  const B = fiets && fiets.riding() && !(mission && mission.active) ? fiets.state : null, rt = buurt && buurt.route;
+  if (!B || !rt || state.inPC) { routeGuide.hide(); rgPath = null; return; }
+  const rw = oofDrive && oofDrive.active && oofDrive.phase === 'aring' && oofDrive.ring ? oofDrive.ring() : null;
+  if ((rgPathT -= dt) <= 0) { rgPathT = 0.2; rgPath = rw && rw.path ? rw.path(6, 110) : null; }
+  const g = fiets.current && fiets.current.g;
+  routeGuide.update(dt, { van: { x: B.x, z: B.z, y: g ? g.position.y : 0 }, target: { x: rt.x, z: rt.z }, path: rw ? rgPath : null, cam: camera, phone: IS_PHONE });
+}
 function driveOof() {
   if (!oofVeh || mission.active || tripOn() || fiets.riding() || !oof.visible) return;
   fiets.mount(oofVeh); if (fiets.current !== oofVeh) return; oofT = 0; opritAsk = false;

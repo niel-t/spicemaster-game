@@ -188,7 +188,7 @@ export function createBuurt(deps) {
   // ---------------------------------------------------------------- route beacon
   const beacon = new THREE.Group(); beacon.visible = false; scene.add(beacon);
   { const m = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.45, depthWrite: false, fog: false });
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 9, 16, 1, true), m); col.position.y = 4.5; beacon.add(col);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 9, 16, 1, true), m); col.position.y = 4.5; beacon.add(col); beacon.userData.col = col;
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.05, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.8, fog: false })); ring.position.y = 0.06; beacon.add(ring);
     const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.7, 4), new THREE.MeshBasicMaterial({ color: 0xffd36b, fog: false })); arrow.rotation.x = Math.PI; arrow.position.y = 2.6; beacon.add(arrow); beacon.userData.arrow = arrow; }
   let route = null;
@@ -207,7 +207,7 @@ export function createBuurt(deps) {
     panels();
     if (!route) return;
     const show = !deps.busy() && !deps.indoors(); beacon.visible = show;
-    const t = performance.now() / 1000; beacon.userData.arrow.position.y = 2.6 + Math.sin(t * 3) * 0.25; beacon.userData.arrow.rotation.y = t * 1.5;
+    const t = performance.now() / 1000; beacon.userData.arrow.position.y = 2.6 + Math.sin(t * 3) * 0.25; beacon.userData.arrow.rotation.y = t * 1.5; { const drive = !!(deps.riding && deps.riding()); beacon.userData.col.visible = beacon.userData.arrow.visible = !drive; } // (2026-12-08) driving: no 9 m light column across the lane (Tristan's "orange blocks"); js/routeguide.js shows the way, the ring on the road marks the spot
     if (show && Math.hypot(player.position.x - route.x, player.position.z - route.z) < 2.2) { if (route.quiet) return; if (!route.id) { deps.toast((route.name || 'HERE').toUpperCase(), 'You’re there.', 1.6); route = null; beacon.visible = false; return; } const b = byId[route.id]; route = null; beacon.visible = false; deps.toast(b.name.toUpperCase(), openToday(b, wd()) ? `Open today · ${b.hours}` : `Closed today · open ${daysText(b)}`, 2.4); deps.beep(880, 0.08, 'triangle', 0.04); }
   }
 
