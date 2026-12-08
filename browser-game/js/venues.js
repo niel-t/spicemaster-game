@@ -4,7 +4,7 @@
 //    a front seat Jossi, Eddy's friend, always there and always angling for the next dance. Tip a dancer and she comes over; the privé booth shows a lap dance up close; the paid extras happen behind a shut curtain, with a
 //    text card: no nudity, stage lingerie only.
 //  - East: TRYSHTAHN AUTO. Since 2026-11-30 its own module, js/tryshtahn.js: an Amsterdam School garage with a tower, a
-//    showroom, an office, a Papierkamer and a werkplaats, and Tryshtahn's story. He always asks Eddy double: the first time
+//    showroom, an office, aftersales (the Papierkamer until 2026-12-08) and a werkplaats, and Tryshtahn's story. He always asks Eddy double: the first time
 //    you come in, a local buys a Kombi for W 50.000 and you get quoted W 100.000 ("immigrant price").
 // state.club = { paidDay, visits, dances }, state.dealer = { seen } are saved with the game.
 import { hex01 } from './characters.js';

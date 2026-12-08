@@ -9,7 +9,8 @@
 //     golden Phantom on a podium behind a velvet rope, Tryshtahn behind a round desk in the tower. Since 2026-12-08 the
 //     building runs 9 m deeper (BACK) so the turntables stand clear of every door;
 //   · his office: herringbone parquet, the desk, the safe, the key cabinet, "Verkoper van het Jaar 2004";
-//   · de Papierkamer: "lots of paperwork" (venues.js, 2026-11-24), finally built. Archive cabinets, the fax, the coffee
+//   · aftersales (the Papierkamer until 2026-12-08): Smeerkees the Naknik sells parts and upgrades for Eddy's own cars
+//     (js below: AFTER). Before that it was "lots of paperwork" (venues.js, 2026-11-24): archive cabinets, the fax, the coffee
 //     machine that costs W 2;
 //   - the werkplaats: a two-post lift with a car up in the air, the tool wall, tyres.
 // The story (state.dealer.story = { s, d, ... }), on top of the immigrant price and the car orders (js/autobestel.js):
@@ -47,9 +48,9 @@ const BACK = 9;
 const BLD = { x0: 53.5, x1: 78.5, z0: -35 - BACK, z1: -19, h: 7.2, band: 3.4 }; // the garage; the ground floor is band high
 const SR = { x0: 53.8, x1: 70.6, z0: -27.6 - BACK, z1: -19.15 }; // showroom (16.8 x 17.45 m)
 const OF = { x0: 53.8, x1: 61.6, z0: -34.7 - BACK, z1: -27.9 - BACK }; // Tryshtahn's office
-const PK = { x0: 61.9, x1: 70.6, z0: -34.7 - BACK, z1: -27.9 - BACK }; // de Papierkamer
+const PK = { x0: 61.9, x1: 70.6, z0: -34.7 - BACK, z1: -27.9 - BACK }; // aftersales (the Papierkamer until 2026-12-08)
 const WP = { x0: 70.9, x1: 78.2, z0: -34.7 - BACK, z1: -19.15 }; // werkplaats
-const OFD = { x0: 59.0, x1: 60.4 }, PKD = { x0: 64.1, x1: 65.5 }, WPD = { z0: -22.9, z1: -20.1 }; // the doors off the showroom: office and Papierkamer behind the podium, the werkplaats in the front corner
+const OFD = { x0: 59.0, x1: 60.4 }, PKD = { x0: 64.1, x1: 65.5 }, WPD = { z0: -22.9, z1: -20.1 }; // the doors off the showroom: office and aftersales behind the podium, the werkplaats in the front corner
 const TOWER = { x: 55.5, z: -21, r: 2, h: 11.5 }; // set into the corner: its round front just touches the building line
 const DOOR = { x0: 60.05, x1: 64.45 }, ROLL = { x0: 71.6, x1: 77.6 };
 const PODIUM = { x: 62.25, z: -29.6 }; // the Phantom, centre stage, a straight run out of the glass doors
@@ -244,26 +245,26 @@ export function createDealer(deps) {
 
   // ================================================================== inside: walls, floors, rooms
   {
-    // floors: marble checker in the showroom, herringbone in the office, linoleum in the Papierkamer, concrete in the werkplaats
+    // floors: marble checker in the showroom, herringbone in the office, rubber tiles in aftersales, concrete in the werkplaats
     const floor = (R, m, rx, ry, parent = inner) => { if (m.map) m.map.repeat.set(rx, ry); const f = new THREE.Mesh(new THREE.PlaneGeometry(R.x1 - R.x0, R.z1 - R.z0), m); f.rotation.x = -Math.PI / 2; f.position.set((R.x0 + R.x1) / 2, 0.03, (R.z0 + R.z1) / 2); f.receiveShadow = true; parent.add(f); return f; }; // the back rooms only draw while Eddy is inside
     const marble = tex(256, 256, (g, w) => { const s = w / 2; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const dark = (x + y) % 2; g.fillStyle = dark ? '#1c1c20' : '#efece4'; g.fillRect(x * s, y * s, s, s); g.strokeStyle = dark ? 'rgba(255,255,255,.08)' : 'rgba(120,110,100,.22)'; g.lineWidth = 1.5; for (let k = 0; k < 3; k++) { g.beginPath(); let px = x * s + r01() * s, py = y * s; g.moveTo(px, py); for (let j = 0; j < 6; j++) { px += (r01() - 0.4) * 30; py += s / 6; g.lineTo(px, py); } g.stroke(); } } g.strokeStyle = 'rgba(42,26,16,.35)'; g.lineWidth = 1; g.strokeRect(0, 0, s, s); g.strokeRect(s, s, s, s); }, true);
     floor({ x0: SR.x0, x1: SR.x1, z0: SR.z0, z1: SR.z1 }, new THREE.MeshPhongMaterial({ map: marble, shininess: 60, specular: 0x333333 }), (SR.x1 - SR.x0) / 1.4, (SR.z1 - SR.z0) / 1.4, lot); // the showroom floor shows through the shop windows
     { const nook = new THREE.Mesh(new THREE.CircleGeometry(TOWER.r, 24, Math.PI, Math.PI), new THREE.MeshPhongMaterial({ map: marble.clone(), shininess: 60 })); nook.material.map.repeat.set(2.8, 2.8); nook.material.map.needsUpdate = true; nook.rotation.x = -Math.PI / 2; nook.position.set(TOWER.x, 0.031, TOWER.z); lot.add(nook); }
     const parquet = tex(256, 256, (g, w) => { g.fillStyle = '#5a3418'; g.fillRect(0, 0, w, w); const L = 64, Wd = 16; for (let y = -L; y < w + L; y += Wd) for (let x = -L; x < w + L; x += L) { for (const [ox, a] of [[0, 1], [L / 2, -1]]) { g.save(); g.translate(x + ox, y + (a > 0 ? 0 : Wd)); g.rotate(a * Math.PI / 4); g.fillStyle = ['#8a5428', '#7a4820', '#965e2e', '#6e401c'][Math.floor(r01() * 4)]; g.fillRect(0, 0, L * 0.7, Wd * 0.7); g.strokeStyle = 'rgba(42,26,16,.5)'; g.lineWidth = 1; g.strokeRect(0, 0, L * 0.7, Wd * 0.7); g.restore(); } } }, true);
     floor(OF, lam({ map: parquet }), (OF.x1 - OF.x0) / 1.6, (OF.z1 - OF.z0) / 1.6);
-    const lino = tex(128, 128, (g, w) => { g.fillStyle = '#5a7a5e'; g.fillRect(0, 0, w, w); for (let i = 0; i < 600; i++) { g.fillStyle = ['#4a6a4e', '#6a8a6e', '#3a5a40', '#e8e0c8'][Math.floor(r01() * 4)]; g.fillRect(r01() * w, r01() * w, 2, 2); } g.strokeStyle = 'rgba(42,26,16,.3)'; g.strokeRect(0, 0, w, w); }, true);
-    floor(PK, lam({ map: lino }), (PK.x1 - PK.x0) / 1.2, (PK.z1 - PK.z0) / 1.2);
+    const lino = tex(128, 128, (g, w) => { g.fillStyle = '#4a4c52'; g.fillRect(0, 0, w, w); g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 8; y < w; y += 16) for (let x = 8; x < w; x += 16) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } g.strokeStyle = 'rgba(20,20,24,.6)'; g.lineWidth = 2; g.strokeRect(0, 0, w, w); }, true); // the aftersales floor: grey studded rubber tiles
+    floor(PK, lam({ map: lino }), (PK.x1 - PK.x0) / 1.0, (PK.z1 - PK.z0) / 1.0);
     const conc = tex(256, 256, (g, w) => { g.fillStyle = '#8e8c88'; g.fillRect(0, 0, w, w); for (let i = 0; i < 1600; i++) { g.fillStyle = r01() < 0.5 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.07)'; g.fillRect(r01() * w, r01() * w, 2, 2); } for (let i = 0; i < 2; i++) { const x = 30 + r01() * (w - 60), y = 30 + r01() * (w - 60), r = 14 + r01() * 22; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(20,16,12,.55)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.strokeStyle = 'rgba(42,26,16,.25)'; g.lineWidth = 2; g.strokeRect(0, 0, w, w); }, true);
     floor(WP, lam({ map: conc }), (WP.x1 - WP.x0) / 4.5, (WP.z1 - WP.z0) / 4.5);
     { const y = lam({ color: 0xf2c31a }); for (const [x, z, w, d] of [[74.55, -29.3, 3.6, 0.1], [74.55, -25.1, 3.6, 0.1], [72.75, -27.2, 0.1, 4.2], [76.35, -27.2, 0.1, 4.2]]) box(w, 0.01, d, y, x, 0.04, z, lot, false); }
-    // interior walls (cream plaster, a dado line): the back of the showroom with two doors, office | Papierkamer, the werkplaats wall
+    // interior walls (cream plaster, a dado line): the back of the showroom with two doors, office | aftersales, the werkplaats wall
     { const z0 = SR.z0 - 0.3, z1 = SR.z0; inWall(SR.x0, 55.0, z0, z1); glassWall(55.0, OFD.x0, z0, z1); inWall(OFD.x1, PKD.x0, z0, z1); inWall(PKD.x1, SR.x1, z0, z1); }
     inWall(OF.x1, PK.x0, OF.z0, SR.z0 - 0.3);
     inWall(SR.x1, WP.x0, WP.z0, WPD.z0); inWall(SR.x1, WP.x0, WPD.z1, SR.z1);
     box(OFD.x1 - OFD.x0, 0.3, 0.32, plasterB, (OFD.x0 + OFD.x1) / 2, 2.35, SR.z0 - 0.15, hi, false); box(PKD.x1 - PKD.x0, 0.3, 0.32, plasterB, (PKD.x0 + PKD.x1) / 2, 2.35, SR.z0 - 0.15, hi, false); box(0.32, 0.3, WPD.z1 - WPD.z0, plasterB, 70.75, 2.6, (WPD.z0 + WPD.z1) / 2, hi, false);
     // the door signs, on the showroom side (enamel, the way the whole building is signed)
     const plate = (txt, x, y, z, ry = 0, w = 1.0) => { const t = deps.signTex([{ t: txt, size: 40 }], '#1c2a5a', '#fbf3dc', 256, 64); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.y = ry; inner.add(m); return m; };
-    plate('KANTOOR', OFD.x0 - 0.7, 1.6, SR.z0 + 0.02); plate('PAPIERKAMER', PKD.x1 + 0.8, 1.6, SR.z0 + 0.02, 0, 1.2); plate('WERKPLAATS', 70.57, 1.6, WPD.z0 - 0.75, -Math.PI / 2); plate('ALLEEN PERSONEEL', 70.93, 1.6, WPD.z0 - 0.8, Math.PI / 2, 1.3);
+    plate('ONDERDELEN & UPGRADES', 65.1, 0.62, -31.22 - BACK, 0, 2.4); plate('KANTOOR', OFD.x0 - 0.7, 1.6, SR.z0 + 0.02); plate('AFTERSALES', PKD.x1 + 0.8, 1.6, SR.z0 + 0.02, 0, 1.2); plate('WERKPLAATS', 70.57, 1.6, WPD.z0 - 0.75, -Math.PI / 2); plate('ALLEEN PERSONEEL', 70.93, 1.6, WPD.z0 - 0.8, Math.PI / 2, 1.3);
   }
 
   // ================================================================== furniture and the werkplaats: one vertex-coloured kit
@@ -305,13 +306,24 @@ export function createDealer(deps) {
     KB.cyl(0.22, 0.18, 0.38, 0xd8cfc0, 60.9, 0.19, -28.4, 10); KB.geo(new THREE.IcosahedronGeometry(0.45, 0), 0x3a7a3a, 60.9, 1.0, -28.4, 0, 0, 0, 1, 1.4, 1);
     for (const [x0, x1, z0, z1] of [[56.45, 58.75, -32.95, -31.85], [57.25, 57.95, -33.8, -33.05], [53.9, 54.9, -34.65, -33.75], [60.9, 61.5, -30.35, -29.65], [53.8, 54.75, -30.95, -29.05], [60.6, 61.2, -28.7, -28.1]]) solB(x0, x1, z0, z1);
     SPOTS.desk = V3B(57.6, -31.6); SPOTS.safe = V3B(54.4, -33.4); SPOTS.keys = V3B(60.6, -34.0); SPOTS.chairT = V3B(57.6, -33.4);
-    // the Papierkamer: three archive cabinets, ordners everywhere, the fax, the coffee machine, a little desk
-    const ORD = [0x1f4fa0, 0xc8102e, 0x2f6a3a, 0xe8b020, 0x1a1a1a, 0xd8d8d8, 0x7a2a5a];
+    // Aftersales (2026-12-08, Tristan: "what's with the book section? make it an aftersales room with a Naknik who sells parts and
+    // upgrades for the current car"; it was the Papierkamer): three steel racks of parts boxes, a navy counter with the till and the
+    // fax, Smeerkees the Naknik behind it, an engine on a stand, stacks of tyres, the coffee machine stays
+    const BOXC = [0xb08a5a, 0x9a7448, 0x1c2a5a, 0xc8102e, 0xb08a5a, 0xf2b632, 0x2a2a2e];
     for (const [i, x] of [[0, 63.2], [1, 65.8], [2, 68.4]]) { KB.box(2.2, 0.06, 0.62, 0x6a6e74, x, 0.03, -34.3); KhB.box(2.2, 2.3, 0.06, 0x6a6e74, x, 1.15, -34.62);
-      for (let sh = 0; sh < 5; sh++) { (sh * 0.45 + 0.2 > 1.05 ? KhB : KB).box(2.2, 0.03, 0.6, 0x8a8e94, x, 0.2 + sh * 0.45, -34.32); for (let j = 0; j < 22; j++) if (r01() < 0.85) (sh * 0.45 + 0.4 > 1.05 ? KhB : KB).box(0.075, 0.32, 0.28, ORD[Math.floor(r01() * ORD.length)], x - 1.03 + j * 0.095, 0.38 + sh * 0.45, -34.3 + (r01() - 0.5) * 0.06, 0, (r01() - 0.5) * 0.15); }
+      for (let sh = 0; sh < 5; sh++) { const y = 0.2 + sh * 0.45, P = y + 0.2 > 1.05 ? KhB : KB; P.box(2.2, 0.03, 0.6, 0x8a8e94, x, y, -34.32);
+        for (let j = 0; j < 6; j++) { if (r01() < 0.12) continue; const bx = x - 0.92 + j * 0.37; if ((i + sh + j) % 5 === 0) { for (let k = 0; k < 3; k++) P.cyl(0.07, 0.07, 0.2, [0x2a5a8a, 0xe8b020, 0xc8102e][k], bx - 0.1 + k * 0.1, y + 0.12, -34.3, 8); } // oil filters
+          else P.box(0.32, 0.18 + r01() * 0.14, 0.42, BOXC[Math.floor(r01() * BOXC.length)], bx, y + 0.13, -34.3 + (r01() - 0.5) * 0.06, (r01() - 0.5) * 0.12); } }
       for (const sx of [-1.1, 1.1]) KB.box(0.05, 1.05, 0.62, 0x5a5e64, x + sx, 0.52, -34.3); solB(x - 1.12, x + 1.12, -34.7, -33.95); SPOTS['kast' + i] = V3B(x, -33.4); }
-    for (let i = 0; i < 9; i++) { let x = 62.6 + r01() * 7.2; const z = -31.0 + r01() * 1.8; if (x > PKD.x0 - 0.5 && x < PKD.x1 + 0.5) x += PKD.x1 - PKD.x0 + 1.0; /* clear of the door */ const n = 2 + Math.floor(r01() * 6); for (let k = 0; k < n; k++) KB.box(0.32, 0.075, 0.28, ORD[Math.floor(r01() * ORD.length)], x + (r01() - 0.5) * 0.05, 0.04 + k * 0.078, z, (r01() - 0.5) * 0.4); solB(x - 0.2, x + 0.2, z - 0.2, z + 0.2); }
-    KB.box(1.2, 0.06, 0.6, 0x8a6a4a, 62.8, 0.74, -28.6); for (const x of [62.3, 63.3]) KB.box(0.05, 0.72, 0.55, 0x6a4a2a, x, 0.37, -28.6); KB.box(0.45, 0.2, 0.35, 0xe8e2d0, 62.6, 0.86, -28.6); KB.box(0.32, 0.02, 0.18, 0xffffff, 62.6, 0.97, -28.5, 0, -0.5); solB(62.15, 63.45, -28.95, -28.2); SPOTS.fax = V3B(62.8, -29.4);
+    // the counter: navy, a wooden top, a saffron stripe; the till, the fax, a parts catalogue, a bell
+    KB.box(5.0, 1.0, 0.7, 0x1c2a5a, 65.1, 0.5, -31.6); KB.box(5.15, 0.06, 0.82, 0x4a2a14, 65.1, 1.03, -31.6); KB.box(5.0, 0.1, 0.02, 0xf2b632, 65.1, 0.82, -31.24);
+    KB.box(0.42, 0.22, 0.36, 0x2a2a2e, 63.4, 1.17, -31.7); KB.box(0.3, 0.16, 0.03, 0x8ad0a0, 63.4, 1.34, -31.85, 0, -0.4); // the till
+    KB.box(0.45, 0.2, 0.35, 0xe8e2d0, 66.9, 1.16, -31.7); KB.box(0.32, 0.02, 0.18, 0xffffff, 66.9, 1.27, -31.6, 0, -0.5); // the fax
+    KB.box(0.42, 0.06, 0.3, 0xc8102e, 65.6, 1.09, -31.45, 0.2); KB.cyl(0.07, 0.08, 0.06, 0xd8a83a, 64.6, 1.09, -31.45, 10); // the catalogue and the bell
+    solB(62.55, 67.65, -32.0, -31.2); SPOTS.fax = V3B(66.9, -30.6); SPOTS.balie = V3B(65.1, -30.55);
+    // an engine on a stand (the block, the rocker cover, the red stand), stacks of tyres either side of the door
+    { const ex = 69.3, ez = -30.6; KB.box(0.08, 0.7, 0.08, 0xc8102e, ex, 0.35, ez); KB.box(0.9, 0.06, 0.6, 0xc8102e, ex, 0.03, ez); KB.box(0.75, 0.5, 0.55, 0x4a4e56, ex, 0.95, ez); KB.box(0.7, 0.12, 0.3, 0xc8102e, ex, 1.26, ez); KB.cyl(0.18, 0.18, 0.06, 0x2a2a2e, ex + 0.4, 0.95, ez, 14, 0, 0, Math.PI / 2); solB(ex - 0.5, ex + 0.5, ez - 0.35, ez + 0.35); }
+    for (const [tx, tz, n] of [[62.5, -28.7, 4], [63.3, -28.5, 3], [69.9, -32.4, 5]]) { for (let k = 0; k < n; k++) KB.cyl(0.33, 0.33, 0.22, 0x1a1a1c, tx, 0.11 + k * 0.23, tz, 14); KB.cyl(0.18, 0.18, 0.02, 0xc8ccd2, tx, n * 0.23 + 0.005, tz, 10); solB(tx - 0.35, tx + 0.35, tz - 0.35, tz + 0.35); }
     KB.box(0.6, 0.9, 0.5, 0x2a2a2e, 70.1, 0.45, -28.5); KB.box(0.55, 0.6, 0.45, 0x8a1e14, 70.1, 1.2, -28.5); KB.box(0.12, 0.08, 0.1, 0xfbf3dc, 70.1, 1.0, -28.2); solB(69.75, 70.45, -28.8, -28.2); SPOTS.koffie = V3B(69.6, -29.1);
     // the werkplaats: the two-post lift (its car comes later), the bench and tool wall, tyres, drums, the compressor
     for (const x of [72.6, 76.5]) { K.box(0.36, 3.0, 0.4, 0xc8102e, x, 1.5, -27.2); K.box(0.6, 0.06, 0.6, 0x3a3a3e, x, 0.03, -27.2); sol(x - 0.25, x + 0.25, -27.45, -26.95); }
@@ -343,7 +355,7 @@ export function createDealer(deps) {
     wallPic(keysT, 0.85, 1.15, 60.6, 1.55, -34.55 - BACK);
     const map = tex(256, 192, (g, w, h) => { g.fillStyle = '#e8dcc0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5a8ab8'; g.lineWidth = 6; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(w / 2, h + 20, 60 + i * 34, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); } g.fillStyle = '#c8102e'; g.beginPath(); g.arc(196, 70, 6, 0, 7); g.fill(); g.fillStyle = INK; g.font = '700 14px Georgia, serif'; g.fillText('KAASLAND', 12, 22); g.font = 'italic 11px Georgia, serif'; g.fillText('waar staat mijn auto?', 120, 182); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2); });
     wallPic(map, 1.6, 1.2, 53.82, 1.6, -32.5 - BACK, Math.PI / 2);
-    const memo = tex(256, 160, (g, w, h) => { g.fillStyle = '#f4f0e0'; g.fillRect(0, 0, w, h); g.fillStyle = INK; g.font = '700 22px Georgia, serif'; g.fillText('PAPIERKAMER', 14, 34); g.font = 'italic 15px Georgia, serif'; ['1. Niets weggooien.', '2. Niets terugvinden.', '3. Zie regel 1.'].forEach((l, i) => g.fillText(l, 18, 70 + i * 26)); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2); });
+    const memo = tex(256, 160, (g, w, h) => { g.fillStyle = '#f4f0e0'; g.fillRect(0, 0, w, h); g.fillStyle = INK; g.font = '700 22px Georgia, serif'; g.fillText('AFTERSALES', 14, 34); g.font = 'italic 15px Georgia, serif'; ['1. Geen garantie.', '2. Zie regel 1.', '3. Koffie W 2, ook voor locals.'].forEach((l, i) => g.fillText(l, 18, 70 + i * 26)); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2); });
     wallPic(memo, 0.9, 0.56, PKD.x1 + 1.4, 1.5, SR.z0 - 0.33, Math.PI);
   }
 
@@ -468,11 +480,85 @@ export function createDealer(deps) {
     const g = dressCar(M.id, deps.makeCar({ profile: M.prof, paint: M.paint, rand: () => 0.5 })); g.position.set(b.x, 0, b.z); g.rotation.y = i ? Math.PI : 0; scene.add(g);
     const sol = solid(b.x - (g.userData.half || 2.4), b.x + (g.userData.half || 2.4), b.z - (g.userData.width || 1.8) / 2, b.z + (g.userData.width || 1.8) / 2);
     const f = deps.fiets && deps.fiets(); const v = f ? f.adopt(g, { kind: 'car', name: `Jouw ${M.name}`, own: true, solid: sol, half: g.userData.half, width: g.userData.width }) : null;
-    return (ownCars[id] = { g, v, sol });
+    ownCars[id] = { g, v, sol }; applyMods(id); return ownCars[id];
   }
+
+  // ================================================================== aftersales: Smeerkees the Naknik, parts and upgrades for Eddy's own cars
+  // (2026-12-08, Tristan: "an aftersales room with a naknik there who sells parts and upgrades for the current car"). The current
+  // car is the one of Eddy's own (the Tryshtahn cars he bought, and the Phantom once it is his) he drove last; another one is a
+  // click away. Performance parts change how it drives in the street (bikes.js reads v.k), the respray and the wing show.
+  // The van stays Garage Mo's patient (js/garage.js). Saved in ST().mods[id] and ST().curCar.
+  const smeer = deps.makeNaknik ? deps.makeNaknik() : deps.makePerson(LOOKS.inspector, 0.8); smeer.position.set(65.1, 0.03, -32.6 - BACK + DZ); smeer.rotation.y = 0; smeer.visible = false; scene.add(smeer);
+  const BASEK = { kombi: { vmax: 16, acc: 7.5, brake: 17, turn: 1.6, grip: 3 }, zuid: { vmax: 21, acc: 10.5, brake: 21, turn: 1.95, grip: 3.4 }, urus: { vmax: 22, acc: 10, brake: 20, turn: 1.6, grip: 3.3 }, rolls: { vmax: 19, acc: 8, brake: 17, turn: 1.35, grip: 3 } };
+  const PARTS = [
+    { id: 'motor', name: 'Engine tuning', max: 2, price: [3000, 8000], say: ['Stage one. A chip, a louder air filter, a sticker. Ten percent more top speed. The sticker is free.', 'Stage two. I opened her up. Do not ask what I put in. Twenty percent. Do not ask.'] },
+    { id: 'uitlaat', name: 'Sports exhaust', price: [2000], say: ['Sports exhaust. She pulls harder off the line, and the whole kade hears you coming. Also the politie. Mostly the politie.'] },
+    { id: 'banden', name: 'Sports tyres', price: [2500], say: ['Sticky tyres. Tighter corners, less sliding on the cobbles. In the rain, still sliding. It is Kaasland.'] },
+    { id: 'remmen', name: 'Big brakes', price: [1800], say: ['Drilled discs, red callipers. She stops before the bollard now. Usually.'] },
+    { id: 'spoiler', name: 'Rear wing', price: [1500], say: ['The wing. Does nothing at forty. Does nothing at a hundred. Looks like everything.'] },
+    { id: 'kleur', name: 'Respray', price: [1200], again: true },
+  ];
+  const COLOURS = [['Saffraangeel', 0xf2b632], ['Grachtgroen', 0x2f6a4a], ['Nachtblauw', 0x1c2a5a], ['Shoarma-rood', 0xb0201a], ['Parelwit', 0xf2f0ea], ['Matzwart', 0x1a1a1e], ['Kaasoranje', 0xe87a1a]];
+  const partPrice = (P, lvl) => P.price[Math.min(lvl, P.price.length - 1)] * MX * (localPrice() ? 1 : 2); // the same two columns as the front
+  const mods = (id) => { const s = ST(); if (!s.mods || typeof s.mods !== 'object') s.mods = {}; return s.mods[id] || (s.mods[id] = {}); };
+  function kOf(id) { const b = BASEK[id] || BASEK.kombi, m = mods(id), st = m.motor | 0;
+    return { vmax: b.vmax * (1 + 0.1 * st) + (m.uitlaat ? 0.8 : 0), acc: b.acc * (m.uitlaat ? 1.25 : 1) * (1 + 0.06 * st), brake: b.brake + (m.remmen ? 7 : 0), turn: b.turn * (m.banden ? 1.12 : 1), grip: b.grip + (m.banden ? 1.4 : 0), rev: -5, r: 0.95, nose: 1.45 }; }
+  function myCars() { const L = OWNABLE.filter((M) => ST().owned.includes(M.id) && ownCars[M.id]).map((M) => ({ id: M.id, name: M.name, g: ownCars[M.id].g, v: ownCars[M.id].v }));
+    if (ST().phantom === 'eddy' && phantom) L.push({ id: 'rolls', name: 'Gouden Phantom', g: phantom, v: phantomV }); return L; }
+  function addWing(id, g) {
+    if (g.userData.wing) return; const half = g.userData.half || 2.4, W = (g.userData.width || 1.8) * 0.86; // car frame: nose at +x
+    const S = { kombi: [0.32, 1.53, 1], urus: [0.55, 1.28, 1], zuid: [0.35, 0.98, 0], rolls: [0.45, 1.36, 0] }[id] || [0.4, 1.1, 0], roof = !!S[2], x = -half + S[0], y = S[1]; // the Kombi and the Uruskaas get a roof spoiler, the others a wing on the boot
+    const m = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: 0.3, metalness: 0.35 }), w = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.045, W), m); blade.position.set(x, y + (roof ? 0 : 0.2), 0); blade.rotation.z = 0.08; w.add(blade);
+    if (!roof) for (const z of [-W * 0.32, W * 0.32]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.04), m); st.position.set(x + 0.05, y + 0.09, z); w.add(st); }
+    g.add(w); g.userData.wing = w; }
+  function applyMods(id) {
+    const c = myCars().find((q) => q.id === id); if (!c) return; const m = mods(id);
+    if (c.v) { c.v.k = Object.assign(c.v.k || {}, kOf(id)); }
+    const pm = c.g.userData.paint; if (pm && m.kleur != null) { pm.color.setHex(m.kleur); if (pm.emissive) pm.emissive.setHex(0x000000); }
+    if (m.spoiler) addWing(id, c.g);
+  }
+  const kmh = (id) => Math.round(kOf(id).vmax * 3.6);
+  const SMEER_IDLE = ['Parts, upgrades, coffee. The coffee is the only thing here that is not an upgrade.', 'Tryshtahn sells you the car. I sell you the car again, one bolt at a time.', 'Bryan sends people back here crying. I give them a rag. The rag is also for sale.',
+    'Your van? That is Garage Mo\'s patient. I do not touch vans. Vans have feelings.', 'Everything on these shelves fits every car. With a hammer.'];
+  function smeerTalk() {
+    const cars = myCars();
+    if (!cars.length) return dialogue([['Smeerkees', 'Aftersales, Smeerkees, Naknik of the parts. Parts and upgrades, for your car.'], ['Eddy Jr.', 'I have a van.'], ['Smeerkees', 'The Oofmobiel? That is Garage Mo\'s patient, I do not touch vans. Buy a real car on the floor, Bryan will cry with joy. Then come back and we make it faster.']]);
+    let cur = cars.find((q) => q.id === ST().curCar) || cars[cars.length - 1];
+    const menu = () => {
+      const m = mods(cur.id), opts = [], acts = [];
+      for (const P of PARTS) {
+        const lvl = m[P.id] | 0, max = P.max || 1;
+        if (P.again) { opts.push(`${P.name} (${fmt(partPrice(P, 0))})`); acts.push(() => respray(P)); continue; }
+        if (lvl >= max) { opts.push(`✓ ${P.name}${max > 1 ? ' stage ' + max : ''}: fitted`); acts.push(() => dialogue([['Smeerkees', 'Already on there. I can fit it twice, but then you pay twice and it does nothing twice.']], menu)); continue; }
+        const p = partPrice(P, lvl); opts.push(`${P.name}${max > 1 ? ' stage ' + (lvl + 1) : ''} (${fmt(p)})`); acts.push(() => buyPart(P, lvl, p));
+      }
+      if (cars.length > 1) { opts.push('Another car'); acts.push(() => choice('Smeerkees', 'Which one goes on the lift?', [...cars.map((q) => q.name), 'Never mind'], (i) => { if (i < cars.length) { cur = cars[i]; ST().curCar = cur.id; save(); } menu(); })); }
+      opts.push('Just looking'); acts.push(() => dialogue([['Smeerkees', pick(SMEER_IDLE)]]));
+      choice('Smeerkees', `<i>Smeerkees wipes his hands on a rag that makes them dirtier.</i> Your <b>${cur.name}</b>: top ${kmh(cur.id)} km/u in the street. ${localPrice() ? 'Local price, Tryshtahn says. He went home early.' : 'Same price list as the front. You know which column.'}`, opts, (i) => acts[i] && acts[i]());
+    };
+    const buyPart = (P, lvl, p) => {
+      if (state.money < p) return dialogue([['Smeerkees', `${fmt(p)}. You have ${fmt(state.money)}. I can fit half a part. Which half?`]], menu);
+      addMoney(-p); mods(cur.id)[P.id] = lvl + 1; save(); applyMods(cur.id); beep(220, 0.06, 'square', 0.04); setTimeout(() => beep(330, 0.08, 'square', 0.04), 120);
+      dialogue([['Smeerkees', P.say[Math.min(lvl, P.say.length - 1)]]], () => { toast('AFTERSALES', `${P.name}${(P.max || 1) > 1 ? ' stage ' + (lvl + 1) : ''} on your ${cur.name}${P.id === 'spoiler' ? '' : ` (top ${kmh(cur.id)} km/u)`}. It waits in its bay at the kerb.`, 3.5); menu(); });
+    };
+    const respray = (P) => {
+      const p = partPrice(P, 0);
+      choice('Smeerkees', `Respray, ${fmt(p)}. I do it in the werkplaats overnight. Overnight is twenty seconds. Which colour?`, [...COLOURS.map((c) => c[0]), 'Keep it'], (i) => {
+        if (i >= COLOURS.length) return menu();
+        if (state.money < p) return dialogue([['Smeerkees', 'Paint costs money. Primer is free, but then it is grey. You do not want grey.']], menu);
+        addMoney(-p); mods(cur.id).kleur = COLOURS[i][1]; save(); applyMods(cur.id); beep(520, 0.1, 'sine', 0.04);
+        dialogue([['Smeerkees', `${COLOURS[i][0]}. ${pick(['Beautiful. I would almost buy it myself. I cannot, I work here.', 'It is still wet. Do not lean on it. Do not let Bryan lean on it.', 'Same car, new car. That is aftersales.'])}`]], menu);
+      });
+    };
+    menu();
+  }
+  addInteract({ pos: () => (inRect(player.position, PK) && !KEUR.on ? SPOTS.balie : far), r: 1.7, enabled: () => inRect(player.position, PK) && !KEUR.on, label: () => 'Smeerkees · parts & upgrades', act: smeerTalk });
+  let lastRide = null;
+  function trackCurrent() { const f = deps.fiets && deps.fiets(), c = f && f.current; if (c === lastRide) return; lastRide = c; if (!c) return; const q = myCars().find((x) => x.v === c); if (q && ST().curCar !== q.id) { ST().curCar = q.id; save(); } }
   let ownedReady = false;
   const ownedTick = () => { if (ownedReady || !(deps.fiets && deps.fiets())) return; ownedReady = true; for (const id of ST().owned) spawnOwned(id); if (ST().phantom === 'eddy' || K3.drive) adoptPhantom(); };
-  function adoptPhantom() { const f = deps.fiets && deps.fiets(); if (!f || phantomV) return; phantomV = f.adopt(phantom, { kind: 'car', name: ST().phantom === 'eddy' ? 'Jouw Gouden Phantom' : 'Gouden Phantom', own: true, solid: phantomSol, half: phantom.userData.half || 2.85, width: phantom.userData.width || 2.0, enabled: () => K3.drive || ST().phantom === 'eddy' }); }
+  function adoptPhantom() { const f = deps.fiets && deps.fiets(); if (!f || phantomV) return; phantomV = f.adopt(phantom, { kind: 'car', name: ST().phantom === 'eddy' ? 'Jouw Gouden Phantom' : 'Gouden Phantom', own: true, solid: phantomSol, half: phantom.userData.half || 2.85, width: phantom.userData.width || 2.0, enabled: () => K3.drive || ST().phantom === 'eddy' }); if (ST().phantom === 'eddy') applyMods('rolls'); }
   function buy(M, who = 'Tryshtahn') {
     const p = myPrice(M), B = who === 'Bryan';
     if (ST().owned.includes(M.id)) return dialogue([[who, 'You already have one! In your bay, out front. Polished it myself. With my sleeve.']]);
@@ -483,7 +569,7 @@ export function createDealer(deps) {
       addMoney(-p); ST().owned.push(M.id); save(); spawnOwned(M.id); const st = deps.stats && deps.stats(); if (st && st.add) try { st.add('carsBought'); } catch (e) { /* older stats */ }
       dialogue(B ? [['Bryan', pick([`SOLD! The ${M.name}! Two fingers up, friend, that's a victory!`, `Keys to the ${M.name}. Drive it like you stole it. Don't steal it.`, `The ${M.name} is yours. I'd cry, but I'm a professional.`])], ['Bryan', 'She\'s in your bay at the kerb, right out front. Tell your friends. Tell your enemies, I\'m not picky.']]
         : [['Tryshtahn', pick(['Congratulations! Papers, keys, a free air freshener. Pine. The pine is local.', 'Mazzel! She is yours. In your bay outside, the one with your name. I painted it myself.'])], ['Tryshtahn', 'Your bay at the kerb, right in front. Take her whenever you want, bring her back whenever you want. Parking is free. For customers.']],
-        () => toast('GEKOCHT', `The ${M.name} is yours (${fmt(p)}). It waits in your bay at the kerb by the showroom.`, 4));
+        () => toast('GEKOCHT', `The ${M.name} is yours (${fmt(p)}). It waits in your bay at the kerb by the showroom. Smeerkees in aftersales sells parts and upgrades for it.`, 5));
     });
   }
 
@@ -493,10 +579,10 @@ export function createDealer(deps) {
   const SEARCH = [ // the places a kentekenbewijs could be (three of them are, every time)
     { k: 'desk', at: () => SPOTS.desk, r: 1.4, label: 'Office desk · search the drawers', miss: ['Seventeen pens. All from other dealerships.', 'A bag of pepermuntjes and a parking ticket from 2009. Unpaid.'] },
     { k: 'safe', at: () => SPOTS.safe, r: 1.3, label: 'The safe · try the handle', miss: ['Locked. Of course. There is a note on it: "code = verjaardag". Whose birthday?', 'Locked. You hear something rattle inside. Probably cash. Probably not papers.'] },
-    { k: 'kast0', at: () => SPOTS.kast0, r: 1.4, label: 'Archive cabinet A · dig', miss: ['Ordner "1998". Empty. Somebody wrote "Henk weet het" on the spine.', 'Ordners labelled BELASTING. They are full of takeaway menus.'] },
-    { k: 'kast1', at: () => SPOTS.kast1, r: 1.4, label: 'Archive cabinet B · dig', miss: ['Warranty cards for cars that do not exist. Very detailed ones.', 'A folder called "NIET OPENEN". Eddy does not open it.'] },
-    { k: 'kast2', at: () => SPOTS.kast2, r: 1.4, label: 'Archive cabinet C · dig', miss: ['Fax paper. Kilometres of fax paper. All of it says "BEL MIJ".', 'A photo of Tryshtahn shaking hands with a man in a crown. The crown is cardboard.'] },
-    { k: 'fax', at: () => SPOTS.fax, r: 1.3, label: 'The fax machine · check the tray', miss: ['A fax from Belgium: "Waar is mijn auto?" Underlined three times.', 'The fax prints one word as you watch: "MORGEN". Then it stops.'] },
+    { k: 'kast0', at: () => SPOTS.kast0, r: 1.4, label: 'Parts rack A · dig', miss: ['Brake pads for a Kombi, a Zuidwester and a car labelled "de Belg". No papers.', 'A box of spark plugs. Under it, another box of spark plugs.'] },
+    { k: 'kast1', at: () => SPOTS.kast1, r: 1.4, label: 'Parts rack B · dig', miss: ['Warranty cards for cars that do not exist. Very detailed ones.', 'A box marked "NIET OPENEN". It ticks. Eddy does not open it.'] },
+    { k: 'kast2', at: () => SPOTS.kast2, r: 1.4, label: 'Parts rack C · dig', miss: ['Oil filters. Hundreds of them. Smeerkees counts them every morning, out loud.', 'A photo of Tryshtahn shaking hands with a man in a crown. The crown is cardboard.'] },
+    { k: 'fax', at: () => SPOTS.fax, r: 1.3, label: 'The fax on the aftersales counter · check the tray', miss: ['A fax from Belgium: "Waar is mijn auto?" Underlined three times.', 'The fax prints one word as you watch: "MORGEN". Then it stops.'] },
     { k: 'koffie', at: () => SPOTS.koffie, r: 1.3, label: 'Coffee machine · look behind it', miss: ['A sticker: "KOFFIE W 2". Behind the machine, a second sticker: "W 2,50".', 'Dust. A lot of dust. And one stroopwafel, fossilised.'] },
     { k: 'toolbox', at: () => SPOTS.toolbox, r: 1.4, label: 'Werkplaats toolbox · rummage', miss: ['Spanners, a kroket in its paper, a Volendam bus timetable.', 'Somebody\'s lunch. He wrote "AFBLIJVEN" on it. In three languages.'] },
     { k: 'phantom', at: () => V3(PODIUM.x + 1.3, PODIUM.z + 1.0), r: 1.6, label: 'The Phantom · open the glovebox', miss: ['A box of tissues and a cassette: "Bhangra Hits 1994". Not papers.', 'The glovebox is full of other people\'s sunglasses.'] },
@@ -569,7 +655,7 @@ export function createDealer(deps) {
     'Rule of the floor: never buy from Tryshtahn on a Monday. Buy from me. Any day. Every deal\'s a win.', 'The car on the lift in the werkplaats? Don\'t ask. I don\'t do grease, friend. I do smiles.'];
   function bryanTalk() {
     const s = ST();
-    if (KEUR.on) return dialogue([['Bryan', pick(['Papers? Friend, I sell the dream, the paperwork is my cousin\'s problem. Try the office. And the Papierkamer. And the werkplaats. Good luck!', 'Inspecteur! Can I interest you in a test drive? No? A stroopwafel? Two fingers up! ...Eddy, GO.'])]]);
+    if (KEUR.on) return dialogue([['Bryan', pick(['Papers? Friend, I sell the dream, the paperwork is my cousin\'s problem. Try the office. And aftersales. And the werkplaats. Good luck!', 'Inspecteur! Can I interest you in a test drive? No? A stroopwafel? Two fingers up! ...Eddy, GO.'])]]);
     if (!metBryan()) {
       return dialogue([
         ['Bryan', 'Hey hey HEY! Bryan, Tryshtahn Auto, and you just made the best decision of your life by walking in. Two fingers up, friend: one for the car, one for the price!'],
@@ -665,14 +751,14 @@ export function createDealer(deps) {
   function talk() {
     const s = ST();
     if (!D().seen) return firstVisit();
-    if (KEUR.on) { if (KEUR.found >= 3) return keurEnd(true); return dialogue([['Tryshtahn', `${pick(['Inspecteur! Have you seen our coffee machine? It is from Italy. Well. Utrecht.', 'Another stroopwafel, inspecteur? They are warm. I warmed them. With my hands.', 'The papers are coming, inspecteur! My assistant is... organising them. Alphabetically. In Hebrew.'])}`], ['Tryshtahn', `(whispering) Eddy! ${3 - KEUR.found} more! Office, Papierkamer, werkplaats, anywhere! GO!`]]); }
+    if (KEUR.on) { if (KEUR.found >= 3) return keurEnd(true); return dialogue([['Tryshtahn', `${pick(['Inspecteur! Have you seen our coffee machine? It is from Italy. Well. Utrecht.', 'Another stroopwafel, inspecteur? They are warm. I warmed them. With my hands.', 'The papers are coming, inspecteur! My assistant is... organising them. Alphabetically. In Hebrew.'])}`], ['Tryshtahn', `(whispering) Eddy! ${3 - KEUR.found} more! Office, aftersales, werkplaats, anywhere! GO!`]]); }
     if (K3.drive) return dialogue([['Tryshtahn', 'Why are you still talking to me? The Phantom! The kerb! The zeil! Eight o\'clock!']]);
     if (canKeur()) {
       return dialogue([
         ['Tryshtahn', 'Eddy! Thank God. Do not look now. That man by the Zuidwester. Grey suit. Clipboard.'],
         ['Tryshtahn', 'KDW. Kaaslandse Dienst Wegverkeer. A keuring. He wants the kentekenbewijzen of all three cars. Now.'],
         ['Eddy Jr.', 'So give him the papers.'],
-        ['Tryshtahn', 'The papers are... in the building. Somewhere. Office, Papierkamer, werkplaats, I am not a filing person, Eddy, I am a people person!'],
+        ['Tryshtahn', 'The papers are... in the building. Somewhere. Office, aftersales, werkplaats, I am not a filing person, Eddy, I am a people person!'],
         ['Tryshtahn', 'I keep him busy. Stroopwafels, small talk, my cousin\'s holiday photos. You find three kentekenbewijzen. Quickly. Bring them to me.'],
       ], () => { inspector.visible = true; keurStart(); });
     }
@@ -713,10 +799,10 @@ export function createDealer(deps) {
   document.body.appendChild(hud);
   const INSP_WP = [[64.8, -21.0], [67.6, -22.0], [68.8, -21.0], [62.3, -20.6], [58.8, -21.6], [57.0, -22.0]];
   function update(dt) {
-    t += dt; if (nagT > 0) nagT -= dt; ownedTick();
+    t += dt; if (nagT > 0) nagT -= dt; ownedTick(); trackCurrent();
     const p = player.position, inside = inB(p);
-    if (inside !== wasIn) { wasIn = inside; hi.visible = !inside; inner.visible = inside; bryan.visible = inside || KEUR.on; if (phantom && !K3.drive && (ST().phantom || 'home') === 'home') phantom.visible = inside; light.intensity = inside ? 1.5 : 0; }
-    if (deps.animate) { deps.animate(tryshtahn, dt); if (bryan.visible) { PEACE.t += dt; const ph = PEACE.t % 7; PEACE.w = ph < 0.4 ? ph / 0.4 : ph < 2.2 ? 1 : ph < 2.6 ? (2.6 - ph) / 0.4 : 0; bryanWalk(dt, inside); } if (buyer.visible) deps.animate(buyer, dt); if (inspector.visible) deps.animate(inspector, dt); if (bailiff.visible) deps.animate(bailiff, dt); }
+    if (inside !== wasIn) { wasIn = inside; hi.visible = !inside; inner.visible = inside; bryan.visible = inside || KEUR.on; smeer.visible = inside; if (phantom && !K3.drive && (ST().phantom || 'home') === 'home') phantom.visible = inside; light.intensity = inside ? 1.5 : 0; }
+    if (deps.animate) { deps.animate(tryshtahn, dt); if (bryan.visible) { PEACE.t += dt; const ph = PEACE.t % 7; PEACE.w = ph < 0.4 ? ph / 0.4 : ph < 2.2 ? 1 : ph < 2.6 ? (2.6 - ph) / 0.4 : 0; bryanWalk(dt, inside); } if (buyer.visible) deps.animate(buyer, dt); if (smeer.visible) deps.animate(smeer, dt); if (inspector.visible) deps.animate(inspector, dt); if (bailiff.visible) deps.animate(bailiff, dt); }
     for (const c of cars) c.spin.rotation.y += dt * 0.25;
     if (Math.hypot(p.x - 62.25, p.z + 6.5) < 7 && !D().seen && !D().hinted) { D().hinted = 1; toast('TRYSHTAHN AUTO', 'Somebody is buying a car inside. Walk in and listen.', 3); }
     for (const fg of [FLAG.a, FLAG.b]) if (fg) { const pa = fg.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const u = Math.abs(pa.getX(i)) + Math.abs(pa.getY(i)); pa.setZ(i, Math.sin(t * 3 + u * 3) * 0.08 * u); } pa.needsUpdate = true; }
@@ -744,7 +830,7 @@ export function createDealer(deps) {
     if (inside && canBailiff() && !state.inDialogue && !KEUR.on) bailiffScene();
   }
   function objective() {
-    if (KEUR.on) return KEUR.found >= 3 ? 'Bring the three kentekenbewijzen to <b>Tryshtahn</b>, before the inspector runs out of stroopwafels.' : `<b>De Keuring</b>: find <b>${3 - KEUR.found}</b> more kentekenbewijs${3 - KEUR.found === 1 ? '' : 'zen'} in Tryshtahn's office, the Papierkamer or the werkplaats. ${Math.max(0, Math.ceil(KEUR.t))} s left.`;
+    if (KEUR.on) return KEUR.found >= 3 ? 'Bring the three kentekenbewijzen to <b>Tryshtahn</b>, before the inspector runs out of stroopwafels.' : `<b>De Keuring</b>: find <b>${3 - KEUR.found}</b> more kentekenbewijs${3 - KEUR.found === 1 ? '' : 'zen'} in Tryshtahn's office, aftersales or the werkplaats. ${Math.max(0, Math.ceil(KEUR.t))} s left.`;
     if (K3.drive) { const f = deps.fiets && deps.fiets(); return f && phantomV && f.current === phantomV ? 'Drive the <b>golden Phantom</b> down the kade and park it at the kerb outside <b>your warehouse</b> (the green marker).' : 'Get in the <b>golden Phantom</b> on the podium and drive it out through the glass doors.'; }
     return '';
   }
@@ -759,5 +845,5 @@ export function createDealer(deps) {
 
   const inside = () => inB(player.position);
   return { update: update2, inside, inShow, onLot, objective, tryshtahn, bryan, cars, show: { ...BLD, cx: 62.25, cz: -27.5 }, phantom: () => phantom, phantomV: () => phantomV, ST,
-    test: { lot, hi, inner, occ, keurStart, keurEnd, KEUR, SEARCH, phantomTalk, phantomDelivered, bailiffScene, ereScene, buy, spawnOwned, placePhantom, K3, canKeur, canPhantom, canBailiff, canEre, SPOTS, HIDE, adoptPhantom } };
+    test: { lot, hi, inner, occ, keurStart, keurEnd, KEUR, SEARCH, phantomTalk, phantomDelivered, bailiffScene, ereScene, buy, spawnOwned, smeerTalk: () => smeerTalk(), smeer, mods, kOf, applyMods, myCars, placePhantom, K3, canKeur, canPhantom, canBailiff, canEre, SPOTS, HIDE, adoptPhantom } };
 }
