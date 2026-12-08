@@ -28,6 +28,7 @@ export const TIPS = {
   'tab:woning': ['Woning', 'Your own place upstairs. Furniture is not just pretty, bro: every piece gives a little perk.'],
   'tab:bank': ['My Wilders', 'Your money, your <b>rank</b> and your property. Rank comes from reputation: clients paying, raids, jobs. Higher rank, better gear and better parts.'],
   mission: ['First raid', '<b>Mouse</b> aims, <b>click</b> or <b>F</b> attacks. <b>1 2 3</b> weapons, <b>R</b> reload, <b>E</b> grab and throw. Three hits and you\'re down: <b>Backspace</b> tries again. Clear the floor and the joint is yours.'],
+  shield: ['Tray shields', 'Bro, see the guy with the <b>copper tray</b>? It stops bullets from the front, until it buckles. He turns slow: <b>walk round him</b> and shoot his side or back. Or a <b>grenade</b>, or the Maboota: one hit and he reels, two and the tray goes flying.'], // gameplay audit R10
   remix: ['Remix raid', 'A joint you already own, but tonight it\'s different: other rules, other score. Stash jobs on the Klusbord pay for these.'],
   heist: ['Nachtklus', 'Stay out of the light and the sight cones. Walking is quiet, <b>Shift</b> is loud, shots are very loud. <b>N</b> for night vision if you have it. Full bag? Back to the van.'],
   siege: ['Spice war', 'They\'re coming for the warehouse. Three waves through the doors. Keep them away from the Naknikim under the tables. A barricade and an oil drum help.'],
@@ -40,7 +41,7 @@ export const TIPS = {
   phone: ['Phone', 'Your phone is ringing, bro. Press <b>T</b> to answer. Hakan wants kipkraud: say yes and I bring it tomorrow, if there\'s Kip Shoarma in stock.'],
   razim: ['Razim', 'That\'s Razim, bro. He wants shoarma. He always wants shoarma. His texts are under <b>Razim</b> in the Shmokia (<b>T</b>). Reply or don\'t, he texts again anyway.'],
   henk: ['Henk Cijfer', 'Henk, bro. Your bookkeeper, with a Porsjee. He is in the Shmokia now: call him for tomorrow&#39;s prices. Before the tax inspector comes, go to his office on the kade and let him <b>do your books</b>: the fine on cash drops to a fifth.'],
-  mcwey: ['McWey', 'McWey, bro. Account manager at Kaapra, hates it, and scrolls Kaasplaats for cars and Kaaslex watches he cannot afford. Tap a <b>link</b> and tell him what you think: nice, sensible or blunt, your call. And no, he never comes to you. You go to him.'],
+  mcwey: ['McWey', 'McWey, bro. Account manager at Kaapra, drives the same matte-grey Kaapra Formaggio everywhere, talks about his manager Erik and a hundred colleagues you have never met, and scrolls Kaasplaats for cars and Kaaslex watches he cannot afford. Tap a <b>link</b> and tell him what you think: nice, sensible or blunt, your call. And no, he never comes to you. You go to him.'],
   razimVisit: ['Razim, in person', 'Bro, he just shows up. Buy him a broodje and he goes home happy. Say you\'re working and he follows you around all day. I\'m only telling you.'],
   maboota: ['Put it away, bro', 'Somebody saw your stick and called the cops. On the street the <b>Maboota</b> stays holstered (<b>1</b>). Take it out on a mission, not in front of tourists. Hit somebody out here and they call for sure.'],
   wijkagent: ['Wijkagent', "That's Bakker, the wijkagent. First two times it's just a chat, bro. After that it's fines, and if you lie they search the warehouse and take spice. And the gangs hear about it."],
@@ -63,6 +64,7 @@ const TOUCH_TIPS = {
   heist: 'Stay out of the light and the sight cones. Walking is quiet, <b>SPRINT</b> is loud, shots are very loud. <b>NACHTZICHT</b> for night vision if you have it. Full bag? Back to the van.',
   drive: 'You drive it yourself now, bro. <b>GAS</b> drives, <b>REM</b> brakes and backs up, slide your thumb on the bar to steer, <b>CLAXON</b> honks. The roads are the ones on the map: an 80 road from the end of the kade up to the <b>A10</b>, the ring round the city both ways, and an 80 road from every afrit into its district. Follow the yellow light and the blue signs. A wrong afrit is no drama: over the viaduct and back on.',
   phone: "Your phone is ringing, bro. <b>Tap the phone</b> to answer. Hakan wants kipkraud: say yes and I bring it tomorrow, if there's Kip Shoarma in stock.",
+  shield: 'Bro, see the guy with the <b>copper tray</b>? It stops bullets from the front, until it buckles. He turns slow: <b>walk round him</b> and shoot his side or back. Or a <b>GRANAAT</b>, or <b>SLAAN</b> with the Maboota: one hit and he reels, two and the tray goes flying.',
   shmokia: 'Your phone. Call people, trade a bit. The <b>SHMOKIA</b> button opens it, <b>C</b> goes back and closes it.',
 };
 export function createTips(d) {
@@ -94,7 +96,7 @@ export function createTips(d) {
     const k = queue.splice(qi, 1)[0], t = TIPS[k]; if (!t || stale(k)) return next(); // a Chapter 0 step the player already left
     if (!el) build();
     cur = k; life = 9 + t[1].replace(/<[^>]+>/g, '').length / 14; // reading time
-    el.classList.toggle('st-fight', k === 'mission'); // the raid's controls stay up through fight focus (gameplay audit G4; js/fightfocus.js)
+    el.classList.toggle('st-fight', k === 'mission' || k === 'shield'); // the raid's controls stay up through fight focus (gameplay audit G4; js/fightfocus.js)
     el.querySelector('.st-title').textContent = t[0]; el.querySelector('.st-text').innerHTML = touchWords((isTouchUI() && TOUCH_TIPS[k]) || t[1]);
     { const k2 = el.querySelector('.st-ok small'); if (k2) k2.textContent = document.body.classList.contains('riding') ? '' : document.body.classList.contains('pad') ? '[Y]' : '[H]'; } el.style.bottom = cardBottom() + 'px'; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     if (beep) { beep(1180, 0.05, 'square', 0.03); setTimeout(() => beep(1480, 0.06, 'square', 0.03), 90); }

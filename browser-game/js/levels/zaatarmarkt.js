@@ -2,7 +2,7 @@
 // shouting. Built on the De Zandwijk compound outside (js/levels/zandwijk.js): the courtyard is the market, the back house the weigh-house
 // where the market tax is counted, Marktmeester Mustafa in the diwan.
 // The twist: the stall keepers. Each one is already angry with you; shoot his stall and he joins the fight. The striped awnings block
-// sight both ways. Tray shields show up for the first time in the weigh-house.
+// sight both ways. Tray shields (met in Acts 2-3, gameplay audit R10) guard the weigh-house.
 
 import { souk, SOUK_FURN } from './zandwijk.js';
 

@@ -391,6 +391,8 @@
   #touchUI #tbF, #touchUI #tbR, #touchUI #tbW, #touchUI #tbN { display: none; }
   #touchUI.mission.nvok #tbN { display: grid; right: calc(240px + env(safe-area-inset-right)); bottom: calc(58% + 8px); font-size: 9px; text-align: center; line-height: 1.15; background: rgba(60,160,70,.45); }
   #touchUI.street.armed #tbF { display: grid; }
+  /* the MABOOTA chip sat under SLAAN on the tablet (phones hide it): one compact line in the corner right of SLAAN, the INVENTORY line goes (INV is a pill) (gameplay audit G11) */
+  body.touch #weapon { right: calc(6px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); font-size: 11px; padding: 4px 7px; } body.touch #weapon br, body.touch #weapon br + span { display: none; }
   #touchUI .tp.active { background: rgba(126,227,107,.6); }
   #touchUI.mission #tbE { bottom: calc(58% + 8px); right: calc(14px + env(safe-area-inset-right)); width: 70px; height: 70px; }
   #touchUI.mission #tbR { display: grid; right: calc(92px + env(safe-area-inset-right)); bottom: calc(58% + 8px); }

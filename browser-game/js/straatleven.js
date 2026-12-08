@@ -18,7 +18,7 @@
 // from its left (Eddy's van included). Walkers on the far pavement cross the arm on the zebra, waiting for a car that is too
 // close to stop. A couple of cyclists (deps.ringBike, not on phones) ride in along an arm, round the fietspad and out again.
 import { bend, ARM, armPoint, armLocal, ZEBRA_U } from './rotonde.js';
-import { LINES, pick, horn, conflict, near } from './verkeer.js';
+import { LINES, pick, aiHorn, conflict, near } from './verkeer.js';
 
 export function createStraatLeven(deps) {
   const { player } = deps;
@@ -35,9 +35,9 @@ export function createStraatLeven(deps) {
   const bikes = [];
   function buildBikes() { if (bikes.built) return; bikes.built = true; if (!deps.ringBike || deps.low) return;
     for (let i = 0; i < 2; i++) { const g = deps.ringBike(i); g.visible = false; bikes.push({ g, on: false, wait: 1 + i * 4, v: 0, vmax: 3.6 + i * 0.5, len: g.userData.len || 0.9 }); } }
-  const fresh = () => ({ blockT: 0, honkT: 0, sayT: 0, tier: 0, warnT: 0, nmT: 0, rubber: 0, hurry: 0, swerve: null, wait: 0 });
+  const fresh = () => ({ blockT: 0, honkT: 0, hornT: 0, sayT: 0, tier: 0, warnT: 0, nmT: 0, rubber: 0, hurry: 0, swerve: null, wait: 0 });
   const shout = (c, list, col = '#e8a33d') => { if (c.bub && deps.say && c.R.sayT <= 0) { deps.say(c.bub, pick(list), col); c.R.sayT = 2.4; } };
-  const toot = (c, long) => { const E = deps.eddy(); horn(deps.beep, Math.hypot(c.g.position.x - E.x, c.g.position.z - E.z), long, c.hz); };
+  const toot = (c, long, why = 'block') => { const E = deps.eddy(); return aiHorn(deps.beep, Math.hypot(c.g.position.x - E.x, c.g.position.z - E.z), long, c.hz, why); };
   function drop(e, isCar, anywhere) { // put it down on a street near Eddy, out of sight if it can be
     const px = player.position.x, pz = player.position.z;
     const near = streets.filter((s) => Math.abs((s.lanes[0] + s.lanes[1]) / 2 - pz) < 60), s = (near.length ? near : streets)[Math.floor(rnd() * (near.length || streets.length))];
@@ -136,7 +136,7 @@ export function createStraatLeven(deps) {
     const E = deps.eddy(), px = player.position.x, pz = player.position.z, BL = deps.blockers ? deps.blockers() : []; // BL: cars standing in the road (main.js roadCars)
     for (const c of cars) {
       if (!c.on) { c.wait = (c.wait || 0) - dt; if (c.wait <= 0) drop(c, true); continue; }
-      const p = c.g.position, R = c.R; R.sayT -= dt; R.honkT -= dt; R.warnT -= dt; R.nmT -= dt; R.rubber -= dt; R.hurry -= dt;
+      const p = c.g.position, R = c.R; R.sayT -= dt; R.honkT -= dt; R.hornT -= dt; R.warnT -= dt; R.nmT -= dt; R.rubber -= dt; R.hurry -= dt;
       // brake for Eddy (on foot or at the wheel), for the car in front, and for one coming the other way in our lane (a car
       // steering round something); who holds us up decides whether we honk at Eddy
       let gap = 1e9, byE = false, still = null; const dE = (E.x - p.x) * c.dir;
@@ -144,15 +144,16 @@ export function createStraatLeven(deps) {
       for (const o of cars) if (o !== c && o.on && o.s === c.s && (o.dir === c.dir ? Math.abs(o.g.position.z - p.z) < c.hw + o.hw : Math.abs(o.g.position.z - p.z) < c.hw + o.hw - 0.2)) { const d = (o.g.position.x - p.x) * c.dir; if (d > 0 && d - c.half - o.half < gap) { gap = d - c.half - o.half; byE = false; still = null; } }
       for (const b of BL) if (Math.abs(b.z - p.z) < b.ez + c.hw) { const d = (b.x - p.x) * c.dir - c.half - b.ex; if (d > -1.5 && d < gap) { gap = d; byE = !!b.eddy || !!(b.v && b.v.own); still = b.eddy && Math.abs(E.v || 0) > 0.5 ? null : { x: b.x, ex: b.ex, eddy: !!b.eddy, own: !!(b.v && b.v.own) }; } } // never through a car
       const cf = conflict(E, p.x, p.z, c.dir, c.v, c.half, c.hw); // Eddy pulling out across us, or coming the wrong way
-      if (cf.d < Infinity) { gap = Math.min(gap, cf.d - c.half - 2.5); if (R.warnT <= 0) { R.warnT = 3; toot(c, cf.ghost); shout(c, cf.ghost ? LINES.ghost : LINES.cut); } }
+      if (cf.d < Infinity) { gap = Math.min(gap, cf.d - c.half - 2.5); if (R.warnT <= 0) { R.warnT = 3; if (cf.ghost || cf.d < 10) toot(c, cf.ghost, cf.ghost ? 'near' : 'cut'); shout(c, cf.ghost ? LINES.ghost : LINES.cut); } }
       // a near miss: Eddy's van flashing past a hand's width away
-      if (E.car && Math.abs(E.v) > 7 && R.nmT <= 0 && Math.abs(E.x - p.x) < c.half + 2.6 && Math.abs(E.z - p.z) < c.hw + 1.45 && Math.abs(E.z - p.z) > c.hw + 0.6) { R.nmT = 4; toot(c); shout(c, LINES.nearMiss); }
+      if (E.car && Math.abs(E.v) > 7 && R.nmT <= 0 && Math.abs(E.x - p.x) < c.half + 2.6 && Math.abs(E.z - p.z) < c.hw + 1.45 && Math.abs(E.z - p.z) > c.hw + 0.6) { R.nmT = 6; toot(c, false, 'near'); shout(c, LINES.nearMiss); }
       const B = c.s.rings && c.s.ring ? bend(c.s.rings, p.x + c.dir * 4, c.z0, c.s.ring.car, c.s.ring.L) : null, top = B ? 4.6 : 7.5; // slow into the rotonde
       { const gw = c.shoved ? Infinity : giveWay(c, p); if (gw < gap) { gap = gw; byE = false; still = null; } } // and give way where the rules say so
       // held up: a short toot after a moment, then louder and ruder the longer it lasts (a stopped Eddy, his van in the road)
       if (byE && gap < 3.5 && c.v < 1.2 && !c.shoved) {
         R.blockT += dt;
-        if (R.honkT <= 0 && R.blockT > 0.7) { const t = R.blockT < 3 ? 0 : R.blockT < 7 ? 1 : 2; toot(c, t >= 1 && Math.random() < 0.6); R.honkT = t ? 1.6 + Math.random() : 2.4; shout(c, t === 0 ? LINES.wait : t === 1 ? LINES.angry : LINES.furious, t === 2 ? '#e0402a' : '#e8a33d'); }
+        if (R.blockT > 5 && R.hornT <= 0 && toot(c, R.blockT > 11)) R.hornT = 12 + Math.random() * 6; // the horn only after a long wait, then rarely
+        if (R.honkT <= 0 && R.blockT > 1.2) { const t = R.blockT < 4 ? 0 : R.blockT < 9 ? 1 : 2; R.honkT = 3.5 + Math.random() * 2; shout(c, t === 0 ? LINES.wait : t === 1 ? LINES.angry : LINES.furious, t === 2 ? '#e0402a' : '#e8a33d'); }
       } else if (gap > 6) R.blockT = Math.max(0, R.blockT - dt * 2);
       // something that is not going anywhere: steer round it through the other lane once that is clear (not at a rotonde)
       if (!R.swerve && still && gap < 4 && c.v < 1 && !B && !c.shoved) {
@@ -210,20 +211,20 @@ export function createStraatLeven(deps) {
   let spam = [];
   function honked(E) {
     if (!streets || !built) return;
-    const now = performance.now(); spam = spam.filter((t) => now - t < 5000); spam.push(now); const mad = spam.length >= 4;
+    const now = performance.now(); spam = spam.filter((t) => now - t < 5000); spam.push(now); const mad = spam.length >= 4; let backed = false; // at most one horn back, and seldom
     for (const c of cars) { if (!c.on || c.shoved) continue; const p = c.g.position; if (!near(p.x, p.z, E.x, E.z, 30)) continue;
       const ahead = Math.sin(E.h || 0) * (p.x - E.x) > 0 && Math.abs(p.z - E.z) < 2.2 && Math.sin(E.h || 0) * c.dir > 0.5; // the one in front, same way
       if (ahead) { c.R.hurry = 3; if (Math.random() < 0.6) shout(c, mad ? LINES.honkSpam : LINES.hurry); }
-      else if (near(p.x, p.z, E.x, E.z, 20) && Math.random() < (mad ? 0.8 : 0.45)) { c.R.sayT = Math.min(c.R.sayT, 0); setTimeout(() => { if (c.on) toot(c, mad); }, 250 + Math.random() * 500); shout(c, mad ? LINES.honkSpam : LINES.honkBack); } }
+      else if (near(p.x, p.z, E.x, E.z, 20) && Math.random() < (mad ? 0.6 : 0.35)) { c.R.sayT = Math.min(c.R.sayT, 0); if (!backed && Math.random() < (mad ? 0.4 : 0.15)) { backed = true; setTimeout(() => { if (c.on) toot(c, mad, 'back'); }, 250 + Math.random() * 500); } shout(c, mad ? LINES.honkSpam : LINES.honkBack); } }
     for (const f of folk) { if (!f.on || f.p.userData.down > 0 || f.p.userData.chasing) continue; const p = f.p.position; if (!near(p.x, p.z, E.x, E.z, 11)) continue;
       f.startle = 0.9 + Math.random() * 0.6; f.p.rotation.y = Math.atan2(E.x - p.x, E.z - p.z); if (deps.personSay && Math.random() < 0.55) deps.personSay(f.p, pick(mad ? LINES.honkSpam : LINES.startle)); }
   }
   // a crash at (x, z): traffic slows to a crawl to look, somebody honks, walkers stop and film it
   function crashed(x, z) {
     if (!streets || !built) return;
-    let first = true;
+    let first = true, gawked = false;
     for (const c of cars) { if (!c.on) continue; const p = c.g.position, d = Math.hypot(p.x - x, p.z - z); if (d > 38) continue;
-      c.R.rubber = 2 + Math.random() * 2.5; if (d < 7 && first) { first = false; c.R.sayT = 0; shout(c, LINES.crash, '#e0402a'); toot(c, true); } else if (Math.random() < 0.35) setTimeout(() => { if (c.on) toot(c); }, 400 + Math.random() * 900); }
+      c.R.rubber = 2 + Math.random() * 2.5; if (d < 7 && first) { first = false; c.R.sayT = 0; shout(c, LINES.crash, '#e0402a'); toot(c, true, 'crash'); } else if (!gawked && Math.random() < 0.25) { gawked = true; setTimeout(() => { if (c.on) toot(c, false, 'gawk'); }, 400 + Math.random() * 900); } }
     let n = 0; for (const f of folk) { if (!f.on || f.p.userData.down > 0 || f.p.userData.chasing) continue; const p = f.p.position; if (!near(p.x, p.z, x, z, 18)) continue;
       f.startle = 2.5 + Math.random() * 2; f.p.rotation.y = Math.atan2(x - p.x, z - p.z); if (deps.personSay && n++ < 2) deps.personSay(f.p, pick(LINES.gawk), '#9a9a9a'); }
   }

@@ -52,6 +52,7 @@ export const PERKS = {
   medic: { name: 'Pleister & thee', max: 2, desc: 'Heal 1.5 s sooner out of fire' },
 };
 export const repFor = (n) => 100 * n * (n + 3) / 2; // rep for knack n: 200, 500, 900, 1400, 2000, ...
+const KNACKS_PER_DAY = 1; // picks offered per market day: week one's earned knacks arrive one a day from day 8, not as a pile of identical screens (gameplay audit G9)
 // outfits (Neon Vice SUITS): unlock by rank or story, each with a small knack bonus. Colours from the spice palette.
 export const OUTFITS = {
   eigen: { name: 'Own look', desc: 'The blue shirt. Eddy being Eddy.', perk: {}, paint: null },
@@ -115,7 +116,9 @@ export function createWoning(deps) {
   const knackLevel = () => { const rep = econ.ensure().rep || 0; let n = 0; while (rep >= repFor(n + 1)) n++; return n; };
   const knacksTaken = () => Object.values(ensure().perks).reduce((a, b) => a + b, 0);
   const held = () => (econ.ensure().day | 0) <= 7; // knacks wait until after week one: one new system at a time (gameplay audit G9); the rep still counts, so day 8 offers what was earned
-  const pending = () => (held() ? 0 : Math.max(0, knackLevel() - knacksTaken()));
+  const backlog = () => Math.max(0, knackLevel() - knacksTaken()); // earned and not picked yet
+  const pickedToday = () => { const e = ensure(); return e.knackDay === today() ? e.knackN | 0 : 0; };
+  const pending = () => (held() ? 0 : Math.min(backlog(), Math.max(0, KNACKS_PER_DAY - pickedToday()))); // what can be picked right now
 
   // ================================================================== 3D: the three rooms
   const corrT = canvasTex(128, 32, (g, w, h) => { for (let x = 0; x < w; x++) { const v = 200 + Math.round(55 * Math.cos(x / w * Math.PI * 16)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, h); } }); corrT.wrapS = corrT.wrapT = THREE.RepeatWrapping;
@@ -577,10 +580,10 @@ export function createWoning(deps) {
     const e = ensure(), opts = Object.keys(PERKS).filter((k) => (e.perks[k] || 0) < PERKS[k].max).sort(() => Math.random() - 0.5).slice(0, 3);
     if (!opts.length) { e.perks._done = (e.perks._done || 0); return; }
     picking = true;
-    const ro = ['', 'I', 'II', 'III'];
-    deps.choice('Eddy Jr.', `People in Kaasland know my name now (${econ.ensure().rep} rep). I'm getting good at something. Pick a knack, it stays for good.<br><small>${opts.map((k) => `<b>${PERKS[k].name} ${ro[(e.perks[k] || 0) + 1]}</b>: ${PERKS[k].desc}`).join('<br>')}</small>`,
+    const ro = ['', 'I', 'II', 'III'], n = backlog();
+    deps.choice('Eddy Jr.', `People in Kaasland know my name now (${econ.ensure().rep} rep). ${n > 1 ? `I'm getting good at things: <b>${n} knacks</b> to pick, one a day. Here is today's. It stays for good.` : "I'm getting good at something. Pick a knack, it stays for good."}<br><small>${opts.map((k) => `<b>${PERKS[k].name} ${ro[(e.perks[k] || 0) + 1]}</b>: ${PERKS[k].desc}`).join('<br>')}</small>`,
       opts.map((k) => `${PERKS[k].name} ${ro[(e.perks[k] || 0) + 1]}`), (i) => {
-        picking = false; const k = opts[i]; e.perks[k] = (e.perks[k] || 0) + 1; deps.beep(880, 0.08, 'triangle', 0.05);
+        picking = false; const k = opts[i]; e.perks[k] = (e.perks[k] || 0) + 1; e.knackN = pickedToday() + 1; e.knackDay = today(); deps.beep(880, 0.08, 'triangle', 0.05);
         deps.toast('NEW KNACK', `${PERKS[k].name}: ${PERKS[k].desc}`, 3); deps.save();
       });
   }
@@ -645,7 +648,7 @@ export function createWoning(deps) {
     }
     const lv = knackLevel(), taken = knacksTaken(), rep = econ.ensure().rep || 0;
     const knacks = Object.keys(PERKS).filter((k) => e.perks[k]).map((k) => `${PERKS[k].name} ${ro[e.perks[k]]}`).join(' · ') || 'none yet';
-    h += `</table><div class="well" style="margin-top:8px"><b>Eddy</b><br>Knacks: <b>${knacks}</b><br><small>${taken < lv ? (held() ? 'A new knack is waiting: you pick it after your first week (day 8).' : 'A new knack is waiting: close the Kaasdows to pick it.') : `Next knack at ${repFor(lv + 1)} rep (now ${rep}).`}</small><br>`;
+    h += `</table><div class="well" style="margin-top:8px"><b>Eddy</b><br>Knacks: <b>${knacks}</b><br><small>${taken < lv ? (held() ? `${lv - taken > 1 ? `${lv - taken} new knacks are` : 'A new knack is'} waiting: you pick from day 8, after your first week, one a day.` : pending() ? (lv - taken > 1 ? `${lv - taken} new knacks are waiting, one a day: close the Kaasdows to pick today's.` : 'A new knack is waiting: close the Kaasdows to pick it.') : `${lv - taken > 1 ? `${lv - taken} knacks are` : 'A knack is'} still waiting: the next one tomorrow.`) : `Next knack at ${repFor(lv + 1)} rep (now ${rep}).`}</small><br>`;
     h += 'Total from knacks, outfit and furniture: ' + Object.keys(PERKS).map((k) => [k, perk(k)]).filter(([, n]) => n).map(([k, n]) => `${PERKS[k].name} ${n}`).join(' · ') + '<br>';
     h += `Kruidenblikken found: <b>${Object.keys(state.tins).length}</b> <small>(one hidden in every raid level, worth W 4.000 each)</small></div>`;
     h += '<table class="list" style="margin-top:6px"><tr><th>Outfit</th><th></th></tr>';

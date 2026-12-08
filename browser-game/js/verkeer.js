@@ -36,6 +36,21 @@ export function horn(beep, d, long = false, hz = 1) {
   beep(a, 0.26, 'square', v); setTimeout(() => beep(b, 0.34, 'square', v), 150);
 }
 
+// Rare horns (2026-12-08, Tristan: the traffic honked way too much). Every AI horn now asks mayHonk(reason) first: one
+// horn in the whole town at a time with a gap after it (shorter for a real crash), and a cap of four a minute (six with
+// crashes). Callers only ask for a real reason: Eddy blocking them for a long while, a near crash, a head-on, a crash.
+// Eddy's own claxon never goes through here.
+const GAP = { crash: 2.5, near: 5, cut: 5, block: 9, back: 12, gawk: 15 };
+let lastAI = -1e9, recent = [];
+export function mayHonk(reason = 'block') {
+  const now = performance.now() / 1000; recent = recent.filter((t) => now - t < 60);
+  if (recent.length >= (reason === 'crash' ? 6 : 4) || now - lastAI < (GAP[reason] || 9)) return false;
+  lastAI = now; recent.push(now); return true;
+}
+// an AI driver's horn, through the gate; true when it sounded
+export function aiHorn(beep, d, long, hz, reason) { if (d > 45 || !mayHonk(reason)) return false; horn(beep, d, long, hz); return true; }
+export const honkLog = () => recent.slice(); // test hook
+
 // Eddy at the wheel coming across our lane in the next ~1.6 s (pulling out of a bay, out of a side street, a U-turn), or
 // straight at us in our lane (the wrong side): how far ahead it happens, or Infinity. E = { x, z, v, h, car }.
 // px, pz: our position; dir: +1 east / -1 west; v: our speed; half, hw: our half length and half width
