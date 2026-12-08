@@ -41,7 +41,7 @@ export function createPcHelp(deps) {
     let can = day, short = null;
     for (const [id, w] of Object.entries(b.mix)) { const k = Math.floor(have(id) * 10 / w); if (k < can) { can = k; short = id; } }
     const ing = short ? (econ.INGREDIENTS.find((g) => g.id === short) || { name: short }).name : null;
-    return { b, day, can: Math.max(0, can), ing };
+    return { b, day, can: Math.max(0, can), ing, short };
   }
   function demand() { // what the clients take tomorrow morning vs what there will be
     const need = {}; for (const c of econ.activeClients()) need[c.blend] = (need[c.blend] || 0) + (c.kg || 0);
@@ -56,7 +56,7 @@ export function createPcHelp(deps) {
       const e = econ.ensure(), nk = state.naknik || 0;
       if (id === 'beurs') return { t: `${econ.stockTotal()} / ${econ.cap()} kg on the shelves${econ.inboundKg() ? ` · ${econ.inboundKg()} kg on the way` : ''}` };
       if (id === 'meng') { if (!nk) return { t: 'No Naknikim yet: nobody mixes tonight', warn: true }; const m = blendNow(); return { t: `Tonight: ${m.b.name}, ${m.can} of ${m.day} kg${m.ing && m.can < m.day ? ` (short of ${m.ing})` : ''}`, warn: m.can < m.day, badge: m.can < m.day ? '!' : '' }; }
-      if (id === 'rapport') { const r = rep(); if (!r || !r.rows || !r.rows.length) return { t: 'No clients yet: take a joint and it orders every market day' }; return { t: `Last night: ${fmt(r.paid || 0)} paid${r.missed ? `, ${r.missed} order(s) missed` : ', every order delivered'}`, warn: !!r.missed, badge: r.missed ? '!' : '' }; }
+      if (id === 'rapport') { const r = rep(); if (!r || !r.rows || !r.rows.length) return { t: 'No clients yet: take a joint and it orders every market day' }; return { t: `Last night: ${fmt(r.paid || 0)} paid${r.missed ? `, ${r.missed} order(s) missed` : ''}${r.short ? `, ${r.short} short by ${r.shortKg} kg` : ''}${r.missed || r.short ? '' : ', every order delivered'}`, warn: !!(r.missed || r.short), badge: r.missed || r.short ? '!' : '' }; }
       if (id === 'hire') return { t: `${nk} Naknik${nk === 1 ? '' : 'im'} on the payroll` };
       if (id === 'jobs') { const n = jobsOpen(); return { t: n ? `${n} job${n > 1 ? 's' : ''} on the board today` : 'Nothing left on the board today', badge: n ? String(n) : '' }; }
       if (id === 'bills') { const B = deps.bills && deps.bills(); if (!B) return null; const owe = B.owing ? B.owing() : 0; const wk = B.items ? B.items().reduce((a, x) => a + x.amt, 0) : 0; return { t: owe ? `${fmt(owe)} open: pay it before the inspector does` : `Next Maandag: about ${fmt(wk)}`, warn: !!owe, badge: owe ? '€' : '' }; }
@@ -75,7 +75,8 @@ export function createPcHelp(deps) {
     try {
       if (!state.table && has('shop')) out.push(['shop', 'Buy a mixing table: without it nobody can mix.']);
       else if (!nk && has('hire')) out.push(['hire', 'Hire a Naknik: they turn spice into blend every night.']);
-      if (nk) { const m = blendNow(); if (m.can < m.day) out.push(['beurs', m.ing ? `Order ${m.ing}: tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg.` : `Order spice: tonight only ${m.can} of ${m.day} kg gets mixed.`]); }
+      if (nk) { const m = blendNow(); if (m.can < m.day) { const dock = econ.dockIn ? econ.dockIn() : [], kg = Math.round(dock.filter((o) => (m.ing ? o.id === m.short : true)).reduce((a, o) => a + o.kg, 0)); // on the truck at the door: unload it, don't order more (gameplay audit G10)
+        if (kg > 0) out.push(['beurs', `${kg} kg ${m.ing || 'spice'} is on the truck at the door: unload it (E at the truck; the Naknikim do it from 08:00), don't order more.`]); else out.push(['beurs', m.ing ? `Order ${m.ing}: tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg.` : `Order spice: tonight only ${m.can} of ${m.day} kg gets mixed.`]); } }
       for (const d of demand()) if (d.have < d.kg) { out.push(['meng', `Clients want ${d.kg} kg ${d.name} tomorrow, you will have ${d.have} kg. Mix it, or they go back to the Lampas.`]); break; }
       const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) out.push(['bills', `Pay the open bills (${fmt(B.owing())}) before Van der Belasting adds interest.`]);
       const G = deps.garage && deps.garage(); if (G) { const g = G.ensure(); if (g.clamp) out.push(['garage', 'The van has a wheel clamp: pay at Garage Mo.']); else if ((g.wear || 0) >= 60) out.push(['garage', `The van is at ${Math.round(g.wear)}% wear: Mo can fix it.`]); }
