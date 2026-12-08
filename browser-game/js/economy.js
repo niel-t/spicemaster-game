@@ -634,6 +634,10 @@ export function createEconomy(deps) {
     e.offers = [0, 1].map((n) => { const m = rp(MACHINES); return { n, id: m.id, price: Math.round(m.used * (0.8 + r() * 0.4) / 10) * 10, cond: rp(CONDITION), sold: false }; });
   }
   const MO_FEE = 120 * M;
+  // broken machines on Kaasplaats: KAPOT_PER_DAY a market day, for Henk's table and Mo together (gameplay audit T8: with no cap,
+  // buy broken - Henk fixes it in 30 s - sell at the used price made W 29.000 in 4 minutes without a market day passing)
+  const KAPOT_PER_DAY = 2;
+  const kapotLeft = () => { const e = ensure(); if (!e.kapot || e.kapot.day !== e.day) e.kapot = { day: e.day, left: KAPOT_PER_DAY }; return e.kapot.left; };
   function buyBroken(id, el) {
     const e = ensure(), m = MACHINES.find((x) => x.id === id), cost = Math.round(m.used * 0.3 / 10) * 10 + MO_FEE;
     if (machineCount() + e.repairs.length >= mcap()) return `Your warehouses hold ${mcap()} machines.`;
@@ -675,7 +679,7 @@ export function createEconomy(deps) {
     for (const m of MACHINES) {
       const offs = (e.offers || []).filter((o) => o.id === m.id && !o.sold);
       const rp = deps.repair && deps.repair(), kp = fmt(Math.round(m.used * 0.3 / 10) * 10);
-      const broken = rp && rp.ready() ? ` <br><small>Kapot: ${kp} · Henk fixes it in ${rp.secs(m.id)} s</small> <button class="b95" data-mbuy="${m.id}:kapot:0">Buy broken</button>` : has('opknappen') ? ` <br><small>Kapot: ${kp} + Mo ${fmt(MO_FEE)}</small> <button class="b95" data-mbuy="${m.id}:kapot:0">Buy broken</button>` : '';
+      const kl = kapotLeft(), kb = kl > 0 ? `<button class="b95" data-mbuy="${m.id}:kapot:0">Buy broken</button> <small>${kl} left today</small>` : '<small>(none left today)</small>', broken = rp && rp.ready() ? ` <br><small>Kapot: ${kp} · Henk fixes it in ${rp.secs(m.id)} s</small> ${kb}` : has('opknappen') ? ` <br><small>Kapot: ${kp} + Mo ${fmt(MO_FEE)}</small> ${kb}` : '';
       h += `<tr><td><b>${m.name}</b>${broken}</td><td>${offs.map((o) => `${fmt(o.price)} <small>(${o.cond})</small> <button class="b95" data-mbuy="${m.id}:used:${o.n}">Buy</button>`).join('<br>') || '-'}</td><td>${fmt(m.new)} <button class="b95" data-mbuy="${m.id}:new:0">Buy</button></td><td>${fmt(m.sell)}</td><td>+${Math.round(m.vol * 100)}%</td><td>${e.machines[m.id] || 0}${e.machines[m.id] > 0 ? ` <button class="b95" data-msell="${m.id}" title="Sell it back on Kaasplaats at the used price">Sell ${fmt(m.used)}</button>` : ''}</td></tr>`;
     }
     h += '</table>';
@@ -688,7 +692,7 @@ export function createEconomy(deps) {
     return h;
   }
   function machinesBind(body, rerender) {
-    body.querySelectorAll('[data-mbuy]').forEach((b) => b.onclick = () => { const [id, kind, n] = b.dataset.mbuy.split(':'); const rp = deps.repair && deps.repair(), toHenk = kind === 'kapot' && rp && rp.ready(); const m = toHenk ? rp.buy(id, b) : kind === 'kapot' ? buyBroken(id, b) : buyMachine(id, kind === 'used', b, +n); if (deps.toast) { if (m) deps.toast('MACHINEHANDEL', m, 2.5); else if (toHenk) deps.toast('WERKPLAATS-CHEF HENK', `"Put it on the table." ${MACHINES.find((x) => x.id === id).name} is on the repair table.`, 3); else if (kind === 'kapot') deps.toast('MONTEUR MO', '"Tomorrow. Don\'t call me." It will be in your warehouse after your next outing.', 3); } rerender(); });
+    body.querySelectorAll('[data-mbuy]').forEach((b) => b.onclick = () => { const [id, kind, n] = b.dataset.mbuy.split(':'); const rp = deps.repair && deps.repair(), toHenk = kind === 'kapot' && rp && rp.ready(); const m = kind === 'kapot' && kapotLeft() <= 0 ? `No more broken machines on Kaasplaats today (${KAPOT_PER_DAY} a market day). New ones tomorrow.` : toHenk ? rp.buy(id, b) : kind === 'kapot' ? buyBroken(id, b) : buyMachine(id, kind === 'used', b, +n); if (!m && kind === 'kapot') ensure().kapot.left--; if (deps.toast) { if (m) deps.toast('MACHINEHANDEL', m, 2.5); else if (toHenk) deps.toast('WERKPLAATS-CHEF HENK', `"Put it on the table." ${MACHINES.find((x) => x.id === id).name} is on the repair table.`, 3); else if (kind === 'kapot') deps.toast('MONTEUR MO', '"Tomorrow. Don\'t call me." It will be in your warehouse after your next outing.', 3); } rerender(); });
     body.querySelectorAll('[data-msell]').forEach((b) => b.onclick = () => { const id = b.dataset.msell, m = sellMachine(id, b); if (deps.toast) deps.toast(m ? 'MACHINEHANDEL' : 'SOLD', m || `${MACHINES.find((x) => x.id === id).name} sold on Kaasplaats.`, 2.5); rerender(); });
     body.querySelectorAll('[data-minst]').forEach((b) => b.onclick = () => { const [id, cid] = b.dataset.minst.split(':'); const m = installMachine(id, cid, b); if (deps.toast) deps.toast(m ? 'MACHINEHANDEL' : 'SOLD', m || `${CLIENTS.find((c) => c.id === cid).name} bought it. They'll order more spice from now on.`, 3); rerender(); });
   }
