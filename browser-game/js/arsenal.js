@@ -40,6 +40,11 @@ export const WD = {
 };
 WD.dual.dual = true;
 export const BASE_MAG = { smg: WD.smg.mag, dualuzi: WD.dualuzi.mag };
+// damage per bullet or pellet (gameplay audit R5; was 1 for every gun): Lampas have 1-3 hp, so .357 / .50 AE drop a 2-hp man and the .338 anything short of a boss;
+// guns not listed do 1. SHELL_CAP: the most one shotgun shell does to one man, so ten pellets no longer delete a boss (a 3-hp man still drops to one close shell; the sawn-off, two shells a reload, gets 4)
+export const DMG = { revolver: 2, golddeagle: 2, awp: 4 };
+export const SHELL_CAP = { shotgun: 4, pump: 3, autosg: 2, jackhammer: 2 };
+export const dmgOf = (id) => DMG[id] || 1;
 
 // calibres (Neon Vice CAL): box = rounds per box at The Russian's, price = Wilders per box, cap = pocket capacity before
 // bigger stashes, up = capacity per stash upgrade, name = what the HUD shows.
@@ -117,11 +122,10 @@ export const WDESC = {
 };
 // stat bars on the catalogue card (Neon Vice shopStats)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const E0 = { '22': 160, '338': 4800, '9mm': 490, '357': 731, '12ga': 287, '556': 1750, '762': 2030, '50ae': 1965 };
 export function gunStats(id) {
   const w = WD[id]; if (!w) return [];
   if (w.melee) return [['DAMAGE', w.kill ? 1 : 0.35], ['SPEED', clamp(0.25 / w.cd, 0, 1)], ['REACH', clamp(w.range / 1.5, 0, 1)], ['SWING ARC', clamp((w.arc || 1) / 1.35, 0, 1)]];
   if (w.toss) return [['DAMAGE', 0.9], ['FIRE RATE', clamp(1 / w.cd / 14, 0, 1)], ['ACCURACY', 0.85], ['PENETRATION', 0.33], ['CAPACITY', w.mag / 48]];
-  const e = (E0[w.cal] || 0) * (w.pel || 1) * (w.weak ? 0.5 : 1), rate = w.burst3 ? 9.4 : 1 / w.cd;
-  return [['DAMAGE', clamp(Math.sqrt(e / 3000), 0.08, 1)], ['FIRE RATE', clamp(rate / 14, 0.06, 1)], ['ACCURACY', clamp(1 - w.spr / 0.4, 0.08, 1)], ['PENETRATION', clamp((w.pierce || 1) / 3, 0, 1)], ['CAPACITY', clamp(w.mag / 48, 0.04, 1)]];
+  const d = (w.pel > 1 ? SHELL_CAP[id] || w.pel : dmgOf(id)) * (w.weak ? 0.6 : 1), rate = w.burst3 ? 9.4 : 1 / w.cd; // the real hit per shot on one man (R5): 4 = the AWP's full bar
+  return [['DAMAGE', clamp(d / 4, 0.08, 1)], ['FIRE RATE', clamp(rate / 14, 0.06, 1)], ['ACCURACY', clamp(1 - w.spr / 0.4, 0.08, 1)], ['PENETRATION', clamp((w.pierce || 1) / 3, 0, 1)], ['CAPACITY', clamp(w.mag / 48, 0.04, 1)]];
 }

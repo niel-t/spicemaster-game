@@ -110,13 +110,18 @@ Progress is saved per level (`state.owned`, `state.lootTaken`); old saves with `
 To add a mission: copy a file in `js/levels/`, add it to `LEVELS` in `js/mission.js`, and launch it with `mission.enter(id)`.
 
 ## Oofmobiel drive (district transitions)
+**Handling** (2026-12-08, borrowed from Redline 72's `arcade_car.gd`): every car in `js/bikes.js` steers like a bicycle model. The
+front wheels turn at a steering rate (3.2 rad/s in, 4.5 back), the lock comes down with speed, yaw = speed x tan(angle) / wheelbase, capped
+at what the tyres hold (grip x g / speed, less on a wet road), the tyres take a moment to build up, and the way the van travels trails its
+nose by a few degrees. Per car: `handling()` from its length and name, or `k.wb / lock / mu / resp / hold`. In town the camera turns with the
+car (`driveCam` in `js/main.js`, saved as `sme-drivecam`), so W is always up the screen.
 Every trip in the Oofmobiel (a raid, the day's delivery run, a drive to a district or to Schiptagat) is driven in 3D, in the
 same world as the borrowed cars (`js/rit.js`, which replaced the old top-down `js/drive.js`). Pick the trip on the van map
 or the PC map; that only **plans the route**. Then:
 1. **De straat:** get in the van (E) and drive the home street east, through Kroketkade, to the **A10 oprit** (the yellow light and the arrow on the screen edge point the way).
 2. **De snelweg:** every trip starts on the A10 ring and turns onto its district's motorway: afrit S100 of the ring for Oude Kaaswijk, the A8 for Hipsterheuvel, the A1 for the docks, the A5 for De Zandwijk, the A4 for Schiptagat. Three lanes and a vluchtstrook, trucks on the right, roadworks that close a lane, flitspalen and flitsbussen.
 3. **De afrit:** take the exit on the right, up the ramp to the crossing road, turn right and park (slowly) in the **yellow ring**: the raid, the delivery or the pick-up starts. Miss the afrit and it's the next one and back; at the top, turning left takes you over the snelweg and back the other way, and at the knooppunt you can turn round for another go or go home.
-- **Controls** (the hint bar shows them): W gas, S brake and reverse, A D steer, **C** cruise control (**+ / −** change it by 5 km/u; braking or a crash switches it off), **B** throw a banana, **H** claxon. Without Garage Mo's turbo the van tops out at 155 km/u.
+- **Controls** (the hint bar shows them): W gas, S brake and reverse, A D steer, **V** camera (in town: turns with the van, or north-up; the 🎥 button on a phone), **C** cruise control (**+ / −** change it by 5 km/u; braking or a crash switches it off), **B** throw a banana, **H** claxon. Without Garage Mo's turbo the van tops out at 155 km/u.
 - **Flitsers:** past one faster than 120 and it flashes: a CJIB fine, the real tariff. Sound the claxon at one instead and it's bonus Wilders (W 15, W 30 for a bus). A banana on a flitsbus lens blinds it for the rest of the trip, but its two agents may come after you. Give the snelweg politie a reason and they chase the van.
 - **Hinderlaag:** past half-way a rival gang's cars ram the van. Lead them into the roadworks or a truck to wreck them: W 500 each.
 - **Pay** (the day's delivery run, once per work day): W 2.500 + W 500 per wreck + an on-time bonus (par 1:15) + the claxon bonus. The CJIB takes its fines as you go. A drive that isn't the paid run only pays the claxon bonus. If the van's health hits zero, try again or go home. The best time is saved in `state.drives`.

@@ -2850,7 +2850,15 @@ function touchLabels(it) {
 @keyframes tbGlow{50%{box-shadow:0 0 0 5px rgba(255,211,107,.5),0 0 26px rgba(255,190,80,.9)}}#tbF.hot{box-shadow:0 0 0 3px rgba(255,80,60,.9),0 0 18px rgba(255,60,40,.7)!important}`; document.head.appendChild(st); }
 ui.prompt.addEventListener('click', (e) => { e.stopPropagation(); if (current && !state.inDialogue && !state.inPC && !choiceOpen && !(fiets && fiets.riding())) current.act(); });
 // in a car the camera looks where it is going: up to 9 m ahead at speed
-let driveZoom = 1, chaseH = Math.PI, chaseLow = 0, polderCam = false;
+let driveZoom = 1, chaseH = Math.PI, chaseLow = 0, polderCam = false, townMee = false;
+// (2026-12-08, "driving is tricky") in town the camera turns with the car, as Redline 72's chase camera does, so W is always up the
+// screen and A/D always steer left/right as you see it (with the old north-up camera a van coming down the screen steered the
+// wrong way round). Still the high top-down view, just turned. V (or the 🎥 button) switches back to north-up; saved.
+let driveCam = (() => { try { return localStorage.getItem('sme-drivecam') || 'mee'; } catch (e) { return 'mee'; } })();
+function toggleDriveCam() {
+  driveCam = driveCam === 'mee' ? 'vast' : 'mee'; try { localStorage.setItem('sme-drivecam', driveCam); } catch (e) { /* private mode */ }
+  toast(driveCam === 'mee' ? 'CAMERA: DRAAIT MEE' : 'CAMERA: NOORD BOVEN', oofDrive && oofDrive.active ? 'On the snelweg the camera always rides behind the van; this is for town.' : driveCam === 'mee' ? 'The camera turns with the van: W is always up the screen. V to switch.' : 'The camera stays north-up, as on foot. V to switch.', 2.5);
+}
 const driveFocus = () => { const p = player.position.clone(), v = fiets && fiets.current; if (polderCam && !(v && v.kind === 'car')) { p.z -= 5.5; p.y += 2.2; } /* Almere: look up the road, the A6 on the horizon */ if (v && v.kind === 'car') { p.x += lookAhead.x; p.z += lookAhead.z; p.y = v.obj.position.y || 0; } else { p.x += footLook.x; p.z += footLook.z; } return p; };
 const footLook = { x: 0, z: 0 }; // on foot the camera leads Eddy a little in the way he walks (eased in the loop), so what is ahead is on screen sooner
 // (2026-12-05) the camera's look-ahead eases after the car instead of swinging with every touch of the wheel: it leads where
@@ -4291,10 +4299,21 @@ function tick(ts) {
     if (v && v.kind === 'car') { const hh = v.B.h; chaseH += Math.atan2(Math.sin(hh - chaseH), Math.cos(hh - chaseH)) * Math.min(1, dt * 2.6); chaseLow += (1 - chaseLow) * Math.min(1, dt * 1.5);
       const zk = zoom * (1 + (driveZoom - 1) * 0.3), d = 14 * zk; off.set(-Math.sin(chaseH) * d, 5.2 * zk, -Math.cos(chaseH) * d); }
     else { chaseH = Math.PI; chaseLow = 0; off.set(0, 5.6 * zoom, 17 * zoom); } // on foot: dropped low behind Eddy, looking up the road at the halls and the A6
-  } else { chaseH = Math.PI; chaseLow = 0; }
-  if (mOn || BOUNDS.cur || state.step === 'title') { camFlip = false; flipA = 0; } else if (!camFlip && player.position.z > CZ + 1.2) camFlip = true; else if (camFlip && player.position.z < CZ - 1.2) camFlip = false;
-  flipA += ((camFlip ? Math.PI : 0) - flipA) * Math.min(1, dt * 2.2);
-  if (flipA > 0.002) off.set(Math.sin(flipA) * CAM_H[1] * zoom, CAM_H[0] * zoom, Math.cos(flipA) * CAM_H[1] * zoom); // swing round the east side to face the far quay
+  } else {
+    const v = fiets && fiets.current, mee = driveCam === 'mee' && v && v.kind === 'car' && !mOn && state.step === 'free';
+    chaseLow = 0;
+    if (mee) { // town, at the wheel: the camera eases round behind the car's nose (slowly while parking, so backing and filling doesn't spin the view)
+      if (!townMee) { townMee = true; chaseH = Math.PI + flipA; }
+      const r = 0.5 + 2.1 * Math.min(1, Math.abs(v.B.v) / 6); chaseH += Math.atan2(Math.sin(v.B.h - chaseH), Math.cos(v.B.h - chaseH)) * Math.min(1, dt * r);
+      const zd = zoom * driveZoom; off.set(-Math.sin(chaseH) * CAM_H[1] * zd, CAM_H[0] * zd, -Math.cos(chaseH) * CAM_H[1] * zd);
+    } else {
+      if (townMee) { townMee = false; const a = Math.atan2(Math.sin(chaseH - Math.PI), Math.cos(chaseH - Math.PI)); flipA = a < 0 && player.position.z > CZ ? a + 2 * Math.PI : a; } // out of the car: swing back to north-up from where it was
+      chaseH = Math.PI;
+    }
+  }
+  if (mOn || state.step === 'title') { camFlip = false; flipA = 0; } else if (townMee || BOUNDS.cur) camFlip = false; else if (!camFlip && player.position.z > CZ + 1.2) camFlip = true; else if (camFlip && player.position.z < CZ - 1.2) camFlip = false;
+  if (townMee) flipA = 0; else flipA += ((camFlip ? Math.PI : 0) - flipA) * Math.min(1, dt * (Math.abs(flipA) > 0.002 && BOUNDS.cur ? 4 : 2.2));
+  if (Math.abs(flipA) > 0.002) off.set(Math.sin(flipA) * CAM_H[1] * zoom, CAM_H[0] * zoom, Math.cos(flipA) * CAM_H[1] * zoom); // swing round the east side to face the far quay
   if (inside || inShop || inJ) off.set(0, 14 * zoom, 4.5 * zoom);
   if (loods && loods.inside()) off.set(0, 16 * zoom, 5.5 * zoom); // De Hal is big
   const rc = roomCam(), wf = rc ? rc.camFocus(player.position) : null; // in Eddy's woning or a shop: frame the room, follow Eddy a little
@@ -4933,7 +4952,7 @@ function shoveCarAhead(v, sp) {
   if (best) { best.obj.userData.half = best.obj.userData.half || best.half; dents.hit(best.obj, P, new THREE.Vector3(fx, 0, fz), sp); if (best.ctl) best.ctl.crashT = 1.6; }
 }
 fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (oofDrive.active) oofDrive.honked(); else streetHonked({ x: fiets.state.x, z: fiets.state.z, h: fiets.state.h, v: fiets.state.v }); }, onBorrow: (v) => { v.obj.userData.moved = true; if (v.solid) v.solid.moved = true; if (v.kind === 'car') { stats.add('borrowed'); if (!(autobestel && autobestel.onBorrow(v))) politie.witness('theft', v.obj.position.x, v.obj.position.z); } },
-  onLeave: (v) => { if (autobestel) autobestel.onLeave(v); if (parkeren && !oofDrive.active) parkeren.onLeave(v); }, onMount: (v) => { if (parkeren) parkeren.onMount(v); },
+  onLeave: (v) => { if (autobestel) autobestel.onLeave(v); if (parkeren && !oofDrive.active) parkeren.onLeave(v); }, onMount: (v) => { if (parkeren) parkeren.onMount(v); }, camToggle: () => toggleDriveCam(),
   onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3) ramSweep(v, sp); },
   THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: -0.5, z: -6.55, h: Math.PI / 2 }, // against the loods front, east of the roller door (Tristan 2026-12-06: not in the PRIVÉ drive)
   onCrash: (v, sp) => { if (!oofDrive.active && v.kind === 'car' && sp > 4) streetCrashed(fiets.state.x, fiets.state.z); if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
