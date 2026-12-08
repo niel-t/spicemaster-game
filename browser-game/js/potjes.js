@@ -191,6 +191,27 @@ export function createPotjes(deps) {
   }
   function news(p, head, body) { const P = ensure(); P.news.push({ d: day() + 1, p, head, body }); P.news = P.news.slice(-8); }
 
+  // ------------------------------------------------------------------ what the money is for in Acts 2-3 (gameplay audit T2)
+  // The next step towards (more) jars on the shelves, for the Wegwijzer's "Wat nu?" and Shooki's Vandaag goals:
+  // { kind: 'save' | 'build' | 'range' | 'list' | 'aw' | 'auto', tab, cost, text }, or null once there is nothing left to buy.
+  function goal() {
+    const P = ensure(), r = deps.rank(), U = (id) => loods.UPGRADES.find((u) => u.id === id), cost = (u) => loods.costOf(u), first = Math.min(...CHAINS.filter((c) => c.minQ < 4).map((c) => c.fee));
+    if (!built()) {
+      const left = ['tent', 'potjeslijn'].map(U).filter((u) => u && !loods.has(u.id)), sum = left.reduce((a, u) => a + cost(u), 0) + first;
+      const u = left[0], w = u && loods.why(u);
+      if (r < 3 || (w && w !== 'built')) return { kind: 'save', tab: r < 3 ? 'bank' : 'loods', cost: sum, text: `Save for <b>Eddy's Potjes</b>: your blends in jars on supermarket shelves, at two to three times the bulk price a gram. ${left.map((x) => `${x.name} ${fmt(cost(x))}`).join(', ')}, a first listing from ${fmt(first)}${r < 3 ? '; it opens at Kruidenbaron' : w ? ` (first: ${w})` : ''}.` };
+      return { kind: 'build', tab: 'loods', cost: cost(u), text: `Build the <b>${u.name}</b> on the Loods tab (${fmt(cost(u))}): ${u.id === 'tent' ? 'the hall the jar line goes in' : 'the jar line for Eddy\'s Potjes'}.` };
+    }
+    if (!P.skus.length) return { kind: 'range', tab: 'potjes', cost: 0, text: "The Potjeslijn stands: pick the jars you make on <b>Eddy's Potjes</b>." };
+    const open = CHAINS.filter((c) => !(P.list[c.id] && P.list[c.id].on) && !(c.rank && r < c.rank)), why = (c) => lockWhy(c) || '';
+    const can = open.filter((c) => !lockWhy(c)).sort((a, b) => a.fee - b.fee)[0];
+    if (can) return { kind: 'list', tab: 'potjes', cost: can.fee, text: `Get your jars into <b>${can.name}</b> (${can.stores} store${can.stores > 1 ? 's' : ''}): listing fee ${fmt(can.fee)} on Eddy's Potjes.` };
+    const aw = open.filter((c) => /^Bekendheid/.test(why(c))).sort((a, b) => a.minAw - b.minAw)[0];
+    if (aw) { const gap = aw.minAw - P.aw, k = CAMPAIGNS.find((x) => x.id === (gap <= 6 ? 'krant' : gap <= 14 ? 'abri' : 'radio')); return { kind: 'aw', tab: 'potjes', cost: k.cost, text: `<b>${aw.name}</b> wants bekendheid ${aw.minAw}, you have ${Math.floor(P.aw)}: run the ${k.name} on Eddy's Potjes (${fmt(k.cost)}), then pay their listing fee (${fmt(aw.fee)}).` }; }
+    const va = U('vulautomaat'); if (va && !auto() && !loods.why(va)) return { kind: 'auto', tab: 'loods', cost: cost(va), text: `Build the <b>${va.name}</b> (${fmt(cost(va))}): ${AUTO}x the jars a night for the shelves you have.` };
+    return null;
+  }
+
   // ------------------------------------------------------------------ the night: fill, then sell (called by the economy's new day)
   function onDay(d) {
     const P = ensure(); if (!built()) return null;
@@ -572,5 +593,5 @@ export function createPotjes(deps) {
   }
   apply();
 
-  return { carry, jarJob, ensure, built, visible, onDay, html, bind, update, apply, stories, capacity, running, list, campaign, demand, shelf, eddyGets, CHAINS, CAMPAIGNS, SIZES, jarCount };
+  return { goal, carry, jarJob, ensure, built, visible, onDay, html, bind, update, apply, stories, capacity, running, list, campaign, demand, shelf, eddyGets, CHAINS, CAMPAIGNS, SIZES, jarCount };
 }
