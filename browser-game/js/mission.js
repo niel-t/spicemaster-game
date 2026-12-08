@@ -27,7 +27,7 @@ import { createKitScreen } from './kitscreen.js'; // the S.T.A.L.K.E.R.-style in
 import { gunAudio } from './gunaudio.js';
 import { createAimFeel } from './aimfeel.js';
 import { INTROS, CREWS, INTRO_CSS } from './levels/intros.js'; // who runs each joint (the dossier before a first raid) // crosshair + hit markers (feel pass 2026-11-27)
-import { enrichFloor, normalOf, macro, blobGeo, mergeStatic } from './richtex.js'; // crisp, weathered floors with a bump, walls with grime
+import { enrichFloor, normalOf, macro, blobGeo, mergeStatic } from './richtex.js'; import { mergeLevel } from './levelmerge.js'; // raids: the static props baked into a few meshes, watched so moved/hidden ones draw on their own again // crisp, weathered floors with a bump, walls with grime
 import { DRESS_FURN, dress, spits, dressGroup, stash } from './dressing.js'; // spice sacks, big bags, meat racks, shoarma spits on every level
 import { createRaidSteps } from './raidsteps.js'; // the live step list in the objective box
 import { createRagdolls } from './ragdoll.js'; // limbs that flop, bodies that tumble (heavier guns throw them harder)
@@ -135,6 +135,7 @@ export function initMission(ctx) {
   const frameM = lam({ color: 0xe8e8f0 }), barrelM = lam({ color: 0xc81e1e });
   let wallM = null, capM = null, pristine = null, outer = null;
   let tableGuns = [];
+  let levelMerge = null; // js/levelmerge.js: this level's static props merged by look (tick() hands back any that change)
   let notes = []; // story props Eddy reads when he walks up to them (js/levels/story.js)
   let glass = new Map(), barrels = new Map(), lights = [], van = null, levelTick = null, levelReset = null, START = null, VAN_PARK = 0;
 
@@ -248,6 +249,12 @@ export function initMission(ctx) {
       for (const o of root.children.slice()) { if (o.isLight || o === van || o === flashL || o === flashSp || o.userData.foe) continue; let skinned = false; o.traverse((c) => { if (c.isSkinnedMesh) skinned = true; }); if (skinned) continue; /* people: never backdrop, and their boxes are slow to work out */ bb.setFromObject(o); if (bb.isEmpty()) continue;
         if (bb.max.x < x0 || bb.min.x > x1 || bb.min.z > z1 || bb.max.z < Z0 - 0.2) outer.add(o); } }
     root.add(outer);
+    { // frame-rate pass 2026-12-08: merge the static props by look (a raid drew ~850 times a frame, mostly little boxes). People and
+      // the van (it drives up) stay out; anything else that moves, breaks, hides or changes colour later (doors swinging, glass,
+      // barrels, loot, a level's own props) is handed back by levelMerge.tick() the frame it changes and drawn on its own again.
+      const own = new Set([van, flashL, flashSp]);
+      root.traverse((o) => { if (o.isSkinnedMesh || o.userData.foe) for (let p = o; p && p !== root; p = p.parent) own.add(p); }); // people and their kit
+      levelMerge = M.levelMerge = mergeLevel([root, outer], (o) => own.has(o)); }
     Object.assign(M, { enemies, doors, glass, barrels, lootCrates, L, G, level: def.id, def, W, H, Z0 });
   }
   function teardown() {
@@ -268,7 +275,7 @@ export function initMission(ctx) {
     for (const x of free) x.dispose();
     for (const s of levelSolids) { const i = ctx.solids.indexOf(s); if (i >= 0) ctx.solids.splice(i, 1); }
     levelSolids = []; doors.length = 0; enemies.length = 0; lootCrates.length = 0; items.length = 0; bullets.length = 0; parts.length = 0; gibs.length = 0; clearCasings();
-    root = null; LV = null;
+    root = null; LV = null; levelMerge = null;
   }
 
   // ================================================================== GRID QUERIES (Neon Vice: los / rayWall / pathing on cells)
@@ -2578,6 +2585,7 @@ export function initMission(ctx) {
     #nvSiren{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;animation:nvSiren .5s steps(1) infinite}
     @keyframes nvSiren{0%{box-shadow:inset 0 0 90px 10px rgba(40,90,255,.55)}50%{box-shadow:inset 0 0 90px 10px rgba(255,40,40,.5)}}`;
   function update(dt) {
+    if (levelMerge) levelMerge.tick(); // props changed since the last frame (by the street, a remix, a level) draw on their own again
     scoreTick(dt); stepsTick(dt);
     if (ARR) { if (!transit.holding) updateArrive(dt); return; } // the van waits behind the loading card, then pulls up in view
     R.time += dt; updateTin(dt); if (smoke.size) for (const [k, t] of smoke) if (t < R.time) smoke.delete(k);
@@ -2610,6 +2618,7 @@ export function initMission(ctx) {
     { const vb = `radial-gradient(ellipse at center, rgba(255,0,30,0) 45%, rgba(255,0,30,${vig.toFixed(2)}) 100%)`; if (vb !== vigEl._b) { vigEl.style.background = vigEl._b = vb; vigEl.style.opacity = 1; } }
     for (const l of lootCrates) if (!l.taken) l.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006) * 0.3;
     if (levelTick) levelTick(dt);
+    if (levelMerge) levelMerge.tick();
     heistTick(dt); storeyTick(); defendTick(dt); waveTick(dt); parkTick(dt); navTick(dt); storyTick();
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i]; p.t += dt; p.p.y += dt * 0.8;
