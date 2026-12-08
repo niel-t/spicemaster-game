@@ -1127,6 +1127,8 @@ export function initMission(ctx) {
     #nvAmmo small{font-size:11px;color:#c9ae86}#nvAmmo.low{color:#ffb020}#nvAmmo.out{color:#ff4a5a}
     body.touch.inraid #nvAmmo.on{display:block}
     #nvDir{position:fixed;inset:0;z-index:7;pointer-events:none;display:none}body.inraid #nvDir{display:block}
+    #nvDir .aimln{position:absolute;height:2px;margin-top:-1px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 18%,rgba(255,255,255,.12));display:none}
+    #nvDir .lock{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;display:none;background:linear-gradient(#ff3a3a,#ff3a3a) 0 0/12px 3px,linear-gradient(#ff3a3a,#ff3a3a) 0 0/3px 12px,linear-gradient(#ff3a3a,#ff3a3a) 100% 0/12px 3px,linear-gradient(#ff3a3a,#ff3a3a) 100% 0/3px 12px,linear-gradient(#ff3a3a,#ff3a3a) 0 100%/12px 3px,linear-gradient(#ff3a3a,#ff3a3a) 0 100%/3px 12px,linear-gradient(#ff3a3a,#ff3a3a) 100% 100%/12px 3px,linear-gradient(#ff3a3a,#ff3a3a) 100% 100%/3px 12px;background-repeat:no-repeat;filter:drop-shadow(0 0 3px #000)}
     #nvDir .arc{position:absolute;width:150px;height:40px;margin:-20px 0 0 -75px;border-radius:50%/100% 100% 0 0;border-top:7px solid rgba(255,40,50,.9);filter:drop-shadow(0 0 6px rgba(255,0,20,.8));opacity:0}
     #nvDir .arc.w{border-top-color:rgba(255,255,255,.9);filter:drop-shadow(0 0 6px rgba(255,255,255,.7))}
     #nvDir .edge{position:absolute;width:0;height:0;margin:-16px 0 0 -13px;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:32px solid #ff3a3a;filter:drop-shadow(0 0 4px #000);display:none}`;
@@ -1152,6 +1154,19 @@ export function initMission(ctx) {
     el.d.style.left = (a.x + Math.cos(ang) * r) + 'px'; el.d.style.top = (a.y + Math.sin(ang) * r) + 'px'; el.d.style.transform = `rotate(${ang + Math.PI / 2}rad)`; el.t = 1.2; el.d.style.opacity = 1;
   }
   const edgeAt = {};
+  // touch / pad aim (gameplay audit R4): while the aim stick is held, a faint line along the aim out to the first wall, and red
+  // brackets on the Lampas the soft lock has picked (the shot goes to him). The lock only takes men on screen.
+  let aimLn = null, lockEl = null; const lockS = {};
+  function touchAimTick() {
+    if (!aimLn) { aimLn = document.createElement('div'); aimLn.className = 'aimln'; lockEl = document.createElement('div'); lockEl.className = 'lock'; dirEl.append(aimLn, lockEl); }
+    const on = M.active && !P.dead && !ARR && !R.results && !invOpen && gunOut() && inputMode() !== 'mouse' && virt.aim !== null && !state.inDialogue && !state.inPC;
+    if (!on) { if (aimLn.style.display !== 'none') aimLn.style.display = lockEl.style.display = 'none'; return; }
+    const pp = player.position, a = player.rotation.y, sa = Math.sin(a), ca = Math.cos(a); let len = 0.6;
+    while (len < 12) { const x = pp.x + sa * len, z = pp.z + ca * len, ch = cellAt(x, z); if ((isCover(ch) && ch !== 'X') || isBlock(ch)) break; len += 0.25; }
+    const p0 = toScreen(pp.x + sa * 0.5, 1.1, pp.z + ca * 0.5, {}), p1 = toScreen(pp.x + sa * len, 1.1, pp.z + ca * len, {});
+    aimLn.style.display = 'block'; aimLn.style.left = p0.x + 'px'; aimLn.style.top = p0.y + 'px'; aimLn.style.width = Math.hypot(p1.x - p0.x, p1.y - p0.y) + 'px'; aimLn.style.transform = `rotate(${Math.atan2(p1.y - p0.y, p1.x - p0.x)}rad)`;
+    const e = assist.e; if (e && e.userData.foe.alive) { toScreen(e.position.x, 1.1, e.position.z, lockS); lockEl.style.display = 'block'; lockEl.style.left = lockS.x + 'px'; lockEl.style.top = lockS.y + 'px'; } else lockEl.style.display = 'none';
+  }
   function dirTick(dt) {
     for (const q of arcs) if (q.t > 0) { q.t -= dt; q.d.style.opacity = Math.max(0, Math.min(1, q.t / 0.5)).toFixed(2); }
     let n = 0; const W = innerWidth, H = innerHeight, m = 40, c = toScreen(player.position.x, 1, player.position.z, {});
@@ -2467,7 +2482,7 @@ export function initMission(ctx) {
     if (inputMode() !== 'mouse') { // controller / touch: right stick aims; idle right stick aims along movement
       const mvx = player.position.x - P.last.x, mvz = player.position.z - P.last.z;
       let a = virt.aim !== null ? virt.aim : Math.hypot(mvx, mvz) > 0.004 ? Math.atan2(mvx, mvz) : null;
-      if (a !== null && virt.aim !== null && gunOut()) a = assist(a, 0.3); // soft lock: the stick snaps onto a Lampas close to where it points
+      assist.e = null; if (a !== null && virt.aim !== null && gunOut()) a = assist(a, 0.3); // soft lock: the stick snaps onto a Lampas close to where it points
       P.aimA = virt.aim !== null ? a : null;
       if (a !== null) player.rotation.y += angDiff(player.rotation.y, a) * Math.min(1, (dt || 0.016) * (virt.aim !== null ? 30 : 12));
       aim.set(player.position.x + Math.sin(player.rotation.y) * 4, 1.1, player.position.z + Math.cos(player.rotation.y) * 4);
@@ -2478,13 +2493,15 @@ export function initMission(ctx) {
     if (rc.ray.intersectPlane(aimPlane, aim)) player.rotation.y = Math.atan2(aim.x - player.position.x, aim.z - player.position.z);
   }
   // aim assist (touch / controller only): the closest-to-the-stick Lampas inside the cone and in sight, standing (not downed)
+  const onScr = {};
   function assist(a, cone, range = 12) {
-    let best = null, bd = cone; const pp = player.position;
+    let best = null, bd = cone, be = null; const pp = player.position;
     for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.down > 0 || !e.visible) continue;
       const dx = e.position.x - pp.x, dz = e.position.z - pp.z, d = Math.hypot(dx, dz); if (d > range || d < 0.3) continue;
       const ea = Math.atan2(dx, dz), da = Math.abs(angDiff(a, ea)) * (0.75 + d / range * 0.5); // nearer men win a tie
-      if (da < bd && los(pp, e.position)) { bd = da; best = ea; } }
-    return best === null ? a : best;
+      if (da >= bd) continue; toScreen(e.position.x, 1.1, e.position.z, onScr); if (onScr.behind || onScr.x < 0 || onScr.x > innerWidth || onScr.y < 0 || onScr.y > innerHeight) continue; // only men you can see (R4)
+      if (los(pp, e.position)) { bd = da; best = ea; be = e; } }
+    assist.e = be; return best === null ? a : best;
   }
   function holdPose(dt) { const h = player.userData.hold; if (h) { h.aim = P.rl ? 0.35 : 1; return; } if (gunOut()) { const a = player.userData.arms[0]; a.rotation.x += (-1.45 - a.rotation.x) * Math.min(1, dt * 12); a.rotation.z = 0; if (WD[P.held.id].pel > 1) player.userData.arms[1].rotation.x = -1.2; } }
   function street() { /* guns are mission-only; nothing to do on the street */ }
@@ -2646,7 +2663,7 @@ export function initMission(ctx) {
     if (!P.dead && (P.vx || P.vz)) { player.position.x += P.vx * dt; player.position.z += P.vz * dt; ctx.collide(player.position, 0.38); P.vx *= Math.exp(-dt * 8); P.vz *= Math.exp(-dt * 8); if (Math.hypot(P.vx, P.vz) < 0.05) P.vx = P.vz = 0; }
     const pv = [(player.position.x - P.last.x) / Math.max(dt, 1e-4), (player.position.z - P.last.z) / Math.max(dt, 1e-4)];
     if (!P.dead) collideDoors(player.position, 0.42, pv[0], pv[1], true);
-    reloadTick(dt); drawReload(); aimTick();
+    reloadTick(dt); drawReload(); aimTick(); touchAimTick();
     if (P.burstQ > 0 && gunOut() && !P.rl) { if ((P.burstT -= dt) <= 0) { if (P.held.ammo > 0) { P.held.ammo--; R.shots++; fireGun(player.position, player.rotation.y, P.held.id, true, moving()); P.burstT = 0.065; P.burstQ--; if (P.held.ammo <= 0) { P.burstQ = 0; reloadStart(); } hud(); } else P.burstQ = 0; } }
     if (fireHeld() && gunOut() && WD[P.held.id].burst && P.fireT <= 0 && !P.dead && P.exec <= 0 && !invOpen) attack(); // automatics: hold to fire
     // sprint (Shift, same speed as on the street): loud footsteps, every Lampas within 4.5 m hears them (Neon Vice alertNoise)
