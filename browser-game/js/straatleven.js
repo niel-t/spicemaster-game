@@ -188,7 +188,9 @@ export function createStraatLeven(deps) {
       const p = f.p.position, dE = (E.x - p.x) * f.dir, blocked = dE > 0 && dE < 1.1 + E.r && Math.abs(E.z - p.z) < 0.7 + E.r;
       if (f.startle > 0) { f.startle -= dt; deps.animate(f.p, 0, dt); continue; } // a claxon right next to them, a crash: they stop and stare
       if (f.cross) { // on the zebra: wait at the kerb while a car is too close to stop, then walk straight across
-        const C = f.cross; if (!C.go) { C.go = !cars.some((o) => { if (!o.on || o.s !== f.s) return false; const d = (C.x - o.g.position.x) * o.dir - o.half; return d > -1.5 && (d < 0.6 || (o.v > 0.8 && d < 3 + o.v * 0.9)); }); /* (a car already stopped for them is no reason to wait) */ if (!C.go) { deps.animate(f.p, 0, dt); C.t += dt; if (C.t < 9) continue; C.go = true; } }
+        const C = f.cross; if (!C.go) { C.go = !cars.some((o) => { if (!o.on || o.s !== f.s) return false; const d = (C.x - o.g.position.x) * o.dir - o.half; return d > -1.5 && (d < 0.6 || (o.v > 0.8 && d < 3 + o.v * 0.9)); }); /* (a car already stopped for them is no reason to wait) */
+          if (C.go && E.car) { const ex = (E.v || 0) * Math.sin(E.h || 0), d = (C.x - E.x) * Math.sign(ex) - 2.6; if (Math.abs(ex) > 0.8 && Math.abs(E.z - (f.s.lanes[0] + f.s.lanes[1]) / 2) < 6 && d > -1.5 && d < 3 + Math.abs(ex) * 0.9) C.go = false; } // (2026-12-09) and for Eddy's van too: they used to step out in front of it
+          if (!C.go) { deps.animate(f.p, 0, dt); C.t += dt; if (C.t < 9) continue; C.go = true; } }
         const dz = C.z1 - p.z, st = Math.min(Math.abs(dz), f.v * dt); p.z += Math.sign(dz) * st; p.x += (C.x - p.x) * Math.min(1, dt * 4); f.p.rotation.y = dz < 0 ? Math.PI : 0; deps.animate(f.p, f.v, dt);
         if (Math.abs(dz) < 0.05) { f.z0 = C.zL; f.cross = null; f.crossed = C.r; f.p.rotation.y = f.dir > 0 ? Math.PI / 2 : -Math.PI / 2; } continue; }
       const v = blocked ? 0 : f.v; p.x += f.dir * v * dt; deps.animate(f.p, v, dt);

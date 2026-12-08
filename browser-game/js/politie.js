@@ -51,7 +51,7 @@ body.riding #wanted{top:98px}@media (max-height:500px){body.riding #wanted{top:9
     W = 0;
   }
   function arrest() {
-    const veh = deps.riding(), stolen = !!(veh && veh.kind === 'car'), fine = deps.fine ? deps.fine(120 * W + (stolen ? 80 : 0)) : 120 * W + (stolen ? 80 : 0), stars = W;
+    const veh = deps.riding(), stolen = !!(veh && veh.kind === 'car' && !veh.own), fine = deps.fine ? deps.fine(120 * W + (stolen ? 80 : 0)) : 120 * W + (stolen ? 80 : 0), stars = W;
     if (veh) deps.dismount();
     const letter = !!deps.letter; let paid = fine; if (letter) deps.letter(fine, stolen ? 'Aanhouding: joyriding in een andermans auto' : 'Aanhouding in de wijk'); else { paid = Math.min(state.money, fine); if (paid) deps.addMoney(-paid); } // (2026-12-05) the CJIB sends a letter (js/cjibpost.js)
     end('arrest'); if (deps.onArrest) deps.onArrest(paid, stars); if (deps.passTime) deps.passTime(2);

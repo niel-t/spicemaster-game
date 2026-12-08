@@ -3499,7 +3499,8 @@ function knockDown(p, dirX, dirZ, line, speed = 0) {
 }
 // one person on the street gets hit (Maboota, bat or a bullet): they fall, get up complaining and run off
 function streetTargets() { return [...walkers.filter((w) => !w.userData.walk.police && !w.userData.walk.flee), ...officers.map((o) => o.p)].filter((p) => p.visible && !(p.userData.down > 0)); }
-function hitStreetPerson(p, f, speed = 0) { // speed: run over (m/s), 0: the Maboota
+function hitStreetPerson(p, f, speed = 0, fault = true) { // speed: run over (m/s), 0: the Maboota; fault: false when they walked or rode into Eddy (a knock, no police)
+  if (!fault) { knockDown(p, f.x, f.z, ['Kijk uit!', 'Au! Ik keek niet...', 'Sorry! Sorry!', 'Mijn fout, mijn fout!'][Math.floor(Math.random() * 4)], speed); return; }
   if (brep && !(mission && mission.active)) brep.add('kade', -3, 'hit someone on the street');
   const off = officers.find((o) => o.p === p);
   if (off) { if (freddy) freddy.hit('inspector'); knockDown(p, f.x, f.z, ['Mijn bonnenboekje!', 'Au! Ik schrijf je op!', 'Dit is geen geldig vervoersbewijs!'][Math.floor(Math.random() * 3)], speed); hitOfficer(off); if (law && !speed) law.onHit(false); }
@@ -3653,7 +3654,7 @@ function updateInspector(dt) {
 
 // ================================================================== THE MABOOTA IN PUBLIC (js/maboota.js)
 // Out on the street people notice a drawn truncheon and call it in; Wijkagent Bakker comes by the next morning.
-const law = createMabootaLaw({ fine: (n) => scaleFine(n, rankNow()), callMult: () => brep.callMult(), pardon: () => brep.pardon(), onReport: (how) => { if (politie && how !== 'search' && state.cops && state.cops.reports.filter((r) => r.day === econ.ensure().day).length >= 3) politie.witness('maboota', player.position.x, player.position.z); return brep.add('kade', how === 'search' ? -6 : how === 'hit' ? -5 : -3, how === 'search' ? 'a huiszoeking at your warehouse' : how === 'hit' ? 'hit someone with the Maboota' : 'waving the Maboota around'); }, state, walkers, player, personBubble, toast, beep, econ, tips, dialogue, choice, addMoney, equip, scene, animate,
+const law = createMabootaLaw({ fine: (n) => scaleFine(n, rankNow()), callMult: () => brep.callMult(), pardon: () => brep.pardon(), onReport: (how) => { if (politie && how !== 'search' && state.cops && state.cops.reports.filter((r) => r.day === econ.ensure().day && r.how !== 'search').length >= 3) politie.witness('maboota', player.position.x, player.position.z); return brep.add('kade', how === 'search' ? -6 : how === 'hit' ? -5 : -3, how === 'search' ? 'a huiszoeking at your warehouse' : how === 'hit' ? 'hit someone with the Maboota' : 'waving the Maboota around'); }, state, walkers, player, personBubble, toast, beep, econ, tips, dialogue, choice, addMoney, equip, scene, animate,
   isPublic: () => !(activists && activists.heat()) && state.step !== 'title' && !(mission && mission.active) && !tripOn() && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(binnen && binnen.inside()) && !isInside(player.position) && !isInShop(player.position) && !(venues && venues.inside()) && !(henk && henk.inside()) && !(pahuis && pahuis.inside()) && !(kaaskorf && kaaskorf.inside()) && !(kaassan && kaassan.inside()),
   atHome: () => !!(woning && woning.inside()),
   busy: () => choiceOpen || !!inspector || !!(mission && mission.active) || tripOn() || !!(phone && phone.isOpen) || isPaused(),
@@ -4903,29 +4904,35 @@ function ramSweep(v, sp) {
   const B = fiets.state, fx = Math.sin(B.h), fz = Math.cos(B.h), car = v.kind === 'car';
   const front = car ? (v.half || 2) + 0.2 : 0.95, back = car ? (v.half || 2) : 0.8, R = (car ? 0.95 : 0.35) + 0.3;
   const hits = (x, z, r = 0) => { const dx = x - B.x, dz = z - B.z, t = Math.max(-back, Math.min(front, dx * fx + dz * fz)); return Math.hypot(dx - fx * t, dz - fz * t) < R + r; };
+  // (2026-12-09 Tristan: "police chase me when I did nothing") whose fault it is: only the nose going into somebody at more than a
+  // walking pace is Eddy's. Somebody who steps or rides into the side of the van gets knocked back, says sorry, and calls nobody.
+  const nose = (x, z) => { const dx = x - B.x, dz = z - B.z; return dx * fx + dz * fz > front - (car ? 1.1 : 0.6); }, fast = sp > 4.5;
+  const atFault = (x, z) => fast && nose(x, z);
   const f = { x: fx, z: fz }, k = v === oofDrive.vehicle() ? 1.15 : car ? 1 : 0.7;
   const people = [...walkers.filter((w) => !(w.userData.walk && w.userData.walk.home)), ...officers.map((o) => o.p), ...(leven && leven.on ? leven.folk.filter((q) => q.on).map((q) => q.p) : [])];
   for (const w of people) {
     if (!w.visible || w.userData.down > 0) continue;
     const cp = w.userData.walk && w.userData.walk.comp, cpHit = !!(cp && cp.obj && cp.obj.visible && !(cp.obj.userData.ram) && hits(cp.obj.position.x, cp.obj.position.z, 0.1));
     if (cpHit) ramming.fling(cp.obj, fx, fz, sp * k * 0.9, { line: cp.type === 'dog' ? 'KAI! KAI!' : undefined });
-    if (cpHit || hits(w.position.x, w.position.z)) hitStreetPerson(w, f, sp * k * (cpHit ? 0.6 : 1)); // the leash drags the owner along
+    if (cpHit || hits(w.position.x, w.position.z)) { const own = atFault(w.position.x, w.position.z) || (cpHit && atFault(cp.obj.position.x, cp.obj.position.z)); // the leash drags the owner along
+      if (own) hitStreetPerson(w, f, sp * k * (cpHit ? 0.6 : 1)); else { const dx = w.position.x - B.x, dz = w.position.z - B.z, L = Math.hypot(dx, dz) || 1; hitStreetPerson(w, { x: dx / L, z: dz / L }, Math.min(3, sp * 0.4), false); } }
     if (cpHit) personBubble(w, cp.type === 'dog' ? 'MIJN HOND!' : cp.type === 'kid' ? 'MIJN KIND!' : 'Mijn kinderwagen!', '#ff4a4a');
   }
   for (const c of cyclists) {
     const u = c.userData; if (!c.visible || u.crash) continue;
-    if (hits(c.position.x, c.position.z, 0.15) || hits(c.position.x + u.len * 0.8, c.position.z, 0.15) || hits(c.position.x - u.len * 0.8, c.position.z, 0.15)) crashCyclist(c, fx, fz, sp * k);
+    const at = [[c.position.x, c.position.z], [c.position.x + u.len * 0.8, c.position.z], [c.position.x - u.len * 0.8, c.position.z]].filter(([x, z]) => hits(x, z, 0.15));
+    if (at.length) crashCyclist(c, fx, fz, sp * k, at.some(([x, z]) => atFault(x, z)));
   }
   if (activists && activists.people && performance.now() > ramPicketT) for (const q of activists.people) { if (!q.visible) continue; const wp = q.getWorldPosition(new THREE.Vector3()); if (hits(wp.x, wp.z)) { ramPicketT = performance.now() + 900; activists.melee(new THREE.Vector3(fx, 0, fz)); break; } }
 }
 // a cyclist Eddy rode or drove into: the riders come off (ragdolls), the bike falls over in the lane; when they are back up
 // they pick it up and ride on
-function crashCyclist(c, fx, fz, sp) {
+function crashCyclist(c, fx, fz, sp, fault = true) {
   const u = c.userData; u.crash = { n: u.riders.length, t: 0, tip: (Math.random() < 0.5 ? -1 : 1) * 1.35 }; u.v = 0;
   for (const r of u.riders) {
     const ru = r.userData; ru.seat = { pos: r.position.clone(), rot: r.rotation.clone(), sy: r.scale.y }; ru.cyclist = c;
     scene.attach(r); r.rotation.set(0, r.rotation.y, 0); r.scale.y = 1;
-    hitStreetPerson(r, { x: fx, z: fz }, Math.max(4, sp * 0.85));
+    hitStreetPerson(r, { x: fx, z: fz }, fault ? Math.max(4, sp * 0.85) : Math.min(3, sp * 0.4), fault);
   }
   bell(); if (u.bubble) say(u.bubble, ['MIJN FIETS!', 'Ik had VOORRANG!', 'Fietspad! FIETSPAD!', 'Mijn wiel is een pretzel!'][Math.floor(Math.random() * 4)], '#2fb8a8');
 }

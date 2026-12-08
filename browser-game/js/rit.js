@@ -720,7 +720,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   function honked() { // Eddy's claxon: at a flitser within earshot it is worth something
     if (!R.active || R.over || R.phase !== 'ring' || !veh) return; const B = veh.B;
     for (const c of cams) if (!c.honked && c.x - B.x < 110 && c.x - B.x > -50) { c.honked = true; const b = c.kind === 'bus' ? 30 : 15; R.bonus += b; rant('honk', `+W ${b} claxonbonus`); deps.beep(1047, 0.1, 'triangle', 0.05); if (deps.onHonk) deps.onHonk(c.kind);
-      if (c.kind === 'bus' && Math.random() < 0.1) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('honk', polInfo()); }, 1400); // two agents in the flitsbus did not find it funny
+      // (2026-12-09) a claxon is not an offence: the agents in the flitsbus only glare now, nobody comes after Eddy for it
       return; }
   }
   function giveUp() { if (!R.active || R.over) return; deps.choice('Eddy Jr.', 'Turn the Oofmobiel round and go home? The trip is lost.', ['Omkeren', 'Keep driving'], (i) => { if (i === 0) finish(false, 'OMGEKEERD', 'Back to the warehouse.'); }); }
@@ -783,7 +783,10 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (!R.up && hitBox(p.x, p.z, c.half, 1.0, B.x, B.z, 2.3, 1.0)) { // a touch: what counts is the difference in speed
         const rel = Math.abs(B.v - c.vv), behind = B.x < p.x;
         if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.6); crashSound(rel);
-          if (rel > 10 && !R.over && (behind || B.v > c.vv) && ((R.hard = (R.hard | 0) + 1) >= 2 || pol.on)) pol.trigger('hit', polInfo()); } // twice into somebody at speed: they call it in (only when it was Eddy who ran into them)
+          // (2026-12-09) only Eddy's nose into somebody's tail counts: a car that merges or brakes into him, or a scrape along
+          // the side, is not his doing. Two such rear-ends within half a minute and they call it in.
+          const mine = behind && Math.abs(B.z - p.z) < 1.25 && B.v - c.vv > 10;
+          if (mine && !R.over) { if (R.t - (R.hardT ?? -99) > 30) R.hard = 0; R.hardT = R.t; if ((R.hard = (R.hard | 0) + 1) >= 2 || pol.on) pol.trigger('hit', polInfo()); } }
         if (Math.abs(B.z - p.z) > 1.2) B.z += Math.sign(B.z - p.z) * 6 * dt; else if (behind) { B.v = Math.min(B.v, c.vv - 1.5); B.x = Math.min(B.x, p.x - c.half - 2.35); } else { c.vv = Math.min(c.vv, B.v - 1.5); p.x = Math.min(p.x, B.x - c.half - 2.35); }
       }
     }
@@ -794,7 +797,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
         if (c.dead) { if (F.fine) rant({ nl: BLIND_NL, he: BLIND_HE }); } // a banana on the lens: it sees nothing
         else if (F.fine) { const base = F.fine + (c.kind === 'bus' ? 30 : 0), r = deps.onFine ? deps.onFine(base, c.kind, F) : { amt: base, paid: 0, mul: 1 }; R.smart += r.amt; R.bumped++; flash.position.x = c.x; flash.material.opacity = 0.9; deps.beep(1400, 0.05, 'square', 0.05);
           deps.toast(F.ovj ? 'FLITS! OFFICIER VAN JUSTITIE' : 'FLITS!', `Gemeten ${Math.round(sp * 3.6)}, gecorrigeerd ${F.c} km/u: ${F.over} te hard. The CJIB will send W ${r.amt}${r.mul > 1 ? ` (×${r.mul}: your ${r.n === 2 ? 'second' : r.n === 3 ? 'third' : r.n + 'th'} this week)` : ''}, plus W 9 administratiekosten.${F.ovj ? ' Fifty over: that is not a boete any more, that is a court date.' : ''}`, 4.2);
-          if (!pol.on && (F.over > 30 || Math.random() < 0.12)) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('flits', polInfo()); }, 1200); } } }
+          if (!pol.on && F.over > 30) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('flits', polInfo()); }, 1200); } } }
     if (flash.material.opacity > 0) flash.material.opacity = Math.max(0, flash.material.opacity - dt * 4);
     if (rantT > 0 && (rantT -= dt) <= 0) rantEl.style.display = 'none';
     bananas(dt);
@@ -821,12 +824,12 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       p.x += g.v * dt; p.z += (B.z - p.z) * Math.min(1, dt * 0.9);
       const hitWork = works.some((w) => hitBox(p.x, p.z, 2.1, 0.9, w.g.position.x + 18.5, w.g.position.z, 14.5, 1.4) || hitBox(p.x, p.z, 2.1, 0.9, w.g.position.x + 0.4, w.g.position.z, 4.2, 1.2)), hitCar = cars.find((c) => !c.wreck && hitBox(p.x, p.z, 2.1, 0.9, c.g.position.x, c.g.position.z, c.half, 1.0) && g.v - c.vv > 4);
       if (hitWork || hitCar) { g.dead = true; if (g.g.userData.paint) g.g.userData.paint.color.setHex(0x3a2a20); R.wrecked++; ev('wreck'); deps.toast('WRAK!', `One of theirs is done. +W ${BOUNTY}.`, 1.8); deps.beep(90, 0.3, 'sawtooth', 0.07);
-        if (!pol.on && Math.random() < 0.25) setTimeout(() => { if (R.active && !R.over && R.phase === 'ring') pol.trigger('wreck', polInfo()); }, 1800); continue; } // a wreck on the A10 brings blue lights
+        continue; } // (2026-12-09) the gang's own wreck is theirs: it no longer brings the politie after Eddy
       if (!R.up && hitBox(p.x, p.z, 2.1, 0.9, B.x, B.z, 2.3, 1.0)) { damage(8); ev('crash'); B.v = Math.min(veh.k.vmax, B.v + 2.5); g.cool = 2.4; p.x -= 5; crashSound(10); }
       if (p.x < B.x - 90) p.x = B.x - 50;
     }
     // the snelweg politie: chasing, debating, arresting
-    pol.update(dt, { B, up: R.up, cars, works, info: polInfo(), damage, arrest: (fine, stars) => { if (deps.onPolice) try { deps.onPolice('arrest', { fine, stars }); } catch (e) { console.error(e); }
+    pol.update(dt, { B, up: R.up, west: R.west, cars, works, info: polInfo(), damage, arrest: (fine, stars) => { if (deps.onPolice) try { deps.onPolice('arrest', { fine, stars }); } catch (e) { console.error(e); }
       finish(false, 'OPGEPAKT', `The snelweg politie pulls you off the ${R.route.a}. Fine W ${fine}, and the trip is over.`); } });
     if (R.over) return;
     if (!R.lim && !(o.van && o.van.turbo) && vBase * 2.2 > BEGRENZER && sp > BEGRENZER - 1.5) { R.lim = true; deps.toast('BEGRENZER', "155 km/u and the Oofmobiel won't give more: the speed limiter. Garage Mo knows a guy with a turbo.", 3.4); }

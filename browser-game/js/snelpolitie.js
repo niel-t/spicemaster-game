@@ -1,8 +1,9 @@
 import { crash as crashSound } from './carsound.js';
 // De snelwegpolitie (2026-11-27): police chases on the motorway of js/rit.js. Kaasland's police drive electric cars,
 // the Kaasla K, and the gemeente had them capped at 160 km/u ("veiligheid, en de lease"). They come when Eddy gives
-// them a reason: past a flitser far too fast, past a patrol car parked on the vluchtstrook at more than 130, a hard hit
-// on another car, a wrecked gang car, or the claxon at a flitsbus with two agents inside. One to three stars, one car a
+// them a reason: past a flitser far too fast, past a patrol car parked on the vluchtstrook far too fast (both: corrected more
+// than 30 over), rear-ending other cars twice in half a minute, a banana on a flitsbus lens, or ramming one of them.
+// (2026-12-09: a gang car's own wreck and the claxon no longer call them; nor does a car that drives into Eddy.) One to three stars, one car a
 // star. They block his lane with STOP POLITIE lit on the roof, flank him and shove; stop with one of them next to the
 // van and Eddy is arrested (the trip is over and there is a fine). Ways out: lead them into the roadworks or the back
 // of a truck, wait for a flat accu, or fit Garage Mo's turbo (js/garage.js 'turbo') and simply pull away at 175+.
@@ -141,8 +142,10 @@ export function createSnelPolitie(d) {
       const p = u.g.position, lit = u.mode === 'chase';
       u.la.visible = lit && !!ph; u.lb.visible = lit && !ph; u.fa.visible = lit && !ph; u.fb.visible = lit && !!ph; u.glow.visible = lit; if (lit) u.glow.material.opacity = (0.25 + night * 0.55) * (ph ? 1 : 0.35);
       if (u.mode === 'parked') { // waiting by a praatpaal, a man inside with a speed gun and a broodje kroket
-        if (p.x < B.x - 2 && p.x > B.x - 30 && sp > 130 / 3.6) { if (on) { if (stars < 3) { stars++; spawnFrom(u); } else u.mode = 'off'; } else trigger('parked', ctx.info, u); }
-        else if (hb(p.x, p.z, u.half, 1.0, B.x, B.z, 2.3, 1.0)) { ctx.damage(6); B.v *= 0.4; if (on) { stars = Math.min(3, stars + 1); spawnFrom(u); } else trigger('ram', ctx.info, u); }
+        // (2026-12-09) the speed gun counts like a flitser: corrected more than 30 over the 120, on his own carriageway, driving past it east
+        const same = !ctx.up && !ctx.west && Math.abs(B.z - p.z) < 14 && B.v > 0 && Math.sin(B.h ?? Math.PI / 2) > 0.5;
+        if (same && p.x < B.x - 2 && p.x > B.x - 30 && sp * 3.6 - Math.max(3, sp * 3.6 * 0.03) > 150) { if (on) { if (stars < 3) { stars++; spawnFrom(u); } else u.mode = 'off'; } else trigger('parked', ctx.info, u); }
+        else if (!ctx.up && sp > 5 && hb(p.x, p.z, u.half, 1.0, B.x, B.z, 2.3, 1.0)) { ctx.damage(6); B.v *= 0.4; if (on) { stars = Math.min(3, stars + 1); spawnFrom(u); } else trigger('ram', ctx.info, u); }
         continue;
       }
       if (u.mode === 'leave' || u.mode === 'out') { // off the throttle, onto the vluchtstrook, gone once out of sight
