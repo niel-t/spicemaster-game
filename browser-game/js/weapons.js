@@ -96,6 +96,83 @@ export function fireFlash(gun, out) {
 // call once per frame with dt for every gun that might be flashing
 export function tickFlash(gun, dt) { const f = gun && gun.userData && gun.userData.flash; if (f && f.visible && (f.userData.t -= dt) <= 0) f.visible = false; }
 
+/* ------------------------------------------------- one draw per material family (2026-12-08 fps) -------------------------------------------------
+   A gun is built from 20-60 small boxes and cylinders; drawn one by one that was ~14 draw calls per armed enemy (and as many again in the
+   shadow pass). Once a prototype is built, compact() bakes its static parts into one mesh per material: every plain (untextured) PBR part
+   (blued, park, poly, steel, brass, gold, the spice-coloured anodising, tape, rubber, blade, lens, the bore holes) goes into ONE mesh on
+   GUNSKIN, a MeshStandardMaterial that reads colour, roughness, metalness, brush roughness-map weight and stipple bump strength per vertex;
+   each wood (its own grain texture) becomes one mesh of its own. Moving parts keep their own group (the 'pump' slide, merged on its own),
+   the muzzle Object3D stays where it was (flashes, tracers) and the flash stays separate. Material envMapIntensity is not baked: with the
+   scene environment three.js uses scene.environmentIntensity for every standard material anyway. Merged meshes smaller than 30 cm cast no
+   shadow (project rule for tiny parts). */
+const plainOk = (m) => m && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && !m.map && !m.normalMap && !m.metalnessMap && !m.alphaMap && !m.emissiveMap && !m.transparent && m.side === THREE.FrontSide
+  && (!m.bumpMap || m.bumpMap === STIPPLE) && (!m.roughnessMap || m.roughnessMap === BRUSH) && m.emissive.r + m.emissive.g + m.emissive.b === 0;
+// per-vertex parameters of a plain part: colour (linear), [roughness, metalness, bump scale], brush roughness-map weight
+const plainPar = (m) => m.isMeshBasicMaterial ? { c: m.color, a: [1, 0, 0], b: 0 } // the bore: near-black, matte
+  : { c: m.color, a: [m.roughness, m.metalness, m.bumpMap ? m.bumpScale : 0], b: m.roughnessMap ? 1 : 0 };
+let GUNSKIN = null;
+export function gunSkin() {
+  if (GUNSKIN) return GUNSKIN;
+  const m = GUNSKIN = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 1, roughnessMap: BRUSH, bumpMap: STIPPLE, bumpScale: 1 });
+  m.name = 'gunSkin';
+  const C = THREE.ShaderChunk;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 gpA;\nattribute float gpB;\nvarying vec3 vGpA;\nvarying float vGpB;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGpA = gpA; vGpB = gpB;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGpA;\nvarying float vGpB;')
+      .replace('#include <bumpmap_pars_fragment>', C.bumpmap_pars_fragment.replace('uniform float bumpScale;', 'uniform float bumpScale;\n#define bumpScale vGpA.z'))
+      .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replace('normal = perturbNormalArb(', 'if ( vGpA.z > 0.0 ) normal = perturbNormalArb('))
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vGpA.x;\n#ifdef USE_ROUGHNESSMAP\n\troughnessFactor *= mix( 1.0, texture2D( roughnessMap, vRoughnessMapUv ).g, vGpB );\n#endif')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vGpA.y;');
+  };
+  m.customProgramCacheKey = () => 'gunSkin1';
+  return m;
+}
+const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _box = new THREE.Box3();
+// bake the static meshes under `root` (not inside a group named in `keep`) into one mesh per material family; returns the draw count saved
+export function compact(root, keep = ['pump', 'flash']) {
+  root.updateMatrixWorld(true); _inv.copy(root.matrixWorld).invert();
+  const parts = [];
+  root.traverse((o) => {
+    if (o === root || !o.isMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
+    for (let p = o.parent; p && p !== root; p = p.parent) if (keep.includes(p.name)) return;
+    const g = o.geometry; if (!g.index || !g.attributes.normal || !g.attributes.uv || g.morphAttributes.position) return;
+    parts.push(o);
+  });
+  const buckets = new Map();
+  for (const o of parts) {
+    const skin = plainOk(o.material) || (o.material === GM.bore);
+    const k = skin ? 'skin' : o.material; let b = buckets.get(k); if (!b) buckets.set(k, b = []); b.push(o);
+  }
+  let saved = 0;
+  for (const [k, list] of buckets) {
+    const skin = k === 'skin';
+    if (!skin && list.length < 2) { const o = list[0]; o.geometry.computeBoundingBox(); _box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); const sz = _box.getSize(new THREE.Vector3()); o.castShadow = Math.max(sz.x, sz.y, sz.z) >= 0.3; continue; }
+    let nv = 0, ni = 0; for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), UV = new Float32Array(nv * 2), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    const COL = skin ? new Float32Array(nv * 3) : null, GA = skin ? new Float32Array(nv * 3) : null, GB = skin ? new Float32Array(nv) : null;
+    let v0 = 0, i0 = 0;
+    for (const o of list) {
+      const g = o.geometry.clone(); _m.multiplyMatrices(_inv, o.matrixWorld); g.applyMatrix4(_m);
+      const n = g.attributes.position.count, idx = g.index.array;
+      P.set(g.attributes.position.array, v0 * 3); N.set(g.attributes.normal.array, v0 * 3); UV.set(g.attributes.uv.array, v0 * 2);
+      for (let i = 0; i < idx.length; i++) I[i0 + i] = idx[i] + v0;
+      if (skin) { const q = plainPar(o.material); for (let i = 0; i < n; i++) { const j = (v0 + i) * 3; COL[j] = q.c.r; COL[j + 1] = q.c.g; COL[j + 2] = q.c.b; GA[j] = q.a[0]; GA[j + 1] = q.a[1]; GA[j + 2] = q.a[2]; GB[v0 + i] = q.b; } }
+      v0 += n; i0 += idx.length; g.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(UV, 2));
+    if (skin) { geo.setAttribute('color', new THREE.BufferAttribute(COL, 3)); geo.setAttribute('gpA', new THREE.BufferAttribute(GA, 3)); geo.setAttribute('gpB', new THREE.BufferAttribute(GB, 1)); }
+    geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.computeBoundingBox(); geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, skin ? gunSkin() : k); mesh.name = skin ? 'gunskin' : 'parts';
+    _box.copy(geo.boundingBox).applyMatrix4(root.matrixWorld); const sz = _box.getSize(new THREE.Vector3());
+    mesh.castShadow = Math.max(sz.x, sz.y, sz.z) >= 0.3;
+    for (const o of list) o.parent.remove(o);
+    root.add(mesh); saved += list.length - 1;
+  }
+  return saved;
+}
+
 /* ---------------------------------------------------------------- the models ---------------------------------------------------------------- */
 // shared parts
 function pistolGrip(k, mat, panel, h = 0.11, rake = 0.3, z = -0.012) { // grip below the fist, raked back; panels on both sides
@@ -345,6 +422,9 @@ export function weaponMesh(id, opts = {}) {
       const quiet = opts.quiet || id === 'silenced' || id === 'mp5sd';
       const fl = makeFlash((FLASH_SIZE[id] || 0.18) * (quiet ? 0.35 : 1), p.userData.kind === 'rifle'); fl.name = 'flash'; m.add(fl);
     }
+    // bake the static parts into a few meshes (see compact): the pump slide on its own, everything else on the frame
+    p.updateMatrixWorld(true); const slide = inner.getObjectByName('pump'); if (slide) compact(slide, []);
+    compact(inner);
     protos.set(key, p);
   }
   const g = p.clone();
@@ -393,6 +473,7 @@ export function mabootaMesh() {
     // the leather wrist strap: a loop through the knob, hanging round the fist
     const strap = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.007, 6, 18, Math.PI * 1.6), leather); strap.position.set(0, 0.11, 0.035); strap.rotation.set(Math.PI / 2.4, 0, 0.5); strap.castShadow = true; g.add(strap);
     k.C(0.009, 0.014, brass, 0, 0.088, 0, 'y', 8); // the eyelet
+    compact(g); // one mesh per material family (gunSkin for the plain parts)
     g.userData = { kind: 'melee' };
     MABOOTA = g;
   }
