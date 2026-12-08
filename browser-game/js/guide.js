@@ -204,9 +204,7 @@ export function lessons(c) {
   const left = () => c.junkLeft();
   const S = {
     'c0:talk': [
-      { say: 'Bro! It\'s me, cousin <b>Shooki</b>. Your dad called me: "help the boy". So I help. One thing at a time. Click <b>Next</b>, or just do what I say.' },
-      { at: '#objective', say: 'Top left is your <b>objective</b>. Lost? Look there, it always says what\'s next.' },
-      { at: '#money', say: 'Your <b>Wilders</b>. Zero, bro. Dad left you a warehouse, not a bank account.' },
+      { say: 'Bro! It\'s me, cousin <b>Shooki</b>. Your dad called me: "help the boy". So I help. One thing at a time. Click <b>Next</b>, or just do what I say. Lost? Your <b>objective</b>, top left, always says what\'s next.' }, // the HUD-naming cards (objective, Wilders) went: they taught no action (gameplay audit G9)
       { world: c.pos.dad, wait: () => c.near(c.pos.dad(), 2.6), doing: 'Walk to Dad', say: 'Walk with <b>WASD</b> (or the arrow keys), run with <b>Shift</b>. Go to your dad, the old man in the warehouse.' },
       { world: c.pos.dad, wait: () => state.step !== 'talk', doing: 'Press E', say: 'Press <b>E</b> to talk to him. <b>E</b> works on everything: people, machines, the PC, the van.' },
     ],
@@ -216,8 +214,7 @@ export function lessons(c) {
     ],
     'c0:sell': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'All listed. Now the <b>Kaasdows XL</b> PC at the back of the warehouse. Walk over and press <b>E</b> to log in.' },
-      { pc: true, at: () => document.querySelector('#winbody td.bid'), say: 'These are the <b>bids</b>. Buyers offer what they want. Sometimes more than you asked, sometimes less. Today you take them all.' },
-      { pc: true, at: () => document.querySelector('#winbody [data-sell]'), wait: () => state.step !== 'sell', doing: () => `Sell all (${state.sold.size}/6)`, say: 'Click <b>Sell</b>. All six, bro. Watch your Wilders go up.' },
+      { pc: true, at: () => document.querySelector('#winbody [data-sell]'), wait: () => state.step !== 'sell', doing: () => `Sell all (${state.sold.size}/6)`, say: 'Buyers <b>bid</b> what they want, more or less than you asked. Today you take them all: click <b>Sell</b>, all six, bro.' }, // folds in the bids card (gameplay audit G9)
     ],
     'c0:hire': [
       { pc: true, skip: () => state.table, say: () => `${W()}. Look at you. Now we make money <i>work</i>: a mixing table and a Naknik to mix spice on it.` }, // (skip once the table is bought: after a reload Shooki sent Eddy back to the PC instead of to Dad)
@@ -242,16 +239,14 @@ export function lessons(c) {
     ],
     'tour:beurs': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'My sack is on your shelves. Back to the PC, I show you the <b>Kruidenbeurs</b>: the spice market.' },
-      { pc: true, at: () => c.icon('Kruidenbeurs'), wait: () => c.tab('beurs'), doing: 'Open it', say: 'There. The new icon with the chart arrow. Open the <b>Kruidenbeurs</b>.' },
-      { pc: true, at: () => c.row('beurs'), say: 'Just three spices for now: what <b>Kip Shoarma</b> needs, in <b>Standaard</b> grade. Every new recipe brings its own spices, and cheap Lampas grade and five-star Bio come later.' },
+      { pc: true, at: () => c.icon('Kruidenbeurs'), wait: () => c.tab('beurs'), doing: 'Open it', say: 'There. The new icon with the chart arrow. Open the <b>Kruidenbeurs</b>. Three spices for now: what <b>Kip Shoarma</b> needs.' }, // the spice-row card went (gameplay audit G9)
       { pc: true, at: () => c.q('#winbody [data-buy]', 1), say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Order before the shelves run empty.' },
       { pc: true, at: () => c.q('#winbody [data-endday]', 1), say: 'Your <b>day</b>. One plan a day: a <b>raid</b> takes the whole day, or <b>work and deliveries</b> together. Then you sleep. Lying in bed all day? Once in three days, bro. The rest you hustle.' },
       { pc: true, at: () => c.stockCell(), say: 'Three hundred kilo already in stock: my sack. Enough for three nights of Kip Shoarma. Buy nothing yet.', end: () => tut.next() },
     ],
     'tour:meng': [
       { pc: true, at: () => c.icon('Mengkamer'), wait: () => c.tab('meng'), doing: 'Open it', say: 'Now the <b>Mengkamer</b>: what your Naknik mixes tonight.' },
-      { pc: true, at: () => c.cell('Mixing this'), say: '<b>Kip Shoarma</b>, Dad\'s classic. Already picked. Four paprika, three knoflook, three komijn for ten kilo. Every joint wants it.' },
-      { pc: true, at: () => c.q('#winbody [data-pol]', 1), say: 'Quality is the average stars of what goes in. <b>Cheapest first</b> saves money, <b>best first</b> keeps picky clients happy.', end: () => tut.next() },
+      { pc: true, at: () => c.q('#winbody [data-pol]', 1), say: '<b>Kip Shoarma</b>, Dad\'s classic, is already picked. Quality is the average stars of what goes in. <b>Cheapest first</b> saves money, <b>best first</b> keeps picky clients happy.', end: () => tut.next() }, // folds in the 'Mixing this' card (gameplay audit G9)
     ],
     'tour:raid': [
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'Enough reading. Time for work. Log off.' },

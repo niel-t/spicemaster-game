@@ -41,8 +41,9 @@ export function createStamklanten(deps) {
   const known = () => REGS.slice(0, S().open);
   const R = (id) => { const s = S(); return s.r[id] || (s.r[id] = { h: 2, n: 0, miss: 0, away: 0 }); };
   const maxHearts = () => Math.max(0, ...known().map((g) => Math.floor(R(g.id).h)));
+  const held = () => (econ.ensure().day | 0) <= 7; // the neighbours start coming after week one, one new system at a time (gameplay audit G9)
   function onDay() { // called after the joints were served
-    if (!state.table || state.step !== 'free') return;
+    if (!state.table || state.step !== 'free' || held()) return;
     const s = S(), e = econ.ensure(), P = PRICE[s.price], rows = []; let friend = null;
     for (const g of known()) {
       const r = R(g.id);
@@ -75,6 +76,7 @@ export function createStamklanten(deps) {
   }
   function html() {
     const s = S(), e = econ.ensure();
+    if (held()) return '<div class="well"><b>Stamklanten</b> · the neighbours have not found your door yet. After your first week (from day 8) they come by for a bag of spice after the joints are served.</div>';
     let h = `<div class="well"><b>Stamklanten</b> · neighbours who buy at the warehouse door after the joints are served. They remember the quality and the price of their last bag.<br>
       <b>Prijs aan de deur:</b> ${PRICE.map((p, i) => `<button class="ovb" data-stamprice="${i}" style="${i === s.price ? 'box-shadow:inset 0 0 0 2px #ffb43a;font-weight:700' : ''}">${p.name} (${p.m < 1 ? '−' : '+'}${Math.abs(Math.round((p.m - 1) * 100))}%)</button>`).join(' ')}
       <small> · Goedkoop wins hearts with thin purses, Duur loses them unless the customer is rich.</small></div>`;
@@ -86,7 +88,7 @@ export function createStamklanten(deps) {
   function bind(body, rerender) { body.querySelectorAll('[data-stamprice]').forEach((b) => b.onclick = () => { S().price = +b.dataset.stamprice; if (deps.save) deps.save(); rerender(); }); }
   // kg the regulars take on an average market day, by the blend they like (the Mengkamer's capacity line, js/economy.js)
   function expectKg() {
-    const out = {}; if (!state.table || state.step !== 'free') return out;
+    const out = {}; if (!state.table || state.step !== 'free' || held()) return out;
     for (const g of known()) { const r = R(g.id); if (r.away > 0) continue; const bid = [g.likes, g.alt].find((id) => { const b = id && BLENDS.find((x) => x.id === id); return b && blendOpenSt(b, state); }); if (!bid) continue; /* a blend that can't be mixed yet: they can't buy it (gameplay audit G5) */ const p = Math.min(1, 0.42 + r.h * 0.1); /* the same chance onDay() uses */ out[bid] = (out[bid] || 0) + p * (g.kg + (r.h >= 4 ? 1 : 0)); }
     return out;
   }
