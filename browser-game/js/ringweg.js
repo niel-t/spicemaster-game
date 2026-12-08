@@ -105,6 +105,7 @@ export function createRingweg(deps) {
     X.K.lightS = X.e.kind === 'K' ? sC - JD : sC + JD; // the junction on its run // where each carriageway's ramps meet the crossing road (along it)
   }
 
+  const outer = (s, side) => { let o = HW; for (const Y of EXITS) for (const kind of ['afrit', 'oprit']) { const r = Y.ramps[kind + side], ds = wrap(side * (kind === 'afrit' ? Y.s - s : s - Y.s)); if (ds < 1.5 || ds > r.Lr) continue; const q = rampProf(ds - 1.5, r.Lb, r.weave); o = Math.max(o, q.li + q.w + SHO); } return o; }; // the outer edge of the tarmac at s on one carriageway: a neighbour's oprit may still run alongside
   // ---- a spatial hash of every road's samples
   const CELL = 28, grid = new Map(), key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
   for (const r of roads) for (let i = 0; i < r.n; i++) { const k = key(Math.floor(r.P[i * 2] / CELL), Math.floor(r.P[i * 2 + 1] / CELL)); let a = grid.get(k); if (!a) grid.set(k, (a = [])); const last = a.length - 2; if (last < 0 || a[last] !== r.i) a.push(r.i, i); }
@@ -192,7 +193,7 @@ export function createRingweg(deps) {
     const put = (x, z, depth) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
       if (r === 'water' || depth < 36 || onRoad(wx, wz, 16) || G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - wx, qz - wz) < (FOOT[q.kind] || 40) + 45; })) return;
       const P = PAL.roofs[r] || PAL.roofs.start, h = r === 'abd' ? 8 + rnd() * 6 : r === 'nosh' ? 6 + rnd() * 5 : r === 'para' ? 5 + rnd() * 4 : 10 + rnd() * 9, w = r === 'abd' ? 24 : r === 'nosh' ? 10 : 14;
-      if (rnd() < (r === 'nosh' ? 0.55 : 0.85)) houses.push([wx + (rnd() - 0.5) * 8, wz + (rnd() - 0.5) * 8, w * (0.7 + rnd() * 0.6), h, w * (0.7 + rnd() * 0.6), hex(P[Math.floor(rnd() * P.length)])]); };
+      if (rnd() < (r === 'nosh' ? 0.55 : 0.85)) { const hx = wx + (rnd() - 0.5) * 8, hz = wz + (rnd() - 0.5) * 8, hw = w * (0.7 + rnd() * 0.6), hd = w * (0.7 + rnd() * 0.6), col = hex(P[Math.floor(rnd() * P.length)]); if (!onRoad(hx, hz, Math.hypot(hw, hd) / 2 + 3)) houses.push([hx, hz, hw, h, hd, col]); } }; // (the whole footprint clear of the tarmac, not just the tile's middle)
     for (let s = 0; s < C.L; s += 28) for (const side of [1, -1]) for (let l = HW + 20; l < 230; l += 28) { const [x, z] = cPos(s, side * l); put(x, z, l - HW); }
     for (const X of EXITS) { const r = X.K; for (let s = 0; s < r.L; s += 26) for (const side of [1, -1]) for (let d = 26; d < 160; d += 26) { const [x, z] = pos(r, s, side * d); put(x, z, d + 12); } }
     for (let s = 6; s < C.L; s += 17) for (const side of [1, -1]) { if (rnd() < 0.3) continue; const [x, z] = cPos(s, side * (HW + 6 + rnd() * 6)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 5)) continue; trees.push([x, z, 0.8 + rnd() * 0.5]); }
@@ -216,8 +217,8 @@ export function createRingweg(deps) {
     for (const X of EXITS) for (const dir of [1, -1]) {
       // a gantry over the carriageway 500 m before the afrit, and the number on the puntstuk
       const sg = X.s - dir * (RAMP + 300), a = cAt(sg), fx = -a.tx * dir, fz = -a.tz * dir;
-      for (const l of [dir * (MED + 0.4), dir * (HW - 0.2)]) { const [x, z] = cPos(sg, l); K.box(0.4, 7.4, 0.4, 0x9a9ea6, x, 3.7, z); }
-      { const [x, z] = cPos(sg, dir * (MED + HW) / 2); K.box(0.3, 0.3, HW - MED, 0x9a9ea6, x, 7.2, z, Math.atan2(a.rx, a.rz)); }
+      const go = outer(sg, dir) + 0.8; for (const l of [dir * (MED + 0.4), dir * go]) { const [x, z] = cPos(sg, l); K.box(0.4, 7.4, 0.4, 0x9a9ea6, x, 3.7, z); } // (the outer leg beyond any weefvak that runs alongside)
+      { const [x, z] = cPos(sg, dir * (MED + 0.4 + go) / 2); K.box(0.3, 0.3, go - MED - 0.4, 0x9a9ea6, x, 7.2, z, Math.atan2(a.rx, a.rz)); }
       { const [x, z] = cPos(sg, dir * (HW - 5)); board([[`${X.e.kind === 'K' ? '' : 'afrit '}${exLabel(X.e)}`, 40, X.e.kind === 'K' ? '#ff6a7a' : '#ffe14a'], [exName(X.e), 34], ['300 m ↗', 28]], 6, 3, x, 6.2, z, fx, fz); }
       { let b = DIV; while (b > 12 && rampProf(b, 999, true).li - EL < 11) b -= 1; const sp = X.s - dir * (b + 1.5), ap = cAt(sp), [x, z] = cPos(sp, dir * (HW + rampProf(b, 999, true).li - 2.3) / 2); board([[exLabel(X.e), 70]], 1.8, 1.2, x, 1.6, z, -ap.tx * dir, -ap.tz * dir, X.e.kind === 'K' ? '#c8102e' : '#14499a'); K.box(0.12, 1.1, 0.12, 0x8a8e94, x, 0.55, z); }
       // on the crossing road before each junction: which way round the ring each oprit goes
@@ -243,7 +244,6 @@ export function createRingweg(deps) {
   { const paint = [], K = deps.kit(), WHT = 0xf2f0e8, plates = new Map(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const plate = (key, lines, bg, fg, w, h, x, y, z, fx, fz) => { let P = plates.get(key); if (!P) plates.set(key, (P = { tex: deps.signTex(lines, bg, fg, 256, Math.round(256 * h / w)), geos: [] })); const g = new THREE.PlaneGeometry(w, h); q4.setFromAxisAngle(up, Math.atan2(fx, fz)); g.applyMatrix4(m4.compose(new THREE.Vector3(x, y, z), q4, new THREE.Vector3(1, 1, 1))); P.geos.push(g); };
     const post = (x, y, z, h) => K.box(0.1, h, 0.1, 0x8a8e94, x, y + h / 2, z);
-    const outer = (s, side) => { let o = HW; for (const Y of EXITS) for (const kind of ['afrit', 'oprit']) { const r = Y.ramps[kind + side], ds = wrap(side * (kind === 'afrit' ? Y.s - s : s - Y.s)); if (ds < 1.5 || ds > r.Lr) continue; const q = rampProf(ds - 1.5, r.Lb, r.weave); o = Math.max(o, q.li + q.w + SHO); } return o; }; // the outer edge of the tarmac at s on one carriageway: a neighbour's oprit may still run alongside
     for (const X of EXITS) for (const side of [1, -1]) for (const sg of [-1, 1]) { // side: carriageway; sg: before (-1) or after (+1) the exit along s. An afrit lies before its exit in its own direction of travel
       const isAfrit = sg === -side, rp = X.ramps[(isAfrit ? 'afrit' : 'oprit') + side], far = X.s + sg * rp.Lr; // (the blokmarkering, the puntstuk and the edge lines are the ramp's own paint: rampPaint)
       const c0 = cAt(far), fx = -c0.tx * side, fz = -c0.tz * side; // boards face the traffic of this carriageway
@@ -320,7 +320,7 @@ export function createRingweg(deps) {
       const put = (road, s0, d, way) => { if (!road.closed && (s0 < 8 || s0 > road.L - 8)) return; const a = at(road, s0), hx = a.tx * way, hz = a.tz * way, px = a.x - a.tz * d, pz = a.z + a.tx * d, ry = Math.atan2(-hx, -hz);
         const m = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.2), lam({ map: deps.signTex([{ t: S.name, size: 50, color: '#ffffff' }, { t: `★ ${S.kind === 'turbines' ? 'kijk omhoog' : 'bezienswaardigheid'}`, size: 26, color: '#f2e0b0' }], '#6a4428', '#ffffff', 512, 176), emissive: 0x181008 })); m.position.set(px, a.y + 2.9, pz); m.rotation.y = ry; root.add(m);
         for (const e of [-2.6, 2.6]) K.box(0.14, 2.9, 0.14, 0x8a8e94, px - hz * e * 0 + (-hz) * e, a.y + 1.45, pz + hx * e); };
-      if (best.road.kind === 'ring') for (const dir of [1, -1]) { const r = CWAY[dir], n = near(r, x, z, null); put(r, n.s - 150, CHW + 2.4, 1); }
+      if (best.road.kind === 'ring') for (const dir of [1, -1]) { const r = CWAY[dir], n = near(r, x, z, null); const s0 = n.s - 150; put(r, s0, outer(ringS(r, s0), dir) - CLC + 1.6, 1); } // (beyond a weefvak's vluchtstrook, never on it)
       else for (const way of [1, -1]) put(best.road, best.n.s - way * 120, way * (KHW + 2.2), way); }
     const m = K.build(); if (m) { m.castShadow = true; root.add(m); } root.userData.spin = spinner; }
 
@@ -405,6 +405,9 @@ export function createRingweg(deps) {
     if (r.kind === 'afrit') { const K = r.X.K, sJ = r.X.sJ[r.dir];
       if (r.X === XT) { const way = goalEnd(K) > sJ ? 1 : -1; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(K, sJ + way * 22, way * (KLANE + 0.25)), next: P(K, sJ + way * 30, way * (KLANE + 0.25)), label: `${way * r.dir > 0 ? 'rechts' : 'links'}: ${exName(T.exit)}`, lane: 0, slow: 9 }; }
       const op = r.X.ramps['oprit' + r.dir]; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(op, 14), next: P(op, 26), label: 'rechtdoor: terug de A10 op', lane: 0, slow: 9 }; }
+    if (r.kind === 'oprit' && r.weave) { const c = CWAY[r.dir], RL = CHW - 2.5 - LANE / 2, nx = nextOn(r.dir, r.X.s + r.dir * r.Lr, 1)[0]; // a weefvak: stay in it for the next afrit, else over into the right-hand lane early
+      if (nx && nx.X === XT) { const af = XT.ramps['afrit' + r.dir]; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(af, 20), next: P(af, 40), label: `weefvak: afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: 0 }; }
+      const sM = Math.max(R.s, DIV + 25), m = at(r, Math.min(r.L, sM + 25)), sc = near(c, m.x, m.z, null).s; return { road: r, s: sM, way: 1, dist: sM - R.s, ...P(c, sc, RL), next: P(c, sc + 20, RL), label: 'A10: invoegen', lane: 0 }; }
     if (r.kind === 'oprit') { const c = CWAY[r.dir], e = at(r, r.L), sc = near(c, e.x, e.z, null).s; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(c, sc + 30, CHW - 2.5 - LANE / 2), next: P(c, sc + 50, CHW - 2.5 - LANE / 2), label: 'A10', lane: 0 }; }
     // a crossing road: on to the gate if this is the one, else to the oprit that goes the right way round
     const X = r.X;
