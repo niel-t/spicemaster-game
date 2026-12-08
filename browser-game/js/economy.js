@@ -34,6 +34,11 @@ for (const g of INGREDIENTS) if (g.supply) g.supply *= K; // daily lots of the s
 // Checked with a one-day District 1 calculation (tools/econ-sim.mjs): daily trade profit about -10%, and the best grade differs per client and blend.
 export const SPICE_COST = 2;
 for (const g of INGREDIENTS) if (!g.fixedBase) g.base = Math.round(g.base * SPICE_COST * 10) / 10;
+// The later recipes' own spices cost more on top (gameplay audit T10): Friet, Kebab, Speciaal and the rest were made of the cheap
+// open-market spices, so spice was only 20-24% of their price, the best grade was a fixed answer and a 55% news swing moved the
+// price by 3-5%. With these their Standaard spice is 30-35% of a sale, like Kip and Lams, and the news on their signature spice counts.
+export const LATE_SPICE = { peper: 1.5, uienpoeder: 3, zaatar: 1.3, sumak: 1.3, kaneel: 3, kurkuma: 2, kardemom: 2, raselhanout: 1.5, harissa: 1.5, fenegriek: 3 };
+for (const g of INGREDIENTS) if (LATE_SPICE[g.id]) g.base = Math.round(g.base * LATE_SPICE[g.id] * 10) / 10;
 export const GRADES = [
   { id: 'lampas', name: 'Lampas', mult: 0.6, stars: 1, note: 'cheap, diluted, smells of flour', news: false }, // (2026-12-06, approved) the Lampas cut it with flour whatever the news: a spike pushes you a grade down
   { id: 'std', name: 'Standaard', mult: 1, stars: 3, note: 'honest spice' },
@@ -179,10 +184,14 @@ export const WAREHOUSES = [
 for (const w of WAREHOUSES) { w.cost *= M; w.kg *= K; }
 const WH_NAKNIK_COST = 450 * M;
 // Ranks: reputation (rep) comes from client sales, raids, S grades, jobs and retakes. Shown on the PC and the start menu.
-export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [1500, 'Kruidenhandelaar'], [3000, 'Kruidenbaron'], [10000, 'Spice Master']];
-// Naknikim a rank may have in all, home and Panden together (Hulpje 1, Mengmeester 2, then the room decides; balance 2026-11-15).
+// Rescaled (gameplay audit T9): rep is W 200 of sales a point and was never x M scaled, so a Kruidenbaron came on day ~29 and
+// the act gates (main.js actGate) never held. Now Kruidenhandelaar comes about 5 days after the Lampas fall (campaign sim, a raid
+// every 3 days: day ~38) and Kruidenbaron a few days after the Noshgey (day ~73); raid faster and the trade has to catch up: Hipsterheuvel and the docks open when the business is big enough.
+export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [5000, 'Kruidenhandelaar'], [16500, 'Kruidenbaron'], [30000, 'Spice Master']];
+const RANKS_V1 = [0, 500, 1500, 3000, 10000]; // before the rescale: a save keeps the rank it had (ensure(), e.rankV)
+// Naknikim a rank may have in all, home and Panden together (Hulpje 1, Mengmeester 3, then the room decides; balance 2026-11-15).
 // The Panden used to skip it (gameplay audit T9).
-export const NAK_BY_RANK = [1, 2];
+export const NAK_BY_RANK = [1, 3]; // Mengmeester 3 since the RANKS rescale (T9): Mengmeester now lasts all of Act 1
 export const rankOf = (rep) => { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if ((rep || 0) >= x[0]) { r = x; i = k; } }); return { name: r[1], i, next: RANKS[i + 1] || null }; };
 const HISTORY = 8; // days of price history shown in the trend column
 const CRATE_KG = 20 * K; // a Lampas spice crate unpacks into 200 kg of Lampas-grade spice: about W 1.700 at the Lampas price, a little over the W 1.500 Kaasplaats pays (was 100 kg, worth half the sale: gameplay audit T12)
@@ -248,7 +257,7 @@ export function createEconomy(deps) {
     if (e.wholesaleLeft === undefined) e.wholesaleLeft = WHOLESALE_KG;
     e.trust = e.trust || {}; e.owed = Array.isArray(e.owed) ? e.owed : []; e.cards = Array.isArray(e.cards) ? e.cards : []; e.pause = e.pause || {};
     e.report = e.report || null; e.jobs = Array.isArray(e.jobs) ? e.jobs : null; e.event = e.event || null;
-    e.wh = e.wh || {}; e.rep = +e.rep || 0; e.ideas = e.ideas || {}; e.repairs = Array.isArray(e.repairs) ? e.repairs : [];
+    e.wh = e.wh || {}; e.rep = +e.rep || 0; if (!e.rankV) { const was = RANKS_V1.filter((x) => e.rep >= x).length - 1; if (was > rankOf(e.rep).i) e.rep = RANKS[was][0]; e.rankV = 2; } /* an older save keeps its rank (T9) */ e.ideas = e.ideas || {}; e.repairs = Array.isArray(e.repairs) ? e.repairs : [];
     e.machines = e.machines || {}; e.installed = e.installed || {}; e.offers = Array.isArray(e.offers) ? e.offers : null;
     e.inbound = Array.isArray(e.inbound) ? e.inbound : []; e.express = !!e.express;
     if (!e.today || e.today.day !== e.day) e.today = { day: e.day, plan: null, did: {} };

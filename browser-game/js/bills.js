@@ -14,6 +14,12 @@
 const WAGE_DAY = 150; // W per Naknik per day (2026-12-06: a real day's pay, next to bulk kilos at real prices; was 18)
 const FUEL = { blauw: 25, zilver: 32, reus: 45 };
 const RENT = { loods: 900, hal: 1400, tent: 1200, pand: 600, boven: 350, gracht: 1400, ins: 250 }; // a week (2026-12-06: real Amsterdam money; was 100/160/140/70/55/160/40)
+// Costs that grow with the empire (gameplay audit T2): bills were under 2% of income from Act 2 on, so money stopped mattering.
+// Every joint Eddy holds costs a week (the lookout, the bakfiets, the envelope for the wijkagent; dearer in the richer districts),
+// and every kilo the line mixes costs its stukloon, the blue bag and the power. Bills come to about 10-20% of the trade's income.
+const JOINT_WEEK = { lampas: 1000, nosh: 3500, abd: 4500, para: 4500 }; // W a week per joint, by district (D1's joints count as lampas)
+const JOINT_AREA = { nosh: ['joppiehaven', 'frikandelhaven', 'havermelkhaven', 'kombuchakwartier', 'gembergracht', 'avocadoakkers', 'glutenvrijegaarde', 'quinoaplantage', 'oatoase', 'speltpolder'], abd: ['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok'], para: ['couscouskade', 'zaatarmarkt', 'sumaksteeg', 'harissahof', 'dadelplein', 'kasbahalgara'] };
+const KG_COST = 2; // W per kg of blend mixed: stukloon, blue bags, power
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
 // deps: state, econ, garage, loods(), woning(), crew, rank(), addMoney(n, el), toast(t, txt, s), tip(k), save(), eligible(), dayName(d)
@@ -21,7 +27,7 @@ export function createBills(deps) {
   const { state, econ } = deps;
   function ensure() {
     const b = state.bills && typeof state.bills === 'object' ? state.bills : (state.bills = {});
-    b.fuel = b.fuel | 0; b.ins = !!b.ins; if (!Array.isArray(b.debt)) b.debt = []; if (!Array.isArray(b.park)) b.park = []; // (2026-12-05) park: parking fines through the CJIB (js/parkeren.js)
+    b.fuel = b.fuel | 0; b.kg = +b.kg || 0; b.ins = !!b.ins; if (!Array.isArray(b.debt)) b.debt = []; if (!Array.isArray(b.park)) b.park = []; // (2026-12-05) park: parking fines through the CJIB (js/parkeren.js)
     return b;
   }
   const day = () => econ.ensure().day;
@@ -39,6 +45,9 @@ export function createBills(deps) {
     const homes = W && W.ensure ? W.ensure().homes || [] : [];
     if (homes.includes(1)) add('boven', 'VvE Bovenwoning', RENT.boven * m, 'service costs');
     if (homes.includes(2)) add('gracht', 'Erfpacht Grachtenpand', RENT.gracht * m, 'canon to the gemeente');
+    const held = Object.keys(state.owned || {}).filter((id) => state.owned[id] && !ret[id]), area = (id) => Object.keys(JOINT_AREA).find((k) => JOINT_AREA[k].includes(id)) || 'lampas';
+    add('wijk', 'Wijkposten', held.reduce((a, id) => a + JOINT_WEEK[area(id)], 0) * m, `${held.length} joint${held.length === 1 ? '' : 's'} you hold: a lookout, a bakfiets and an envelope each`);
+    const b0 = ensure(); add('stukloon', 'Stukloon en zakken', b0.kg * KG_COST, `${Math.round(b0.kg).toLocaleString('nl-NL')} kg mixed this week × W ${KG_COST.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`);
     const crew = deps.crew ? deps.crew.ensure().length : (state.naknik | 0);
     add('lonen', 'Lonen', crew * WAGE_DAY * 7, `${crew} Naknik${crew === 1 ? '' : 'im'} × ${fmt(WAGE_DAY)} a day`);
     const b = ensure(), tier = deps.garage ? deps.garage.ensure().tier : 'blauw';
@@ -54,11 +63,12 @@ export function createBills(deps) {
   function onDay(d) {
     const b = ensure();
     if (!deps.eligible || !deps.eligible()) { b.from = null; return; }
-    if (!b.from) { b.from = d; b.week = weekOf(d); b.fuel = 0; return; } // the clock starts once the business does
+    if (!b.from) { b.from = d; b.week = weekOf(d); b.fuel = 0; b.kg = 0; return; } // the clock starts once the business does
+    b.kg += (econ.ensure().lastMix || {}).kg || 0; // last night's mix goes on this week's stukloon (T2)
     for (const x of b.debt) if (!x.late && weekOf(d) > x.week + 1) { x.late = true; x.total = Math.round(x.total * 1.1 / 5) * 5; } // another week unpaid: incasso
     if ((d - 1) % 7 !== 0 || weekOf(d) <= (b.week || 0)) return;
     const wk = weekOf(d) - 1; b.week = weekOf(d);
-    const list = items(), sum = total(list); b.fuel = 0; b.park = [];
+    const list = items(), sum = total(list); b.fuel = 0; b.kg = 0; b.park = [];
     if (d - b.from < 7) { // the first (part) week: Pa paid it
       b.last = { week: wk, total: sum, items: list, paid: 'pa' };
       if (deps.toast) deps.toast('WEEKREKENINGEN', `Your first week of bills (${fmt(sum)}) is on Pa. "Freddy's Rule Number One: a king pays the first round. From now on the gemeente writes to you, jongen. Do not be a Frayer." Every Maandag: erfpacht, lonen, brandstof. <i>(Rekeningen on the PC)</i>`, 6);
@@ -100,7 +110,7 @@ export function createBills(deps) {
     h += `<table class="list" style="margin-top:8px"><tr><th>This week so far</th><th style="text-align:right">Bill</th></tr>${now.map(row).join('') || '<tr><td colspan="2"><small>Nothing yet.</small></td></tr>'}<tr><td><b>Total on Maandag</b></td><td style="text-align:right"><b>${fmt(sum)}</b></td></tr></table>`;
     if (b.last) h += `<div class="well" style="margin-top:8px"><small>Last week (${b.last.week}): ${fmt(b.last.total)} · ${b.last.paid === 'pa' ? 'paid by Pa' : b.last.paid ? 'paid' : '<b style="color:#a00">not paid</b>'}</small></div>`;
     const tier = deps.garage ? deps.garage.ensure().tier : 'blauw';
-    h += `<div class="well" style="margin-top:8px"><small><b>How it adds up:</b> erfpacht ${fmt(RENT.loods)} on the loods (+${fmt(RENT.hal)} De Hal, +${fmt(RENT.tent)} De Overkapping), ${fmt(RENT.pand)} a pand, Naknikim ${fmt(WAGE_DAY)} a day each, diesel ${fmt(FUEL[tier] || 25)} a drive in your van. Van insurance is at Garage Mo.</small></div>`;
+    h += `<div class="well" style="margin-top:8px"><small><b>How it adds up:</b> erfpacht ${fmt(RENT.loods)} on the loods (+${fmt(RENT.hal)} De Hal, +${fmt(RENT.tent)} De Overkapping), ${fmt(RENT.pand)} a pand, ${fmt(JOINT_WEEK.lampas)} a joint (${fmt(JOINT_WEEK.nosh)} on Hipsterheuvel, ${fmt(JOINT_WEEK.abd)} in the docks), W ${KG_COST.toLocaleString('nl-NL', { minimumFractionDigits: 2 })} a kg mixed, Naknikim ${fmt(WAGE_DAY)} a day each, diesel ${fmt(FUEL[tier] || 25)} a drive in your van. Van insurance is at Garage Mo.</small></div>`;
     return h;
   }
   function bind(body, rerender) { body.querySelectorAll('[data-billpay]').forEach((x) => x.onclick = () => { payDebt(x); rerender(); }); }

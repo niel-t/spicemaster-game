@@ -50,6 +50,10 @@ export const UPGRADES = [
   { id: 'ploeg2', name: 'Avondploeg', what: 'A second shift at the jar line: four more Naknik places on the far side of the belt, from five till midnight. Only a Spice Master can sell this many jars.', cost: 9000, days: 1, rank: 4, need: ['potjeslijn'] },
 ];
 for (const u of UPGRADES) if (u.cost) u.cost *= M; // builders, machines and plots at trader prices
+// RANKS were rescaled (gameplay audit T9): the production machines open a rank earlier so they keep their old days (~19-32).
+// Rank follows sales, so mixing capacity behind the new ranks stalled both (campaign sim: 255 kg a night against 900 kg of orders to day 90).
+const RANK_NOW = { molen: 1, menger2: 1, dock: 1, menger3: 2, tent: 2 };
+for (const u of UPGRADES) if (RANK_NOW[u.id] !== undefined) u.rank = RANK_NOW[u.id];
 const NEED_TEXT = { kavel: 'buy the Bouwkavel first', junk: "sell all of Dad's junk first", rek: 'needs a Palletstelling', menger1: 'needs the Mengmachine', menger2: 'needs the Industriële menger', hal: 'needs De Hal', tent: 'needs De Overkapping', tafel2: 'needs the Tweede mengtafel', potjeslijn: 'needs the Potjeslijn', heftruck: 'needs the Heftruck', dock: 'needs the Laadperron' };
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
 
