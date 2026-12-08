@@ -45,6 +45,7 @@ export function createHub(deps) {
 #dstrip{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:12;display:none;max-width:min(560px,46vw);padding:5px 14px 6px;border-radius:14px;text-align:center;color:#fff;font:600 13px/1.35 Rubik,"Segoe UI",Arial,sans-serif;text-shadow:0 1px 2px #000;
   background:rgba(30,18,10,.55);border:1px solid rgba(255,226,170,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 12px rgba(0,0,0,.3);cursor:pointer;pointer-events:auto}
 html.aero #dstrip{background:linear-gradient(180deg,rgba(120,80,48,.62),rgba(70,42,22,.66) 48%,rgba(42,25,13,.74) 52%,rgba(54,33,18,.7));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#dstrip .dend{font-weight:400;color:#f3e6c8;opacity:.85} /* the clock runs to 03:00 but only sleep, Dag afsluiten or a raid ends a day: say so where the clock is (gameplay audit G7) */
 #dstrip .d1 b{color:#ffd36b}#dstrip .d2{font-weight:400;font-size:12px;color:#f3e6c8}#dstrip .d2 span+span::before{content:" · ";color:#c8a47a}
 @media (max-width:820px),(max-height:500px){#dstrip{font-size:11.5px;max-width:52vw;padding:4px 10px}#dstrip .d2{font-size:10.5px}}
 #money{cursor:pointer;pointer-events:auto}
@@ -153,7 +154,7 @@ body.riding #dstrip{display:none!important}
     const W = deps.world(), on = state.step === 'free' && !deps.blocked() && !state.inPC && W;
     if (!on) { if (ds.style.display !== 'none') ds.style.display = 'none'; return; }
     const c = W.cal(), w = W.weather(), due = deps.dueToday().slice(0, 3);
-    const h = `<div class="d1">${w.icon} <b>${c.wdName}${deps.time ? ' ' + deps.time() : ''}</b> · day ${c.d} · ${w.name} ${w.temp}° · ${c.season.name || c.season.id}${c.holi ? ` · <b>${c.holi.name}</b>` : ''}</div>${due.length ? `<div class="d2">${due.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}`;
+    const h = `<div class="d1">${w.icon} <b>${c.wdName}${deps.time ? ' ' + deps.time() : ''}</b> · day ${c.d} <span class="dend">ends when you sleep</span> · ${w.name} ${w.temp}° · ${c.season.name || c.season.id}${c.holi ? ` · <b>${c.holi.name}</b>` : ''}</div>${due.length ? `<div class="d2">${due.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}`;
     if (h !== dsKey) { ds.innerHTML = h; dsKey = h; }
     if (ds.style.display !== 'block') ds.style.display = 'block';
     if (innerWidth <= 600 && innerHeight > innerWidth) { // an upright phone: the top edge is full, so it sits under the objective box

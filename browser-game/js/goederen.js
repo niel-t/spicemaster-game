@@ -90,7 +90,7 @@ export function createGoederen(deps) {
     g.in = kin > 0 ? { st: 'due', prog: 0, kg: kin, night: false } : null;
     g.out = kout >= 5 ? { st: 'due', prog: 0, kg: Math.min(kout, 240), night: false } : null;
     const k = g.in ? 'in' : g.out ? 'out' : null;
-    if (k && day - (g.lastNight || 0) >= 3 && (Math.random() < 0.3 || window.__goedNight)) { g.lastNight = day; nightCall(k); }
+    if (k && day > 7 && day - (g.lastNight || 0) >= 3 && (Math.random() < 0.3 || window.__goedNight)) { g.lastNight = day; nightCall(k); } // not in week one: a missed 05:30 call cost W 300 before anyone had said a day has hours (gameplay audit G7)
   }
   function nightCall(k) {
     const K = KIND[k], j = G()[k];
