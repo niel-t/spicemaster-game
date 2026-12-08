@@ -46,7 +46,7 @@ export function createPcHelp(deps) {
   function demand() { // what the clients take tomorrow morning vs what there will be
     const need = {}; for (const c of econ.activeClients()) need[c.blend] = (need[c.blend] || 0) + (c.kg || 0);
     const m = blendNow(), out = [];
-    for (const [id, kg] of Object.entries(need)) { const b = econ.BLENDS.find((x) => x.id === id); if (!b) continue; const have = Math.floor(econ.blendOf(id).kg) + (id === m.b.id ? m.can : 0); out.push({ id, name: b.name, kg, have }); }
+    for (const [id, kg] of Object.entries(need)) { const b = econ.BLENDS.find((x) => x.id === id); if (!b) continue; const shelf = Math.floor(econ.blendOf(id).kg), have = shelf + (id === m.b.id ? m.can : 0); out.push({ id, name: b.name, kg, have, most: shelf + (id === m.b.id ? m.day : 0) }); } // most: with every spice in stock
     return out;
   }
   const rep = () => econ.ensure().report;
@@ -77,7 +77,13 @@ export function createPcHelp(deps) {
       else if (!nk && has('hire')) out.push(['hire', 'Hire a Naknik: they turn spice into blend every night.']);
       if (nk) { const m = blendNow(); if (m.can < m.day) { const dock = econ.dockIn ? econ.dockIn() : [], kg = Math.round(dock.filter((o) => (m.ing ? o.id === m.short : true)).reduce((a, o) => a + o.kg, 0)); // on the truck at the door: unload it, don't order more (gameplay audit G10)
         if (kg > 0) out.push(['beurs', `${kg} kg ${m.ing || 'spice'} is on the truck at the door: unload it (E at the truck; the Naknikim do it from 08:00), don't order more.`]); else out.push(['beurs', m.ing ? `Order ${m.ing}: tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg.` : `Order spice: tonight only ${m.can} of ${m.day} kg gets mixed.`]); } }
-      for (const d of demand()) if (d.have < d.kg) { out.push(['meng', `Clients want ${d.kg} kg ${d.name} tomorrow, you will have ${d.have} kg. Mix it, or they go back to the Lampas.`]); break; }
+      for (const d of demand()) if (d.have < d.kg) { // more than the crew can mix tonight: say what does help, not "mix it" (gameplay audit G2)
+        const room = deps.nakRoom ? deps.nakRoom() : null, r = deps.rank && deps.rank(), mk = blendNow().day, lead = `Clients want ${d.kg} kg ${d.name} tomorrow, you will have ${d.have} kg.`;
+        if (d.most >= d.kg || !room) out.push(['meng', `${lead} Mix it, or they go back to the Lampas.`]);
+        else if (nk < room.cap && has('hire')) out.push(['hire', `${lead} ${nk} Naknik${nk === 1 ? ' mixes' : 'im mix'} about ${mk} kg a night: hire another.`]);
+        else if (room.cap < room.home && r && r.next) out.push(['bank', `${lead} ${nk} Naknik${nk === 1 ? ' mixes' : 'im mix'} about ${mk} kg a night, the most a ${r.name} may hire. A ${r.next} may hire more: ${r.need} rep to go (clients paying, raids, Klusbord jobs).`]);
+        else out.push(['loods', `${lead} ${nk} Naknik${nk === 1 ? ' mixes' : 'im mix'} about ${mk} kg a night and the warehouse has no room for more: build on the Loods tab.`]);
+        break; }
       const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) out.push(['bills', `Pay the open bills (${fmt(B.owing())}) before Van der Belasting adds interest.`]);
       const G = deps.garage && deps.garage(); if (G) { const g = G.ensure(); if (g.clamp) out.push(['garage', 'The van has a wheel clamp: pay at Garage Mo.']); else if ((g.wear || 0) >= 60) out.push(['garage', `The van is at ${Math.round(g.wear)}% wear: Mo can fix it.`]); }
       if (jobsOpen() && has('jobs')) out.push(['jobs', `${jobsOpen()} job${jobsOpen() > 1 ? 's' : ''} on the Klusbord: extra Wilders and reputation.`]);
