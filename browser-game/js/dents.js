@@ -49,13 +49,67 @@ export function createDents({ THREE, scene, beep }) {
     let tpl = TESS.get(g); // (2026-11-30) the split-up copy is made once per shared geometry (the van and its trip/district clones), then copied
     if (!tpl) { tpl = splitCopy(g); TESS.set(g, tpl); }
     let geo = tpl.clone();
-    geo.userData = { rest: Float32Array.from(geo.attributes.position.array), n0: geo.attributes.normal ? Float32Array.from(geo.attributes.normal.array) : null };
+    // the rest shape and smooth normals are only read, so they can be the template's own arrays (it is never bent itself) instead of
+    // copies: two fewer full copies of a big body in the crash frame (perf audit C9); copied only if the template is a dented body
+    const tp = tpl.attributes.position, tn = tpl.attributes.normal, live = !!tpl.userData.rest, f32 = (a) => a.array instanceof Float32Array;
+    geo.userData = { rest: live || !f32(tp) ? Float32Array.from(tp.array) : tp.array, n0: tn ? (live || !f32(tn) ? Float32Array.from(tn.array) : tn.array) : null };
     mesh.geometry = geo; u.dentOwn = true; return true;
   }
 
   // prime(obj): make the split-up copies ahead of the first crash, one mesh per idle moment, so the first dent costs nothing
   function prime(obj) { const ms = []; obj.traverse((m) => { if (m.isMesh && m.geometry && BENDABLE.has(m.geometry.type) && !Array.isArray(m.material) && !isGlass(m.material)) ms.push(m.geometry); });
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200)); const step = () => { const g = ms.shift(); if (!g) return; if (!TESS.has(g) && g.attributes.position) TESS.set(g, splitCopy(g)); idle(step, { timeout: 3000 }); }; idle(step, { timeout: 3000 }); }
+  // bendFast (perf audit C9): the dent on a plain non-indexed body mesh (nearly all of them), the same result as the general path
+  // below it in hit(), bit for bit, at a fraction of the cost. Positions are read from the array instead of getX(); a squared
+  // distance with a small margin rejects the far vertices before the exact Math.hypot test, so the same vertices move and
+  // Math.random is drawn the same number of times. Normals are worked out for the triangles that moved only, with three's own
+  // arithmetic (computeVertexNormals: the cross product stored as float32, read back, normalised); every other triangle gets its
+  // smooth normal back from n0, as computeVertexNormals() plus the n0 pass did (a triangle bent in an earlier crash but not in
+  // this one included: geo.userData.facet remembers which ones hold worked-out normals). Only the changed span is uploaded.
+  let stamp = new Uint32Array(0), gen = 0;
+  function bendFast(geo, P, Nm, rest, n0, lp, ld, Rl, dl, sc) {
+    const A = P.array, N = Nm.array, n = P.count, lx = lp.x, ly = lp.y, lz = lp.z, R2 = Rl * Rl * (1 + 1e-6), cap = MAX_DENT / sc;
+    if (stamp.length < n) { stamp = new Uint32Array(n); gen = 0; } if (++gen === 0xffffffff) { stamp.fill(0); gen = 1; }
+    let lo = n, hi = -1;
+    for (let i = 0, j = 0; i < n; i++, j += 3) {
+      const x = A[j], y = A[j + 1], z = A[j + 2], ex = x - lx, ey = (y - ly) * 1.3, ez = z - lz; if (ex * ex + ey * ey + ez * ez > R2) continue;
+      const d = Math.hypot(x - lx, (y - ly) * 1.3, z - lz); if (d > Rl) continue;
+      const f = (1 - d / Rl) ** 2, jit = 0.75 + Math.random() * 0.5, sag = y > ly ? 0.6 : 0.2;
+      let nx = x + ld.x * dl * f * jit, ny = y + ld.y * dl * f * jit - dl * sag * f, nz = z + ld.z * dl * f * jit;
+      const ox = rest[j], oy = rest[j + 1], oz = rest[j + 2], off = Math.hypot(nx - ox, ny - oy, nz - oz);
+      if (off > cap) { const k = cap / off; nx = ox + (nx - ox) * k; ny = oy + (ny - oy) * k; nz = oz + (nz - oz) * k; }
+      A[j] = nx; A[j + 1] = ny; A[j + 2] = nz; stamp[i] = gen; if (i < lo) lo = i; if (i > hi) hi = i;
+    }
+    if (hi < 0) return;
+    let facet = geo.userData.facet; if (!facet) { facet = geo.userData.facet = new Uint8Array(n / 3 | 0); geo.userData.flo = n; geo.userData.fhi = -1; }
+    const mlo = lo - lo % 3, mhi = hi - hi % 3 + 2; let nlo = mlo, nhi = mhi; // triangles that moved now; triangles faceted before lie in flo..fhi
+    const t0 = Math.min(mlo, geo.userData.flo), t1 = Math.max(mhi, geo.userData.fhi);
+    for (let t = t0, tj = t0 * 3; t <= t1; t += 3, tj += 9) {
+      const mv = stamp[t] === gen || stamp[t + 1] === gen || stamp[t + 2] === gen, ti = t / 3;
+      if (mv) { // computeVertexNormals for one triangle: cb = (C - B) x (A - B), into the float32 array, then normalizeNormals
+        const ax = A[tj], ay = A[tj + 1], az = A[tj + 2], bx = A[tj + 3], by = A[tj + 4], bz = A[tj + 5], cx = A[tj + 6], cy = A[tj + 7], cz = A[tj + 8];
+        const ux = cx - bx, uy = cy - by, uz = cz - bz, vx = ax - bx, vy = ay - by, vz = az - bz;
+        N[tj] = uy * vz - uz * vy; N[tj + 1] = uz * vx - ux * vz; N[tj + 2] = ux * vy - uy * vx;
+        const qx = N[tj], qy = N[tj + 1], qz = N[tj + 2], k = 1 / (Math.sqrt(qx * qx + qy * qy + qz * qz) || 1);
+        for (let v = 0; v < 9; v += 3) { N[tj + v] = qx * k; N[tj + v + 1] = qy * k; N[tj + v + 2] = qz * k; }
+        facet[ti] = 1;
+      } else if (facet[ti]) { for (let v = 0; v < 9; v++) N[tj + v] = n0[tj + v]; facet[ti] = 0; if (t < nlo) nlo = t; if (t + 2 > nhi) nhi = t + 2; }
+    }
+    geo.userData.flo = mlo; geo.userData.fhi = mhi;
+    P.addUpdateRange(lo * 3, (hi - lo + 1) * 3); P.needsUpdate = true;
+    Nm.addUpdateRange(nlo * 3, (nhi - nlo + 1) * 3); Nm.needsUpdate = true;
+    sphere(geo, A, n);
+  }
+  // BufferGeometry.computeBoundingSphere() (no morph targets) on the raw array, with the same Math.min/Math.max steps, so the same sphere
+  function sphere(geo, A, n) {
+    if (!geo.boundingSphere) geo.boundingSphere = new THREE.Sphere();
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let j = 0, e = n * 3; j < e; j += 3) { const x = A[j], y = A[j + 1], z = A[j + 2]; x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z); x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z); }
+    const c = geo.boundingSphere.center; if (x1 < x0 || y1 < y0 || z1 < z0) c.set(0, 0, 0); else c.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+    const cx = c.x, cy = c.y, cz = c.z; let r = 0;
+    for (let j = 0, e = n * 3; j < e; j += 3) { const dx = cx - A[j], dy = cy - A[j + 1], dz = cz - A[j + 2]; r = Math.max(r, dx * dx + dy * dy + dz * dz); }
+    geo.boundingSphere.radius = Math.sqrt(r);
+  }
   function hit(obj, point, dir, power) {
     if (!obj || power < 3) return; // (playtest 2026-11-30) a nudge at parking speed leaves no dent: only a real knock bends metal
     const u = obj.userData; u.dmg = Math.min(1, (u.dmg || 0) + power * 0.035);
@@ -70,7 +124,10 @@ export function createDents({ THREE, scene, beep }) {
       if (!own(m)) return;
       const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), lp = point.clone().applyMatrix4(inv);
       const ld = D.clone().transformDirection(inv).normalize(), sc = m.getWorldScale(new THREE.Vector3()).x || 1, Rl = R / sc, dl = depth / sc;
-      const P = m.geometry.attributes.position, rest = m.geometry.userData.rest, moved = new Uint8Array(P.count); let any = false;
+      const geo = m.geometry, P = geo.attributes.position, rest = geo.userData.rest, n0 = geo.userData.n0, Nm = geo.attributes.normal;
+      const fast = P.count % 3 === 0 && P.array instanceof Float32Array && Nm && Nm.array instanceof Float32Array && !P.isInterleavedBufferAttribute && P.itemSize === 3 && !P.normalized && !geo.index && !geo.morphAttributes.position && n0 && !Nm.isInterleavedBufferAttribute && Nm.itemSize === 3 && !Nm.normalized;
+      if (fast) { bendFast(geo, P, Nm, rest, n0, lp, ld, Rl, dl, sc); return; }
+      const moved = new Uint8Array(P.count); let any = false;
       for (let i = 0; i < P.count; i++) {
         const x = P.getX(i), y = P.getY(i), z = P.getZ(i), d = Math.hypot(x - lp.x, (y - lp.y) * 1.3, z - lp.z); if (d > Rl) continue;
         const f = (1 - d / Rl) ** 2, jit = 0.75 + Math.random() * 0.5; // a little crumple, not a smooth bowl
@@ -83,8 +140,8 @@ export function createDents({ THREE, scene, beep }) {
       if (!any) return;
       P.needsUpdate = true;
       // new normals where the metal bent (faceted: it reads as crumpled), the old smooth ones everywhere else
-      const n0 = m.geometry.userData.n0; m.geometry.computeVertexNormals();
-      if (n0 && !m.geometry.index) { const N = m.geometry.attributes.normal; for (let t = 0; t < P.count; t += 3) if (!moved[t] && !moved[t + 1] && !moved[t + 2]) for (let k = 0; k < 3; k++) N.setXYZ(t + k, n0[(t + k) * 3], n0[(t + k) * 3 + 1], n0[(t + k) * 3 + 2]); N.needsUpdate = true; }
+      geo.computeVertexNormals();
+      if (n0 && !geo.index) { const N = geo.attributes.normal; for (let t = 0; t < P.count; t += 3) if (!moved[t] && !moved[t + 1] && !moved[t + 2]) for (let k = 0; k < 3; k++) N.setXYZ(t + k, n0[(t + k) * 3], n0[(t + k) * 3 + 1], n0[(t + k) * 3 + 2]); N.needsUpdate = true; }
       m.geometry.computeBoundingSphere();
     });
     // bits of trim and paint fly off
