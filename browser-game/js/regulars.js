@@ -123,7 +123,8 @@ export function createRegulars(deps) {
     const p = deps.makePerson(c.look, 1); g.add(p); prop(c.key, g);
     if (c.sits && deps.sit) { p.position.set(0, 0, -0.05); deps.sit(p, 0.5); }
     const r = { ...c, g, p, home: 0, n: 0 }; people.push(r);
-    deps.addInteract({ obj: p, pos: () => g.position, r: 1.9, enabled: () => g.visible && !deps.busy(), label: () => `Talk to ${c.name}`, act: () => talk(r) });
+    deps.addInteract({ obj: p, pos: () => g.position, r: 1.9, low: () => true, enabled: () => g.visible && !deps.busy(), // low: a regular gives way to a story character or a door in reach (gameplay audit G6: Rinus took Shooki's prompt at his door)
+      label: () => `Talk to ${c.name}`, act: () => talk(r) });
   }
 
   // ---- what each of them does
