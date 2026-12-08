@@ -55,6 +55,7 @@ const TOWER = { x: 55.5, z: -21, r: 2, h: 11.5 }; // set into the corner: its ro
 const DOOR = { x0: 60.05, x1: 64.45 }, ROLL = { x0: 71.6, x1: 77.6 };
 const PODIUM = { x: 62.25, z: -29.6 }; // the Phantom, centre stage, a straight run out of the glass doors
 // the cars for sale, each on its own turntable: two rows either side of the podium, nothing in front of a door
+const BO = { x0: 53.8, x1: 58.4, z0: -36.6, z1: -30.4, dx0: 56.6, dx1: 57.8, dx: 55.6, dz: -33.5, bx: 54.75, ex: 57.0 }; // Bryan's office: walls, door gap, desk, where he and Eddy stand
 const TT = { kombi: { x: 56.9, z: -25.6 }, zuid: { x: 67.6, z: -25.6 }, urus: { x: 67.6, z: -31.6 } };
 export const OWN_BAYS = [{ x: 55.4, z: -2.4 }, { x: 67.8, z: -2.4 }, { x: 83.0, z: -2.4 }]; // Eddy's bays at the kerb (world; occasions in the first two until he buys), clear of the glass doors and the roll door; the third past the roll door
 export const HIDE = { x0: -11.6, x1: -5.4, z0: -3.8, z1: -1.0, x: -8.5, z: -2.4 }; // the kerb outside Eddy's warehouse: the Phantom's hiding place
@@ -264,7 +265,7 @@ export function createDealer(deps) {
     box(OFD.x1 - OFD.x0, 0.3, 0.32, plasterB, (OFD.x0 + OFD.x1) / 2, 2.35, SR.z0 - 0.15, hi, false); box(PKD.x1 - PKD.x0, 0.3, 0.32, plasterB, (PKD.x0 + PKD.x1) / 2, 2.35, SR.z0 - 0.15, hi, false); box(0.32, 0.3, WPD.z1 - WPD.z0, plasterB, 70.75, 2.6, (WPD.z0 + WPD.z1) / 2, hi, false);
     // the door signs, on the showroom side (enamel, the way the whole building is signed)
     const plate = (txt, x, y, z, ry = 0, w = 1.0) => { const t = deps.signTex([{ t: txt, size: 40 }], '#1c2a5a', '#fbf3dc', 256, 64); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.y = ry; inner.add(m); return m; };
-    plate('ONDERDELEN & UPGRADES', 65.1, 0.62, -31.22 - BACK, 0, 2.4); plate('KANTOOR', OFD.x0 - 0.7, 1.6, SR.z0 + 0.02); plate('AFTERSALES', PKD.x1 + 0.8, 1.6, SR.z0 + 0.02, 0, 1.2); plate('WERKPLAATS', 70.57, 1.6, WPD.z0 - 0.75, -Math.PI / 2); plate('ALLEEN PERSONEEL', 70.93, 1.6, WPD.z0 - 0.8, Math.PI / 2, 1.3);
+    plate('BRYAN · VERKOOP', BO.x0 + 1.4, 1.6, BO.z1 + 0.02, 0, 1.3); plate('ONDERDELEN & UPGRADES', 65.1, 0.62, -31.22 - BACK, 0, 2.4); plate('KANTOOR', OFD.x0 - 0.7, 1.6, SR.z0 + 0.02); plate('AFTERSALES', PKD.x1 + 0.8, 1.6, SR.z0 + 0.02, 0, 1.2); plate('WERKPLAATS', 70.57, 1.6, WPD.z0 - 0.75, -Math.PI / 2); plate('ALLEEN PERSONEEL', 70.93, 1.6, WPD.z0 - 0.8, Math.PI / 2, 1.3);
   }
 
   // ================================================================== furniture and the werkplaats: one vertex-coloured kit
@@ -287,12 +288,14 @@ export function createDealer(deps) {
     K.box(2.0, 0.42, 0.85, 0x5a2414, 66.9, 0.21, -20.15); K.box(2.0, 0.45, 0.2, 0x5a2414, 66.9, 0.55, -19.8); for (const x of [65.9, 67.9]) K.box(0.2, 0.55, 0.85, 0x5a2414, x, 0.42, -20.15); K.box(1.0, 0.4, 0.55, 0x2a1a10, 66.9, 0.2, -21.25);
     for (const x of [DOOR.x0 - 0.4, DOOR.x1 + 0.4]) { K.cyl(0.24, 0.18, 0.4, 0xd8cfc0, x, 0.2, -19.65, 10); K.cyl(0.03, 0.03, 0.6, 0x4a3018, x, 0.7, -19.65, 5); K.geo(new THREE.IcosahedronGeometry(0.42, 0), 0x2f6a3a, x, 1.25, -19.65, 0, 0, 0, 1, 1.25, 1); sol(x - 0.25, x + 0.25, -19.9, -19.4); }
     sol(65.85, 67.95, -20.6, -19.55); sol(66.4, 67.4, -21.55, -20.95);
-    // (2026-12-08) the back-left corner of the bigger floor: where Bryan does the "financing", a round table, two chairs, a palm-free plant
-    { const fx = 56.6, fz = -32.4; K.cyl(0.5, 0.5, 0.04, 0x2a1a10, fx, 0.74, fz, 16); K.cyl(0.06, 0.06, 0.72, 0xd8a83a, fx, 0.37, fz, 8); K.cyl(0.3, 0.3, 0.03, 0xd8a83a, fx, 0.02, fz, 12);
-      for (const sx of [-0.85, 0.85]) { K.box(0.5, 0.08, 0.5, 0x5a2414, fx + sx, 0.46, fz); K.box(0.08, 0.5, 0.5, 0x5a2414, fx + sx * 1.45, 0.72, fz); }
-      K.box(0.3, 0.02, 0.22, 0xfbf3dc, fx + 0.1, 0.77, fz + 0.05, 0.3); K.box(0.05, 0.02, 0.16, 0xd8a83a, fx - 0.18, 0.77, fz - 0.05, -0.5); // the contract and the gold pen
-      sol(fx - 1.45, fx + 1.45, fz - 0.35, fz + 0.35);
-      K.cyl(0.24, 0.18, 0.4, 0xd8cfc0, 54.4, 0.2, -35.9, 10); K.cyl(0.03, 0.03, 0.6, 0x4a3018, 54.4, 0.7, -35.9, 5); K.geo(new THREE.IcosahedronGeometry(0.42, 0), 0x2f6a3a, 54.4, 1.25, -35.9, 0, 0, 0, 1, 1.25, 1); sol(54.15, 54.65, -36.15, -35.65); }
+    // Bryan's office (2026-12-08, Tristan: "for the actual purchase Bryan asks you to step into his office"): a plaster box in the
+    // back-left corner, a glass side to the showroom, BRYAN · VERKOOP on the door. His desk is its own group (it gets flipped, see
+    // OFFICE below); his chair, a filing cabinet, the plant and a poster stay in the kit.
+    inWall(BO.x0, BO.dx0, BO.z1 - 0.3, BO.z1); inWall(BO.dx1, BO.x1, BO.z1 - 0.3, BO.z1); glassWall(BO.x1 - 0.3, BO.x1, BO.z0, BO.z1 - 0.3);
+    box(BO.dx1 - BO.dx0, 0.3, 0.32, plasterB, (BO.dx0 + BO.dx1) / 2, 2.35, BO.z1 - 0.15, hi, false);
+    K.box(0.55, 0.08, 0.55, 0x1a1a1e, BO.bx - 0.35, 0.5, BO.dz); K.box(0.08, 0.7, 0.55, 0x1a1a1e, BO.bx - 0.62, 0.9, BO.dz); K.cyl(0.04, 0.04, 0.45, 0x8a8a8a, BO.bx - 0.35, 0.25, BO.dz, 6); // his chair, behind him
+    K.box(0.5, 1.3, 0.6, 0xe8407a, 54.15, 0.65, BO.z1 - 0.75); for (let i = 0; i < 3; i++) K.box(0.4, 0.02, 0.02, 0x2a2a2e, 54.43, 0.35 + i * 0.4, BO.z1 - 0.75); sol(53.85, 54.45, BO.z1 - 1.1, BO.z1 - 0.4); // a pink filing cabinet, of course
+    K.cyl(0.24, 0.18, 0.4, 0xd8cfc0, 54.4, 0.2, BO.z0 + 0.7, 10); K.cyl(0.03, 0.03, 0.6, 0x4a3018, 54.4, 0.7, BO.z0 + 0.7, 5); K.geo(new THREE.IcosahedronGeometry(0.42, 0), 0x2f6a3a, 54.4, 1.25, BO.z0 + 0.7, 0, 0, 0, 1, 1.25, 1); sol(54.15, 54.65, BO.z0 + 0.45, BO.z0 + 0.95);
     // the office: desk, two chairs, the safe, the key cabinet, a filing cabinet, a sofa, the window to the showroom
     const KB = { box: (w, h, d, c, x, y, z, ...r) => K.box(w, h, d, c, x, y, z - BACK, ...r), cyl: (a, b, h, c, x, y, z, ...r) => K.cyl(a, b, h, c, x, y, z - BACK, ...r), geo: (g, c, x, y, z, ...r) => K.geo(g, c, x, y, z - BACK, ...r) }, KhB = KB; // the back rooms, BACK further back
     KB.box(2.2, 0.08, 1.0, 0x4a2410, 57.6, 0.76, -32.4); KB.box(0.08, 0.72, 0.95, 0x3a1c0c, 56.55, 0.38, -32.4); KB.box(0.08, 0.72, 0.95, 0x3a1c0c, 58.65, 0.38, -32.4); KB.box(2.1, 0.6, 0.06, 0x3a1c0c, 57.6, 0.42, -32.85);
@@ -559,19 +562,86 @@ export function createDealer(deps) {
   let ownedReady = false;
   const ownedTick = () => { if (ownedReady || !(deps.fiets && deps.fiets())) return; ownedReady = true; for (const id of ST().owned) spawnOwned(id); if (ST().phantom === 'eddy' || K3.drive) adoptPhantom(); };
   function adoptPhantom() { const f = deps.fiets && deps.fiets(); if (!f || phantomV) return; phantomV = f.adopt(phantom, { kind: 'car', name: ST().phantom === 'eddy' ? 'Jouw Gouden Phantom' : 'Gouden Phantom', own: true, solid: phantomSol, half: phantom.userData.half || 2.85, width: phantom.userData.width || 2.0, enabled: () => K3.drive || ST().phantom === 'eddy' }); if (ST().phantom === 'eddy') applyMods('rolls'); }
-  function buy(M, who = 'Tryshtahn') {
-    const p = myPrice(M), B = who === 'Bryan';
-    if (ST().owned.includes(M.id)) return dialogue([[who, 'You already have one! In your bay, out front. Polished it myself. With my sleeve.']]);
-    if (state.money < p) return dialogue([[who, B ? pick(['Whoa, whoa. Love the enthusiasm, hate the wallet. Come back richer, friend.', `${fmt(p)}, friend. You've got ${fmt(state.money)}. So close! Not really close.`]) : `${fmt(p)}, Eddy. ${localPrice() ? 'Local price. ' : 'Immigrant price. '}You have ${fmt(state.money)}. I can count, it is my job.`]]);
-    const pitch = B ? `The ${M.name}! ${fmt(p)}. ${localPrice() ? 'Local price, my cousin finally cracked.' : `Yeah, my cousin's price, not mine. A local pays ${fmt(M.others)}. I just sell 'em.`} Two fingers up?` : `The ${M.name}. ${fmt(p)}${localPrice() ? ', local price. My heart is bleeding.' : `. A local pays ${fmt(M.others)}. You know how it is.`}`;
-    choice(who, pitch, [`Buy it (${fmt(p)})`, 'Not today'], (i) => {
-      if (i !== 0) return dialogue([[who, B ? 'No pressure, friend! Okay, a little pressure. She\'ll be here. Probably.' : 'Think about it. The car is not going anywhere. Unless somebody steals it. Which, between us, is possible.']]);
-      addMoney(-p); ST().owned.push(M.id); save(); spawnOwned(M.id); const st = deps.stats && deps.stats(); if (st && st.add) try { st.add('carsBought'); } catch (e) { /* older stats */ }
-      dialogue(B ? [['Bryan', pick([`SOLD! The ${M.name}! Two fingers up, friend, that's a victory!`, `Keys to the ${M.name}. Drive it like you stole it. Don't steal it.`, `The ${M.name} is yours. I'd cry, but I'm a professional.`])], ['Bryan', 'She\'s in your bay at the kerb, right out front. Tell your friends. Tell your enemies, I\'m not picky.']]
-        : [['Tryshtahn', pick(['Congratulations! Papers, keys, a free air freshener. Pine. The pine is local.', 'Mazzel! She is yours. In your bay outside, the one with your name. I painted it myself.'])], ['Tryshtahn', 'Your bay at the kerb, right in front. Take her whenever you want, bring her back whenever you want. Parking is free. For customers.']],
-        () => toast('GEKOCHT', `The ${M.name} is yours (${fmt(p)}). It waits in your bay at the kerb by the showroom. Smeerkees in aftersales sells parts and upgrades for it.`, 5));
-    });
+  // ================================================================== buying a car: Bryan's office, the haggle, the immigrant tax, the table
+  // (2026-12-08, Tristan: "for the actual purchase Bryan asks you to step into his office, then the negotiation phase starts; after
+  // this Tryshtahn steps in and ups the price due to the immigrant tax he charges. Eddy flips out and flips the table.")
+  // The haggle starts from the local price plus Bryan's "handling fee"; what Eddy gets off it survives the tax (the tax doubles the
+  // deal, not the list price). With the local price (beat 4) Tryshtahn only sighs at the door.
+  const desk = new THREE.Group(); desk.position.set(BO.dx - 0.5, 0, BO.dz); inner.add(desk); // pivots on its far edge, on Bryan's side
+  { const wood = lam({ color: 0x5a2a14 }), dark = lam({ color: 0x2a1a10 }), add = (g, m, x, y, z, ry = 0) => { const me = new THREE.Mesh(g, m); me.position.set(x + 0.5, y, z); me.rotation.y = ry; desk.add(me); return me; };
+    add(new THREE.BoxGeometry(1.0, 0.05, 1.6), wood, 0, 0.76, 0); add(new THREE.BoxGeometry(0.05, 0.72, 1.55), dark, 0.47, 0.37, 0); for (const z of [-0.76, 0.76]) add(new THREE.BoxGeometry(0.95, 0.72, 0.05), dark, 0, 0.37, z);
+    add(new THREE.BoxGeometry(0.34, 0.01, 0.24), lam({ color: 0xfbf3dc }), 0.1, 0.79, 0.15, 0.2); add(new THREE.BoxGeometry(0.03, 0.02, 0.17), lam({ color: 0xd8a83a }), 0.12, 0.8, -0.18, 0.5); // the contract, the gold pen
+    add(new THREE.BoxGeometry(0.06, 0.1, 0.42), lam({ color: 0xd8a83a }), 0.42, 0.83, 0.45); add(new THREE.BoxGeometry(0.22, 0.08, 0.18), lam({ color: 0xe8407a }), -0.2, 0.82, -0.5); // the nameplate, the pink phone
   }
+  const deskSol = sol(BO.dx - 0.5, BO.dx + 0.5, BO.dz - 0.8, BO.dz + 0.8);
+  const papers = []; { const pm = new THREE.MeshBasicMaterial({ color: 0xfbf3dc, side: THREE.DoubleSide }); for (let i = 0; i < 8; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.29), pm); p.visible = false; inner.add(p); papers.push({ m: p, v: new THREE.Vector3(), w: new THREE.Vector3() }); } }
+  const OFFICE = { on: false, flip: -1 }; // flip: seconds since Eddy's hands hit the desk (-1: standing)
+  function flipTable() {
+    OFFICE.flip = 0; deskSol.off = true;
+    for (const p of papers) { p.m.visible = true; p.m.position.set(BO.dx + (Math.random() - 0.5) * 0.4, 0.85, BO.dz + (Math.random() - 0.5) * 0.8); p.v.set(-1.5 - Math.random() * 2, 2.5 + Math.random() * 2.5, (Math.random() - 0.5) * 3); p.w.set(Math.random() * 9, Math.random() * 9, Math.random() * 9); }
+    beep(70, 0.25, 'sawtooth', 0.09); setTimeout(() => beep(55, 0.3, 'square', 0.08), 260); setTimeout(() => beep(110, 0.12, 'triangle', 0.05), 420);
+  }
+  function flipStep(dt) {
+    if (OFFICE.flip < 0) return; OFFICE.flip += dt; const t = Math.min(1, OFFICE.flip / 0.55);
+    desk.rotation.z = (1 - (1 - t) * (1 - t)) * 1.95; desk.position.x = BO.dx - 0.5 - t * 0.15; // up and over onto Bryan's side
+    for (const p of papers) if (p.m.visible && p.m.position.y > 0.04) { p.v.y -= 7 * dt; p.v.multiplyScalar(1 - dt * 1.2); p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += p.w.x * dt; p.m.rotation.y += p.w.y * dt; p.m.rotation.z += p.w.z * dt; if (p.m.position.y <= 0.04) { p.m.position.y = 0.04; p.m.rotation.set(-Math.PI / 2, 0, Math.random() * 6); } }
+  }
+  function deskReset() { OFFICE.flip = -1; desk.rotation.z = 0; desk.position.x = BO.dx - 0.5; deskSol.off = false; for (const p of papers) p.m.visible = false; }
+  const toOffice = () => { // Eddy in front of the desk, Bryan behind it
+    player.position.set(BO.ex, 0, BO.dz + DZ); player.rotation.y = -Math.PI / 2; if (deps.snapCam) try { deps.snapCam(); } catch (e) { /* no snap */ }
+    bryan.position.set(BO.bx, 0.03, BO.dz + DZ); bryan.rotation.y = Math.PI / 2; OFFICE.on = true; PEACE.w = 0;
+  };
+  const leaveOffice = () => { OFFICE.on = false; bryan.position.set(59.45, 0.03, -29.9 + DZ); BS.i = 4; BS.wait = 0.5; setT(T_HOME.x, T_HOME.z, T_HOME.ry); }; // out through the door, up the lane west of the podium
+  function buy(M, who = 'Tryshtahn') {
+    const B = who === 'Bryan', local = localPrice(), L0 = M.others;
+    if (ST().owned.includes(M.id)) return dialogue([[who, 'You already have one! In your bay, out front. Polished it myself. With my sleeve.']]);
+    if (state.money < myPrice(M)) return dialogue([[who, B ? pick(['Whoa, whoa. Love the enthusiasm, hate the wallet. Come back richer, friend.', `${fmt(myPrice(M))}, friend. You've got ${fmt(state.money)}. So close! Not really close.`]) : `${fmt(myPrice(M))}, Eddy. ${local ? 'Local price. ' : 'Immigrant price. '}You have ${fmt(state.money)}. I can count, it is my job.`]]);
+    const intro = B ? [['Bryan', `The ${M.name}? Friend. FRIEND. Not out here, step into my office. We do this properly. Two fingers up!`]]
+      : [['Tryshtahn', `The ${M.name}! Wonderful. Bryan does the paperwork. His office, in the back. I come and check. I always come and check.`]];
+    dialogue(intro, () => { toOffice(); haggle(M, L0, local); });
+  }
+  function haggle(M, L0, local) {
+    const r100 = (n) => Math.round(n / (100 * MX)) * 100 * MX; // whole hundreds (x M)
+    let ask = r100(L0 * 1.1);
+    dialogue([['Bryan', pick(['Sit, sit. Okay, you stand. Classic power move. I respect it.', 'Welcome to the office. The chair is for me, the view is for you.'])],
+      ['Bryan', `The ${M.name}. List price ${fmt(L0)}, plus my handling fee. Handling. I handle. So: ${fmt(ask)}.`]], () => round1());
+    const round1 = () => choice('Bryan', `<i>Bryan slides the contract over, pen first.</i> ${fmt(ask)}, friend. Do we have a deal?`, [`Deal (${fmt(ask)})`, `List price, no fee (${fmt(L0)})`, `Lowball: ${fmt(r100(L0 * 0.8))}`, 'Walk away'], (i) => {
+      if (i === 0) return agreed(ask);
+      if (i === 1) return dialogue([['Bryan', pick(['No fee? You\'re killing me. Fine. List price. Write that down, nobody believes me.', 'You know the list price. Respect. Okay. List price, no fee.'])]], () => agreed(L0));
+      if (i === 2) { const ok = Math.random() < 0.5; ask = r100(L0 * (ok ? 0.95 : 1.04));
+        return dialogue([['Bryan', ok ? `Ha! Eighty percent! Okay, okay. I like you. ${fmt(ask)}. That's under list. Don't tell my cousin.` : `Eighty percent? Friend. I have a cousin to feed. ${fmt(ask)}, final offer. Mostly final.`]], round2); }
+      walkOut();
+    });
+    const round2 = () => choice('Bryan', `${fmt(ask)}. Two fingers up and we sign?`, [`Sign (${fmt(ask)})`, `Push once more: ${fmt(r100(L0 * 0.9))}`, 'Walk away'], (i) => {
+      if (i === 0) return agreed(ask);
+      if (i === 1) { const ok = Math.random() < 0.35; const p = ok ? r100(L0 * 0.9) : L0;
+        return dialogue([['Bryan', ok ? `...You know what? Ninety percent. ${fmt(p)}. I am a terrible salesman today. I feel great.` : `No no no. Now it's list price, ${fmt(p)}, because you hurt my feelings.`]], () => agreed(p)); }
+      walkOut();
+    });
+    const agreed = (deal) => {
+      if (local) return dialogue([['Bryan', `${fmt(deal)}. SHAKE! Victory!`], ['Tryshtahn', '(in the doorway) Local price. Bryan, why is it under list? ...Fine. It hurts. Sign.']], () => { setT(BO.dx0 + 0.6, BO.z1 - 0.9, Math.PI); pay(M, deal, false); });
+      setT(BO.dx0 + 0.6, BO.z1 - 0.8, Math.PI * 0.85); // Tryshtahn in the doorway
+      dialogue([['Bryan', `${fmt(deal)}. Shake on it, friend. Two fingers up, that's a VICTO...`],
+        ['Tryshtahn', 'STOP. Bryan. Bryan, Bryan, Bryan. Did you look at the papers? Look at the papers.'],
+        ['Bryan', '...Oh no.'],
+        ['Tryshtahn', `Immigrant. Immigrant tax, Bryan. It is policy. ${fmt(deal)} times two: ${fmt(deal * 2)}. I am not a monster, I let him keep the discount.`],
+        ['Eddy Jr.', pick(['I was BORN on this street. Two hundred metres that way. You can SEE my dad\'s shop from your tower!', 'Double?! I have a Kaasland passport. I have a Kaasland library card. I have a Kaasland LIVER.', 'IMMIGRANT?! I went to the school on the corner! You sold my DAD a car!'])],
+        ['Tryshtahn', 'Exactly what an immigrant would say.']], () => {
+        flipTable(); dialogue([['Eddy Jr.', pick(['AAAAARGH!', 'ENOUGH!', 'TWO HUNDRED METRES!'])], ['Bryan', '(from under the desk) ...Two fingers up?'],
+          ['Tryshtahn', pick(['That was oak. Real oak. I put it on your bill. ...Kidding! The price is the price.', 'You see, Bryan? Passion. Immigrants have passion. The price stays.', 'Feel better? Good. The tax does not care about your feelings. Neither do I. Lovingly.'])]], () => {
+          if (state.money < deal * 2) return dialogue([['Tryshtahn', `${fmt(deal * 2)} and you have ${fmt(state.money)}. Come back when you are richer and calmer. Bryan, pick up the table.`]], () => { leaveOffice(); });
+          choice('Tryshtahn', `${fmt(deal * 2)}. Immigrant price, with Bryan's discount. Sign, or walk.`, [`Sign anyway (${fmt(deal * 2)})`, 'Walk out'], (i) => { if (i === 0) pay(M, deal * 2, true); else walkOut(true); });
+        });
+      });
+    };
+    const walkOut = (flipped) => dialogue([[flipped ? 'Tryshtahn' : 'Bryan', flipped ? 'The car will be here tomorrow. Same price. The table, also tomorrow. Bryan, broom.' : pick(['No pressure, friend! Okay, a little pressure. She\'ll be here. Probably.', 'Walk away, walk away. They always come back. They ALWAYS come back.'])]], () => leaveOffice());
+  }
+  function pay(M, p, flipped) {
+    addMoney(-p); ST().owned.push(M.id); save(); spawnOwned(M.id); const st = deps.stats && deps.stats(); if (st && st.add) try { st.add('carsBought'); } catch (e) { /* older stats */ }
+    dialogue([['Bryan', pick([`SOLD! The ${M.name}! Two fingers up, friend, that's a victory!`, `Keys to the ${M.name}. Drive it like you stole it. Don't steal it.`, `The ${M.name} is yours. I'd cry, but I'm a professional.`])], ...(flipped ? [['Bryan', 'And, uh, the table. No charge. My cousin says no charge. My cousin is lying, check your bill.']] : []), ['Bryan', 'She\'s in your bay at the kerb, right out front. Tell your friends. Tell your enemies, I\'m not picky.']],
+      () => { leaveOffice(); toast('GEKOCHT', `The ${M.name} is yours (${fmt(p)}). It waits in your bay at the kerb by the showroom. Smeerkees in aftersales sells parts and upgrades for it.`, 5); refresh(); });
+  }
+
 
   // ================================================================== the story
   const K3 = { drive: false }; // beat 3: the Phantom is out of the showroom and on its way
@@ -636,6 +706,7 @@ export function createDealer(deps) {
   const BS = { i: 0, wait: 2, v: 0 };
   function bryanWalk(dt, inside) {
     const P = player.position, b = bryan.position, near = inside && !KEUR.on && Math.hypot(P.x - b.x, P.z - b.z) < 3.2;
+    if (OFFICE.on) { deps.animate(bryan, dt, 0); return; } // behind his desk
     const turnTo = (a, k) => { bryan.rotation.y += Math.atan2(Math.sin(a - bryan.rotation.y), Math.cos(a - bryan.rotation.y)) * Math.min(1, dt * k); };
     let v = 0;
     if (near || state.inDialogue) { turnTo(Math.atan2(P.x - b.x, P.z - b.z), 5); } // the peace sign keeps coming, now at Eddy
@@ -801,7 +872,8 @@ export function createDealer(deps) {
   function update(dt) {
     t += dt; if (nagT > 0) nagT -= dt; ownedTick(); trackCurrent();
     const p = player.position, inside = inB(p);
-    if (inside !== wasIn) { wasIn = inside; hi.visible = !inside; inner.visible = inside; bryan.visible = inside || KEUR.on; smeer.visible = inside; if (phantom && !K3.drive && (ST().phantom || 'home') === 'home') phantom.visible = inside; light.intensity = inside ? 1.5 : 0; }
+    flipStep(dt); if (inside !== wasIn) { wasIn = inside; if (!inside && OFFICE.flip >= 0) deskReset(); // Bryan picks the table up once Eddy is gone
+      hi.visible = !inside; inner.visible = inside; bryan.visible = inside || KEUR.on; smeer.visible = inside; if (phantom && !K3.drive && (ST().phantom || 'home') === 'home') phantom.visible = inside; light.intensity = inside ? 1.5 : 0; }
     if (deps.animate) { deps.animate(tryshtahn, dt); if (bryan.visible) { PEACE.t += dt; const ph = PEACE.t % 7; PEACE.w = ph < 0.4 ? ph / 0.4 : ph < 2.2 ? 1 : ph < 2.6 ? (2.6 - ph) / 0.4 : 0; bryanWalk(dt, inside); } if (buyer.visible) deps.animate(buyer, dt); if (smeer.visible) deps.animate(smeer, dt); if (inspector.visible) deps.animate(inspector, dt); if (bailiff.visible) deps.animate(bailiff, dt); }
     for (const c of cars) c.spin.rotation.y += dt * 0.25;
     if (Math.hypot(p.x - 62.25, p.z + 6.5) < 7 && !D().seen && !D().hinted) { D().hinted = 1; toast('TRYSHTAHN AUTO', 'Somebody is buying a car inside. Walk in and listen.', 3); }
@@ -845,5 +917,5 @@ export function createDealer(deps) {
 
   const inside = () => inB(player.position);
   return { update: update2, inside, inShow, onLot, objective, tryshtahn, bryan, cars, show: { ...BLD, cx: 62.25, cz: -27.5 }, phantom: () => phantom, phantomV: () => phantomV, ST,
-    test: { lot, hi, inner, occ, keurStart, keurEnd, KEUR, SEARCH, phantomTalk, phantomDelivered, bailiffScene, ereScene, buy, spawnOwned, smeerTalk: () => smeerTalk(), smeer, mods, kOf, applyMods, myCars, placePhantom, K3, canKeur, canPhantom, canBailiff, canEre, SPOTS, HIDE, adoptPhantom } };
+    test: { lot, hi, inner, occ, keurStart, keurEnd, KEUR, SEARCH, phantomTalk, phantomDelivered, bailiffScene, ereScene, buy, spawnOwned, OFFICE, flipTable, deskReset, desk, smeerTalk: () => smeerTalk(), smeer, mods, kOf, applyMods, myCars, placePhantom, K3, canKeur, canPhantom, canBailiff, canEre, SPOTS, HIDE, adoptPhantom } };
 }
