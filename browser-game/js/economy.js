@@ -211,6 +211,10 @@ export function createEconomy(deps) {
   const boost = () => (deps.boost ? deps.boost() : null) || {}; // De Loods upgrades (js/loods.js): {cap, mix, care, q, sell, keep}
   const perNaknik = () => Math.round(PER_NAKNIK * (boost().mix || 1));
   const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
+  // a day's income, trade apart from raids (gameplay audit G3): clients overnight plus the day's blend sales (Groothandel, spoed), and a raid's pay
+  const tradeLine = (r, b) => `Trade paid ${b ? '<b>' : ''}${fmt((r.paid || 0) + (r.sales || 0))}${b ? '</b>' : ''}${r.sales ? ` (clients ${fmt(r.paid || 0)}, Groothandel and spoed ${fmt(r.sales)})` : ''}`;
+  const raidLine = (r, b) => (r.raid ? `the raid paid ${b ? '<b>' : ''}${fmt(r.raid)}${b ? '</b>' : ''}` : '');
+  const earned = (k, n) => { const t = today(); t[k] = (t[k] || 0) + (n || 0); };
 
   function ensure() {
     const e = state.econ && typeof state.econ === 'object' ? state.econ : (state.econ = {});
@@ -237,10 +241,11 @@ export function createEconomy(deps) {
 
   // one market day: drift, news, supply refills
   function advance(why) {
-    const e = ensure();
+    const e = ensure(), dayT = e.today || {}; // the day that ends: its blend sales and raid pay go in the summary (gameplay audit G3)
     receive(); // whatever still stood on a truck is in by nightfall
     const made = mix(); // the Naknikim mix overnight with what's on the shelves
     const rep = deliver(); // then the clients get their orders and pay (the day report)
+    rep.sales = Math.round(dayT.sales || 0); rep.raid = Math.round(dayT.raid || 0); // trade and raid income apart, so it is clear what pays (gameplay audit G3)
     const strikes = turf(); // the Lampas react to how much of their turf you hold
     if (strikes.length && deps.onStrikes) deps.onStrikes(strikes);
     e.day++; e.wholesaleLeft = WHOLESALE_KG + (boost().sell || 0); e.lastMix = made; e.report = rep;
@@ -268,7 +273,7 @@ export function createEconomy(deps) {
     e.repairs = e.repairs.filter((x) => x.days > 0);
     for (const g of INGREDIENTS) { e.hist[g.id].push(effMult(g.id)); if (e.hist[g.id].length > HISTORY) e.hist[g.id].shift(); }
     const mixLine = made ? (made.kg ? `${made.solo ? 'You' : 'Naknikim'} mixed ${made.kg} kg ${made.name} ${stars(Math.round(made.q))}${made.help && !made.solo ? ` (${made.help} kg thanks to your own hands)` : ''}. ` : `Naknikim couldn't mix ${made.name}: ${made.why} `) : '';
-    const payLine = rep.rows.length ? `Clients paid ${fmt(rep.paid)}${rep.missed ? `, ${rep.missed} order(s) missed` : ''}${rep.short ? `, ${rep.short} short by ${rep.shortKg} kg` : ''}${e.cards.length ? ', a client wants a word (Dagrapport)' : ''}. ` : '';
+    const payLine = rep.rows.length || rep.raid || rep.sales ? `${tradeLine(rep)}${rep.missed ? `, ${rep.missed} order(s) missed` : ''}${rep.short ? `, ${rep.short} short by ${rep.shortKg} kg` : ''}${e.cards.length ? ', a client wants a word (Dagrapport)' : ''}. ${rep.raid ? capFirst(raidLine(rep)) + '. ' : ''}` : '';
     if (deps.onDay) deps.onDay(e.day); // before the strike toast returns early: a strike night is still a new day (bills, Cijfers, the Top 10)
     if (strikes.length && deps.toast) { deps.toast(state.act1 ? 'THEY STRIKE BACK' : 'THE LAMPAS STRIKE BACK', strikes.join(' '), 6); return e.day; }
     const lateLine = late.held.length ? `${deps.weatherName ? deps.weatherName() : 'Bad weather'}: the truck is stuck on the A-Kaas, ${late.held.reduce((a, o) => a + o.kg, 0)} kg comes tomorrow. ` : '';
@@ -731,7 +736,7 @@ export function createEconomy(deps) {
   }
   function raidDone(raid) {
     const e = ensure();
-    if (deps.onRaid) deps.onRaid(raid);
+    if (deps.onRaid) deps.onRaid(raid); earned('raid', raid.pay); // the raid day's summary shows it (gameplay audit G3)
     addRep(raid.grade === 'S' ? 250 : 100);
     if (raid.remix) { const rf = NOSH_JOINTS.includes(raid.id) ? 'noshgey' : ABD_JOINTS.includes(raid.id) ? 'abdavissies' : PARA_JOINTS.includes(raid.id) ? 'paravim' : 'lampas'; e.heat[rf] = clamp((e.heat[rf] || 0) + (rf === 'lampas' ? 5 : -15), 0, 100); } // a show of force cools a rival
     if (e.bombed && e.bombed[raid.id]) { delete e.bombed[raid.id]; if (deps.toast) deps.toast('REVIEWS FIXED', `After tonight, ${CLIENTS.find((c) => c.id === raid.id)?.name || 'the joint'} trends for the right reasons again: full pay.`, 3.5); }
@@ -775,7 +780,7 @@ export function createEconomy(deps) {
   function spoedPaid(n, day, pay, rep, el, note) {
     const e = ensure(), j = e.day === day ? (e.jobs || [])[n] : null;
     if (j) { j.done = true; j.run = null; }
-    if (pay) deps.addMoney(pay, el); addRep(rep);
+    if (pay) deps.addMoney(pay, el); addRep(rep); earned('sales', pay);
     if (deps.toast && note !== '') deps.toast('SPOED GELEVERD', note || `+${fmt(pay)}.`, 4.5);
     if (deps.save) deps.save();
   }
@@ -850,7 +855,7 @@ export function createEconomy(deps) {
     h += planHTML();
     h += `<div class="well" style="margin-bottom:8px">${e.turfNews.length ? `<b style="color:#a00">YOUR RIVALS STRUCK BACK:</b> ${e.turfNews.join(' ')}<br>` : ''}${turfHTML(false)}</div>`;
     if (e.event) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>TODAY:</b> ${e.event.text}.</div>`;
-    h += `<div class="well" style="margin-bottom:8px"><b>${r ? `Day ${r.day}` : 'No report yet'}</b>${r ? ` · Paid today <b>${fmt(r.paid)}</b>${r.missed ? ` · <span style="color:#a00">${r.missed} missed</span>` : ''}${r.short ? ` · <span style="color:#b06000">${r.short} short by ${r.shortKg} kg</span>` : ''}` : ''}`;
+    h += `<div class="well" style="margin-bottom:8px"><b>${r ? `Day ${r.day}` : 'No report yet'}</b>${r ? ` · ${tradeLine(r, true)}${r.missed ? ` · <span style="color:#a00">${r.missed} missed</span>` : ''}${r.short ? ` · <span style="color:#b06000">${r.short} short by ${r.shortKg} kg</span>` : ''}${r.raid ? ` · ${capFirst(raidLine(r, true))}` : ''}` : ''}`;
     h += r && r.rows.length ? '<table class="list" style="margin-top:4px"><tr><th>Client</th><th>Order</th><th>Delivered</th><th>Paid</th><th></th></tr>' + r.rows.map((x) => `<tr><td>${x.name}</td><td>${x.want || ''}</td><td>${x.kg ? `${x.kg} kg ${stars(Math.round(x.q))}` : '-'}</td><td>${x.pay ? fmt(x.pay) : '-'}</td><td><small>${x.note}</small></td></tr>`).join('') + '</table>' : '<br>End the day (a raid, or sleep after a work day) to see who pays.';
     h += '</div>';
     h += '<table class="list"><tr><th>Client</th><th>Wants daily</th><th>Min. quality</th><th>Pays now <small>(per grade)</small></th><th>Trust</th></tr>';
@@ -879,7 +884,7 @@ export function createEconomy(deps) {
     if (kg <= 0) return { ok: false, why: cur.kg <= 0 ? 'Nothing in stock.' : 'The Groothandel has bought enough for today.' };
     const pay = Math.round(wholesalePrice(id) * kg);
     cur.kg -= kg; e.wholesaleLeft -= kg; if (cur.kg <= 0) delete e.blends[id]; else e.blends[id] = cur; if (deps.onKg) deps.onKg(kg); // the Kaasland Top 10 counts kilos sold (js/top10.js)
-    deps.addMoney(pay, el); if (deps.save) deps.save();
+    deps.addMoney(pay, el); earned('sales', pay); if (deps.save) deps.save();
     return { ok: true, kg, pay };
   }
   // ---- warehouses (home + bought ones). A warehouse in a joint the Lampas retook is shut until you win it back.
@@ -1051,5 +1056,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
+  return { orderKg, blendFor, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
 }
