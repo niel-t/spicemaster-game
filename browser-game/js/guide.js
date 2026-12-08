@@ -5,6 +5,7 @@
 // and then Shooki's tour of the spice trade (js/tutorial.js steps). state.guide = { done: { script: true }, off }.
 
 import { cardBottom, touchWords } from './mobile.js';
+const CONTENT_W = 0.25; // a px of window text or a table cell under the card costs a quarter of a px of button when it picks its spot (gameplay audit G11)
 export function createGuide(d) {
   const { state, beep } = d;
   const G = () => (state.guide && typeof state.guide === 'object' ? state.guide : (state.guide = { done: {}, off: false }));
@@ -152,8 +153,10 @@ export function createGuide(d) {
       const opts = [[r.right + m, r.top], [r.left - cw - m, r.top], [r.left, r.bottom + m], [r.left, r.top - ch - m], [r.right - cw, r.bottom + m], [r.right - cw, r.top - ch - m], [W - cw - 8, H - ch - cardBottom()], [8, H - ch - cardBottom()]];
       const fits = opts.filter(([a, b]) => a >= 8 && b >= 8 && a + cw <= W - 8 && b + ch <= H - 8);
       // of the spots that fit, the one that hides the fewest other buttons (playtest 2026-12-06: the card sat on Wim's hire button)
-      const btns = [...document.querySelectorAll('#pc button, #pc .icon, #shop button, #ovz button')].map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.height && !(b.left >= r.left - 2 && b.right <= r.right + 2 && b.top >= r.top - 2 && b.bottom <= r.bottom + 2));
-      const hides = ([a, b]) => btns.reduce((t, q) => t + Math.max(0, Math.min(a + cw, q.right) - Math.max(a, q.left)) * Math.max(0, Math.min(b + ch, q.bottom) - Math.max(b, q.top)), 0);
+      // what the window shows counts too, at a quarter: the card sat on the Kaasplaats bids and agency candidate 1's card, hiding no button (gameplay audit G11)
+      const rects = (sel, w) => [...document.querySelectorAll(sel)].map((e) => [e.getBoundingClientRect(), w]).filter(([b]) => b.width && b.height && !(b.left >= r.left - 2 && b.right <= r.right + 2 && b.top >= r.top - 2 && b.bottom <= r.bottom + 2));
+      const btns = [...rects('#pc button, #pc .icon, #shop button, #ovz button', 1), ...rects('#winbody td, #winbody .well, #winbody .sol-card, #winbody p', CONTENT_W)];
+      const hides = ([a, b]) => btns.reduce((t, [q, w]) => t + w * Math.max(0, Math.min(a + cw, q.right) - Math.max(a, q.left)) * Math.max(0, Math.min(b + ch, q.bottom) - Math.max(b, q.top)), 0);
       const fit = (fits.length ? fits.map((o, k) => [o, hides(o) + k]).sort((p, q) => p[1] - q[1])[0][0] : null)
         || opts.map(([a, b]) => [Math.min(Math.max(8, a), W - cw - 8), Math.min(Math.max(8, b), H - ch - 8)]).find(([a, b]) => a + cw < r.left || a > r.right || b + ch < r.top || b > r.bottom);
       if (fit) [x, y] = fit;
