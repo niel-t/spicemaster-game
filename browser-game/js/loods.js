@@ -659,7 +659,7 @@ export function createLoods(deps) {
   apply();
   return {
     setMill, MILL_DEF, millSol: () => shedSol.mill, millAt: () => [mill.position.x, mill.position.z], HALL, workRooms, workStations, hallAt: [HX, HZ], forkJob, rackPick,
-    UPGRADES, ensure, boost, has, stage, naknikCap, html, bind, update, apply, order, finish, buyDeal, rollDeals, enterHall, leaveHall, getOn, getOff, forkAction,
+    UPGRADES, ensure, boost, has, stage, naknikCap, why, costOf, /* why/costOf: "Wat nu?" names a build the bank can easily pay for (gameplay audit G3) */ html, bind, update, apply, order, finish, buyDeal, rollDeals, enterHall, leaveHall, getOn, getOff, forkAction,
     inside: () => inHall, dockDoor: (k) => { const r = hall.userData.roll; r.position.y = 1.8 + k * 3.1; r.scale.y = 1 - k * 0.9; }, // 0 shut .. 1 rolled up
     driving: () => F.drive, fork: F, auto: A, nightShift, spots: () => [...SPOTS, ...JAR_SPOTS.slice(0, jarPlaces())], jarPlaces, VUL, bays, refreshSlots,
     camFocus: (p) => p.clone(), loaded: () => { F.drive = false; F.carry = null; carried.visible = false; apply(); },

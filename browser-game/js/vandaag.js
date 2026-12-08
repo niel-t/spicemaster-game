@@ -7,15 +7,35 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 // top right; on a phone it starts folded to one line.
 // state.vandaag = { day, goals: [{ id, n, base, prog, done }], bonus, streak }
 
-const RANK_PAY = [60, 120, 250, 400, 600].map((w) => w * M);
-// id: [rank from, label(n), n per rank, kind: 'note' (counted events) | 'poll' (a value read from the game), when(ctx)]
+// Goals pay a tip, not a wage (gameplay audit G3): all three plus the bonus (5x this) stay well under a trade day. Measured on the
+// first-hour saves the clients paid W 3.500-3.800 a day with one Naknik and W 5.800-8.000 with two; 5 x W 250/300 = W 1.250/1.500.
+// Was [60, 120, 250, 400, 600], when all three paid W 6.000 at Mengmeester, more than the trade itself on day 3.
+const RANK_PAY = [25, 30, 60, 100, 150].map((w) => w * M);
+// What tonight's mix and tomorrow's orders come to (gameplay audit G2, G3): tonight is what the crew can mix from the spice on the
+// shelves and the truck (nothing ordered today lands before the mix); spare means every order is covered.
+function supply(c) {
+  const E = c.econ, e = E.ensure(), b = E.BLENDS.find((x) => x.id === e.order), dock = E.dockIn ? E.dockIn() : [];
+  let tonight = b && E.blendOpen(b) && (E.mixers() || (E.helpKg && E.helpKg())) ? E.dayKg() : 0;
+  if (tonight) for (const [id, w] of Object.entries(b.mix)) tonight = Math.min(tonight, Math.floor((E.GRADES.reduce((a, g) => a + E.stockOf(id, g.id), 0) + dock.filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0)) * 10 / w));
+  const need = {}; for (const k of E.activeClients()) if (!(e.pause[k.id] > 0)) { const id = E.blendFor(k); need[id] = (need[id] || 0) + E.orderKg(k); }
+  let total = 0, can = 0; for (const [id, kg] of Object.entries(need)) { const have = Math.floor(E.blendOf(id).kg) + (b && id === b.id ? tonight : 0); total += kg; can += Math.min(kg, have); }
+  return { tonight: Math.max(0, tonight), total, can, spare: total > 0 && can >= total };
+}
+const tens = (kg) => Math.floor(kg * 0.8 / 10) * 10; // 80% of what can be done, rounded down: room for a Naknik's nap
+// kind 'night': settled the next morning from the night's mix and the clients' report (outcomes, not opening a tab: gameplay audit G3)
+const mixKg = (c) => { const m = c.econ.ensure().lastMix; return m ? m.kg || 0 : 0; };
+const fedKg = (c) => { const r = c.econ.ensure().report, names = new Set(c.econ.activeClients().map((k) => k.name)); return r && Array.isArray(r.rows) ? r.rows.reduce((a, x) => a + (names.has(x.name) ? x.kg || 0 : 0), 0) : 0; };
+const fedLabel = (n, c, g) => (g && g.all ? 'every client order in full tomorrow morning' : `${n} kg of blend to your clients tomorrow morning`);
+const fedN = (c) => { const s = supply(c); return s.spare ? s.total : tens(s.can); }; // every order when there is blend for all of them
+const mixPast = (n) => `${n} kg mixed`, fedPast = (n, g) => (g && g.all ? 'every order delivered in full' : `${n} kg delivered`);
+// id: [rank from, label(n), n per rank, kind: 'note' (counted events) | 'poll' (a value read from the game) | 'night', when(ctx)]
 const GOALS = {
   order: { r: 0, label: () => 'Order spice on the Kruidenbeurs', n: [1], kind: 'note' },
   rack: { r: 0, label: () => 'Do warehouse work: rack the pallets', n: [1], kind: 'poll', val: (c) => (c.econ.today().did.loods ? 1 : 0) },
   rit: { r: 0, label: () => 'Do a delivery run in the Oofmobiel', n: [1], kind: 'poll', val: (c) => (c.econ.today().did.rit || c.econ.today().did.levering ? 1 : 0), when: (c) => !!(c.state.drives && Object.keys(c.state.drives).length) },
   talk: { r: 0, label: (n) => `Talk to ${n} shopkeepers on the block`, n: [2, 3, 3], kind: 'note' },
-  naknik: { r: 0, label: () => 'Check on one of your Naknikim', n: [1], kind: 'note', when: (c) => (c.state.naknik | 0) > 0 },
-  krant: { r: 0, label: () => 'Read the Krant voor het Kaasvolk', n: [1], kind: 'note', when: (c) => c.unlocked('krant') },
+  mixn: { r: 0, label: (n) => `Mix ${n} kg of blend tonight`, kind: 'night', nOf: (c) => tens(supply(c).tonight), night: mixKg, past: mixPast }, // was "check on a Naknik" (a click)
+  full: { r: 0, label: (n, c, g) => 'Deliver ' + fedLabel(n, c, g), kind: 'night', nOf: fedN, all: (c) => supply(c).spare, night: fedKg, past: fedPast }, // was "read the Krant" (a tab)
   klus: { r: 0, label: () => 'Do a klusje for a shopkeeper', n: [1], kind: 'note', when: (c) => c.klusOpen() },
   stock: { r: 1, label: (n) => `Get ${n} kg of blends on the shelves`, n: [10, 15, 30, 50].map((n) => n * K), kind: 'poll', val: (c) => Math.floor(Object.values(c.econ.ensure().blends).reduce((a, b) => a + (b.kg || 0), 0)), abs: true, grow: 5 },
   haggle: { r: 1, label: () => 'Close a deal by haggling', n: [1], kind: 'note', when: (c) => c.unlocked('werk') },
@@ -26,7 +46,8 @@ const GOALS = {
   bills: { r: 0, label: () => 'Pay your open bills (Rekeningen)', n: [1], kind: 'poll', val: (c) => (c.owing() ? 0 : 1), abs: true, when: (c) => c.owing() > 0, must: true },
   // week one (lead designer P3, 2026-12-06): the loop in order, not three random chores (see GUIDED_DAYS below)
   buy: { r: 0, label: () => '<b>Buy</b>: order spice on the Kruidenbeurs', n: [1], kind: 'note', guided: true },
-  meng: { r: 0, label: () => '<b>Mix</b>: check tonight\'s blend in the Mengkamer', n: [1], kind: 'note', guided: true },
+  mix: { r: 0, label: (n) => `<b>Mix</b>: ${n} kg of blend tonight (the Naknikim mix after dark, from the spice on the shelves)`, kind: 'night', guided: true, nOf: (c) => tens(supply(c).tonight), night: mixKg, past: mixPast }, // was "check the Mengkamer": paid for opening a tab
+  lever: { r: 0, label: (n, c, g) => '<b>Deliver</b>: ' + fedLabel(n, c, g) + ' (no raid: a new joint orders more than you can mix)', kind: 'night', guided: true, nOf: fedN, all: (c) => supply(c).spare, night: fedKg, past: fedPast }, // instead of "raid" when there is no spare blend (G2)
   dag: { r: 0, label: (n, c) => (c && c.state.drives && Object.keys(c.state.drives).length ? '<b>Deliver or raid</b>: a delivery run, a Klusbord order, or take a joint' : '<b>Raid</b>: take a joint (the Oofmobiel is out front)'), n: [1], kind: 'poll', guided: true,
     val: (c) => { const t = c.econ.today().did; return t.rit || t.levering || (c.state.vandaag && c.state.vandaag.raid === c.econ.ensure().day) ? 1 : 0; } },
 };
@@ -45,35 +66,45 @@ export function createVandaag(deps) {
   const live = () => state.step === 'free' && !!state.table && !(deps.tutorial && deps.tutorial());
   const rank = () => Math.max(0, Math.min(4, deps.rank()));
   const nFor = (G) => G.n[Math.min(rank(), G.n.length - 1)];
-  const valOf = (G) => { try { return G.val(ctx); } catch (e) { return 0; } };
+  const safe = (f, dflt) => { try { return f(); } catch (e) { return dflt; } };
+  const valOf = (G) => safe(() => G.val(ctx), 0);
   const guided = () => { const v = S(); return v.g != null && v.g < GUIDED_DAYS; };
+  const loop = () => (S().goals.some((g) => g.id === 'lever') ? 'deliver' : 'deliver or raid'); // no raid on a day without spare blend (G2)
   function roll(d) {
     const v = S(), r = rank(), R = rng(d * 7919 + (v.seed || (v.seed = 1 + Math.floor(Math.random() * 1e6))));
+    if (v.day === d - 1) settle(); // last night's mix and this morning's deliveries
     if (v.g == null) v.g = v.day == null && !state.ngp ? 0 : GUIDED_DAYS; // a fresh game gets week one; an older save or New Game+ does not
-    else if (v.g < GUIDED_DAYS) v.g++;
-    if (guided()) { v.day = d; v.bonus = false; v.goals = ['buy', 'meng', 'dag'].map((id) => ({ id, n: 1, base: 0, prog: 0, done: false })); render(true); return; }
-    const ok = Object.entries(GOALS).filter(([, G]) => !G.guided && r >= G.r && (!G.when || (() => { try { return G.when(ctx); } catch (e) { return false; } })()));
+    else if (v.g < GUIDED_DAYS && v.day !== d) v.g++; // (the same day again: a save with a retired goal re-rolls)
+    const mk = (id) => { const G = GOALS[id], n = G.nOf ? safe(() => G.nOf(ctx), 0) : G.grow ? Math.ceil((Math.max(0, valOf(G)) + nFor(G)) / G.grow) * G.grow : nFor(G); return { id, n, base: G.kind === 'poll' && !G.abs ? valOf(G) : 0, prog: 0, done: false, ...(G.all && safe(() => G.all(ctx), false) ? { all: true } : {}) }; };
+    if (guided()) { const sp = safe(() => supply(ctx), null); v.day = d; v.bonus = false; v.goals = ['buy', sp && tens(sp.tonight) >= 10 ? 'mix' : null, !sp || sp.spare || tens(sp.can) < 10 ? 'dag' : 'lever'].filter(Boolean).map(mk); render(true); return; } // no blend to mix tonight: two goals; no spare blend: deliver, not raid (G2)
+    const ok = Object.entries(GOALS).filter(([, G]) => !G.guided && r >= G.r && (!G.when || safe(() => G.when(ctx), false)) && (!G.nOf || safe(() => G.nOf(ctx), 0) >= 10));
     const must = ok.filter(([, G]) => G.must).map(([id]) => id), pool = ok.filter(([, G]) => !G.must).map(([id]) => id);
     const pick = must.slice(0, 1); // one chore at most (fix the van, pay the bills)
     const fresh = pool.filter((id) => GOALS[id].r === r); // at least one that fits the rank you just reached
     if (fresh.length && pick.length < 3) pick.push(fresh[Math.floor(R() * fresh.length)]);
     const rest = pool.filter((id) => !pick.includes(id)); while (pick.length < 3 && rest.length) pick.push(rest.splice(Math.floor(R() * rest.length), 1)[0]);
     v.day = d; v.bonus = false; // goals with grow aim above what Eddy already has
-    v.goals = pick.map((id) => { const G = GOALS[id], n = G.grow ? Math.ceil((Math.max(0, valOf(G)) + nFor(G)) / G.grow) * G.grow : nFor(G); return { id, n, base: G.kind === 'poll' && !G.abs ? valOf(G) : 0, prog: 0, done: false }; });
+    v.goals = pick.map(mk);
     render(true);
   }
+  function settle() { // night goals pay in the morning, from the Dagrapport (gameplay audit G3)
+    const v = S(), got = []; let w = 0;
+    for (const g of v.goals) { const G = GOALS[g.id]; if (!G || G.kind !== 'night' || g.done) continue; g.prog = Math.min(g.n, safe(() => G.night(ctx), 0)); if (g.prog >= g.n) { g.done = true; w += pay(g, true); got.push(G.past(g.n, g)); } }
+    if (got.length) { deps.toast('VANDAAG', `Shooki's goals, last night: ${got.join(', ')}. +${fmt(w)}`, 3.5); bonusCheck(); } // one toast: two of them would replace each other
+  }
+  function bonusCheck() { const v = S(); if (!v.bonus && v.goals.length && v.goals.every((g) => g.done)) { v.bonus = true; v.streak++; const b = RANK_PAY[rank()] * 2; deps.addMoney(b); if (deps.addRep) deps.addRep(15); deps.toast('ALLE DRIE, CUZ!', `Shooki: "All of them today, bro. Pa would be proud. Don't tell him I said that." Bonus +${fmt(b)}${v.streak > 1 ? ` · ${v.streak} days in a row` : ''}.`, 5); } }
   function check() {
     if (!live()) return; const v = S(), d = econ.ensure().day;
-    if (v.day !== d) { roll(d); return; }
+    if (v.day !== d || v.goals.some((g) => !GOALS[g.id])) { roll(d); return; } // a goal that no longer exists (an older save): today's goals again
     let changed = false;
     for (const g of v.goals) {
       const G = GOALS[g.id]; if (!G || g.done) continue;
       if (G.kind === 'poll') { const p = Math.max(0, Math.min(g.n, valOf(G) - g.base)); if (p !== g.prog) { g.prog = p; changed = true; } }
       if (g.prog >= g.n) { g.done = true; changed = true; pay(g); }
     }
-    if (changed) { if (!v.bonus && v.goals.length && v.goals.every((g) => g.done)) { v.bonus = true; v.streak++; const b = RANK_PAY[rank()] * 2; deps.addMoney(b); if (deps.addRep) deps.addRep(15); deps.toast('ALLE DRIE, CUZ!', `Shooki: "All three today, bro. Pa would be proud. Don't tell him I said that." Bonus +${fmt(b)}${v.streak > 1 ? ` · ${v.streak} days in a row` : ''}.`, 5); } render(); if (deps.save) deps.save(); }
+    if (changed) { bonusCheck(); render(); if (deps.save) deps.save(); }
   }
-  function pay(g) { const w = RANK_PAY[rank()]; deps.addMoney(w); if (deps.addRep) deps.addRep(5); deps.beep && deps.beep(880, 0.06, 'triangle', 0.04); flash(g.id, w); }
+  function pay(g, quiet) { const w = RANK_PAY[rank()]; deps.addMoney(w); if (deps.addRep) deps.addRep(5); deps.beep && deps.beep(880, 0.06, 'triangle', 0.04); if (!quiet) flash(g.id, w); return w; }
   function note(kind, data) {
     if (!live()) return; const v = S(); if (v.day !== econ.ensure().day) return;
     if (kind === 'raid') v.raid = v.day; // week one's "deliver or raid" counts any raid you come back from
@@ -109,7 +140,7 @@ body.touch #vandaag{top:auto;bottom:auto;top:calc(150px + env(safe-area-inset-to
   el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.vd-h')) { folded = !isFolded(); render(); } });
   let peekUntil = 0, goalsKey = ''; // folded to a pill by default (UI pass 2026-11-29); it opens for a few seconds when a goal ticks or new goals arrive
   const isFolded = () => (performance.now() < peekUntil ? false : folded === null ? true : folded);
-  function flash(id, w) { popId = id; peekUntil = performance.now() + 5000; render(); setTimeout(() => { popId = null; }, 900); deps.toast('VANDAAG', `${GOALS[id].label(S().goals.find((g) => g.id === id).n, ctx).replace(/<[^>]+>/g, '')}: done. +${fmt(w)}`, 2.5); }
+  function flash(id, w) { popId = id; peekUntil = performance.now() + 5000; render(); setTimeout(() => { popId = null; }, 900); const g = S().goals.find((x) => x.id === id), G = GOALS[id]; deps.toast('VANDAAG', `${G.label(g.n, ctx, g).replace(/<[^>]+>/g, '')}: done. +${fmt(w)}`, 2.5); }
   let last = '';
   function render(force) {
     const v = S(), show = live() && v.goals.length && !deps.hidden();
@@ -117,9 +148,9 @@ body.touch #vandaag{top:auto;bottom:auto;top:calc(150px + env(safe-area-inset-to
     const gk = v.goals.map((g) => g.id).join(','); if (gk !== goalsKey) { if (goalsKey) peekUntil = performance.now() + 7000; goalsKey = gk; }
     const done = v.goals.filter((g) => g.done).length, w = RANK_PAY[rank()];
     const html = `<div class="vd-h"><img src="./assets/face_shooki_sq.jpg" alt=""><div class="vd-t">Shooki · vandaag<b>${done === v.goals.length ? 'Klaar voor vandaag!' : guided() ? `Week one · day ${v.g + 1} of ${GUIDED_DAYS}` : 'Three things for today'}</b></div><div class="vd-n">${done}/${v.goals.length}</div></div>
-      <ul>${v.goals.map((g) => { const G = GOALS[g.id], cnt = g.n > 1 && !g.done && !G.money ? ` <em>${G.abs ? Math.min(g.n, Math.max(0, valOf(G))) : g.prog}/${g.n}</em>` : ''; return `<li class="${g.done ? 'ok' : ''}${popId === g.id ? ' pop' : ''}"><i></i><span>${G.label(g.n, ctx)}${cnt}</span><small>${g.done ? '' : '+' + fmt(w)}</small></li>`; }).join('')}</ul>
+      <ul>${v.goals.map((g) => { const G = GOALS[g.id], cnt = G.kind === 'night' ? (g.done ? '' : ' <em>counts at the morning report</em>') : g.n > 1 && !g.done && !G.money ? ` <em>${G.abs ? Math.min(g.n, Math.max(0, valOf(G))) : g.prog}/${g.n}</em>` : ''; return `<li class="${g.done ? 'ok' : ''}${popId === g.id ? ' pop' : ''}"><i></i><span>${G.label(g.n, ctx, g)}${cnt}</span><small>${g.done ? '' : '+' + fmt(w)}</small></li>`; }).join('')}</ul>
       ${deps.extra ? deps.extra() : ''}
-      <div class="vd-f">${guided() ? '<b>Buy → mix → deliver or raid.</b> That\'s the whole trade, bro. ' : ''}${v.bonus ? `All three done${v.streak > 1 ? `, ${v.streak} days in a row` : ''}. New goals tomorrow.` : `All three: +${fmt(w * 2)} bonus. New ones every market day.`}</div>`;
+      <div class="vd-f">${guided() ? `<b>Buy → mix → ${loop()}.</b> That's the whole trade, bro. ` : ''}${v.bonus ? `All three done${v.streak > 1 ? `, ${v.streak} days in a row` : ''}. New goals tomorrow.` : `All three: +${fmt(w * 2)} bonus. New ones every market day.`}</div>`;
     if (el.style.display !== 'block') el.style.display = 'block';
     if (innerWidth <= 600 && innerHeight > innerWidth) { // a phone held upright: under the objective box, clear of SHMOKIA
       const ob = document.getElementById('objective'); let bot = 0; if (ob && ob.style.opacity !== '0') for (const e of [ob, ...ob.querySelectorAll('*')]) { const r = e.getBoundingClientRect(); if (r.height) bot = Math.max(bot, r.bottom); } const dsE = document.getElementById('dstrip'); if (dsE && dsE.style.display === 'block') bot = Math.max(bot, dsE.getBoundingClientRect().bottom); const y = Math.round(bot ? bot + 14 : 110) + 'px';
@@ -130,7 +161,7 @@ body.touch #vandaag{top:auto;bottom:auto;top:calc(150px + env(safe-area-inset-to
   }
   let t = 0;
   function update(dt) { t += dt; if (t < 0.4) return; t = 0; check(); render(); }
-    const labelOf = (g) => (GOALS[g.id] ? GOALS[g.id].label(g.n, ctx) : g.id);
-  const weekNote = () => (guided() ? `Week one, day ${S().g + 1} of ${GUIDED_DAYS}: buy → mix → deliver or raid. That's the whole trade.` : '');
+  const labelOf = (g) => (GOALS[g.id] ? GOALS[g.id].label(g.n, ctx, g) : g.id);
+  const weekNote = () => (guided() ? `Week one, day ${S().g + 1} of ${GUIDED_DAYS}: buy → mix → ${loop()}. That's the whole trade.` : '');
   return { update, note, roll, render, ensure: S, GOALS, el, guided, labelOf, weekNote };
 }
