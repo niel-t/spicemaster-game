@@ -267,7 +267,7 @@ export function initMission(ctx) {
     root.traverse((o) => { if (o.geometry && !keep.has(o.geometry)) free.add(o.geometry); if (o.isSkinnedMesh && o.skeleton) free.add(o.skeleton); for (const m of mats(o)) { if (!keep.has(m)) free.add(m); texOf(m, (t) => { if (!keep.has(t) && !t.isRenderTargetTexture) free.add(t); }); } });
     for (const x of free) x.dispose();
     for (const s of levelSolids) { const i = ctx.solids.indexOf(s); if (i >= 0) ctx.solids.splice(i, 1); }
-    levelSolids = []; doors.length = 0; enemies.length = 0; lootCrates.length = 0; items.length = 0; bullets.length = 0; parts.length = 0; gibs.length = 0;
+    levelSolids = []; doors.length = 0; enemies.length = 0; lootCrates.length = 0; items.length = 0; bullets.length = 0; parts.length = 0; gibs.length = 0; clearCasings();
     root = null; LV = null;
   }
 
@@ -612,7 +612,29 @@ export function initMission(ctx) {
   }
   function sparks(x, y, z, mat = sparkM, n = 5) { for (let i = 0; i < n; i++) particle(mat, x, y, z, rnd(-3, 3), rnd(0, 3), rnd(-3, 3), 0.04, rnd(0.1, 0.25), 'spark'); }
   const casingM = new THREE.MeshBasicMaterial({ color: 0xd0a040 }), shellM = new THREE.MeshBasicMaterial({ color: 0xc8202a });
-  function casing(at, a, shell) { const side = a - Math.PI / 2; const m = new THREE.Mesh(partGeo, shell ? shellM : casingM); m.scale.set(0.03, 0.03, shell ? 0.09 : 0.05); m.position.set(at.x - Math.sin(a) * 0.25, at.y > 0.5 ? at.y : 1.1, at.z - Math.cos(a) * 0.25); root.add(m); parts.push({ m, vx: Math.sin(side) * (1.5 + Math.random()), vy: 1.5 + Math.random(), vz: Math.cos(side) * (1.5 + Math.random()), life: 40, kind: 'casing' }); }
+  // shell casings (perf audit C3): two instanced meshes (brass, shotgun shells) instead of a mesh per casing. Each lies on the floor
+  // for 40 s; when a pool is full the oldest is reused. Before, every casing was its own mesh in parts[] for 40 s: hundreds of draws
+  // in a long fight, and once parts[] reached its cap of 500 new blood and sparks were silently dropped.
+  const CASE_N = 256, caseQ = new THREE.Quaternion(), caseE = new THREE.Euler(), caseP = new THREE.Vector3(), caseS = new THREE.Vector3(), caseM4 = new THREE.Matrix4(), CASE_ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  const casePools = [[casingM, 0.05], [shellM, 0.09]].map(([mat, len]) => {
+    const im = new THREE.InstancedMesh(partGeo, mat, CASE_N); im.frustumCulled = false; im.count = 0; // instances move: no stale bounding sphere
+    const f = (n = 1) => new Float32Array(CASE_N * n);
+    return { im, len, x: f(), y: f(), z: f(), vx: f(), vy: f(), vz: f(), rx: f(), ry: f(), life: f(), next: 0, alive: 0 };
+  });
+  function casePlace(P, i) { caseQ.setFromEuler(caseE.set(P.rx[i], P.ry[i], 0)); P.im.setMatrixAt(i, caseM4.compose(caseP.set(P.x[i], P.y[i], P.z[i]), caseQ, caseS.set(0.03, 0.03, P.len))); }
+  function casing(at, a, shell) { const side = a - Math.PI / 2, P = casePools[shell ? 1 : 0], i = P.next; P.next = (i + 1) % CASE_N;
+    if (P.life[i] <= 0) P.alive++;
+    P.x[i] = at.x - Math.sin(a) * 0.25; P.y[i] = at.y > 0.5 ? at.y : 1.1; P.z[i] = at.z - Math.cos(a) * 0.25; P.rx[i] = 0; P.ry[i] = 0; P.life[i] = 40;
+    P.vx[i] = Math.sin(side) * (1.5 + Math.random()); P.vy[i] = 1.5 + Math.random(); P.vz[i] = Math.cos(side) * (1.5 + Math.random());
+    if (P.im.count <= i) P.im.count = i + 1; casePlace(P, i); P.im.instanceMatrix.needsUpdate = true; if (root && P.im.parent !== root) root.add(P.im); }
+  function updateCasings(dt) { // the same flight as a particle: gravity, a spin while in the air, then it lies still where it lands
+    for (const P of casePools) { if (!P.alive) continue; let dirty = false;
+      for (let i = 0; i < P.im.count; i++) { if (P.life[i] <= 0) continue;
+        if ((P.life[i] -= dt) <= 0) { P.im.setMatrixAt(i, CASE_ZERO); P.alive--; dirty = true; continue; }
+        if (P.y[i] > 0.03) { P.vy[i] -= 14 * dt; P.x[i] += P.vx[i] * dt; P.y[i] += P.vy[i] * dt; P.z[i] += P.vz[i] * dt; P.rx[i] += dt * 8; P.ry[i] += dt * 6;
+          if (P.y[i] <= 0.03) { P.y[i] = 0.03; P.vx[i] *= 0.3; P.vz[i] *= 0.3; } casePlace(P, i); dirty = true; } }
+      if (dirty) P.im.instanceMatrix.needsUpdate = true; } }
+  function clearCasings() { for (const P of casePools) { P.life.fill(0); P.alive = 0; P.next = 0; P.im.count = 0; } }
   // gibs: heads, limbs and chunks (Neon Vice's gib / headPop / limbGib)
   const gibs = [], gibMats = new Map(); // one material per colour, kept for the session; chunks cast no shadow (perf audit C2: a new material per chunk, never disposed, each with its own shadow draw)
   const gibMat = (color) => { const k = String(color); let m = gibMats.get(k); if (!m) gibMats.set(k, m = new THREE.MeshLambertMaterial({ color })); return m; };
@@ -1797,7 +1819,7 @@ export function initMission(ctx) {
     for (const it of items) root.remove(it.g, it.ring); items.length = 0;
     if (!VISIT) for (const t of tableGuns) { dropItem(t.id, new THREE.Vector3(t.x, 0, t.z)); const it = items[items.length - 1]; if (!it) continue; it.rest = t.y; it.g.position.y = t.y; it.g.rotation.y = t.ry; it.age = 2; } // the guns lying on the tables
     for (const b of bullets) root.remove(b.m); bullets.length = 0;
-    for (const p of parts) root.remove(p.m); parts.length = 0;
+    for (const p of parts) root.remove(p.m); parts.length = 0; clearCasings();
     for (const g of gibs) root.remove(g.m); gibs.length = 0;
     clearDecals();
     for (const d of doors) { d.th = 0; d.w = 0; d.g.rotation.y = d.base; d.g.position.x = d.hx; d.g.position.z = d.hz; }
@@ -2409,6 +2431,7 @@ export function initMission(ctx) {
   function holdPose(dt) { const h = player.userData.hold; if (h) { h.aim = P.rl ? 0.35 : 1; return; } if (gunOut()) { const a = player.userData.arms[0]; a.rotation.x += (-1.45 - a.rotation.x) * Math.min(1, dt * 12); a.rotation.z = 0; if (WD[P.held.id].pel > 1) player.userData.arms[1].rotation.x = -1.2; } }
   function street() { /* guns are mission-only; nothing to do on the street */ }
   function updateParts(dt) {
+    updateCasings(dt);
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.life -= dt;
       if (p.m.position.y > 0.03) { p.vy -= 14 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; p.m.rotation.x += dt * 8; p.m.rotation.y += dt * 6;
@@ -3108,7 +3131,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   Object.defineProperty(M, 'van', { get: () => van, enumerable: true });
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
   M.attackLabel = () => (!M.active || P.dead ? '' : nearestDowned() && !(gunOut() && P.held.ammo <= 0) ? 'AFMAKEN' : gunOut() ? (P.held.ammo > 0 ? 'SCHIET' : 'GOOI') : 'SLAAN'); // the touch SLAAN button says what it does (js/main.js touchLabels)
-  M.debugArm = (i, id) => { enemies[i].userData.foe.weapon = id; setFoeWeapon(enemies[i], id); }; M.debugDrop = (id, x, z) => dropItem(id, new THREE.Vector3(x, 0, z)); M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
+  M.debugArm = (i, id) => { enemies[i].userData.foe.weapon = id; setFoeWeapon(enemies[i], id); }; M.debugDrop = (id, x, z) => dropItem(id, new THREE.Vector3(x, 0, z)); M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugShots = (n, id = 'makarov') => { for (let i = 0; i < n; i++) fireGun(player.position, player.rotation.y + (Math.random() - 0.5) * 0.6, id, true, false); }; /* test hook: n real shots from Eddy */ M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
   M.debugFoes = () => enemies.map((e) => { const f = e.userData.foe; return { alive: f.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: f.weapon, d: +e.position.distanceTo(player.position).toFixed(1), st: f.state, down: +(f.down || 0).toFixed(1), daze: +(f.dazeT || 0).toFixed(1), hp: f.hp }; });
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
