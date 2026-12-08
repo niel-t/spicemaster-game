@@ -35,8 +35,8 @@ export default dock({
       [35, 20, 'makarov', Math.PI, 'kiosk'], [41, 22, 'bat', -Math.PI / 2, 'kiosk'],
       [27, 18, 'shotgun', Math.PI, 'lounge', true], [18, 20, 'makarov', Math.PI / 2, 'lounge'], [22, 22, 'makarov', 0, 'lounge'],
       [6, 18, 'bat', Math.PI / 2, 'bay'], [11, 23, 'makarov', -Math.PI / 2, 'bay'],
-      [4.5, 4, 'makarov', 0, 'hall'], [16.5, 5, 'bat', Math.PI, 'hall'], [25.5, 4, 'makarov', 0, 'hall'], [34.5, 10, 'shotgun', Math.PI, 'hall'], [43, 5, 'makarov', -Math.PI / 2, 'hall'],
-      [19, 7.5, 'bat', Math.PI / 2, 'hall'], [31, 8, 'makarov', -Math.PI / 2, 'hall'], [13.5, 10, 'bat', 0, 'hall'], [40.5, 11, 'makarov', Math.PI, 'hall'],
+      [4.5, 4, 'makarov', 0, 'hall'], [16.5, 5, 'bat', Math.PI, 'hall'], [25.5, 4, 'makarov', 0, 'hall', false, { shield: true }], [34.5, 10, 'shotgun', Math.PI, 'hall'], [43, 5, 'makarov', -Math.PI / 2, 'hall'],
+      [19, 7.5, 'bat', Math.PI / 2, 'hall'], [31, 8, 'makarov', -Math.PI / 2, 'hall'], [13.5, 10, 'bat', 0, 'hall'], [40.5, 11, 'makarov', Math.PI, 'hall', false, { shield: true }],
     ],
     loot: [[1.5, 14], [44, 1.5], [43, 14], [1.5, 23], [30, 22.5]],
     signs: [['PAPRIKA SNACKS', 38, 4.4, '#c2412d'], ['PAPRIKAPAKHUIS · ALLEEN PERSONEEL', 22.5, 9, '#c8d8e0']],
@@ -53,6 +53,6 @@ export default dock({
     resultsHint: 'The shelves are full of smuggled paprika, and they\'re yours now. Grab the spice crates (E), then drive home.',
     ownedBanner: ['PAPRIKAPAKHUIS IS YOURS', 'Grab the spice crates, then drive home in the Oofmobiel.'],
     bossDown: ['THE PAKHUISMEESTER IS DOWN', 'Out of stock.'],
-    tips: ['Shelving blocks sight both ways: listen for footsteps and take corners slow.', 'The aisles run east to west. The middle row has crates for cover.', 'Gunfire carries through the whole storehouse.'],
+    tips: ['Tray shields stop bullets from the front until they buckle. He turns slow: walk round him, or grenade him.', 'Shelving blocks sight both ways: listen for footsteps and take corners slow.', 'The aisles run east to west. The middle row has crates for cover.', 'Gunfire carries through the whole storehouse.'],
   },
 });

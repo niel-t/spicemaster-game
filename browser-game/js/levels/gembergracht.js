@@ -70,8 +70,8 @@ export default eastSide({
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss
     [12, 28.5, 'bat', -Math.PI / 2, 'street'], [33, 28.5, 'makarov', Math.PI / 2, 'street'],
     [4, 20.5, 'makarov', Math.PI, 'tasting'], [12, 23.5, 'bat', -Math.PI / 2, 'tasting'], [8, 15.5, 'bat', Math.PI, 'kitchen'], [10, 5.5, 'makarov', Math.PI / 2, 'office'],
-    [22, 11, 'makarov', Math.PI, 'club'], [30, 11, 'bat', Math.PI, 'club'], [20, 20, 'makarov', Math.PI / 2, 'club'], [40, 20.5, 'bat', -Math.PI / 2, 'club'], [36, 24, 'shotgun', Math.PI, 'club'], [24, 25, 'bat', Math.PI, 'club'],
-    [25, 4.5, 'makarov', Math.PI / 2, 'storage'], [36.5, 1.6, 'shotgun', 0, 'vip', true], [40, 5, 'makarov', -Math.PI / 2, 'vip'], [33, 5, 'bat', Math.PI / 2, 'vip'],
+    [22, 11, 'makarov', Math.PI, 'club', false, { shield: true }], [30, 11, 'bat', Math.PI, 'club'], [20, 20, 'makarov', Math.PI / 2, 'club'], [40, 20.5, 'bat', -Math.PI / 2, 'club'], [36, 24, 'shotgun', Math.PI, 'club'], [24, 25, 'bat', Math.PI, 'club'],
+    [25, 4.5, 'makarov', Math.PI / 2, 'storage', false, { shield: true }], [36.5, 1.6, 'shotgun', 0, 'vip', true], [40, 5, 'makarov', -Math.PI / 2, 'vip'], [33, 5, 'bat', Math.PI / 2, 'vip'],
   ],
   story: [
     { k: 'custom', draw: (c) => { // the landmark: a giant knobbly ginger root on a brick plinth with flower boxes, the Gembergracht sign
@@ -102,7 +102,7 @@ export default eastSide({
     resultsHint: 'The music stopped and the crowd went home. Grab the spice crates (E), then drive home.',
     ownedBanner: ['GEMBERGRACHT IS YOURS', 'Grab the spice crates, then drive home in the Oofmobiel.'],
     bossDown: ['THE GEMBERKONING IS DOWN', 'Dethroned.'],
-    tips: ['The crowd runs for the CLUB door the moment a shot is fired. Wait for them to clear before you go loud.', 'The VIP room looks down on the club through glass.', 'The long bar stops bullets. Booths don\'t.'],
+    tips: ['Tray shields stop bullets from the front until they buckle. He turns slow: walk round him, or grenade him.', 'The crowd runs for the CLUB door the moment a shot is fired. Wait for them to clear before you go loud.', 'The VIP room looks down on the club through glass.', 'The long bar stops bullets. Booths don\'t.'],
   },
   decorate({ THREE, root, OX, Z0, G, box, cyl, lam, floorW, T, WALL_H, neonRect, signTex, canvasTex, makePerson, animate, path, run }) {
     const ticks = [];

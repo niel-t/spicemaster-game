@@ -74,9 +74,9 @@ export default eastSide({
     [9, 25.5, 'bat', Math.PI / 2, 'street'], [27, 25.5, 'makarov', -Math.PI / 2, 'street'],
     [4, 17, 'makarov', Math.PI, 'bar'], [10, 21, 'bat', Math.PI, 'bar'], [11, 16.5, 'bat', -Math.PI / 2, 'bar'],
     [17, 18, 'makarov', Math.PI / 2, 'lounge'], [22, 14.5, 'bat', 0, 'lounge'], [24, 21, 'makarov', -Math.PI / 2, 'lounge'],
-    [19, 5.5, 'bat', Math.PI / 2, 'hall'], [24, 5.5, 'makarov', Math.PI, 'hall'], [29, 6, 'bat', -Math.PI / 2, 'hall'], [34, 3, 'makarov', -Math.PI / 2, 'hall'], [24, 10, 'shotgun', Math.PI, 'hall'],
+    [19, 5.5, 'bat', Math.PI / 2, 'hall'], [24, 5.5, 'makarov', Math.PI, 'hall', false, { shield: true }], [29, 6, 'bat', -Math.PI / 2, 'hall'], [34, 3, 'makarov', -Math.PI / 2, 'hall'], [24, 10, 'shotgun', Math.PI, 'hall'],
     [5, 1.6, 'shotgun', 0, 'lab', true], [9, 6, 'makarov', -Math.PI / 2, 'lab'],
-    [31, 19.5, 'bat', Math.PI, 'mixing'], [36, 14, 'makarov', -Math.PI / 2, 'mixing'],
+    [31, 19.5, 'bat', Math.PI, 'mixing'], [36, 14, 'makarov', -Math.PI / 2, 'mixing', false, { shield: true }],
   ],
   story: [
     { k: 'custom', draw: (c) => { // the landmark: a three-metre glass fermenting jar on the pavement, amber kombucha, the mother floating, bubbles rising
@@ -108,7 +108,7 @@ export default eastSide({
     resultsHint: 'The tanks have popped and the lab is quiet. Grab the spice crates (E), then drive home.',
     ownedBanner: ['KOMBUCHA-KWARTIER IS YOURS', 'Grab the spice crates, then drive home in the Oofmobiel.'],
     bossDown: ['FERMENTEUR FLOOR IS DOWN', 'Over-fermented.'],
-    tips: ['Copper tanks burst like red barrels. Keep your distance when you shoot one.', 'The lab window looks out on the hall. Floor sees you coming.', 'Booths and tables in the lounge don\'t stop bullets.'],
+    tips: ['Tray shields stop bullets from the front until they buckle. He turns slow: walk round him, or grenade him.', 'Copper tanks burst like red barrels. Keep your distance when you shoot one.', 'The lab window looks out on the hall. Floor sees you coming.', 'Booths and tables in the lounge don\'t stop bullets.'],
   },
   decorate({ THREE, root, OX, Z0, G, box, cyl, lam, floorW, T, WALL_H, neonRect, signTex, canvasTex, spill }) {
     const ticks = [];

@@ -37,8 +37,8 @@ export default dock({
     spawns: [
       [3, 23, 'makarov', 0, 'kiosk'], [9, 21, 'bat', -Math.PI / 2, 'kiosk'],
       [7, 4, 'shotgun', Math.PI, 'office', true], [2, 5, 'makarov', Math.PI / 2, 'office'],
-      [21, 6, 'makarov', Math.PI, 'hall'], [27, 7, 'bat', Math.PI / 2, 'hall'], [34, 6, 'makarov', -Math.PI / 2, 'hall'], [40, 12, 'shotgun', -Math.PI / 2, 'hall'], [20, 12, 'makarov', Math.PI / 2, 'hall'],
-      [28, 16, 'bat', Math.PI, 'hall'], [34, 14, 'makarov', Math.PI, 'hall'], [6, 14, 'bat', Math.PI / 2, 'hall'], [44, 5, 'makarov', -Math.PI / 2, 'hall'],
+      [21, 6, 'makarov', Math.PI, 'hall', false, { shield: true }], [27, 7, 'bat', Math.PI / 2, 'hall'], [34, 6, 'makarov', -Math.PI / 2, 'hall'], [40, 12, 'shotgun', -Math.PI / 2, 'hall'], [20, 12, 'makarov', Math.PI / 2, 'hall'],
+      [28, 16, 'bat', Math.PI, 'hall'], [34, 14, 'makarov', Math.PI, 'hall', false, { shield: true }], [6, 14, 'bat', Math.PI / 2, 'hall'], [44, 5, 'makarov', -Math.PI / 2, 'hall'],
       [16, 21, 'makarov', Math.PI / 2, 'bay'], [28, 20.5, 'shotgun', Math.PI, 'bay'],
       [36, 21, 'makarov', Math.PI / 2, 'red'], [42, 22, 'bat', -Math.PI / 2, 'red'],
     ],
@@ -58,7 +58,7 @@ export default dock({
     resultsHint: 'The loods is yellow from floor to ceiling. Grab the spice crates (E), then drive home.',
     ownedBanner: ['KURKUMALOODS IS YOURS', 'Grab the spice crates, then drive home in the Oofmobiel.'],
     bossDown: ['THE LOODSBAAS IS DOWN', 'Shift over.'],
-    tips: ['The crane container swings east and west across the middle of the loods. Lure the Abdavissies under it.', 'Containers and barrels stop bullets.', 'The crane knocks you down too. Time your run.'],
+    tips: ['Tray shields stop bullets from the front until they buckle. He turns slow: walk round him, or grenade him.', 'The crane container swings east and west across the middle of the loods. Lure the Abdavissies under it.', 'Containers and barrels stop bullets.', 'The crane knocks you down too. Time your run.'],
   },
   decorate({ THREE, root, OX, Z0, box, lam, spill, run, WALL_H }) {
     // the overhead crane: a beam across the loods and a container on cables that runs east and west
