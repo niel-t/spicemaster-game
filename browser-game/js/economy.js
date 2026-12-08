@@ -1039,8 +1039,8 @@ export function createEconomy(deps) {
   // the home crew as people (js/crew.js): Tempo sets each one's kilos, a napper does half. Eddy's own help at the line adds a few kilos.
   const homeCrew = () => (deps.homeCrew ? deps.homeCrew() : Array.from({ length: Math.max(0, (state.naknik || 0) - (deps.away ? deps.away() : 0)) }, () => ({ tempo: 3, skill: 3 })));
   const helpKg = () => (deps.helpKg ? deps.helpKg() : 0);
-  // the home mixer takes one Naknik (the quickest awake one runs its batch, gameplay audit T1); a Pand has no machines: PER_NAKNIK each there
-  const dayKg = () => { const f = homeCrew().map((m) => (0.7 + 0.1 * (m.tempo || 3)) * (m.nap ? 0.5 : 1)), extra = f.length ? Math.max(0, (boost().batch || 0) - PER_NAKNIK) * Math.max(...f) : 0; return Math.round((f.reduce((a, x) => a + x, 0) * PER_NAKNIK + extra) * (boost().mix || 1)) + whOpen().reduce((a, w) => a + ensure().wh[w.id].naknik - (ensure().wh[w.id].guard ? 1 : 0), 0) * PER_NAKNIK + helpKg(); };
+  // the home mixer takes one Naknik (the quickest awake one runs its batch, gameplay audit T1), a Kruidenbaron's Reuzenmenger two (loods.js REUZEN_TWO_RANK); a Pand has no machines: PER_NAKNIK each there
+  const dayKg = () => { const f = homeCrew().map((m) => (0.7 + 0.1 * (m.tempo || 3)) * (m.nap ? 0.5 : 1)), extra = Math.max(0, (boost().batch || 0) - PER_NAKNIK) * [...f].sort((a, b) => b - a).slice(0, boost().batchN || 1).reduce((a, x) => a + x, 0); return Math.round((f.reduce((a, x) => a + x, 0) * PER_NAKNIK + extra) * (boost().mix || 1)) + whOpen().reduce((a, w) => a + ensure().wh[w.id].naknik - (ensure().wh[w.id].guard ? 1 : 0), 0) * PER_NAKNIK + helpKg(); };
   // storage is counted in pallet places: one place holds PLACE_KG of vaten or bags (Tristan 2026-11-23)
   const places = () => Math.round(cap() / PLACE_KG), placesUsed = () => Math.ceil(stockTotal() / PLACE_KG - 0.001);
   const guarded = () => whOpen().some((w) => ensure().wh[w.id].guard);
