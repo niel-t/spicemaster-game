@@ -4,7 +4,7 @@
 //   - iconInfo(id): the hover card text and the badge on a desktop icon (3 jobs, an open bill, nothing to mix)
 //   - wijzerHTML() / bindWijzer(body): the Wegwijzer program
 //   - unlockHTML(id): the bullets on the "Nieuw op je pc" card
-// deps: state, econ, open(tab), label(tab), has(tab) is the program on the desktop, bills(), garage(), loods(), rank() {i, name, next, need}
+// deps: state, econ, open(tab), label(tab), has(tab) is the program on the desktop, bills(), garage(), loods(), rank() {i, name, next, need}, potjes()
 import { WAREHOUSES } from './economy.js';
 import { M } from './schaal.js';
 const WELL = 3, NAK_FEE = 690 * M; // a buy is signposted once the bank holds 3x its price; NAK_FEE: the agency's dearest fee (sollicitanten.js feeOf)
@@ -16,7 +16,7 @@ export function createPcHelp(deps) {
   const APP = {
     wijzer: ['See how the whole trade fits together, with your own numbers, and what to do next.', 'Nothing. Open it whenever you lose the thread.', []],
     sell: ['List Dad\'s junk and take the best bid. Later: buy grills, ovens and fryers and sell them to your joints.', 'Junk listed in the street (E), or Wilders to buy machines.', [['jobs', 'machine deliveries pay extra'], ['rapport', 'a joint with your machine orders more spice'], ['werk', 'fix up broken machines']]],
-    hire: ['Hire Naknikim. Every Naknik mixes about 100 kg of blend each night, from the spice on your shelves.', 'A mixing table, rank for more than one (Hulpje 1, Mengmeester 2), W 150 a day in wages.', [['meng', 'pick what they mix tonight'], ['bills', 'their wages are paid on Maandag']]],
+    hire: ['Hire Naknikim. Every Naknik mixes about 100 kg of blend each night, from the spice on your shelves.', 'A mixing table, rank for more than one (Hulpje 1, Mengmeester 3), W 150 a day in wages.', [['meng', 'pick what they mix tonight'], ['bills', 'their wages are paid on Maandag']]],
     shop: ['Buy the steel mixing table the Naknikim work at. No table, no blend.', 'W 6.000.', [['hire', 'hire your first Naknik']]],
     beurs: ['Buy the spices your recipes use. Prices move every market day: buy low. New recipes bring new spices.', 'Wilders and room on the shelves in De Loods.', [['meng', 'it arrives in 2 days (express 1), then the Naknikim mix it'], ['loods', 'more room for more spice'], ['krant', 'the forecast says when orders get bigger']]],
     meng: ['Pick the one blend the Naknikim mix tonight. Sell spare blend to the Groothandel.', 'Spice on the shelves (Kruidenbeurs) and Naknikim (Uitzendbureau).', [['rapport', 'clients take their orders from your blend stock'], ['beurs', 'order what a recipe is short of']]],
@@ -106,6 +106,8 @@ export function createPcHelp(deps) {
       const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) out.push(['bills', `Pay the open bills (${fmt(B.owing())}) before Van der Belasting adds interest.`]);
       const G = deps.garage && deps.garage(); if (G) { const g = G.ensure(); if (g.clamp) out.push(['garage', 'The van has a wheel clamp: pay at Garage Mo.']); else if ((g.wear || 0) >= 60) out.push(['garage', `The van is at ${Math.round(g.wear)}% wear: Mo can fix it.`]); }
       const buy = spend(out); if (buy) out.push(buy);
+      const P = state.act1 && !buy && deps.potjes && deps.potjes(), pg = P && P.goal && P.goal(); // after the Lampas, the money's goal: Eddy's Potjes (gameplay audit T2)
+      if (pg && has(pg.tab) && !out.some((x) => x[0] === pg.tab)) out.push([pg.tab, pg.text + (pg.cost > (state.money || 0) ? ` <small>(you have ${fmt(state.money || 0)} of ${fmt(pg.cost)})</small>` : '')]);
       if (jobsOpen() && has('jobs')) out.push(['jobs', `${jobsOpen()} job${jobsOpen() > 1 ? 's' : ''} on the Klusbord: extra Wilders and reputation.`]);
       const nw = (deps.newTabs ? deps.newTabs() : []).filter((t) => APP[t])[0]; if (nw) out.push([nw, `New on your pc: ${name(nw)}. ${APP[nw][0]}`]);
       if (out.length < 2 && has('map')) out.push(['map', 'Take the next joint (Map of Kaasland): more clients, cheaper spice.']);
