@@ -148,7 +148,7 @@ export function createSollicitanten(deps) {
         <div class="sol-kg">mixes about <b>${kgOf(c)} kg</b> a market day</div>
         ${c.hired ? '<button class="b95" disabled>Hired</button>' : `<button class="b95" ${i === list.findIndex((x) => !x.hired) ? 'id="hireBtn"' : ''} data-hire="${i}" ${off ? 'disabled' : `data-need="${fee}"${state.money < fee ? ' disabled' : ''}`}>Hire ${c.name.split(' ')[0] === 'Ome' || c.name.split(' ').length > 2 ? c.name : c.name.split(' ')[0]} · ${deps.fmt(fee)}</button>`}</div>`;
     });
-    h += '</div><p><small><b>Mengen</b>: fewer mistakes at the mixer. <b>Tempo</b>: kilos a day. <b>Werkethiek</b>: how long before he naps on the paprika. The fee is one-off; soup is expected.</small></p>';
+    h += '</div><p><small><b>Mengen</b>: fewer mistakes at the mixer. <b>Tempo</b>: kilos a day. <b>Werkethiek</b>: how long before a nap on the paprika. The fee is paid once; wages (W 150 a day) come with the Maandag bills, and soup is expected.</small></p>';
     return h;
   }
   function bind(body, rerender) {
