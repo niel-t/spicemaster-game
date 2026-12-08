@@ -54,7 +54,7 @@ import { scaleFine, fineMul } from './boete.js';
 import { createCjibPost } from './cjibpost.js';
 import { K, M, SAVE_SCALE } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M // (2026-12-05) CJIB letters on the doormat, Kaasmeister on the phone // (2026-12-05) fines that grow with Eddy's rank
 import { createParkeren } from './parkeren.js'; // (2026-12-05) parking in the bays, handhavers, ParkKaas
-import { LINES as VK, pick as vkPick, horn as vkHorn, conflict, near as vkNear } from './verkeer.js'; // (2026-12-05) traffic that reacts to Eddy // traffic and walkers on the Komijnstraat and in the districts
+import { LINES as VK, pick as vkPick, aiHorn, conflict, near as vkNear } from './verkeer.js'; // (2026-12-05) traffic that reacts to Eddy // traffic and walkers on the Komijnstraat and in the districts
 import { createWijk } from './wijk.js';
 import { logoImages } from './buurtlogos.js';
 import { createImperium } from './imperium.js';
@@ -3094,7 +3094,7 @@ function claxon(dur = 0.55) {
     sh.connect(lp).connect(out).connect(actx.destination);
   } catch (e) { /* audio is optional */ }
 }
-function honk(d = 6) { carHorn(d, { hz: 0.9 + Math.random() * 0.2 }); } // a street car's horn, a few metres off (js/carsound.js)
+function honk(d = 6) { aiHorn(beep, d, false, 0.9 + Math.random() * 0.2, 'crash'); } // a street car's horn after a knock, a few metres off (js/verkeer.js gate, js/carsound.js)
 function bell() { beep(2100, 0.12, 'sine', 0.04); setTimeout(() => beep(2100, 0.18, 'sine', 0.04), 140); }
 // knockback when traffic hits you
 const knock = { vx: 0, vz: 0, vy: 0, t: 0 };
@@ -3951,25 +3951,25 @@ function carCrash(c, ob, hitN, power) { // traffic car c ran into ob (a roadCars
 }
 
 // (2026-12-05) the kade's drivers react to Eddy: a horn with its own pitch, louder close by; a line in the balloon, not every frame
-function streetHorn(c, long) { const u = c.userData; if (!u.hz) u.hz = 0.86 + Math.random() * 0.28; vkHorn(beep, Math.hypot(c.position.x - player.position.x, c.position.z - player.position.z), long, u.hz); }
+function streetHorn(c, long, why = 'block') { const u = c.userData; if (!u.hz) u.hz = 0.86 + Math.random() * 0.28; return aiHorn(beep, Math.hypot(c.position.x - player.position.x, c.position.z - player.position.z), long, u.hz, why); } // rare: js/verkeer.js mayHonk
 function streetSay(c, list, col = '#e8a33d') { const u = c.userData; if ((u.sayT || 0) > 0) return; u.sayT = 2.4; say(u.bubble, vkPick(list), col); }
 let honkSpam = [];
 function streetHonked(E) { // Eddy's claxon in town: the car in front gets a move on, the others honk back, cyclists ring back, walkers jump
   const now = performance.now(); honkSpam = honkSpam.filter((t) => now - t < 5000); honkSpam.push(now); const mad = honkSpam.length >= 4;
   if (leven && leven.on) leven.honked(E);
   if (BOUNDS.cur || (mission && mission.active)) return;
-  const fx = Math.sin(E.h || 0);
+  const fx = Math.sin(E.h || 0); let backed = false; // at most one horn back, and seldom
   for (const c of traffic) { const u = c.userData; if (!vkNear(c.position.x, c.position.z, E.x, E.z, 30) || u.shoved) continue;
     const ahead = fx * (c.position.x - E.x) > 0 && Math.abs(c.position.z - E.z) < 2.2 && fx * u.dir > 0.5;
     if (ahead) { u.hurry = 3; u.blockT = 0; if (Math.random() < 0.6) { u.sayT = 0; streetSay(c, mad ? VK.honkSpam : VK.hurry); } }
-    else if (vkNear(c.position.x, c.position.z, E.x, E.z, 20) && Math.random() < (mad ? 0.8 : 0.45)) { setTimeout(() => streetHorn(c, mad), 250 + Math.random() * 500); u.sayT = 0; streetSay(c, mad ? VK.honkSpam : VK.honkBack); } }
+    else if (vkNear(c.position.x, c.position.z, E.x, E.z, 20) && Math.random() < (mad ? 0.6 : 0.35)) { if (!backed && Math.random() < (mad ? 0.4 : 0.15)) { backed = true; setTimeout(() => streetHorn(c, mad, 'back'), 250 + Math.random() * 500); } u.sayT = 0; streetSay(c, mad ? VK.honkSpam : VK.honkBack); } }
   for (const b of cyclists) { const u = b.userData; if (u.crash || !vkNear(b.position.x, b.position.z, E.x, E.z, 14) || Math.random() > 0.6) continue; setTimeout(() => bell(), 200 + Math.random() * 400); say(u.bubble, vkPick(VK.bikeHonk), '#2fb8a8'); }
   let n = 0; for (const w of walkers) { if (n > 1 || !w.visible || !vkNear(w.position.x, w.position.z, E.x, E.z, 10) || Math.random() > 0.5) continue; n++; personBubble(w, vkPick(mad ? VK.honkSpam : VK.startle), '#9a9a9a'); }
 }
 function streetCrashed(x, z) { // a crash on the street: traffic crawls past to look, somebody honks, walkers stop and film it
   if (leven && leven.on) leven.crashed(x, z);
   if (BOUNDS.cur || (mission && mission.active)) return;
-  for (const c of traffic) { const u = c.userData, d = Math.hypot(c.position.x - x, c.position.z - z); if (d > 38) continue; u.rubber = 2 + Math.random() * 2.5; if (d > 8 && Math.random() < 0.35) setTimeout(() => streetHorn(c), 400 + Math.random() * 900); }
+  let gawked = false; for (const c of traffic) { const u = c.userData, d = Math.hypot(c.position.x - x, c.position.z - z); if (d > 38) continue; u.rubber = 2 + Math.random() * 2.5; if (!gawked && d > 8 && Math.random() < 0.25) { gawked = true; setTimeout(() => streetHorn(c, false, 'gawk'), 400 + Math.random() * 900); } }
   let n = 0; for (const w of walkers) { if (n > 1 || !w.visible || !vkNear(w.position.x, w.position.z, x, z, 16)) continue; n++; personBubble(w, vkPick(VK.gawk), '#9a9a9a'); }
 }
 // traffic car c (its userData u) brakes for whatever stands at x, z in its lane ahead: the room left, given the room so far
@@ -4011,11 +4011,11 @@ function updateStreet(dt) {
     u.warnT = (u.warnT || 0) - dt; u.nmT = (u.nmT || 0) - dt; u.rubber = (u.rubber || 0) - dt; u.hurry = (u.hurry || 0) - dt; u.sayT = (u.sayT || 0) - dt;
     if (eddyCar && !u.shoved) {
       const E = { ...fiets.state, car: true }, cf = conflict(E, c.position.x, c.position.z, u.dir, u.v, u.half, (c.userData.width || 1.8) / 2);
-      if (cf.d < Infinity) { free = Math.min(free, cf.d - u.half - 2.5); u.hard = 0.4; if (u.warnT <= 0) { u.warnT = 3; streetHorn(c, cf.ghost); streetSay(c, cf.ghost ? VK.ghost : VK.cut); } }
-      if (Math.abs(E.v) > 7 && u.nmT <= 0 && Math.abs(E.x - c.position.x) < u.half + 2.6 && Math.abs(E.z - c.position.z) < (c.userData.width || 1.8) / 2 + 1.45 && Math.abs(E.z - c.position.z) > (c.userData.width || 1.8) / 2 + 0.6) { u.nmT = 4; streetHorn(c); streetSay(c, VK.nearMiss); }
+      if (cf.d < Infinity) { free = Math.min(free, cf.d - u.half - 2.5); u.hard = 0.4; if (u.warnT <= 0) { u.warnT = 3; if (cf.ghost || cf.d < 10) streetHorn(c, cf.ghost, cf.ghost ? 'near' : 'cut'); streetSay(c, cf.ghost ? VK.ghost : VK.cut); } }
+      if (Math.abs(E.v) > 7 && u.nmT <= 0 && Math.abs(E.x - c.position.x) < u.half + 2.6 && Math.abs(E.z - c.position.z) < (c.userData.width || 1.8) / 2 + 1.45 && Math.abs(E.z - c.position.z) > (c.userData.width || 1.8) / 2 + 0.6) { u.nmT = 6; streetHorn(c, false, 'near'); streetSay(c, VK.nearMiss); }
     }
     // blocked by you: a short toot first, then the long horn and worse language the longer it takes; hit you if you jump in front at speed
-    if (byPlayer && u.v < 2) { u.blockT += dt; u.honkT -= dt; if (u.blockT > 0.5 && u.honkT <= 0) { const t = u.blockT < 3 ? 0 : u.blockT < 7 ? 1 : 2; streetHorn(c, t >= 1 && Math.random() < 0.6); u.sayT = 0; streetSay(c, t === 0 ? VK.wait : t === 1 ? [...VK.angry, ...DRIVER_SHOUTS] : VK.furious, t === 2 ? '#e0402a' : '#e8a33d'); u.honkT = t ? 1.6 + Math.random() : 2.4; } }
+    if (byPlayer && u.v < 2) { u.blockT += dt; u.honkT -= dt; u.hornT = (u.hornT || 0) - dt; if (u.blockT > 5 && u.hornT <= 0 && streetHorn(c, u.blockT > 11)) u.hornT = 12 + Math.random() * 6; /* the horn only after a long wait, then rarely */ if (u.blockT > 1.2 && u.honkT <= 0) { const t = u.blockT < 4 ? 0 : u.blockT < 9 ? 1 : 2; u.sayT = 0; streetSay(c, t === 0 ? VK.wait : t === 1 ? [...VK.angry, ...DRIVER_SHOUTS] : VK.furious, t === 2 ? '#e0402a' : '#e8a33d'); u.honkT = 3.5 + Math.random() * 2; } }
     else u.blockT = Math.max(0, (u.blockT || 0) - dt * 2);
     if (!eddyCar && u.v > 2.5 && Math.abs(P.z - c.position.z) < 1.3 && Math.abs(P.x - c.position.x) < u.half + 0.45 && P.y < 0.3)
       bump(u.dir * (3 + u.v * 0.9), Math.sign(P.z - c.position.z || 1) * 5, 6.5, 'You bounced off a ' + c.userData.model + '.');
