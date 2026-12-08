@@ -4,7 +4,10 @@
 //   - iconInfo(id): the hover card text and the badge on a desktop icon (3 jobs, an open bill, nothing to mix)
 //   - wijzerHTML() / bindWijzer(body): the Wegwijzer program
 //   - unlockHTML(id): the bullets on the "Nieuw op je pc" card
-// deps: state, econ, open(tab), label(tab), has(tab) is the program on the desktop, bills(), garage(), rank() {i, name, next, need}
+// deps: state, econ, open(tab), label(tab), has(tab) is the program on the desktop, bills(), garage(), loods(), rank() {i, name, next, need}
+import { WAREHOUSES } from './economy.js';
+import { M } from './schaal.js';
+const WELL = 3, NAK_FEE = 690 * M; // a buy is signposted once the bank holds 3x its price; NAK_FEE: the agency's dearest fee (sollicitanten.js feeOf)
 export function createPcHelp(deps) {
   const { state, econ } = deps;
   const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
@@ -69,6 +72,22 @@ export function createPcHelp(deps) {
     } catch (err) { return null; }
     return null;
   }
+  // ------------------------------------------------------------------ one early purchase (gameplay audit G3)
+  // By day 5 a first-hour player had W 111.000 and nothing said what it was for. When the bank holds well over the price of the
+  // next useful step, name one: another Naknik while the rank allows it, a bay of racking once the shelves are half full, or a
+  // Pand in a district Eddy holds. Nothing while bills are open or "Wat nu?" already says it.
+  function spend(out) {
+    const money = state.money || 0, nk = state.naknik || 0, has = (t) => !deps.has || deps.has(t), bank = `You have ${fmt(money)} in the bank`;
+    const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) return null;
+    const room = deps.nakRoom ? deps.nakRoom() : null, short = demand().some((d) => d.most < d.kg); // short: the crew can't mix what the clients want
+    if (short && room && nk && nk < room.cap && has('hire') && money >= WELL * NAK_FEE && !out.some((x) => x[0] === 'hire')) return ['hire', `${bank}: hire Naknik number ${nk + 1}. Each mixes about ${econ.perNaknik()} kg more a night (agency fee up to ${fmt(NAK_FEE)}, then W 150 a day).`];
+    const L = deps.loods && deps.loods(), up = (ids) => ids.map((id) => L.UPGRADES.find((x) => x.id === id)).find((x) => x && !L.why(x)), free = L && L.why && has('loods') && !L.ensure().job;
+    if (free && short) { const u = up(['menger1', 'menger2', 'menger3']); if (u && money >= WELL * L.costOf(u) && !out.some((x) => x[0] === 'loods')) return ['loods', `${bank}: build the ${u.name} on the Loods tab (${fmt(L.costOf(u))}). ${u.what.split(/(?<=\.)\s/).pop()}`]; }
+    if (free && econ.placesUsed() >= econ.places() / 2) { const u = up(['rek', 'kavel', 'hal']); if (u && money >= WELL * L.costOf(u) && !out.some((x) => x[0] === 'loods')) return ['loods', `${bank} and the shelves are ${Math.round(econ.placesUsed() / econ.places() * 100)}% full: build ${u.id === 'rek' ? 'a bay of racking' : u.name} on the Loods tab (${fmt(L.costOf(u))}) for room to buy in bulk.`]; }
+    const e = econ.ensure(), held = econ.activeClients().map((c) => c.id), w = WAREHOUSES.find((x) => held.includes(x.id) && !(e.wh || {})[x.id]);
+    if (w && money >= WELL * w.cost && has('bank')) return ['bank', `${bank}: buy ${w.name} (${fmt(w.cost)}, Panden on the Bank tab). More shelf room and two Naknik places in a district you hold.`];
+    return null;
+  }
   // ------------------------------------------------------------------ Wat nu? (the three most useful next steps)
   function todo() {
     const out = [], nk = state.naknik || 0, has = (t) => !deps.has || deps.has(t);
@@ -86,6 +105,7 @@ export function createPcHelp(deps) {
         break; }
       const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) out.push(['bills', `Pay the open bills (${fmt(B.owing())}) before Van der Belasting adds interest.`]);
       const G = deps.garage && deps.garage(); if (G) { const g = G.ensure(); if (g.clamp) out.push(['garage', 'The van has a wheel clamp: pay at Garage Mo.']); else if ((g.wear || 0) >= 60) out.push(['garage', `The van is at ${Math.round(g.wear)}% wear: Mo can fix it.`]); }
+      const buy = spend(out); if (buy) out.push(buy);
       if (jobsOpen() && has('jobs')) out.push(['jobs', `${jobsOpen()} job${jobsOpen() > 1 ? 's' : ''} on the Klusbord: extra Wilders and reputation.`]);
       const nw = (deps.newTabs ? deps.newTabs() : []).filter((t) => APP[t])[0]; if (nw) out.push([nw, `New on your pc: ${name(nw)}. ${APP[nw][0]}`]);
       if (out.length < 2 && has('map')) out.push(['map', 'Take the next joint (Map of Kaasland): more clients, cheaper spice.']);

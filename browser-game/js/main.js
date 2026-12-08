@@ -2211,7 +2211,7 @@ const kd = createKaasdows({ $, beep, programs: pcPrograms, afterIcons: (el, prog
   onOpenTab: (id) => { pcTab = id; renderPC(); }, onLogoff: () => closePC(),
   help: (tab) => { if (!(tab && tips.again('tab:' + tab))) kd.msg('Kaasdows Help', 'Click (or tap) an icon on the desktop, or pick a program from the green <b>start</b> button. The <b>×</b> closes a window, <b>_</b> tucks it away on the taskbar. Log off with the red button bottom-right, or <b>Esc</b>.'); } });
 pcHelp = createPcHelp({ state, econ, open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
-  bills: () => bills, garage: () => garage, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = rankOf(econ.ensure().rep); return { name: r.name, next: r.next ? r.next[1] : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
+  bills: () => bills, garage: () => garage, loods: () => loods, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = rankOf(econ.ensure().rep); return { name: r.name, next: r.next ? r.next[1] : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
 $('pcmedia').innerHTML = KD_ICONS.media; $('pcmedia').onclick = (e) => { e.stopPropagation(); kd.open('media'); }; // the tray note while music plays
 function openPC(tab = 'sell', mode = 'pc') { kmap.warm(); // paint the aerial map while the desktop is open, so the map tab is instant
   pcTab = tab; pcMode = mode; state.inPC = true; $('pc').style.display = 'block'; kd.login(mode); renderPC();
@@ -2229,7 +2229,7 @@ function renderPCInner() {
   kd.render(pcPrograms(), pcTab, pcMode === 'van' ? 'Oofmobiel' : PC_TITLE[pcTab] || 'Kaasdows', pcMode === 'van' ? 'van' : pcTab);
   refreshPCMoney();
   if (pcMode === 'pc' && !kd.winOpen) return; // the desktop is showing: nothing to draw inside a window
-  if (pcMode === 'pc') { tutorial.opened(pcTab); if (pcTab === 'meng' && vandaag) vandaag.note('meng'); if (!UNLOCK[pcTab] || UNLOCK[pcTab].ok()) tips.show('tab:' + pcTab); }
+  if (pcMode === 'pc') { tutorial.opened(pcTab); if (!UNLOCK[pcTab] || UNLOCK[pcTab].ok()) tips.show('tab:' + pcTab); }
   const body = $('winbody'); const title = $('wintitle');
   const fmt = (n) => 'W ' + n.toLocaleString('nl-NL');
   if (pcMode === 'van') {
@@ -2294,7 +2294,6 @@ function renderPCInner() {
     title.textContent = 'Buurtkaart · Kipkruidenkwartier';
     body.innerHTML = buurt.html(); buurt.bind(body, renderPC); // the map scrolls to Eddy the first time
   } else if (pcTab === 'krant') {
-    if (vandaag) vandaag.note('krant');
     title.textContent = 'Krant voor het Kaasvolk · het dagblad van Kaasland';
     body.innerHTML = world.paperHTML(); body.scrollTop = 0;
   } else if (pcTab === 'werk') {
@@ -2624,7 +2623,7 @@ function firstSaleSchmatzel() {
     updateObjective(); writeSave();
   });
 }
-function talkNaknik(n) { if (state.step === 'batch' && state.firstSale && !state.firstSale.mixed) { firstBatch(n); return; } tips.show('crew'); if (vandaag) vandaag.note('naknik'); // name, skill and mood; send them out on an errand or give them a day off
+function talkNaknik(n) { if (state.step === 'batch' && state.firstSale && !state.firstSale.mixed) { firstBatch(n); return; } tips.show('crew'); // name, skill and mood; send them out on an errand or give them a day off
   const i = naknikim.indexOf(n), m = crew.info(i);
   if (!m) return dialogue([['Naknik', NAK_LINES[Math.floor(Math.random() * NAK_LINES.length)]]]);
   if (crew.napping(i)) return choice(m.name, `<i>(snoring on a sack of paprika)</i> Mood: <b>${m.moodWord}</b> (${m.mood}). Skill ${m.stars}. A day off would help.`, ['Give a day off', 'Let them sleep'], (k) => { if (k === 0) crew.dayOff(i); });
@@ -4323,7 +4322,7 @@ function tick(ts) {
   clutter.visible = post.mode !== 'simple'; // Simpel: no street clutter (js/richtex.js)
   if (post.mode === 'enhanced') { waterRip.offset.x = (waterRip.offset.x + dt * 0.01) % 1; waterRip.offset.y = (waterRip.offset.y + dt * 0.017) % 1; }
   if (!aeroWorld || !aeroWorld.on) water.material.color.setHSL(0.5, 0.55, 0.2 + Math.sin(performance.now() * 0.001) * 0.01);
-  { const t = new Date().toTimeString().slice(0, 5); if (t !== clockTxt) { clockTxt = t; const c = $('clock'); if (c) c.textContent = t; } } // only when the minute changes (perf audit B5)
+  { const t = klok ? klok.label() : ''; if (t !== clockTxt) { clockTxt = t; const c = $('clock'); if (c) c.textContent = t; } } // only when the minute changes (perf audit B5); game time, not the computer's: it sat next to the game's "Donderdag 05:30" (gameplay audit G7)
   // fade houses that stand between the camera and the player (Neon Vice-style cutaway)
   occl.set(camera.position, player.position.clone().add(new THREE.Vector3(0, 1, 0)).sub(camera.position).normalize());
   occl.far = camera.position.distanceTo(player.position);
@@ -4599,10 +4598,9 @@ function dueToday() { // what the day strip and Overzicht say is coming
 }
 function goalSpot(id) { // where a Vandaag goal happens on the street
   const pc = { x: -8.8, z: -15.4, name: 'the Kaasdows pc' };
-  if (['order', 'buy', 'meng', 'krant', 'haggle', 'bills', 'repair'].includes(id)) return pc;
+  if (['order', 'buy', 'mix', 'mixn', 'lever', 'full', 'haggle', 'bills', 'repair'].includes(id)) return pc; // mix/deliver goals: the Mengkamer and Dagrapport are on the pc (gameplay audit G3)
   if (id === 'rit' || id === 'dag') return { x: oof.position.x, z: oof.position.z + 2.4, name: 'the Oofmobiel' };
   if (id === 'rack') return { x: -4.6, z: -20.5, name: 'the racks in De Loods' };
-  if (id === 'naknik' && naknikim[0]) return { x: naknikim[0].position.x, z: naknikim[0].position.z, name: 'a Naknik' };
   const wd = world ? world.cal().wd : 0, open = bfolk.folk.filter((f) => f.b.open.includes(wd));
   if (id === 'klus') { const k = open.find((f) => winkels.JOBS[f.biz] && !((state.winkels || {}).jobs || {})[f.biz]); return k ? { biz: k.biz } : null; }
   if (id === 'talk' && open.length) { const k = open.slice().sort((a, b) => a.p.position.distanceTo(player.position) - b.p.position.distanceTo(player.position))[0]; return { biz: k.biz }; }
