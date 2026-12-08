@@ -26,7 +26,7 @@ import { makeOofmobiel, makeKangoo, makeCar, setLivery } from './vehicles.js';
 import { makeSloep, makeTourBoat, makeArk, makeBarge, rockBoat, PAL } from './boats.js'; // canal boats: sloep, rondvaartboot, woonark, tjalk
 import { signFace } from './livery.js'; // the warehouse sign follows the van's brand // shared van and street cars
 import { createRit } from './rit.js'; // every drive in the Oofmobiel, in 3D: the home street, then the ring road to the district
-import { createEconomy, rankOf, CLIENTS, BLENDS } from './economy.js';
+import { createEconomy, rankOf, CLIENTS, BLENDS, NAK_BY_RANK } from './economy.js';
 import { createHeists } from './heist.js'; // Nachtklussen: the Plannenbord, tools and the fence
 import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, errands
 import { setPlaces as setMapPlaces } from './kaasgeo.js';
@@ -2126,8 +2126,7 @@ const bids = {};
 function bidFor(d) { if (!bids[d.id]) bids[d.id] = { who: BUYERS[Math.floor(Math.random() * BUYERS.length)], amount: Math.round(d.price * (0.9 + Math.random() * 0.25) / 5) * 5 }; return bids[d.id]; }
 const TABLE_COST = 600 * M, NAKNIK_COST = 450 * M, NAKNIK_INCOME = 0;
 // balance 2026-11-19, the slow start: a Hulpje runs one Naknik, a Mengmeester two, a Kruidenhandelaar as many as there are tables
-const NAK_BY_RANK = [1, 2];
-const nakCap = () => Math.min(loods.naknikCap(), rankNow() < NAK_BY_RANK.length ? NAK_BY_RANK[rankNow()] : Infinity); // balance 2026-11-15: no passive timer, Naknikim earn by mixing
+const nakCap = () => Math.min(loods.naknikCap(), rankNow() < NAK_BY_RANK.length ? Math.max(0, NAK_BY_RANK[rankNow()] - econ.whNaknik()) : Infinity); // the rank's Naknikim count the Panden too (economy.js NAK_BY_RANK) // balance 2026-11-15: no passive timer, Naknikim earn by mixing
 let pcTab = 'sell', pcMode = 'pc';
 const LOOT_PRICE = 150 * M;
 const icons = [['wijzer', '?', 'Wegwijzer'], ['beurs', '%', 'Kruidenbeurs'], ['meng', 'B', 'Mengkamer'], ['inkoop', '€', 'Inkoop · Willem'], ['rapport', 'D', 'Dagrapport'], ['hire', 'N', 'Naknik Uitzendbureau'], ['shop', 'M', 'Buy mixing table'], ['loods', '▦', 'De Loods'], ['potjes', '◍', "Eddy's Potjes"], ['sell', 'K', 'Kaasplaats'], ['jobs', 'J', 'Klusbord'], ['werk', '⚙', 'Werkplaats'], ['plan', 'P', 'Plannenbord'], ['map', '⌖', 'Map of Kaasland'], ['bank', 'W', 'My Wilders'], ['bills', '€', 'Rekeningen'], ['garage', 'G', 'Garage Mo'], ['rep', '♥', 'Buurten'], ['krant', 'K', 'Krant voor het Kaasvolk'], ['buurt', 'B', 'Buurtkaart'], ['ideas', 'I', 'Ideeënboek'], ['woning', 'H', 'Woning'], ['media', '♪', 'Mediaspeler']]; // grouped: the spice chain first (Wegwijzer explains it), then extra money, then costs, then the rest
@@ -4465,7 +4464,7 @@ prod = createProductie({ rank: () => rankNow(), goods: () => goederen, THREE, sc
 potjes = createPotjes({ state, econ, loods, rank: rankNow, addMoney, toast, save: () => writeSave(), day: () => econ.ensure().day, cal: (d) => (world ? world.cal(d) : null), onKg: (kg) => { if (top10) top10.sold(kg); },
   vullers: () => naknikim.map((n, i) => (n.userData.jar ? i : -1)).filter((i) => i >= 0).map((i) => { const m = crew.info(i); return m && !m.away ? { tempo: m.tempo || 3, nap: crew.napping(i) } : null; }).filter(Boolean),
   THREE, scene, kit, box, cyl, lam, canvasTex, signTex, solid, hour: () => (klok ? klok.hour() : 12) });
-solli = createSollicitanten({ extra: () => brep.hireExtra(), state, day: () => econ.ensure().day, rank: rankNow, cap: nakCap, homeCap: () => loods.naknikCap(), canHire: () => !!state.table, perNaknik: () => econ.perNaknik(), addMoney, onHire, fmt: (n) => 'W ' + Math.round(n).toLocaleString('nl-NL'), save: () => writeSave() });
+solli = createSollicitanten({ extra: () => brep.hireExtra(), state, day: () => econ.ensure().day, rank: rankNow, cap: nakCap, rankCap: () => NAK_BY_RANK[rankNow()] ?? Infinity, homeCap: () => loods.naknikCap(), canHire: () => !!state.table, perNaknik: () => econ.perNaknik(), addMoney, onHire, fmt: (n) => 'W ' + Math.round(n).toLocaleString('nl-NL'), save: () => writeSave() });
 // the Naknikim at work around the shed, the hall and the tent (js/naknikwork.js)
 // where the kruidenketels stood (2026-12-06): the weeg- en zeefhoek in the old döner corner, and one by the shed door in De Hal
 const weegzeef = createWeegZeef({ scene, solid, spots: [{ x: -13.0, z: -8.4, ry: 0, area: 'shed', on: () => state.table && state.sold.has('doner') }, { x: -1.7, z: loods.hallAt[1] + loods.HALL.z1 - 0.85, ry: Math.PI / 2, area: 'hall', on: () => loods.has('hal') }] });
