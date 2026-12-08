@@ -97,6 +97,9 @@ export const ORDER_DAYS = 2, EXPRESS = 0.25;
 // spice news (2026-12-06, approved: a bit bigger, was 25-45%): one spice jumps or drops this much for 2-3 days. Lampas grade ignores it
 export const NEWS_MIN = 0.3, NEWS_MAX = 0.55;
 export const REST_EVERY = 3; // balance 2026-11-19: one lazy day in three, the others need an outing first
+// raid day or work day (gameplay audit T7): on a raid day the van is at the raid, so Shooki's courier does tonight's round and keeps
+// COURIER_CUT of what the clients and joints pay; the day's delivery run earns a sales visit: one buyer pays VISIT_PAY more tonight, or takes VISIT_KG more
+export const COURIER_CUT = 0.25, VISIT_PAY = 0.2, VISIT_KG = 0.5;
 const DISTRICT_SALES = [{ name: 'Joints in Oude Kaaswijk', ids: LAMPAS_JOINTS, blend: 'kip', pays: 'loyal' }, { name: 'Joints on Hipsterheuvel', ids: NOSH_JOINTS, blend: 'lams', pays: 'picky' }, { name: 'Joints in De Duistere Dokken', ids: ABD_JOINTS, blend: 'kebab', pays: 'haggler' }, { name: 'Joints in De Zandwijk', ids: PARA_JOINTS, blend: 'woestijn' }];
 // a spice is on the market once a recipe Eddy can make uses it (and its story gate, if any, is open)
 export const ingOpen = (g, st) => (!g.gate || !!(st && st[g.gate])) && BLENDS.some((b) => blendOpenSt(b, st) && b.mix[g.id]);
@@ -213,6 +216,9 @@ export function createEconomy(deps) {
   const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
   // a day's income, trade apart from raids (gameplay audit G3): clients overnight plus the day's blend sales (Groothandel, spoed), and a raid's pay
   const tradeLine = (r, b) => `Trade paid ${b ? '<b>' : ''}${fmt((r.paid || 0) + (r.sales || 0))}${b ? '</b>' : ''}${r.sales ? ` (clients ${fmt(r.paid || 0)}, Groothandel and spoed ${fmt(r.sales)})` : ''}`;
+  const pct = (x) => Math.round(x * 100) + '%';
+  const courierLine = (r) => (r.courier ? `raid day: the van was out, Shooki's courier did the round and kept ${fmt(r.courier)} (${pct(COURIER_CUT)})` : ''); // (gameplay audit T7)
+  const visitLine = (r) => (r.visit ? `Eddy's sales visit${r.visit.auto ? ' (biggest buyer)' : ''}: ${r.visit.name} ${r.visit.kind === 'order' ? `took ${r.visit.kg} kg more` : `paid ${pct(VISIT_PAY)} more`}, +${fmt(r.visit.gain)}` : '');
   const raidLine = (r, b) => (r.raid ? `the raid paid ${b ? '<b>' : ''}${fmt(r.raid)}${b ? '</b>' : ''}` : '');
   const earned = (k, n) => { const t = today(); t[k] = (t[k] || 0) + (n || 0); };
 
@@ -244,6 +250,7 @@ export function createEconomy(deps) {
     const e = ensure(), dayT = e.today || {}; // the day that ends: its blend sales and raid pay go in the summary (gameplay audit G3)
     receive(); // whatever still stood on a truck is in by nightfall
     const made = mix(); // the Naknikim mix overnight with what's on the shelves
+    if (dayT.visit && !dayT.visit.id) { const t = visitTargets().sort((a, b) => b.kg - a.kg)[0]; if (t) dayT.visit = { id: t.id, kind: 'price', auto: true }; } // a sales visit nobody picked: Eddy calls on the biggest buyer
     const rep = deliver(); // then the clients get their orders and pay (the day report)
     rep.sales = Math.round(dayT.sales || 0); rep.raid = Math.round(dayT.raid || 0); // trade and raid income apart, so it is clear what pays (gameplay audit G3)
     const strikes = turf(); // the Lampas react to how much of their turf you hold
@@ -273,7 +280,7 @@ export function createEconomy(deps) {
     e.repairs = e.repairs.filter((x) => x.days > 0);
     for (const g of INGREDIENTS) { e.hist[g.id].push(effMult(g.id)); if (e.hist[g.id].length > HISTORY) e.hist[g.id].shift(); }
     const mixLine = made ? (made.kg ? `${made.solo ? 'You' : 'Naknikim'} mixed ${made.kg} kg ${made.name} ${stars(Math.round(made.q))}${made.help && !made.solo ? ` (${made.help} kg thanks to your own hands)` : ''}. ` : `Naknikim couldn't mix ${made.name}: ${made.why} `) : '';
-    const payLine = rep.rows.length || rep.raid || rep.sales ? `${tradeLine(rep)}${rep.missed ? `, ${rep.missed} order(s) missed` : ''}${rep.short ? `, ${rep.short} short by ${rep.shortKg} kg` : ''}${e.cards.length ? ', a client wants a word (Dagrapport)' : ''}. ${rep.raid ? capFirst(raidLine(rep)) + '. ' : ''}` : '';
+    const payLine = rep.rows.length || rep.raid || rep.sales ? `${tradeLine(rep)}${rep.missed ? `, ${rep.missed} order(s) missed` : ''}${rep.short ? `, ${rep.short} short by ${rep.shortKg} kg` : ''}${e.cards.length ? ', a client wants a word (Dagrapport)' : ''}. ${rep.courier ? capFirst(courierLine(rep)) + '. ' : ''}${rep.visit ? visitLine(rep) + '. ' : ''}${rep.raid ? capFirst(raidLine(rep)) + '. ' : ''}` : '';
     if (deps.onDay) deps.onDay(e.day); // before the strike toast returns early: a strike night is still a new day (bills, Cijfers, the Top 10)
     if (strikes.length && deps.toast) { deps.toast(state.act1 ? 'THEY STRIKE BACK' : 'THE LAMPAS STRIKE BACK', strikes.join(' '), 6); return e.day; }
     const lateLine = late.held.length ? `${deps.weatherName ? deps.weatherName() : 'Bad weather'}: the truck is stuck on the A-Kaas, ${late.held.reduce((a, o) => a + o.kg, 0)} kg comes tomorrow. ` : '';
@@ -317,15 +324,22 @@ export function createEconomy(deps) {
   const NEXT_DAY = 'Sleep in your bed at home, or press <b>Dag afsluiten</b> on the PC (Dagrapport), and raid tomorrow.';
   function planLine() { // one line for the HUD
     const t = today();
-    if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day`;
-    if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${Object.keys(t.did).map((k) => DID[k] + ' ✓').join(', ')}${t.did.rit ? '' : ' · a delivery run still fits'} · <b>no raid today</b> · <i>sleep to end the day</i>`;
-    return `<b>Day ${t.day}</b> · Free: a raid, or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
+    if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day · the courier keeps ${pct(COURIER_CUT)} of tonight's deliveries`;
+    if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${Object.keys(t.did).map((k) => DID[k] + ' ✓').join(', ')}${t.did.rit ? t.visit && !t.visit.id ? ' · <b>sales visit</b>: pick a buyer (Dagrapport)' : '' : ' · a delivery run still fits'} · <b>no raid today</b> · <i>sleep to end the day</i>`;
+    return `<b>Day ${t.day}</b> · Free: a raid (courier keeps ${pct(COURIER_CUT)}), or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
   }
   function planHTML() { // the "Vandaag" box on the Dagrapport and Kruidenbeurs
     const t = today(), arr = ensure().inbound.filter((o) => o.day === t.day + 1);
     return `<div class="well" style="margin-bottom:8px;background:#f0fff0"><b>Vandaag · market day ${t.day}</b> · ${t.plan === 'raid' ? 'Raid day' : t.plan === 'werk' ? 'Work day' : 'Nothing planned yet'}<br>
-      <small>A <b>raid</b> takes the whole day: only on a day you haven't worked yet, and the day ends after it. <b>Warehouse work</b> (racking pallets) and <b>deliveries</b> (one delivery drive, Klusbord orders) fit in one day together. Done? Sleep in your bed or end the day here: the Naknikim mix overnight, clients pay, prices move. Ending a day with nothing done is a <b>rest day</b>: one every ${REST_EVERY} days${t.plan ? '' : restOK() ? ' (you have one now)' : ` (next one on day ${restNext()})`}.</small><br>
-      ${t.plan === 'werk' ? `Done today: ${Object.keys(t.did).map((k) => DID[k]).join(', ')}. ` : ''}${arr.length ? `Tomorrow morning the truck brings ${arr.map((o) => `${o.kg} kg ${INGREDIENTS.find((g) => g.id === o.id).name}`).join(', ')}. ` : ''}<button class="b95" data-endday="1">Dag afsluiten · end the day</button></div>`;
+      <small>A <b>raid</b> takes the whole day: only on a day you haven't worked yet, and the day ends after it. The van is out, so Shooki's courier does tonight's round and keeps <b>${pct(COURIER_CUT)}</b> of what clients and joints pay. <b>Warehouse work</b> (racking pallets) and <b>deliveries</b> (one delivery drive, Klusbord orders) fit in one day together; the delivery drive also earns a <b>sales visit</b>: one buyer pays ${pct(VISIT_PAY)} more tonight, or takes ${pct(VISIT_KG)} more. Done? Sleep in your bed or end the day here: the Naknikim mix overnight, clients pay, prices move. Ending a day with nothing done is a <b>rest day</b>: one every ${REST_EVERY} days${t.plan ? '' : restOK() ? ' (you have one now)' : ` (next one on day ${restNext()})`}.</small><br>
+      ${t.plan === 'werk' ? `Done today: ${Object.keys(t.did).map((k) => DID[k]).join(', ')}. ` : ''}${arr.length ? `Tomorrow morning the truck brings ${arr.map((o) => `${o.kg} kg ${INGREDIENTS.find((g) => g.id === o.id).name}`).join(', ')}. ` : ''}<button class="b95" data-endday="1">Dag afsluiten · end the day</button>${visitHTML()}</div>`;
+  }
+  function visitHTML() { // the delivery run's sales visit (gameplay audit T7): pick a buyer and what to ask for; unpicked, Eddy calls on the biggest buyer for the better price
+    const v = today().visit; if (!v) return ''; const ts = visitTargets(); if (!ts.length) return '';
+    const cur = v.id && ts.find((x) => x.id === v.id);
+    return `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #9c9"><b>Sales visit</b> (today's delivery run): ${cur ? `tonight <b>${cur.name}</b> ${v.kind === 'order' ? `takes ${pct(VISIT_KG)} more` : `pays ${pct(VISIT_PAY)} more`}. Change it:` : 'call on one buyer tonight. Not picked by the end of the day: Eddy visits your biggest buyer for the better price.'}<br>
+      <select data-visitid>${ts.map((x) => `<option value="${x.id}"${x.id === (v.id || ts.slice().sort((a, b) => b.kg - a.kg)[0].id) ? ' selected' : ''}>${x.name} (${x.kg} kg)</option>`).join('')}</select>
+      <button class="b95" data-visit="price">Better price · +${pct(VISIT_PAY)}</button> <button class="b95" data-visit="order">Bigger order · +${pct(VISIT_KG)} kg</button></div>`;
   }
   // ---- spice orders on their way
   const dockIn = () => { const e = ensure(); return Array.isArray(e.dockIn) ? e.dockIn : (e.dockIn = []); };
@@ -455,6 +469,10 @@ export function createEconomy(deps) {
   const clientPrice = (blendId, q, cid, kind) => { const b = BLENDS.find((x) => x.id === blendId), bomb = cid && ensure().bombed && ensure().bombed[cid] ? 0.6 : 1; return Math.round(b.value * qualityPay(kind || kindOf(cid), q) * (cid ? ctlMult(cid) * (deps.sellBias ? deps.sellBias(cid) : 1) : 1) * bomb * 10) / 10; };
   function deliver() {
     const e = ensure(), rows = []; let paid = 0, missed = 0, short = 0, shortKg = 0; // short: delivered, but less than they wanted (gameplay audit G5)
+    const t = today(), cutF = t.plan === 'raid' ? 1 - COURIER_CUT : 1, v = t.visit && t.visit.id ? t.visit : null; let cut = 0, visit = null; // raid day: the courier's cut; work day: Eddy's sales visit (gameplay audit T7)
+    const vis = (id, kind) => !!v && v.id === id && v.kind === kind;
+    const take = (p) => { const n = Math.round(p * cutF); cut += p - n; return n; };
+    const seen = (id, name, kg, gain) => { if (v && v.id === id && gain > 0) visit = { name, kind: v.kind, kg, gain: Math.round(gain * cutF), auto: v.auto }; };
     // late payments from earlier days come in first
     for (const o of e.owed) o.days--;
     for (const o of e.owed.filter((x) => x.days <= 0)) { paid += o.amount; rows.push({ name: o.name, note: `paid ${fmt(o.amount)} they owed`, pay: o.amount }); }
@@ -462,15 +480,18 @@ export function createEconomy(deps) {
     for (const c of activeClients()) {
       const cb = blendFor(c);
       if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? 'buying from the Lampas for now' : 'willing to talk again tomorrow', pay: 0 }); continue; }
-      const b = BLENDS.find((x) => x.id === cb), have = blendOf(cb), want = orderKg(c), kg = Math.min(want, Math.floor(have.kg));
+      const b = BLENDS.find((x) => x.id === cb), have = blendOf(cb), want = orderKg(c), kg = Math.min(want + (vis(c.id, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg));
       if (kg <= 0) {
         missed++; addTrust(c.id, c.kind === 'loyal' ? -5 : -15); addControl(c.id, -10); if (deps.onSale) deps.onSale(c.id, false); // the buurt notices (js/buurtrep.js)
         rows.push({ name: c.name, want: `${want} kg ${b.name}`, note: c.kind === 'loyal' ? '"No spice today? Next time, jongen."' : 'MISSED: no stock', pay: 0 });
       } else {
         have.kg -= kg; if (have.kg <= 0) delete e.blends[cb]; else e.blends[cb] = have;
-        let pay = Math.round(clientPrice(cb, have.q, c.id) * kg * (e.event && e.event.blend === cb ? e.event.pay : 1)), note = kg < want ? `short ${want - kg} kg` : 'on time'; if (kg < want) { short++; shortKg += want - kg; }
-        if (Math.round(have.q) < c.minQ && c.kind !== 'loyal') { pay = Math.round(pay / 2); addTrust(c.id, -10); note = `"${pick(COMPLAINTS)}" paid half`; }
+        const per = clientPrice(cb, have.q, c.id) * (e.event && e.event.blend === cb ? e.event.pay : 1), up = vis(c.id, 'price') ? 1 + VISIT_PAY : 1;
+        let pay = Math.round(per * kg * up), note = kg < want ? `short ${want - kg} kg` : kg > want ? `on time, +${kg - want} kg on Eddy's visit` : 'on time'; if (kg < want) { short++; shortKg += want - kg; }
+        let gain = up > 1 ? pay - pay / up : Math.max(0, kg - want) * per;
+        if (Math.round(have.q) < c.minQ && c.kind !== 'loyal') { pay = Math.round(pay / 2); gain /= 2; addTrust(c.id, -10); note = `"${pick(COMPLAINTS)}" paid half`; }
         else { addTrust(c.id, kg < want ? 0 : 4); if (kg >= want) addControl(c.id, 5); }
+        seen(c.id, c.name, Math.max(0, kg - want), gain); pay = take(pay);
         if (c.kind === 'haggler' && Math.random() < 0.35 && !e.cards.some((x) => x.id === c.id)) { e.cards.push({ id: c.id, name: c.name, who: c.who, text: pick(HAGGLES), amount: pay }); note += ', wants to haggle'; pay = 0; }
         else if (c.kind === 'late' && Math.random() < 0.5) { const d = 1 + Math.floor(Math.random() * 2); e.owed.push({ name: c.name, amount: pay, days: d }); note += `, pays in ${d} day(s)`; pay = 0; }
         rows.push({ name: c.name, want: `${want} kg ${b.name}`, kg, q: have.q, note, pay });
@@ -481,11 +502,12 @@ export function createEconomy(deps) {
     for (const c of ownedClients().filter((x) => e.retaken[x.id])) rows.push({ name: c.name, note: 'TAKEN BACK BY THE LAMPAS: raid it to win it back', pay: 0 });
     for (const g of DISTRICT_SALES) { // the joints Eddy took in Acts 1-3 buy their district's blend (Kip as a fallback); none in stock, no sale, no hard feelings
       const n = (deps.joints ? deps.joints() : []).filter((id) => g.ids.includes(id)).length; if (!n) continue;
-      const want = n * DISTRICT_KG, bl = blendOf(g.blend).kg >= 1 ? g.blend : 'kip', have = blendOf(bl), kg = Math.min(want, Math.floor(have.kg)), bn = BLENDS.find((x) => x.id === bl).name;
+      const want = n * DISTRICT_KG, bl = blendOf(g.blend).kg >= 1 ? g.blend : 'kip', have = blendOf(bl), kg = Math.min(want + (vis(g.name, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg)), bn = BLENDS.find((x) => x.id === bl).name;
       if (kg <= 0) { if (deps.onGroup) deps.onGroup(g.name, false); rows.push({ name: `${g.name} (${n} joint${n > 1 ? 's' : ''})`, want: `${want} kg ${BLENDS.find((x) => x.id === g.blend).name}`, note: 'nothing in stock: they bought elsewhere today', pay: 0 }); continue; }
       have.kg -= kg; if (have.kg <= 0) delete e.blends[bl]; else e.blends[bl] = have;
-      const pay = Math.round(clientPrice(bl, have.q, null, g.pays) * kg * (deps.groupBias ? deps.groupBias(g.name) : 1)); if (deps.onGroup) deps.onGroup(g.name, kg >= want);
-      rows.push({ name: `${g.name} (${n} joint${n > 1 ? 's' : ''})`, want: `${want} kg ${bn}`, kg, q: have.q, note: kg < want ? `short ${want - kg} kg` : 'on time', pay }); paid += pay;
+      const per = clientPrice(bl, have.q, null, g.pays) * (deps.groupBias ? deps.groupBias(g.name) : 1), up = vis(g.name, 'price') ? 1 + VISIT_PAY : 1, full = Math.round(per * kg * up); if (deps.onGroup) deps.onGroup(g.name, kg >= want);
+      seen(g.name, g.name, Math.max(0, kg - want), up > 1 ? full - full / up : Math.max(0, kg - want) * per); const pay = take(full);
+      rows.push({ name: `${g.name} (${n} joint${n > 1 ? 's' : ''})`, want: `${want} kg ${bn}`, kg, q: have.q, note: kg < want ? `short ${want - kg} kg` : kg > want ? `on time, +${kg - want} kg on Eddy's visit` : 'on time', pay }); paid += pay;
     }
     const po = e.phoneOrder; // Hakan's kipkruiden, ordered by phone yesterday: Shooki drops it off after the joints are served
     if (po) {
@@ -500,8 +522,16 @@ export function createEconomy(deps) {
       }
     }
     if (paid) { deps.addMoney(paid); addRep(paid / (20 * M)); } // rep per Wilder stays where it was (the money is x M now)
-    return { day: e.day, rows, paid, missed, short, shortKg };
+    return { day: e.day, rows, paid, missed, short, shortKg, courier: Math.round(cut), visit };
   }
+  // who Eddy can call on with the delivery run's sales visit: the clients buying now and the joints of each district (gameplay audit T7)
+  function visitTargets() {
+    const e = ensure(), js = deps.joints ? deps.joints() : [], out = activeClients().filter((c) => !(e.pause[c.id] > 0)).map((c) => ({ id: c.id, name: c.name, kg: orderKg(c) }));
+    for (const g of DISTRICT_SALES) { const n = js.filter((id) => g.ids.includes(id)).length; if (n) out.push({ id: g.name, name: g.name, kg: n * DISTRICT_KG }); }
+    return out;
+  }
+  function earnVisit() { const t = today(); if (t.plan === 'raid' || t.visit) return false; t.visit = { id: null }; if (deps.save) deps.save(); return true; } // the day's delivery run arrived
+  function pickVisit(id, kind) { const t = today(); if (!t.visit || !visitTargets().some((x) => x.id === id)) return false; t.visit = { id, kind: kind === 'order' ? 'order' : 'price' }; if (deps.save) deps.save(); return true; }
   const addControl = (id, d) => { const e = ensure(); if (!NOT_TURF.includes(id)) e.control[id] = clamp(controlOf(id) + d, 0, 100); };
   const isRetaken = (id) => !!ensure().retaken[id];
   function addRep(n) {
@@ -855,7 +885,7 @@ export function createEconomy(deps) {
     h += planHTML();
     h += `<div class="well" style="margin-bottom:8px">${e.turfNews.length ? `<b style="color:#a00">YOUR RIVALS STRUCK BACK:</b> ${e.turfNews.join(' ')}<br>` : ''}${turfHTML(false)}</div>`;
     if (e.event) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>TODAY:</b> ${e.event.text}.</div>`;
-    h += `<div class="well" style="margin-bottom:8px"><b>${r ? `Day ${r.day}` : 'No report yet'}</b>${r ? ` · ${tradeLine(r, true)}${r.missed ? ` · <span style="color:#a00">${r.missed} missed</span>` : ''}${r.short ? ` · <span style="color:#b06000">${r.short} short by ${r.shortKg} kg</span>` : ''}${r.raid ? ` · ${capFirst(raidLine(r, true))}` : ''}` : ''}`;
+    h += `<div class="well" style="margin-bottom:8px"><b>${r ? `Day ${r.day}` : 'No report yet'}</b>${r ? ` · ${tradeLine(r, true)}${r.missed ? ` · <span style="color:#a00">${r.missed} missed</span>` : ''}${r.short ? ` · <span style="color:#b06000">${r.short} short by ${r.shortKg} kg</span>` : ''}${r.raid ? ` · ${capFirst(raidLine(r, true))}` : ''}${r.courier ? `<br><span style="color:#a00">${capFirst(courierLine(r))}.</span>` : ''}${r.visit ? `<br><span style="color:#070">${visitLine(r)}.</span>` : ''}` : ''}`;
     h += r && r.rows.length ? '<table class="list" style="margin-top:4px"><tr><th>Client</th><th>Order</th><th>Delivered</th><th>Paid</th><th></th></tr>' + r.rows.map((x) => `<tr><td>${x.name}</td><td>${x.want || ''}</td><td>${x.kg ? `${x.kg} kg ${stars(Math.round(x.q))}` : '-'}</td><td>${x.pay ? fmt(x.pay) : '-'}</td><td><small>${x.note}</small></td></tr>`).join('') + '</table>' : '<br>End the day (a raid, or sleep after a work day) to see who pays.';
     h += '</div>';
     h += '<table class="list"><tr><th>Client</th><th>Wants daily</th><th>Min. quality</th><th>Pays now <small>(per grade)</small></th><th>Trust</th></tr>';
@@ -870,6 +900,7 @@ export function createEconomy(deps) {
   }
   function planBind(body, rerender) {
     body.querySelectorAll('[data-endday]').forEach((b) => b.onclick = () => { if (deps.endDay) deps.endDay(); else endDay(); if (rerender) rerender(); });
+    body.querySelectorAll('[data-visit]').forEach((b) => b.onclick = () => { const sel = body.querySelector('[data-visitid]'); if (sel && pickVisit(sel.value, b.dataset.visit) && rerender) rerender(); });
   }
   function reportBind(body, rerender) {
     planBind(body, rerender);
@@ -1082,5 +1113,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
+  return { orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
 }

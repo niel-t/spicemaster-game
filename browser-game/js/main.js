@@ -4417,7 +4417,9 @@ function afterDrive(res, id = null, k = 'lampas') {
   if (res.arrived) {
     if (res.pay) addMoney(res.pay); state.drives = state.drives || {};
     state.drives.oudvettenburg = Math.min(state.drives.oudvettenburg ?? 1e9, Math.round(res.time));
-    econ.driveDone(true); writeSave();
+    econ.driveDone(true);
+    if (res.paid && econ.earnVisit()) setTimeout(() => toast('SALES VISIT', `The delivery run took Eddy past the buyers: tonight one of them pays ${Math.round(econ.VISIT_PAY * 100)}% more or takes ${Math.round(econ.VISIT_KG * 100)}% more. Pick one on the Dagrapport, or Eddy calls on the biggest.`, 5), 4800); // a work day sells (gameplay audit T7)
+    writeSave();
     if (res.air) { updateObjective(); return; } // Schiptagat is part of the A4 drive now: the trip ended at its A4 oprit and Eddy is home (js/rit.js)
     if (wijk) { wijk.enter(k, { target: id, drive: true }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
     if (id) { mission.enter(id, owns(id) ? { remix: { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } } : {}); return; }
@@ -5003,7 +5005,7 @@ function oprit() {
     // with a joint to take down there, ask first, so a raid trip doesn't quietly cost the raid (Tristan: "the game never tells")
     const raidable = econ.canRaid() && !econ.today().plan && ACT_JOINTS.some((j) => wijkOf(j[1]) === k && j[3] && j[3]() && (!owns(j[1]) || econ.isRetaken(j[1])));
     if (!raidable) { startDrive(null, k); opritGo(); return; }
-    choice('Eddy Jr.', `${W[k].name}. A delivery run, or a raid?<br><small>The delivery run pays, but makes today a <b>work day</b>: no raid until tomorrow. A raid takes the whole day.</small>`, ['Raid trip (keep the day free)', 'Delivery run (pays, no raid today)'], (r) => { startDrive(null, k, r === 0); opritGo(); }, null);
+    choice('Eddy Jr.', `${W[k].name}. A delivery run, or a raid?<br><small>The delivery run pays and earns a sales visit (one buyer pays more tonight), but makes today a <b>work day</b>: no raid until tomorrow. A raid takes the whole day, and with the van out Shooki's courier keeps ${Math.round(econ.COURIER_CUT * 100)}% of tonight's trade.</small>`, ['Raid trip (keep the day free)', 'Delivery run (pays, no raid today)'], (r) => { startDrive(null, k, r === 0); opritGo(); }, null);
   });
 }
 function arriveHome(bay = false) { // off the A10, onto the kade, still at the wheel: the warehouse is down the street
