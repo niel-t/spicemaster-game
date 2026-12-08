@@ -224,7 +224,7 @@ export function lessons(c) {
       { pc: true, at: () => c.icon('mixing table'), wait: () => state.table || c.tab('shop'), doing: 'Open it', say: 'First a <b>mixing table</b>. No table, no spice. Click <b>Buy mixing table</b> on the desktop.' },
       { pc: true, at: '#tableBtn', wait: () => state.table, doing: 'Buy the table', say: 'Steel table, bowls, sacks. W 6.000. Buy it.' },
       { pc: true, at: () => c.icon('Naknik'), wait: () => state.naknik > 0 || c.tab('hire'), doing: 'Open it', say: 'Now somebody to mix. Open the <b>Naknik Uitzendbureau</b>.' },
-      { pc: true, at: '#hireBtn', wait: () => state.naknik > 0, doing: 'Hire one', say: 'Pick one, bro. Every <b>Naknik</b> who climbed the stairs today has his own face, <b>Mengen</b>, <b>Tempo</b> and <b>Werkethiek</b>. He tips vaten into the mixer and fills blue bags: about 100 kg of blend a night. You can lend a hand yourself. More Naknikim come when you have a bigger name.' },
+      { pc: true, at: '#hireBtn', wait: () => state.naknik > 0, doing: 'Hire one', say: 'Pick one, bro. Every <b>Naknik</b> who climbed the stairs today has a face of their own, and their own <b>Mengen</b>, <b>Tempo</b> and <b>Werkethiek</b>. They tip vaten into the mixer and fills blue bags: about 100 kg of blend a night. You can lend a hand yourself. More Naknikim come when you have a bigger name.' },
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'That\'s the PC for now. Log off with the red button bottom right, or press <b>Esc</b>.' },
       // the first sale (playtest 2026-12-06): see spice turn into Wilders before the long walk; saves already past it skip these
       { world: () => c.pos.naknik() || c.pos.desk(), skip: () => !state.firstSale, wait: () => state.firstSale.mixed, doing: 'Talk to your Naknik', say: 'Your Naknik is at the table, and the table came with three sacks. Talk to him (<b>E</b>): first batch, bro.' },
@@ -242,7 +242,7 @@ export function lessons(c) {
     ],
     'tour:beurs': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'My sack is on your shelves. Back to the PC, I show you the <b>Kruidenbeurs</b>: the spice market.' },
-      { pc: true, at: () => c.icon('Kruidenbeurs'), wait: () => c.tab('beurs'), doing: 'Open it', say: 'There. The new icon with the % sign. Open the <b>Kruidenbeurs</b>.' },
+      { pc: true, at: () => c.icon('Kruidenbeurs'), wait: () => c.tab('beurs'), doing: 'Open it', say: 'There. The new icon with the chart arrow. Open the <b>Kruidenbeurs</b>.' },
       { pc: true, at: () => c.row('beurs'), say: 'Just three spices for now: what <b>Kip Shoarma</b> needs, in <b>Standaard</b> grade. Every new recipe brings its own spices, and cheap Lampas grade and five-star Bio come later.' },
       { pc: true, at: () => c.q('#winbody [data-buy]', 1), say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Order before the shelves run empty.' },
       { pc: true, at: () => c.q('#winbody [data-endday]', 1), say: 'Your <b>day</b>. One plan a day: a <b>raid</b> takes the whole day, or <b>work and deliveries</b> together. Then you sleep. Lying in bed all day? Once in three days, bro. The rest you hustle.' },

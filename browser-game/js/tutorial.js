@@ -59,10 +59,10 @@ export function createTutorial(d) {
   // Shooki's first talk: the starter sack, or skip the tour
   function shooki(after) {
     dialogue([
-      ['Shooki', 'Cousin! Eddy! Tante Gerda said you took over the warehouse. Respect, bro.'],
-      ['Eddy Jr.', 'Shooki? Last time I saw you, you were selling ringtones.'],
+      ['Shooki', 'Cousin! Eddy! In real life this time. Tante Gerda said you took over the warehouse. Respect, bro.'],
+      ['Eddy Jr.', 'Shooki. Last time I saw you in person, you were selling ringtones.'],
       ['Shooki', 'Ringtones were the future, bro. Now spice is the future. Look, I brought you something: a sack of paprika, knoflook and komijn. Enough for three hundred kilo Kip Shoarma.'],
-      ['Shooki', 'Your Naknik mixes it, Shoarma Schmatzel buys it, you get Wilders. That\'s the whole trade, bro. Want me to show you on the PC?'],
+      ['Shooki', 'You did the trade once already. Now we make it run by itself: buying spice, the Mengkamer, the clients. Want me to show you on the PC?'],
     ], () => {
       giveSack();
       toast('STARTER SACK', `${Object.entries(STARTER).map(([id, kg]) => `${kg} kg ${id}`).join(', ')}. In the warehouse now.`, 3.5);

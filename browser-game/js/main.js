@@ -2572,7 +2572,7 @@ function hireNaknik() { // test hook and old callers: the cheapest candidate of 
 }
 function onHire(c) { // a candidate from the Uitzendbureau signs: he becomes crew and walks in
   crew.add(c); spawnNaknik(true);
-  toast(`${c.name.toUpperCase()} HIRED`, state.naknik > 3 ? `He's at the mixing table in ${state.naknik > 5 ? 'De Overkapping' : 'De Hal'}: about ${solli.kgOf(c)} kg of blend a market day.` : `He's on his way to the mixing table: about ${solli.kgOf(c)} kg of blend a market day. Watch him work the line, or lend a hand.`);
+  toast(`${c.name.toUpperCase()} HIRED`, state.naknik > 3 ? `At the mixing table in ${state.naknik > 5 ? 'De Overkapping' : 'De Hal'}: about ${solli.kgOf(c)} kg of blend a market day.` : `On the way to the mixing table: about ${solli.kgOf(c)} kg of blend a market day. Watch him work the line, or lend a hand.`);
   updateObjective(); writeSave();
 }
 function spawnNaknik(walk) {
