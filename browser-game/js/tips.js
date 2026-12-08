@@ -93,6 +93,7 @@ export function createTips(d) {
     const k = queue.splice(qi, 1)[0], t = TIPS[k]; if (!t || stale(k)) return next(); // a Chapter 0 step the player already left
     if (!el) build();
     cur = k; life = 9 + t[1].replace(/<[^>]+>/g, '').length / 14; // reading time
+    el.classList.toggle('st-fight', k === 'mission'); // the raid's controls stay up through fight focus (gameplay audit G4; js/fightfocus.js)
     el.querySelector('.st-title').textContent = t[0]; el.querySelector('.st-text').innerHTML = touchWords((isTouchUI() && TOUCH_TIPS[k]) || t[1]);
     { const k2 = el.querySelector('.st-ok small'); if (k2) k2.textContent = document.body.classList.contains('riding') ? '' : document.body.classList.contains('pad') ? '[Y]' : '[H]'; } el.style.bottom = cardBottom() + 'px'; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     if (beep) { beep(1180, 0.05, 'square', 0.03); setTimeout(() => beep(1480, 0.06, 'square', 0.03), 90); }

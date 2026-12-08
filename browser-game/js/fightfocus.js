@@ -13,7 +13,7 @@ body.fightfocus #objective .rs li:not(.now),body.fightfocus #objective .rs .more
 body.fightfocus #objective .rs .then{display:block!important}
 body.fightfocus #objective .rs-h i{display:none}
 body.fightfocus #objective{opacity:.82;transition:opacity .3s}
-body.fightfocus #vandaag,body.fightfocus #dstrip,body.fightfocus #area,body.fightfocus #income,body.fightfocus #help,body.fightfocus #minimap,body.fightfocus #mmap,body.fightfocus #shookitip,body.fightfocus #smsPop,body.fightfocus .fly{display:none!important}
+body.fightfocus #vandaag,body.fightfocus #dstrip,body.fightfocus #area,body.fightfocus #income,body.fightfocus #help,body.fightfocus #minimap,body.fightfocus #mmap,body.fightfocus #shookitip:not(.st-fight),body.fightfocus #smsPop,body.fightfocus .fly{display:none!important}
 body.fightfocus #nvScore .l,body.fightfocus #nvScore .r{display:none}
 body.fightfocus .nvPop:not(.big){font-size:11px!important;opacity:.8}
 html body.inraid #nvBanner{top:13%!important;padding:6px 0 8px!important}

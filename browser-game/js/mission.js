@@ -2067,12 +2067,13 @@ export function initMission(ctx) {
   function parkUi() {
     const show = M.active && PK.on && !ARR && !R.results && (PK.paid ? PK.t - PK.paidT < 3 : !PK.scanned); // gone once paid, or once the scan car has been
     parkEl.style.display = show ? 'block' : 'none'; if (!show) return;
+    if (!document.body.classList.contains('touch')) { const t = hudEl.getBoundingClientRect().top; parkEl.style.bottom = (t > 0 && t < innerHeight ? Math.max(92, Math.round(innerHeight - t + 10)) : 92) + 'px'; } else parkEl.style.bottom = ''; // desktop: above the hearts, not on them (G4)
     const P2 = LV.parking;
     parkEl.className = PK.paid ? 'paid' : '';
     parkEl.innerHTML = PK.paid ? `<b class="p">P</b> BETAALD${PK.how === 'app' ? ' VIA APP' : ''}` : `<b class="p">P</b> PARKEREN · ${glyph('B')} APP W ${P2.app}<small>or the meter by the shop: W ${P2.cost}${PK.warned && !PK.scanned ? ' · SCANAUTO!' : ''}</small>`;
   }
   function parkSetup() {
-    Object.assign(PK, { on: !!(LV.parking && !HEIST && !DEF), paid: false, how: null, t: 0, paidT: -9, scanAt: 42 + Math.random() * 25, hinted: false, warned: false, scanned: false, clamped: false });
+    Object.assign(PK, { on: !!(LV.parking && !HEIST && !DEF && Object.keys(state.owned || {}).length), /* no paid bay on the very first raid: it has enough to teach (gameplay audit G4) */ paid: false, how: null, t: 0, paidT: -9, scanAt: 42 + Math.random() * 25, hinted: false, warned: false, scanned: false, clamped: false });
     if (PK.car) { PK.car.visible = false; PK.car.position.x = OX + W + 30; }
     if (PK.warden) { PK.warden.visible = false; PK.ws = null; }
     if (PK.clampM) PK.clampM.visible = false;
