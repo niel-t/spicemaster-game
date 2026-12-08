@@ -58,7 +58,7 @@ const STEP_KEYS = ['start', 'step:list', 'step:sell', 'step:hire', 'step:russian
 
 // the same tips with the touch buttons (touchWords handles the simple key names; these say it differently)
 const TOUCH_TIPS = {
-  mission: "Your <b>right thumb</b> aims, push it past the ring to shoot (or tap <b>SLAAN</b>). <b>WISSEL</b> weapons, <b>RELOAD</b>, <b>ACTIE</b> grab and throw, <b>GRANAAT</b> held down and let go. Three hits and you're down: <b>OPNIEUW</b> tries again. Clear the floor and the joint is yours.",
+  mission: "Your <b>right thumb</b> aims, push it past the ring to shoot (or tap <b>SLAAN</b>). <b>WISSEL</b> weapons, <b>RELOAD</b>, <b>ACTIE</b> grab and throw, <b>GRANAAT</b> held down (drag off it to aim) and let go. Three hits and you're down: <b>OPNIEUW</b> tries again. Clear the floor and the joint is yours.",
   heist: 'Stay out of the light and the sight cones. Walking is quiet, <b>SPRINT</b> is loud, shots are very loud. <b>NACHTZICHT</b> for night vision if you have it. Full bag? Back to the van.',
   drive: 'You drive it yourself now, bro. <b>GAS</b> drives, <b>REM</b> brakes and backs up, slide your thumb on the bar to steer, <b>CLAXON</b> honks. The roads are the ones on the map: an 80 road from the end of the kade up to the <b>A10</b>, the ring round the city both ways, and an 80 road from every afrit into its district. Follow the yellow light and the blue signs. A wrong afrit is no drama: over the viaduct and back on.',
   phone: "Your phone is ringing, bro. <b>Tap the phone</b> to answer. Hakan wants kipkraud: say yes and I bring it tomorrow, if there's Kip Shoarma in stock.",

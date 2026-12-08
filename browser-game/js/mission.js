@@ -409,6 +409,12 @@ export function initMission(ctx) {
   const loudOf = (id) => (quiet(id) ? WD.silenced.loud : WD[id].loud);
   const sndOf = (id) => (quiet(id) ? 'silenced' : WD[id].snd);
   const EASY = { hp: 3, react: 1.9, espr: 0.17, ebSpd: 15, vision: 9, cone: 0.85, ecd: 1.5, regen: 7 };
+  // gameplay audit R6 / R11 balance knobs. lead: share of Eddy's run a gunman aims ahead of him (by personality; a man standing still
+  // gets aimed at the same as before), capped at leadCap m/s so a knockback or a door doesn't throw his aim. ebSpd: enemy bullet m/s
+  // per gun (the rest keep EASY.ebSpd). sidearm: a dying Lampas sometimes leaves a pistol of that calibre with a few rounds when Eddy
+  // carries a gun of it that his men don't (.22 and 12-gauge drop anyway). crate: share of a magazine of every bought calibre in a loot crate.
+  // calm: seconds with no Lampas hunting Eddy before hearts regenerate.
+  const AI_TUNE = { lead: { careful: 0.5, normal: 0.3, rush: 0 }, leadCap: 6, ebSpd: { revolver: 21, m16: 24, goldak: 24, awp: 30 }, sidearm: { '9mm': 'cz' }, sidearmP: 0.3, sidearmN: [4, 8], crate: 0.5, calm: 3 };
   const TIPS = ['Yellow cones show where they are looking. Stay out of them to sneak up.', 'A white glint on a Lampas gun means he fires in a moment. Get behind a counter, a bar or a rack.', 'Counters, bars, slot machines, racks and crates stop bullets. Tables and sofas don\'t.', 'Stand still for accurate shots. Running throws your aim off.', 'Run into a door to swing it. A fast door knocks people flat.', 'The Maboota knocks people down. Hit a downed Lampas again to finish him.', 'Magazine and pocket both empty? Attack again to throw the gun. It knocks people down.', 'Shoot the red barrels. Stand back.', 'Glass stops you, not bullets. And they can see you through it.', 'Gunshots wake up the whole floor. The Maboota is quiet.', 'Press R while reloading: hit the green window for an instant reload. Miss it and the gun jams.', 'Sprinting (Shift) is loud. Every Lampas nearby hears your footsteps.', 'Grab (E) a Lampas gun of the same calibre to strip its rounds into your pocket.'];
   // weapon models live in weapons.js (grip origin, barrel +Z); the mods pick the variant (suppressor, extended mag)
   const weaponMesh = (id) => buildWeapon(id, { quiet: quiet(id), xmag: hasMod('xmag') });
@@ -584,6 +590,8 @@ export function initMission(ctx) {
     else if (WD[P.held.id].cal) { popup(player.position, 'GEEN ' + CAL[WD[P.held.id].cal].name, '#e46a4c'); if (!gunAudio.dry(WD[P.held.id].snd)) synth('empty'); }
   }
   function reloadTick(dt) { const r = P.rl; if (!r) return; if (r.h !== P.held || !gunOut()) { P.rl = null; hud(); return; } r.t += dt; gunAudio.reloadStep(WD[r.h.id].snd, r); if (r.t >= r.dur) reloadDone(false); }
+  // R11: a loot crate also holds rounds for the bought guns you carry (half a magazine each, to the pocket's cap); .22 and 12-gauge come off the Lampas anyway
+  function crateAmmo() { const out = []; for (const g of P.guns) { const cal = g && WD[g.id].cal; if (!cal || cal === '22' || cal === '12ga' || !CAL[cal] || out.some((o) => o.cal === cal)) continue; const n = Math.min(Math.ceil(WD[g.id].mag * AI_TUNE.crate), capOf(cal) - (state.pool[cal] | 0)); if (n > 0) { state.pool[cal] = (state.pool[cal] | 0) + n; out.push({ cal, t: `${n} ${CAL[cal].name}` }); } } return out.map((o) => o.t).join(', '); }
   // pockets the rounds of a dropped gun of the caliber you hold (Neon Vice: same-calibre pickups strip into the pool)
   function stripAmmo(it) {
     if (!isGun(it.id) || !P.guns.some((g) => g && WD[g.id].cal === WD[it.id].cal)) return false;
@@ -971,7 +979,7 @@ export function initMission(ctx) {
     const gunM = hd ? (alt && hd.gun2 ? hd.gun2 : hd.gun) : null, muzY = gunM && gunM.userData.muzzle ? (gunM.userData.muzzle.getWorldPosition(flashAt), flashAt.y) : 1.25;
     const ca = Math.cos(a), sa = Math.sin(a), bx = from.x + ca * ox, bz = from.z - sa * ox;
     for (let i = 0; i < W2.pel; i++) {
-      const aa = a + (W2.pel > 1 ? rnd(-spr, spr) : (Math.random() + Math.random() - 1) * spr), sp = byPlayer ? 58 : EASY.ebSpd;
+      const aa = a + (W2.pel > 1 ? rnd(-spr, spr) : (Math.random() + Math.random() - 1) * spr), sp = byPlayer ? 58 : AI_TUNE.ebSpd[id] || EASY.ebSpd;
       const m = new THREE.Mesh(tracerG[byPlayer ? 0 : 1], tracerM[byPlayer ? 0 : 1]);
       m.position.set(bx + sa * 0.3, muzY, bz + ca * 0.3); m.rotation.y = aa; root.add(m);
       bullets.push({ m, dx: Math.sin(aa), dz: Math.cos(aa), sp, byPlayer, id, life: 1.2, pierce: byPlayer ? (W2.pierce || 1) : 1, pen: byPlayer ? (W2.pen || 0) : 0, hit: new Set() });
@@ -1904,7 +1912,7 @@ export function initMission(ctx) {
     Object.assign(R, { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, foes: Math.max(1, alive().length + pendingN()) });
     if (R.loadoutAtStart) state.loadout = JSON.parse(JSON.stringify(R.loadoutAtStart)); // a restart puts back the kit you came in with
     loadKit(); P.rl = null;
-    Object.assign(P, { hp: EASY.hp + Math.min(3, pk('tough')), maxhp: EASY.hp + Math.min(3, pk('tough')), armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), helm: state.loadout.helmet ? HELMET.hits : 0, helmWorn: !!state.loadout.helmet, plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
+    Object.assign(P, { hp: EASY.hp + Math.min(3, pk('tough')), maxhp: EASY.hp + Math.min(3, pk('tough')), armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), helm: state.loadout.helmet ? HELMET.hits : 0, helmWorn: !!state.loadout.helmet, plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, calmAt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
     const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
     player.position.copy(START()); player.rotation.y = Math.PI; P.last.copy(player.position);
     heistSetup(); defendSetup();
@@ -2233,6 +2241,7 @@ export function initMission(ctx) {
     f.alive = false; f.down = 0; f.wind = 0; f.laser.visible = f.glint.visible = false; e.userData.bubble.visible = false;
     if (f.shield) dropShield(e, dir);
     if (LV.paravim) wraak(e);
+    if (f.weapon && isGun(f.weapon) && !VISIT && Math.random() < AI_TUNE.sidearmP) { const g = P.guns.find((g) => g && AI_TUNE.sidearm[WD[g.id].cal] && WD[g.id].cal !== WD[f.weapon].cal); if (g) { const [a, b] = AI_TUNE.sidearmN; dropItem(AI_TUNE.sidearm[WD[g.id].cal], e.position, -dir[0] * 1.5 + rnd(-1, 1), -dir[1] * 1.5 + rnd(-1, 1), a + Math.floor(Math.random() * (b - a + 1))); } } // R11: a gunman's spare pistol, so a bought 9mm gun doesn't run dry where his men carry .22s
     if (f.weapon) { dropItem(f.weapon, e.position, dir[0] * 3, dir[1] * 3); setFoeWeapon(e, null); }
     launch(e, type, dir);
     e.rotation.y = Math.atan2(-dir[0], -dir[1]); poseDown(e, 1); rag.start(e, type === 'boom' ? 10 : FORCE[type] || 4, dir);
@@ -2415,7 +2424,7 @@ export function initMission(ctx) {
     for (const [i, l] of lootCrates.entries()) if (!l.taken && Math.hypot(l.c.position.x - player.position.x, l.c.position.z - player.position.z) < 1.2) {
       l.taken = true; l.c.visible = l.glow.visible = false; state.loot = (state.loot || 0) + 1;
       if (ownsLevel(LV.id) && !REMIX) setLootTaken(LV.id, [...(state.lootTaken[LV.id] || []), i]);
-      popup(player.position, '+1 CRATE OF LAMPAS SPICE', '#ffd23a'); toast('+1 CRATE OF LAMPAS SPICE', 'Sell it on Kaasplaats (PC) for W 150. Check it with I.', 1.8); sfx('pick'); hud(); return true;
+      const got = crateAmmo(); popup(player.position, '+1 CRATE OF LAMPAS SPICE', '#ffd23a'); toast('+1 CRATE OF LAMPAS SPICE', 'Sell it on Kaasplaats (PC) for W 150. Check it with I.' + (got ? ' Inside: ' + got + '.' : ''), 1.8); sfx('pick'); hud(); return true;
     }
     let best = null, bd = 1.3;
     for (const it of items) { if (it.flying) continue; const k = Math.hypot(it.g.position.x - player.position.x, it.g.position.z - player.position.z); if (k < bd) { bd = k; best = it; } }
@@ -2671,7 +2680,8 @@ export function initMission(ctx) {
     const spd = Math.hypot(pv[0], pv[1]); P.sprint = !P.dead && shift.on && spd > 5;
     if (P.sprint) { P.stepT -= dt; if (P.stepT <= 0) { P.stepT = 0.3; alertNoise(player.position, 4.5); beep(70 + Math.random() * 20, 0.04, 'square', 0.02); } } else P.stepT = 0;
     P.fireT -= dt; P.invT -= dt; if ((P.bloomHold = (P.bloomHold || 0) - dt) <= 0) P.bloom = Math.max(0, P.bloom - dt * 0.45); ammoTick(); dirTick(dt); if (FX.hurtT > 0) FX.hurtT -= dt;
-    if (!P.dead && P.hp < P.maxhp && R.time - P.lastHurt > Math.max(3, EASY.regen - 1.5 * pk('medic'))) { P.hp++; P.lastHurt = R.time; popup(player.position, '+1 HEALTH', '#b9d46e'); sfx('pick'); hud(); }
+    if (enemies.some((e) => { const f = e.userData.foe; return f.alive && e.visible && !(f.down > 0) && f.state === 'chase'; })) P.calmAt = R.time; // R11: hearts come back only out of a fight
+    if (!P.dead && P.hp < P.maxhp && R.time - P.lastHurt > Math.max(3, EASY.regen - 1.5 * pk('medic')) && R.time - (P.calmAt || 0) > AI_TUNE.calm) { P.hp++; P.lastHurt = R.time; popup(player.position, '+1 HEALTH', '#b9d46e'); sfx('pick'); hud(); }
     if (!P.dead) for (const it of items) if (!it.flying && it.age > 1 && (isGun(it.id) ? !P.guns[0] || !P.guns[1] : !P.melee) && Math.hypot(it.g.position.x - player.position.x, it.g.position.z - player.position.z) < 0.45) { pickUp(it); break; }
     if (R.comboT > 0) { R.comboT -= dt; if (R.comboT <= 0) { R.combo = 0; hud(); } }
     updateDoors(dt);
@@ -2886,6 +2896,7 @@ export function initMission(ctx) {
           else { f.aiming = true; f.react -= dt; const want = f.pers === 'rush' ? 3.2 : f.pers === 'careful' ? 6.5 : 4.8;
             if (dist > want + 1.5) { tvx = dx / dist * 2.2; tvz = dz / dist * 2.2; } else if (dist < want - 1.5 && f.pers !== 'rush') { tvx = -dx / dist * 1.8; tvz = -dz / dist * 1.8; }
             f.strT -= dt; if (f.strT <= 0) { f.strT = 0.7 + Math.random() * 0.9; f.strD = Math.random() < 0.5 ? -1 : 1; } if (f.pers === 'rush') { tvx += dz / dist * 1.5 * f.strD; tvz -= dx / dist * 1.5 * f.strD; }
+            { const ld = AI_TUNE.lead[f.pers] || 0, pvl = Math.hypot(pv[0], pv[1]); if (ld && pvl > 0.3) { const k2 = ld * dist / (AI_TUNE.ebSpd[wid] || EASY.ebSpd) * Math.min(1, AI_TUNE.leadCap / pvl); face = Math.atan2(dx + pv[0] * k2, dz + pv[1] * k2); } } // R6: aim part of the way ahead of a running Eddy
             laserTo(e, e.rotation.y);
             const tts = Math.max(f.react, f.cd); // seconds to the next shot, once he faces you
             if (SHOW_TELL && tts < TELL && Math.abs(angDiff(e.rotation.y, face)) < 0.6) { tellOn(e, 1 - Math.max(0, tts) / TELL); if (!f.tellS && f.react > 0 && dist < 12) beep(1900, 0.04, 'triangle', 0.02); f.tellS = true; } else if (tts >= TELL) f.tellS = false;
@@ -2973,7 +2984,8 @@ export function initMission(ctx) {
   const nadeSel = () => { if (!state.nades[state.nadeSel]) state.nadeSel = NADE_ORDER.find((k) => state.nades[k] > 0) || 'he'; return state.nadeSel; };
   function nadeHud() { const k = nadeSel(), n = state.nades[k] | 0; return NADE_ORDER.some((t) => state.nades[t]) ? ` <span style="color:#e9d8b8;font-size:12px">[G] ${NADES[k].name} ×${n}</span>` : ''; }
   const nadeRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.8, depthWrite: false })); nadeRing.rotation.x = -Math.PI / 2; nadeRing.visible = false;
-  function nadeTarget() { const d = aim.clone().sub(player.position).setY(0), L = Math.min(9, Math.max(1.5, d.length())); return player.position.clone().add(d.setLength(L)).setY(0.05); }
+  function nadeTarget() { const N = inputMode() === 'touch' && virt.nade; if (N) return player.position.clone().add(new THREE.Vector3(Math.sin(N.a), 0, Math.cos(N.a)).multiplyScalar(1.5 + 7.5 * N.m)).setY(0.05); // touch: dragged off GRANAAT, 1.5-9 m along the drag (gameplay audit R11)
+    const d = aim.clone().sub(player.position).setY(0), L = Math.min(9, Math.max(1.5, d.length())); return player.position.clone().add(d.setLength(L)).setY(0.05); }
   function throwNade() {
     if (VISIT) return;
     const k = nadeSel(); if (!(state.nades[k] > 0) || P.dead || P.nadeT > 0) return;

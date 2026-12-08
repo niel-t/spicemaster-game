@@ -6,10 +6,10 @@
 // Controller: left stick move · right stick aim (missions) · RT attack · A interact / grab / confirm · B back
 //             X or LT reload · Y switch weapon · LB / L3 sprint · RB map · D-pad menus (or weapon slots) · Start pause · Back restart
 // Touch:      left thumb move · right thumb aim (missions; push past the ring to fire) · ACTIE · SLAAN · RELOAD · WISSEL
-//             GRANAAT (hold, let go to throw) · ▸ grenade type · PLAAT (spare plate) · NACHTZICHT
+//             GRANAAT (hold, drag to aim, let go to throw) · ▸ grenade type · PLAAT (spare plate) · NACHTZICHT
 //             SPRINT (toggle) · KAART · INV · OPNIEUW · II (pause)
 
-export const virt = { mx: 0, mz: 0, aim: null }; // analog movement (-1..1, screen relative) and aim angle (rotation.y) or null
+export const virt = { mx: 0, mz: 0, aim: null, nade: null }; // analog movement (-1..1, screen relative) and aim angle (rotation.y) or null
 let mode = 'mouse'; // last device used: 'mouse' (keyboard + mouse), 'pad' or 'touch'
 import { GFX_LABEL } from './post.js';
 let paused = false, ctx = null, pausedAt = 0;
@@ -129,7 +129,7 @@ function pauseHTML(help) {
 export function controlsTable() {
   const rows = [['Move', 'WASD', 'Left stick', 'Left thumb'], ['Aim (missions)', 'Mouse', 'Right stick', 'Right thumb'], ['Attack / execute', 'Click / F', 'RT', 'SLAAN / push right thumb'],
     ['Interact / grab / throw', 'E', 'A', 'ACTIE'], ['Reload', 'R', 'X / LT', 'RELOAD'], ['Switch weapon', 'Wheel / Tab / 1-3', 'Y', 'WISSEL'], ['Sprint', 'Shift', 'LB / L3', 'SPRINT'],
-    ['Map', 'M', 'RB', 'KAART'], ['Inventory', 'I', '—', 'INV'], ['Back / close', 'Esc', 'B', '✕'], ['Grenade (hold, let go)', 'G · Q type', '—', 'GRANAAT · ▸'], ['Spare plate', 'H', '—', 'PLAAT'], ['Phone', 'T', '—', 'SHMOKIA'], ['Restart mission', 'Backspace', 'Back', 'OPNIEUW'], ['Pause', 'P', 'Start', 'II']];
+    ['Map', 'M', 'RB', 'KAART'], ['Inventory', 'I', '—', 'INV'], ['Back / close', 'Esc', 'B', '✕'], ['Grenade (hold, let go)', 'G · Q type', '—', 'GRANAAT (drag to aim) · ▸'], ['Spare plate', 'H', '—', 'PLAAT'], ['Phone', 'T', '—', 'SHMOKIA'], ['Restart mission', 'Backspace', 'Back', 'OPNIEUW'], ['Pause', 'P', 'Start', 'II']];
   return `<table><tr><th></th><th>Keyboard</th><th>Controller</th><th>Touch</th></tr>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join('')}</tr>`).join('')}</table>`;
 }
 function canPause() { return ctx && ctx.state.step !== 'title' && !ctx.state.inDialogue && !overlay() && !(ctx.getMission() && ctx.getMission().arriving && ctx.getMission().arriving()); } // a raid's intro owns Esc (its OVERSLAAN skip), not the pause menu
@@ -278,7 +278,10 @@ function setupTouch() {
   ui.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); e.stopPropagation();
     const k = b.dataset.k; b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 140);
-    if (k === 'nade') { hold('KeyG', true); const id = e.pointerId, up = (ev) => { if (ev.pointerId !== id) return; hold('KeyG', false); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); }; addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); } // held like G: let go to throw where you aim
+    if (k === 'nade') { virt.nade = null; hold('KeyG', true); const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, R = 110;
+      const mv = (ev) => { if (ev.pointerId !== id) return; const dx = ev.clientX - x0, dy = ev.clientY - y0, d = Math.hypot(dx, dy); virt.nade = d > 14 ? { a: Math.atan2(dx, dy), m: Math.min(1, d / R) } : null; }; // drag off the button to aim the throw: direction like the aim stick, distance with the drag (gameplay audit R11)
+      const up = (ev) => { if (ev.pointerId !== id) return; if (ev.type === 'pointercancel') virt.nade = null; hold('KeyG', false); virt.nade = null; removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
+      addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); } // held like G: let go to throw where you aim
     else if (k === 'pause') setPaused(true);
     else if (k === 'sprint') { sprintOn = !sprintOn; hold('ShiftLeft', sprintOn); updateTouchButtons(); }
     else press(k);
