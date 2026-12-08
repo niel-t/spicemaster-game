@@ -114,7 +114,8 @@ export function createWoning(deps) {
   const today = () => econ.ensure().day;
   const knackLevel = () => { const rep = econ.ensure().rep || 0; let n = 0; while (rep >= repFor(n + 1)) n++; return n; };
   const knacksTaken = () => Object.values(ensure().perks).reduce((a, b) => a + b, 0);
-  const pending = () => Math.max(0, knackLevel() - knacksTaken());
+  const held = () => (econ.ensure().day | 0) <= 7; // knacks wait until after week one: one new system at a time (gameplay audit G9); the rep still counts, so day 8 offers what was earned
+  const pending = () => (held() ? 0 : Math.max(0, knackLevel() - knacksTaken()));
 
   // ================================================================== 3D: the three rooms
   const corrT = canvasTex(128, 32, (g, w, h) => { for (let x = 0; x < w; x++) { const v = 200 + Math.round(55 * Math.cos(x / w * Math.PI * 16)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, h); } }); corrT.wrapS = corrT.wrapT = THREE.RepeatWrapping;
@@ -644,7 +645,7 @@ export function createWoning(deps) {
     }
     const lv = knackLevel(), taken = knacksTaken(), rep = econ.ensure().rep || 0;
     const knacks = Object.keys(PERKS).filter((k) => e.perks[k]).map((k) => `${PERKS[k].name} ${ro[e.perks[k]]}`).join(' · ') || 'none yet';
-    h += `</table><div class="well" style="margin-top:8px"><b>Eddy</b><br>Knacks: <b>${knacks}</b><br><small>${taken < lv ? 'A new knack is waiting: close the Kaasdows to pick it.' : `Next knack at ${repFor(lv + 1)} rep (now ${rep}).`}</small><br>`;
+    h += `</table><div class="well" style="margin-top:8px"><b>Eddy</b><br>Knacks: <b>${knacks}</b><br><small>${taken < lv ? (held() ? 'A new knack is waiting: you pick it after your first week (day 8).' : 'A new knack is waiting: close the Kaasdows to pick it.') : `Next knack at ${repFor(lv + 1)} rep (now ${rep}).`}</small><br>`;
     h += 'Total from knacks, outfit and furniture: ' + Object.keys(PERKS).map((k) => [k, perk(k)]).filter(([, n]) => n).map(([k, n]) => `${PERKS[k].name} ${n}`).join(' · ') + '<br>';
     h += `Kruidenblikken found: <b>${Object.keys(state.tins).length}</b> <small>(one hidden in every raid level, worth W 4.000 each)</small></div>`;
     h += '<table class="list" style="margin-top:6px"><tr><th>Outfit</th><th></th></tr>';

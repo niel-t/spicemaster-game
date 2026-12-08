@@ -295,7 +295,7 @@ export function createTop10(deps) {
   function html() {
     const s = S(), dd = s.dd, wk = weekOf(day()), proj = projection(wk), myI = proj.findIndex((x) => x.me);
     let h = `<div class="well" style="background:linear-gradient(180deg,#fff8ea,#fbe9c8);border-color:#e8c088"><b>Kaasland Top 10</b> · printed in the Krant every <b>Maandag</b>, ranking the spice traders on kilos sold that week. Yours is every kilo of blend that goes out to a buyer: clients, joints, vaste klanten, stamklanten, spoed jobs and the Groothandel. The clients' kilos are counted when they are delivered, at night.</div>`;
-    if (!live()) return h + '<div class="well" style="margin-top:8px">Your name goes on the list once the mixing table is running.</div>';
+    if (!live()) return h + `<div class="well" style="margin-top:8px">${state.table && day() <= 7 ? 'Your first week counts: the first list with your name in it comes out on day 8.' : 'Your name goes on the list once the mixing table is running.'}</div>`;
     const E = eddyScore(weekSoFar());
     h += `<div class="well" style="margin-top:8px"><b>This week so far:</b> ${kgf(E.s)} sold${E.late ? ' <small>(open bills: Pa will read about it)</small>' : ''}${wd() ? ` · against the others' usual week that is <b>number ${myI + 1}</b>${myI > 0 ? `, ${kgf(proj[myI - 1].s - E.s)} behind ${info(proj[myI - 1].id).name}` : ''}` : ' · a new week: everybody starts at zero today'}.`;
     if (dd && dd.day === day()) h += `<br><b>Dagdoel:</b> sell ${kgf(dd.n)} today, ${dd.label}. ${dd.done ? '<span class="pos">Done.</span>' : `${kgf(Math.min(dd.n, ddProg()))} so far.`} <small>(${s.hits.w === wk ? s.hits.n : 0}/7 this week; all seven pay a bonus on Maandag)</small>`;
@@ -310,7 +310,7 @@ export function createTop10(deps) {
   }
 
   // ---------------------------------------------------------------- per frame
-  const live = () => state.step === 'free' && !!state.table && !!(deps.eligible && deps.eligible());
+  const live = () => state.step === 'free' && !!state.table && !!(deps.eligible && deps.eligible()) && day() > 7; // no Dagdoel or league talk in week one (gameplay audit G9); the kilos still count, so the first list comes out on day 8
   let t = 0;
   function update(dt) {
     if ((t += dt) < 0.5) return; t = 0;

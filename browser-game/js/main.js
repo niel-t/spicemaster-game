@@ -2486,6 +2486,7 @@ function mapHTML(van) {
 }
 // the daily challenge: one seeded raid per real day on one of your joints, the same for every player that day
 function dailyChallenge() {
+  if (econ.ensure().day <= 7) return null; // from week two: one new system at a time (gameplay audit G9)
   const ids = JOINTS.filter(([, id]) => owns(id) && !econ.isRetaken(id)).map(([, id]) => id); if (!ids.length) return null;
   const t = new Date(), date = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
   let h = 0; for (const c of date) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -4652,7 +4653,7 @@ verhaal = createVerhaal({ actGate, openPC: (t) => openPC(t), hasHal: () => !!(lo
       { id: 'dealer', name: 'Tryshtahn Auto', who: 'Tryshtahn and neef Bryan', done: false, line: r >= 2 ? `${ord.yes | 0} cars delivered to order. ${autobestel && autobestel.objective() ? 'One order is open.' : 'Ask Tryshtahn for the next one.'}` : null },
       { id: 'spoed', name: 'Spoed runs', who: 'De Peperpijp', done: false, line: state.spoed && state.spoed.run ? 'A spoed order is waiting: load the bags and drive.' : null },
       { id: 'potjes', name: 'Eddy\'s Potjes', who: 'the supermarkets', done: false, line: state.potjes && state.potjes.skus && state.potjes.skus.length ? 'Your jars are in the shops. Keep the shelves full.' : null },
-      { id: 'top10', name: 'Kaasland Top 10', who: 'Krant voor het Kaasvolk', done: false, line: state.top10 && state.step === 'free' ? 'Climb the weekly league: sell more kilos than the rest.' : null },
+      { id: 'top10', name: 'Kaasland Top 10', who: 'Krant voor het Kaasvolk', done: false, line: state.top10 && state.step === 'free' && econ.ensure().day > 7 ? 'Climb the weekly league: sell more kilos than the rest.' : null },
     ];
   } });
 hux = createHudLayout({ state, day: () => econ.ensure().day, busy: () => !!(state.inDialogue || choiceOpen),
