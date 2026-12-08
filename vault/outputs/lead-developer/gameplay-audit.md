@@ -77,6 +77,9 @@ Trade share of earned Wilders (one-off bonuses left out), the README's target be
 
 Works well: every Act 2-3 milestone fired without errors; the District 1 capacity box is clear; grade per client works in District 1 (picky clients and Bio is a real choice); the Top 10 goal is trade-native.
 
+## Status
+- **Done (G1, 2026-12-08):** off a raid, the objective card's tabs, its lines and "klik voor alles" take the pointer (`js/hudlayout.js`); the rest of the card stays see-through, a compact card (a phone on its side) takes the tap that opens it, and in a raid on a mouse the card stays see-through so a click there is still a shot. Checked on desktop and the tablet layout from a real day-3 save: the Vandaag tab opens Shooki's three goals, tapping a goal starts its route ("ROUTE the Kaasdows pc: follow the yellow light"), Verhaal opens; on `main` the same clicks land on the game. Not changed: the default tab stays Nu.
+
 ## Suggested order
 1. **Quick fixes (one PR each, small, mostly bugs):** G1 (objective tabs), R3 (touch/pad automatic fire), R1 (a tell before enemy fire + the tip), G5 + G10 + T11's tribute label (wrong numbers on screen), G6 (Rinus), T8 (Henk's money loop), T9 (rank and Panden cap), G11 texts, R8/R9.
 2. **Tablet raid readability:** R2 and R4, then G4 (teach the first raid before it).
