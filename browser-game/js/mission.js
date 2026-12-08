@@ -1125,11 +1125,15 @@ export function initMission(ctx) {
     #nvInv .foot{font:18px 'VT323',monospace;color:#9a86b6;margin-top:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
     #nvAmmo{position:fixed;z-index:9;display:none;pointer-events:none;right:calc(96px + env(safe-area-inset-right));bottom:calc(176px + env(safe-area-inset-bottom));transform:translateX(50%);font:22px/1 'Press Start 2P',monospace;color:#f3ecdc;text-shadow:0 2px 0 #000,0 0 8px rgba(0,0,0,.8);white-space:nowrap}
     #nvAmmo small{font-size:11px;color:#c9ae86}#nvAmmo.low{color:#ffb020}#nvAmmo.out{color:#ff4a5a}
-    body.touch.inraid #nvAmmo.on{display:block}`;
+    body.touch.inraid #nvAmmo.on{display:block}
+    #nvDir{position:fixed;inset:0;z-index:7;pointer-events:none;display:none}body.inraid #nvDir{display:block}
+    #nvDir .arc{position:absolute;width:150px;height:40px;margin:-20px 0 0 -75px;border-radius:50%/100% 100% 0 0;border-top:7px solid rgba(255,40,50,.9);filter:drop-shadow(0 0 6px rgba(255,0,20,.8));opacity:0}
+    #nvDir .arc.w{border-top-color:rgba(255,255,255,.9);filter:drop-shadow(0 0 6px rgba(255,255,255,.7))}
+    #nvDir .edge{position:absolute;width:0;height:0;margin:-16px 0 0 -13px;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:32px solid #ff3a3a;filter:drop-shadow(0 0 4px #000);display:none}`;
   document.head.appendChild(css);
   // Press Start 2P / VT323 are vendored in assets/fonts (js/fontstyle.js), no Google Fonts request
   const mk = (id) => { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); return d; };
-  const hudEl = mk('nvHud'), scoreEl = mk('nvScore'), grainEl = mk('nvGrain'), scanEl = mk('nvScan'), vigEl = mk('nvVig'), flashEl = mk('nvFlash'), screenEl = mk('nvScreen'), bannerEl = mk('nvBanner'), invEl = mk('nvInv'), reloadEl = mk('nvReload'), ammoEl = mk('nvAmmo'), pulseEl = mk('nvPulse'), threatEl = mk('nvThreat'), bossEl = mk('nvBoss');
+  const hudEl = mk('nvHud'), scoreEl = mk('nvScore'), grainEl = mk('nvGrain'), scanEl = mk('nvScan'), vigEl = mk('nvVig'), flashEl = mk('nvFlash'), screenEl = mk('nvScreen'), bannerEl = mk('nvBanner'), invEl = mk('nvInv'), reloadEl = mk('nvReload'), ammoEl = mk('nvAmmo'), dirEl = mk('nvDir'), pulseEl = mk('nvPulse'), threatEl = mk('nvThreat'), bossEl = mk('nvBoss');
   const feel = createAimFeel({ beep });
   reloadEl.innerHTML = '<div class="g"></div><div class="f"></div><div class="m"></div><div class="t"></div>';
   { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), id = g.createImageData(160, 160); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); grainEl.style.backgroundImage = `url(${c.toDataURL()})`; }
@@ -1137,6 +1141,29 @@ export function initMission(ctx) {
   function banner(a, b, t = 3) { bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${b || ''}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
   // low ammo (gameplay audit R8): amber at a quarter of the magazine, red when empty, one click as it turns amber; on touch also
   // a big counter above the aim stick, where the firing thumb is (the weapon chip is on the other side of the screen)
+  // where it came from (gameplay audit R2): a red arc on the side a hit came from (white for a helmet or plate), and an arrow on the
+  // screen edge for every Lampas who is after you from off-screen. The tablet shows 8 m up and 5 m down; they shoot from 13 m.
+  const arcs = [], edges = [], dirV = new THREE.Vector3(), dirV2 = new THREE.Vector3();
+  const toScreen = (x, y, z, out) => { dirV.set(x, y, z).project(camera); out.x = (dirV.x + 1) / 2 * innerWidth; out.y = (1 - dirV.y) / 2 * innerHeight; out.behind = dirV.z > 1; return out; };
+  function hitArc(dir, white) { // dir: the way the hit pushes Eddy, so it came from -dir
+    const pp = player.position, a = toScreen(pp.x, 1, pp.z, {}), b = toScreen(pp.x - dir[0] * 3, 1, pp.z - dir[1] * 3, {}), ang = Math.atan2(b.y - a.y, b.x - a.x);
+    let el = arcs.find((q) => q.t <= 0); if (!el) { if (arcs.length >= 4) el = arcs[0]; else { el = { d: document.createElement('div'), t: 0 }; el.d.className = 'arc'; dirEl.appendChild(el.d); arcs.push(el); } }
+    const r = Math.min(innerWidth, innerHeight) * 0.22; el.d.classList.toggle('w', !!white);
+    el.d.style.left = (a.x + Math.cos(ang) * r) + 'px'; el.d.style.top = (a.y + Math.sin(ang) * r) + 'px'; el.d.style.transform = `rotate(${ang + Math.PI / 2}rad)`; el.t = 1.2; el.d.style.opacity = 1;
+  }
+  const edgeAt = {};
+  function dirTick(dt) {
+    for (const q of arcs) if (q.t > 0) { q.t -= dt; q.d.style.opacity = Math.max(0, Math.min(1, q.t / 0.5)).toFixed(2); }
+    let n = 0; const W = innerWidth, H = innerHeight, m = 40, c = toScreen(player.position.x, 1, player.position.z, {});
+    if (M.active && !P.dead && !ARR) for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.state !== 'chase' || f.down > 0 || !e.visible) continue;
+      const s = toScreen(e.position.x, 1, e.position.z, edgeAt); if (!s.behind && s.x > 0 && s.x < W && s.y > 0 && s.y < H) continue; // on screen: you can see him
+      let dx = s.x - c.x, dy = s.y - c.y; if (s.behind) { dx = -dx; dy = -dy; }
+      const k = Math.min((dx > 0 ? W - m - c.x : c.x - m) / Math.abs(dx || 1e-6), (dy > 0 ? H - m - c.y : c.y - m) / Math.abs(dy || 1e-6));
+      let el = edges[n]; if (!el) { el = document.createElement('div'); el.className = 'edge'; dirEl.appendChild(el); edges.push(el); }
+      el.style.display = 'block'; el.style.left = (c.x + dx * k) + 'px'; el.style.top = (c.y + dy * k) + 'px'; el.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`; el.style.borderBottomColor = f.aiming ? '#ff3a3a' : '#ffb020';
+      if (++n >= 8) break; }
+    for (let i = n; i < edges.length; i++) if (edges[i].style.display !== 'none') edges[i].style.display = 'none';
+  }
   const lowAt = (h) => Math.max(1, Math.ceil(WD[h.id].mag * 0.25));
   const ammoTone = (h) => (h.ammo <= 0 ? '#ff4a5a' : h.ammo <= lowAt(h) ? '#ffb020' : 'inherit');
   let ammoKey = '', ammoLow = false;
@@ -2285,7 +2312,7 @@ export function initMission(ctx) {
   // ================================================================== THE PLAYER GETS HURT (3 lives, Neon Vice Easy)
   function hurtPlayer(dir, cause) {
     if (P.dead || P.invT > 0 || R.results) return;
-    R.taken++;
+    R.taken++; hitArc(dir, cause !== 'boom' && (P.helm > 0 || P.armor > 0));
     if (P.helm > 0 && cause !== 'boom') { P.helm--; P.invT = 0.9; P.lastHurt = R.time; shake(0.4); FX.flash = 0.3; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, 'HELMET HIT!', '#c8e07a'); bloodBurst(player.position, dir, 4, 1); hud(); return; } // the ballistic helmet takes the first one
     if (P.armor > 0 && cause !== 'boom') { P.armor--; P.invT = 0.9; P.lastHurt = R.time; shake(0.45); FX.flash = 0.35; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, P.armourT === 'carrier' ? (P.armor > 0 ? 'PLATE HIT! ' + P.armor + ' LEFT' : 'LAST PLATE GONE!' + (state.spares ? ' H = NEW PLATE' : '')) : 'VEST HIT!', '#ffd36b'); bloodBurst(player.position, dir, 8, 2); hud(); return; }
     bloody(player, R.taken >= 2 ? 2 : 1);
@@ -2625,7 +2652,7 @@ export function initMission(ctx) {
     // sprint (Shift, same speed as on the street): loud footsteps, every Lampas within 4.5 m hears them (Neon Vice alertNoise)
     const spd = Math.hypot(pv[0], pv[1]); P.sprint = !P.dead && shift.on && spd > 5;
     if (P.sprint) { P.stepT -= dt; if (P.stepT <= 0) { P.stepT = 0.3; alertNoise(player.position, 4.5); beep(70 + Math.random() * 20, 0.04, 'square', 0.02); } } else P.stepT = 0;
-    P.fireT -= dt; P.invT -= dt; if ((P.bloomHold = (P.bloomHold || 0) - dt) <= 0) P.bloom = Math.max(0, P.bloom - dt * 0.45); ammoTick(); if (FX.hurtT > 0) FX.hurtT -= dt;
+    P.fireT -= dt; P.invT -= dt; if ((P.bloomHold = (P.bloomHold || 0) - dt) <= 0) P.bloom = Math.max(0, P.bloom - dt * 0.45); ammoTick(); dirTick(dt); if (FX.hurtT > 0) FX.hurtT -= dt;
     if (!P.dead && P.hp < P.maxhp && R.time - P.lastHurt > Math.max(3, EASY.regen - 1.5 * pk('medic'))) { P.hp++; P.lastHurt = R.time; popup(player.position, '+1 HEALTH', '#b9d46e'); sfx('pick'); hud(); }
     if (!P.dead) for (const it of items) if (!it.flying && it.age > 1 && (isGun(it.id) ? !P.guns[0] || !P.guns[1] : !P.melee) && Math.hypot(it.g.position.x - player.position.x, it.g.position.z - player.position.z) < 0.45) { pickUp(it); break; }
     if (R.comboT > 0) { R.comboT -= dt; if (R.comboT <= 0) { R.combo = 0; hud(); } }
