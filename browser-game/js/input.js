@@ -33,6 +33,11 @@ export function controlsLine() {
 }
 
 // ------------------------------------------------------------------ synthetic keys (the same events the keyboard sends)
+// again(code): one more keydown while the key stays held (gameplay audit R3). Touch and pad fire used to be press() taps, a keydown
+// and a keyup every 0.12 s (pad 0.16 s): the keyup let go of the trigger at once, so an automatic never reached its hold-to-fire
+// path (js/mission.js) and fired 7.7 rounds a second on touch and 6 on a pad against 12-13.7 with a mouse. Now F is held while the
+// thumb (or RT) is past the ring, and again() pulls a semi-automatic's trigger at the old rate.
+function again(code) { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true })); }
 function press(code) { const o = { code, key: code, bubbles: true, cancelable: true }; window.dispatchEvent(new KeyboardEvent('keydown', o)); window.dispatchEvent(new KeyboardEvent('keyup', o)); }
 const held = new Set();
 function hold(code, on) {
@@ -211,9 +216,10 @@ function pollPad(dt) {
   virt.aim = rm > 0.35 ? Math.atan2(rx, ry) : null;
   hold('ShiftLeft', PAD.b[4] || PAD.b[10]);
   if (edge(0)) press('KeyE');
-  if (st.inDialogue) return;
+  if (st.inDialogue) { hold('KeyF', false); return; }
   const rt = PAD.b[7];
-  if (rt && !PAD.pb[7]) { press('KeyF'); PAD.fireT = 0.3; } else if (rt && (PAD.fireT -= dt) <= 0) { press('KeyF'); PAD.fireT = 0.16; }
+  hold('KeyF', !!rt); // RT held: an automatic fires at its own rate (gameplay audit R3)
+  if (rt && !PAD.pb[7]) PAD.fireT = 0.3; else if (rt && (PAD.fireT -= dt) <= 0) { again('KeyF'); PAD.fireT = 0.16; } // a semi-automatic: another pull, as before
   if (edge(2) || edge(6)) press('KeyR');
   if (edge(3) && !padY()) press('Tab');
   if (edge(5)) press('KeyM');
@@ -225,7 +231,7 @@ function pollPad(dt) {
 }
 
 // ------------------------------------------------------------------ touch
-let lastTouch = 0, sprintOn = false, fireHeld = false, fireT = 0;
+let lastTouch = 0, sprintOn = false, fireHeld = false, fireT = 0, fireT0 = false;
 const sticks = [];
 const ui = document.createElement('div'); ui.id = 'touchUI';
 ui.innerHTML = `
@@ -326,7 +332,8 @@ function updateTouchUI(dt) {
   layoutMission(inM);
   stackLeft(inM);
   $('tpRestart').style.display = inM && (m.canRestart ? m.canRestart() : !st.spekbuurt) ? '' : 'none';
-  if (fireHeld && inM) { if ((fireT -= dt) <= 0) { press('KeyF'); fireT = 0.12; } } else fireT = 0;
+  hold('KeyF', fireHeld && inM); // held: an automatic fires at its own rate
+  if (fireHeld && inM) { if ((fireT -= dt) <= 0) { if (fireT0) again('KeyF'); fireT0 = true; fireT = 0.12; } } else { fireT = 0; fireT0 = false; } // the first pull is the hold's own keydown
 }
 
 // touch screens on a mission: the objective, the health / weapon panel and the parking box share the top-left corner,
