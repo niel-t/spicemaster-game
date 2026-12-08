@@ -188,7 +188,33 @@ installCharacters(scene); // Neon Vice-style skinned characters pose themselves 
 scene.background = new THREE.Color(0xf0b4b8);
 scene.fog = new THREE.Fog(0xf0b4b8, 70, 140);
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.5, 300);
-transit.setup({ wide: () => { const f = camera.fov, fa = camera.far; camera.fov = Math.min(120, f * 2.6); camera.far = 420; camera.updateProjectionMatrix(); try { post.render(scene, camera); } finally { camera.fov = f; camera.far = fa; camera.updateProjectionMatrix(); } } }); // behind a loading cover: one wide draw warms what is just off screen (js/transit.js)
+// behind a loading cover: compile what the new place will draw, off the main thread (KHR_parallel_shader_compile), before
+// the cover lifts. Only what is shown and near the view: the whole scene would compile every hidden district and level
+// against the wrong lights. One frame first, so the new place has placed its camera and lit its own lights. (fps hitch fix)
+const warmFr = new THREE.Frustum(), warmPm = new THREE.Matrix4(), warmBs = new THREE.Sphere();
+let warmHold = false; // while true the loop runs but does not draw: a draw would compile in one frozen go what the warm-up compiles in parallel
+async function warmView() {
+  warmHold = true;
+  try { await Promise.race([warmViewRun(), new Promise((r) => setTimeout(r, 5000))]); } finally { warmHold = false; }
+}
+async function warmViewRun() {
+  await new Promise((r) => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 250); });
+  await new Promise((r) => setTimeout(r, 0)); // after the loop's own tick in that frame (camera placed for the new place)
+  scene.updateMatrixWorld();
+  const f = camera.fov, fa = camera.far; camera.fov = Math.min(120, f * 2.6); camera.far = 420; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  warmPm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); warmFr.setFromProjectionMatrix(warmPm);
+  camera.fov = f; camera.far = fa; camera.updateProjectionMatrix();
+  const list = [];
+  scene.traverseVisible((o) => {
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+    const g = o.geometry;
+    if (o.frustumCulled !== false && g && !o.isSprite && !o.isSkinnedMesh) { if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere && !warmFr.intersectsSphere(warmBs.copy(g.boundingSphere).applyMatrix4(o.matrixWorld))) return; }
+    list.push(o);
+  });
+  if (!list.length) return;
+  await post.warm({ traverse: (cb) => { for (const o of list) cb(o); }, traverseVisible: () => {} }, camera, scene); // (lights come from the scene itself: the stand-in adds none)
+}
+transit.setup({ warm: warmView, wide: () => { const f = camera.fov, fa = camera.far; camera.fov = Math.min(120, f * 2.6); camera.far = 420; camera.updateProjectionMatrix(); try { post.render(scene, camera); } finally { camera.fov = f; camera.far = fa; camera.updateProjectionMatrix(); } } }); // behind a loading cover: one wide draw warms what is just off screen (js/transit.js)
 fitFov(camera, 38);
 const balloons = createBalloons();
 addEventListener('resize', () => {
@@ -4092,7 +4118,7 @@ let rafLast = 0, dtEase = 0;
 const earV = { x: 0, z: 0, px: 0, pz: 0 }; // how fast the listener moves (doppler, js/enginesound.js)
 function tick(ts) {
   autoQ.tick(performance.now(), isPaused() || state.step === 'title' || transit.busy); // frames behind a loading cover don't judge the quality
-  if (isPaused()) { engines.silence(); clock.getDelta(); rafLast = ts || 0; post.render(scene, camera); balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
+  if (isPaused()) { engines.silence(); clock.getDelta(); rafLast = ts || 0; if (!warmHold) post.render(scene, camera); balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
   // (the drive is part of this world now: js/rit.js runs below, with everything else)
   if (state.step !== lastStep) { lastStep = state.step; writeSave(); }
   let dt = Math.min(clock.getDelta(), 0.05);
@@ -4306,7 +4332,7 @@ function tick(ts) {
   }
   skipHiddenMatrices();
   // the painted city covers the street on the title screen: keep the 3D scene warm with an occasional frame
-  if (!(state.step === 'title' && titleCity && titleCity.ready && (++titleSkip % 20))) { rootCull.begin(); try { post.render(scene, camera); } finally { rootCull.end(); } } // off-screen roots skip the render (js/rootcull.js)
+  if (!warmHold && !(state.step === 'title' && titleCity && titleCity.ready && (++titleSkip % 20))) { rootCull.begin(); try { post.render(scene, camera); } finally { rootCull.end(); } } // off-screen roots skip the render (js/rootcull.js)
   balloons.sync(state.step === 'title' ? null : scene, camera);
   requestAnimationFrame(tick);
 }

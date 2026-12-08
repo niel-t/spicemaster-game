@@ -94,9 +94,9 @@ export function createPost(renderer) {
     cycle() { this.mode = GFX_MODES[(GFX_MODES.indexOf(mode) + 1) % GFX_MODES.length]; return mode; },
     // compile every material in the scene for the target the next frame draws into, off the main thread where the browser
     // can (KHR_parallel_shader_compile); without it this still compiles, just in one go, as the first frame did. Capped at 25 s.
-    async warm(scene, camera) {
+    async warm(scene, camera, target = null) { // target: the scene whose lights and fog count, when `scene` is only part of it
       if (mode === 'simple') renderer.setRenderTarget(null); else { fit(); renderer.setRenderTarget(rt); }
-      try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 25000))]); } finally { renderer.setRenderTarget(null); }
+      try { await Promise.race([renderer.compileAsync(scene, camera, target), new Promise((r) => setTimeout(r, 25000))]); } finally { renderer.setRenderTarget(null); }
     },
     render(scene, camera) {
       if (mode === 'simple') { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
