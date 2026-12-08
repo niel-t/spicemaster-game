@@ -3,7 +3,7 @@
 // first) and the selected place's details and Drive button. Right: the map; drag to move, scroll to zoom, and
 // it always opens on the whole city. main.js keeps the game logic: it hands over each territory's kind and
 // binds the [data-pin] clicks (bindMap fills #pininfo), then calls bind().
-import { paintKaasland } from './kaasaerial.js';
+import { paintKaaslandAsync } from './kaasaerial.js';
 import { paintQuarter, grain } from './mapstyle.js';
 import { LANDMARKS, WIJK_LANDMARKS } from './landmarks.js';
 import * as G from './kaasgeo.js';
@@ -83,12 +83,8 @@ let aerialURL = null, aerialBusy = null;
 function aerial() {
   if (aerialURL) return Promise.resolve(aerialURL);
   if (aerialBusy) return aerialBusy;
-  aerialBusy = new Promise((done) => setTimeout(() => {
-    try {
-      const cv = paintKaasland({ R: 2.5 });
-      cv.toBlob((b) => { aerialURL = b ? URL.createObjectURL(b) : cv.toDataURL('image/jpeg', 0.92); done(aerialURL); }, 'image/jpeg', 0.92);
-    } catch (e) { console.error(e); done(null); }
-  }, 0));
+  // painted in a worker (perf audit C10), so opening the PC no longer freezes it for the best part of a second
+  aerialBusy = paintKaaslandAsync({ R: 2.5 }, 'jpeg').then((b) => (aerialURL = typeof b === 'string' ? b : URL.createObjectURL(b)), (e) => { console.error(e); return null; });
   return aerialBusy;
 }
 // (2026-12-07) the quarters you can walk in, painted again from their street plans (js/stadsplan.js) at ten pixels a map unit,
