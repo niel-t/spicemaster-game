@@ -7,6 +7,7 @@
 import * as G from './kaasgeo.js';
 import { topBoat } from './boat2d.js';
 import { PAL, shade, paintQuarter } from './mapstyle.js';
+import { IS_PHONE } from './mobile.js';
 
 const { W, H, C0, polar, arc, RIVER, ISLAND, CANALS, BASINS, MARINA, SLOOT, YARDS, SILOS, PARKS, FIELDS, REGIONS, ROADS, KASBAH, SOUK, AIRPORT, HIGHWAYS, PIJP, inPoly } = G;
 const DUNE = [40, 506, 42, 26]; // a sand lot at the edge of De Zandwijk
@@ -296,4 +297,29 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   cv.stats = stats;
   return cv;
+}
+
+// paintKaaslandAsync(opts, as): the same picture without blocking the page (perf audit C10). It is painted in a Worker
+// (js/aerialjob.js) and arrives as an ImageBitmap to draw (as 'bitmap') or a JPEG Blob (as 'jpeg', quality 0.92, for an <image>
+// href); if workers or OffscreenCanvas are missing or the worker fails, it is painted here as before: a canvas, or a Blob (a
+// data URL string if toBlob gives nothing). The worker is started for a job and closed when no job is left.
+let worker = null, broken = false, seq = 0; const jobs = new Map();
+function painted(opts, as) {
+  return new Promise((done, fail) => setTimeout(() => { try { const cv = paintKaasland(opts); if (as !== 'jpeg') return done(cv); cv.toBlob((b) => done(b || cv.toDataURL('image/jpeg', 0.92)), 'image/jpeg', 0.92); } catch (e) { fail(e); } }, 0));
+}
+function quit() { if (worker) worker.terminate(); worker = null; }
+export function paintKaaslandAsync(opts = {}, as = 'bitmap') {
+  if (broken || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.convertToBlob) return painted(opts, as);
+  return new Promise((done, fail) => {
+    const id = ++seq; jobs.set(id, { opts, as, done, fail });
+    const fallBack = (why) => { console.warn('map paint worker failed, painting on the page:', why); broken = true; quit(); const js = [...jobs.values()]; jobs.clear(); for (const j of js) painted(j.opts, j.as).then(j.done, j.fail); };
+    if (!worker) {
+      try { worker = new Worker(new URL('./aerialjob.js', import.meta.url), { type: 'module' }); } catch (e) { fallBack(e); return; }
+      worker.onmessage = ({ data: r }) => { const j = jobs.get(r.id); if (!j) return; if (r.err) { fallBack(r.err); return; } jobs.delete(r.id); j.done(r.out); if (!jobs.size) quit(); };
+      worker.onerror = (e) => { e.preventDefault(); fallBack(e.message || 'error'); };
+    }
+    const mq = {}; for (const q of ['(pointer: coarse)', '(pointer: fine)']) { try { mq[q] = matchMedia(q).matches; } catch (e) { mq[q] = false; } }
+    const env = { screen: { width: screen.width, height: screen.height }, iw: innerWidth, ih: innerHeight, mq, mtp: navigator.maxTouchPoints || 0, phone: IS_PHONE };
+    worker.postMessage({ id, opts, as, env });
+  });
 }

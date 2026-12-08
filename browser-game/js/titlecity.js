@@ -3,7 +3,7 @@
 // and in front a row of gabled canal houses on a quay with cyclists and a passing boat. Spice-trader palette.
 // createTitleCity(host) puts a canvas behind the menu; stop() ends the animation and frees the canvases.
 import * as G from './kaasgeo.js';
-import { paintKaasland } from './kaasaerial.js';
+import { paintKaaslandAsync } from './kaasaerial.js';
 import { topBoat } from './boat2d.js'; // sloepen, rondvaartboten, tjalks and cruisers from above
 
 const { W, H, C0, polar, arc, RIVER, NORTH_BANK, SOUTH_BANK, ISLAND, CANALS, ROADS, RING_R, inPoly } = G;
@@ -140,7 +140,10 @@ export function createTitleCity(host) {
   function paint() { // the painted map, after the menu has shown
     const s = Math.sqrt(vw * vh / (440 * 290)) * 1.45; // the deepest zoom of the tour
     const R = Math.max(2, Math.min(vw < 700 ? 2.5 : 3.2, s * dpr)); // phones get a smaller canvas (iOS caps canvas memory)
-    try { map = paintKaasland({ R, still: true }); mapAt = performance.now(); } catch (e) { console.error(e); }
+    // painted in a worker (perf audit C10): the menu keeps moving while it is made, and it fades in when it arrives
+    paintKaaslandAsync({ R, still: true }).then((m) => { if (!running) { if (m.close) m.close(); return; }
+      if (m.close) { const c = document.createElement('canvas'); c.width = m.width; c.height = m.height; c.getContext('2d').drawImage(m, 0, 0); m.close(); m = c; } // into a canvas once, so every frame draws a canvas as before
+      map = m; mapAt = performance.now(); }, (e) => console.error(e));
   }
 
   // ---- one frame
