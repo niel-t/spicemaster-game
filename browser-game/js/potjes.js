@@ -9,7 +9,7 @@
 //   The shops: per chain and product, sales = stores x jars a store x bekendheid curve x campaigns x weekend/holiday.
 //   The finished jars in the warehouse are shared out by demand. A chain that gets less than 60% of what it wanted three
 //   nights running drops Eddy from its shelves (and wants the listing fee again).
-//   Marketing: brand campaigns (Krant ad, McWey on Kaapra, abri posters, Radio Kaas FM, a tv spot with Pa) raise bekendheid
+//   Marketing: brand campaigns (Krant ad, McWey filming in his Kaapra, abri posters, Radio Kaas FM, a tv spot with Pa) raise bekendheid
 //   over a few days; chain campaigns (a proeverij, the weekly folder, Albert Kaas' Kaashamsterweken) push one chain.
 // Every chain is made up: parodies of the Dutch supermarket landscape, nothing real.
 // state.potjes = { skus: [{ b, g }], jars: { 'b:g': { n, q } }, aw, list: { id: { on, day, short } }, camps: [{ id, c, from, to, gain, left }],
@@ -57,7 +57,7 @@ export const CHAINS = [
 // marketing. brand: raises bekendheid by `gain` spread over `days`. chain: pushes one listed chain (x mult for `days`).
 export const CAMPAIGNS = [
   { id: 'krant', kind: 'brand', name: 'Advertentie in de Krant', cost: 12000, gain: 6, days: 3, text: 'A quarter page in the Krant voor het Kaasvolk, between the weather and the CJIB notices.' },
-  { id: 'kaapra', kind: 'brand', name: 'McWey zet het op Kaapra', cost: 18000, gain: [3, 16], days: 2, text: "McWey films himself eating Eddy's Kip Shoarma kruiden straight from the jar. Could go viral. Could be McWey." },
+  { id: 'kaapra', kind: 'brand', name: 'McWey in zijn Kaapra', cost: 18000, gain: [3, 16], days: 2, text: "McWey films himself in his Kaapra Formaggio, eating Eddy's Kip Shoarma kruiden straight from the jar. Could go viral. Could be McWey. Erik is not told." },
   { id: 'abri', kind: 'brand', name: 'Abri-posters in Amsterdam', cost: 45000, gain: 14, days: 7, text: "Eddy's grin on two hundred bus shelters, from the Dam to Osdorp. Somebody will draw a moustache on it." },
   { id: 'radio', kind: 'brand', name: 'Radiospot op Radio Kaas FM', cost: 70000, gain: 20, days: 7, text: 'Thirty seconds between the traffic jams on the A10. The jingle is in Hijaz. It sticks.' },
   { id: 'tv', kind: 'brand', name: 'Tv-reclame met Pa', cost: 180000, gain: 40, days: 10, rank: 4, text: 'Freddy Sr. at the grill, looking into the camera: "Rule Number One: always Eddy\'s." Prime time, before the news.' },

@@ -83,7 +83,7 @@ import { createWorkshop } from './workshop.js'; // De Werkplaats: build and repa
 import { initPhone } from './phone.js'; // Hakan calls for kipkraud
 import { createWhatsKaas } from './whatskaas.js';
 import { createChats } from './chats.js'; // WhatsKaas chats + picked replies: Hakan, Shooki, Pa, Tryshtahn, Razim // WhatsKaas: texts as chat bubbles (McWey, Razim)
-import { initMcwey, MCW_NAME, MCW_IMG } from './mcwey.js'; // McWey: Kaasplaats car links, Kaapra moans, never time for a toertje (phone only)
+import { initMcwey, MCW_NAME, MCW_IMG } from './mcwey.js'; // McWey: Kaasplaats car links, his Kaapra Formaggio, Erik and strangers, never time for a toertje (phone only)
 import { createTitleCity } from './titlecity.js'; // the animated city behind the start menu
 import { createTips } from './tips.js'; // Shooki texts a tip the first time each topic comes up
 import { createTutorial } from './tutorial.js';
