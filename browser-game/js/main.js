@@ -114,7 +114,7 @@ import { createPortraits } from './portrait.js'; // Freddy Sr. and Eddy Jr. phot
 import { fitFov, createAutoQuality, shadowSize, IS_PHONE } from './mobile.js';
 import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
 import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
-import { createRouteGuide } from './routeguide.js'; // (2026-12-08) floating 3D arrow + ground chevrons toward the route while driving
+import { createRouteGuide } from './routeguide.js'; // (2026-12-08) ground chevrons toward the route while driving (the floating arrow is hidden since round 2)
 import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schiptagat and rides along
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
 let mission = null; // Mission 1: Spekbuurt (js/mission.js)
@@ -4304,7 +4304,7 @@ function tick(ts) {
     chaseLow = 0;
     if (mee) { // town, at the wheel: the camera eases round behind the car's nose (slowly while parking, so backing and filling doesn't spin the view)
       if (!townMee) { townMee = true; chaseH = Math.PI + flipA; }
-      const r = 0.5 + 2.1 * Math.min(1, Math.abs(v.B.v) / 6); chaseH += Math.atan2(Math.sin(v.B.h - chaseH), Math.cos(v.B.h - chaseH)) * Math.min(1, dt * r);
+      const r = 0.4 + 1.2 * Math.min(1, Math.abs(v.B.v) / 8), hh = v.B.vh != null ? v.B.vh : v.B.h; chaseH += Math.atan2(Math.sin(hh - chaseH), Math.cos(hh - chaseH)) * Math.min(1, dt * r); // (round 2) slower, and after the way the van travels, so small corrections don't swing the view
       const zd = zoom * driveZoom; off.set(-Math.sin(chaseH) * CAM_H[1] * zd, CAM_H[0] * zd, -Math.cos(chaseH) * CAM_H[1] * zd);
     } else {
       if (townMee) { townMee = false; const a = Math.atan2(Math.sin(chaseH - Math.PI), Math.cos(chaseH - Math.PI)); flipA = a < 0 && player.position.z > CZ ? a + 2 * Math.PI : a; } // out of the car: swing back to north-up from where it was

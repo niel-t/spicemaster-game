@@ -240,7 +240,7 @@ export function createEngines(getCtx) {
       if (!myVoice && (myOn || S.rpm > 60)) { myVoice = makeVoice(ac, bank, S.type, bus); myType = S.type; const sd = myOn && S.start >= 0 ? myVoice.start() : 0; startUntil = lastT + (sd ? Math.min(1.2, sd * 0.7) : 0); }
       if (myVoice) {
         const fadeIn = startUntil > lastT ? 0 : 1, off = !myOn ? Math.max(0, Math.min(1, S.rpm / 500)) : 1;
-        myVoice.set(Math.max(S.rpm, 300), S.load, 0.9 * fadeIn * off, 0, 16000, S.roll);
+        myVoice.set(Math.max(S.rpm, 300), S.load, 0.9 * fadeIn * off, 0, 16000, S.roll * 0.6); // (2026-12-08, "the sound is completely different" town vs snelweg) the same engine either way: at motorway speed the tyre/wind layer drowned it, so it rises gently and the T5 stays on top
         if (!myOn && S.rpm < 60) { myVoice.kill(0.3); myVoice = null; myObj = null; }
       } else if (!myOn) myObj = null;
     }

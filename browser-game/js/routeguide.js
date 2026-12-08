@@ -1,8 +1,8 @@
 // The route guide while driving (Tristan 2026-12-08: "have a clear path where you need to drive by either indicating this via
 // an arrow on the ground or a heads up display style 3d arrow"). Two parts, both only while Eddy drives and a route is set
 // (js/buurt.js setPoint/setRoute, which the sat-nav of js/rit.js moves from turn to turn):
-//   - a floating 3D arrow over the van's roof, yellow with a dark rim, that turns to point at the next turn/destination and
-//     tilts towards the camera so it reads from the high street camera and the low snelweg chase camera alike
+//   - (removed from view 2026-12-08 on Tristan's word: the road chevrons do the job) a floating 3D arrow over the van's roof;
+//     its heading still steers the short chevron run in town
 //   - chevrons painted on the road ahead (on the A10 and its 80 roads, where js/ringweg.js path() knows the lanes), drifting
 //     forward like a runway light chase, fading in near the van and out at the far end
 // Nothing here is solid or casts a shadow; it draws on top of the road (polygonOffset) and never hides the van.
@@ -33,20 +33,27 @@ export function createRouteGuide({ THREE, scene }) {
     let ax = dx, az = dz; if (o.path && o.path.length > 2) { const p = o.path[Math.min(3, o.path.length - 1)]; ax = p[0] - van.x; az = p[1] - van.z; }
     const want = Math.atan2(ax, az); yaw = yaw == null ? want : lerpAng(yaw, want, Math.min(1, dt * 6));
     const s = o.phone ? 1.25 : 1;
-    arrow.visible = dist > 4; arrow.position.set(van.x, (van.y || 0) + 4.1 + Math.sin(t * 3) * 0.12, van.z); arrow.rotation.y = yaw; arrow.scale.setScalar(s);
+    // (2026-12-08 round 2, Tristan: "I like the line on the pavement, the other arrow can be removed") the floating arrow stays hidden;
+    // where no lane path is known (town, the districts) a short run of the same road chevrons leads from the van towards the next point
+    arrow.visible = false; arrow.position.set(van.x, (van.y || 0) + 4.1 + Math.sin(t * 3) * 0.12, van.z); arrow.rotation.y = yaw; arrow.scale.setScalar(s);
     if (o.cam) { // tilt the arrow's tail down towards the camera so it never shows edge-on
       v.set(o.cam.position.x - van.x, 0, o.cam.position.z - van.z); const back = -(v.x * Math.sin(yaw) + v.z * Math.cos(yaw)) / (v.length() || 1), el = Math.atan2(o.cam.position.y - arrow.position.y, Math.hypot(v.x, v.z) || 1);
       tilt.rotation.x = Math.max(-0.2, Math.min(0.9, el * 0.55)) * (back >= 0 ? -1 : 1) * 0.9; } // camera behind the tail: nose up
     const pulse = 0.85 + Math.sin(t * 5) * 0.15; face.material.opacity = 0.9 * pulse + 0.1;
     // the chevrons
-    const P = o.path; if (!P || P.length < 2) { chev.count = 0; return; }
+    let P = o.path; const town = !P || P.length < 2;
+    if (!P || P.length < 2) {
+      if (dist < 6) { chev.count = 0; return; }
+      const L = Math.min(dist, 34), y0 = (van.y || 0), ux = Math.sin(yaw), uz = Math.cos(yaw); P = [];
+      for (let d = 0; d <= L + 0.01; d += 4) P.push([van.x + ux * d, van.z + uz * d, y0]);
+    }
     const shift = (t * 9) % 6 / 6; let k = 0; // (additive: a dimmer colour is a fainter chevron) drift forward: each chevron slides towards the next point
     for (let i = 0; i < P.length - 1 && k < N; i++) {
       const a = P[i], b = P[i + 1], x = a[0] + (b[0] - a[0]) * shift, z = a[1] + (b[1] - a[1]) * shift, y = a[2] + (b[2] - a[2]) * shift;
       const near = Math.hypot(x - van.x, z - van.z); if (near < 5) continue;
       q.setFromAxisAngle(up, Math.atan2(b[0] - a[0], b[1] - a[1])); m4.compose(v.set(x, y + 0.07, z), q, one); chev.setMatrixAt(k, m4);
       const fadeIn = Math.min(1, (near - 5) / 8), fadeOut = Math.min(1, (P.length - 1 - i - shift) / 4), a1 = Math.max(0, Math.min(fadeIn, fadeOut));
-      col.setRGB(1, 0.7, 0.08).multiplyScalar(0.2 + 0.8 * a1); chev.setColorAt(k, col); k++;
+      col.setRGB(1, 0.7, 0.08).multiplyScalar(town ? 0.45 + 0.75 * a1 : 0.2 + 0.8 * a1); chev.setColorAt(k, col); k++; // (town: brighter, on lighter tarmac in daylight)
     }
     chev.count = k; chev.instanceMatrix.needsUpdate = true; if (chev.instanceColor) chev.instanceColor.needsUpdate = true;
     cmat.opacity = 0.85;

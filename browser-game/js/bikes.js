@@ -339,13 +339,15 @@ export function createFiets(deps) {
       // by a few degrees (more on a wet road), which reads as weight. Bikes keep their own simple steering below.
       const H = cur.hd || (cur.hd = handling(cur, k)), av = Math.abs(B.v);
       if (B.hp !== B.h || B.vh == null) { B.vh = B.h; B.yr = 0; } // put down by a trip, a ramp or a crash: start straight
-      const lock = H.lock / (1 + av / 22), rate = (Math.abs(st) > 0.05 ? 3.2 : 4.5) * (1 + Math.min(1, av / 40) * 0.5) * dt;
+      // (2026-12-08 round 2, "twitchy in the district") the wheel winds on in ~0.4 s to whatever lock the speed allows, so a tap of A/D
+      // is a nudge and only a held key turns hard; it still self-centres quickly
+      const lock = H.lock / (1 + av / 22), rate = (Math.abs(st) > 0.05 && st * B.sa >= 0 ? Math.max(0.6, lock * 2.4) : 4.5 * (1 + Math.min(1, av / 40) * 0.5)) * dt;
       B.sa = (B.sa || 0) + Math.max(-rate, Math.min(rate, st * lock - (B.sa || 0)));
-      const kin = B.v * Math.tan(B.sa) / H.wb, lim = H.mu * (0.4 + 0.6 * gm) * 9.81 / Math.max(av, 3), want = Math.sign(kin) * Math.min(Math.abs(kin), lim);
+      const kin = B.v * Math.tan(B.sa) / H.wb, lim = H.mu * (1 + Math.max(0, av - 12) / 28) * (0.6 + 0.4 * gm) * 9.81 / Math.max(av, 3), want = Math.sign(kin) * Math.min(Math.abs(kin), lim);
       B.yr += (want - B.yr) * (1 - Math.exp(-dt * H.resp * (0.5 + 0.5 * gm) * (1 + 2 * Math.max(0, 1 - av / 6)))); // at parking pace the tyres don't slip: the nose follows the wheel at once
       const h0 = B.h; B.h += B.yr * dt; B.hp = B.h;
       { const a = H.wb / 2; pvx = a * (Math.sin(B.h) - Math.sin(h0)); pvz = a * (Math.cos(B.h) - Math.cos(h0)); } // round the rear axle: backing into a bay the tail tracks in and the nose swings
-      const d = Math.atan2(Math.sin(B.h - B.vh), Math.cos(B.h - B.vh)), kv = H.hold * gm * gm; // the travel direction trails the nose (gm < 1: a wet or frozen road lets it run on)
+      const d = Math.atan2(Math.sin(B.h - B.vh), Math.cos(B.h - B.vh)), kv = H.hold * (0.5 + 0.5 * gm) * (1 + Math.max(0, av - 15) / 20); // the travel direction trails the nose (gm < 1: a wet or frozen road lets it run on)
       B.vh = av < 1 ? B.h : B.h - Math.max(-0.5, Math.min(0.5, d * Math.exp(-dt * kv)));
       vh = B.vh; slide = 0;
     } else {
