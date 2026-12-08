@@ -4321,7 +4321,7 @@ function tick(ts) {
   clutter.visible = post.mode !== 'simple'; // Simpel: no street clutter (js/richtex.js)
   if (post.mode === 'enhanced') { waterRip.offset.x = (waterRip.offset.x + dt * 0.01) % 1; waterRip.offset.y = (waterRip.offset.y + dt * 0.017) % 1; }
   if (!aeroWorld || !aeroWorld.on) water.material.color.setHSL(0.5, 0.55, 0.2 + Math.sin(performance.now() * 0.001) * 0.01);
-  { const t = new Date().toTimeString().slice(0, 5); if (t !== clockTxt) { clockTxt = t; const c = $('clock'); if (c) c.textContent = t; } } // only when the minute changes (perf audit B5)
+  { const t = klok ? klok.label() : ''; if (t !== clockTxt) { clockTxt = t; const c = $('clock'); if (c) c.textContent = t; } } // only when the minute changes (perf audit B5); game time, not the computer's: it sat next to the game's "Donderdag 05:30" (gameplay audit G7)
   // fade houses that stand between the camera and the player (Neon Vice-style cutaway)
   occl.set(camera.position, player.position.clone().add(new THREE.Vector3(0, 1, 0)).sub(camera.position).normalize());
   occl.far = camera.position.distanceTo(player.position);
