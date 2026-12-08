@@ -10,7 +10,7 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 // Goals pay a tip, not a wage (gameplay audit G3): all three plus the bonus (5x this) stay well under a trade day. Measured on the
 // first-hour saves the clients paid W 3.500-3.800 a day with one Naknik and W 5.800-8.000 with two; 5 x W 250/300 = W 1.250/1.500.
 // Was [60, 120, 250, 400, 600], when all three paid W 6.000 at Mengmeester, more than the trade itself on day 3.
-const RANK_PAY = [25, 30, 60, 100, 150].map((w) => w * M);
+export const RANK_PAY = [25, 30, 60, 100, 150].map((w) => w * M); // js/top10.js pays its Dagdoel from this too
 // What tonight's mix and tomorrow's orders come to (gameplay audit G2, G3): tonight is what the crew can mix from the spice on the
 // shelves and the truck (nothing ordered today lands before the mix); spare means every order is covered.
 function supply(c) {
@@ -52,7 +52,7 @@ const GOALS = {
   // week one (lead designer P3, 2026-12-06): the loop in order, not three random chores (see GUIDED_DAYS below)
   buy: { r: 0, label: () => '<b>Buy</b>: order spice on the Kruidenbeurs', n: [1], kind: 'note', guided: true },
   mix: { r: 0, label: (n) => `<b>Mix</b>: ${n} kg of blend tonight (the Naknikim mix after dark, from the spice on the shelves)`, kind: 'night', guided: true, nOf: (c) => tens(supply(c).tonight), night: mixKg, past: mixPast }, // was "check the Mengkamer": paid for opening a tab
-  lever: { r: 0, label: (n, c, g) => '<b>Deliver</b>: ' + fedLabel(n, c, g) + ' (no raid: a new joint orders more than you can mix)', kind: 'night', guided: true, nOf: fedN, all: (c) => supply(c).spare, night: fedKg, past: fedPast }, // instead of "raid" when there is no spare blend (G2)
+  lever: { r: 0, label: (n, c, g) => (g && g.mix ? '<b>Mix and deliver</b>: ' + fedLabel(n, c, g) + ' (the Naknikim mix after dark, from the spice on the shelves; no raid: a new joint orders more than you can mix)' : '<b>Deliver</b>: ' + fedLabel(n, c, g) + ' (no raid: a new joint orders more than you can mix)'), kind: 'night', guided: true, nOf: fedN, all: (c) => supply(c).spare, night: fedKg, past: fedPast }, // instead of "raid" when there is no spare blend (G2)
   dag: { r: 0, label: (n, c) => (c && c.state.drives && Object.keys(c.state.drives).length ? '<b>Deliver or raid</b>: a delivery run, a Klusbord order, or take a joint' : '<b>Raid</b>: take a joint (the Oofmobiel is out front)'), n: [1], kind: 'poll', guided: true,
     val: (c) => { const t = c.econ.today().did; return t.rit || t.levering || (c.state.vandaag && c.state.vandaag.raid === c.econ.ensure().day) ? 1 : 0; } },
 };
@@ -81,9 +81,10 @@ export function createVandaag(deps) {
     if (v.g == null) v.g = v.day == null && !state.ngp ? 0 : GUIDED_DAYS; // a fresh game gets week one; an older save or New Game+ does not
     else if (v.g < GUIDED_DAYS && v.day !== d) v.g++; // (the same day again: a save with a retired goal re-rolls)
     const mk = (id) => { const G = GOALS[id], n = G.nOf ? safe(() => G.nOf(ctx), 0) : G.grow ? Math.ceil((Math.max(0, valOf(G)) + nFor(G)) / G.grow) * G.grow : nFor(G); return { id, n, base: G.kind === 'poll' && !G.abs ? valOf(G) : 0, prog: 0, done: false, ...(G.all && safe(() => G.all(ctx), false) ? { all: true } : {}) }; };
-    if (guided()) { const sp = safe(() => supply(ctx), null); v.day = d; v.bonus = false; v.goals = ['buy', sp && tens(sp.tonight) >= 10 ? 'mix' : null, !sp || sp.spare || tens(sp.can) < 10 ? 'dag' : 'lever'].filter(Boolean).map(mk); render(true); return; } // no blend to mix tonight: two goals; no spare blend: deliver, not raid (G2)
+    if (guided()) { const sp = safe(() => supply(ctx), null), mixOk = !!sp && tens(sp.tonight) >= 10, dag = !sp || sp.spare || tens(sp.can) < 10; v.day = d; v.bonus = false; v.goals = ['buy', mixOk && dag ? 'mix' : null, dag ? 'dag' : 'lever'].filter(Boolean).map(mk); if (mixOk && !dag) v.goals[1].mix = true; render(true); return; } // no blend to mix tonight: two goals; no spare blend: deliver, not raid (G2); mix and deliver are one night's work, so one goal that pays once (gameplay audit G3)
     const ok = Object.entries(GOALS).filter(([, G]) => !G.guided && r >= G.r && (!G.when || safe(() => G.when(ctx), false)) && (!G.nOf || safe(() => G.nOf(ctx), 0) >= 10));
     const must = ok.filter(([, G]) => G.must).map(([id]) => id), pool = ok.filter(([, G]) => !G.must).map(([id]) => id);
+    if (pool.includes('mixn') && pool.includes('full')) pool.splice(pool.indexOf(R() < 0.5 ? 'mixn' : 'full'), 1); // never both: the night's mix is what goes out in the morning, so it would pay twice (gameplay audit G3)
     const pick = must.slice(0, 1); // one chore at most (fix the van, pay the bills)
     const fresh = pool.filter((id) => GOALS[id].r === r); // at least one that fits the rank you just reached
     if (fresh.length && pick.length < 3) pick.push(fresh[Math.floor(R() * fresh.length)]);
@@ -101,6 +102,8 @@ export function createVandaag(deps) {
   function check() {
     if (!live()) return; const v = S(), d = econ.ensure().day;
     if (v.day !== d || v.goals.some((g) => !GOALS[g.id])) { roll(d); return; } // a goal that no longer exists (an older save): today's goals again
+    const dup = v.goals.find((g) => (g.id === 'mix' || g.id === 'mixn') && !g.done); // a save rolled before G3's fix: drop the Mix goal, Deliver pays for that night once
+    if (dup && v.goals.some((g) => (g.id === 'lever' || g.id === 'full') && !g.done)) { v.goals = v.goals.filter((g) => g !== dup); for (const g of v.goals) if (g.id === 'lever') g.mix = true; render(true); }
     let changed = false;
     for (const g of v.goals) {
       const G = GOALS[g.id]; if (!G || g.done) continue;
@@ -155,7 +158,7 @@ body.touch #vandaag{top:auto;bottom:auto;top:calc(150px + env(safe-area-inset-to
     const html = `<div class="vd-h"><img src="./assets/face_shooki_sq.jpg" alt=""><div class="vd-t">Shooki · vandaag<b>${done === v.goals.length ? 'Klaar voor vandaag!' : guided() ? `Week one · day ${v.g + 1} of ${GUIDED_DAYS}` : 'Three things for today'}</b></div><div class="vd-n">${done}/${v.goals.length}</div></div>
       <ul>${v.goals.map((g) => { const G = GOALS[g.id], cnt = G.kind === 'night' ? (g.done ? '' : ' <em>counts at the morning report</em>') : g.n > 1 && !g.done && !G.money ? ` <em>${G.abs ? Math.min(g.n, Math.max(0, valOf(G))) : g.prog}/${g.n}</em>` : ''; return `<li class="${g.done ? 'ok' : ''}${popId === g.id ? ' pop' : ''}"><i></i><span>${G.label(g.n, ctx, g)}${cnt}</span><small>${g.done ? '' : '+' + fmt(w)}</small></li>`; }).join('')}</ul>
       ${deps.extra ? deps.extra() : ''}
-      <div class="vd-f">${guided() ? `<b>Buy → mix → ${loop()}.</b> That's the whole trade, bro. ` : ''}${v.bonus ? `All three done${v.streak > 1 ? `, ${v.streak} days in a row` : ''}. New goals tomorrow.` : `All three: +${fmt(w * 2)} bonus. New ones every market day.`}</div>`;
+      <div class="vd-f">${guided() ? `<b>Buy → mix → ${loop()}.</b> That's the whole trade, bro. ` : ''}${v.bonus ? `All done${v.streak > 1 ? `, ${v.streak} days in a row` : ''}. New goals tomorrow.` : `All ${v.goals.length === 3 ? 'three' : 'of them'}: +${fmt(w * 2)} bonus. New ones every market day.`}</div>`;
     if (el.style.display !== 'block') el.style.display = 'block';
     if (innerWidth <= 600 && innerHeight > innerWidth) { // a phone held upright: under the objective box, clear of SHMOKIA
       const ob = document.getElementById('objective'); let bot = 0; if (ob && ob.style.opacity !== '0') for (const e of [ob, ...ob.querySelectorAll('*')]) { const r = e.getBoundingClientRect(); if (r.height) bot = Math.max(bot, r.bottom); } const dsE = document.getElementById('dstrip'); if (dsE && dsE.style.display === 'block') bot = Math.max(bot, dsE.getBoundingClientRect().bottom); const y = Math.round(bot ? bot + 14 : 110) + 'px';
