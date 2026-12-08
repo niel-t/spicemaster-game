@@ -48,7 +48,7 @@ const CAST = [
 ];
 
 const TRUUS_TIPS = [
-  'When a Lampas stops walking and raises his gun, he\'s about to fire. Get behind something solid. A counter. Not a table.',
+  'When a Lampas gun flashes white, he\'s about to fire. Get behind something solid. A counter. Not a table.',
   'Shift makes you run, and running is loud. In a quiet joint, walk.',
   'Reload when it\'s quiet, not when they\'re in your face. Press R twice and hit the green: no fumbling.',
   'The Lampas sleep in on Sundays. The spice market doesn\'t.',

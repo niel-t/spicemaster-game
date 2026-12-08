@@ -246,14 +246,14 @@ export function initMission(ctx) {
     // the level's own backdrop (houses across the street, the neighbours): everything that lies wholly outside the building and
     // its stretch of street. A raid fought in the district street (enter opts.inStreet) hides it: the district is the backdrop.
     outer = new THREE.Group(); { const bb = new THREE.Box3(), x0 = OX + 0.2, x1 = OX + W - 0.2, z1 = Math.max(def.bounds[3], 0) + 2.5;
-      for (const o of root.children.slice()) { if (o.isLight || o === van || o === flashL || o === flashSp || o.userData.foe) continue; let skinned = false; o.traverse((c) => { if (c.isSkinnedMesh) skinned = true; }); if (skinned) continue; /* people: never backdrop, and their boxes are slow to work out */ bb.setFromObject(o); if (bb.isEmpty()) continue;
+      for (const o of root.children.slice()) { if (o.isLight || o === van || o === flashL || o === flashSp || o.userData.foe || o.userData.kit) continue; let skinned = false; o.traverse((c) => { if (c.isSkinnedMesh) skinned = true; }); if (skinned) continue; /* people: never backdrop, and their boxes are slow to work out */ bb.setFromObject(o); if (bb.isEmpty()) continue;
         if (bb.max.x < x0 || bb.min.x > x1 || bb.min.z > z1 || bb.max.z < Z0 - 0.2) outer.add(o); } }
     root.add(outer);
     { // frame-rate pass 2026-12-08: merge the static props by look (a raid drew ~850 times a frame, mostly little boxes). People and
       // the van (it drives up) stay out; anything else that moves, breaks, hides or changes colour later (doors swinging, glass,
       // barrels, loot, a level's own props) is handed back by levelMerge.tick() the frame it changes and drawn on its own again.
       const own = new Set([van, flashL, flashSp]);
-      root.traverse((o) => { if (o.isSkinnedMesh || o.userData.foe) for (let p = o; p && p !== root; p = p.parent) own.add(p); }); // people and their kit
+      root.traverse((o) => { if (o.isSkinnedMesh || o.userData.foe || o.userData.kit) for (let p = o; p && p !== root; p = p.parent) own.add(p); }); // people and their kit
       levelMerge = M.levelMerge = mergeLevel([root, outer], (o) => own.has(o)); }
     Object.assign(M, { enemies, doors, glass, barrels, lootCrates, L, G, level: def.id, def, W, H, Z0 });
   }
@@ -266,7 +266,7 @@ export function initMission(ctx) {
     // the scene still draws with (the street shares character bodies, weapons and textures). A cache that only raids use is
     // freed too; three.js uploads it again on its next use.
     for (const o of [flashL, flashSp, arrow, meterHit, nadeRing]) if (o.parent === root) root.remove(o);
-    const keep = new Set([partGeo, decalGeo, ...tracerG, ...tracerM, ...bloodMs, casingM, shellM, laserM, ...gibMats.values(), scene.environment, scene.background]);
+    const keep = new Set([partGeo, decalGeo, ...tracerG, ...tracerM, ...bloodMs, casingM, shellM, laserM, glintM, glintM.map, ...gibMats.values(), scene.environment, scene.background]);
     const mats = (o) => (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []);
     const texOf = (m, f) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) f(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) f(v); } };
     scene.traverse((o) => { if (o.geometry) keep.add(o.geometry); for (const m of mats(o)) { keep.add(m); texOf(m, (t) => keep.add(t)); } });
@@ -409,7 +409,7 @@ export function initMission(ctx) {
   const loudOf = (id) => (quiet(id) ? WD.silenced.loud : WD[id].loud);
   const sndOf = (id) => (quiet(id) ? 'silenced' : WD[id].snd);
   const EASY = { hp: 3, react: 1.9, espr: 0.17, ebSpd: 15, vision: 9, cone: 0.85, ecd: 1.5, regen: 7 };
-  const TIPS = ['Yellow cones show where they are looking. Stay out of them to sneak up.', 'A Lampas who stops and raises his gun is about to fire. Get behind a counter, a bar or a rack.', 'Counters, bars, slot machines, racks and crates stop bullets. Tables and sofas don\'t.', 'Stand still for accurate shots. Running throws your aim off.', 'Run into a door to swing it. A fast door knocks people flat.', 'The Maboota knocks people down. Hit a downed Lampas again to finish him.', 'Magazine and pocket both empty? Attack again to throw the gun. It knocks people down.', 'Shoot the red barrels. Stand back.', 'Glass stops you, not bullets. And they can see you through it.', 'Gunshots wake up the whole floor. The Maboota is quiet.', 'Press R while reloading: hit the green window for an instant reload. Miss it and the gun jams.', 'Sprinting (Shift) is loud. Every Lampas nearby hears your footsteps.', 'Grab (E) a Lampas gun of the same calibre to strip its rounds into your pocket.'];
+  const TIPS = ['Yellow cones show where they are looking. Stay out of them to sneak up.', 'A white glint on a Lampas gun means he fires in a moment. Get behind a counter, a bar or a rack.', 'Counters, bars, slot machines, racks and crates stop bullets. Tables and sofas don\'t.', 'Stand still for accurate shots. Running throws your aim off.', 'Run into a door to swing it. A fast door knocks people flat.', 'The Maboota knocks people down. Hit a downed Lampas again to finish him.', 'Magazine and pocket both empty? Attack again to throw the gun. It knocks people down.', 'Shoot the red barrels. Stand back.', 'Glass stops you, not bullets. And they can see you through it.', 'Gunshots wake up the whole floor. The Maboota is quiet.', 'Press R while reloading: hit the green window for an instant reload. Miss it and the gun jams.', 'Sprinting (Shift) is loud. Every Lampas nearby hears your footsteps.', 'Grab (E) a Lampas gun of the same calibre to strip its rounds into your pocket.'];
   // weapon models live in weapons.js (grip origin, barrel +Z); the mods pick the variant (suppressor, extended mag)
   const weaponMesh = (id) => buildWeapon(id, { quiet: quiet(id), xmag: hasMod('xmag') });
   const isHeldGun = (id) => { const k = weaponKind(id); return k === 'pistol' || k === 'smg' || k === 'rifle'; };
@@ -841,6 +841,9 @@ export function initMission(ctx) {
   // sight lines (Neon Vice, Easy): a red laser while a gunman aims at you, and yellow vision cones on the floor, cut off by walls.
   // Heists keep their own rule: cones only with Kevin's floor plan (HEIST.cased), no lasers.
   const SHOW_LASERS = false, SHOW_CONES = true; // red aim lasers off again on Tristan's word (2026-11-27); the cones stay for sneaking
+  // the tell (gameplay audit R1): a white glint on a gunman's muzzle for the last TELL seconds before each shot, so a shot can be
+  // dodged or covered; the first shot of a fight also clicks. Heists too: it is about reading the fight, not intel.
+  const SHOW_TELL = true, TELL = 0.3;
   const CONE_N = 13, CONE_COL = { idle: 0xffd84d, patrol: 0xffd84d, search: 0xff7320, distract: 0x66ff80 };
   const visConeM = () => new THREE.MeshBasicMaterial({ color: CONE_COL.idle, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
   function rayLen(x, z, sa, ca, max) { // how far a guard sees along a ray: walls, racks and closed doors stop it (glass and low furniture don't)
@@ -875,6 +878,7 @@ export function initMission(ctx) {
       f.cone.material.color.setHex(CONE_COL[f.state] || CONE_COL.idle);
     }
   }
+  const glintM = new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.18, 'rgba(255,245,210,0.9)'); r.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); for (const [x, y] of [[32, 0], [35, 29], [64, 32], [35, 35], [32, 64], [29, 35], [0, 32], [29, 29]]) g.lineTo(x, y); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); // the tell's star, shared by every gunman
   const laserM = new THREE.MeshBasicMaterial({ color: 0xff1030, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
   const shieldM = lam({ color: 0xc8783a, emissive: 0x2a1004 }), shieldRimM = lam({ color: 0xe8a33d });
   // spawn entry: [cell x, cell z, weapon, facing, room, boss, extra]; extra is an enemy type name (FOE_TYPES) or { type, cap, shield, argue }
@@ -890,8 +894,9 @@ export function initMission(ctx) {
     const p = FT ? makePerson({ ...FT.look, skin: FT.look.head.skin, ps2: FT.ps2 && LOOKS[FT.ps2] }) : makePerson({ head, ballcap: opt && 'cap' in opt ? opt.cap : boss && bl.cap !== undefined ? bl.cap : i % 5 === 2 ? (def.foeCap ?? 0xff7a1a) : undefined, front: boss ? (bl.front ?? '#f2efe6') : look.front, shirt, pants: boss ? (bl.pants ?? 0xf2efe6) : look.pants, shoes: 0x111111, wrap: boss ? bl.wrap : look.wrap, belt: boss ? bl.belt : look.belt, belly: boss ? (bl.belly ?? 1.2) : (i % 3) * 0.4, skin, chain: boss || i % 4 === 1, scale: boss ? 1.08 : 1, lampas: !boss, suit: !!boss });
     scene.remove(p); root.add(p);
     const hand = new THREE.Group(); hand.position.set(0, -0.68, 0.05); p.userData.arms[0].add(hand);
-    const laser = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 1), laserM.clone()); laser.visible = false; root.add(laser);
-    p.userData.foe = { id: i, spawn: [x, z, rot, w], room, boss: !!boss, type: type || null, wave: !!(opt && opt.wave), hand, laser, skin, shirt, pers: ['rush', 'careful', 'normal'][i % 3], mass: FT ? FT.mass : boss ? 2.6 : 1 + (i % 3) * 0.15 };
+    const laser = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 1), laserM.clone()); laser.visible = false; laser.userData.kit = true; root.add(laser);
+    const glint = new THREE.Sprite(glintM); glint.visible = false; glint.renderOrder = 5; glint.userData.kit = true; root.add(glint); // kit: a gunman's own, never merged or moved to the backdrop
+    p.userData.foe = { id: i, spawn: [x, z, rot, w], room, boss: !!boss, type: type || null, wave: !!(opt && opt.wave), hand, laser, glint, skin, shirt, pers: ['rush', 'careful', 'normal'][i % 3], mass: FT ? FT.mass : boss ? 2.6 : 1 + (i % 3) * 0.15 };
     p.userData.bubble = bubble(); p.add(p.userData.bubble); p.userData.bubble.position.set(0, 2.5, 0);
     // Paravim extras: { shield: true } carries a copper tray that stops bullets from the front; { argue: 'a' } pairs up two who bicker (and see nothing)
     if (opt && opt.shield) { const sh = new THREE.Group(); const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 22), shieldM); tray.rotation.x = Math.PI / 2; sh.add(tray);
@@ -1703,7 +1708,7 @@ export function initMission(ctx) {
   }
   function knockOut(e) {
     const f = e.userData.foe, u = e.userData; if (!f.alive) return;
-    f.alive = false; f.ko = true; f.body = false; f.vx = f.vz = 0; f.laser.visible = false; setFoeWeapon(e, null); poseDown(e, 1);
+    f.alive = false; f.ko = true; f.body = false; f.vx = f.vz = 0; f.laser.visible = f.glint.visible = false; setFoeWeapon(e, null); poseDown(e, 1);
     say(u.bubble, 'Zzz...', '#9fb0d8'); popup(e.position, 'SLAAPGREEP', '#9fb0d8', true); beep(220, 0.06, 'triangle', 0.04); beep(140, 0.12, 'sine', 0.03);
     HS.kos++; R.score += 150; P.fireT = 0.5;
     if (HS.fixer === e) HS.fixer = null;
@@ -1821,7 +1826,7 @@ export function initMission(ctx) {
       if (f.type && FOE_TYPES[f.type].phase2) f.dodge = FOE_TYPES[f.type].dodge;
       f.hp0 = f.hp; // the boss bar's length
       setFoeWeapon(e, off || pend ? null : w);
-      e.position.set(OX + x, 0, Z0 + z); e.rotation.y = r; e.visible = !off && !pend; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = false; f.grazed = 0; f.blind = 0;
+      e.position.set(OX + x, 0, Z0 + z); e.rotation.y = r; e.visible = !off && !pend; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = f.glint.visible = false; f.grazed = 0; f.blind = 0;
     }
     for (const it of items) root.remove(it.g, it.ring); items.length = 0;
     if (!VISIT) for (const t of tableGuns) { dropItem(t.id, new THREE.Vector3(t.x, 0, t.z)); const it = items[items.length - 1]; if (!it) continue; it.rest = t.y; it.g.position.y = t.y; it.g.rotation.y = t.ry; it.age = 2; } // the guns lying on the tables
@@ -2163,7 +2168,7 @@ export function initMission(ctx) {
   }
   function killEnemy(e, type, dir) {
     const f = e.userData.foe; if (!f.alive) return;
-    f.alive = false; f.down = 0; f.wind = 0; f.laser.visible = false; e.userData.bubble.visible = false;
+    f.alive = false; f.down = 0; f.wind = 0; f.laser.visible = f.glint.visible = false; e.userData.bubble.visible = false;
     if (f.shield) dropShield(e, dir);
     if (LV.paravim) wraak(e);
     if (f.weapon) { dropItem(f.weapon, e.position, dir[0] * 3, dir[1] * 3); setFoeWeapon(e, null); }
@@ -2200,7 +2205,7 @@ export function initMission(ctx) {
   function knockdown(e, dir) {
     const f = e.userData.foe; if (!f.alive) return;
     if (f.boss) { stagger(e, dir); hitEnemy(e, 'door', dir, 1); return; }
-    f.down = 3.0; f.vx = dir[0] * 4; f.vz = dir[1] * 4; f.wind = 0; f.laser.visible = false;
+    f.down = 3.0; f.vx = dir[0] * 4; f.vz = dir[1] * 4; f.wind = 0; f.laser.visible = f.glint.visible = false;
     if (f.shield) dropShield(e, dir); // kick a tray bearer over and the tray goes flying
     if (f.weapon) { dropItem(f.weapon, e.position, dir[0] * 3, dir[1] * 3); setFoeWeapon(e, null); }
     e.rotation.y = Math.atan2(-dir[0], -dir[1]); f.state = 'chase'; sfx('hit'); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); rag.start(e, 5.5, dir, { down: true }); // floored, limbs and all: AFMAKEN with ACTIE (or SLAAN) before he gets up
@@ -2732,6 +2737,13 @@ export function initMission(ctx) {
     f.laser.visible = true; f.laser.scale.z = len; f.laser.position.set(from.x + Math.sin(a) * len / 2, 1.25, from.z + Math.cos(a) * len / 2); f.laser.rotation.y = a;
     f.laser.material.opacity = 0.3 + (f.react < 0.35 ? 0.5 : 0);
   }
+  const glintAt = new THREE.Vector3();
+  function tellOn(e, k) { // the tell (R1): k 0..1 as the shot nears. The glint sits on the gun's muzzle, or just ahead of the hand
+    const f = e.userData.foe, hd = e.userData.hold, gunM = hd && hd.gun, a = e.rotation.y;
+    let on = false; for (let q = gunM; q; q = q.parent) if (q === e) { on = true; break; } // the held gun, if it is really in his hand
+    if (on && gunM.userData.muzzle) gunM.userData.muzzle.getWorldPosition(glintAt); else glintAt.set(e.position.x + Math.sin(a) * 0.6, 1.25, e.position.z + Math.cos(a) * 0.6);
+    f.glint.position.copy(glintAt); f.glint.scale.setScalar(0.22 + 0.38 * k + Math.sin(R.time * 40) * 0.04); f.glint.visible = true;
+  }
   function spot(e) { // Neon Vice spot(): whoever sees you calls the others within 5 m
     heistAlarm(35, 'SPOTTED!');
     for (const o of enemies) { const of = o.userData.foe; if (o === e || !of.alive || of.down > 0 || of.state === 'chase') continue;
@@ -2755,7 +2767,7 @@ export function initMission(ctx) {
     rag.joltTick(e, dt);
     if (f.flinch > 0) { f.flinch -= dt; u.body.rotation.x = f.flinch > 0 ? -Math.sin(f.flinch / 0.24 * Math.PI) * 0.32 : 0; } // rocks back from the hit
     if (f.dazeT > 0) { f.dazeT -= dt; f.wind = 0; f.cd = Math.max(f.cd, 0.2); f.react = Math.max(f.react, 0.3); u.body.rotation.z = f.dazeT > 0 ? Math.sin(f.dazeT * 16) * 0.12 * Math.min(1, f.dazeT * 3) : 0; if (f.dazeT <= 0) f.daze = 0; } // reeling from a Maboota hit: no swing, no shot
-    f.cd -= dt; f.laser.visible = false;
+    f.cd -= dt; f.laser.visible = f.glint.visible = false;
     const wid = f.weapon || 'fists', W2 = WD[wid];
     const pp = player.position, dx = pp.x - e.position.x, dz = pp.z - e.position.z, dist = Math.hypot(dx, dz) || 0.001, ang = Math.atan2(dx, dz);
     let see = false;
@@ -2811,6 +2823,8 @@ export function initMission(ctx) {
             if (dist > want + 1.5) { tvx = dx / dist * 2.2; tvz = dz / dist * 2.2; } else if (dist < want - 1.5 && f.pers !== 'rush') { tvx = -dx / dist * 1.8; tvz = -dz / dist * 1.8; }
             f.strT -= dt; if (f.strT <= 0) { f.strT = 0.7 + Math.random() * 0.9; f.strD = Math.random() < 0.5 ? -1 : 1; } if (f.pers === 'rush') { tvx += dz / dist * 1.5 * f.strD; tvz -= dx / dist * 1.5 * f.strD; }
             laserTo(e, e.rotation.y);
+            const tts = Math.max(f.react, f.cd); // seconds to the next shot, once he faces you
+            if (SHOW_TELL && tts < TELL && Math.abs(angDiff(e.rotation.y, face)) < 0.6) { tellOn(e, 1 - Math.max(0, tts) / TELL); if (!f.tellS && f.react > 0 && dist < 12) beep(1900, 0.04, 'triangle', 0.02); f.tellS = true; } else if (tts >= TELL) f.tellS = false;
             if (f.react <= 0 && f.cd <= 0 && Math.abs(angDiff(e.rotation.y, face)) < 0.22) { fireGun(e.position, e.rotation.y, wid, false, false, e); f.cd = W2.ecd * EASY.ecd; f.atkT = 0.1; } } }
         else if (!W2.melee && f.pers === 'careful' && f.seeT < 2.2) { face = Math.atan2(f.lkx - e.position.x, f.lkz - e.position.z); f.react = Math.max(f.react, 0.2); if (f.seeT < 1.2) laserTo(e, e.rotation.y); }
         else { if (f.seeT < 6) goTo(f.lkx || pp.x, f.lkz || pp.z, W2.melee ? 3.2 : 2.6); else { f.state = 'search'; f.sx = f.lkx; f.sz = f.lkz; f.searchT = 0; f.path = null; } f.react = Math.max(f.react, 0.35); }
