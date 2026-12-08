@@ -425,6 +425,12 @@ export function initMission(ctx) {
   // per gun (the rest keep EASY.ebSpd). sidearm: a dying Lampas sometimes leaves a pistol of that calibre with a few rounds when Eddy
   // carries a gun of it that his men don't (.22 and 12-gauge drop anyway). crate: share of a magazine of every bought calibre in a loot crate.
   // calm: seconds with no Lampas hunting Eddy before hearts regenerate.
+  // gameplay audit R10: the tray-shield man (spawn extra { shield: true }; Act 2 from Kombucha-kwartier, Act 3, all of De Zandwijk). The tray stops
+  // bullets from the front (arc: how far round it covers, as -cos of the angle); he turns slowly (turn rad/s while hunting, others 8) and walks at
+  // spd of normal pace, so walking a tight circle round him (under ~3 m) or catching him busy with the others gets you his side or back. hp: damage
+  // the tray soaks from the front (arsenal.js DMG per bullet, shells capped by SHELL_CAP) before it buckles: a Makarov magazine and then some, five
+  // .357 rounds, three AWP shots. A grenade, a Maboota reel (he stops turning), a second Maboota hit, a door or a thrown gun still take it away.
+  const SHIELD = { turn: 1.4, spd: 0.75, hp: 10, arc: 0.45 };
   const AI_TUNE = { lead: { careful: 0.5, normal: 0.3, rush: 0 }, leadCap: 6, ebSpd: { revolver: 21, m16: 24, goldak: 24, awp: 30 }, sidearm: { '9mm': 'cz' }, sidearmP: 0.3, sidearmN: [4, 8], crate: 0.5, calm: 3 };
   const TIPS = ['Yellow cones show where they are looking. Stay out of them to sneak up.', 'A white glint on a Lampas gun means he fires in a moment. Get behind a counter, a bar or a rack.', 'Counters, bars, slot machines, racks and crates stop bullets. Tables and sofas don\'t.', 'Stand still for accurate shots. Running throws your aim off.', 'Run into a door to swing it. A fast door knocks people flat.', 'The Maboota knocks people down. Hit a downed Lampas again to finish him.', 'Magazine and pocket both empty? Attack again to throw the gun. It knocks people down.', 'Shoot the red barrels. Stand back.', 'Glass stops you, not bullets. And they can see you through it.', 'Gunshots wake up the whole floor. The Maboota is quiet.', 'Press R while reloading: hit the green window for an instant reload. Miss it and the gun jams.', 'Sprinting (Shift) is loud. Every Lampas nearby hears your footsteps.', 'Grab (E) a Lampas gun of the same calibre to strip its rounds into your pocket.'];
   // weapon models live in weapons.js (grip origin, barrel +Z); the mods pick the variant (suppressor, extended mag)
@@ -899,7 +905,7 @@ export function initMission(ctx) {
   }
   const glintM = new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.18, 'rgba(255,245,210,0.9)'); r.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); for (const [x, y] of [[32, 0], [35, 29], [64, 32], [35, 35], [32, 64], [29, 35], [0, 32], [29, 29]]) g.lineTo(x, y); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); // the tell's star, shared by every gunman
   const laserM = new THREE.MeshBasicMaterial({ color: 0xff1030, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-  const shieldM = lam({ color: 0xc8783a, emissive: 0x2a1004 }), shieldRimM = lam({ color: 0xe8a33d });
+  const shieldM = lam({ color: 0xd8883a, emissive: 0x4a2008 }), shieldRimM = lam({ color: 0xe8a33d }), shieldDentC = new THREE.Color(0x8a1a10);
   // spawn entry: [cell x, cell z, weapon, facing, room, boss, extra]; extra is an enemy type name (FOE_TYPES) or { type, cap, shield, argue }
   function spawnEnemies(def) { def.spawns.forEach(([x, z, w, rot, room, boss, opt], i) => {
     if (typeof opt === 'string') opt = { type: opt };
@@ -918,8 +924,8 @@ export function initMission(ctx) {
     p.userData.foe = { id: i, spawn: [x, z, rot, w], room, boss: !!boss, type: type || null, wave: !!(opt && opt.wave), hand, laser, glint, skin, shirt, pers: ['rush', 'careful', 'normal'][i % 3], mass: FT ? FT.mass : boss ? 2.6 : 1 + (i % 3) * 0.15 };
     p.userData.bubble = bubble(); p.add(p.userData.bubble); p.userData.bubble.position.set(0, 2.5, 0);
     // Paravim extras: { shield: true } carries a copper tray that stops bullets from the front; { argue: 'a' } pairs up two who bicker (and see nothing)
-    if (opt && opt.shield) { const sh = new THREE.Group(); const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 22), shieldM); tray.rotation.x = Math.PI / 2; sh.add(tray);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 6, 22), shieldRimM); sh.add(rim); sh.position.set(0.05, 1.12, 0.42); p.add(sh); p.userData.foe.shieldM = sh; p.userData.foe.shieldK = true; }
+    if (opt && opt.shield) { const sh = new THREE.Group(); const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 22), shieldM.clone()); sh.userData.tray = tray; /* his own copy: it reddens as it takes hits (R10) */ tray.rotation.x = Math.PI / 2; sh.add(tray);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 6, 22), shieldRimM); sh.add(rim); tray.userData.kit = rim.userData.kit = true; /* kit: the frame-rate merge would freeze the tray where he stood (R10) */ sh.position.set(0.05, 1.18, 0.44); sh.rotation.x = -0.75; sh.scale.setScalar(1.15); p.add(sh); /* tipped back and a bit bigger: from the top-down camera a disc, not an edge (R10) */ p.userData.foe.shieldM = sh; p.userData.foe.shieldK = true; }
     if (opt && opt.argue) p.userData.foe.argueK = opt.argue;
     if (opt && opt.paraSkip) p.userData.foe.paraSkip = true; // De Gouden Molen: with the Paravim settled, Ras's men keep these away
     if (opt && opt.route) p.userData.foe.route = opt.route.map(([rx, rz, wait, fa]) => ({ x: OX + rx, z: Z0 + rz, wait: wait || 0, face: fa })); // a patrol round ({ route: [[x, z, wait, face], ...] }), torch sweeping the room
@@ -1059,7 +1065,12 @@ export function initMission(ctx) {
   function shieldBlocks(e, b) { // a bullet coming at the tray side of a shield bearer
     const f = e.userData.foe; if (!f.shield || f.down > 0) return false;
     const fx = Math.sin(e.rotation.y), fz = Math.cos(e.rotation.y);
-    return -(b.dx * fx + b.dz * fz) > 0.45;
+    return -(b.dx * fx + b.dz * fz) > SHIELD.arc;
+  }
+  function shieldHit(e, b, dir) { // the tray soaks the bullet's damage (R10): it reddens, and at 0 it buckles and drops
+    const f = e.userData.foe; f.shHp -= bulletDmg(b, e);
+    if (f.shHp <= 0) { dropShield(e, dir); stagger(e, dir); return; }
+    if (f.shieldM) f.shieldM.userData.tray.material.color.copy(shieldM.color).lerp(shieldDentC, 1 - f.shHp / SHIELD.hp);
   }
   function dropShield(e, dir) {
     const f = e.userData.foe; if (!f.shield) return; f.shield = false; if (f.shieldM) f.shieldM.visible = false;
@@ -1902,7 +1913,7 @@ export function initMission(ctx) {
       const pend = f.wave && !off; // backup: waits off-map until the alarm (waveTick brings it in)
       Object.assign(f, { alive: !off, down: 0, hp: (f.type ? FOE_TYPES[f.type].hp : f.boss ? 2 + (LV.foeHp || 1) - 1 : (LV.foeHp || 1)) + Math.min(2, state.ngp || 0) /* New Game+: tougher every round */, dodgeT: 0, named: false, leanT: 0, flinch: 0, state: 'idle', react: 0, cd: 0, wind: 0, seeT: 99, path: null, pathT: 0, sx: 0, sz: 0, searchT: 0, turnT: Math.random() * 3, ta: r, vx: 0, vz: 0, vy: 0, y: 0, spin: 0, lkx: 0, lkz: 0, found: false, saw: false, wary: false, aiming: false, strT: 0, strD: 1, atkT: 0, body: false, mvx: 0, mvz: 0, headless: false, fountain: 0, smear: 0 });
       f.pend = pend; f.waveW = w; if (pend) f.alive = false;
-      Object.assign(f, { rage: 0, seen: false, phase: 1, argue: f.argueK || null, shield: !!f.shieldK }); if (f.shieldM) f.shieldM.visible = f.shield && !off;
+      Object.assign(f, { rage: 0, seen: false, phase: 1, argue: f.argueK || null, shield: !!f.shieldK, shHp: SHIELD.hp }); if (f.shieldM) { f.shieldM.visible = f.shield && !off; f.shieldM.userData.tray.material.color.copy(shieldM.color); }
       if (LV.paravim) f.wary = true; // always angry
       f.res = false; if (f.reserve) { f.res = !off; f.alive = false; e.visible = false; setFoeWeapon(e, null); }
       if (f.type && FOE_TYPES[f.type].phase2) f.dodge = FOE_TYPES[f.type].dodge;
@@ -1923,7 +1934,7 @@ export function initMission(ctx) {
     Object.assign(state.ammo, R.ammoAtStart); Object.assign(state.pool, R.poolAtStart);
     for (const t of tasks) { t.done = !!done || !!VISIT; if (t.reset) t.reset(t.done); }
     smoke.clear(); for (const n of nades) root.remove(n.g); nades.length = 0; for (const c of clouds) root.remove(c.m); clouds.length = 0; sightCap = Infinity; if (levelReset) levelReset(); waveReset();
-    Object.assign(R, { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, hitShots: 0, unseen: 0, bonus: null, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, foes: Math.max(1, alive().length + pendingN()) });
+    Object.assign(R, { score: 0, shieldSeen: false, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, hitShots: 0, unseen: 0, bonus: null, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, foes: Math.max(1, alive().length + pendingN()) });
     if (R.loadoutAtStart) state.loadout = JSON.parse(JSON.stringify(R.loadoutAtStart)); // a restart puts back the kit you came in with
     loadKit(); P.rl = null;
     Object.assign(P, { hp: EASY.hp + Math.min(3, pk('tough')), maxhp: EASY.hp + Math.min(3, pk('tough')), armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), helm: state.loadout.helmet ? HELMET.hits : 0, helmWorn: !!state.loadout.helmet, plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, calmAt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
@@ -2797,7 +2808,7 @@ export function initMission(ctx) {
         const dir = [b.dx, b.dz];
         if (b.byPlayer) {
           for (const e of enemies) { const f = e.userData.foe; if (!e.visible || b.hit.has(e)) continue;
-            if (f.alive) { const r = f.down > 0 ? 0.5 : 0.42; if (Math.hypot(e.position.x - nx, e.position.z - nz) < r) { if (shieldBlocks(e, b)) { sparks(nx, 1.1, nz, undefined, 8); popup(e.position, 'TING!', '#e8a33d'); sfx('thud'); gone = true; break; } if (tryDodge(e, b)) continue; R.hits++; if (b.shot && !b.shot.hit) { b.shot.hit = true; R.hitShots++; } b.hit.add(e); if (WD[b.id] && WD[b.id].weak && !f.boss && f.down <= 0 && !f.grazed) { f.grazed = 1; stagger(e, dir); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); popup(e.position, 'WINGED!', '#ffd36b'); } else if (f.down > 0) killEnemy(e, b.id, dir); else { const d = bulletDmg(b, e); if (d > 0) hitEnemy(e, b.id, dir, d); } markHit(e, !f.alive); if (--b.pierce <= 0) { gone = true; break; } } }
+            if (f.alive) { const r = f.down > 0 ? 0.5 : 0.42; if (Math.hypot(e.position.x - nx, e.position.z - nz) < r) { if (shieldBlocks(e, b)) { sparks(nx, 1.1, nz, undefined, 8); popup(e.position, 'TING!', '#e8a33d'); sfx('thud'); shieldHit(e, b, dir); gone = true; break; } if (tryDodge(e, b)) continue; R.hits++; if (b.shot && !b.shot.hit) { b.shot.hit = true; R.hitShots++; } b.hit.add(e); if (WD[b.id] && WD[b.id].weak && !f.boss && f.down <= 0 && !f.grazed) { f.grazed = 1; stagger(e, dir); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); popup(e.position, 'WINGED!', '#ffd36b'); } else if (f.down > 0) killEnemy(e, b.id, dir); else { const d = bulletDmg(b, e); if (d > 0) hitEnemy(e, b.id, dir, d); } markHit(e, !f.alive); if (--b.pierce <= 0) { gone = true; break; } } }
             else if (Math.hypot(e.position.x - nx, e.position.z - nz) < 0.45) { b.hit.add(e); rag.poke(e, FORCE[b.id] || 4, dir); const kk = (FORCE[b.id] || 4) * 0.45 / f.mass; f.vx += b.dx * kk; f.vz += b.dz * kk; f.spin = (f.spin || 0) + rnd(-2, 2); bloodBurst(e.position, dir, 8, 2.5, 0.3); floorDecal(nx + b.dx * 0.4, nz + b.dz * 0.4, rnd(0.3, 0.5), Math.random() * 6); } }
         } else if (!P.dead && Math.hypot(player.position.x - nx, player.position.z - nz) < 0.38) { hurtPlayer(dir, b.id); gone = true; }
       }
@@ -2883,7 +2894,7 @@ export function initMission(ctx) {
       const bd = o.position.distanceTo(e.position); if (bd < EASY.vision * 0.8 && Math.abs(angDiff(e.rotation.y, Math.atan2(o.position.x - e.position.x, o.position.z - e.position.z))) < EASY.cone && los(e.position, o.position)) {
         of.found = true; f.wary = true; f.state = 'search'; f.sx = o.position.x; f.sz = o.position.z; f.searchT = 0; f.path = null; popup(e.position, 'BODY!', '#ffd36b'); sfx('alert'); say(u.bubble, 'Hé! Ze hebben Kees vermoord!', '#ff7a1a'); break; } }
     if (see) { if (f.state !== 'chase') { spot(e); f.state = 'chase'; f.react = (W2.melee ? 0.2 : 0.5 + Math.random() * 0.25) * EASY.react * (1 + 0.15 * pk('sense')) * (LV.paravim ? PARA.react : 1); f.seen = true; f.argue = null; say(u.bubble, FT ? pickLine(FT, 'alert') : (LV.alertLines || ALERT_LINES)[Math.floor(Math.random() * (LV.alertLines || ALERT_LINES).length)], FT ? '#ffd36b' : '#ff7a1a'); if (FT && !f.named && !FT.harmless) { f.named = true; banner(FT.name, (FT.title || 'Mini-boss') + ' · ' + pickLine(FT, 'alert'), 2.2); bars(1.6); slowmo(0.5, 0.35, true); }
-      if (f.boss && !FT && !f.named) { f.named = true; banner(bossName().toUpperCase(), 'De baas van de zaak. ' + (LV.text.bossTitle || ''), 2.2); bars(1.6); slowmo(0.5, 0.35, true); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; f.saw = true; }
+      if (f.boss && !FT && !f.named) { f.named = true; banner(bossName().toUpperCase(), 'De baas van de zaak. ' + (LV.text.bossTitle || ''), 2.2); bars(1.6); slowmo(0.5, 0.35, true); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); if (f.shield && !R.shieldSeen) { R.shieldSeen = true; setTimeout(() => { if (f.alive && f.shield) popup(e.position, 'TRAY SHIELD: GO ROUND HIM', '#e8a33d', true); }, 500); } } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; f.saw = true; }
     else f.seeT += dt;
     if (P.dead && f.state === 'chase') f.state = 'idle';
     let tvx = 0, tvz = 0, face = null;
@@ -2934,7 +2945,8 @@ export function initMission(ctx) {
       if (f.wind <= 0) { f.atkT = 0.2; f.cd = 0.8; sfx('swing'); const d2 = Math.hypot(pp.x - e.position.x, pp.z - e.position.z);
         if (!P.dead && d2 < 1.25 && Math.abs(angDiff(e.rotation.y, Math.atan2(pp.x - e.position.x, pp.z - e.position.z))) < 1.1) { const hd = [(pp.x - e.position.x) / (d2 || 1), (pp.z - e.position.z) / (d2 || 1)]; if (FT && FT.grab) wristLock(e, hd); else { sfx('hit'); hurtPlayer(hd, wid); } } } }
     if (f.dazeT > 0) { tvx *= 0.15; tvz *= 0.15; face = null; }
-    if (face !== null) { const turn = f.state === 'chase' ? 8 : 3; e.rotation.y += Math.max(-turn * dt, Math.min(turn * dt, angDiff(e.rotation.y, face))); }
+    if (f.shield) { tvx *= SHIELD.spd; tvz *= SHIELD.spd; } // the tray is heavy (R10)
+    if (face !== null) { const turn = f.state === 'chase' ? (f.shield ? SHIELD.turn : 8) : 3; e.rotation.y += Math.max(-turn * dt, Math.min(turn * dt, angDiff(e.rotation.y, face))); }
     if (rage) { tvx *= PARA.rageSpd; tvz *= PARA.rageSpd; }
     const k = 1 - Math.exp(-dt * 10); f.mvx += (tvx - f.mvx) * k; f.mvz += (tvz - f.mvz) * k;
     e.position.x += f.mvx * dt; e.position.z += f.mvz * dt; ctx.collide(e.position, 0.34); collideDoors(e.position, 0.36, f.mvx, f.mvz, false);
@@ -3261,6 +3273,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
   M.debugWave = () => ({ fired: WV.fired, arrived: WV.arrived, t: +WV.t.toFixed(1), pending: pendingN(), room: navRoom, arrow: arrow.visible, left: alive().length, cleared: R.cleared, results: R.results, flee: R.flee ? +R.flee.t.toFixed(1) : null, tasks: tasksLeft() });
   M.debugTasks = () => tasks.map((t) => ({ label: typeof t.label === 'function' ? t.label() : t.label, done: !!t.done, optional: !!t.optional, x: +t.pos.x.toFixed(1), z: +t.pos.z.toFixed(1) })); M._doTask = (i) => doTask(tasks[i]);
+  M.shieldFoes = () => enemies.filter((e) => e.userData.foe.shieldK && !e.userData.foe.paraSkip).length; M.SHIELD = SHIELD; // Shooki's tray-shield tip (R10, js/main.js)
   M.BOSS_HP = BOSS_HP; // for the TTK probe (R5)
   M.debugClear = () => { for (const e of enemies) e.userData.foe.alive = false; R.score = R.score || 9000; results(); };
   buildLevel(spekbuurt); // Mission 1 is built up front (as before); other levels replace it when they're launched
