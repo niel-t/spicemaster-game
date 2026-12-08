@@ -4114,11 +4114,17 @@ const clock = new THREE.Clock();
 const occl = new THREE.Raycaster(), occlNear = [];
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let incomeT = 0, lastStep = state.step, titleSkip = 0;
-let rafLast = 0, dtEase = 0;
+let rafLast = 0, dtEase = 0, pauseKey = '', pauseDrew = 0;
 const earV = { x: 0, z: 0, px: 0, pz: 0 }; // how fast the listener moves (doppler, js/enginesound.js)
 function tick(ts) {
   autoQ.tick(performance.now(), isPaused() || state.step === 'title' || transit.busy); // frames behind a loading cover don't judge the quality
-  if (isPaused()) { engines.silence(); clock.getDelta(); rafLast = ts || 0; if (!warmHold) post.render(scene, camera); balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
+  // paused (perf audit A6): the picture behind the pause menu is still, so it is drawn once, again when the window, the pixel ratio or
+  // the graphics mode changes, and once a second for anything else, instead of the whole post chain every frame
+  if (isPaused()) { engines.silence(); clock.getDelta(); rafLast = ts || 0;
+    const pk = `${innerWidth}x${innerHeight}@${renderer.getPixelRatio()}|${post.mode}`, now = performance.now();
+    if (!warmHold && (pk !== pauseKey || now - pauseDrew > 1000)) { post.render(scene, camera); pauseKey = pk; pauseDrew = now; }
+    balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
+  pauseKey = '';
   // (the drive is part of this world now: js/rit.js runs below, with everything else)
   if (state.step !== lastStep) { lastStep = state.step; writeSave(); }
   let dt = Math.min(clock.getDelta(), 0.05);
