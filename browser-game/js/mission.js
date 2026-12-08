@@ -954,6 +954,9 @@ export function initMission(ctx) {
   const tracerG = [new THREE.BoxGeometry(0.05, 0.05, 1.1), new THREE.BoxGeometry(0.05, 0.05, 0.45)]; // shared by every pellet: a new geometry per shot was a GPU upload in the busiest frames and was never disposed (perf audit C1)
   // Neon Vice fireGun: spread = base + moving + bloom (players) or the Easy enemy spread; dual pistols alternate hands;
   // .357 / M16 / AK / Deagles go through bodies (pierce) and the rifles through one thin wall (pen); thrown knives fly
+  // bloom (gameplay audit R9): it only cools once you stop firing for BLOOM_HOLD s, so a held automatic spreads out up to its
+  // bloomMax (Uzi, AK, MP5, dual guns: 0.05-0.1 s between shots); a pistol at its own pace (CZ 0.15 s, Makarov 0.24 s) stays as before
+  const BLOOM_HOLD = 0.14;
   const sprNow = (id, moving) => (WD[id].spr + (moving ? WD[id].mv : 0) + P.bloom) * Math.max(0.4, 1 - 0.15 * pk('steady'));
   function fireGun(from, a, id, byPlayer, moving, shooter = byPlayer ? player : null) {
     const W2 = WD[id];
@@ -979,7 +982,7 @@ export function initMission(ctx) {
     if (shooter && hd) holdRecoil(shooter, Math.min(1.5, 0.45 + W2.kick * 2.2), alt && !!hd.gun2);
     if (shooter && hd && id === 'pump') holdPump(shooter);
     sfx(byPlayer ? sndOf(id) : W2.snd, byPlayer ? 1 : 0.7);
-    if (byPlayer) { P.bloom = Math.min(W2.bloomMax || 0.18, P.bloom + W2.bloom); shake(W2.kick * 1.2); FX.kick.set(-sa * W2.kick * 0.6, 0, -ca * W2.kick * 0.6); }
+    if (byPlayer) { P.bloom = Math.min(W2.bloomMax || 0.18, P.bloom + W2.bloom); P.bloomHold = BLOOM_HOLD; shake(W2.kick * 1.2); FX.kick.set(-sa * W2.kick * 0.6, 0, -ca * W2.kick * 0.6); }
     alertNoise(from, byPlayer ? loudOf(id) : W2.loud, byPlayer);
     if (byPlayer && !q && id !== 'silenced') callBackup(); // a loud shot: someone phones for backup
     if (byPlayer && HEIST) { const silent = q || id === 'silenced'; if (!silent) heistAlarm(30, 'BANG! THEY HEARD THAT'); else HS.quietShots = (HS.quietShots || 0) + 1; } // a Nachtklus wants a silencer
@@ -1119,20 +1122,36 @@ export function initMission(ctx) {
     @media (orientation:portrait){body.touch #nvThreat{left:auto;right:calc(12px + env(safe-area-inset-right));transform:none;top:calc(112px + env(safe-area-inset-top))}body.touch.in-heist #nvThreat{display:none!important}}
     #nvInv .box{touch-action:pan-y;-webkit-overflow-scrolling:touch}
     #nvInv button{min-height:36px}
-    #nvInv .foot{font:18px 'VT323',monospace;color:#9a86b6;margin-top:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}`;
+    #nvInv .foot{font:18px 'VT323',monospace;color:#9a86b6;margin-top:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    #nvAmmo{position:fixed;z-index:9;display:none;pointer-events:none;right:calc(96px + env(safe-area-inset-right));bottom:calc(176px + env(safe-area-inset-bottom));transform:translateX(50%);font:22px/1 'Press Start 2P',monospace;color:#f3ecdc;text-shadow:0 2px 0 #000,0 0 8px rgba(0,0,0,.8);white-space:nowrap}
+    #nvAmmo small{font-size:11px;color:#c9ae86}#nvAmmo.low{color:#ffb020}#nvAmmo.out{color:#ff4a5a}
+    body.touch.inraid #nvAmmo.on{display:block}`;
   document.head.appendChild(css);
   // Press Start 2P / VT323 are vendored in assets/fonts (js/fontstyle.js), no Google Fonts request
   const mk = (id) => { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); return d; };
-  const hudEl = mk('nvHud'), scoreEl = mk('nvScore'), grainEl = mk('nvGrain'), scanEl = mk('nvScan'), vigEl = mk('nvVig'), flashEl = mk('nvFlash'), screenEl = mk('nvScreen'), bannerEl = mk('nvBanner'), invEl = mk('nvInv'), reloadEl = mk('nvReload'), pulseEl = mk('nvPulse'), threatEl = mk('nvThreat'), bossEl = mk('nvBoss');
+  const hudEl = mk('nvHud'), scoreEl = mk('nvScore'), grainEl = mk('nvGrain'), scanEl = mk('nvScan'), vigEl = mk('nvVig'), flashEl = mk('nvFlash'), screenEl = mk('nvScreen'), bannerEl = mk('nvBanner'), invEl = mk('nvInv'), reloadEl = mk('nvReload'), ammoEl = mk('nvAmmo'), pulseEl = mk('nvPulse'), threatEl = mk('nvThreat'), bossEl = mk('nvBoss');
   const feel = createAimFeel({ beep });
   reloadEl.innerHTML = '<div class="g"></div><div class="f"></div><div class="m"></div><div class="t"></div>';
   { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), id = g.createImageData(160, 160); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); grainEl.style.backgroundImage = `url(${c.toDataURL()})`; }
   let bannerT = 0;
   function banner(a, b, t = 3) { bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${b || ''}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
+  // low ammo (gameplay audit R8): amber at a quarter of the magazine, red when empty, one click as it turns amber; on touch also
+  // a big counter above the aim stick, where the firing thumb is (the weapon chip is on the other side of the screen)
+  const lowAt = (h) => Math.max(1, Math.ceil(WD[h.id].mag * 0.25));
+  const ammoTone = (h) => (h.ammo <= 0 ? '#ff4a5a' : h.ammo <= lowAt(h) ? '#ffb020' : 'inherit');
+  let ammoKey = '', ammoLow = false;
+  function ammoTick() {
+    const h = gunOut() ? P.held : null, mag = h && WD[h.id].mag;
+    if (!h || !mag || WD[h.id].toss) { if (ammoKey) { ammoKey = ''; ammoEl.classList.remove('on'); } ammoLow = false; return; }
+    const low = h.ammo > 0 && h.ammo <= lowAt(h);
+    if (low && !ammoLow && !P.rl) beep(1320, 0.05, 'square', 0.03); ammoLow = low || (h.ammo <= 0 && ammoLow); // reloading back above the line re-arms it
+    const k = h.id + ':' + h.ammo + ':' + (P.rl ? 1 : 0); if (k === ammoKey) return; ammoKey = k;
+    ammoEl.className = 'on' + (h.ammo <= 0 ? ' out' : low ? ' low' : ''); ammoEl.innerHTML = P.rl ? '<small>RELOAD</small>' : `${h.ammo}<small>/${mag}</small>`;
+  }
   function gunLabel(n) {
     const h = P.guns[n - 2]; if (!h) return `[${n}] —`;
     const on = P.slot === n;
-    return `[${n}] ${WD[h.id].name}${quiet(h.id) ? ' (S)' : ''} ${h.ammo}/${WD[h.id].mag}${WD[h.id].cal ? ` <span style="color:#c9ae86">+${poolOf(h.id)}</span>` : ''}` + (on && P.rl ? ` <span style="color:${P.rl.jam ? '#ff4a5a' : '#b9d46e'}">${P.rl.jam ? 'VASTGELOPEN' : 'HERLADEN'}</span>` : on && h.ammo <= 0 ? ` <span style="color:#ff4a5a">${poolOf(h.id) ? 'LEEG · ' + glyph('R') : 'LEEG · ' + glyph('F') + ' TO THROW'}</span>` : '');
+    return `[${n}] ${WD[h.id].name}${quiet(h.id) ? ' (S)' : ''} <em style="font-style:normal;color:${ammoTone(h)}">${h.ammo}</em>/${WD[h.id].mag}${WD[h.id].cal ? ` <span style="color:#c9ae86">+${poolOf(h.id)}</span>` : ''}` + (on && P.rl ? ` <span style="color:${P.rl.jam ? '#ff4a5a' : '#b9d46e'}">${P.rl.jam ? 'VASTGELOPEN' : 'HERLADEN'}</span>` : on && h.ammo <= 0 ? ` <span style="color:#ff4a5a">${poolOf(h.id) ? 'LEEG · ' + glyph('R') : 'LEEG · ' + glyph('F') + ' TO THROW'}</span>` : '');
   }
   function hud() {
     const wbox = $('weapon');
@@ -2606,7 +2625,7 @@ export function initMission(ctx) {
     // sprint (Shift, same speed as on the street): loud footsteps, every Lampas within 4.5 m hears them (Neon Vice alertNoise)
     const spd = Math.hypot(pv[0], pv[1]); P.sprint = !P.dead && shift.on && spd > 5;
     if (P.sprint) { P.stepT -= dt; if (P.stepT <= 0) { P.stepT = 0.3; alertNoise(player.position, 4.5); beep(70 + Math.random() * 20, 0.04, 'square', 0.02); } } else P.stepT = 0;
-    P.fireT -= dt; P.invT -= dt; P.bloom = Math.max(0, P.bloom - dt * 0.45); if (FX.hurtT > 0) FX.hurtT -= dt;
+    P.fireT -= dt; P.invT -= dt; if ((P.bloomHold = (P.bloomHold || 0) - dt) <= 0) P.bloom = Math.max(0, P.bloom - dt * 0.45); ammoTick(); if (FX.hurtT > 0) FX.hurtT -= dt;
     if (!P.dead && P.hp < P.maxhp && R.time - P.lastHurt > Math.max(3, EASY.regen - 1.5 * pk('medic'))) { P.hp++; P.lastHurt = R.time; popup(player.position, '+1 HEALTH', '#b9d46e'); sfx('pick'); hud(); }
     if (!P.dead) for (const it of items) if (!it.flying && it.age > 1 && (isGun(it.id) ? !P.guns[0] || !P.guns[1] : !P.melee) && Math.hypot(it.g.position.x - player.position.x, it.g.position.z - player.position.z) < 0.45) { pickUp(it); break; }
     if (R.comboT > 0) { R.comboT -= dt; if (R.comboT <= 0) { R.combo = 0; hud(); } }
