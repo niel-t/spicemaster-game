@@ -192,6 +192,8 @@ export function createFiets(deps) {
   #ftsGas { right: max(16px, env(safe-area-inset-right)); bottom: 16px; width: 104px; height: 136px; border-radius: 22px; font-size: 20px !important; background: linear-gradient(180deg, #8fd36a, #3f8f2a 50%, #2f7a1e 51%, #3a8a26); }
   #ftsRev { right: calc(max(16px, env(safe-area-inset-right)) + 116px); bottom: 16px; width: 96px; height: 80px; border-radius: 20px; background: linear-gradient(180deg, #ff8a6a, #c8402a 50%, #a83020 51%, #b8382a); }
   #ftsBell { right: calc(max(16px, env(safe-area-inset-right)) + 128px); bottom: 108px; width: 72px; height: 44px; border-radius: 22px; font-size: 11px !important; background: linear-gradient(180deg, #ffe08a, #e8a33d 50%, #c8862a 51%, #d8962a); }
+  #ftsCam { display: none !important; right: max(16px, env(safe-area-inset-right)); top: 52px; width: 46px; height: 38px; border-radius: 19px; font-size: 17px !important; background: linear-gradient(180deg, rgba(90,60,36,.8), rgba(40,24,14,.85) 50%, rgba(28,16,8,.9) 51%); }
+  body.touch #fts.car #ftsCam { display: flex !important; } html.aero #ftsCam { background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(200,228,246,.78) 48%, rgba(130,185,225,.74) 52%, rgba(170,214,240,.82)); }
   #ftsOff { left: 50%; top: 52px; transform: translateX(-50%); width: 120px; height: 38px; border-radius: 19px; font-size: 11px !important; background: linear-gradient(180deg, rgba(90,60,36,.8), rgba(40,24,14,.85) 50%, rgba(28,16,8,.9) 51%); }
   @media (max-height: 420px) { #ftsGas { height: 116px; width: 96px; } #ftsRev { right: calc(max(16px, env(safe-area-inset-right)) + 106px); } #ftsBell { right: calc(max(16px, env(safe-area-inset-right)) + 118px); bottom: 104px; } #ftsSteer { width: 200px; height: 84px; } }
   @media (max-width: 480px) { #ftsSteer { width: 158px; height: 88px; padding: 0 14px; font-size: 28px !important; } #ftsRev { width: 78px; right: calc(max(16px, env(safe-area-inset-right)) + 112px); } #ftsBell { right: calc(max(16px, env(safe-area-inset-right)) + 112px); bottom: 104px; width: 78px; } } /* an upright phone: the pedals no longer sit on the steering bar */
@@ -207,7 +209,7 @@ export function createFiets(deps) {
   const hud = document.createElement('div'); hud.id = 'fts';
   hud.innerHTML = `<div class="spd" id="ftsSpd">0 km/u</div><div class="hint"><b>W</b> trappen · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>Shift</b> staan op de trappers · <b>H</b> bel · <b>E</b> afstappen</div>
     <div class="pd" id="ftsSteer"><i id="ftsL">◀</i><span class="mid">STUUR<br>sleep</span><i id="ftsR">▶</i></div>
-    <div class="pd" id="ftsBell">🔔 BEL</div><div class="pd" id="ftsRev">▼<small>REM</small></div><div class="pd" id="ftsGas">▲<br>TRAP</div><div class="pd" id="ftsOff">AFSTAPPEN</div>`;
+    <div class="pd" id="ftsBell">🔔 BEL</div><div class="pd" id="ftsRev">▼<small>REM</small></div><div class="pd" id="ftsGas">▲<br>TRAP</div><div class="pd" id="ftsOff">AFSTAPPEN</div><div class="pd" id="ftsCam" title="Camera (V)">🎥</div>`;
   document.body.appendChild(hud);
   const $ = (id) => document.getElementById(id);
   const tp = { gas: 0, rev: 0, steer: 0 };
@@ -223,6 +225,7 @@ export function createFiets(deps) {
   pedal('ftsRev', () => { tp.rev = 1; }, () => { tp.rev = 0; });
   pedal('ftsBell', () => ring());
   pedal('ftsOff', () => dismount());
+  pedal('ftsCam', () => { if (deps.camToggle) deps.camToggle(); }); // the driving camera: turns with the van, or stays north-up (js/main.js)
   const steerAt = (e) => { const r = $('ftsSteer').getBoundingClientRect(), k = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.3); tp.steer = -Math.max(-1, Math.min(1, Math.abs(k) < 0.12 ? 0 : k)); };
   pedal('ftsSteer', steerAt, () => { tp.steer = 0; }); $('ftsSteer')._move = steerAt;
   function padInput() {
@@ -236,9 +239,9 @@ export function createFiets(deps) {
     if (B.on || (deps.busy && deps.busy())) return;
     cur = v; B = v.B; seat = v.seat;
     if (v !== own) { const o = v.obj; B.x = o.position.x; B.z = o.position.z; B.h = o.rotation.y + Math.PI / 2; if (v.solid) v.solid.off = true; }
-    B.on = true; B.v = 0; B.t0 = performance.now(); hud.style.display = 'block'; document.body.classList.add('riding'); hud.classList.toggle('car', v.kind === 'car');
+    B.on = true; B.v = 0; B.sa = 0; B.yr = 0; B.vh = null; B.t0 = performance.now(); hud.style.display = 'block'; document.body.classList.add('riding'); hud.classList.toggle('car', v.kind === 'car');
     { const c2 = v.kind === 'car'; $('ftsGas').innerHTML = c2 ? '▲<br>GAS' : '▲<br>TRAP'; $('ftsOff').textContent = c2 ? 'UITSTAPPEN' : 'AFSTAPPEN'; $('ftsBell').textContent = c2 ? '📣 CLAXON' : '🔔 BEL';
-      hud.querySelector('.hint').innerHTML = c2 ? '<b>W</b> gas · <b>S</b> remmen / achteruit · <b>A</b><b>D</b> sturen · <b>H</b> claxon · <b>E</b> uitstappen' : '<b>W</b> trappen · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>Shift</b> staan op de trappers · <b>H</b> bel · <b>E</b> afstappen'; }
+      hud.querySelector('.hint').innerHTML = c2 ? '<b>W</b> gas · <b>S</b> remmen / achteruit · <b>A</b><b>D</b> sturen · <b>H</b> claxon · <b>V</b> camera · <b>E</b> uitstappen' : '<b>W</b> trappen · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>Shift</b> staan op de trappers · <b>H</b> bel · <b>E</b> afstappen'; }
     if (v.kind === 'car') player.visible = false;
     const touch = document.body.classList.contains('touch');
     if (deps.toast && !v.quiet) deps.toast(v.kind === 'car' ? `IN DE ${String(v.name || 'auto').toUpperCase()}` : 'OP DE FIETS', v.kind === 'car' ? (touch ? 'GAS, REM and the bar to steer. UITSTAPPEN to get out.' + (v.own ? '' : ' It is not yours: people notice.') : 'W gas · S brake / reverse · A/D steer · H horn · E get out.' + (v.own ? '' : ' It is not yours: people notice.')) : touch ? 'TRAP to pedal, REM to brake, slide on the bar to steer. AFSTAPPEN to get off.' : 'W pedal · S brake · A/D steer · H bell · E get off.', 3);
@@ -260,6 +263,7 @@ export function createFiets(deps) {
     if ((deps.frozen && deps.frozen()) || (deps.talkedAt && performance.now() - deps.talkedAt() < 350)) return; // a dialogue is up, or this very key press just closed it: E belongs to the dialogue, not to the door handle
     if (!B.on || e.repeat || performance.now() - B.t0 < 300) return; // the touch ACTIE button sends E to window, where the mount handler may run first
     if (e.code === 'KeyE' || e.code === 'Enter') { e.stopImmediatePropagation(); dismount(); } else if (e.code === 'KeyH' || e.code === 'Space') { e.stopImmediatePropagation(); e.preventDefault(); ring(); }
+    else if (e.code === 'KeyV' && cur.kind === 'car' && deps.camToggle) { e.stopImmediatePropagation(); deps.camToggle(); }
   }, true);
   deps.addInteract({ obj: bike, pos: () => bike.position, r: 1.7, enabled: () => !B.on && !(deps.busy && deps.busy()), label: () => "Eddy's omafiets · opstappen", act: () => mount(own) });
   // any parked bike or car on the street can be borrowed (js/main.js adopts them): the same pedals, the same HUD
@@ -291,6 +295,11 @@ export function createFiets(deps) {
   // estate wider, the Countach pulls and stops hard; all of them brake and answer the throttle sooner than the old one-size car
   const carK = (v) => v.kc || (v.kc = (() => { const L = (v.half || 2.2) * 2, sport = /countach/i.test(v.name || ''), van = /t3|kangoo|bus/i.test(v.name || '');
     return { vmax: sport ? 24 : van ? 15 : 17, acc: sport ? 11 : van ? 7 : 8.5, brake: sport ? 22 : 18, rev: -5, turn: Math.max(1.35, Math.min(2.2, 1.75 * 4.4 / L)), grip: 3, r: 0.95, nose: 1.45 }; })());
+  // (2026-12-08) each car's steering figures for the Redline 72 model: wheelbase (from its length), full lock in radians, grip in g
+  // (arcade: a little over a real tyre's, as Redline's arcade preset), how fast the tyres build up yaw, how firmly the travel
+  // direction holds to the nose. A k may carry its own wb / lock / mu / resp / hold.
+  const handling = (v, k) => { const L = (v.half || 2.3) * 2, n = v.name || '', van = /oof|t3|kangoo|bus/i.test(n), sport = /countach|porsjee|911|gt/i.test(n);
+    return { wb: k.wb || L * (van ? 0.6 : 0.58), lock: k.lock || (van ? 0.76 : 0.72), mu: k.mu || (sport ? 1.6 : van ? 1.2 : 1.35), resp: k.resp || (sport ? 11 : van ? 7.5 : 9), hold: k.hold || (sport ? 14 : van ? 10 : 12) }; };
   function update(dt) {
     if (B.ring > 0) B.ring -= dt;
     if (!B.on) { if (cur === own) for (const w of bike.userData.wheels) w.rotation.z -= B.v * dt / w.userData.r; return false; }
@@ -306,8 +315,9 @@ export function createFiets(deps) {
     // (2026-12-05, "make driving smoother") the hands and the foot take a moment: a key press winds the wheel in over ~0.2 s and
     // lets it spring back a little faster, the gas comes in over ~0.15 s; the brake bites at once. Analogue sticks and the
     // touch bar are already gradual, so they are smoothed less. Frame-rate independent (1 - e^-kt).
-    { const sm = cur.sm || (cur.sm = { st: 0, thr: 0 }), back = Math.abs(st) < Math.abs(sm.st) || st * sm.st < 0, ks = car ? (back ? 11 : 6.5) : (back ? 14 : 9);
-      sm.st += (st - sm.st) * (1 - Math.exp(-ks * dt)); if (Math.abs(sm.st) < 0.002 && !st) sm.st = 0; st = sm.st;
+    // (2026-12-08) a car's wheel is no longer smoothed here: it turns at a steering rate below (Redline 72's model)
+    { const sm = cur.sm || (cur.sm = { st: 0, thr: 0 }), back = Math.abs(st) < Math.abs(sm.st) || st * sm.st < 0, ks = back ? 14 : 9;
+      if (!car) { sm.st += (st - sm.st) * (1 - Math.exp(-ks * dt)); if (Math.abs(sm.st) < 0.002 && !st) sm.st = 0; st = sm.st; }
       const kt = thr < sm.thr ? (thr < 0 ? 30 : 12) : 7; sm.thr += (thr - sm.thr) * (1 - Math.exp(-kt * dt)); if (Math.abs(sm.thr) < 0.002 && !thr) sm.thr = 0; thr = sm.thr; }
     $('ftsL').classList.toggle('on', st > 0.1); $('ftsR').classList.toggle('on', st < -0.1);
     const stand = !car && (keys.ShiftLeft || keys.ShiftRight), vmax = stand ? 9.5 : k.vmax;
@@ -319,14 +329,30 @@ export function createFiets(deps) {
     if (thr > 0) B.v += (B.v < 0 ? 10 : k.acc * thr * (k.curve ? Math.max(-0.6, 1 - (Math.max(0, B.v) / vmax) ** k.curve) : 1 - Math.max(0, B.v) / vmax)) * dt; // curve: a stronger engine that pulls nearly to the top
     else if (thr < 0) B.v = B.v > 0.3 ? B.v - k.brake * gm * dt : Math.max(k.rev, B.v - 3 * dt); // brake, then back up
     else B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (car ? 3.2 : 1.1) * dt); // roll out (a car: engine braking, 2026-11-30, so it stops where you lift off)
-    // (2026-12-05) speed-sensitive steering: full lock at parking speed, a calmer wheel the faster you go, so a van at 60 on
-    // the kade sways into a bend instead of snapping round (the yaw rate falls off past ~30 km/u)
-    const hs = car ? 1 / (1 + Math.max(0, Math.abs(B.v) - 8.5) / 15) : 1, h0 = B.h;
-    B.h += st * k.turn * hs * (0.45 + 0.55 * gm) * Math.min(1, Math.abs(B.v) / k.grip) * Math.sign(B.v || 1) * dt;
-    let pvx = 0, pvz = 0; // (2026-12-05) a car turns round its rear axle, not its middle: backing into a bay the tail tracks in and the nose swings, as in a real van
-    if (car && B.h !== h0) { const a = (cur.half || 2.3) * 0.55; pvx = a * (Math.sin(B.h) - Math.sin(h0)); pvz = a * (Math.cos(B.h) - Math.cos(h0)); }
-    if (gm < 0.95 && Math.abs(B.v) > 6) { slide += (st * (1 - gm) * Math.abs(B.v) * 0.5 - slide) * Math.min(1, dt * 2); } else slide *= Math.max(0, 1 - dt * 3); // it keeps going where it was going
-    const fx = Math.sin(B.h), fz = Math.cos(B.h), p = new THREE.Vector3(B.x + (fx * B.v - fz * slide) * dt + pvx, 0, B.z + (fz * B.v + fx * slide) * dt + pvz);
+    let pvx = 0, pvz = 0, vh = B.h;
+    if (car) {
+      // (2026-12-08, "driving is tricky": the steering model from Tristan's Redline 72, game/scripts/arcade_car.gd) the front wheels
+      // have an angle that turns at a steering rate (winds on at 3.2 rad/s, self-centres at 4.5, quicker at speed), the lock comes
+      // down with speed (lock / (1 + v/22)), and the van turns round its rear axle like a bicycle model: yaw = v tan(angle) / wheelbase.
+      // That yaw is capped at what the tyres can hold (grip x g / speed), so at 60 the van sweeps through a bend instead of
+      // snapping round, the tyres take a moment to build up (no twitch on a tap of A/D), and the way it travels trails its nose
+      // by a few degrees (more on a wet road), which reads as weight. Bikes keep their own simple steering below.
+      const H = cur.hd || (cur.hd = handling(cur, k)), av = Math.abs(B.v);
+      if (B.hp !== B.h || B.vh == null) { B.vh = B.h; B.yr = 0; } // put down by a trip, a ramp or a crash: start straight
+      const lock = H.lock / (1 + av / 22), rate = (Math.abs(st) > 0.05 ? 3.2 : 4.5) * (1 + Math.min(1, av / 40) * 0.5) * dt;
+      B.sa = (B.sa || 0) + Math.max(-rate, Math.min(rate, st * lock - (B.sa || 0)));
+      const kin = B.v * Math.tan(B.sa) / H.wb, lim = H.mu * (0.4 + 0.6 * gm) * 9.81 / Math.max(av, 3), want = Math.sign(kin) * Math.min(Math.abs(kin), lim);
+      B.yr += (want - B.yr) * (1 - Math.exp(-dt * H.resp * (0.5 + 0.5 * gm) * (1 + 2 * Math.max(0, 1 - av / 6)))); // at parking pace the tyres don't slip: the nose follows the wheel at once
+      const h0 = B.h; B.h += B.yr * dt; B.hp = B.h;
+      { const a = H.wb / 2; pvx = a * (Math.sin(B.h) - Math.sin(h0)); pvz = a * (Math.cos(B.h) - Math.cos(h0)); } // round the rear axle: backing into a bay the tail tracks in and the nose swings
+      const d = Math.atan2(Math.sin(B.h - B.vh), Math.cos(B.h - B.vh)), kv = H.hold * gm * gm; // the travel direction trails the nose (gm < 1: a wet or frozen road lets it run on)
+      B.vh = av < 1 ? B.h : B.h - Math.max(-0.5, Math.min(0.5, d * Math.exp(-dt * kv)));
+      vh = B.vh; slide = 0;
+    } else {
+      B.h += st * k.turn * (0.45 + 0.55 * gm) * Math.min(1, Math.abs(B.v) / k.grip) * Math.sign(B.v || 1) * dt;
+      if (gm < 0.95 && Math.abs(B.v) > 6) { slide += (st * (1 - gm) * Math.abs(B.v) * 0.5 - slide) * Math.min(1, dt * 2); } else slide *= Math.max(0, 1 - dt * 3); // it keeps going where it was going
+    }
+    const fx = Math.sin(B.h), fz = Math.cos(B.h), mx = Math.sin(vh), mz = Math.cos(vh), p = new THREE.Vector3(B.x + (mx * B.v - fz * slide) * dt + pvx, 0, B.z + (mz * B.v + fx * slide) * dt + pvz);
     const before = p.clone();
     if (car) { // (2026-11-30) the car's own footprint: a row of circles as wide as the body, end to end along its real length, instead of
       // one fat circle and two nose points (a Daf was a 4.5 m blob, a Volvo 245 lost its bumpers, and the sides let things in)
@@ -344,7 +370,7 @@ export function createFiets(deps) {
     if (deps.onMove && moved > 0) deps.onMove(cur, moved, Math.abs(B.v));
     B.lean += ((car ? 0 : -st * Math.min(1, Math.abs(B.v) / 5) * 0.28) - B.lean) * Math.min(1, dt * 6);
     place(); if (car && cur.ground) settle(dt);
-    if (car) { const acc = (B.v - (B.pv ?? B.v)) / Math.max(dt, 1e-3); B.pv = B.v; B.acc = (B.acc || 0) + (acc - (B.acc || 0)) * (1 - Math.exp(-dt * 10)); B.pitch = (B.pitch || 0) + ((Math.max(-0.05, Math.min(0.05, B.acc * 0.006))) - (B.pitch || 0)) * (1 - Math.exp(-dt * 7)); B.roll = (B.roll || 0) + ((st * Math.min(1, Math.abs(B.v) / 12) * 0.045) - (B.roll || 0)) * Math.min(1, dt * 6); if (!cur.ground) { ro.rotateX(B.roll); ro.rotateZ(B.pitch); } } // the body dips when it brakes, squats when it pulls away and leans in a bend
+    if (car) { const acc = (B.v - (B.pv ?? B.v)) / Math.max(dt, 1e-3); B.pv = B.v; B.acc = (B.acc || 0) + (acc - (B.acc || 0)) * (1 - Math.exp(-dt * 10)); B.pitch = (B.pitch || 0) + ((Math.max(-0.05, Math.min(0.05, B.acc * 0.006))) - (B.pitch || 0)) * (1 - Math.exp(-dt * 7)); B.roll = (B.roll || 0) + ((Math.max(-0.055, Math.min(0.055, (B.yr || 0) * B.v * 0.0042))) - (B.roll || 0)) * Math.min(1, dt * 6); if (!cur.ground) { ro.rotateX(B.roll); ro.rotateZ(B.pitch); } } // the body dips when it brakes, squats when it pulls away and leans in a bend
     if (ro.userData.wheels) for (const w of ro.userData.wheels) if (w.parent) w.rotation.z -= B.v * dt / w.userData.r;
     const pedalling = !car && thr > 0 && B.v > -0.1; if (pedalling) B.phase += dt * (3 + B.v * 1.1) * (stand ? 1.25 : 1);
     if (ro.userData.crank && ro.userData.crank.parent) ro.userData.crank.rotation.z = -B.phase;
