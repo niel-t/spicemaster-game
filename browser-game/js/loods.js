@@ -13,7 +13,10 @@ const ING_COL = { paprika: 0xc2412d, komijn: 0x8a5a2a, knoflook: 0xe8e0c8, koria
 // gameplay audit T1: the mixers used to multiply EVERY Naknik's night (x2.5 / x5 / x10), so one home Naknik out-mixed the whole demand from day 15.
 // Now a mixer is one machine with one Naknik on it: that Naknik mixes the machine's batch a night, everyone else the kuip's 100 kg. Retune here.
 export const MIXER_KG = { menger1: 20 * K, menger2: 35 * K, menger3: 50 * K };
+export const REUZEN_TWO_RANK = 3; // from Kruidenbaron a second Naknik runs a batch on the Reuzenmenger's platform: late Act 3 wanted ~1.500 kg a night against 1.284 with every Naknik place full (combined sim d100-115); earlier ranks keep one (mid-game stays ~1.1x demand)
+const PLACE_KG = 20 * K; // one pallet place (economy.js PLACE_KG)
 const PALLET_KG = 50 * K, RACK_KG = 120 * K; // a pallet of 500 kg, a rack bay of 1.200 kg
+export const HOOGBOUW_KG = 400 * K; // the Kruidenbaron's high racking in De Overkapping: from ~d65 the Kruidenbeurs refused spice almost daily ("full once the orders on their way arrive") at 12.300 kg, so 8 of 16 late nights mixed short (combined sim d85-115)
 const HX = 0, HZ = -28.4; // the hall stands on the plot behind the shed (Tristan 2026-11-15), reached through a doorway in the shed's back wall
 const SHED_BACK = -21; // the shed's back wall (js/main.js WH.z0)
 const DX = -4.6; // x of the doorway / corridor between the shed and the hall
@@ -41,9 +44,10 @@ export const UPGRADES = [
   { id: 'tafel2', name: 'Tweede mengtafel', what: 'A second mixing table in the hall: room for 2 more Naknikim at home.', cost: 2500, days: 2, rank: 1, need: ['hal'] },
   { id: 'molen', name: 'Kruidenmolen', what: 'A stone spice mill: the Naknikim grind everything fresh. Blends come out half a star better.', cost: 3500, days: 2, rank: 2, need: ['menger1'] },
   { id: 'menger2', name: 'Industriële menger', what: `A stainless ribbon blender replaces the drum mixer: ${MIXER_KG.menger2} kg a run for the Naknik on it, and half the mistakes.`, cost: 5000, days: 3, rank: 2, need: ['menger1', 'hal'] },
-  { id: 'menger3', name: 'De Reuzenmenger', what: `A two-thousand-litre paddle mixer with a loading platform, second-hand from a stroopwafel factory. ${MIXER_KG.menger3} kg a run for the Naknik on the platform; the rest of the crew still mixes 100 kg each at the kuip.`, cost: 9000, days: 3, rank: 3, need: ['menger2'] },
+  { id: 'menger3', name: 'De Reuzenmenger', what: `A two-thousand-litre paddle mixer with a loading platform, second-hand from a stroopwafel factory. ${MIXER_KG.menger3} kg a run for the Naknik on the platform (a Kruidenbaron puts two on it); the rest of the crew still mixes 100 kg each at the kuip.`, cost: 9000, days: 3, rank: 3, need: ['menger2'] },
   { id: 'dock', name: 'Laadperron', what: 'A proper loading dock with a leveller and dock lights: the Groothandel buys 400 kg more a day, and three pallet deals a day instead of two.', cost: 4000, days: 2, rank: 2, need: ['heftruck'] },
   { id: 'tent', name: 'De Overkapping', what: 'A huge tent hall on the west side of the hall: 6 more racking bays, a third mixing table (2 more Naknikim), 10 more pallet places on the floor (+2.000 kg). Eddy\'s is a real groothandel now.', cost: 15000, days: 4, rank: 3, need: ['hal', 'dock'], stage: 3 },
+  { id: 'hoogbouw', name: 'Hoogbouwstelling', what: `De Overkapping is eight metres high and the racking stops at four: tall uprights along its back wall take two more beam levels. ${HOOGBOUW_KG / PLACE_KG} pallet places (+${HOOGBOUW_KG.toLocaleString('nl-NL')} kg), room for the tonnes of spice a Kruidenbaron mixes.`, cost: 6000, days: 2, rank: 3, need: ['tent'] }, // late Act 3 spice room (sim d85-115)
   // the endgame (2026-12-06): a consumer jar line in De Overkapping, for the supermarkets (js/potjes.js)
   { id: 'potjeslijn', name: 'De Vulhal + potjeslijn', what: "The next extension: a steel annex on the north end of the truck yard, through a new door in De Hal's east wall. Inside: a jar filling line (glass pallet, dosing hopper, capping tower, label roll), a box table where the jars go into cartons with Eddy's logo, and racking for the boxes. Four new Naknik places (the vullers), who do every step, and a new program on the PC: Eddy's Potjes, for the supermarkets of Kaasland.", cost: 15000, days: 4, rank: 3, need: ['tent', 'tafel2'], stage: 4 },
   { id: 'vulautomaat', name: 'Vulautomaat', what: 'A rotary filling and capping machine instead of the hand doser: a star wheel takes the jars round under twelve spouts. Every vuller fills two and a half times as many jars, and one more product fits the range.', cost: 18000, days: 3, rank: 3, need: ['potjeslijn'] },
@@ -78,7 +82,7 @@ export function createLoods(deps) {
   const jarPlaces = () => (has('potjeslijn') ? 4 : 0) + (has('ploeg2') ? 4 : 0); // the jar line's vullers (js/potjes.js)
   const naknikCap = () => 3 + (has('tafel2') ? 2 : 0) + (has('tent') ? 2 : 0) + jarPlaces();
   function boost() {
-    return { cap: (has('hal') ? 100 * K : 0) + (has('tent') ? 200 * K : 0) + ensure().racks * RACK_KG + (has('voorrek') ? RACK_KG : 0), mix: (has('inpak') ? 1.2 : 1) * (deps.layoutEff ? deps.layoutEff() : 1), /* x how short Eddy's layout makes the walk (js/inrichten.js) */ batch: MIXER_KG[['menger3', 'menger2', 'menger1'].find(has)] || 0, /* the one Naknik on the mixer runs its batch, the rest stay at the kuip (gameplay audit T1) */ care: has('menger2') ? 0.5 : 1, q: has('molen') ? 0.5 : 0, sell: has('dock') ? 40 * K : 0, keep: has('roldeur') ? 0.5 : 1 };
+    return { cap: (has('hal') ? 100 * K : 0) + (has('tent') ? 200 * K : 0) + ensure().racks * RACK_KG + (has('voorrek') ? RACK_KG : 0) + (has('hoogbouw') ? HOOGBOUW_KG : 0), mix: (has('inpak') ? 1.2 : 1) * (deps.layoutEff ? deps.layoutEff() : 1), /* x how short Eddy's layout makes the walk (js/inrichten.js) */ batch: MIXER_KG[['menger3', 'menger2', 'menger1'].find(has)] || 0, /* the one Naknik on the mixer runs its batch, the rest stay at the kuip (gameplay audit T1) */ batchN: has('menger3') && deps.rank && deps.rank() >= REUZEN_TWO_RANK ? 2 : 1, /* a Kruidenbaron's Reuzenmenger takes two (late Act 3 capacity) */ care: has('menger2') ? 0.5 : 1, q: has('molen') ? 0.5 : 0, sell: has('dock') ? 40 * K : 0, keep: has('roldeur') ? 0.5 : 1 };
   }
 
   // ================================================================== shared props
@@ -298,7 +302,7 @@ export function createLoods(deps) {
   function siteSpot(id) {
     const L = ensure();
     if (id === 'rek') { const b = BAYS[L.racks]; return b ? [b[0], b[1], Math.abs(Math.sin(b[2])) > 0.5 ? 1.4 : 3.0, Math.abs(Math.sin(b[2])) > 0.5 ? 3.0 : 1.4] : null; }
-    return { menger1: [-2.4, -15.5, 3.0, 3.0], menger2: [-2.4, -15.5, 3.0, 3.0], menger3: [-2.4, -15.5, 3.2, 3.2], inpak: [0.2, -8.6, 1.6, 2.6], molen: [-6.3, -14.9, 1.6, 1.4], roldeur: [-4.75, -7.9, 4.2, 0.9], hal: [HX - 2, HZ + 1, 12, 8], kavel: [DX - 2.6, PLOT.z1 - 3.2, 4, 1.4], heftruck: [HX + 4.5, HZ + 4.2, 3, 2], tafel2: [HX - 6.5, HZ + 3.6, 3.2, 2], dock: [HX + 9.6, HZ + 1.8, 2.4, 5.4], tent: [HX + HALL.x0 + 1, HZ, 2, 10], potjeslijn: [14.9, -37.7, 7.4, 13.4], vulautomaat: [14.6, -40.6, 3, 3], ploeg2: [13.45, -40.2, 1.4, 6], voorrek: [-7.0, -7.95, 3.0, 1.3] }[id] || null;
+    return { menger1: [-2.4, -15.5, 3.0, 3.0], menger2: [-2.4, -15.5, 3.0, 3.0], menger3: [-2.4, -15.5, 3.2, 3.2], inpak: [0.2, -8.6, 1.6, 2.6], hoogbouw: [HX + (TENT.x0 + TENT.x1) / 2, HZ + TENT.z0 + 1.2, 17, 2], molen: [-6.3, -14.9, 1.6, 1.4], roldeur: [-4.75, -7.9, 4.2, 0.9], hal: [HX - 2, HZ + 1, 12, 8], kavel: [DX - 2.6, PLOT.z1 - 3.2, 4, 1.4], heftruck: [HX + 4.5, HZ + 4.2, 3, 2], tafel2: [HX - 6.5, HZ + 3.6, 3.2, 2], dock: [HX + 9.6, HZ + 1.8, 2.4, 5.4], tent: [HX + HALL.x0 + 1, HZ, 2, 10], potjeslijn: [14.9, -37.7, 7.4, 13.4], vulautomaat: [14.6, -40.6, 3, 3], ploeg2: [13.45, -40.2, 1.4, 6], voorrek: [-7.0, -7.95, 3.0, 1.3] }[id] || null;
   }
   function showSite() {
     const j = ensure().job, s = j && siteSpot(j.id); site.visible = !!s; if (!s) return;
@@ -565,7 +569,7 @@ export function createLoods(deps) {
   function html() {
     const L = ensure(), B = boost(), j = L.job;
     let h = `<div class="well" style="margin-bottom:8px"><b>De Loods</b> · ${STAGE_NAME[stage()]} · Balance <b data-bal>${fmt(state.money)}</b><br>
-      Pallet places <b>${econ.placesUsed()} / ${econ.places()}</b> (${econ.stockTotal()} / ${econ.cap()} kg · floor ${10 + (has('hal') ? 5 : 0) + (has('tent') ? 10 : 0)}, racking ${L.racks} bay${L.racks === 1 ? '' : 's'} × 6) · Each Naknik mixes <b>${econ.perNaknik()} kg</b> · Naknik places at home <b>${naknikCap()}</b>${B.q ? ' · blends <b>+½★</b>' : ''}<br>
+      Pallet places <b>${econ.placesUsed()} / ${econ.places()}</b> (${econ.stockTotal()} / ${econ.cap()} kg · floor ${10 + (has('hal') ? 5 : 0) + (has('tent') ? 10 : 0)}, racking ${L.racks} bay${L.racks === 1 ? '' : 's'} × 6${has('hoogbouw') ? ` + ${HOOGBOUW_KG / PLACE_KG} high` : ''}) · Each Naknik mixes <b>${econ.perNaknik()} kg</b> · Naknik places at home <b>${naknikCap()}</b>${B.q ? ' · blends <b>+½★</b>' : ''}<br>
       <small>Bouwbedrijf Gerrit &amp; Zonen builds one thing at a time. Building takes market days: they work while you raid, deliver or sleep.</small></div>`;
     if (j) { const u = UPGRADES.find((x) => x.id === j.id), left = Math.max(0, j.done - day()); h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>Under construction:</b> ${u.name}${u.repeat ? ` (bay ${L.racks + 1})` : ''} · ready in <b>${left}</b> market day${left === 1 ? '' : 's'}<br><small>Gerrit: "${['Nog effe, baas.', 'We are waiting for the concrete. And for coffee.', 'My nephew is on it. Mostly.', 'Two more days. Three. Dutch days.'][j.start % 4]}"</small></div>`; }
     h += '<table class="list"><tr><th>Upgrade</th><th>What it does</th><th>Cost</th><th>Build</th><th></th></tr>';

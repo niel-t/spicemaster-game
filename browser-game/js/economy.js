@@ -192,6 +192,9 @@ const MACHINE_CAP = 4; // machines the home warehouse can hold besides the spice
 const CONDITION = ['a bit rusty', 'smells of 1994', 'one knob missing', 'like new (allegedly)', 'from a closed-down Lampas joint', 'Dad sold this one in 1998'];
 export const PLACE_KG = 20 * K; // one pallet place: four 50 kg vaten, or eight 25 kg blue bags
 export const STOCK_CAP = 200 * K; // kg in the home warehouse
+// a second recipe each night (late Act 3): from Kruidenbaron 6-7 recipes are open and every key account wants its own, so one blend a night left
+// orders missed with capacity to spare (combined sim d85-115: ~4 missed a day at 1.02-1.12x capacity). MIX2_SPLITS: the crew's share on the first blend
+export const MIX2_RANK = 3, MIX2_SPLITS = [0.75, 0.5, 0.25];
 // Extra warehouses in the territories you own (Bible: buy warehouses in the districts you move into). Each adds space,
 // a machine slot and two Naknik places, and steadies control there. A Naknik can stand guard against Lampas raids.
 export const WAREHOUSES = [
@@ -327,7 +330,7 @@ export function createEconomy(deps) {
     for (const r of e.repairs.filter((x) => x.days <= 0)) e.machines[r.id] = (e.machines[r.id] || 0) + 1;
     e.repairs = e.repairs.filter((x) => x.days > 0);
     for (const g of INGREDIENTS) { e.hist[g.id].push(effMult(g.id)); if (e.hist[g.id].length > HISTORY) e.hist[g.id].shift(); }
-    const mixLine = made ? (made.kg ? `${made.solo ? 'You' : 'Naknikim'} mixed ${made.kg} kg ${made.name} ${stars(Math.round(made.q))}${made.help && !made.solo ? ` (${made.help} kg thanks to your own hands)` : ''}. ` : `Naknikim couldn't mix ${made.name}: ${made.why} `) : '';
+    const mixLine = made ? (made.kg ? `${made.solo ? 'You' : 'Naknikim'} mixed ${mixWords(made)}${made.help && !made.solo ? ` (${made.help} kg thanks to your own hands)` : ''}. ` : `Naknikim couldn't mix ${made.name}: ${made.why} `) : '';
     const payLine = rep.rows.length || rep.raid || rep.sales ? `${tradeLine(rep)}${rep.missed ? `, ${rep.missed} order(s) missed` : ''}${rep.short ? `, ${rep.short} short by ${rep.shortKg} kg` : ''}${rep.lost > 0 ? `, rivals cost ${fmt(rep.lost)}` : ''}${e.cards.length ? ', a client wants a word (Dagrapport)' : ''}. ${rep.courier ? capFirst(courierLine(rep)) + '. ' : ''}${rep.visit ? visitLine(rep) + '. ' : ''}${rep.raid ? capFirst(raidLine(rep)) + '. ' : ''}` : '';
     if (deps.onDay) deps.onDay(e.day); // before the strike toast returns early: a strike night is still a new day (bills, Cijfers, the Top 10)
     if (strikes.length && deps.toast) { deps.toast(state.act1 ? 'THEY STRIKE BACK' : 'THE LAMPAS STRIKE BACK', strikes.join(' '), 6); return e.day; }
@@ -472,14 +475,20 @@ export function createEconomy(deps) {
 
   // the Naknikim mix today's order: PER_NAKNIK kg each, as far as the stock reaches. Grades are used cheapest
   // or best first, or spread evenly over the grades in stock (the player's policy); quality = the average stars of what went in. Now and then one messes up.
-  function mix() {
-    const e0 = ensure(); { const cur = BLENDS.find((x) => x.id === e0.order); if (cur && !blendOpen(cur)) e0.order = 'kip'; } // a recipe that isn't open (an old save): back to Kip
-    const e = e0, n = mixers(), b = BLENDS.find((x) => x.id === e.order), help = helpKg();
-    if ((!n && !help) || !b || !blendOpen(b)) return null;
-    const B = boost(); let kg = dayKg();
-    for (const [id, w] of Object.entries(b.mix)) kg = Math.min(kg, Math.floor(have(id) * 10 / w));
-    if (kg <= 0) return { name: b.name, kg: 0, why: `not enough ${Object.keys(b.mix).filter((id) => have(id) * 10 / b.mix[id] < 1).map((id) => INGREDIENTS.find((g) => g.id === id).name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}.` };
-    const order = e.policy === 'best' ? GRADES.slice().reverse() : GRADES;
+  // A Kruidenbaron splits the crew over two recipes (order2, MIX2_SPLITS); spice the second can't get sends those hands back to the first.
+  const order2 = () => { const e = ensure(), b = e.order2 && e.order2 !== e.order && rankI() >= MIX2_RANK ? BLENDS.find((x) => x.id === e.order2) : null; return b && blendOpen(b) ? b : null; };
+  const split = () => (MIX2_SPLITS.includes(ensure().split) ? ensure().split : 0.5);
+  const shortOf = (b) => `not enough ${Object.keys(b.mix).filter((id) => have(id) * 10 / b.mix[id] < 1).map((id) => INGREDIENTS.find((g) => g.id === id).name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
+  function mixPlan(all) { // kilos tonight: [[blend, kg], ...] on paper (shared spices counted once), for mix() and the capacity line
+    const e = ensure(), b = BLENDS.find((x) => x.id === e.order) || BLENDS[0], b2 = order2(), left = {}, hv = (id) => (left[id] ?? (left[id] = have(id)));
+    const take = (x, kg) => { for (const [id, w] of Object.entries(x.mix)) kg = Math.min(kg, Math.floor(hv(id) * 10 / w)); kg = Math.max(0, kg); for (const [id, w] of Object.entries(x.mix)) left[id] = hv(id) - kg * w / 10; return kg; };
+    if (!b) return [];
+    if (!b2) return [[b, take(b, all)]];
+    const k1 = take(b, Math.round(all * split())), k2 = take(b2, all - k1);
+    return [[b, k1 + take(b, all - k1 - k2)], [b2, k2]];
+  }
+  function useSpice(b, kg) { // takes the spice for kg of blend off the shelves; returns the average stars that went in
+    const e = ensure(), order = e.policy === 'best' ? GRADES.slice().reverse() : GRADES;
     let starKg = 0, used = 0;
     for (const [id, w] of Object.entries(b.mix)) {
       let need = kg * w / 10;
@@ -497,14 +506,32 @@ export function createEconomy(deps) {
         need -= take; starKg += take * gr.stars; used += take;
       }
     }
-    let out = kg, oops = null;
-    const hc = homeCrew(); // a good Menger (skill) slips less often: skill 3 is the old 12%
+    return used ? starKg / used : 1;
+  }
+  const addBlend = (id, out, q) => { const cur = blendOf(id); ensure().blends[id] = { kg: cur.kg + out, q: cur.kg + out ? (cur.kg * cur.q + out * q) / (cur.kg + out) : q }; };
+  function mix() {
+    const e0 = ensure(); { const cur = BLENDS.find((x) => x.id === e0.order); if (cur && !blendOpen(cur)) e0.order = 'kip'; } // a recipe that isn't open (an old save): back to Kip
+    const e = e0, n = mixers(), b = BLENDS.find((x) => x.id === e.order), help = helpKg();
+    if ((!n && !help) || !b || !blendOpen(b)) return null;
+    const B = boost(), plan = mixPlan(dayKg()), hc = homeCrew(); // a good Menger (skill) slips less often: skill 3 is the old 12%
+    if (plan.length > 1) { // two recipes: each slip costs the blend that Naknik was on (the crew splits like the kilos)
+      const tot = plan[0][1] + plan[1][1], onA = Math.round(n * plan[0][1] / Math.max(1, tot)), lost = [0, 0]; let oops = null;
+      const qs = plan.map(([x, kg]) => (kg > 0 ? useSpice(x, kg) : 0));
+      for (let i = 0; i < n; i++) if (Math.random() < 0.12 * (B.care ?? 1) * (i < hc.length ? 1.6 - 0.2 * (hc[i].skill || 3) : 1)) { lost[i < onA ? 0 : 1] += 2 * K; oops = pick(MISTAKES); }
+      const parts = plan.map(([x, kg], i) => { const out = Math.max(0, kg - lost[i]), q = Math.min(5, qs[i] + (B.q || 0)); if (out) addBlend(x.id, out, q); return { id: x.id, name: x.name, kg: out, q, why: kg > 0 ? null : shortOf(x) }; });
+      const kg = parts[0].kg + parts[1].kg;
+      return { name: `${parts[0].name} and ${parts[1].name}`, kg, q: kg ? (parts[0].kg * parts[0].q + parts[1].kg * parts[1].q) / kg : 0, oops, help: Math.min(help, kg), solo: !n, parts, why: kg ? null : parts.map((p) => `${p.name}: ${p.why || 'no hands left.'}`).join(' ') };
+    }
+    const kg = plan[0][1];
+    if (kg <= 0) return { name: b.name, kg: 0, why: shortOf(b) };
+    let out = kg, oops = null; const q0 = useSpice(b, kg);
     for (let i = 0; i < n; i++) if (Math.random() < 0.12 * (B.care ?? 1) * (i < hc.length ? 1.6 - 0.2 * (hc[i].skill || 3) : 1)) { out -= 2 * K; oops = pick(MISTAKES); }
     out = Math.max(0, out);
-    const q = Math.min(5, (used ? starKg / used : 1) + (B.q || 0)), cur = blendOf(b.id); // the Kruidenmolen grinds it finer
-    e.blends[b.id] = { kg: cur.kg + out, q: cur.kg + out ? (cur.kg * cur.q + out * q) / (cur.kg + out) : q };
+    const q = Math.min(5, q0 + (B.q || 0)); addBlend(b.id, out, q); // the Kruidenmolen grinds it finer
     return { name: b.name, kg: out, q, oops, help: Math.min(help, out), solo: !n };
   }
+  // last night's mix in words: "640 kg Kip ★★★" or, with two recipes, both of them (and why one stayed empty)
+  const mixWords = (m) => (m.parts ? m.parts.map((p) => (p.kg ? `${p.kg} kg ${p.name} ${stars(Math.round(p.q))}` : `no ${p.name} (${p.why.replace(/\.$/, '')})`)).join(' and ') : `${m.kg} kg ${m.name} ${stars(Math.round(m.q))}`);
   // ---- clients
   const ownedClients = () => { const ids = [...(deps.joints ? deps.joints() : []), ...(has('vasteklant') ? ['bram'] : [])]; return CLIENTS.filter((c) => ids.includes(c.id)); };
   const NOT_TURF = ['schmatzel', 'bram'];
@@ -970,14 +997,14 @@ export function createEconomy(deps) {
   function capacityHTML() {
     const e = ensure(), want = wants();
     const total = Object.values(want).reduce((a, k) => a + k, 0); if (!total) return '';
-    const b = BLENDS.find((x) => x.id === e.order) || BLENDS[0], crew = mixers() || helpKg() ? dayKg() : 0;
-    let spice = crew; for (const [id, w] of Object.entries(b.mix)) spice = Math.min(spice, Math.floor(have(id) * 10 / w));
+    const b = BLENDS.find((x) => x.id === e.order) || BLENDS[0], crew = mixers() || helpKg() ? dayKg() : 0, plan = mixPlan(crew), two = plan.length > 1;
+    const spice = plan.reduce((a, [, kg]) => a + kg, 0), what = two ? plan.map(([x, kg]) => `${kg} kg ${x.name}`).join(' and ') : `${spice} kg ${b.name}`, names = plan.map(([x]) => x.name).join(' and ') || b.name;
     const tonight = Math.max(0, spice), shelf = Object.keys(want).reduce((a, id) => a + Math.floor(blendOf(id).kg || 0), 0), short = total - tonight - shelf;
     const pct = (k) => Math.max(0, Math.min(100, Math.round(k / total * 100)));
-    const why = !crew ? 'No Naknikim mixing: hire one at the Uitzendbureau.' : spice < crew ? `Spice runs out first: your Naknikim could mix ${crew} kg, the shelves hold enough ${b.name} spice for ${spice} kg. Order on the Kruidenbeurs.` : short > 0 ? `Your Naknikim are the limit: hire more at the Uitzendbureau (rank permitting), or buy a warehouse for room for two more.` : 'You keep up. Spare blend goes to the Groothandel in the Mengkamer.';
+    const why = !crew ? 'No Naknikim mixing: hire one at the Uitzendbureau.' : spice < crew ? `Spice runs out first: your Naknikim could mix ${crew} kg, the shelves hold enough ${names} spice for ${spice} kg. Order on the Kruidenbeurs.` : short > 0 ? `Your Naknikim are the limit: hire more at the Uitzendbureau (rank permitting), or buy a warehouse for room for two more.` : 'You keep up. Spare blend goes to the Groothandel in the Mengkamer.';
     const per = Object.entries(want).map(([id, k]) => `${(BLENDS.find((x) => x.id === id) || { name: id }).name} ${k} kg`).join(' · ');
     return `<div class="well" style="margin-bottom:8px"><b>Capacity · tonight against tomorrow's orders</b><br>
-      You mix <b>${tonight} kg</b> ${b.name} tonight${shelf ? ` and have <b>${shelf} kg</b> on the shelves` : ''}. Clients want <b>${total} kg</b> a day${Object.keys(want).length > 1 ? ` (${per}; the Naknikim mix one blend a night)` : ''}.
+      You mix <b>${what}</b> tonight${shelf ? ` and have <b>${shelf} kg</b> on the shelves` : ''}. Clients want <b>${total} kg</b> a day${Object.keys(want).length > 1 ? ` (${per}; ${two ? 'the Naknikim mix two blends a night' : rankI() >= MIX2_RANK ? 'pick a second blend in the Mengkamer' : 'the Naknikim mix one blend a night'})` : ''}.
       <div style="height:10px;margin:5px 0 3px;background:#ddd;border:1px solid #888;display:flex"><i style="width:${pct(tonight)}%;background:#3a8a2a"></i><i style="width:${Math.min(pct(shelf), 100 - pct(tonight))}%;background:#9ac87a"></i></div>
       <small style="color:${short > 0 ? '#a00' : '#070'}">${short > 0 ? `<b>${short} kg short.</b> ` : ''}${why}</small></div>`;
   }
@@ -1039,8 +1066,8 @@ export function createEconomy(deps) {
   // the home crew as people (js/crew.js): Tempo sets each one's kilos, a napper does half. Eddy's own help at the line adds a few kilos.
   const homeCrew = () => (deps.homeCrew ? deps.homeCrew() : Array.from({ length: Math.max(0, (state.naknik || 0) - (deps.away ? deps.away() : 0)) }, () => ({ tempo: 3, skill: 3 })));
   const helpKg = () => (deps.helpKg ? deps.helpKg() : 0);
-  // the home mixer takes one Naknik (the quickest awake one runs its batch, gameplay audit T1); a Pand has no machines: PER_NAKNIK each there
-  const dayKg = () => { const f = homeCrew().map((m) => (0.7 + 0.1 * (m.tempo || 3)) * (m.nap ? 0.5 : 1)), extra = f.length ? Math.max(0, (boost().batch || 0) - PER_NAKNIK) * Math.max(...f) : 0; return Math.round((f.reduce((a, x) => a + x, 0) * PER_NAKNIK + extra) * (boost().mix || 1)) + whOpen().reduce((a, w) => a + ensure().wh[w.id].naknik - (ensure().wh[w.id].guard ? 1 : 0), 0) * PER_NAKNIK + helpKg(); };
+  // the home mixer takes one Naknik (the quickest awake one runs its batch, gameplay audit T1), a Kruidenbaron's Reuzenmenger two (loods.js REUZEN_TWO_RANK); a Pand has no machines: PER_NAKNIK each there
+  const dayKg = () => { const f = homeCrew().map((m) => (0.7 + 0.1 * (m.tempo || 3)) * (m.nap ? 0.5 : 1)), extra = Math.max(0, (boost().batch || 0) - PER_NAKNIK) * [...f].sort((a, b) => b - a).slice(0, boost().batchN || 1).reduce((a, x) => a + x, 0); return Math.round((f.reduce((a, x) => a + x, 0) * PER_NAKNIK + extra) * (boost().mix || 1)) + whOpen().reduce((a, w) => a + ensure().wh[w.id].naknik - (ensure().wh[w.id].guard ? 1 : 0), 0) * PER_NAKNIK + helpKg(); };
   // storage is counted in pallet places: one place holds PLACE_KG of vaten or bags (Tristan 2026-11-23)
   const places = () => Math.round(cap() / PLACE_KG), placesUsed = () => Math.ceil(stockTotal() / PLACE_KG - 0.001);
   const guarded = () => whOpen().some((w) => ensure().wh[w.id].guard);
@@ -1201,7 +1228,9 @@ export function createEconomy(deps) {
     let h = `<div class="well" style="margin-bottom:8px"><b>Mengkamer</b> · Market day <b>${e.day}</b> · ${n ? `<b>${n}</b> Naknik${n > 1 ? 'im' : ''} mix <b>${dayKg()} kg</b> every night${helpKg() ? ` (with your <b>${helpKg()} kg</b> of help today)` : ''}` : helpKg() ? `Your own work today: <b>${helpKg()} kg</b> gets mixed tonight` : '<span style="color:#a00">No Naknikim yet. Hire them at the Uitzendbureau.</span>'}<br>
       Stock: <b>${placesUsed()} / ${places()} pallet places</b> · ${stockTotal()} / ${cap()} kg (vaten of spice + bags of blend, ${PLACE_KG} kg a pallet)<br>
       <small>Quality = the average stars of the spices that went in. Lampas grade makes ★ blends, Bio makes ★★★★★.</small></div>`;
-    if (e.lastMix) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>Last night:</b> ${e.lastMix.kg ? `${e.lastMix.kg} kg ${e.lastMix.name} ${stars(Math.round(e.lastMix.q))}` : `no ${e.lastMix.name}, ${e.lastMix.why}`}${e.lastMix.oops ? `<br><i>Naknik: "${e.lastMix.oops}"</i>` : ''}</div>`;
+    const two = rankI() >= MIX2_RANK, b2 = order2(); // a Kruidenbaron splits the crew over a second recipe
+    h += two ? `<div style="margin-bottom:6px">Second blend: ${b2 ? `<b>${b2.name}</b> · crew split ${MIX2_SPLITS.map((x) => `<button class="b95" data-split="${x}" ${on(split() === x)}>${Math.round(x * 100)}/${Math.round((1 - x) * 100)}</button>`).join(' ')} <button class="b95" data-order2="">One blend</button>` : 'none: pick one with <b>+ Second</b> below and the crew splits its kilos over both'}</div>` : `<div style="margin-bottom:6px;color:#777"><small>A second blend each night opens at rank Kruidenbaron.</small></div>`;
+    if (e.lastMix) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>Last night:</b> ${e.lastMix.kg ? mixWords(e.lastMix) : `no ${e.lastMix.name}, ${e.lastMix.why}`}${e.lastMix.oops ? `<br><i>Naknik: "${e.lastMix.oops}"</i>` : ''}</div>`;
     h += `<div style="margin-bottom:6px">Grades: <button class="b95" data-pol="cheap" ${on(e.policy === 'cheap')}>Cheapest first</button> <button class="b95" data-pol="best" ${on(e.policy === 'best')}>Best first</button> <button class="b95" data-pol="spread" ${on(e.policy === 'spread')} title="Every grade in proportion to your stock: the same stars every night">Spread evenly</button></div>`;
     h += '<table class="list"><tr><th>Blend</th><th>Per 10 kg</th><th>Can mix now</th><th>Who buys it</th><th>Order</th></tr>';
     const won = [...activeClients(), ...accounts()], regs = deps.regularsKg ? deps.regularsKg() || {} : {};
@@ -1213,7 +1242,7 @@ export function createEconomy(deps) {
     for (const b of BLENDS) {
       if (!blendOpen(b)) continue; // recipes that aren't unlocked yet are simply not on the PC (Tristan 2026-11-29)
       let can = dayKg() || perNaknik(); for (const [id, w] of Object.entries(b.mix)) can = Math.min(can, Math.floor(have(id) * 10 / w));
-      h += `<tr><td><b>${b.name}</b><br><small>${b.note}</small></td><td><small>${Object.entries(b.mix).map(([id, w]) => `${w} kg ${INGREDIENTS.find((g) => g.id === id).name}${have(id) * 10 / w < 1 ? ' <b style="color:#a00">!</b>' : ''}`).join('<br>')}</small></td><td>${can} kg</td><td>${buyers(b.id)}</td><td>${e.order === b.id ? '<b>Mixing this</b>' : `<button class="b95" data-order="${b.id}">Mix this</button>`}</td></tr>`;
+      h += `<tr><td><b>${b.name}</b><br><small>${b.note}</small></td><td><small>${Object.entries(b.mix).map(([id, w]) => `${w} kg ${INGREDIENTS.find((g) => g.id === id).name}${have(id) * 10 / w < 1 ? ' <b style="color:#a00">!</b>' : ''}`).join('<br>')}</small></td><td>${can} kg</td><td>${buyers(b.id)}</td><td>${e.order === b.id ? `<b>Mixing this</b>${b2 ? ` (${Math.round(split() * 100)}%)` : ''}` : b2 && b2.id === b.id ? `<b>Second blend</b> (${Math.round((1 - split()) * 100)}%)` : `<button class="b95" data-order="${b.id}">Mix this</button>${two ? ` <button class="b95" data-order2="${b.id}">+ Second</button>` : ''}`}</td></tr>`;
     }
     h += '</table>';
     if (BLENDS.some((b) => !blendOpen(b))) h += '<p style="margin:4px 0"><small>New recipes unlock as you take Kaasland. Their spices appear on the Kruidenbeurs with them.</small></p>';
@@ -1227,12 +1256,14 @@ export function createEconomy(deps) {
   function mixBind(body, rerender) {
     const e = ensure();
     body.querySelectorAll('[data-pol]').forEach((b) => b.onclick = () => { e.policy = b.dataset.pol; if (deps.save) deps.save(); rerender(); });
-    body.querySelectorAll('[data-order]').forEach((b) => b.onclick = () => { e.order = b.dataset.order; if (deps.save) deps.save(); rerender(); });
+    body.querySelectorAll('[data-order]').forEach((b) => b.onclick = () => { if (e.order2 === b.dataset.order) e.order2 = e.order; e.order = b.dataset.order; if (deps.save) deps.save(); rerender(); }); // the second blend picked as the first: they swap
+    body.querySelectorAll('[data-order2]').forEach((b) => b.onclick = () => { e.order2 = b.dataset.order2 || null; if (deps.save) deps.save(); rerender(); });
+    body.querySelectorAll('[data-split]').forEach((b) => b.onclick = () => { e.split = +b.dataset.split; if (deps.save) deps.save(); rerender(); });
     body.querySelectorAll('[data-sellbl]').forEach((b) => b.onclick = () => { const [id, kg] = b.dataset.sellbl.split(':'); const r = sellBlend(id, +kg, b); if (!r.ok && deps.toast) deps.toast('GROOTHANDEL', r.why, 2); rerender(); });
   }
 
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
+  return { mixPlan, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
 }
