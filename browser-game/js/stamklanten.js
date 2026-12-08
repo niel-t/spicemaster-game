@@ -1,6 +1,6 @@
 // Stamklanten (2026-11-26): the neighbours who buy a bag of spice at the warehouse door. Each has a name, a favourite
 // blend, a nose for quality and a purse, and each remembers the last bag: how good it was and what Eddy charged.
-// Every market day the ones who feel like it come by (after the joints are served) and buy 1-3 kg at the door price
+// Every market day the ones who feel like it come by (after the joints are served) and buy 5-15 kg (REG_K) at the door price
 // Eddy sets (goedkoop / gewoon / duur). Good spice at a fair price earns hearts: more kilos, a tip, and at five hearts
 // they send a friend. Dust at a silly price loses hearts; at zero they stay away for a few days.
 // state.stam = { price: 0|1|2, open, r: { [id]: { h, q, p, day, say, away, n, miss } } }
@@ -20,6 +20,9 @@ export const REGS = [
   { id: 'zuster', name: 'Zuster Ria', likes: 'kip', taste: 3, purse: 'krap', kg: 1, bio: 'Wijkverpleegkundige. On her bike before six.' },
   { id: 'baron', name: 'Baron van Buren', likes: 'speciaal', alt: 'kebab', taste: 5, purse: 'ruim', kg: 2, bio: 'Sends his driver. Tips, if it is perfect.' },
 ];
+// a neighbour's bag is kg x REG_K: they bought 1-3 kg while a joint orders 80-150 and a Naknik mixes 100 a night, so the door was
+// worth nothing (gameplay audit T12). 5: a regular takes a 5-15 kg tub, all twelve about 120 kg on an average day. Retune here.
+export const REG_K = 5;
 const PRICE = [{ id: 'goedkoop', name: 'Goedkoop', m: 0.85 }, { id: 'gewoon', name: 'Gewoon', m: 1.05 }, { id: 'duur', name: 'Duur', m: 1.3 }];
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const stars = (q) => '★'.repeat(Math.max(0, Math.round(q)));
@@ -52,7 +55,7 @@ export function createStamklanten(deps) {
       const bid = [g.likes, g.alt].find((b) => b && e.blends[b] && e.blends[b].kg >= 1);
       if (!bid) { r.miss = (r.miss | 0) + 1; if (r.miss >= 2) { r.h = Math.max(0, r.h - 0.5); r.miss = 0; r.say = '"Weer niks op de plank? Jammer."'; rows.push({ name: `${g.name} (stamklant)`, want: (BLENDS.find((b) => b.id === g.likes) || {}).name, note: 'nothing for them on the shelf', pay: 0 }); } continue; }
       r.miss = 0;
-      const b = e.blends[bid], B = BLENDS.find((x) => x.id === bid), want = g.kg + (r.h >= 4 ? 1 : 0), kg = Math.min(want, Math.floor(b.kg)), q = b.q;
+      const b = e.blends[bid], B = BLENDS.find((x) => x.id === bid), want = (g.kg + (r.h >= 4 ? 1 : 0)) * REG_K, kg = Math.min(want, Math.floor(b.kg)), q = b.q;
       b.kg = +(b.kg - kg).toFixed(2); if (b.kg <= 0.001) delete e.blends[bid];
       let pay = Math.round(B.value * qualityPay('market', q) * kg * P.m) /* the same quality curve as the market (js/economy.js QUALITY_PAY); was the old 0.6 + 0.15 x stars */, dh = 0, say;
       if (Math.round(q) >= g.taste + 1) { dh += 0.5; say = pick(GOOD); } else if (Math.round(q) >= g.taste) { dh += 0.25; say = pick(OK); } else { dh -= 0.75; say = pick(BAD); } // trust comes slowly and goes quickly
@@ -81,7 +84,7 @@ export function createStamklanten(deps) {
       <b>Prijs aan de deur:</b> ${PRICE.map((p, i) => `<button class="ovb" data-stamprice="${i}" style="${i === s.price ? 'box-shadow:inset 0 0 0 2px #ffb43a;font-weight:700' : ''}">${p.name} (${p.m < 1 ? '−' : '+'}${Math.abs(Math.round((p.m - 1) * 100))}%)</button>`).join(' ')}
       <small> · Goedkoop wins hearts with thin purses, Duur loses them unless the customer is rich.</small></div>`;
     h += `<table class="list" style="margin-top:8px"><tr><th>Wie</th><th>Hart</th><th>Wil</th><th>Laatste zak</th></tr>${known().map((g) => { const r = R(g.id), B = BLENDS.find((x) => x.id === g.likes), have = e.blends[g.likes] && e.blends[g.likes].kg >= 1;
-      return `<tr><td><b>${g.name}</b><br><small>${g.bio}</small></td><td style="white-space:nowrap;color:#d8304a">${'♥'.repeat(Math.floor(r.h))}<span style="color:#ccc">${'♥'.repeat(5 - Math.floor(r.h))}</span>${r.away ? `<br><small style="color:#888">away ${r.away} d</small>` : ''}</td><td>${g.kg} kg ${B ? B.name : g.likes}<br><small>${stars(g.taste)} or better · ${g.purse === 'krap' ? 'thin purse' : g.purse === 'ruim' ? 'money is no object' : 'ordinary purse'}${have ? '' : ' · <span style="color:#c33">not in stock</span>'}</small></td><td><small>${r.day ? `day ${r.day}: ${stars(r.q)} · ${PRICE[r.p || 1].name.toLowerCase()}<br>${r.say || ''}` : 'has not been by yet'}</small></td></tr>`; }).join('')}</table>`;
+      return `<tr><td><b>${g.name}</b><br><small>${g.bio}</small></td><td style="white-space:nowrap;color:#d8304a">${'♥'.repeat(Math.floor(r.h))}<span style="color:#ccc">${'♥'.repeat(5 - Math.floor(r.h))}</span>${r.away ? `<br><small style="color:#888">away ${r.away} d</small>` : ''}</td><td>${g.kg * REG_K} kg ${B ? B.name : g.likes}<br><small>${stars(g.taste)} or better · ${g.purse === 'krap' ? 'thin purse' : g.purse === 'ruim' ? 'money is no object' : 'ordinary purse'}${have ? '' : ' · <span style="color:#c33">not in stock</span>'}</small></td><td><small>${r.day ? `day ${r.day}: ${stars(r.q)} · ${PRICE[r.p || 1].name.toLowerCase()}<br>${r.say || ''}` : 'has not been by yet'}</small></td></tr>`; }).join('')}</table>`;
     if (s.open < REGS.length) h += `<p><small>${REGS.length - s.open} more neighbours have not heard of you yet. Five hearts and a stamklant sends a friend.</small></p>`;
     return h;
   }
@@ -89,7 +92,7 @@ export function createStamklanten(deps) {
   // kg the regulars take on an average market day, by the blend they like (the Mengkamer's capacity line, js/economy.js)
   function expectKg() {
     const out = {}; if (!state.table || state.step !== 'free' || held()) return out;
-    for (const g of known()) { const r = R(g.id); if (r.away > 0) continue; const bid = [g.likes, g.alt].find((id) => { const b = id && BLENDS.find((x) => x.id === id); return b && blendOpenSt(b, state); }); if (!bid) continue; /* a blend that can't be mixed yet: they can't buy it (gameplay audit G5) */ const p = Math.min(1, 0.42 + r.h * 0.1); /* the same chance onDay() uses */ out[bid] = (out[bid] || 0) + p * (g.kg + (r.h >= 4 ? 1 : 0)); }
+    for (const g of known()) { const r = R(g.id); if (r.away > 0) continue; const bid = [g.likes, g.alt].find((id) => { const b = id && BLENDS.find((x) => x.id === id); return b && blendOpenSt(b, state); }); if (!bid) continue; /* a blend that can't be mixed yet: they can't buy it (gameplay audit G5) */ const p = Math.min(1, 0.42 + r.h * 0.1); /* the same chance onDay() uses */ out[bid] = (out[bid] || 0) + p * (g.kg + (r.h >= 4 ? 1 : 0)) * REG_K; }
     return out;
   }
   return { onDay, html, bind, ensure: S, maxHearts, known, REGS, expectKg };
