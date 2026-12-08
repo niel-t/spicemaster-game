@@ -17,6 +17,7 @@ export const REPAIR_TABLE_COST = 1200 * M, INKOOP_PC_COST = 2000 * M, HENK_COST 
 export const REPAIR_SECS = { snijder: 20, frituur: 22, oven: 25, grill: 30 };
 const QUEUE = 3; // broken machines waiting on the table at most
 export const HENK = 'Werkplaats-chef Henk', WILLEM = 'Willem de Inkoper';
+const WILLEM_BUDGETS = [5000, 20000, 60000, 150000]; // a day's spice budget: was 500-20.000, while three nights of spice for a 1.000 kg crew cost about W 45.000 (gameplay audit T12)
 const HENK_LOOK = { skin: 0xe0b090, hair: 0x9a9a94, hs: 'buzz', hat: 'ballcap', hatC: 0x2a5aa8, shirt: 0x2a5aa8, body: 'fat', stache: true, scale: 0.7 };
 const WILLEM_LOOK = { skin: 0xf0c8a8, hair: 0xd8b45a, hs: 'slick', hat: null, shirt: 0xf2ead8, body: 'normal', glasses: true, scale: 0.66 };
 const HENK_LINES = ['"Rust is just metal that gave up. I talk it round."', '"Bring me broken. I give you working. That is the deal."', '"Never trust a wiper motor. Mo taught me that, and he was right."', '"Thirty seconds for a grill. Twenty if you stop watching."'];
@@ -32,7 +33,7 @@ export function createStations(deps) {
   const S = () => {
     const s = state.stations && typeof state.stations === 'object' ? state.stations : (state.stations = {});
     s.repair = s.repair || { table: false, henk: false, q: [] }; if (!Array.isArray(s.repair.q)) s.repair.q = [];
-    s.inkoop = s.inkoop || { pc: false, willem: false, on: true, grade: 'std', max: 1500, skip: true, log: null };
+    s.inkoop = s.inkoop || { pc: false, willem: false, on: true, grade: 'std', max: 20000, skip: true, log: null };
     return s;
   };
   const R = () => S().repair, K = () => S().inkoop;
@@ -141,14 +142,25 @@ export function createStations(deps) {
   // what the Naknikim need for the blend they mix, for the nights until an order lands (ORDER_DAYS + 1)
   const have = (id) => econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0);
   const coming = (id) => econ.ensure().inbound.filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0) + econ.dockIn().filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0);
-  function needs() {
-    const e = econ.ensure(), b = econ.BLENDS.find((x) => x.id === e.order); if (!b || !b.mix) return [];
-    const per = Math.max(econ.dayKg(), econ.perNaknik()), nights = econ.ORDER_DAYS + 1;
-    return Object.entries(b.mix).map(([id, w]) => { const want = Math.ceil(per * w / 10 * nights), short = Math.max(0, want - have(id) - coming(id)); return { id, want, short, g: econ.INGREDIENTS.find((x) => x.id === id) }; });
+  // gameplay audit T12: he used to buy for tonight's blend only, so every other blend ran dry. Now he buys from the demand plan (econ.wants():
+  // clients, key accounts, regulars): each blend's orders for those nights minus the bags on the shelf, scaled down to what the crew can mix.
+  function plan() {
+    const nights = econ.ORDER_DAYS + 1, cap = Math.max(econ.dayKg(), econ.perNaknik()) * nights, out = {};
+    for (const [bid, kg] of Object.entries(econ.wants ? econ.wants() : {})) { const b = econ.BLENDS.find((x) => x.id === bid); if (b && b.mix && econ.blendOpen(b)) out[bid] = Math.max(0, kg * nights - econ.blendOf(bid).kg); }
+    const e = econ.ensure(); if (!Object.keys(out).length && e.order) out[e.order] = cap; // nobody orders yet: tonight's blend, as before
+    const tot = Object.values(out).reduce((a, k) => a + k, 0), f = tot > cap ? cap / tot : 1;
+    for (const k of Object.keys(out)) out[k] = Math.round(out[k] * f);
+    return out;
   }
+  function needs() {
+    const p = plan(), want = {};
+    for (const [bid, kg] of Object.entries(p)) for (const [id, w] of Object.entries(econ.BLENDS.find((x) => x.id === bid).mix)) want[id] = (want[id] || 0) + kg * w / 10;
+    return Object.entries(want).map(([id, kg]) => { const wnt = Math.ceil(kg), short = Math.max(0, wnt - have(id) - coming(id)); return { id, want: wnt, short, g: econ.INGREDIENTS.find((x) => x.id === id) }; });
+  }
+  const planText = () => { const p = Object.entries(plan()).filter(([, kg]) => kg > 0); return p.length ? p.map(([bid, kg]) => `${econ.BLENDS.find((x) => x.id === bid).name} ${kg} kg`).join(', ') : 'nothing: the shelves cover the orders'; };
   function shop(why) { // Willem's morning round (or "order now"): buys the shortfall, cheapest grade first if the chosen one is locked
     const k = K(); if (!k.pc || !k.willem || !k.on) return null;
-    const e = econ.ensure(), b = econ.BLENDS.find((x) => x.id === e.order), grade = econ.gradeLock(k.grade) ? 'std' : k.grade;
+    const e = econ.ensure(), grade = econ.gradeLock(k.grade) ? 'std' : k.grade;
     const lines = []; let spent = 0, note = '';
     for (const n of needs()) {
       if (n.short <= 0) continue;
@@ -161,22 +173,21 @@ export function createStations(deps) {
       spent += r.cost; lines.push(`${r.kg} kg ${n.g.name} (${econ.GRADES.find((g) => g.id === grade).name}) ${fmt(r.cost)}`);
     }
     const fee = Math.round(spent * FEE); if (fee) deps.addMoney(-Math.min(fee, Math.max(0, state.money)));
-    k.log = { day: e.day, blend: b ? b.name : '?', lines, spent, fee, note, why: why || 'morning' };
+    k.log = { day: e.day, blend: planText(), lines, spent, fee, note, why: why || 'morning' };
     deps.save(); return k.log;
   }
   function inkoopLine() {
     const k = K(); if (!k.pc || !k.willem) return null;
-    const b = econ.BLENDS.find((x) => x.id === econ.ensure().order);
-    return `<b>${WILLEM}</b> ${k.on ? `buys the spices for <b>${b ? b.name : 'the blend'}</b> every morning (${econ.GRADES.find((g) => g.id === (econ.gradeLock(k.grade) ? 'std' : k.grade)).name}, up to ${fmt(k.max)} a day, ${Math.round(FEE * 100)}% fee).${k.log ? ` Last: day ${k.log.day}, ${k.log.spent ? fmt(k.log.spent) : 'nothing needed'}.` : ''}` : 'is switched off. You buy everything yourself.'} <small>Settings: the Inkoop program.</small>`;
+    return `<b>${WILLEM}</b> ${k.on ? `buys the spices for the coming orders every morning (${econ.GRADES.find((g) => g.id === (econ.gradeLock(k.grade) ? 'std' : k.grade)).name}, up to ${fmt(k.max)} a day, ${Math.round(FEE * 100)}% fee).${k.log ? ` Last: day ${k.log.day}, ${k.log.spent ? fmt(k.log.spent) : 'nothing needed'}.` : ''}` : 'is switched off. You buy everything yourself.'} <small>Settings: the Inkoop program.</small>`;
   }
   function inkoopHTML() {
-    const k = K(), e = econ.ensure(), b = econ.BLENDS.find((x) => x.id === e.order), grs = econ.GRADES.filter((g) => !econ.gradeLock(g.id));
+    const k = K(), e = econ.ensure(), grs = econ.GRADES.filter((g) => !econ.gradeLock(g.id));
     const on = (y) => (y ? 'style="font-weight:bold;border-style:inset"' : '');
     let h = `<div class="well" style="margin-bottom:8px"><img src="${willemFace}" style="float:left;width:56px;height:56px;margin:0 8px 4px 0;border:1px solid #808080"><b>${WILLEM}</b> · Inkoopbureau, De Hal<br>
-      Every market day he orders what the Naknikim need for the blend in the <b>Mengkamer</b> (now: <b>${b ? b.name : '-'}</b>), enough for ${econ.ORDER_DAYS + 1} nights, so the shelves never run dry. Wage ${fmt(WAGE)} a market day + ${Math.round(FEE * 100)}% on what he buys.<br>
+      Every market day he orders the spice for what your clients, key accounts and regulars will want over the next ${econ.ORDER_DAYS + 1} nights, minus the bags on the shelf and no more than the crew can mix (now: <b>${planText()}</b>). Wage ${fmt(WAGE)} a market day + ${Math.round(FEE * 100)}% on what he buys.<br>
       <i>${WILLEM_LINES[e.day % WILLEM_LINES.length]}</i></div>`;
     h += `<div style="margin-bottom:6px">Willem: <button class="b95" data-ink="on" ${on(k.on)}>On</button> <button class="b95" data-ink="off" ${on(!k.on)}>Off</button>${grs.length > 1 ? ` · Grade: ${grs.map((g) => `<button class="b95" data-inkg="${g.id}" ${on((econ.gradeLock(k.grade) ? 'std' : k.grade) === g.id)}>${g.name}</button>`).join(' ')}` : ''}</div>`;
-    h += `<div style="margin-bottom:6px">Budget a day: ${[500, 1500, 5000, 20000].map((v) => `<button class="b95" data-inkm="${v}" ${on(k.max === v)}>${fmt(v)}</button>`).join(' ')} · <button class="b95" data-ink="skip" ${on(k.skip)}>${k.skip ? '✓ ' : ''}Wait on expensive days (30%+)</button></div>`;
+    h += `<div style="margin-bottom:6px">Budget a day: ${WILLEM_BUDGETS.map((v) => `<button class="b95" data-inkm="${v}" ${on(k.max === v)}>${fmt(v)}</button>`).join(' ')} · <button class="b95" data-ink="skip" ${on(k.skip)}>${k.skip ? '✓ ' : ''}Wait on expensive days (30%+)</button></div>`;
     h += '<table class="list"><tr><th>Spice</th><th>Needed</th><th>In stock</th><th>Coming</th><th>To buy</th></tr>';
     for (const n of needs()) h += `<tr><td>${n.g.name}</td><td>${n.want} kg</td><td>${Math.round(have(n.id))} kg</td><td>${Math.round(coming(n.id))} kg</td><td>${n.short ? `<b>${n.short} kg</b>` : '-'}</td></tr>`;
     h += '</table>';

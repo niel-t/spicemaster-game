@@ -10,6 +10,9 @@ import { dressTable } from './weegzeef.js'; // the bench scale on the hall and t
 
 const C = { blue: 0x2a5aa8, orange: 0xe8742a, pallet: 0xc49a62, slat: 0x8a6438, steel: 0x3a3e44, cream: 0xf2ead8, saffron: 0xf2b21a, paprika: 0xc2412d, cumin: 0x7a4a22, cardamom: 0x8aa04a, turmeric: 0xe2a21a };
 const ING_COL = { paprika: 0xc2412d, komijn: 0x8a5a2a, knoflook: 0xe8e0c8, koriander: 0x9aa04a, kurkuma: 0xe2a21a, kaneel: 0xa0562a, kardemom: 0x7a9a4a, saffraan: 0xe86a1a, peper: 0x3a3430, uienpoeder: 0xe8d8a8, zaatar: 0x6a7a3a, sumak: 0x8a2a3a, raselhanout: 0xb0622a, harissa: 0xd0301a, fenegriek: 0xc8a040 };
+// gameplay audit T1: the mixers used to multiply EVERY Naknik's night (x2.5 / x5 / x10), so one home Naknik out-mixed the whole demand from day 15.
+// Now a mixer is one machine with one Naknik on it: that Naknik mixes the machine's batch a night, everyone else the kuip's 100 kg. Retune here.
+export const MIXER_KG = { menger1: 20 * K, menger2: 35 * K, menger3: 50 * K };
 const PALLET_KG = 50 * K, RACK_KG = 120 * K; // a pallet of 500 kg, a rack bay of 1.200 kg
 const HX = 0, HZ = -28.4; // the hall stands on the plot behind the shed (Tristan 2026-11-15), reached through a doorway in the shed's back wall
 const SHED_BACK = -21; // the shed's back wall (js/main.js WH.z0)
@@ -28,7 +31,7 @@ const LEVELS = [0.12, 1.5, 2.9]; // beam heights (pallet bottom)
 
 export const UPGRADES = [
   { id: 'rek', name: 'Palletstelling', what: `One bay of pallet racking: blue uprights, orange beams, 6 pallet places. ${RACK_KG} kg of vaten and bags.`, days: 1, rank: 0, repeat: true },
-  { id: 'menger1', name: 'Mengmachine', what: 'The little kuipmenger makes way for a big electric drum mixer: the Naknikim tip their vaten in and it does the stirring. 250 kg a run: each Naknik mixes one batch of 250 kg a night instead of 100 in the kuip.', cost: 1500, days: 2, rank: 1, need: ['junk'] },
+  { id: 'menger1', name: 'Mengmachine', what: `The little kuipmenger makes way for a big electric drum mixer: the Naknikim tip their vaten in and it does the stirring. The Naknik on it mixes a batch of ${MIXER_KG.menger1} kg a night instead of 100 in the kuip (the others stay at the kuip).`, cost: 1500, days: 2, rank: 1, need: ['junk'] },
   { id: 'inpak', name: 'Inpakmachine', what: 'An automatic bagging line instead of the packing table: it fills, seals and labels the blue bags and rolls them out on a belt. Nobody stands scooping any more: +20% on every batch a night.', cost: 3000, days: 2, rank: 1, need: ['menger1'] },
   { id: 'roldeur', name: 'Stalen roldeur + camera', what: 'A steel roller door and a camera over the entrance. A raid on the warehouse steals half as much.', cost: 1800, days: 1, rank: 1, need: ['junk'] },
   { id: 'kavel', name: 'Bouwkavel', what: 'The empty plot behind the shed, TE KOOP for years. Buy it and the warehouse can grow onto it: De Hal first, De Overkapping later.', cost: 2500, days: 1, rank: 1, need: ['junk'] },
@@ -37,8 +40,8 @@ export const UPGRADES = [
   { id: 'voorrek', name: 'Voorraadrek bij de deur', what: `With the trucks at the dock of De Hal, the old Laadzone inside the shed door is free floor. A bay of racking along the front wall, beside the new door: 6 more pallet places (+${RACK_KG} kg), the first thing you see when you walk in.`, cost: 900, days: 1, rank: 1, need: ['hal'] },
   { id: 'tafel2', name: 'Tweede mengtafel', what: 'A second mixing table in the hall: room for 2 more Naknikim at home.', cost: 2500, days: 2, rank: 1, need: ['hal'] },
   { id: 'molen', name: 'Kruidenmolen', what: 'A stone spice mill: the Naknikim grind everything fresh. Blends come out half a star better.', cost: 3500, days: 2, rank: 2, need: ['menger1'] },
-  { id: 'menger2', name: 'Industriële menger', what: 'A stainless ribbon blender replaces the drum mixer: 500 kg a run per Naknik a night, and half the mistakes.', cost: 5000, days: 3, rank: 2, need: ['menger1', 'hal'] },
-  { id: 'menger3', name: 'De Reuzenmenger', what: 'A two-thousand-litre paddle mixer with a loading platform, second-hand from a stroopwafel factory. 1.000 kg a run: a ton per Naknik a night.', cost: 9000, days: 3, rank: 3, need: ['menger2'] },
+  { id: 'menger2', name: 'Industriële menger', what: `A stainless ribbon blender replaces the drum mixer: ${MIXER_KG.menger2} kg a run for the Naknik on it, and half the mistakes.`, cost: 5000, days: 3, rank: 2, need: ['menger1', 'hal'] },
+  { id: 'menger3', name: 'De Reuzenmenger', what: `A two-thousand-litre paddle mixer with a loading platform, second-hand from a stroopwafel factory. ${MIXER_KG.menger3} kg a run for the Naknik on the platform; the rest of the crew still mixes 100 kg each at the kuip.`, cost: 9000, days: 3, rank: 3, need: ['menger2'] },
   { id: 'dock', name: 'Laadperron', what: 'A proper loading dock with a leveller and dock lights: the Groothandel buys 400 kg more a day, and three pallet deals a day instead of two.', cost: 4000, days: 2, rank: 2, need: ['heftruck'] },
   { id: 'tent', name: 'De Overkapping', what: 'A huge tent hall on the west side of the hall: 6 more racking bays, a third mixing table (2 more Naknikim), 10 more pallet places on the floor (+2.000 kg). Eddy\'s is a real groothandel now.', cost: 15000, days: 4, rank: 3, need: ['hal', 'dock'], stage: 3 },
   // the endgame (2026-12-06): a consumer jar line in De Overkapping, for the supermarkets (js/potjes.js)
@@ -71,7 +74,7 @@ export function createLoods(deps) {
   const jarPlaces = () => (has('potjeslijn') ? 4 : 0) + (has('ploeg2') ? 4 : 0); // the jar line's vullers (js/potjes.js)
   const naknikCap = () => 3 + (has('tafel2') ? 2 : 0) + (has('tent') ? 2 : 0) + jarPlaces();
   function boost() {
-    return { cap: (has('hal') ? 100 * K : 0) + (has('tent') ? 200 * K : 0) + ensure().racks * RACK_KG + (has('voorrek') ? RACK_KG : 0), mix: (has('menger3') ? 10 : has('menger2') ? 5 : has('menger1') ? 2.5 : 1) * (has('inpak') ? 1.2 : 1) /* (2026-12-06, Tristan) one run a Naknik a night, the machine's batch: kuip 100 kg, Mengmachine 250, Industrieel 500, Reuzenmenger 1 ton */ * (deps.layoutEff ? deps.layoutEff() : 1), /* x how short Eddy's layout makes the walk (js/inrichten.js) */ care: has('menger2') ? 0.5 : 1, q: has('molen') ? 0.5 : 0, sell: has('dock') ? 40 * K : 0, keep: has('roldeur') ? 0.5 : 1 };
+    return { cap: (has('hal') ? 100 * K : 0) + (has('tent') ? 200 * K : 0) + ensure().racks * RACK_KG + (has('voorrek') ? RACK_KG : 0), mix: (has('inpak') ? 1.2 : 1) * (deps.layoutEff ? deps.layoutEff() : 1), /* x how short Eddy's layout makes the walk (js/inrichten.js) */ batch: MIXER_KG[['menger3', 'menger2', 'menger1'].find(has)] || 0, /* the one Naknik on the mixer runs its batch, the rest stay at the kuip (gameplay audit T1) */ care: has('menger2') ? 0.5 : 1, q: has('molen') ? 0.5 : 0, sell: has('dock') ? 40 * K : 0, keep: has('roldeur') ? 0.5 : 1 };
   }
 
   // ================================================================== shared props
