@@ -22,7 +22,7 @@ import { virt, inputMode, glyph, controlsLine } from './input.js';
 import { transit } from './transit.js';
 import { LOOKS, bloody, cleanBlood, setHold, holdRecoil, holdPump } from './characters.js';
 import { weaponMesh as buildWeapon, fireFlash, tickFlash, weaponKind, isTwoGun } from './weapons.js';
-import { WD, CAL, MODS, ARMOUR, PLATE, NADES, GEAR_X, BASE_MAG, KILLPTS as KP, FORCE, isGunId, isMeleeId, SHOT_GUN, HELMET, WDESC, gunStats } from './arsenal.js';
+import { WD, CAL, MODS, ARMOUR, PLATE, NADES, GEAR_X, BASE_MAG, KILLPTS as KP, FORCE, isGunId, isMeleeId, SHOT_GUN, HELMET, WDESC, gunStats, dmgOf, SHELL_CAP } from './arsenal.js';
 import { createKitScreen } from './kitscreen.js'; // the S.T.A.L.K.E.R.-style inventory: equipment slots and the rugzak
 import { gunAudio } from './gunaudio.js';
 import { createAimFeel } from './aimfeel.js';
@@ -408,6 +408,17 @@ export function initMission(ctx) {
   const quiet = (id) => (id === 'makarov' && hasMod('supp')) || (id === 'cz' && hasMod('czsupp'));
   const loudOf = (id) => (quiet(id) ? WD.silenced.loud : WD[id].loud);
   const sndOf = (id) => (quiet(id) ? 'silenced' : WD[id].snd);
+  // boss hp (gameplay audit R5): guns now do 1-4 a hit and a shell is capped, so a boss lasts about 6-15 s against a mid-tier gun (CZ, .357, pump)
+  // instead of 0.3-2 s. gen = a level's own boss by its LV.foeHp (was 2/3/4); the named bosses by FOE_TYPES key (was 7, 6, 5, 5, 5, 10, 4).
+  // Melee, thrown knives and doors hit a boss for their old share x (new hp / old hp), so a bat still takes him in the same number of swings.
+  const BOSS_HP = { gen: { 1: 25, 2: 30, 3: 35 }, rasalgara: 40, gerrit: 36, abdavis: 30, goeroe: 30, janvankaas: 30, lowie: 35, zeegaal: 20 };
+  // grade and pay (gameplay audit R7): the combo used to multiply a kill by up to x8, so only chain-rushing scored (16 kills one by one: a D).
+  // Now a chain adds +COMBO.step per kill up to x COMBO.max, and the results add fixed bonuses per Lampas in the level (N):
+  // accuracy (nothing below acc[0], the full acc[2] x N at acc[1]; no shots fired counts as full), no hits taken (clean x N, a third less per hit),
+  // par time (par x N, fading to 0 at twice par), and unseen per kill by a Lampas who never saw Eddy. Grade = score / (700 x N) as before, pay = score.
+  const COMBO = { step: 0.5, max: 4 }, BONUS = { acc: [0.3, 0.8, 400], clean: 300, par: 200, unseen: 250 };
+  const comboX = (n) => Math.min(COMBO.max, 1 + COMBO.step * (n - 1));
+  const bossy = (f) => !!(f.boss || (f.type && !FOE_TYPES[f.type].harmless));
   const EASY = { hp: 3, react: 1.9, espr: 0.17, ebSpd: 15, vision: 9, cone: 0.85, ecd: 1.5, regen: 7 };
   const TIPS = ['Yellow cones show where they are looking. Stay out of them to sneak up.', 'A white glint on a Lampas gun means he fires in a moment. Get behind a counter, a bar or a rack.', 'Counters, bars, slot machines, racks and crates stop bullets. Tables and sofas don\'t.', 'Stand still for accurate shots. Running throws your aim off.', 'Run into a door to swing it. A fast door knocks people flat.', 'The Maboota knocks people down. Hit a downed Lampas again to finish him.', 'Magazine and pocket both empty? Attack again to throw the gun. It knocks people down.', 'Shoot the red barrels. Stand back.', 'Glass stops you, not bullets. And they can see you through it.', 'Gunshots wake up the whole floor. The Maboota is quiet.', 'Press R while reloading: hit the green window for an instant reload. Miss it and the gun jams.', 'Sprinting (Shift) is loud. Every Lampas nearby hears your footsteps.', 'Grab (E) a Lampas gun of the same calibre to strip its rounds into your pocket.'];
   // weapon models live in weapons.js (grip origin, barrel +Z); the mods pick the variant (suppressor, extended mag)
@@ -970,11 +981,12 @@ export function initMission(ctx) {
     let ox = 0; if (W2.dual) ox = alt ? -0.17 : 0.17;
     const gunM = hd ? (alt && hd.gun2 ? hd.gun2 : hd.gun) : null, muzY = gunM && gunM.userData.muzzle ? (gunM.userData.muzzle.getWorldPosition(flashAt), flashAt.y) : 1.25;
     const ca = Math.cos(a), sa = Math.sin(a), bx = from.x + ca * ox, bz = from.z - sa * ox;
+    const shot = byPlayer ? { hit: false, dealt: new Map() } : null; // one trigger pull: its pellets share a damage cap per man (R5) and count once for accuracy (R7)
     for (let i = 0; i < W2.pel; i++) {
       const aa = a + (W2.pel > 1 ? rnd(-spr, spr) : (Math.random() + Math.random() - 1) * spr), sp = byPlayer ? 58 : EASY.ebSpd;
       const m = new THREE.Mesh(tracerG[byPlayer ? 0 : 1], tracerM[byPlayer ? 0 : 1]);
       m.position.set(bx + sa * 0.3, muzY, bz + ca * 0.3); m.rotation.y = aa; root.add(m);
-      bullets.push({ m, dx: Math.sin(aa), dz: Math.cos(aa), sp, byPlayer, id, life: 1.2, pierce: byPlayer ? (W2.pierce || 1) : 1, pen: byPlayer ? (W2.pen || 0) : 0, hit: new Set() });
+      bullets.push({ m, dx: Math.sin(aa), dz: Math.cos(aa), sp, byPlayer, id, life: 1.2, pierce: byPlayer ? (W2.pierce || 1) : 1, pen: byPlayer ? (W2.pen || 0) : 0, hit: new Set(), shot });
     }
     const q = byPlayer && quiet(id);
     if (gunM && fireFlash(gunM, flashAt)) { flashing.add(gunM); muzzle(flashAt, q ? 1.5 : 4, true); puff(flashAt, W2.pel > 1); casing(flashAt, a, W2.pel > 1); } // the flash sits on the barrel
@@ -1092,6 +1104,7 @@ export function initMission(ctx) {
     #nvScreen .hint{font-family:'VT323',monospace;font-size:22px;color:#f0dcb4;margin-top:14px;max-width:720px}
     #nvScreen .stats{font-family:'VT323',monospace;font-size:24px;line-height:1.25;margin:14px 0;color:#f3e6c8;text-align:left;min-width:min(420px,90vw)}
     #nvScreen .stats b{color:#b9d46e;float:right;margin-left:30px;font-weight:normal}
+    #nvScreen .cols{display:flex;flex-wrap:wrap;justify-content:center;column-gap:44px} /* results: the run's stats, then the score with its bonuses (R7) */
     #nvScreen .grade{font-family:'Press Start 2P',monospace;font-size:clamp(40px,9vw,84px);color:#ffd36b;text-shadow:4px 4px 0 #c2412d}
     #nvScreen .btn{cursor:pointer;touch-action:manipulation;font-family:'Press Start 2P',monospace;font-size:13px;background:#c2412d;color:#fff;padding:13px 20px;margin-top:16px;box-shadow:4px 4px 0 #7a2e1a}
     /* short screens (phones in landscape): the results / death screen has to fit, so CONTINUE and RETRY stay reachable; doubled id beats html.aero */
@@ -1204,7 +1217,7 @@ export function initMission(ctx) {
     if (!on) return;
     let hp = ''; for (let i = 0; i < P.maxhp; i++) hp += i < P.hp ? '♥' : '<i>♥</i>';
     hudEl.innerHTML = `<div class="hp">${hp}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN()}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
-    scoreEl.innerHTML = VISIT ? `<div class="l">${LV.text.area}</div><div class="r">jouw zaak · op bezoek</div>` : `W ${R.score.toLocaleString('nl-NL')}${R.combo > 1 ? `<div class="c">${R.combo}× COMBO</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
+    scoreEl.innerHTML = VISIT ? `<div class="l">${LV.text.area}</div><div class="r">jouw zaak · op bezoek</div>` : `W ${R.score.toLocaleString('nl-NL')}${R.combo > 1 ? `<div class="c">COMBO ${R.combo} · ×${comboX(R.combo)}</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
   }
   function showScreen(html) { screenEl.innerHTML = html; screenEl.style.display = 'flex'; bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
   function hideScreen() { screenEl.style.display = 'none'; }
@@ -1863,7 +1876,7 @@ export function initMission(ctx) {
   M.testExit = () => exit(); /* test hook (perf checks): leave the raid without walking back to the van */
   M.testKill = (e, type = 'shot', dir = [0, 1]) => killEnemy(e, type, dir); // test hook (perf checks): a kill without aiming
   Object.defineProperty(M, 'remix', { get: () => REMIX, enumerable: true });
-  const R = { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, taken: 0, time: 0, cleared: false, results: false, ammoAtStart: {}, poolAtStart: {}, lootAtStart: 0, lastOneShown: false };
+  const R = { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, hitShots: 0, unseen: 0, taken: 0, time: 0, cleared: false, results: false, ammoAtStart: {}, poolAtStart: {}, lootAtStart: 0, lastOneShown: false };
   const saved = {};
   function resetFloor() {
     cancelArrive(); // a restart never replays the drive in
@@ -1879,12 +1892,13 @@ export function initMission(ctx) {
       if (f.wave && (HEIST || DEF)) off = true; // the backup car only comes to a raid
       if (f.paraSkip && state.paravim && !REMIX) off = true;
       const pend = f.wave && !off; // backup: waits off-map until the alarm (waveTick brings it in)
-      Object.assign(f, { alive: !off, down: 0, hp: (f.type ? FOE_TYPES[f.type].hp : f.boss ? 2 + (LV.foeHp || 1) - 1 : (LV.foeHp || 1)) + Math.min(2, state.ngp || 0) /* New Game+: tougher every round */, dodgeT: 0, named: false, leanT: 0, flinch: 0, state: 'idle', react: 0, cd: 0, wind: 0, seeT: 99, path: null, pathT: 0, sx: 0, sz: 0, searchT: 0, turnT: Math.random() * 3, ta: r, vx: 0, vz: 0, vy: 0, y: 0, spin: 0, lkx: 0, lkz: 0, found: false, wary: false, aiming: false, strT: 0, strD: 1, atkT: 0, body: false, mvx: 0, mvz: 0, headless: false, fountain: 0, smear: 0 });
+      Object.assign(f, { alive: !off, down: 0, hp: (f.type ? FOE_TYPES[f.type].hp : f.boss ? 2 + (LV.foeHp || 1) - 1 : (LV.foeHp || 1)) + Math.min(2, state.ngp || 0) /* New Game+: tougher every round */, dodgeT: 0, named: false, leanT: 0, flinch: 0, state: 'idle', react: 0, cd: 0, wind: 0, seeT: 99, path: null, pathT: 0, sx: 0, sz: 0, searchT: 0, turnT: Math.random() * 3, ta: r, vx: 0, vz: 0, vy: 0, y: 0, spin: 0, lkx: 0, lkz: 0, found: false, saw: false, wary: false, aiming: false, strT: 0, strD: 1, atkT: 0, body: false, mvx: 0, mvz: 0, headless: false, fountain: 0, smear: 0 });
       f.pend = pend; f.waveW = w; if (pend) f.alive = false;
       Object.assign(f, { rage: 0, seen: false, phase: 1, argue: f.argueK || null, shield: !!f.shieldK }); if (f.shieldM) f.shieldM.visible = f.shield && !off;
       if (LV.paravim) f.wary = true; // always angry
       f.res = false; if (f.reserve) { f.res = !off; f.alive = false; e.visible = false; setFoeWeapon(e, null); }
       if (f.type && FOE_TYPES[f.type].phase2) f.dodge = FOE_TYPES[f.type].dodge;
+      f.hpX = 1; if (bossy(f)) { const old = f.type ? FOE_TYPES[f.type].hp : 1 + (LV.foeHp || 1), nu = (f.type ? BOSS_HP[f.type] : BOSS_HP.gen[LV.foeHp || 1]) || old * 5; f.hpX = nu / old; f.hp = Math.round(f.hp * f.hpX); } // R5: boss hp from BOSS_HP (New Game+ scales with it)
       f.hp0 = f.hp; // the boss bar's length
       setFoeWeapon(e, off || pend ? null : w);
       e.position.set(OX + x, 0, Z0 + z); e.rotation.y = r; e.visible = !off && !pend; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = f.glint.visible = false; f.grazed = 0; f.blind = 0;
@@ -1901,7 +1915,7 @@ export function initMission(ctx) {
     Object.assign(state.ammo, R.ammoAtStart); Object.assign(state.pool, R.poolAtStart);
     for (const t of tasks) { t.done = !!done || !!VISIT; if (t.reset) t.reset(t.done); }
     smoke.clear(); for (const n of nades) root.remove(n.g); nades.length = 0; for (const c of clouds) root.remove(c.m); clouds.length = 0; sightCap = Infinity; if (levelReset) levelReset(); waveReset();
-    Object.assign(R, { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, foes: Math.max(1, alive().length + pendingN()) });
+    Object.assign(R, { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, hitShots: 0, unseen: 0, bonus: null, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, foes: Math.max(1, alive().length + pendingN()) });
     if (R.loadoutAtStart) state.loadout = JSON.parse(JSON.stringify(R.loadoutAtStart)); // a restart puts back the kit you came in with
     loadKit(); P.rl = null;
     Object.assign(P, { hp: EASY.hp + Math.min(3, pk('tough')), maxhp: EASY.hp + Math.min(3, pk('tough')), armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), helm: state.loadout.helmet ? HELMET.hits : 0, helmWorn: !!state.loadout.helmet, plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
@@ -2218,10 +2232,10 @@ export function initMission(ctx) {
   }
 
   // ================================================================== KILLS, KNOCKDOWNS, SCORE
-  function addKillScore(e, type) {
+  function addKillScore(e, type, unseen) {
     R.combo++; R.comboT = 3.5 + 0.75 * pk('adren'); R.maxCombo = Math.max(R.maxCombo, R.combo);
-    const pts = (KILLPTS[type] || 300) * Math.min(R.combo, 8);
-    R.score += pts; popup(e.position, '+W ' + pts.toLocaleString('nl-NL') + (R.combo > 1 ? '  ×' + R.combo : ''), R.combo > 2 ? '#f08a3c' : '#b9d46e');
+    const pts = Math.round((KILLPTS[type] || 300) * comboX(R.combo) / 10) * 10;
+    R.score += pts; popup(e.position, '+W ' + pts.toLocaleString('nl-NL') + (R.combo > 1 ? '  ×' + comboX(R.combo) : '') + (unseen ? '  UNSEEN' : ''), R.combo > 2 ? '#f08a3c' : '#b9d46e');
   }
   function poseDown(e, k) { const u = e.userData; u.body.rotation.x = -1.5 * k; u.body.position.y = 0.12 * k; }
   function launch(e, type, dir) { // Neon Vice launchBody: shotguns and blasts lift bodies off the floor and spin them
@@ -2247,7 +2261,7 @@ export function initMission(ctx) {
     else if (['revolver', 'golddeagle'].includes(type) && pd < 5 && Math.random() < 0.35) headPop(e, dir);
     else if ((['machete', 'katana'].includes(type) && Math.random() < 0.45) || (type === 'bat' && Math.random() < 0.2) || (isGun(type) && Math.random() < 0.08)) limbOff(e, dir);
     sfx('splat'); FX.freeze = type === 'exec' ? 0.14 : 0.045; shake(sg ? 0.4 : 0.25);
-    R.kills++; if (type === 'exec') R.execs++; addKillScore(e, type);
+    R.kills++; if (type === 'exec') R.execs++; if (!f.saw) R.unseen++; addKillScore(e, type, !f.saw);
     // multi-kills, first blood and heavy kills get their moment
     const mk = R.mk || (R.mk = { n: 0, t: -9 }); mk.n = R.time - mk.t < 1.3 ? mk.n + 1 : 1; mk.t = R.time;
     const heavyK = (FORCE[type] || 0) >= 8 || type === 'boom';
@@ -2302,10 +2316,15 @@ export function initMission(ctx) {
     }
     hurtPlayer(dir, 'fists'); P.vx += dir[0] * 6; P.vz += dir[1] * 6;
   }
+  function bulletDmg(b, e) { // per-gun damage (arsenal.js DMG); a shotgun shell's pellets stop counting once it has done SHELL_CAP to this man
+    const d = dmgOf(b.id), cap = b.shot && SHELL_CAP[b.id]; if (!cap) return d;
+    const done = b.shot.dealt.get(e) || 0, n = Math.min(d, cap - done); b.shot.dealt.set(e, done + n); return n;
+  }
   function hitEnemy(e, type, dir, dmg) {
     const f = e.userData.foe; if (!f.alive) return;
+    if (f.hpX > 1 && !isGun(type)) dmg = Math.round(dmg * f.hpX); // a bat, a door or a knife keeps its old share of a boss (R5)
     if (f.hp > dmg) { f.hp -= dmg; bloodBurst(e.position, dir, 12, 3); floorDecal(e.position.x + dir[0] * 0.4, e.position.z + dir[1] * 0.4, 0.5, Math.random() * 6); popup(e.position, f.type ? FOE_TYPES[f.type].hurt[Math.floor(Math.random() * FOE_TYPES[f.type].hurt.length)] : 'IS DAT ALLES?!', '#ffd36b'); const was = f.state; f.state = 'chase'; f.react = was === 'chase' ? Math.max(f.react, 0.3) : Math.min(f.react, 0.2); flinch(e, dir, dmg);
-      const P2 = f.type && FOE_TYPES[f.type].phase2; if (P2 && f.phase !== 2 && f.hp <= P2.at) bossPhase2(e, P2); // Ras al Gara draws the scimitar
+      const P2 = f.type && FOE_TYPES[f.type].phase2; if (P2 && f.phase !== 2 && f.hp <= Math.round(P2.at * (f.hpX || 1))) bossPhase2(e, P2); // Ras al Gara draws the scimitar
       return; }
     killEnemy(e, type, dir);
   }
@@ -2347,17 +2366,23 @@ export function initMission(ctx) {
 
   // ================================================================== RESULTS (Neon Vice grade: score vs. 700 per enemy)
   function results() {
-    if (!M.active || HEIST || DEF) return; // a Nachtklus never takes the joint, a defence isn't a raid
+    if (!M.active || HEIST || DEF || R.results) return; // a Nachtklus never takes the joint, a defence isn't a raid; once only (the bonuses add to R.score)
     R.results = true; setOwned(LV.id); state.lastRaid = { id: LV.id, remix: !!REMIX, grade: null }; state.raids = (state.raids || 0) + 1;
     if (!REMIX) setLootTaken(LV.id, lootCrates.map((l, i) => (l.taken ? i : -1)).filter((i) => i >= 0));
-    const ratio = R.score / ((R.foes || enemies.length) * 700), gr = ratio > 3 ? 'S' : ratio > 2.2 ? 'A+' : ratio > 1.6 ? 'A' : ratio > 1.1 ? 'B' : ratio > 0.7 ? 'C' : 'D';
+    const N = R.foes || enemies.length, par = LV.par || 60 + 8 * N, accF = R.shots ? R.hitShots / R.shots : 1;
+    const B = R.bonus = [ // the fixed bonuses (R7), shown on the results screen
+      ['ACCURACY', R.shots ? Math.round(accF * 100) + '%' : 'NO SHOTS', BONUS.acc[2] * N * Math.max(0, Math.min(1, (accF - BONUS.acc[0]) / (BONUS.acc[1] - BONUS.acc[0])))],
+      ['NO HITS TAKEN', R.taken ? R.taken + (R.taken === 1 ? ' hit' : ' hits') : 'clean', BONUS.clean * N * Math.max(0, 1 - R.taken / 3)],
+      ['PAR TIME', `${Math.floor(par / 60)}:${String(par % 60).padStart(2, '0')}`, BONUS.par * N * Math.max(0, Math.min(1, 2 - R.time / par))],
+      ['UNSEEN KILLS', String(R.unseen), BONUS.unseen * R.unseen]].map(([k, v, w]) => [k, v, Math.round(w / 10) * 10]);
+    const base = R.score; for (const b of B) R.score += b[2];
+    const ratio = R.score / (N * 700), gr = ratio > 3 ? 'S' : ratio > 2.2 ? 'A+' : ratio > 1.6 ? 'A' : ratio > 1.1 ? 'B' : ratio > 0.7 ? 'C' : 'D';
     const pay = Math.round(R.score / 100 * (REMIX ? REMIX.m.pay : 1) * (1 + 0.1 * pk('shark'))) * 10 * MX; R.pay = pay; R.grade = gr; // (2026-12-06) x M: the score's "+W" popups are now what it pays
     // personal bests per level (shown on the map); remixes count too
     state.best = state.best && typeof state.best === 'object' ? state.best : {};
     const prev = state.best[LV.id], isBest = !prev || R.score > prev.score;
     if (isBest) state.best[LV.id] = { score: R.score, grade: gr, time: Math.floor(R.time), runs: ((prev && prev.runs) || 0) + 1, stars: (prev && prev.stars) || {} }; else prev.runs = (prev.runs || 0) + 1;
     // level challenges: four stars per level, kept forever
-    const par = LV.par || 60 + 8 * (R.foes || enemies.length);
     const ch = { S: gr === 'S', melee: R.shots === 0, par: R.time <= par, clean: R.taken === 0 };
     const bs = state.best[LV.id]; bs.stars = { ...(bs.stars || {}) }; const newStar = Object.keys(ch).some((k) => ch[k] && !bs.stars[k]); for (const k of Object.keys(ch)) if (ch[k]) bs.stars[k] = true;
     if (REMIX && REMIX.daily) { const d = state.daily && state.daily.date === REMIX.daily ? state.daily : { date: REMIX.daily, best: 0 }; d.best = Math.max(d.best, R.score); state.daily = d; }
@@ -2365,8 +2390,8 @@ export function initMission(ctx) {
     if (ctx.onEvent) ctx.onEvent('results', { grade: gr, kills: R.kills, shots: R.shots, taken: R.taken, time: R.time, par });
     const CH = [['S', 'S GRADE'], ['melee', 'NO GUNS FIRED'], ['par', `UNDER ${Math.floor(par / 60)}:${String(par % 60).padStart(2, '0')}`], ['clean', 'NO HITS TAKEN']];
     const chLine = CH.map(([k, t]) => `<span style="color:${ch[k] ? '#ffd36b' : bs.stars[k] ? '#9a8a60' : '#555'}">${ch[k] || bs.stars[k] ? '★' : '☆'} ${t}</span>`).join(' &nbsp; ') + ` &nbsp; <span style="color:${R.tin ? '#e8a33d' : state.tins && state.tins[LV.id] ? '#9a8a60' : '#555'}">${state.tins && state.tins[LV.id] ? '◆' : '◇'} ${state.tins && state.tins[LV.id] ? 'KRUIDENBLIK' : 'HIDDEN TIN'}</span>`;
-    const t = Math.floor(R.time), acc = R.shots ? Math.round(R.hits / R.shots * 100) + '%' : '—';
-    showScreen(`<div class="logo2">${REMIX ? (REMIX.daily ? 'DAILY CHALLENGE DONE' : REMIX.retake ? `${LV.text.area.split('·').pop().trim()} IS YOURS AGAIN` : 'REMIX CLEARED') : LV.text.resultsTitle}</div><div class="stats">KILLS<b>${R.kills}</b><br>EXECUTIONS<b>${R.execs}</b><br>HEADSHOTS<b>${R.heads}</b><br>BEST COMBO<b>${R.maxCombo}×</b><br>ACCURACY<b>${acc}</b><br>WINDOWS BROKEN<b>${R.glass}</b><br>HITS TAKEN<b>${R.taken}</b><br>TIME<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b><br>SCORE<b>W ${R.score.toLocaleString('nl-NL')}${isBest ? ' <span style="color:#f08a3c">NEW BEST</span>' : ''}</b><br>${REMIX ? `${REMIX.daily ? 'DAILY' : 'REMIX'}<b>${REMIX.m.name} · x${REMIX.m.pay}</b><br>` : ''}WILDERS EARNED<b style="color:#ffd36b">+W ${pay.toLocaleString('nl-NL')}</b></div><div class="grade">${gr}</div><div class="hint" style="font-size:16px;letter-spacing:1px">${chLine}${newStar ? ' &nbsp; <span style="color:#f08a3c">NEW STAR</span>' : ''}</div><div class="hint">${LV.text.resultsHint}</div><div class="btn" data-act="continue">CONTINUE · ${glyph('E')}</div>`);
+    const t = Math.floor(R.time), acc = R.shots ? Math.round(accF * 100) + '%' : '—'; // shots that hit someone (a shotgun shell counts once)
+    showScreen(`<div class="logo2">${REMIX ? (REMIX.daily ? 'DAILY CHALLENGE DONE' : REMIX.retake ? `${LV.text.area.split('·').pop().trim()} IS YOURS AGAIN` : 'REMIX CLEARED') : LV.text.resultsTitle}</div><div class="cols"><div class="stats">KILLS<b>${R.kills}</b><br>EXECUTIONS<b>${R.execs}</b><br>HEADSHOTS<b>${R.heads}</b><br>BEST COMBO<b>${R.maxCombo}×</b><br>ACCURACY<b>${acc}</b><br>WINDOWS BROKEN<b>${R.glass}</b><br>HITS TAKEN<b>${R.taken}</b><br>TIME<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div><div class="stats">KILLS &amp; COMBOS<b>W ${base.toLocaleString('nl-NL')}</b><br>${B.map(([k, v, w]) => `${k} <span style="color:#c9ae86">${v}</span><b style="color:${w ? '#b9d46e' : '#6a6a5a'}">+W ${w.toLocaleString('nl-NL')}</b>`).join('<br>')}<br>SCORE<b>W ${R.score.toLocaleString('nl-NL')}${isBest ? ' <span style="color:#f08a3c">NEW BEST</span>' : ''}</b><br>${REMIX ? `${REMIX.daily ? 'DAILY' : 'REMIX'}<b>${REMIX.m.name} · x${REMIX.m.pay}</b><br>` : ''}WILDERS EARNED<b style="color:#ffd36b">+W ${pay.toLocaleString('nl-NL')}</b></div></div><div class="grade">${gr}</div><div class="hint" style="font-size:16px;letter-spacing:1px">${chLine}${newStar ? ' &nbsp; <span style="color:#f08a3c">NEW STAR</span>' : ''}</div><div class="hint">${LV.text.resultsHint}</div><div class="btn" data-act="continue">CONTINUE · ${glyph('E')}</div>`);
     sfx('cash'); addMoney(pay); commitKit();
     if (ctx.save) setTimeout(() => { const a = M.active; M.active = false; ctx.save(); M.active = a; }, 0); // mission end: autosave the win
   }
@@ -2571,7 +2596,7 @@ export function initMission(ctx) {
     const bf = bossE && bossE.userData.foe, key = bf ? `${bf.id}:${bf.hp}:${bf.phase}` : '';
     if (key !== bossKey) { bossKey = key;
       if (bf) { const FT = bf.type && FOE_TYPES[bf.type], name = FT ? FT.name : bossName().toUpperCase(), max = Math.max(bf.hp0 || bf.hp, bf.hp);
-        bossEl.className = bf.phase === 2 ? 'p2' : ''; bossEl.innerHTML = `<div class="n">${name}</div><div class="bar">${Array.from({ length: max }, (_, i) => `<i class="${i < bf.hp ? '' : 'x'}"></i>`).join('')}</div>`; }
+        bossEl.className = bf.phase === 2 ? 'p2' : ''; const seg = Math.min(max, 20); bossEl.innerHTML = `<div class="n">${name}</div><div class="bar">${Array.from({ length: seg }, (_, i) => `<i class="${i < Math.ceil(bf.hp / max * seg) ? '' : 'x'}"></i>`).join('')}</div>`; } // hp x5 since R5: at most 20 blocks
       bossEl.style.display = bf ? 'block' : 'none'; }
     // the beat on the screen edge: saffron in a fight, deep red-violet against a boss
     const pk = S.on && !P.dead && !s.done ? S.pulse * (boss ? 0.32 : S.mode === 'combat' ? 0.2 : 0) : 0;
@@ -2762,7 +2787,7 @@ export function initMission(ctx) {
         const dir = [b.dx, b.dz];
         if (b.byPlayer) {
           for (const e of enemies) { const f = e.userData.foe; if (!e.visible || b.hit.has(e)) continue;
-            if (f.alive) { const r = f.down > 0 ? 0.5 : 0.42; if (Math.hypot(e.position.x - nx, e.position.z - nz) < r) { if (shieldBlocks(e, b)) { sparks(nx, 1.1, nz, undefined, 8); popup(e.position, 'TING!', '#e8a33d'); sfx('thud'); gone = true; break; } if (tryDodge(e, b)) continue; R.hits++; b.hit.add(e); if (WD[b.id] && WD[b.id].weak && !f.boss && f.down <= 0 && !f.grazed) { f.grazed = 1; stagger(e, dir); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); popup(e.position, 'WINGED!', '#ffd36b'); } else f.down > 0 ? killEnemy(e, b.id, dir) : hitEnemy(e, b.id, dir, 1); markHit(e, !f.alive); if (--b.pierce <= 0) { gone = true; break; } } }
+            if (f.alive) { const r = f.down > 0 ? 0.5 : 0.42; if (Math.hypot(e.position.x - nx, e.position.z - nz) < r) { if (shieldBlocks(e, b)) { sparks(nx, 1.1, nz, undefined, 8); popup(e.position, 'TING!', '#e8a33d'); sfx('thud'); gone = true; break; } if (tryDodge(e, b)) continue; R.hits++; if (b.shot && !b.shot.hit) { b.shot.hit = true; R.hitShots++; } b.hit.add(e); if (WD[b.id] && WD[b.id].weak && !f.boss && f.down <= 0 && !f.grazed) { f.grazed = 1; stagger(e, dir); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); popup(e.position, 'WINGED!', '#ffd36b'); } else if (f.down > 0) killEnemy(e, b.id, dir); else { const d = bulletDmg(b, e); if (d > 0) hitEnemy(e, b.id, dir, d); } markHit(e, !f.alive); if (--b.pierce <= 0) { gone = true; break; } } }
             else if (Math.hypot(e.position.x - nx, e.position.z - nz) < 0.45) { b.hit.add(e); rag.poke(e, FORCE[b.id] || 4, dir); const kk = (FORCE[b.id] || 4) * 0.45 / f.mass; f.vx += b.dx * kk; f.vz += b.dz * kk; f.spin = (f.spin || 0) + rnd(-2, 2); bloodBurst(e.position, dir, 8, 2.5, 0.3); floorDecal(nx + b.dx * 0.4, nz + b.dz * 0.4, rnd(0.3, 0.5), Math.random() * 6); } }
         } else if (!P.dead && Math.hypot(player.position.x - nx, player.position.z - nz) < 0.38) { hurtPlayer(dir, b.id); gone = true; }
       }
@@ -2780,7 +2805,7 @@ export function initMission(ctx) {
         if (it.flying) { if (isHeldGun(it.id)) it.g.rotation.y += dt * 18; else it.g.rotation.z += dt * 18;
           for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.down > 0) continue;
             if (Math.hypot(e.position.x - p.x, e.position.z - p.z) < 0.5) { const l = Math.hypot(it.vx, it.vz) || 1, dir = [it.vx / l, it.vz / l];
-              if (it.blade) { if (f.boss) hitEnemy(e, 'tknife', dir, 1); else killEnemy(e, 'tknife', dir); sfx('hit'); }
+              if (it.blade) { R.hitShots++; if (f.boss) hitEnemy(e, 'tknife', dir, 1); else killEnemy(e, 'tknife', dir); sfx('hit'); }
               else if (f.boss) stagger(e, dir); else { knockdown(e, dir); popup(e.position, 'DOWN!', '#ffd36b'); } it.flying = false; it.vx *= -0.2; it.vz *= -0.2; break; } } }
         const fr = it.flying ? 0.6 : 5; it.vx *= Math.exp(-dt * fr); it.vz *= Math.exp(-dt * fr);
         if (it.flying && Math.hypot(it.vx, it.vz) < 6) it.flying = false;
@@ -2848,7 +2873,7 @@ export function initMission(ctx) {
       const bd = o.position.distanceTo(e.position); if (bd < EASY.vision * 0.8 && Math.abs(angDiff(e.rotation.y, Math.atan2(o.position.x - e.position.x, o.position.z - e.position.z))) < EASY.cone && los(e.position, o.position)) {
         of.found = true; f.wary = true; f.state = 'search'; f.sx = o.position.x; f.sz = o.position.z; f.searchT = 0; f.path = null; popup(e.position, 'BODY!', '#ffd36b'); sfx('alert'); say(u.bubble, 'Hé! Ze hebben Kees vermoord!', '#ff7a1a'); break; } }
     if (see) { if (f.state !== 'chase') { spot(e); f.state = 'chase'; f.react = (W2.melee ? 0.2 : 0.5 + Math.random() * 0.25) * EASY.react * (1 + 0.15 * pk('sense')) * (LV.paravim ? PARA.react : 1); f.seen = true; f.argue = null; say(u.bubble, FT ? pickLine(FT, 'alert') : (LV.alertLines || ALERT_LINES)[Math.floor(Math.random() * (LV.alertLines || ALERT_LINES).length)], FT ? '#ffd36b' : '#ff7a1a'); if (FT && !f.named && !FT.harmless) { f.named = true; banner(FT.name, (FT.title || 'Mini-boss') + ' · ' + pickLine(FT, 'alert'), 2.2); bars(1.6); slowmo(0.5, 0.35, true); }
-      if (f.boss && !FT && !f.named) { f.named = true; banner(bossName().toUpperCase(), 'De baas van de zaak. ' + (LV.text.bossTitle || ''), 2.2); bars(1.6); slowmo(0.5, 0.35, true); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; }
+      if (f.boss && !FT && !f.named) { f.named = true; banner(bossName().toUpperCase(), 'De baas van de zaak. ' + (LV.text.bossTitle || ''), 2.2); bars(1.6); slowmo(0.5, 0.35, true); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; f.saw = true; }
     else f.seeT += dt;
     if (P.dead && f.state === 'chase') f.state = 'idle';
     let tvx = 0, tvz = 0, face = null;
@@ -3224,6 +3249,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
   M.debugWave = () => ({ fired: WV.fired, arrived: WV.arrived, t: +WV.t.toFixed(1), pending: pendingN(), room: navRoom, arrow: arrow.visible, left: alive().length, cleared: R.cleared, results: R.results, flee: R.flee ? +R.flee.t.toFixed(1) : null, tasks: tasksLeft() });
   M.debugTasks = () => tasks.map((t) => ({ label: typeof t.label === 'function' ? t.label() : t.label, done: !!t.done, optional: !!t.optional, x: +t.pos.x.toFixed(1), z: +t.pos.z.toFixed(1) })); M._doTask = (i) => doTask(tasks[i]);
+  M.BOSS_HP = BOSS_HP; // for the TTK probe (R5)
   M.debugClear = () => { for (const e of enemies) e.userData.foe.alive = false; R.score = R.score || 9000; results(); };
   buildLevel(spekbuurt); // Mission 1 is built up front (as before); other levels replace it when they're launched
   hud();
