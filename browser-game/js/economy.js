@@ -977,17 +977,42 @@ export function createEconomy(deps) {
   };
   const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
   let qty = MOQ;
+  // buy to the recipe (gameplay audit G8): the plain Buy buttons let day 5 end with 340 kg komijn against 20 kg paprika. Tonight's blend
+  // (the Mengkamer order) in its parts per 10 kg, counting the shelves and what is on its way; one click tops it up to the next 100 kg
+  // of blend. Each line is at least the MOQ and at most the biggest order this rank may place, Standaard grade.
+  const RECIPE_KG = 100;
+  const onHand = (id) => have(id) + ensure().inbound.concat(dockIn()).filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0);
+  function recipePlan() {
+    const e = ensure(), b = BLENDS.find((x) => x.id === e.order && blendOpen(x)) || BLENDS[0], mix = Object.entries(b.mix);
+    const can = (f) => Math.min(...mix.map(([id, w]) => Math.floor(f(id) * 10 / w)));
+    const shelf = can(have), all = can(onHand), target = (Math.floor(all / RECIPE_KG) + 1) * RECIPE_KG, top = Math.max(...BUY_STEPS.map(([q]) => q).filter((q) => !qtyLock(q)));
+    const lines = mix.map(([id, w]) => [id, target * w / 10 - onHand(id)]).filter(([, s]) => s > 0).map(([id, s]) => [id, Math.min(top, Math.max(MOQ, Math.ceil(s / 10) * 10))]);
+    const cost = lines.reduce((a, [id, kg]) => a + expressCost(price(id, 'std') * kg, e.express && featOpen('express', state)), 0);
+    const after = can((id) => onHand(id) + lines.filter(([x]) => x === id).reduce((a, [, kg]) => a + kg, 0));
+    return { b, shelf, all, target, after, lines, cost, kg: lines.reduce((a, [, kg]) => a + kg, 0) };
+  }
+  function buyRecipe(el) {
+    const r = recipePlan(), nm = (id) => INGREDIENTS.find((g) => g.id === id).name;
+    if (!r.lines.length) return { ok: false, why: `Enough for ${r.target} kg ${r.b.name} already.` };
+    if (r.kg > orderRoom()) return { ok: false, why: `No room: that is ${r.kg} kg and the warehouse has ${Math.max(0, orderRoom())} kg free once the orders on their way arrive.` };
+    if (state.money < r.cost) return { ok: false, why: `Not enough Wilders (${fmt(r.cost)}).` };
+    const done = []; let day = 0, why = '';
+    for (const [id, kg] of r.lines) { const x = buy(id, 'std', kg, el); if (x.ok) { done.push(`${x.kg} kg ${nm(id)}`); day = x.day; } else why = x.why; } // all or nothing is checked above; a sold-out spice still says so
+    return done.length ? { ok: true, why: `${done.join(', ')} ordered: enough for ${r.after} kg ${r.b.name}. The truck brings it on day ${day}.${why ? ' ' + why : ''}` } : { ok: false, why };
+  }
   function html() {
     const e = ensure(), disc = deps.discount ? deps.discount() : 0, grs = gradesOpen(), exp = featOpen('express', state), trends = featOpen('trends', state) || has('prognose');
     if (!exp) e.express = false;
     const nIng = INGREDIENTS.filter((g) => ingOpen(g, state)).length;
+    const rp = recipePlan(), nm = (id) => INGREDIENTS.find((g) => g.id === id).name;
     let h = `<div class="well" style="margin-bottom:8px"><b>Kruidenbeurs Kipkruidenkwartier</b> · Market day <b>${e.day}</b> · Balance <b data-bal>${fmt(state.money)}</b><br>
-      Warehouse stock: <b>${stockTotal()} / ${cap()} kg</b>${disc > 0 ? ` · Home turf discount <b>${Math.round(disc * 100)}%</b>` : ''}<br>
+      Warehouse stock: <b>${stockTotal()} / ${cap()} kg</b> · <span data-need>enough for <b>${rp.shelf} kg ${rp.b.name}</b>${rp.all > rp.shelf ? ` (${rp.all} kg with what is on its way)` : ''}</span>${disc > 0 ? ` · Home turf discount <b>${Math.round(disc * 100)}%</b>` : ''}<br>
       <small>${grs.length === 1 ? `Buy the ${nIng} spices your recipes need. Orders arrive on the morning <b>two days</b> later. More spices come with new recipes.` : `Prices move every market day. Orders arrive on the morning <b>two days</b> later${exp ? ` (express: tomorrow, +${Math.round(EXPRESS * 100)}%)` : ''}.${grs.some((g) => g.id === 'lampas') ? ' Lampas grade is cheap and diluted.' : ''}${grs.some((g) => g.id === 'bio') ? " Bio is the Noshgey Kariot's overpriced best." : ''} You only see the spices your recipes use.`}</small></div>`;
     if (trends && e.news.length) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>KAASLAND SPICE NEWS</b><br>${e.news.map((n) => `· ${n.text} <b style="color:${n.f > 1 ? '#b00000' : '#007000'}">${n.f > 1 ? '▲' : '▼'} ${Math.round(Math.abs(n.f - 1) * 100)}%</b>`).join('<br>')}${featOpen('lampas', state) ? '<br><small>Lampas grade doesn\'t follow the news: the Lampas cut it with flour either way.</small>' : ''}</div>`;
     h += planHTML() + inboundHTML();
     if (deps.inkoopLine) { const l = deps.inkoopLine(); if (l) h += `<div class="well" style="margin-bottom:8px">${l}</div>`; }
     h += `<div style="margin-bottom:6px">Buy per click: ${BUY_STEPS.map(([q]) => q).filter((q) => !qtyLock(q)).map((q) => `<button class="b95" data-qty="${q}" ${q === qty ? 'style="font-weight:bold;border-style:inset"' : ''}>${q.toLocaleString('nl-NL')} kg</button>`).join(' ')}${exp ? ` · Delivery: <button class="b95" data-exp="0" ${!e.express ? 'style="font-weight:bold;border-style:inset"' : ''}>2 days</button> <button class="b95" data-exp="1" ${e.express ? 'style="font-weight:bold;border-style:inset"' : ''}>Express, tomorrow (+${Math.round(EXPRESS * 100)}%)</button>` : ''}</div>`;
+    h += `<div style="margin-bottom:6px">Tonight's blend: <b>${rp.b.name}</b> <small>(per 10 kg: ${Object.entries(rp.b.mix).map(([id, w]) => `${w} ${nm(id).toLowerCase()}`).join(', ')})</small> · ${rp.lines.length ? `<button class="b95" data-recipe="1" title="Standaard grade, at least ${MOQ} kg a spice">Buy for ${rp.all < RECIPE_KG ? `${rp.target} kg` : `${RECIPE_KG} kg more`} ${rp.b.name}</button> <small>${rp.lines.map(([id, kg]) => `${kg} kg ${nm(id)}`).join(', ')} · ${fmt(rp.cost)} · then enough for ${rp.after} kg</small>` : `<small>enough for ${rp.target} kg</small>`}</div>`;
     h += '<table class="list"><tr><th>Spice</th>' + grs.map((g) => `<th title="${g.note}">${grs.length > 1 ? `${g.name}<br><small>${stars(g.stars)}</small>` : 'Price'}</th>`).join('') + `${trends ? '<th>Trend</th>' : ''}<th>In stock</th></tr>`;
     for (const g of INGREDIENTS) {
       if (!ingOpen(g, state)) continue; // only the spices an open recipe uses (they come with the recipes)
@@ -995,7 +1020,7 @@ export function createEconomy(deps) {
       h += `<tr><td><b>${g.name}</b><br><small>${g.from}${left !== null ? ` · ${left} kg left today` : ''}</small></td>`;
       for (const gr of grs) h += `<td>${fmt(price(g.id, gr.id) * (e.express ? 1 + EXPRESS : 1))}/kg<br><button class="b95" data-buy="${g.id}:${gr.id}" ${left === 0 ? 'disabled' : ''}>Buy</button></td>`;
       const inStock = GRADES.map((gr) => [gr, stockOf(g.id, gr.id)]).filter(([, kg]) => kg > 0);
-      h += `${trends ? `<td>${spark(e.hist[g.id])}${has('prognose') ? ` <b title="Henk's forecast for tomorrow" style="color:${forecast(g.id) > 0 ? '#b00000' : '#007000'}">${forecast(g.id) > 0 ? '▲' : '▼'}</b>` : ''}</td>` : ''}<td>${inStock.map(([gr, kg]) => `${kg} kg${grs.length > 1 || gr.id !== 'std' ? ` ${gr.name}` : ''} <button class="b95" data-sellst="${g.id}:${gr.id}" title="Sell 50 kg back at 70%">−50</button>`).join('<br>') || '-'}</td></tr>`;
+      h += `${trends ? `<td>${spark(e.hist[g.id])}${has('prognose') ? ` <b title="Henk's forecast for tomorrow" style="color:${forecast(g.id) > 0 ? '#b00000' : '#007000'}">${forecast(g.id) > 0 ? '▲' : '▼'}</b>` : ''}</td>` : ''}<td>${inStock.map(([gr, kg]) => `${kg} kg${grs.length > 1 || gr.id !== 'std' ? ` ${gr.name}` : ''} <button class="b95" data-sellst="${g.id}:${gr.id}" title="Sell 50 kg back at 70% of today's price">Sell 50 back (70%)</button>`).join('<br>') || '-'}</td></tr>`;
     }
     h += '</table>';
     if (state.loot && featOpen('lampas', state)) h += `<p><button class="b95" id="unpack">Unpack ${state.loot} Lampas crate(s) into stock (${CRATE_KG} kg Lampas grade each)</button> <small>or sell them on Kaasplaats</small></p>`;
@@ -1012,6 +1037,7 @@ export function createEconomy(deps) {
       if (deps.toast) deps.toast('KRUIDENBEURS', r.ok ? `${r.kg} kg ${INGREDIENTS.find((g) => g.id === id).name} ordered: the truck brings it on day ${r.day}${r.day === ensure().day + 1 ? ' (tomorrow morning)' : ''}.` : r.why, 2);
       rerender();
     });
+    body.querySelectorAll('[data-recipe]').forEach((b) => b.onclick = () => { const r = buyRecipe(b); if (deps.toast) deps.toast('KRUIDENBEURS', r.why, 3); rerender(); });
     body.querySelectorAll('[data-sellst]').forEach((b) => b.onclick = () => { const [id, gr] = b.dataset.sellst.split(':'); sell(id, gr, 50, b); rerender(); });
     const u = body.querySelector('#unpack');
     if (u) u.onclick = () => { const n = unpackCrates(); if (deps.toast) deps.toast('UNPACKED', n ? `${n} crate(s) of Lampas spice went onto the shelves.` : 'No room in the warehouse.', 2); rerender(); };
@@ -1051,5 +1077,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
+  return { machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, buyRecipe, recipePlan, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
 }

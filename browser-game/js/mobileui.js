@@ -42,6 +42,17 @@ body.ui-modal #shookitip .st-text{display:-webkit-box;-webkit-line-clamp:3;-webk
 body.ui-modal #shookitip .st-btns{margin-top:4px}
 body.ui-paused #shookitip,body.ui-paused #guide{display:none!important}
 body.ui-docked #pc{bottom:var(--dockH,0px)}
+/* ---------- a PC window open: the tip folds into a one-line pill on the Kaasdows taskbar instead of docking under the window, which took
+   147 px off it after the first Kruidenbeurs buy and pushed the spice table below the fold (gameplay audit G8); tap or click it to read ---------- */
+body.tip-pc.ui-modal #shookitip:not(.st-open){bottom:calc(5px + var(--dockG,0px) + env(safe-area-inset-bottom))!important;width:auto!important;max-width:min(460px,max(200px,calc(100vw - 420px)))!important;padding:3px 12px 3px 3px!important;border-radius:999px!important;align-items:center!important;gap:7px!important;cursor:pointer;pointer-events:auto!important}
+body.tip-pc.ui-modal #shookitip:not(.st-open) .st-text,body.tip-pc.ui-modal #shookitip:not(.st-open) .st-btns{display:none!important}
+body.tip-pc.ui-modal #shookitip:not(.st-open) .st-av{display:block}
+body.tip-pc.ui-modal #shookitip:not(.st-open) .st-av img{width:28px!important;height:28px!important}
+body.tip-pc.ui-modal #shookitip:not(.st-open) .st-title{font-size:12.5px!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.tip-pc.ui-modal #shookitip:not(.st-open) .st-from{font-size:9.5px!important}
+body.tip-pc.ui-modal #shookitip:not(.st-open) .st-from span:after{content:' · click to read'}
+@media (pointer:coarse){body.tip-pc.ui-modal #shookitip:not(.st-open) .st-from span:after{content:' · tap to read'}}
+body.tip-pc.ui-modal #shookitip.st-open .st-text{-webkit-line-clamp:unset!important;display:block!important;max-height:40vh;overflow:auto}
 body.ui-docked #shop .gsBox{max-height:calc(100dvh - var(--dockH,0px) - 4vh - 8px)}
 body.ui-docked #ovz .ov-w{max-height:calc(100dvh - var(--dockH,0px) - 16px)}
 /* ---------- touch screens in a raid (upright phones, tablets): the tip folds into a one-line bubble under the minimap, off the WISSEL / RELOAD /
@@ -136,7 +147,7 @@ export function initMobileUI({ state }) {
   function dockTick(modal) {
     const g = document.getElementById('guide'), t = document.getElementById('shookitip');
     const gh = modal && g && g.classList.contains('g-dock') && shown('guide') ? g.offsetHeight + 8 : 0;
-    const th = modal && t && shown('shookitip') ? t.offsetHeight + 8 : 0;
+    const th = modal && !B.classList.contains('pc-open') && t && shown('shookitip') ? t.offsetHeight + 8 : 0; // over a PC window the tip is a pill on the taskbar and takes no room (G8)
     const k = gh + ',' + th; if (k === dockKey) return; dockKey = k;
     const R = document.documentElement.style;
     R.setProperty('--dockG', gh + 'px'); R.setProperty('--dockH', (gh || th ? gh + th + 8 : 0) + 'px');
@@ -146,10 +157,10 @@ export function initMobileUI({ state }) {
   let tipTitle = '';
   function tipUpTick() {
     const up = B.classList.contains('touch') && B.classList.contains('in-mission') && !B.classList.contains('hux-compact'); // phones held upright and tablets; a phone on its side has its own bubble (hudlayout.js)
-    B.classList.toggle('tip-up', up);
+    B.classList.toggle('tip-up', up); const pcPill = !up && B.classList.contains('pc-open'); B.classList.toggle('tip-pc', pcPill);
     const el = document.getElementById('shookitip'); if (!el) return;
-    if (!el.dataset.tipUp) { el.dataset.tipUp = '1'; el.addEventListener('click', (e) => { if (!B.classList.contains('tip-up') || el.classList.contains('st-open') || e.target.closest('button,a')) return; e.stopPropagation(); el.classList.add('st-open'); }, true); }
-    const k = (el.querySelector('.st-title') || {}).textContent || ''; if (k !== tipTitle) { tipTitle = k; if (up) el.classList.remove('st-open'); }
+    if (!el.dataset.tipUp) { el.dataset.tipUp = '1'; el.addEventListener('click', (e) => { if (!(B.classList.contains('tip-up') || B.classList.contains('tip-pc')) || el.classList.contains('st-open') || e.target.closest('button,a')) return; e.stopPropagation(); el.classList.add('st-open'); }, true); }
+    const k = (el.querySelector('.st-title') || {}).textContent || ''; if (k !== tipTitle) { tipTitle = k; if (up || pcPill) el.classList.remove('st-open'); }
     if (up && shown('shookitip') && !el.classList.contains('st-open')) placeTipUp(el);
     if (up && shown('shookitip') && el.classList.contains('st-open')) placeTipOpen(el);
   }
