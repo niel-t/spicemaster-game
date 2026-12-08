@@ -16,6 +16,7 @@
 //       [name, id, n, unlocked()]), freddy(), openMap(), route(x, z, name), dialogue(lines, done), toast, beep, save(),
 //       busy(), sides() -> [{ id, name, who, line, done, go }]
 // state.verhaal = { seen: { [chapterId]: day }, cards: true }
+import { RANKS } from './economy.js'; // the rank thresholds, for the act gates' progress line
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ORDER = ['title', 'talk', 'list', 'sell', 'hire', 'map', 'batch', 'dad2', 'russian', 'free'];
@@ -59,11 +60,11 @@ export function createVerhaal(deps) {
   // the business a chapter needs before its first joint opens (main.js actGate): a step each, gone once that chapter has a joint
   function gates(n) {
     const list = n === 2 ? deps.NOSH : deps.ABD; if (list.some((j) => owns(j[1]))) return [];
-    const r = deps.rank(), out = [];
+    const r = deps.rank(), out = [], rep = Math.round(deps.econ.ensure().rep || 0), need = (i) => (r >= i ? '' : ` <small>(reputation ${rep.toLocaleString('nl-NL')} of ${RANKS[i][0].toLocaleString('nl-NL')}: clients paying, raids, jobs)</small>`); // the gate binds now (gameplay audit T9): say how far
     if (n === 2) {
-      out.push({ t: 'Grow the trade: become a <b>Kruidenhandelaar</b>', done: r >= 2, go: { pc: 'bank' } });
+      out.push({ t: 'Grow the trade: become a <b>Kruidenhandelaar</b>' + need(2), done: r >= 2, go: { pc: 'bank' } });
       out.push({ t: 'A bigger warehouse: build <b>De Hal</b> behind the shed', done: !!deps.hasHal(), go: { pc: 'loods' } });
-    } else out.push({ t: 'Become a <b>Kruidenbaron</b>: the docks only deal with a big name', done: r >= 3, go: { pc: 'bank' } });
+    } else out.push({ t: 'Become a <b>Kruidenbaron</b>: the docks only deal with a big name' + need(3), done: r >= 3, go: { pc: 'bank' } });
     return out;
   }
   function steps(ch) {

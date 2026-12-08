@@ -21,6 +21,8 @@ function supply(c) {
   let total = 0, can = 0; for (const [id, kg] of Object.entries(need)) { const have = Math.floor(E.blendOf(id).kg) + (b && id === b.id ? tonight : 0); total += kg; can += Math.min(kg, have); }
   return { tonight: Math.max(0, tonight), total, can, spare: total > 0 && can >= total };
 }
+const potGoal = (c) => { const P = c.state.act1 && c.potjes && c.potjes(); return P && P.goal ? P.goal() : null; }; // js/potjes.js goal(): the next step towards jars on the shelves
+const POT_STEP = 3000 * M; // a Potjes saving goal asks for about a good trade day more in the bank
 const tens = (kg) => Math.floor(kg * 0.8 / 10) * 10; // 80% of what can be done, rounded down: room for a Naknik's nap
 // kind 'night': settled the next morning from the night's mix and the clients' report (outcomes, not opening a tab: gameplay audit G3)
 const mixKg = (c) => { const m = c.econ.ensure().lastMix; return m ? m.kg || 0 : 0; };
@@ -44,6 +46,9 @@ const GOALS = {
   buurt: { r: 2, label: () => 'Win the Kipkruidenkade over a little (+3)', n: [3], kind: 'poll', val: (c) => Math.floor(c.rep('kade')) },
   repair: { r: 0, label: () => 'Get the Oofmobiel fixed at Garage Mo', n: [1], kind: 'poll', val: (c) => (c.wear() < 5 ? 1 : 0), abs: true, when: (c) => c.wear() >= 30, must: true },
   bills: { r: 0, label: () => 'Pay your open bills (Rekeningen)', n: [1], kind: 'poll', val: (c) => (c.owing() ? 0 : 1), abs: true, when: (c) => c.owing() > 0, must: true },
+  // Acts 2-3: the money has a goal, Eddy's Potjes (gameplay audit T2): save towards the next step, then list a chain
+  potsave: { r: 2, label: (n) => `Put money aside for <b>Eddy's Potjes</b>: get your bank to W ${n.toLocaleString('nl-NL')}`, kind: 'poll', val: (c) => c.state.money, abs: true, money: true, when: (c) => { const g = potGoal(c); return !!g && g.cost > c.state.money; }, nOf: (c) => { const g = potGoal(c); return g ? Math.min(g.cost, Math.ceil((c.state.money + POT_STEP) / 5000) * 5000) : 0; } },
+  potlist: { r: 3, label: () => "Get your jars onto a new supermarket's shelves (Eddy's Potjes)", n: [1], kind: 'poll', val: (c) => { const P = c.potjes && c.potjes(); return P ? Object.values(P.ensure().list).filter((l) => l.on).length : 0; }, when: (c) => { const g = potGoal(c); return !!g && g.kind === 'list' && g.cost <= c.state.money; } },
   // week one (lead designer P3, 2026-12-06): the loop in order, not three random chores (see GUIDED_DAYS below)
   buy: { r: 0, label: () => '<b>Buy</b>: order spice on the Kruidenbeurs', n: [1], kind: 'note', guided: true },
   mix: { r: 0, label: (n) => `<b>Mix</b>: ${n} kg of blend tonight (the Naknikim mix after dark, from the spice on the shelves)`, kind: 'night', guided: true, nOf: (c) => tens(supply(c).tonight), night: mixKg, past: mixPast }, // was "check the Mengkamer": paid for opening a tab
@@ -61,7 +66,7 @@ const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 //       save(), hidden() (title, missions, PC, dialogue...), isTouch()
 export function createVandaag(deps) {
   const { state, econ } = deps;
-  const ctx = { state, econ, unlocked: deps.unlocked, klusOpen: deps.klusOpen, rep: deps.rep, wear: deps.wear, owing: deps.owing };
+  const ctx = { state, econ, potjes: deps.potjes, unlocked: deps.unlocked, klusOpen: deps.klusOpen, rep: deps.rep, wear: deps.wear, owing: deps.owing };
   const S = () => { const v = state.vandaag && typeof state.vandaag === 'object' ? state.vandaag : (state.vandaag = {}); if (!Array.isArray(v.goals)) v.goals = []; v.streak = v.streak | 0; return v; };
   const live = () => state.step === 'free' && !!state.table && !(deps.tutorial && deps.tutorial());
   const rank = () => Math.max(0, Math.min(4, deps.rank()));

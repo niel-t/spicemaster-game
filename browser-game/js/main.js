@@ -2125,7 +2125,7 @@ const BUYERS = ['Snackbar Bij Henk', 'Mo van de markt', 'Grillroom Zuid', 'Tante
 const bids = {};
 function bidFor(d) { if (!bids[d.id]) bids[d.id] = { who: BUYERS[Math.floor(Math.random() * BUYERS.length)], amount: Math.round(d.price * (0.9 + Math.random() * 0.25) / 5) * 5 }; return bids[d.id]; }
 const TABLE_COST = 600 * M, NAKNIK_COST = 450 * M, NAKNIK_INCOME = 0;
-// balance 2026-11-19, the slow start: a Hulpje runs one Naknik, a Mengmeester two, a Kruidenhandelaar as many as there are tables
+// balance 2026-11-19, the slow start: a Hulpje runs one Naknik, a Mengmeester three (T9 rescale), a Kruidenhandelaar as many as there are tables
 const nakCap = () => Math.min(loods.naknikCap(), rankNow() < NAK_BY_RANK.length ? Math.max(0, NAK_BY_RANK[rankNow()] - econ.whNaknik()) : Infinity); // the rank's Naknikim count the Panden too (economy.js NAK_BY_RANK) // balance 2026-11-15: no passive timer, Naknikim earn by mixing
 let pcTab = 'sell', pcMode = 'pc';
 const LOOT_PRICE = 150 * M;
@@ -2210,7 +2210,7 @@ const kd = createKaasdows({ $, beep, programs: pcPrograms, afterIcons: (el, prog
   user: () => ({ name: 'Eddy Jr.', face: faces['Eddy Jr.'] }),
   onOpenTab: (id) => { pcTab = id; renderPC(); }, onLogoff: () => closePC(),
   help: (tab) => { if (!(tab && tips.again('tab:' + tab))) kd.msg('Kaasdows Help', 'Click (or tap) an icon on the desktop, or pick a program from the green <b>start</b> button. The <b>×</b> closes a window, <b>_</b> tucks it away on the taskbar. Log off with the red button bottom-right, or <b>Esc</b>.'); } });
-pcHelp = createPcHelp({ state, econ, open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
+pcHelp = createPcHelp({ potjes: () => potjes, state, econ, open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
   bills: () => bills, garage: () => garage, loods: () => loods, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = rankOf(econ.ensure().rep); return { name: r.name, next: r.next ? r.next[1] : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
 $('pcmedia').innerHTML = KD_ICONS.media; $('pcmedia').onclick = (e) => { e.stopPropagation(); kd.open('media'); }; // the tray note while music plays
 function openPC(tab = 'sell', mode = 'pc') { kmap.warm(); // paint the aerial map while the desktop is open, so the map tab is instant
@@ -2436,7 +2436,7 @@ function onUnlock(o) { // js/economy.js checkUnlocks (Tristan 2026-11-29): a new
 }
 function checkAct1() { // Fort Pindasaus has fallen: the Lampas are finished (no more Lampas heat, retakes or raids)
   if (state.act1 || !owns('pindasausplein') || (mission && mission.active)) return false;
-  state.act1 = true; addMoney(ACT1_BONUS); if (verhaal) verhaal.closing('lampas');
+  state.act1 = true; addMoney(ACT1_BONUS); if (verhaal) verhaal.closing('lampas'); setTimeout(() => tips.show('potjesgoal'), 12000); // the money's goal from here on (gameplay audit T2)
   toast('THE LAMPAS ARE FINISHED', `Oude Kaaswijk is yours. Bonus: W ${ACT1_BONUS.toLocaleString('nl-NL')}. No more Lampas heat. Next: the Noshgey Kariot on Hipsterheuvel.`, 8);
   [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
@@ -4571,7 +4571,7 @@ blokaas = createBlokaas({ letter: (n, l) => cjibPost && cjibPost.issue('blokaas'
 // test hooks: __sme.startLevel('kroketkade') jumps into a mission (skips Chapter 0), __sme.own('spekbuurt', 'kroketkade') marks territories owned
 const startLevel = (id) => { if (!['russian', 'free'].includes(state.step)) state.step = 'free'; if (!state.kit.includes('maboota')) giveMaboota(); closePC(); mission.enter(id); };
 const ownTerritories = (...ids) => { for (const id of ids) mission.setOwned(id); updateObjective(); writeSave(); };
-vandaag = createVandaag({ state, econ, rank: () => rankNow(), tutorial: () => tutorial.active(), unlocked: (t) => (UNLOCK[t] ? UNLOCK[t].ok() : true) && onDesk(t), klusOpen: () => !!winkels && Object.keys(winkels.JOBS).some((b) => !((state.winkels || {}).jobs || {})[b]),
+vandaag = createVandaag({ potjes: () => potjes, state, econ, rank: () => rankNow(), tutorial: () => tutorial.active(), unlocked: (t) => (UNLOCK[t] ? UNLOCK[t].ok() : true) && onDesk(t), klusOpen: () => !!winkels && Object.keys(winkels.JOBS).some((b) => !((state.winkels || {}).jobs || {})[b]),
   rep: (id) => brep.get(id), wear: () => garage.ensure().wear, owing: () => bills.owing(), addMoney, addRep: (n) => { econ.ensure().rep += n; if (n === 5 && stats) stats.add('goals'); }, toast, beep, save: () => writeSave(),
   isTouch: () => document.body.classList.contains('touch'), extra: () => (verhaal ? `<div class="vd-story">${verhaal.line(true)}</div>` : '') + (top10 ? top10.vandaagHTML() : ''),
   hidden: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || (buurt && buurt.isOpen()) });

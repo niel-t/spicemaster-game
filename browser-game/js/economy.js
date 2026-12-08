@@ -34,6 +34,11 @@ for (const g of INGREDIENTS) if (g.supply) g.supply *= K; // daily lots of the s
 // Checked with a one-day District 1 calculation (tools/econ-sim.mjs): daily trade profit about -10%, and the best grade differs per client and blend.
 export const SPICE_COST = 2;
 for (const g of INGREDIENTS) if (!g.fixedBase) g.base = Math.round(g.base * SPICE_COST * 10) / 10;
+// The later recipes' own spices cost more on top (gameplay audit T10): Friet, Kebab, Speciaal and the rest were made of the cheap
+// open-market spices, so spice was only 20-24% of their price, the best grade was a fixed answer and a 55% news swing moved the
+// price by 3-5%. With these their Standaard spice is 30-35% of a sale, like Kip and Lams, and the news on their signature spice counts.
+export const LATE_SPICE = { peper: 1.5, uienpoeder: 3, zaatar: 1.3, sumak: 1.3, kaneel: 3, kurkuma: 2, kardemom: 2, raselhanout: 1.5, harissa: 1.5, fenegriek: 3 };
+for (const g of INGREDIENTS) if (LATE_SPICE[g.id]) g.base = Math.round(g.base * LATE_SPICE[g.id] * 10) / 10;
 export const GRADES = [
   { id: 'lampas', name: 'Lampas', mult: 0.6, stars: 1, note: 'cheap, diluted, smells of flour', news: false }, // (2026-12-06, approved) the Lampas cut it with flour whatever the news: a spike pushes you a grade down
   { id: 'std', name: 'Standaard', mult: 1, stars: 3, note: 'honest spice' },
@@ -84,12 +89,25 @@ const unlOf = (st) => (st && st.econ && st.econ.unl) || {};
 export const featOpen = (f, st) => MILESTONES.some((m) => (m.feat || []).includes(f) && unlOf(st)[m.id]);
 export const blendOpenSt = (b, st) => !!b.mix && (!b.at || !!unlOf(st)[b.at]) && (!b.gate || !!(st && st[b.gate]));
 
-// Acts 1-3: every joint Eddy owns there buys DISTRICT_KG of its district's blend a market day (balance 2026-11-15)
+// Acts 1-3: the joints Eddy takes there open the district's key accounts (KEY_ACCOUNTS below)
 const LAMPAS_JOINTS = ['frietwijk', 'sauzenbuurt', 'knoflooksteeg', 'mayonaisemarkt', 'loempialaan', 'halvekipplein', 'bitterbalbuurt', 'pindasausplein'];
 const NOSH_JOINTS = ['joppiehaven', 'frikandelhaven', 'havermelkhaven', 'kombuchakwartier', 'gembergracht', 'avocadoakkers', 'glutenvrijegaarde', 'quinoaplantage', 'oatoase', 'speltpolder'];
 const ABD_JOINTS = ['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok'];
 const PARA_JOINTS = ['couscouskade', 'zaatarmarkt', 'sumaksteeg', 'harissahof', 'dadelplein', 'kasbahalgara'];
-const DISTRICT_KG = 5 * K;
+// Rival pressure after Act 1 (gameplay audit T3): the faction of the act in progress hits the trade, not just one client. While its
+// heat is at a campaign's `heat`, a faction starts one new campaign on `daily` of the market days. undercut (both): their biggest
+// district's key accounts pay `pay` for `days`, ended by a raid on any joint there; poach (Abdavissies): one key account in `per` buys
+// from them for `days`, ended by a raid on a joint in its district; block (Abdavissies): spice costs `cost`x until their harbour fee (`fee` of yesterday's trade) or a raid
+// in De Duistere Dokken; spoil (both): `share` of the biggest blend on the shelves (at most `max` kg), `guard` with a Naknik on guard
+// at a Pand. Tribute ends all of a faction's campaigns. bomb: what a review-bombed client or key account pays (any district now);
+// toll: the Abdavissies' cash cut at heat 80 on `chance` of the days, `share` of yesterday's trade; tribute: Acts 2-3 tribute
+// x (1 + joints / tribute); empire: heat a day for each joint held outside the faction's own streets.
+export const PRESSURE = { daily: 0.6, undercut: { heat: 30, days: 3, pay: 0.65 }, poach: { heat: 40, days: 4, per: 6 }, block: { heat: 30, days: 3, cost: 1.3, fee: 0.05 }, spoil: { heat: 55, share: 0.15, guard: 0.05, max: 20 * K }, bomb: 0.6, toll: { share: 0.07, chance: 0.7 }, tribute: 20, empire: 0.15 };
+// Credit (gameplay audit T6): a late client on credit pays in 1-2 days, a day more for each bill still open, and may default when it
+// falls due: risk = base + perBill x (their other open bills) + (60 - trust) / trust, at most max. A default stays on the books `bad`
+// days for the Klusbord debt job (which pays `job` of what they owe), then is written off. Cash terms: they pay at once, `cash` of
+// the price. The haggle card's "insist" works with insist[0] + insist[1] x trust / 100 (it was a flat 55%, so 20% off always won).
+export const CREDIT = { base: 0.08, perBill: 0.08, trust: 800, max: 0.5, bad: 5, job: 0.9, cash: 0.9, insist: [0.2, 0.65] };
 // spoed customers (js/spoed.js): shops and kitchens in De Peperpijp, the old quarter round the Albert Kuipmarkt off the A10
 export const SPOED_KLANTEN = ['Grillroom Zuid', 'Restaurant De Lepel', 'Kapsalon King', 'Snackbar Bij Henk', 'Eetcafé Het Kuipje', 'Toko Sranang', 'Shoarma Ferdinand Bol'];
 // Spice orders (Kruidenbeurs, phone, Loods pallets) arrive on the morning ORDER_DAYS market days later; express: 1 day, +EXPRESS
@@ -100,7 +118,31 @@ export const REST_EVERY = 3; // balance 2026-11-19: one lazy day in three, the o
 // raid day or work day (gameplay audit T7): on a raid day the van is at the raid, so Shooki's courier does tonight's round and keeps
 // COURIER_CUT of what the clients and joints pay; the day's delivery run earns a sales visit: one buyer pays VISIT_PAY more tonight, or takes VISIT_KG more
 export const COURIER_CUT = 0.25, VISIT_PAY = 0.2, VISIT_KG = 0.5;
-const DISTRICT_SALES = [{ name: 'Joints in Oude Kaaswijk', ids: LAMPAS_JOINTS, blend: 'kip', pays: 'loyal' }, { name: 'Joints on Hipsterheuvel', ids: NOSH_JOINTS, blend: 'lams', pays: 'picky' }, { name: 'Joints in De Duistere Dokken', ids: ABD_JOINTS, blend: 'kebab', pays: 'haggler' }, { name: 'Joints in De Zandwijk', ids: PARA_JOINTS, blend: 'woestijn' }];
+// Key accounts (gameplay audit T4 + T5): every joint taken in Acts 1-3 used to buy a flat 50 kg a day of its district's blend, with no
+// trust, quality bar or penalty, and Friet, Groene and Speciaal had no buyer at all. Now each district has named buyers that open as Eddy
+// holds more of its joints (need), each with a blend (alt until that recipe opens), a kind, a minimum quality and trust like a client.
+// Trust sets the order: ACCT_VOL(trust) x kg (60 trust = x0.96, 100 = x1.2, 20 = x0.72). group: the buurt (js/buurtrep.js) whose mood moves the price.
+// Kilos at full hold: Oude Kaaswijk 450, Hipsterheuvel 470, Dokken 550, Zandwijk 300 (was 50 a joint: 400 / 500 / 550 / 300). Retune here.
+export const KEY_ACCOUNTS = [
+  { id: 'ka_patat', group: 'Oude Kaaswijk', ids: LAMPAS_JOINTS, need: 1, name: 'Cafetaria De Gouden Patat', who: 'Patatbaas Gerrit', blend: 'friet', alt: 'kip', kg: 12, minQ: 2, kind: 'loyal' },
+  { id: 'ka_snackkar', group: 'Oude Kaaswijk', ids: LAMPAS_JOINTS, need: 3, name: 'Snackwagens Bakkie Pleur', who: 'Pleur', blend: 'kip', kg: 10, minQ: 1, kind: 'haggler' },
+  { id: 'ka_frituur', group: 'Oude Kaaswijk', ids: LAMPAS_JOINTS, need: 5, name: 'Frituurketen Vet & Co (5 cafetarias)', who: 'Inkoper Joke', blend: 'friet', alt: 'kip', kg: 15, minQ: 3, kind: 'picky' },
+  { id: 'ka_kantine', group: 'Oude Kaaswijk', ids: LAMPAS_JOINTS, need: 7, name: 'Kantine VV Kaaswijk Boys', who: 'Penningmeester Ab', blend: 'kip', kg: 8, minQ: 1, kind: 'late' },
+  { id: 'hh_bowl', group: 'Hipsterheuvel', ids: NOSH_JOINTS, need: 1, name: 'Bowlbar Groen & Eerlijk', who: 'Founder Sverre', blend: 'groen', alt: 'lams', kg: 8, minQ: 4, kind: 'picky' },
+  { id: 'hh_foodhall', group: 'Hipsterheuvel', ids: NOSH_JOINTS, need: 3, name: 'Foodhall De Fermenteerderij', who: 'Curator Isis', blend: 'lams', kg: 12, minQ: 3, kind: 'picky' },
+  { id: 'hh_cater', group: 'Hipsterheuvel', ids: NOSH_JOINTS, need: 6, name: 'Catering Plantaardig Plezier', who: 'Chef Jip', blend: 'groen', alt: 'lams', kg: 15, minQ: 4, kind: 'picky' },
+  { id: 'hh_festival', group: 'Hipsterheuvel', ids: NOSH_JOINTS, need: 9, name: 'Festival Kombucha Koorts', who: 'Producer Floor', blend: 'groen', alt: 'lams', kg: 12, minQ: 3, kind: 'late' },
+  { id: 'dd_kraan', group: 'Dokken', ids: ABD_JOINTS, need: 1, name: 'Havenkantine De Kraan', who: 'Kantinejuf Wil', blend: 'kebab', alt: 'kip', kg: 12, minQ: 2, kind: 'haggler' },
+  { id: 'dd_rederij', group: 'Dokken', ids: ABD_JOINTS, need: 4, name: 'Rederij Zoutwater (ship galleys)', who: 'Kok Ahmed', blend: 'kebab', alt: 'kip', kg: 15, minQ: 2, kind: 'late' },
+  { id: 'dd_hotel', group: 'Dokken', ids: ABD_JOINTS, need: 6, name: 'Hotel Ankerplaats', who: 'Souschef Marloes', blend: 'speciaal', alt: 'kebab', kg: 10, minQ: 4, kind: 'picky' },
+  { id: 'dd_import', group: 'Dokken', ids: ABD_JOINTS, need: 9, name: 'Groothandel Oost-West Import', who: 'Meneer Taş', blend: 'speciaal', alt: 'kebab', kg: 18, minQ: 3, kind: 'haggler' },
+  { id: 'zw_kasbah', group: 'Zandwijk', ids: PARA_JOINTS, need: 1, name: 'Restaurant Kasbah', who: 'Madame Yamina', blend: 'woestijn', alt: 'kip', kg: 15, minQ: 3, kind: 'loyal' },
+  { id: 'zw_souk', group: 'Zandwijk', ids: PARA_JOINTS, need: 4, name: 'Souk Zandwijk (spice stalls)', who: 'Broer Rachid', blend: 'woestijn', alt: 'kip', kg: 15, minQ: 2, kind: 'haggler' },
+];
+for (const a of KEY_ACCOUNTS) { a.kg *= K; a.acct = true; }
+const ACCT_VOL = (t) => 0.6 + 0.6 * t / 100;
+const DISTRICT_NAME = { 'Oude Kaaswijk': 'Oude Kaaswijk', Hipsterheuvel: 'Hipsterheuvel', Dokken: 'De Duistere Dokken', Zandwijk: 'De Zandwijk' };
+const DISTRICTS = Object.keys(DISTRICT_NAME).map((g) => ({ name: g, ids: KEY_ACCOUNTS.find((a) => a.group === g).ids })); // the joints of each district, for the rival campaigns (T3)
 // a spice is on the market once a recipe Eddy can make uses it (and its story gate, if any, is open)
 export const ingOpen = (g, st) => (!g.gate || !!(st && st[g.gate])) && BLENDS.some((b) => blendOpenSt(b, st) && b.mix[g.id]);
 const PER_NAKNIK = 10 * K; // kg of blend each Naknik mixes per market day
@@ -160,13 +202,17 @@ export const WAREHOUSES = [
 for (const w of WAREHOUSES) { w.cost *= M; w.kg *= K; }
 const WH_NAKNIK_COST = 450 * M;
 // Ranks: reputation (rep) comes from client sales, raids, S grades, jobs and retakes. Shown on the PC and the start menu.
-export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [1500, 'Kruidenhandelaar'], [3000, 'Kruidenbaron'], [10000, 'Spice Master']];
-// Naknikim a rank may have in all, home and Panden together (Hulpje 1, Mengmeester 2, then the room decides; balance 2026-11-15).
+// Rescaled (gameplay audit T9): rep is W 200 of sales a point and was never x M scaled, so a Kruidenbaron came on day ~29 and
+// the act gates (main.js actGate) never held. Now Kruidenhandelaar comes about 5 days after the Lampas fall (campaign sim, a raid
+// every 3 days: day ~38) and Kruidenbaron a few days after the Noshgey (day ~73); raid faster and the trade has to catch up: Hipsterheuvel and the docks open when the business is big enough.
+export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [5000, 'Kruidenhandelaar'], [16500, 'Kruidenbaron'], [30000, 'Spice Master']];
+const RANKS_V1 = [0, 500, 1500, 3000, 10000]; // before the rescale: a save keeps the rank it had (ensure(), e.rankV)
+// Naknikim a rank may have in all, home and Panden together (Hulpje 1, Mengmeester 3, then the room decides; balance 2026-11-15).
 // The Panden used to skip it (gameplay audit T9).
-export const NAK_BY_RANK = [1, 2];
+export const NAK_BY_RANK = [1, 3]; // Mengmeester 3 since the RANKS rescale (T9): Mengmeester now lasts all of Act 1
 export const rankOf = (rep) => { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if ((rep || 0) >= x[0]) { r = x; i = k; } }); return { name: r[1], i, next: RANKS[i + 1] || null }; };
 const HISTORY = 8; // days of price history shown in the trend column
-const CRATE_KG = 10 * K; // a Lampas spice crate unpacks into 100 kg of Lampas-grade spice
+const CRATE_KG = 20 * K; // a Lampas spice crate unpacks into 200 kg of Lampas-grade spice: about W 1.700 at the Lampas price, a little over the W 1.500 Kaasplaats pays (was 100 kg, worth half the sale: gameplay audit T12)
 
 const NEWS_UP = [
   (n) => `${n} harvest drowned in the Speltpolder floods`,
@@ -231,8 +277,9 @@ export function createEconomy(deps) {
     e.blends = e.blends || {}; e.order = e.order || 'kip'; e.policy = e.policy || 'cheap';
     if (e.wholesaleLeft === undefined) e.wholesaleLeft = WHOLESALE_KG;
     e.trust = e.trust || {}; e.owed = Array.isArray(e.owed) ? e.owed : []; e.cards = Array.isArray(e.cards) ? e.cards : []; e.pause = e.pause || {};
+    e.press = Array.isArray(e.press) ? e.press : []; e.terms = e.terms || {};
     e.report = e.report || null; e.jobs = Array.isArray(e.jobs) ? e.jobs : null; e.event = e.event || null;
-    e.wh = e.wh || {}; e.rep = +e.rep || 0; e.ideas = e.ideas || {}; e.repairs = Array.isArray(e.repairs) ? e.repairs : [];
+    e.wh = e.wh || {}; e.rep = +e.rep || 0; if (!e.rankV) { const was = RANKS_V1.filter((x) => e.rep >= x).length - 1; if (was > rankOf(e.rep).i) e.rep = RANKS[was][0]; e.rankV = 2; } /* an older save keeps its rank (T9) */ e.ideas = e.ideas || {}; e.repairs = Array.isArray(e.repairs) ? e.repairs : [];
     e.machines = e.machines || {}; e.installed = e.installed || {}; e.offers = Array.isArray(e.offers) ? e.offers : null;
     e.inbound = Array.isArray(e.inbound) ? e.inbound : []; e.express = !!e.express;
     if (!e.today || e.today.day !== e.day) e.today = { day: e.day, plan: null, did: {} };
@@ -253,7 +300,8 @@ export function createEconomy(deps) {
     if (dayT.visit && !dayT.visit.id) { const t = visitTargets().sort((a, b) => b.kg - a.kg)[0]; if (t) dayT.visit = { id: t.id, kind: 'price', auto: true }; } // a sales visit nobody picked: Eddy calls on the biggest buyer
     const rep = deliver(); // then the clients get their orders and pay (the day report)
     rep.sales = Math.round(dayT.sales || 0); rep.raid = Math.round(dayT.raid || 0); // trade and raid income apart, so it is clear what pays (gameplay audit G3)
-    const strikes = turf(); // the Lampas react to how much of their turf you hold
+    const strikes = turf(rep); // the Lampas react to how much of their turf you hold
+    rep.lost = (e.rivalCost || 0) - (e.costSeen || 0); e.costSeen = e.rivalCost || 0; // what the rivals cost since the last report (T3)
     if (strikes.length && deps.onStrikes) deps.onStrikes(strikes);
     e.day++; e.wholesaleLeft = WHOLESALE_KG + (boost().sell || 0); e.lastMix = made; e.report = rep;
     rollDay(); // the new day's job board and event (seeded by the day, so a reload shows the same)
@@ -280,7 +328,7 @@ export function createEconomy(deps) {
     e.repairs = e.repairs.filter((x) => x.days > 0);
     for (const g of INGREDIENTS) { e.hist[g.id].push(effMult(g.id)); if (e.hist[g.id].length > HISTORY) e.hist[g.id].shift(); }
     const mixLine = made ? (made.kg ? `${made.solo ? 'You' : 'Naknikim'} mixed ${made.kg} kg ${made.name} ${stars(Math.round(made.q))}${made.help && !made.solo ? ` (${made.help} kg thanks to your own hands)` : ''}. ` : `Naknikim couldn't mix ${made.name}: ${made.why} `) : '';
-    const payLine = rep.rows.length || rep.raid || rep.sales ? `${tradeLine(rep)}${rep.missed ? `, ${rep.missed} order(s) missed` : ''}${rep.short ? `, ${rep.short} short by ${rep.shortKg} kg` : ''}${e.cards.length ? ', a client wants a word (Dagrapport)' : ''}. ${rep.courier ? capFirst(courierLine(rep)) + '. ' : ''}${rep.visit ? visitLine(rep) + '. ' : ''}${rep.raid ? capFirst(raidLine(rep)) + '. ' : ''}` : '';
+    const payLine = rep.rows.length || rep.raid || rep.sales ? `${tradeLine(rep)}${rep.missed ? `, ${rep.missed} order(s) missed` : ''}${rep.short ? `, ${rep.short} short by ${rep.shortKg} kg` : ''}${rep.lost > 0 ? `, rivals cost ${fmt(rep.lost)}` : ''}${e.cards.length ? ', a client wants a word (Dagrapport)' : ''}. ${rep.courier ? capFirst(courierLine(rep)) + '. ' : ''}${rep.visit ? visitLine(rep) + '. ' : ''}${rep.raid ? capFirst(raidLine(rep)) + '. ' : ''}` : '';
     if (deps.onDay) deps.onDay(e.day); // before the strike toast returns early: a strike night is still a new day (bills, Cijfers, the Top 10)
     if (strikes.length && deps.toast) { deps.toast(state.act1 ? 'THEY STRIKE BACK' : 'THE LAMPAS STRIKE BACK', strikes.join(' '), 6); return e.day; }
     const lateLine = late.held.length ? `${deps.weatherName ? deps.weatherName() : 'Bad weather'}: the truck is stuck on the A-Kaas, ${late.held.reduce((a, o) => a + o.kg, 0)} kg comes tomorrow. ` : '';
@@ -409,12 +457,12 @@ export function createEconomy(deps) {
   }
   const rumour = () => { const n = tomorrow().news; return n ? `${n.text}. ${INGREDIENTS.find((g) => g.id === n.id).name} goes ${n.f > 1 ? 'up' : 'down'} ${Math.round(Math.abs(n.f - 1) * 100)}% tomorrow` : 'Nothing. Tomorrow is a quiet day on the market'; };
   const effMult = (id, gradeId) => { const e = ensure(), n = e.news.find((x) => x.id === id), gr = gradeId && GRADES.find((x) => x.id === gradeId); return e.mult[id] * (n && !(gr && gr.news === false) ? n.f : 1) * (deps.priceBias ? deps.priceBias(id, e.day) : 1); }; // season, holidays, storms (js/kaasweer.js)
-  function price(id, gradeId) {
+  function price(id, gradeId, raw) { // raw: without the harbour blockade (selling back)
     const g = INGREDIENTS.find((x) => x.id === id), gr = GRADES.find((x) => x.id === gradeId);
     const disc = clamp(deps.discount ? deps.discount() : 0, 0, 0.3);
     const bram = gradeId === 'bio' && has('vasteklant') && trustOf('bram') >= 70 ? 0.75 : 1;
-    const p = Math.max(1, Math.round(g.base * effMult(id, gradeId) * gr.mult * (1 - disc) * bram));
-    return gradeId === 'lampas' ? Math.min(p, price(id, 'std')) : p; // (approved 2026-12-06) a big drop in the news: the Lampas sellers match Standaard, never dearer
+    const p = Math.max(1, Math.round(g.base * effMult(id, gradeId) * gr.mult * (1 - disc) * bram * (!raw && blocked() ? PRESSURE.block.cost : 1)));
+    return gradeId === 'lampas' ? Math.min(p, price(id, 'std', raw)) : p; // (approved 2026-12-06) a big drop in the news: the Lampas sellers match Standaard, never dearer
   }
   const key = (id, gradeId) => `${id}:${gradeId}`;
   const stockOf = (id, gradeId) => ensure().stock[key(id, gradeId)] || 0;
@@ -460,13 +508,18 @@ export function createEconomy(deps) {
   // ---- clients
   const ownedClients = () => { const ids = [...(deps.joints ? deps.joints() : []), ...(has('vasteklant') ? ['bram'] : [])]; return CLIENTS.filter((c) => ids.includes(c.id)); };
   const NOT_TURF = ['schmatzel', 'bram'];
+  const accounts = () => { const js = deps.joints ? deps.joints() : []; return KEY_ACCOUNTS.filter((a) => js.filter((id) => a.ids.includes(id)).length >= a.need); }; // the key accounts Eddy has won (gameplay audit T4)
+  const isAcct = (id) => KEY_ACCOUNTS.some((a) => a.id === id);
+  const buyerOf = (id) => CLIENTS.find((c) => c.id === id) || KEY_ACCOUNTS.find((a) => a.id === id);
   const activeClients = () => ownedClients().filter((c) => !ensure().retaken[c.id]);
   const trustOf = (id) => { const e = ensure(); if (e.trust[id] === undefined) e.trust[id] = 60; return e.trust[id]; };
+  const creditRisk = (c, open = 1) => clamp(CREDIT.base + CREDIT.perBill * Math.max(0, open - 1) + (60 - (c ? trustOf(c.id) : 60)) / CREDIT.trust, 0, CREDIT.max); // T6
   const addTrust = (id, d) => { const e = ensure(); e.trust[id] = clamp(trustOf(id) + d, 0, 100); };
-  const controlOf = (id) => { const e = ensure(); if (NOT_TURF.includes(id)) return 100; if (e.control[id] === undefined) e.control[id] = 60; return e.control[id]; };
-  const ctlMult = (id) => (NOT_TURF.includes(id) ? 1.1 : 0.5 + 0.7 * controlOf(id) / 100); // 0 control: half pay, 100: x1.2
-  const kindOf = (cid) => (CLIENTS.find((c) => c.id === cid) || {}).kind || 'market';
-  const clientPrice = (blendId, q, cid, kind) => { const b = BLENDS.find((x) => x.id === blendId), bomb = cid && ensure().bombed && ensure().bombed[cid] ? 0.6 : 1; return Math.round(b.value * qualityPay(kind || kindOf(cid), q) * (cid ? ctlMult(cid) * (deps.sellBias ? deps.sellBias(cid) : 1) : 1) * bomb * 10) / 10; };
+  const controlOf = (id) => { const e = ensure(); if (NOT_TURF.includes(id) || isAcct(id)) return 100; if (e.control[id] === undefined) e.control[id] = 60; return e.control[id]; };
+  const ctlMult = (id) => (isAcct(id) ? 1 : NOT_TURF.includes(id) ? 1.1 : 0.5 + 0.7 * controlOf(id) / 100); // 0 control: half pay, 100: x1.2; a key account has no turf
+  const kindOf = (cid) => (buyerOf(cid) || {}).kind || 'market';
+  const biasOf = (cid) => { const a = KEY_ACCOUNTS.find((x) => x.id === cid); return a ? (deps.groupBias ? deps.groupBias(a.group) : 1) : deps.sellBias ? deps.sellBias(cid) : 1; }; // a key account: its buurt's mood
+  const clientPrice = (blendId, q, cid, kind) => { const b = BLENDS.find((x) => x.id === blendId), bomb = cid && ensure().bombed && ensure().bombed[cid] ? PRESSURE.bomb : 1; return Math.round(b.value * qualityPay(kind || kindOf(cid), q) * (cid ? ctlMult(cid) * biasOf(cid) : 1) * bomb * 10) / 10; };
   function deliver() {
     const e = ensure(), rows = []; let paid = 0, missed = 0, short = 0, shortKg = 0; // short: delivered, but less than they wanted (gameplay audit G5)
     const t = today(), cutF = t.plan === 'raid' ? 1 - COURIER_CUT : 1, v = t.visit && t.visit.id ? t.visit : null; let cut = 0, visit = null; // raid day: the courier's cut; work day: Eddy's sales visit (gameplay audit T7)
@@ -475,40 +528,44 @@ export function createEconomy(deps) {
     const seen = (id, name, kg, gain) => { if (v && v.id === id && gain > 0) visit = { name, kind: v.kind, kg, gain: Math.round(gain * cutF), auto: v.auto }; };
     // late payments from earlier days come in first
     for (const o of e.owed) o.days--;
-    for (const o of e.owed.filter((x) => x.days <= 0)) { paid += o.amount; rows.push({ name: o.name, note: `paid ${fmt(o.amount)} they owed`, pay: o.amount }); }
+    for (const o of e.owed.filter((x) => x.days <= 0)) { // the bigger the tab, the likelier they can't pay it (gameplay audit T6)
+      const c = CLIENTS.find((x) => x.name === o.name) || KEY_ACCOUNTS.find((x) => x.name === o.name), open = e.owed.filter((x) => x.name === o.name && !x.bad).length;
+      if (o.bad) { e.badDebt = (e.badDebt || 0) + o.amount; rows.push({ name: o.name, note: `wrote off the ${fmt(o.amount)} they never paid`, pay: 0 }); continue; }
+      if (Math.random() < creditRisk(c, open)) { o.bad = true; o.days = CREDIT.bad; if (c) addTrust(c.id, -10); rows.push({ name: o.name, note: `DEFAULTED on ${fmt(o.amount)}: "Next week, I swear." Collect it (Klusbord raid) within ${CREDIT.bad} days or it's gone`, pay: 0 }); continue; }
+      paid += o.amount; rows.push({ name: o.name, note: `paid ${fmt(o.amount)} they owed`, pay: o.amount });
+    }
     e.owed = e.owed.filter((x) => x.days > 0);
-    for (const c of activeClients()) {
+    const sold = (c, ok) => (c.acct ? deps.onGroup && deps.onGroup(c.group, ok) : deps.onSale && deps.onSale(c.id, ok)); // a key account counts for its district's buurt
+    for (const c of [...activeClients(), ...accounts()]) { // the joints' clients, then the key accounts (gameplay audit T4)
       const cb = blendFor(c);
       if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? 'buying from the Lampas for now' : 'willing to talk again tomorrow', pay: 0 }); continue; }
+      const pp = c.acct ? pressOn(c) : null; // rival campaigns on a key account (gameplay audit T3)
+      if (pp && pp.poached) { rows.push({ name: c.name, want: `${orderKg(c)} kg ${BLENDS.find((x) => x.id === cb).name}`, note: pp.note, pay: 0 }); lost(orderKg(c) * Math.max(0, clientPrice(cb, Math.max(1, blendOf(cb).q || 3), c.id) - wholesalePrice(cb))); continue; } // its kilos can still go to the Groothandel
       const b = BLENDS.find((x) => x.id === cb), have = blendOf(cb), want = orderKg(c), kg = Math.min(want + (vis(c.id, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg));
       if (kg <= 0) {
-        missed++; addTrust(c.id, c.kind === 'loyal' ? -5 : -15); addControl(c.id, -10); if (deps.onSale) deps.onSale(c.id, false); // the buurt notices (js/buurtrep.js)
+        missed++; addTrust(c.id, c.kind === 'loyal' ? -5 : -15); addControl(c.id, -10); sold(c, false); // the buurt notices (js/buurtrep.js)
         rows.push({ name: c.name, want: `${want} kg ${b.name}`, note: c.kind === 'loyal' ? '"No spice today? Next time, jongen."' : 'MISSED: no stock', pay: 0 });
       } else {
         have.kg -= kg; if (have.kg <= 0) delete e.blends[cb]; else e.blends[cb] = have;
-        const per = clientPrice(cb, have.q, c.id) * (e.event && e.event.blend === cb ? e.event.pay : 1), up = vis(c.id, 'price') ? 1 + VISIT_PAY : 1;
+        const per = clientPrice(cb, have.q, c.id) * (e.event && e.event.blend === cb ? e.event.pay : 1) * (pp ? pp.f : 1), up = vis(c.id, 'price') ? 1 + VISIT_PAY : 1; // a key account under a campaign pays less (T3)
         let pay = Math.round(per * kg * up), note = kg < want ? `short ${want - kg} kg` : kg > want ? `on time, +${kg - want} kg on Eddy's visit` : 'on time'; if (kg < want) { short++; shortKg += want - kg; }
+        if (pp && pp.f < 1) lost(pay / pp.f * (1 - pp.f));
+        if (e.bombed && e.bombed[c.id]) lost(pay / PRESSURE.bomb * (1 - PRESSURE.bomb));
         let gain = up > 1 ? pay - pay / up : Math.max(0, kg - want) * per;
         if (Math.round(have.q) < c.minQ && c.kind !== 'loyal') { pay = Math.round(pay / 2); gain /= 2; addTrust(c.id, -10); note = `"${pick(COMPLAINTS)}" paid half`; }
         else { addTrust(c.id, kg < want ? 0 : 4); if (kg >= want) addControl(c.id, 5); }
         seen(c.id, c.name, Math.max(0, kg - want), gain); pay = take(pay);
         if (c.kind === 'haggler' && Math.random() < 0.35 && !e.cards.some((x) => x.id === c.id)) { e.cards.push({ id: c.id, name: c.name, who: c.who, text: pick(HAGGLES), amount: pay }); note += ', wants to haggle'; pay = 0; }
-        else if (c.kind === 'late' && Math.random() < 0.5) { const d = 1 + Math.floor(Math.random() * 2); e.owed.push({ name: c.name, amount: pay, days: d }); note += `, pays in ${d} day(s)`; pay = 0; }
+        else if (c.kind === 'late' && e.terms[c.id] === 'cash') { pay = Math.round(pay * CREDIT.cash); note += ', paid cash (less)'; }
+        else if (c.kind === 'late' && Math.random() < 0.5) { const d = 1 + Math.floor(Math.random() * 2) + e.owed.filter((x) => x.name === c.name).length; e.owed.push({ name: c.name, amount: pay, days: d }); note += `, pays in ${d} day(s)`; pay = 0; }
+        if (pp && pp.note) note += `; ${pp.note}`;
+        if (!pp && e.bombed && e.bombed[c.id]) note += '; review-bombed';
         rows.push({ name: c.name, want: `${want} kg ${b.name}`, kg, q: have.q, note, pay });
-        paid += pay; if (deps.onSale) deps.onSale(c.id, kg >= want);
+        paid += pay; sold(c, kg >= want);
       }
       if (trustOf(c.id) < 20 && !e.pause[c.id]) { e.pause[c.id] = 2; rows.at(-1).note += '. Fed up: back to the Lampas for 2 days'; }
     }
     for (const c of ownedClients().filter((x) => e.retaken[x.id])) rows.push({ name: c.name, note: 'TAKEN BACK BY THE LAMPAS: raid it to win it back', pay: 0 });
-    for (const g of DISTRICT_SALES) { // the joints Eddy took in Acts 1-3 buy their district's blend (Kip as a fallback); none in stock, no sale, no hard feelings
-      const n = (deps.joints ? deps.joints() : []).filter((id) => g.ids.includes(id)).length; if (!n) continue;
-      const want = n * DISTRICT_KG, bl = blendOf(g.blend).kg >= 1 ? g.blend : 'kip', have = blendOf(bl), kg = Math.min(want + (vis(g.name, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg)), bn = BLENDS.find((x) => x.id === bl).name;
-      if (kg <= 0) { if (deps.onGroup) deps.onGroup(g.name, false); rows.push({ name: `${g.name} (${n} joint${n > 1 ? 's' : ''})`, want: `${want} kg ${BLENDS.find((x) => x.id === g.blend).name}`, note: 'nothing in stock: they bought elsewhere today', pay: 0 }); continue; }
-      have.kg -= kg; if (have.kg <= 0) delete e.blends[bl]; else e.blends[bl] = have;
-      const per = clientPrice(bl, have.q, null, g.pays) * (deps.groupBias ? deps.groupBias(g.name) : 1), up = vis(g.name, 'price') ? 1 + VISIT_PAY : 1, full = Math.round(per * kg * up); if (deps.onGroup) deps.onGroup(g.name, kg >= want);
-      seen(g.name, g.name, Math.max(0, kg - want), up > 1 ? full - full / up : Math.max(0, kg - want) * per); const pay = take(full);
-      rows.push({ name: `${g.name} (${n} joint${n > 1 ? 's' : ''})`, want: `${want} kg ${bn}`, kg, q: have.q, note: kg < want ? `short ${want - kg} kg` : kg > want ? `on time, +${kg - want} kg on Eddy's visit` : 'on time', pay }); paid += pay;
-    }
     const po = e.phoneOrder; // Hakan's kipkruiden, ordered by phone yesterday: Shooki drops it off after the joints are served
     if (po) {
       e.phoneOrder = null;
@@ -524,15 +581,14 @@ export function createEconomy(deps) {
     if (paid) { deps.addMoney(paid); addRep(paid / (20 * M)); } // rep per Wilder stays where it was (the money is x M now)
     return { day: e.day, rows, paid, missed, short, shortKg, courier: Math.round(cut), visit };
   }
-  // who Eddy can call on with the delivery run's sales visit: the clients buying now and the joints of each district (gameplay audit T7)
+  // who Eddy can call on with the delivery run's sales visit: the clients and key accounts buying now (gameplay audit T7)
   function visitTargets() {
-    const e = ensure(), js = deps.joints ? deps.joints() : [], out = activeClients().filter((c) => !(e.pause[c.id] > 0)).map((c) => ({ id: c.id, name: c.name, kg: orderKg(c) }));
-    for (const g of DISTRICT_SALES) { const n = js.filter((id) => g.ids.includes(id)).length; if (n) out.push({ id: g.name, name: g.name, kg: n * DISTRICT_KG }); }
+    const e = ensure(), out = [...activeClients(), ...accounts()].filter((c) => !(e.pause[c.id] > 0) && !(c.acct && pressOn(c).poached)).map((c) => ({ id: c.id, name: c.name, kg: orderKg(c) }));
     return out;
   }
   function earnVisit() { const t = today(); if (t.plan === 'raid' || t.visit) return false; t.visit = { id: null }; if (deps.save) deps.save(); return true; } // the day's delivery run arrived
   function pickVisit(id, kind) { const t = today(); if (!t.visit || !visitTargets().some((x) => x.id === id)) return false; t.visit = { id, kind: kind === 'order' ? 'order' : 'price' }; if (deps.save) deps.save(); return true; }
-  const addControl = (id, d) => { const e = ensure(); if (!NOT_TURF.includes(id)) e.control[id] = clamp(controlOf(id) + d, 0, 100); };
+  const addControl = (id, d) => { const e = ensure(); if (!NOT_TURF.includes(id) && !isAcct(id)) e.control[id] = clamp(controlOf(id) + d, 0, 100); };
   const isRetaken = (id) => !!ensure().retaken[id];
   function addRep(n) {
     const e = ensure(), before = rankOf(e.rep).i; e.rep += Math.max(0, Math.round(n)); const r = rankOf(e.rep);
@@ -561,43 +617,88 @@ export function createEconomy(deps) {
     { id: 'abdavissies', name: 'Abdavissies', done: 'act3', joints: ['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok'] },
   ];
   const REVIEWS = ['"Zero stars. The spice is not oat-based."', '"My kombucha tasted of garlic after. Disgusting. One star."', '"Not artisanal. I could smell capitalism."', '"Where is the gluten-free döner? Unfollowing."'];
+  // rival campaigns on the trade (gameplay audit T3): e.press = [{ kind, f, group | id, days }]; e.rivalCost tallies what they cost
+  const lost = (n) => { const e = ensure(); e.rivalCost = (e.rivalCost || 0) + Math.max(0, Math.round(n || 0)); };
+  const blocked = () => ensure().press.some((p) => p.kind === 'block');
+  const jointName = (id) => (buyerOf(id) || { name: id.charAt(0).toUpperCase() + id.slice(1) }).name;
+  const fName = (id) => (RIVALS.find((r) => r.id === id) || { name: 'Lampas' }).name;
+  const districtJoints = () => (deps.joints ? deps.joints() : []).filter((id) => DISTRICTS.some((g) => g.ids.includes(id)));
+  function pressOn(a) { // what the campaigns do to one key account today: poached (buys nothing), or the pay factor (undercut; a review-bomb is in clientPrice)
+    const e = ensure(), po = e.press.find((p) => p.kind === 'poach' && p.ids.includes(a.id)), cut = e.press.find((p) => p.kind === 'undercut' && p.group === a.group), bomb = e.bombed && e.bombed[a.id];
+    if (po) return { poached: true, f: 0, note: `POACHED: buys smuggled spice from the ${fName(po.f)} (${po.days} day${po.days > 1 ? 's' : ''}). Raid a joint in ${DISTRICT_NAME[a.group]}` };
+    return { f: cut ? PRESSURE.undercut.pay : 1, note: [bomb ? `review-bombed: ${Math.round((1 - PRESSURE.bomb) * 100)}% less` : '', cut ? `undercut by the ${fName(cut.f)}: ${Math.round((1 - PRESSURE.undercut.pay) * 100)}% less` : ''].filter(Boolean).join(', ') };
+  }
+  const harbourFee = () => { const r = ensure().report || {}; return Math.max(100 * M, Math.round(((r.paid || 0) + (r.sales || 0)) * PRESSURE.block.fee / 10) * 10); };
+  function payFee(el) {
+    const e = ensure(), fee = harbourFee(); if (!blocked()) return 'The harbour is open.'; if (state.money < fee) return `The harbour fee is ${fmt(fee)}.`;
+    deps.addMoney(-fee, el); lost(fee); e.press = e.press.filter((p) => p.kind !== 'block'); if (deps.save) deps.save(); return null;
+  }
+  function pressLines(btn) { // the campaigns running now, each with its answer
+    const e = ensure(), P = PRESSURE;
+    return e.press.map((p) => p.kind === 'undercut' ? `Undercut: the key accounts in ${DISTRICT_NAME[p.group]} pay ${Math.round((1 - P.undercut.pay) * 100)}% less (${p.days} day${p.days > 1 ? 's' : ''}). Raid any joint there.` : p.kind === 'poach' ? `Poached: ${p.ids.map(jointName).join(', ')} buy${p.ids.length > 1 ? '' : 's'} from the ${fName(p.f)} (${p.days} day${p.days > 1 ? 's' : ''}). Raid a joint in ${[...new Set(p.ids.map((id) => DISTRICT_NAME[(buyerOf(id) || {}).group]))].join(' or ')}.` : `Harbour blocked: spice +${Math.round((P.block.cost - 1) * 100)}% (${p.days} day${p.days > 1 ? 's' : ''}). Raid a joint in De Duistere Dokken${btn ? `, or <button class="b95" data-fee="1">Pay the harbour fee (${fmt(harbourFee())})</button>` : ', or pay the harbour fee (Dagrapport)'}.`);
+  }
+  function answerRaid(id) { // a raid there ends a campaign (any raid: taking a joint or tonight's remix)
+    const e = ensure(), g = DISTRICTS.find((x) => x.ids.includes(id)), inG = (aid) => !!g && (buyerOf(aid) || {}).group === g.name, end = e.press.filter((p) => (p.kind === 'undercut' && g && p.group === g.name) || (p.kind === 'poach' && p.ids.some(inG)) || (p.kind === 'block' && ABD_JOINTS.includes(id)));
+    const fixed = Object.keys(e.bombed || {}).filter((aid) => isAcct(aid) && inG(aid)); for (const aid of fixed) delete e.bombed[aid]; // a raid in the district fixes its key accounts' reviews
+    if (fixed.length && !end.length) { if (deps.toast) deps.toast('REVIEWS FIXED', `After tonight, ${fixed.map(jointName).join(', ')} pay${fixed.length > 1 ? '' : 's'} full price again.`, 3.5); return null; }
+    if (!end.length) return null; e.press = e.press.filter((p) => !end.includes(p));
+    const m = end.map((p) => p.kind === 'undercut' ? `the key accounts in ${DISTRICT_NAME[p.group]} pay full price again` : p.kind === 'poach' ? `${p.ids.map(jointName).join(', ')} buy${p.ids.length > 1 ? '' : 's'} from you again` : 'the harbour is open again').join(', ');
+    if (deps.toast) deps.toast('PUSHED BACK', `After tonight ${m}.`, 3.5); return m;
+  }
   function rivalsHeld(f) { const own = deps.joints ? deps.joints() : []; return own.filter((id) => f.joints.includes(id)); }
-  function rivals() {
-    const e = ensure(), out = [], L = e.heat;
+  function rivals(trade = 0) {
+    const e = ensure(), out = [], L = e.heat, P = PRESSURE;
     if ((state.ngp || 0) !== (e.ngpSeen || 0)) { // New Game+: every faction starts fresh
       e.ngpSeen = state.ngp || 0; for (const k of Object.keys(L)) L[k] = 0; e.retaken = {}; e.known = null; e.knownOV = []; e.rivalKnown = {}; e.bombed = {};
     }
     e.rivalKnown = e.rivalKnown || {}; e.bombed = e.bombed || {};
     for (const id of Object.keys(e.bombed)) { e.bombed[id]--; if (e.bombed[id] <= 0) delete e.bombed[id]; }
+    for (const p of e.press) p.days--; e.press = e.press.filter((p) => p.days > 0 && !state[(RIVALS.find((r) => r.id === p.f) || {}).done]);
     const name = (id) => (CLIENTS.find((c) => c.id === id) || { name: id }).name;
     for (const f of RIVALS) {
       if (state[f.done]) { L[f.id] = 0; continue; }
       const held = rivalsHeld(f), known = e.rivalKnown[f.id] || (e.rivalKnown[f.id] = []);
       const mult = f.mult || 1;
       for (const id of held) if (!known.includes(id)) { known.push(id); L[f.id] = (L[f.id] || 0) + 15 * mult; } // balance 2026-11-15: was +25
-      L[f.id] = clamp((L[f.id] || 0) + held.length * mult - 4 + (deps.heatBias ? deps.heatBias(f.id) : 0), 0, 100); // was +2 a joint: heat sat at 100 for most of an act
+      const away = f.id !== 'paravim' && held.length ? Math.round((districtJoints().length - held.length) * P.empire) : 0; // the act's rival resents the whole empire, not only its own streets (T3)
+      L[f.id] = clamp((L[f.id] || 0) + held.length * mult + away - 4 + (deps.heatBias ? deps.heatBias(f.id) : 0), 0, 100); // was +2 a joint: heat sat at 100 for most of an act
       if (!held.length) continue;
       const siegeOK = f.id === 'noshgey' ? featOpen('a2nights', state) : f.id === 'abdavissies' ? featOpen('a3nights', state) : true; // per-act extras: halfway through the act
       if (L[f.id] >= 100 && !siegeOK) L[f.id] = 95; // not organised enough yet to come for the warehouse
       if (L[f.id] >= 100 && deps.siege && !e.siege && siegeOK) { e.siege = { faction: f.id, day: e.day }; L[f.id] = 95; out.push(`The ${f.name} are massing outside your warehouse. Go home and defend it, or let them take what they want.`); continue; }
       if (f.id === 'noshgey' && L.noshgey >= 50 && !Object.keys(e.bombed).length && Math.random() < 0.4) { // one campaign at a time
-        const pool = activeClients().filter((c) => !e.bombed[c.id] && c.id !== 'schmatzel');
-        if (pool.length) { const c = pick(pool); e.bombed[c.id] = 4; out.push(`Noshgey influencers review-bombed ${c.name}: ${pick(REVIEWS)} They pay 40% less for 4 days, or until you raid there.`); }
+        const pool = [...activeClients().filter((c) => c.id !== 'schmatzel').map((c) => c.id), ...accounts().map((a) => a.id)].filter((id) => !e.bombed[id]); // any client or key account now, not only District 1 (T3)
+        if (pool.length) { const id = pick(pool); e.bombed[id] = 4; out.push(`Noshgey influencers review-bombed ${jointName(id)}: ${pick(REVIEWS)} They pay ${Math.round((1 - P.bomb) * 100)}% less for 4 days, or until you raid ${isAcct(id) ? `a joint in ${DISTRICT_NAME[buyerOf(id).group]}` : 'there'}.`); }
       }
       if (f.id === 'paravim' && L.paravim >= 50 && state.money > 300 * M && Math.random() < 0.4) { // debt collectors: "drie zendingen!"
         const cut = Math.min(1500 * M, Math.round(state.money * (L.paravim >= 80 ? 0.08 : 0.04) / 10) * 10); deps.addMoney(-cut);
         out.push(`Paravim debt collectors stood in the warehouse door shouting "DRIE ZENDINGEN!" until you paid W ${cut}. Interest, they said.`);
       }
+      if (f.id === 'abdavissies' && L.abdavissies >= 80 && trade > 0 && Math.random() < P.toll.chance) { const cut = Math.min(state.money, Math.round(trade * P.toll.share / 10) * 10); if (cut > 0) { deps.addMoney(-cut); lost(cut); out.push(`An Abdavissies "harbour fee" collector took ${fmt(cut)} from your till: their cut of yesterday's trade.`); } } // grows with the trade (T3), was 5% of the bank (W 10.000 at most) on a third of the days
       if (f.id === 'abdavissies' && L.abdavissies >= 50 && Math.random() < 0.35) {
         const big = Object.entries(e.stock).sort((a, b) => b[1] - a[1])[0];
         if (big) { const take = Math.max(1, Math.floor(big[1] * 0.2)); e.stock[big[0]] = +(big[1] - take).toFixed(2); if (e.stock[big[0]] <= 0.001) delete e.stock[big[0]]; out.push(`Smuggler toll: the Abdavissies helped themselves to ${take} kg of your ${INGREDIENTS.find((g) => g.id === big[0].split(':')[0])?.name.toLowerCase() || 'stock'}.`); }
-        if (L.abdavissies >= 80 && state.money > 500 * M) { const cut = Math.min(1000 * M, Math.round(state.money * 0.05 / 10) * 10); deps.addMoney(-cut); out.push(`An Abdavissies "harbour fee" collector took W ${cut} from your till.`); }
+      }
+      // a campaign on the trade (T3): at most one new one a day per faction
+      const mine = e.press.filter((p) => p.f === f.id), djs = districtJoints(), opts = [];
+      const accs = accounts(), groups = DISTRICTS.map((g) => [g, djs.filter((id) => g.ids.includes(id)).length]).filter(([g, n]) => n && accs.some((a) => a.group === g.name)).sort((a, b) => b[1] - a[1]); // by joints held
+      if (f.id !== 'paravim' && L[f.id] >= P.undercut.heat && groups.length && !mine.some((p) => p.kind === 'undercut')) opts.push('undercut');
+      if (f.id === 'abdavissies' && L[f.id] >= P.block.heat && !blocked()) opts.push('block');
+      if (f.id === 'abdavissies' && L[f.id] >= P.poach.heat && accs.length > 1 && !mine.some((p) => p.kind === 'poach')) opts.push('poach');
+      if (f.id !== 'paravim' && L[f.id] >= P.spoil.heat && Object.keys(e.blends).length) opts.push('spoil');
+      if (opts.length && Math.random() < P.daily) {
+        const k = pick(opts);
+        if (k === 'undercut') { const g = groups[0][0]; e.press.push({ kind: k, f: f.id, group: g.name, days: P.undercut.days }); out.push(`${f.id === 'noshgey' ? 'A Noshgey pop-up sells "clean-label" kruiden' : 'Abdavissies vans sell smuggled kruiden off the back'} next to your key accounts in ${DISTRICT_NAME[g.name]} for less: they pay ${Math.round((1 - P.undercut.pay) * 100)}% less for ${P.undercut.days} days. Raid any joint there to end it, or pay tribute.`); }
+        if (k === 'block') { e.press.push({ kind: k, f: f.id, days: P.block.days }); out.push(`The Abdavissies blocked the harbour: spice costs ${Math.round((P.block.cost - 1) * 100)}% more on the Kruidenbeurs for ${P.block.days} days. Pay their harbour fee (Dagrapport), raid a joint in De Duistere Dokken, or pay tribute.`); }
+        if (k === 'poach') { const ids = accs.map((a) => a.id).sort(() => Math.random() - 0.5).slice(0, Math.max(1, Math.round(accs.length / P.poach.per))); e.press.push({ kind: k, f: f.id, ids, days: P.poach.days }); out.push(`The Abdavissies pay ${ids.map(jointName).join(', ')} to buy smuggled spice: ${ids.length > 1 ? 'they' : 'it'} won't order from you for ${P.poach.days} days. Raid a joint in ${[...new Set(ids.map((id) => DISTRICT_NAME[buyerOf(id).group]))].join(' or ')} to end that, or pay tribute.`); }
+        if (k === 'spoil') { const [bid, b] = Object.entries(e.blends).sort((a, c) => c[1].kg - a[1].kg)[0], g = guarded(), kg = Math.floor(Math.min(P.spoil.max, b.kg * P.spoil.share) * (g ? P.spoil.guard / P.spoil.share : 1)), nm = BLENDS.find((x) => x.id === bid).name;
+          if (kg > 0) { b.kg -= kg; lost(kg * clientPrice(bid, b.q, null, 'loyal')); out.push(`${f.id === 'noshgey' ? `A Noshgey "food-safety" influencer filmed your shelves: the inspector condemned ${kg} kg ${nm}.` : `Someone cut your ${nm} with sawdust overnight: ${kg} kg spoiled.`} ${g ? 'Your Naknik guard caught them early.' : 'A Naknik on guard at a Pand keeps most of that out.'}`); } }
       }
     }
     return out;
   }
-  function turf() {
-    const e = ensure(), out = rivals(), L = e.heat;
+  function turf(rep) {
+    const e = ensure(), out = rivals(rep ? (rep.paid || 0) + (rep.sales || 0) : 0), L = e.heat;
     if (state.act1) { L.lampas = 0; e.retaken = {}; e.turfNews = out; return out; } // Fort Pindasaus fell (js/levels/pindasausplein.js): the Lampas are finished
     const owned = ownedClients().map((c) => c.id).filter((id) => !NOT_TURF.includes(id));
     if (!e.known) { e.known = owned.slice(); L.lampas = clamp(L.lampas + 15 * owned.length, 0, 100); } // first look at an older save
@@ -639,11 +740,12 @@ export function createEconomy(deps) {
   }
   function bribeKevin(el) { const e = ensure(); if (e.kevinBribe) return 'Already paid, bro.'; if (state.money < 300 * M) return 'W 3.000, bro. Not less.'; deps.addMoney(-300 * M, el); e.kevinBribe = true; if (deps.save) deps.save(); return null; }
   function retakeMod() { const e = ensure(); if (!e.kevinBribe) return null; e.kevinBribe = false; return 'rustig'; }
+  const tributeCost = (f = 'lampas') => Math.round((ensure().heat[f] || 0) * 40 * M * (f === 'lampas' ? 1 : 1 + districtJoints().length / PRESSURE.tribute) / 10) * 10; // Acts 2-3: grows with the empire (T3)
   function tribute(el, f = 'lampas') {
-    const e = ensure(), h = e.heat[f] || 0, cost = Math.round(h * 40 * M / 10) * 10, who = f === 'lampas' ? 'The Lampas are' : `The ${(RIVALS.find((r) => r.id === f) || {}).name} are`;
+    const e = ensure(), h = e.heat[f] || 0, cost = tributeCost(f), who = f === 'lampas' ? 'The Lampas are' : `The ${(RIVALS.find((r) => r.id === f) || {}).name} are`;
     if (h < 10) return `${who} calm. Keep your Wilders.`;
     if (state.money < cost) return `Tribute costs ${fmt(cost)}.`;
-    deps.addMoney(-cost, el); e.heat[f] = clamp(h - 30, 0, 100); if (deps.save) deps.save();
+    deps.addMoney(-cost, el); e.heat[f] = clamp(h - 30, 0, 100); e.press = e.press.filter((p) => p.f !== f); if (f === 'noshgey') e.bombed = {}; if (deps.save) deps.save(); // and they call off their campaigns
     return null;
   }
   function turfHTML(short) {
@@ -651,20 +753,22 @@ export function createEconomy(deps) {
     const bar = (v, c) => `<span style="display:inline-block;width:120px;height:10px;border:1px solid #808080;background:#fff;vertical-align:middle"><span style="display:block;height:100%;width:${v}%;background:${c}"></span></span>`;
     const stage = h0 >= 80 ? 'retaking joints' : h0 >= 60 ? 'leaning on your clients' : h0 >= 40 ? 'price war' : h0 >= 20 ? 'grumbling' : 'calm';
     let h = state.act1 ? '<b>Lampas</b>: finished' : `<b>Lampas heat</b> ${bar(h0, h0 >= 60 ? '#c00000' : h0 >= 40 ? '#e08000' : '#60a060')} <b>${h0}</b>/100 · ${stage}`;
-    for (const f of RIVALS) { const v = e.heat[f.id] || 0; if (state[f.done] || (!v && !rivalsHeld(f).length)) continue; const st = f.id === 'noshgey' ? (v >= 50 ? 'review-bombing your joints' : 'posting angrily') : f.id === 'paravim' ? (v >= 50 ? 'debt collectors at your door' : 'shouting') : (v >= 80 ? 'tolls on stock and cash' : v >= 50 ? 'tolls on your stock' : 'watching'); h += `<br><b>${f.name} heat</b> ${bar(v, v >= 50 ? '#c00000' : '#60a060')} <b>${v}</b>/100 · ${st}${short ? '' : ` <button class="b95" data-tribute="${f.id}" ${v < 10 ? 'disabled' : ''}>Tribute (${fmt(Math.round(v * 40 / 10) * 10)}, -30)</button>`}`; }
-    if (e.bombed && Object.keys(e.bombed).length) h += `<br><small style="color:#a00">Review-bombed: ${Object.entries(e.bombed).map(([id, d]) => `${(CLIENTS.find((c) => c.id === id) || { name: id }).name} (${d} day${d > 1 ? 's' : ''})`).join(', ')}</small>`;
+    for (const f of RIVALS) { const v = e.heat[f.id] || 0; if (state[f.done] || (!v && !rivalsHeld(f).length)) continue; const st = f.id === 'noshgey' ? (v >= 50 ? 'review-bombing your joints' : 'posting angrily') : f.id === 'paravim' ? (v >= 50 ? 'debt collectors at your door' : 'shouting') : (v >= 80 ? 'tolls on stock and cash' : v >= 50 ? 'tolls on your stock' : 'watching'); h += `<br><b>${f.name} heat</b> ${bar(v, v >= 50 ? '#c00000' : '#60a060')} <b>${v}</b>/100 · ${st}${short ? '' : ` <button class="b95" data-tribute="${f.id}" ${v < 10 ? 'disabled' : ''}>Tribute (${fmt(tributeCost(f.id))}, -30, calls off their campaigns)</button>`}`; }
+    if (e.bombed && Object.keys(e.bombed).length) h += `<br><small style="color:#a00">Review-bombed: ${Object.entries(e.bombed).map(([id, d]) => `${jointName(id)} (${d} day${d > 1 ? 's' : ''})`).join(', ')}</small>`;
+    if (e.press.length) h += `<br><small style="color:#a00">${pressLines(!short).join('<br>')}</small>`;
+    if (!short && e.report && e.report.lost > 0) h += `<br><small>Your rivals cost you <b>${fmt(e.report.lost)}</b> since the last report.</small>`;
     if (short) return h + (owned.length ? ` · Control: ${owned.map((c) => `${c.name.replace(/^Snack(paleis|bar) /, '')} ${e.retaken[c.id] ? '<b style="color:#a00">LOST</b>' : controlOf(c.id)}`).join(', ')}` : '');
     h += '<br><small>Heat rises with every joint you hold (+2 a day each in Kipkruidenkwartier, +1 in Oude Kaaswijk, +10 when you take one there) and every remix raid (+5), and cools 4 a day. 40: price war · 60: they lean on clients · 80: they retake a joint · 100: they raid your warehouse.</small>';
     if (owned.length) h += '<table class="list" style="margin-top:4px"><tr><th>Territory</th><th>Control</th><th>Pay</th></tr>' + owned.map((c) => `<tr><td>${c.name}</td><td>${e.retaken[c.id] ? '<b style="color:#a00">Taken back by the Lampas</b>' : bar(controlOf(c.id), '#2e8b2e') + ' ' + controlOf(c.id)}</td><td>x${ctlMult(c.id).toFixed(2)}</td></tr>`).join('') + '</table>';
     if (has('lampastips')) h += `<div style="margin-top:4px;background:#fff0e0;padding:3px"><b>Kevin:</b> "${kevinTip()}"${e.kevinBribe ? ' <i>(your next retake will be a quiet night)</i>' : ''}</div>`;
-    if (!state.act1) h += `<div style="margin-top:6px"><button class="b95" id="tribute" ${h0 < 10 ? 'disabled' : ''}>Pay tribute to the Lampas (${fmt(Math.round(h0 * 40 * M / 10) * 10)}, heat -30)</button> <small>Winning a joint back also drops heat by 30.</small></div>`;
+    if (!state.act1) h += `<div style="margin-top:6px"><button class="b95" id="tribute" ${h0 < 10 ? 'disabled' : ''}>Pay tribute to the Lampas (${fmt(tributeCost())}, heat -30)</button> <small>Winning a joint back also drops heat by 30.</small></div>`;
     return h;
   }
   const machineVol = (cid) => 1 + (ensure().installed[cid] || []).reduce((a, id) => a + MACHINES.find((m) => m.id === id).vol, 0);
   const blendFor = (c) => { for (const id of [c.blend, c.alt, 'kip']) { const b = id && BLENDS.find((x) => x.id === id); if (b && blendOpen(b)) return id; } return 'kip'; }; // a recipe that isn't open yet: their second choice, or Kip
   const blendOpen = (b) => blendOpenSt(b, state);
   const feat = (f) => featOpen(f, state);
-  const orderKg = (c) => { const ev = ensure().event; return Math.round(c.kg * machineVol(c.id) * (ev && ev.vol && (!ev.only || ev.only === c.id) ? ev.vol : 1) * (deps.demand ? deps.demand(ensure().day) : 1)); }; // weekday, weather, holidays (js/kaasweer.js)
+  const orderKg = (c) => { const ev = ensure().event; return Math.round(c.kg * (c.acct ? ACCT_VOL(trustOf(c.id)) : machineVol(c.id)) * (ev && ev.vol && (!ev.only || ev.only === c.id) ? ev.vol : 1) * (deps.demand ? deps.demand(ensure().day) : 1)); }; // weekday, weather, holidays (js/kaasweer.js)
   // ---- machine trade
   const machineCount = () => Object.values(ensure().machines).reduce((a, b) => a + b, 0);
   function rollOffers(r) { // two used machines on Kaasplaats per day
@@ -739,11 +843,12 @@ export function createEconomy(deps) {
   function rollDay() {
     const e = ensure(), r = rng32(hashStr(`jobs#${e.day}`)), rp = (a) => a[Math.floor(r() * a.length)];
     const levels = (deps.joints ? deps.joints() : []).filter((id) => id !== 'schmatzel' && CLIENTS.some((c) => c.id === id));
-    const name = (id) => CLIENTS.find((c) => c.id === id).name;
+    const name = (id) => jointName(id);
     const cand = [];
     if (levels.length) { const lv = rp(levels); cand.push({ kind: 'stash', level: lv, reward: (300 + Math.round(r() * 8) * 50) * M, title: `Hit the stash at ${name(lv)}`, desc: `The Lampas moved a fresh stash into ${name(lv)}. Do tonight's remix raid there.` }); }
-    const debtor = e.owed.find((o) => levels.includes(CLIENTS.find((c) => c.name === o.name)?.id));
-    if (debtor) { const id = CLIENTS.find((c) => c.name === debtor.name).id; cand.push({ kind: 'debt', level: id, reward: Math.round(debtor.amount * 1.25), title: `Collect from ${debtor.name}`, desc: `They owe you W ${debtor.amount}. Raid ${name(id)} tonight and they'll pay now, plus 25% for the trouble.` }); }
+    const js = deps.joints ? deps.joints() : [], debtLevel = (o) => { const c = CLIENTS.find((x) => x.name === o.name), a = !c && KEY_ACCOUNTS.find((x) => x.name === o.name); return c ? (levels.includes(c.id) ? c.id : null) : a ? js.find((id) => a.ids.includes(id)) || null : null; }; // a key account's debt: collected at a joint in its district
+    const debtor = e.owed.find((o) => debtLevel(o));
+    if (debtor) { const id = debtLevel(debtor), all = e.owed.filter((o) => o.name === debtor.name), tab = all.reduce((a, o) => a + o.amount, 0), bad = all.some((o) => o.bad); cand.push({ kind: 'debt', level: id, who: debtor.name, reward: Math.round(tab * CREDIT.job), title: `Collect from ${debtor.name}`, desc: `They owe you ${fmt(tab)}${bad ? ' and say they can\'t pay' : ''}. Raid ${name(id)} tonight and they pay ${Math.round(CREDIT.job * 100)}% of it now; the rest is the price of the trouble.` }); } // was 125%: better than waiting, always (gameplay audit T6)
     const b = rp(BLENDS.filter(blendOpen)), kg = (10 + Math.floor(r() * 3) * 5) * K;
     { const cu = rp(SPOED_KLANTEN); cand.push({ kind: 'spoed', blend: b.id, kg, cust: cu, reward: Math.round(b.value * 1.6 * kg), title: `Spoed-order: ${kg} kg ${b.name}`, desc: `${cu} in De Peperpijp is out of spice and pays 60% over the odds, today only. Load the van and drive it there, or let Shooki do it.` }); }
     const g = rp(INGREDIENTS.filter((x) => !x.supply && ingOpen(x, state))), dkg = 30 * K;
@@ -760,7 +865,7 @@ export function createEconomy(deps) {
   }
   function finishJob(j, el) {
     j.done = true; if (j.reward) deps.addMoney(j.reward, el); addRep(60);
-    if (j.kind === 'debt') { const e = ensure(), i = e.owed.findIndex((o) => CLIENTS.find((c) => c.id === j.level)?.name === o.name); if (i >= 0) e.owed.splice(i, 1); }
+    if (j.kind === 'debt') { const e = ensure(), nm = j.who || CLIENTS.find((c) => c.id === j.level)?.name; e.owed = e.owed.filter((o) => o.name !== nm); } // the whole tab
     if (deps.toast) deps.toast('JOB DONE', `${j.title}${j.reward ? `: +${fmt(j.reward)}` : ''}.`, 3);
     if (deps.save) deps.save();
   }
@@ -769,7 +874,8 @@ export function createEconomy(deps) {
     if (deps.onRaid) deps.onRaid(raid); earned('raid', raid.pay); // the raid day's summary shows it (gameplay audit G3)
     addRep(raid.grade === 'S' ? 250 : 100);
     if (raid.remix) { const rf = NOSH_JOINTS.includes(raid.id) ? 'noshgey' : ABD_JOINTS.includes(raid.id) ? 'abdavissies' : PARA_JOINTS.includes(raid.id) ? 'paravim' : 'lampas'; e.heat[rf] = clamp((e.heat[rf] || 0) + (rf === 'lampas' ? 5 : -15), 0, 100); } // a show of force cools a rival
-    if (e.bombed && e.bombed[raid.id]) { delete e.bombed[raid.id]; if (deps.toast) deps.toast('REVIEWS FIXED', `After tonight, ${CLIENTS.find((c) => c.id === raid.id)?.name || 'the joint'} trends for the right reasons again: full pay.`, 3.5); }
+    answerRaid(raid.id);
+    if (e.bombed && e.bombed[raid.id]) { delete e.bombed[raid.id]; if (deps.toast) deps.toast('REVIEWS FIXED', `After tonight, ${jointName(raid.id)} trends for the right reasons again: full pay.`, 3.5); }
     if (e.retaken[raid.id]) { delete e.retaken[raid.id]; e.control[raid.id] = 60; e.heat.lampas = clamp(e.heat.lampas - 30, 0, 100); if (deps.toast) deps.toast('TAKEN BACK', `${CLIENTS.find((c) => c.id === raid.id).name} is yours again. Lampas heat -30.`, 4); addRep(150); }
     for (const j of e.jobs || []) if (!j.done && (j.kind === 'stash' || j.kind === 'debt') && j.level === raid.id && raid.remix) finishJob(j); }
   function driveDone(arrived) {
@@ -832,14 +938,15 @@ export function createEconomy(deps) {
   function jobsBind(body, rerender) {
     body.querySelectorAll('[data-job]').forEach((b) => b.onclick = () => { const m = doJob(+b.dataset.job, b); if (m && deps.toast) deps.toast('KLUSBORD', m, 2.5); rerender(); });
   }
-  // a haggling client: discount (80%, +trust), insist (coin flip: full pay or nothing and -trust), cut them off (nothing, -trust, 2 days paused)
+  // a haggling client: discount (80%, +trust), insist (full pay or nothing and -trust; the odds grow with trust, gameplay audit T6), cut them off (nothing, -trust, 2 days paused)
+  const insistOdds = (id) => clamp(CREDIT.insist[0] + CREDIT.insist[1] * trustOf(id) / 100, 0, 0.95);
   function settle(cardIdx, choice, el) {
     const e = ensure(), c = e.cards[cardIdx]; if (!c) return null;
     e.cards.splice(cardIdx, 1);
     let msg;
     if (choice === 'discount') { const pay = Math.round(c.amount * 0.8); deps.addMoney(pay, el); addTrust(c.id, 8); msg = `${c.who} pays ${fmt(pay)} and calls you "brother".`; }
     else if (choice === 'insist') {
-      if (Math.random() < 0.55) { deps.addMoney(c.amount, el); addTrust(c.id, -3); msg = `${c.who} grumbles and pays the full ${fmt(c.amount)}.`; }
+      if (Math.random() < insistOdds(c.id)) { deps.addMoney(c.amount, el); addTrust(c.id, -3); msg = `${c.who} grumbles and pays the full ${fmt(c.amount)}.`; }
       else { addTrust(c.id, -15); msg = `${c.who} brings out his cousins. No money today.`; }
     } else if (choice === 'repo' && (e.installed[c.id] || []).length) {
       const id = e.installed[c.id].pop(), m = MACHINES.find((x) => x.id === id);
@@ -851,15 +958,17 @@ export function createEconomy(deps) {
   }
   // Capacity against demand (lead designer P3, 2026-12-06): mixing is the bottleneck, so the report says so in one line
   // ("you mix 100 kg, clients want 410") and names the lever: more Naknikim, more spice, or a second blend on another night.
-  function capacityHTML() {
+  // tomorrow's demand per blend: the clients and key accounts, Hakan's phone order and the walk-in regulars (an average day). They all buy
+  // from the same shelves, so leaving any out said "You keep up" while they went home with nothing (review of #24). Willem buys from this too (T12).
+  function wants() {
     const e = ensure(), want = {};
-    for (const c of activeClients()) if (!e.pause[c.id]) { const b = blendFor(c); want[b] = (want[b] || 0) + orderKg(c); }
-    // also the joints taken in Acts 1-3, Hakan's phone order and the walk-in regulars (an average day): they buy from the same
-    // shelves after the clients, so leaving them out said "You keep up" while they went home with nothing (review of #24)
-    const js = deps.joints ? deps.joints() : [];
-    for (const g of DISTRICT_SALES) { const n = js.filter((id) => g.ids.includes(id)).length; if (n) want[g.blend] = (want[g.blend] || 0) + n * DISTRICT_KG; }
+    for (const c of [...activeClients(), ...accounts()]) if (!e.pause[c.id] && !(c.acct && pressOn(c).poached)) { const b = blendFor(c); want[b] = (want[b] || 0) + orderKg(c); }
     if (e.phoneOrder) want.kip = (want.kip || 0) + e.phoneOrder.kg;
     if (deps.regularsKg) for (const [id, k] of Object.entries(deps.regularsKg() || {})) if (k > 0) want[id] = (want[id] || 0) + Math.round(k);
+    return want;
+  }
+  function capacityHTML() {
+    const e = ensure(), want = wants();
     const total = Object.values(want).reduce((a, k) => a + k, 0); if (!total) return '';
     const b = BLENDS.find((x) => x.id === e.order) || BLENDS[0], crew = mixers() || helpKg() ? dayKg() : 0;
     let spice = crew; for (const [id, w] of Object.entries(b.mix)) spice = Math.min(spice, Math.floor(have(id) * 10 / w));
@@ -878,23 +987,25 @@ export function createEconomy(deps) {
     for (let i = 0; i < e.cards.length; i++) {
       const c = e.cards[i];
       h += `<div class="well" style="margin-bottom:8px;background:#fff0f0"><b>${c.who}, ${c.name}:</b><br><i>"${c.text}"</i><br>They owe you <b>${fmt(c.amount)}</b>.<br>
-        <button class="b95" data-card="${i}:discount">Give 20% off</button>${(e.installed[c.id] || []).length ? ` <button class="b95" data-card="${i}:repo">Repo their ${MACHINES.find((m) => m.id === e.installed[c.id].at(-1)).name.toLowerCase()}</button>` : ''} <button class="b95" data-card="${i}:insist">Insist on full pay</button> <button class="b95" data-card="${i}:cut">Cut off their supply</button></div>`;
+        <button class="b95" data-card="${i}:discount">Give 20% off</button>${(e.installed[c.id] || []).length ? ` <button class="b95" data-card="${i}:repo">Repo their ${MACHINES.find((m) => m.id === e.installed[c.id].at(-1)).name.toLowerCase()}</button>` : ''} <button class="b95" data-card="${i}:insist">Insist on full pay (${Math.round(insistOdds(c.id) * 100)}% they pay)</button> <button class="b95" data-card="${i}:cut">Cut off their supply</button></div>`;
     }
     const r = e.report;
     h += capacityHTML();
     h += planHTML();
     h += `<div class="well" style="margin-bottom:8px">${e.turfNews.length ? `<b style="color:#a00">YOUR RIVALS STRUCK BACK:</b> ${e.turfNews.join(' ')}<br>` : ''}${turfHTML(false)}</div>`;
     if (e.event) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>TODAY:</b> ${e.event.text}.</div>`;
-    h += `<div class="well" style="margin-bottom:8px"><b>${r ? `Day ${r.day}` : 'No report yet'}</b>${r ? ` · ${tradeLine(r, true)}${r.missed ? ` · <span style="color:#a00">${r.missed} missed</span>` : ''}${r.short ? ` · <span style="color:#b06000">${r.short} short by ${r.shortKg} kg</span>` : ''}${r.raid ? ` · ${capFirst(raidLine(r, true))}` : ''}${r.courier ? `<br><span style="color:#a00">${capFirst(courierLine(r))}.</span>` : ''}${r.visit ? `<br><span style="color:#070">${visitLine(r)}.</span>` : ''}` : ''}`;
+    h += `<div class="well" style="margin-bottom:8px"><b>${r ? `Day ${r.day}` : 'No report yet'}</b>${r ? ` · ${tradeLine(r, true)}${r.missed ? ` · <span style="color:#a00">${r.missed} missed</span>` : ''}${r.short ? ` · <span style="color:#b06000">${r.short} short by ${r.shortKg} kg</span>` : ''}${r.raid ? ` · ${capFirst(raidLine(r, true))}` : ''}${r.lost > 0 ? ` · <span style="color:#a00">rivals cost ${fmt(r.lost)}</span>` : ''}${r.courier ? `<br><span style="color:#a00">${capFirst(courierLine(r))}.</span>` : ''}${r.visit ? `<br><span style="color:#070">${visitLine(r)}.</span>` : ''}` : ''}`;
     h += r && r.rows.length ? '<table class="list" style="margin-top:4px"><tr><th>Client</th><th>Order</th><th>Delivered</th><th>Paid</th><th></th></tr>' + r.rows.map((x) => `<tr><td>${x.name}</td><td>${x.want || ''}</td><td>${x.kg ? `${x.kg} kg ${stars(Math.round(x.q))}` : '-'}</td><td>${x.pay ? fmt(x.pay) : '-'}</td><td><small>${x.note}</small></td></tr>`).join('') + '</table>' : '<br>End the day (a raid, or sleep after a work day) to see who pays.';
     h += '</div>';
     h += '<table class="list"><tr><th>Client</th><th>Wants daily</th><th>Min. quality</th><th>Pays now <small>(per grade)</small></th><th>Trust</th></tr>';
-    for (const c of cl) {
-      const b = BLENDS.find((x) => x.id === c.blend), t = trustOf(c.id);
-      h += `<tr><td><b>${c.name}</b><br><small>${c.who} · ${{ loyal: 'loyal, never complains', haggler: 'haggles', late: 'pays late', picky: 'picky about quality' }[c.kind]}${QUALITY_NOTE[c.kind] ? `, ${QUALITY_NOTE[c.kind]}` : ''}</small></td><td>${orderKg(c)} kg ${BLENDS.find((x) => x.id === blendFor(c)).name}${machineVol(c.id) > 1 ? ` <small>(machines +${Math.round((machineVol(c.id) - 1) * 100)}%)</small>` : ''}</td><td>${stars(c.minQ)}</td><td>${fmt(clientPrice(blendFor(c), Math.max(1, blendOf(blendFor(c)).q || 3), c.id))}/kg<br><small>${gradesOpen().map((g) => `${stars(g.stars)} ${fmt(clientPrice(blendFor(c), g.stars, c.id))}`).join(' · ')}</small></td><td>${e.pause[c.id] ? '<span style="color:#a00">with the Lampas</span>' : `<span style="color:${t < 35 ? '#a00' : t > 70 ? '#070' : '#000'}">${t}</span>`}</td></tr>`;
+    for (const c of [...cl, ...accounts()]) { // the key accounts too: they are most of the trade in Acts 2-3 (gameplay audit T4)
+      const t = trustOf(c.id);
+      h += `<tr><td><b>${c.name}</b>${c.acct ? ` <small style="color:#555">key account, ${DISTRICT_NAME[c.group]}</small>` : ''}<br><small>${c.who} · ${{ loyal: 'loyal, never complains', haggler: 'haggles', late: 'pays late', picky: 'picky about quality' }[c.kind]}${QUALITY_NOTE[c.kind] ? `, ${QUALITY_NOTE[c.kind]}` : ''}</small>${c.acct && (pressOn(c).poached || pressOn(c).note) ? `<br><small style="color:#a00">${pressOn(c).note}</small>` : ''}${c.kind === 'late' ? `<br><button class="b95" data-terms="${c.id}">${e.terms[c.id] === 'cash' ? `Terms: cash, ${Math.round((1 - CREDIT.cash) * 100)}% off` : 'Terms: on credit'}</button> <small>${e.terms[c.id] === 'cash' ? 'safe' : `risk they don't pay: ${Math.round(creditRisk(c, e.owed.filter((o) => o.name === c.name && !o.bad).length + 1) * 100)}%`}</small>` : ''}</td><td>${orderKg(c)} kg ${BLENDS.find((x) => x.id === blendFor(c)).name}${machineVol(c.id) > 1 ? ` <small>(machines +${Math.round((machineVol(c.id) - 1) * 100)}%)</small>` : ''}${c.acct ? ` <small>(trust x${ACCT_VOL(t).toFixed(2)})</small>` : ''}</td><td>${stars(c.minQ)}</td><td>${fmt(clientPrice(blendFor(c), Math.max(1, blendOf(blendFor(c)).q || 3), c.id))}/kg<br><small>${gradesOpen().map((g) => `${stars(g.stars)} ${fmt(clientPrice(blendFor(c), g.stars, c.id))}`).join(' · ')}</small></td><td>${e.pause[c.id] ? '<span style="color:#a00">with the Lampas</span>' : `<span style="color:${t < 35 ? '#a00' : t > 70 ? '#070' : '#000'}">${t}</span>`}</td></tr>`;
     }
     h += '</table>';
-    if (e.owed.length) h += `<p>Owed to you: ${e.owed.map((o) => `${o.name} ${fmt(o.amount)} (in ${o.days} day${o.days > 1 ? 's' : ''})`).join(', ')}</p>`;
+    { const js = deps.joints ? deps.joints() : [], won = accounts(), next = Object.keys(DISTRICT_NAME).map((g) => { const n = js.filter((id) => KEY_ACCOUNTS.some((a) => a.group === g && a.ids.includes(id))).length, a = KEY_ACCOUNTS.find((x) => x.group === g && !won.includes(x)); return n && a ? `<b>${a.name}</b> (${BLENDS.find((x) => x.id === a.blend).name}, ${a.kg} kg, ${stars(a.minQ)}) at ${a.need} joints in ${DISTRICT_NAME[g]}, you hold ${n}` : null; }).filter(Boolean);
+      if (next.length) h += `<p><small>Next key account${next.length > 1 ? 's' : ''}: ${next.join(' · ')}. Trust sets how much a key account orders.</small></p>`; }
+    if (e.owed.length) h += `<p>Owed to you: ${e.owed.map((o) => `${o.name} ${fmt(o.amount)} (${o.bad ? `<b style="color:#a00">defaulted</b>, written off in ${o.days} day${o.days > 1 ? 's' : ''}: collect it on the Klusbord` : `in ${o.days} day${o.days > 1 ? 's' : ''}`})`).join(', ')}</p>`;
     h += `<p><small>Take more joints to win more clients. ${cl.length < CLIENTS.length ? 'Each Kipkruidenkwartier territory you own becomes a client.' : ''}</small></p>`;
     return h;
   }
@@ -906,6 +1017,8 @@ export function createEconomy(deps) {
     planBind(body, rerender);
     body.querySelectorAll('[data-tribute]').forEach((b) => b.onclick = () => { const m = tribute(b, b.dataset.tribute); if (deps.toast) deps.toast('TRIBUTE', m || 'Paid. They calm down a little (heat -30).', 3); if (rerender) rerender(); });
     const tb = body.querySelector('#tribute'); if (tb) tb.onclick = () => { const m = tribute(tb); if (deps.toast) deps.toast('TRIBUTE', m || 'The Lampas count the money and back off. For now.', 3); rerender(); };
+    body.querySelectorAll('[data-fee]').forEach((b) => b.onclick = () => { const m = payFee(b); if (deps.toast) deps.toast('HARBOUR FEE', m || 'Paid. The Abdavissies wave your trucks through again.', 3); if (rerender) rerender(); });
+    body.querySelectorAll('[data-terms]').forEach((b) => b.onclick = () => { const e = ensure(), id = b.dataset.terms; if (e.terms[id] === 'cash') delete e.terms[id]; else e.terms[id] = 'cash'; if (deps.save) deps.save(); if (rerender) rerender(); });
     body.querySelectorAll('[data-card]').forEach((b) => b.onclick = () => { const [i, ch] = b.dataset.card.split(':'); const m = settle(+i, ch, b); if (m && deps.toast) deps.toast('DEAL', m, 3); rerender(); });
   }
   const wholesalePrice = (id) => { const b = BLENDS.find((x) => x.id === id); return Math.round(b.value * (0.3 + 0.08 * blendOf(id).q) * 10) / 10; };
@@ -926,7 +1039,8 @@ export function createEconomy(deps) {
   // the home crew as people (js/crew.js): Tempo sets each one's kilos, a napper does half. Eddy's own help at the line adds a few kilos.
   const homeCrew = () => (deps.homeCrew ? deps.homeCrew() : Array.from({ length: Math.max(0, (state.naknik || 0) - (deps.away ? deps.away() : 0)) }, () => ({ tempo: 3, skill: 3 })));
   const helpKg = () => (deps.helpKg ? deps.helpKg() : 0);
-  const dayKg = () => Math.round(homeCrew().reduce((a, m) => a + perNaknik() * (0.7 + 0.1 * (m.tempo || 3)) * (m.nap ? 0.5 : 1), 0)) + whOpen().reduce((a, w) => a + ensure().wh[w.id].naknik - (ensure().wh[w.id].guard ? 1 : 0), 0) * perNaknik() + helpKg();
+  // the home mixer takes one Naknik (the quickest awake one runs its batch, gameplay audit T1); a Pand has no machines: PER_NAKNIK each there
+  const dayKg = () => { const f = homeCrew().map((m) => (0.7 + 0.1 * (m.tempo || 3)) * (m.nap ? 0.5 : 1)), extra = f.length ? Math.max(0, (boost().batch || 0) - PER_NAKNIK) * Math.max(...f) : 0; return Math.round((f.reduce((a, x) => a + x, 0) * PER_NAKNIK + extra) * (boost().mix || 1)) + whOpen().reduce((a, w) => a + ensure().wh[w.id].naknik - (ensure().wh[w.id].guard ? 1 : 0), 0) * PER_NAKNIK + helpKg(); };
   // storage is counted in pallet places: one place holds PLACE_KG of vaten or bags (Tristan 2026-11-23)
   const places = () => Math.round(cap() / PLACE_KG), placesUsed = () => Math.ceil(stockTotal() / PLACE_KG - 0.001);
   const guarded = () => whOpen().some((w) => ensure().wh[w.id].guard);
@@ -979,6 +1093,7 @@ export function createEconomy(deps) {
     if (kg <= 0) { if (orderRoom() > 0 && deps.onBuy) deps.onBuy(id, 999); return { ok: false, why: orderRoom() <= 0 ? (inboundKg() ? 'The warehouse is full once the orders on their way arrive.' : 'The warehouse is full.') : g.id === 'fenegriek' ? 'Sold out for today: the Blokaas only pack so much.' : 'Sold out for today.' }; }
     const cost = expressCost(price(id, gradeId) * kg, express);
     if (state.money < cost) return { ok: false, why: `Not enough Wilders (${fmt(cost)}).` };
+    if (blocked()) lost(cost - cost / PRESSURE.block.cost);
     const day = order(id, gradeId, kg, express);
     if (g.supply) e.supply[id] -= kg;
     deps.addMoney(-cost, el);
@@ -989,7 +1104,7 @@ export function createEconomy(deps) {
   function sell(id, gradeId, kg, el) { // sell stock back at 70% of today's price
     const e = ensure(); kg = Math.min(kg, stockOf(id, gradeId));
     if (kg <= 0) return { ok: false };
-    const pay = Math.round(price(id, gradeId) * 0.7 * kg);
+    const pay = Math.round(price(id, gradeId, true) * 0.7 * kg);
     e.stock[key(id, gradeId)] -= kg; if (!e.stock[key(id, gradeId)]) delete e.stock[key(id, gradeId)];
     deps.addMoney(pay, el); if (deps.save) deps.save();
     return { ok: true, kg, pay };
@@ -1042,7 +1157,7 @@ export function createEconomy(deps) {
     const nIng = INGREDIENTS.filter((g) => ingOpen(g, state)).length;
     const rp = recipePlan(), nm = (id) => INGREDIENTS.find((g) => g.id === id).name;
     let h = `<div class="well" style="margin-bottom:8px"><b>Kruidenbeurs Kipkruidenkwartier</b> · Market day <b>${e.day}</b> · Balance <b data-bal>${fmt(state.money)}</b><br>
-      Warehouse stock: <b>${stockTotal()} / ${cap()} kg</b> · <span data-need>enough for <b>${rp.shelf} kg ${rp.b.name}</b>${rp.all > rp.shelf ? ` (${rp.all} kg with what is on its way)` : ''}</span>${disc > 0 ? ` · Home turf discount <b>${Math.round(disc * 100)}%</b>` : ''}<br>
+      Warehouse stock: <b>${stockTotal()} / ${cap()} kg</b> · <span data-need>enough for <b>${rp.shelf} kg ${rp.b.name}</b>${rp.all > rp.shelf ? ` (${rp.all} kg with what is on its way)` : ''}</span>${disc > 0 ? ` · Home turf discount <b>${Math.round(disc * 100)}%</b>` : ''}${blocked() ? ` · <b style="color:#a00">Harbour blocked by the Abdavissies: +${Math.round((PRESSURE.block.cost - 1) * 100)}%</b> (Dagrapport)` : ''}<br>
       <small>${grs.length === 1 ? `Buy the ${nIng} spices your recipes need. Orders arrive on the morning <b>two days</b> later. More spices come with new recipes.` : `Prices move every market day. Orders arrive on the morning <b>two days</b> later${exp ? ` (express: tomorrow, +${Math.round(EXPRESS * 100)}%)` : ''}.${grs.some((g) => g.id === 'lampas') ? ' Lampas grade is cheap and diluted.' : ''}${grs.some((g) => g.id === 'bio') ? " Bio is the Noshgey Kariot's overpriced best." : ''} You only see the spices your recipes use.`}</small></div>`;
     if (trends && e.news.length) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>KAASLAND SPICE NEWS</b><br>${e.news.map((n) => `· ${n.text} <b style="color:${n.f > 1 ? '#b00000' : '#007000'}">${n.f > 1 ? '▲' : '▼'} ${Math.round(Math.abs(n.f - 1) * 100)}%</b>`).join('<br>')}${featOpen('lampas', state) ? '<br><small>Lampas grade doesn\'t follow the news: the Lampas cut it with flour either way.</small>' : ''}</div>`;
     h += planHTML() + inboundHTML();
@@ -1088,11 +1203,17 @@ export function createEconomy(deps) {
       <small>Quality = the average stars of the spices that went in. Lampas grade makes ★ blends, Bio makes ★★★★★.</small></div>`;
     if (e.lastMix) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>Last night:</b> ${e.lastMix.kg ? `${e.lastMix.kg} kg ${e.lastMix.name} ${stars(Math.round(e.lastMix.q))}` : `no ${e.lastMix.name}, ${e.lastMix.why}`}${e.lastMix.oops ? `<br><i>Naknik: "${e.lastMix.oops}"</i>` : ''}</div>`;
     h += `<div style="margin-bottom:6px">Grades: <button class="b95" data-pol="cheap" ${on(e.policy === 'cheap')}>Cheapest first</button> <button class="b95" data-pol="best" ${on(e.policy === 'best')}>Best first</button> <button class="b95" data-pol="spread" ${on(e.policy === 'spread')} title="Every grade in proportion to your stock: the same stars every night">Spread evenly</button></div>`;
-    h += '<table class="list"><tr><th>Blend</th><th>Per 10 kg</th><th>Can mix now</th><th>Order</th></tr>';
+    h += '<table class="list"><tr><th>Blend</th><th>Per 10 kg</th><th>Can mix now</th><th>Who buys it</th><th>Order</th></tr>';
+    const won = [...activeClients(), ...accounts()], regs = deps.regularsKg ? deps.regularsKg() || {} : {};
+    const buyers = (bid) => { // "who buys this" per recipe (gameplay audit T5): today's buyers, the neighbours, and the next key account that wants it
+      const now = won.filter((c) => blendFor(c) === bid).map((c) => `${c.name.replace(/ \(.*\)$/, '')} ${orderKg(c)} kg`), later = KEY_ACCOUNTS.filter((a) => a.blend === bid && !won.includes(a)).slice(0, 2).map((a) => `${a.name.replace(/ \(.*\)$/, '')} (${a.need} joint${a.need > 1 ? 's' : ''} in ${DISTRICT_NAME[a.group]})`);
+      if (regs[bid] >= 1) now.push(`neighbours ~${Math.round(regs[bid])} kg`);
+      return `<small>${now.length ? now.join('<br>') : '<b style="color:#a00">nobody yet</b>: only the Groothandel'}${later.length ? `<br><span style="color:#777">later: ${later.join(', ')}</span>` : ''}</small>`;
+    };
     for (const b of BLENDS) {
       if (!blendOpen(b)) continue; // recipes that aren't unlocked yet are simply not on the PC (Tristan 2026-11-29)
       let can = dayKg() || perNaknik(); for (const [id, w] of Object.entries(b.mix)) can = Math.min(can, Math.floor(have(id) * 10 / w));
-      h += `<tr><td><b>${b.name}</b><br><small>${b.note}</small></td><td><small>${Object.entries(b.mix).map(([id, w]) => `${w} kg ${INGREDIENTS.find((g) => g.id === id).name}${have(id) * 10 / w < 1 ? ' <b style="color:#a00">!</b>' : ''}`).join('<br>')}</small></td><td>${can} kg</td><td>${e.order === b.id ? '<b>Mixing this</b>' : `<button class="b95" data-order="${b.id}">Mix this</button>`}</td></tr>`;
+      h += `<tr><td><b>${b.name}</b><br><small>${b.note}</small></td><td><small>${Object.entries(b.mix).map(([id, w]) => `${w} kg ${INGREDIENTS.find((g) => g.id === id).name}${have(id) * 10 / w < 1 ? ' <b style="color:#a00">!</b>' : ''}`).join('<br>')}</small></td><td>${can} kg</td><td>${buyers(b.id)}</td><td>${e.order === b.id ? '<b>Mixing this</b>' : `<button class="b95" data-order="${b.id}">Mix this</button>`}</td></tr>`;
     }
     h += '</table>';
     if (BLENDS.some((b) => !blendOpen(b))) h += '<p style="margin:4px 0"><small>New recipes unlock as you take Kaasland. Their spices appear on the Kruidenbeurs with them.</small></p>';
@@ -1113,5 +1234,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind };
+  return { accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
 }
