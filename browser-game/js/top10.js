@@ -1,4 +1,5 @@
 import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
+import { RANK_PAY } from './vandaag.js'; // Shooki's goal pay by rank: the Dagdoel is a multiple of it
 // De Kaasland Top 10 (2026-11-28): a weekly league of the country's spice traders, printed in the Krant voor het Kaasvolk
 // every Maandag, next to the week's bills. Ranked on kilos sold (Tristan: "Top 10 should be based on kilos sold"): for
 // Eddy every kilo of blend that leaves the shelf for a buyer that week (clients, the district joints, Shooki's runs,
@@ -66,7 +67,9 @@ const MILES = [ // first time in: cash + rep
   { k: 'top1', pos: 1, w: 15000, rep: 500, name: 'Nummer één van Kaasland' },
 ];
 for (const m of MILES) m.w *= M;
-const DD_PAY = [60, 120, 250, 400, 600].map((w) => w * M); // the Dagdoel, by rank (same scale as Shooki's goals)
+// The Dagdoel pays DD_X of Shooki's goals (gameplay audit G3): it is a stretch (pass the trader above you), but the same night's
+// kilos also count for Shooki's Deliver goal. Was [60, 120, 250, 400, 600] x M (W 1.200 at Mengmeester), kept when the goals dropped to 25-150.
+const DD_X = 2, DD_PAY = RANK_PAY.map((w) => w * DD_X); // W 500 / 600 / 1.200 / 2.000 / 3.000; all seven in a week pay 5x
 const DD_MIN = [5, 10, 20, 35, 60].map((n) => n * K); // kg
 const stickerOf = (pos) => (!pos || pos > 10 ? 1 : pos === 1 ? 1.06 : pos <= 3 ? 1.04 : pos <= 5 ? 1.03 : 1.02);
 const WD_TAG = ['Krantendag', null, null, null, 'Vrijdag: the snackbars run flat out', 'Zaterdag: busiest day of the week', 'Zondag: the list closes tonight'];
