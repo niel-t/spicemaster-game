@@ -194,11 +194,11 @@ export function createRoam(deps) {
     }
     if (c.end) S.push(() => { // where the street stops for now: roadworks
       const x = c.end > 0 ? c.b - 3 : c.a + 3, K = deps.kit();
-      for (let z = -6; z <= deps.RC + 10.5; z += 2.4) { K.box(0.12, 1.0, 0.12, 0x8a8a8a, x, 0.5, z - 1.0); K.box(0.12, 1.0, 0.12, 0x8a8a8a, x, 0.5, z + 1.0); for (let q = 0; q < 4; q++) K.box(0.06, 0.22, 0.5, q % 2 ? 0xf4f2ec : 0xd8202a, x, 0.85, z - 0.75 + q * 0.5); }
+      if (!(c.end > 0 && deps.openEnd && deps.openEnd())) for (let z = -6; z <= deps.RC + 10.5; z += 2.4) { K.box(0.12, 1.0, 0.12, 0x8a8a8a, x, 0.5, z - 1.0); K.box(0.12, 1.0, 0.12, 0x8a8a8a, x, 0.5, z + 1.0); for (let q = 0; q < 4; q++) K.box(0.06, 0.22, 0.5, q % 2 ? 0xf4f2ec : 0xd8202a, x, 0.85, z - 0.75 + q * 0.5); }
       for (let z = deps.FAR.edge + 1; z <= deps.FAR.front - 0.5; z += 2.4) { K.box(0.12, 1.0, 0.12, 0x8a8a8a, x, 0.5, z - 1.0); for (let q = 0; q < 4; q++) K.box(0.06, 0.22, 0.5, q % 2 ? 0xf4f2ec : 0xd8202a, x, 0.85, z - 0.75 + q * 0.5); }
       const m = K.build(); if (m) scene.add(m);
       const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.0), deps.lam({ map: deps.signTex([{ t: 'WEGWERKZAAMHEDEN', size: 40 }, { t: 'Kaasland bouwt verder', size: 24, color: '#1a1a1a' }], '#f2c31a', '#1a1a1a', 512, 196) }));
-      sg.position.set(x - c.end * 0.2, 1.6, deps.RC); sg.rotation.y = c.end > 0 ? -Math.PI / 2 : Math.PI / 2; scene.add(sg);
+      sg.position.set(x - c.end * 0.2, 1.6, deps.RC); sg.rotation.y = c.end > 0 ? -Math.PI / 2 : Math.PI / 2; if (!(c.end > 0 && deps.openEnd && deps.openEnd())) scene.add(sg); // (2026-12-09) the east end of the kade runs on into the Eddylaan (js/naad.js): only the quay across the canal keeps its barrier
     });
     backSteps(S, c);
     if (deps.locals) { // the buurt's locals: against the shop fronts on the kade and on the quay across the canal, one a step

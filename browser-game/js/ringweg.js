@@ -113,6 +113,12 @@ export function createRingweg(deps) {
     X.K.run = X.e.kind === 'K' ? [22, sC + JD - 10] : [sC - JD + 10, X.K.L - 22]; // traffic runs the road and over the viaduct, through the lights (cars do not take the ramps: they come and go at the far junction)
     X.K.lightS = X.e.kind === 'K' ? sC - JD : sC + JD; // the junction on its run // where each carriageway's ramps meet the crossing road (along it)
   }
+  // (2026-12-09, Tristan: "district <-> highway seamless, maybe even open world") every stadsroute ends at a gate where its quarter
+  // begins: the quarter (js/wijk.js, or the home streets themselves) is stitched on there (js/naad.js), so nothing of the ring may
+  // stand where the quarter's streets lie. How far a quarter reaches past its gate: ahead (L), to the right (R) and to the left (Lf).
+  const TOWN = { home: { L: 640, R: 165, Lf: 95 }, def: { L: 600, R: 145, Lf: 48 } };
+  const GATES = EXITS.filter((X) => X.e.road).map((X) => { const a = at(X.K, X.K.L), b = TOWN[X.e.dest[0]] || TOWN.def; return { e: X.e, X, key: X.e.dest[0], x: a.x, z: a.z, tx: a.tx, tz: a.tz, h: Math.atan2(a.tx, a.tz), ...b }; });
+  const inTown = (x, z, m = 0) => GATES.some((g) => { const dx = x - g.x, dz = z - g.z, a = dx * g.tx + dz * g.tz, l = dx * -g.tz + dz * g.tx; return a > -m && a < g.L + m && l > -g.Lf - m && l < g.R + m; });
 
   const outer = (s, side) => { let o = HW; for (const Y of EXITS) for (const kind of ['afrit', 'oprit']) { const r = Y.ramps[kind + side], ds = wrap(side * (kind === 'afrit' ? Y.s - s : s - Y.s)); if (ds < 1.5 || ds > r.Lr) continue; const q = rampProf(ds - 1.5, r.Lb, r.weave, kind === 'afrit'); o = Math.max(o, q.li + q.w + SHO); } return o; }; // the outer edge of the tarmac at s on one carriageway: a neighbour's oprit may still run alongside
   const alongside = (s, side) => { for (const Y of EXITS) for (const kind of ['afrit', 'oprit']) { const r = Y.ramps[kind + side], ds = wrap(side * (kind === 'afrit' ? Y.s - s : s - Y.s)); if (ds < 1.5 || ds > r.Lr) continue; const q = rampProf(ds - 1.5, r.Lb, r.weave, kind === 'afrit'); if (q.li - EL < 0.6 && q.w > 0.25) return true; } return false; }; // a lane runs right beside the snelweg's edge line here (blokmarkering)
@@ -132,6 +138,7 @@ export function createRingweg(deps) {
       for (const [cx, cz, rad] of circles()) for (const r of roads) { const n = near(r, cx, cz, null), need = rad + n.hw + n.y * 1.6 + 6; if (n.q < need && (!worst || need - n.q > worst.k)) worst = { k: need - n.q, n, cx, cz }; }
       if (!worst) break; const { n, cx, cz } = worst; let ux = cx - n.x, uz = cz - n.z, l = Math.hypot(ux, uz); if (l < 0.01) { const a = at(roads[0], 0); ux = -a.tz; uz = a.tx; l = 1; } x += ux / l * (worst.k + 2); z += uz / l * (worst.k + 2); }
     SIGHT_AT.set(S, [x, z]); }
+  const SKIP = new Set(G.SIGHTS.filter((S) => inTown(...SIGHT_AT.get(S), FOOT[S.kind] || 40))); // a landmark the map put where a quarter's streets go on past its gate
 
   // ---- build it
   const root = new THREE.Group(); root.visible = false; scene.add(root);
@@ -232,9 +239,7 @@ export function createRingweg(deps) {
         if (A.length > 1) walk.push(side > 0 ? strip(B, A) : strip(A, B)); // the pavement
         for (let s2 = r.L - POORT + 8; s2 < r.L - 6; s2 += 26) { const a = at(r, s2), l = side * (KHW + 1), x = a.x - a.tz * l, z = a.z + a.tx * l; poort.cyl(0.08, 0.12, 6, 0x3a3e44, x, 3, z, 6); poort.box(0.3, 0.25, 0.9, 0x3a3e44, x + a.tz * side * 0.4, 6, z - a.tx * side * 0.4, Math.atan2(a.tz, -a.tx)); // a street lamp
           const t2 = s2 + 13; if (t2 < r.L - 10) { const b = at(r, t2), l2 = side * (KHW + 3), tx = b.x - b.tz * l2, tz = b.z + b.tx * l2; trees.push({ x: tx, z: tz, k: 0.62 + rnd() * 0.15, kind: 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } } } // and a tree between
-      const e = at(r, r.L); for (let i = -4; i <= 4; i++) { const t = i % 2 ? 'huis' : 'flat', w = 13, d = 11, h = t === 'huis' ? 9 + rnd() * 2 : 11.6 + rnd() * 3, f = 19 + Math.abs(i) * 0.5, x = e.x + e.tx * f - e.tz * i * 13.4, z = e.z + e.tz * f + e.tx * i * 13.4; // the quarter's houses across the end of the road
-        if (Math.abs(i) < 1 || !onOther(x, z, 6, r)) { const b = { x, z, ry: Math.atan2(-e.tx, -e.tz), type: t, w, d, h, wall: P[Math.abs(i * 3) % P.length], roof: 0x4a3a34, sign: null }; houses.push(b); front.push(b); } }
-      { const A = [], B = []; for (let i = -6; i <= 6; i++) { const x = e.x + e.tx * 6 - e.tz * i * 10, z = e.z + e.tz * 6 + e.tx * i * 10; A.push([x - e.tx * 6, 0.045, z - e.tz * 6]); B.push([x + e.tx * 6, 0.045, z + e.tz * 6]); } walk.push(strip(A, B)); } } // and the street that runs across it
+    } // (2026-12-09) no row of houses across the end of the road any more: the quarter itself carries on past the gate (js/naad.js)
     if (walk.length) { const m = new THREE.Mesh(merge(walk), lam({ color: 0xc8c4bc, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.receiveShadow = true; root.add(m); }
     { const m = poort.build(); if (m) root.add(m); }
     // bedrijventerreinen: a block of halls with its own streets behind the berm, where the quarter is one for it and no aansluiting is near
@@ -244,7 +249,7 @@ export function createRingweg(deps) {
       const [mx, my] = toMap(Z.ox + Z.nx * 75, Z.oz + Z.nz * 75), r = kind(mx, my); if (!['abd', 'start', 'nosh', 'para'].includes(r)) continue;
       let bad = 0; for (const fa of [-0.45, 0, 0.45]) for (const fl of [0.1, 0.5, 0.9]) { const x = Z.ox + Z.tx * fa * Z.L + Z.nx * fl * Z.D, z = Z.oz + Z.tz * fa * Z.L + Z.nz * fl * Z.D, [qx, qy] = toMap(x, z); if (onRoad(x, z, 10) || kind(qx, qy) === 'water') bad++; }
       if (bad <= 1 && !G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - Z.ox - Z.nx * 75, qz - Z.oz - Z.nz * 75) < (FOOT[q.kind] || 40) + 160; })) zones.push(Z); }
-    const put = (x, z, depth, fx, fz) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
+    const put = (x, z, depth, fx, fz) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30; if (inTown(wx, wz, 22)) return; const [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
       if (inZone(wx, wz, 14) || front.some((b) => Math.hypot(b.x - wx, b.z - wz) < 24) || r === 'water' || depth < 36 || onRoad(wx, wz, 16) || G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - wx, qz - wz) < (FOOT[q.kind] || 40) + 45; })) return;
       if (rnd() >= (r === 'nosh' ? 0.6 : 0.88)) return;
       const P = PAL.roofs[r] || PAL.roofs.start, hx = wx + (rnd() - 0.5) * 3, hz = wz + (rnd() - 0.5) * 3, ry = Math.atan2(fx, fz);
@@ -260,7 +265,7 @@ export function createRingweg(deps) {
     const T = [...tiles.values()], m4 = new THREE.Matrix4(), ti = new THREE.InstancedMesh(new THREE.PlaneGeometry(30.2, 30.2).rotateX(-Math.PI / 2), lam({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }), T.length); // (behind the grass and the tarmac in depth: no flicker far off)
     T.forEach(([x, z, c], i) => { m4.makeTranslation(x, -0.012, z); ti.setMatrixAt(i, m4); ti.setColorAt(i, c); }); ti.frustumCulled = false; ti.receiveShadow = true; root.add(ti);
     { const I = buildIndustry(THREE, deps.kit, lam, zones, (x, z, m) => { const [qx, qy] = toMap(x, z); return !onRoad(x, z, m) && kind(qx, qy) !== 'water'; }, rnd); houses.push(...I.halls); trees.push(...I.trees); for (const m of I.meshes) { m.frustumCulled = false; root.add(m); } root.userData.zones = zones; }
-    for (const m of buildBuildings(THREE, deps.kit, lam, houses)) { m.frustumCulled = false; root.add(m); }
+    for (const m of buildBuildings(THREE, deps.kit, lam, houses.filter((b) => !inTown(b.x, b.z, Math.hypot(b.w, b.d) / 2)))) { m.frustumCulled = false; root.add(m); }
     root.userData.backdrop = makeBackdrop(THREE); root.add(root.userData.backdrop);
     // (2026-12-09) the berm: grass along the whole snelweg, and inside every aansluiting from the carriageway out past each ramp, so the
     // land between an afrit and the A10 is green the Dutch way instead of bare ground with a square notch where the puntstuk ends
@@ -275,7 +280,7 @@ export function createRingweg(deps) {
     // rows of populieren on the far side of the berm, the Dutch windbreak, in runs of 12 to 30
     for (let s = 40; s < C.L; s += 230) for (const side of [1, -1]) { if (rnd() > 0.32 || EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 300)) continue; const n = 12 + Math.floor(rnd() * 18), l0 = HW + 15 + rnd() * 5;
       for (let i = 0; i < n; i++) { const si = s + i * 7.5, [x, z] = cPos(si, side * (Math.max(l0, outer(si, side) + 12))), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 4)) continue; trees.push({ x, z, k: 0.9 + rnd() * 0.25, kind: 1, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } }
-    for (const m of buildTrees(THREE, deps.kit, trees)) root.add(m);
+    for (const m of buildTrees(THREE, deps.kit, trees.filter((t) => !inTown(t.x, t.z, 4)))) root.add(m);
     // (2026-12-09) geluidsschermen: along the rail wherever homes are near (not past the bedrijventerreinen), in stretches of
     // 150-450 m, each of one real A10 kind; open at every aansluiting (the rail's own gaps, 25 m back)
     const walls = [], WL = HW + 2.6, KINDS = { lampas: ['beton', 'beton', 'glas', 'wal'], pijp: ['beton', 'glas', 'cassette'], start: ['beton', 'cassette', 'glas', 'wal'], para: ['cassette', 'wal', 'beton'], nosh: ['wal', 'beton', 'cassette'], abd: ['wal', 'wal', 'beton'] };
@@ -289,7 +294,7 @@ export function createRingweg(deps) {
     const masts = []; let ai = 0; for (let s = 300, side = 1; s < C.L; s += 380 + rnd() * 140, side = -side) { if (EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 190)) continue;
       const a = cAt(s), [x, z] = cPos(s, side * (outer(s, side) + 10)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 8) || houses.some((b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(b.w, b.d) / 2 + 3)) continue;
       const tx = a.tx * side, tz = a.tz * side, ux = -tx * 0.8 - side * a.rx * 0.6, uz = -tz * 0.8 - side * a.rz * 0.6; masts.push({ x, z, ry: Math.atan2(ux, uz), a: ai++ % ADS.length, b: (ai * 7 + 3) % ADS.length }); } // the front faces the traffic coming on this side, the back the other carriageway
-    root.userData.masts = masts; for (const m of buildBillboards(THREE, deps.kit, lam, masts)) { m.frustumCulled = false; root.add(m); } }
+    masts.splice(0, masts.length, ...masts.filter((q) => !inTown(q.x, q.z, 10))); root.userData.masts = masts; for (const m of buildBillboards(THREE, deps.kit, lam, masts)) { m.frustumCulled = false; root.add(m); } }
   // ---- signs
   const exLabel = (e) => (e.kind === 'K' ? e.hw : e.id), exName = (e) => (e.kind === 'K' ? e.name.replace('Knooppunt ', 'Kp. ') : e.to || e.name);
   const nextOn = (dir, s, n = 2) => EXITS.map((X) => ({ X, d: dir > 0 ? wrap(X.s - s) : wrap(s - X.s) })).filter((q) => q.d > 40).sort((a, b) => a.d - b.d).slice(0, n);
@@ -398,7 +403,7 @@ export function createRingweg(deps) {
   // ---- what you see from the road: Kaasland's versions of the buildings along Amsterdam's ring and S-routes (js/kaasgeo.js SIGHTS)
   { const K = deps.kit(), spinner = [];
     const name = (txt, w, x, y, z, ry, bg = '#14499a', fg = '#ffffff') => { for (const a of [0, Math.PI]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.2), lam({ map: deps.signTex([{ t: txt, size: 60, color: fg }], bg, fg, 512, 102), emissive: 0x181818 })); m.position.set(x + Math.sin(ry + a) * 0.3, y, z + Math.cos(ry + a) * 0.3); m.rotation.y = ry + a; root.add(m); } };
-    for (const S of G.SIGHTS) { const [x, z] = SIGHT_AT.get(S), s0 = cNear(x, z), c = cAt(s0), ry = 0, B = (w, h, d, col, dx = 0, dy = 0, dz = 0, r = 0) => K.box(w, h, d, col, x + dx, dy + h / 2, z + dz, ry + r);
+    for (const S of G.SIGHTS) { if (SKIP.has(S)) continue; const [x, z] = SIGHT_AT.get(S), s0 = cNear(x, z), c = cAt(s0), ry = 0, B = (w, h, d, col, dx = 0, dy = 0, dz = 0, r = 0) => K.box(w, h, d, col, x + dx, dy + h / 2, z + dz, ry + r);
       if (S.kind === 'stadium') { for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; K.box(15, 30 + (i % 2) * 2, 9, i % 2 ? 0xd8d8d4 : 0xc8ccd0, x + Math.cos(a) * 44, 15, z + Math.sin(a) * 34, -a + Math.PI / 2); } K.cyl(50, 50, 3, 0x9aa0a8, x, 33, z, 24); K.cyl(30, 30, 3.4, 0x6f8f52, x, 31, z, 20); B(26, 6, 3, 0xd8202a, 0, 22, 38); name(S.name, 34, x, 38, z, ry); }
       else if (S.kind === 'dome') { B(58, 26, 58, 0x16181c); for (let i = -3; i <= 3; i++) B(1.2, 22, 0.6, 0x3a6ad8, i * 8, 2, 29.4); name(S.name, 30, x, 30, z, ry, '#16181c', '#6ab0ff'); }
       else if (S.kind === 'hall') { B(110, 16, 46, 0xe8e4da); for (let i = -4; i <= 4; i++) K.cyl(11, 11, 46, 0xb8c4cc, x + Math.sin(ry) * 0 + Math.cos(ry) * i * 12.2, 16, z - Math.sin(ry) * i * 12.2, 12, Math.PI / 2, ry); K.box(4, 46, 4, 0x1f4fa0, x + Math.cos(ry) * 66, 23, z - Math.sin(ry) * 66); K.box(12, 12, 4.4, 0x1f4fa0, x + Math.cos(ry) * 66, 46, z - Math.sin(ry) * 66, ry); name(S.name, 22, x + Math.cos(ry) * 66, 46, z - Math.sin(ry) * 66, ry + Math.PI / 2, '#1f4fa0'); name(S.name, 30, x, 22, z, ry, '#1f4fa0'); }
@@ -415,7 +420,7 @@ export function createRingweg(deps) {
       else if (S.kind === 'brewery') { B(60, 26, 34, 0x8a4a3a); B(22, 40, 22, 0x7a3a2e, 24, 0, 0); for (const dx of [-20, -8]) K.cyl(5, 5, 30, 0xb87a3a, x + dx * Math.cos(ry), 15, z - dx * Math.sin(ry) + 22, 12); K.cyl(1.6, 2.2, 54, 0x9a5a44, x - 30 * Math.cos(ry), 27, z + 30 * Math.sin(ry), 8); name(S.name, 30, x, 32, z, ry, '#1f6a3a'); }
     }
     // a brown sign on the verge before each of them, both ways, on whichever road it stands by
-    for (const S of G.SIGHTS) { const [x, z] = SIGHT_AT.get(S); let best = null; for (const road of [CWAY[1], CWAY[-1], ...EXITS.map((X) => X.K)]) { const n = near(road, x, z, null); if (!best || n.q < best.n.q - (road.kind === 'ring' ? 12 : 0)) best = { road, n }; }
+    for (const S of G.SIGHTS) { if (SKIP.has(S)) continue; const [x, z] = SIGHT_AT.get(S); let best = null; for (const road of [CWAY[1], CWAY[-1], ...EXITS.map((X) => X.K)]) { const n = near(road, x, z, null); if (!best || n.q < best.n.q - (road.kind === 'ring' ? 12 : 0)) best = { road, n }; }
       const put = (road, s0, d, way) => { if (!road.closed && (s0 < 8 || s0 > road.L - 8)) return; const a = at(road, s0), hx = a.tx * way, hz = a.tz * way, px = a.x - a.tz * d, pz = a.z + a.tx * d, ry = Math.atan2(-hx, -hz);
         const m = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.2), lam({ map: deps.signTex([{ t: S.name, size: 50, color: '#ffffff' }, { t: `★ ${S.kind === 'turbines' ? 'kijk omhoog' : 'bezienswaardigheid'}`, size: 26, color: '#f2e0b0' }], '#6a4428', '#ffffff', 512, 176), emissive: 0x181008 })); m.position.set(px, a.y + 2.9, pz); m.rotation.y = ry; root.add(m);
         for (const e of [-2.6, 2.6]) K.box(0.14, 2.9, 0.14, 0x8a8e94, px - hz * e * 0 + (-hz) * e, a.y + 1.45, pz + hx * e); };
@@ -442,18 +447,28 @@ export function createRingweg(deps) {
   const lanePos = (r, s, way, lane = 1) => pos(r, s, way * (KLANE / 2 + 0.25 + lane * KLANE));
   // put the van at an exit: at the gate of its quarter (or the far end of its motorway), heading for the ring
   function start(o) {
-    const X = EXITS.find((q) => q.e === o.from) || EXITS[0], K = X.K, inner = X.e.kind !== 'K', s = inner ? K.L - 30 : 30, way = inner ? -1 : 1, p = lanePos(K, s, way), a = at(K, s);
-    R.on = true; R.cur = K; R.s = s; R.d = 0; R.y = p[2]; R.i = null; R.trip = o.trip || null; root.visible = true;
-    // traffic: the ring round the van's way in, the stadsroutes of where it starts and where it goes
-    const busy = [K, ...(o.trip && o.trip.exit ? [EXITS.find((q) => q.e === o.trip.exit).K] : [])].filter((r, i, arr) => arr.indexOf(r) === i); R.busy = busy;
-    let k = 0; for (const c of cars) { if (c.ring) { c.s = (ringSOf(c.r, X.s) + (k++ * 61) % 900 - 300 + c.r.L) % c.r.L; c.vv = c.v; } else { c.r = busy[k++ % busy.length]; const [a, b] = c.r.run; c.s = a + 4 + ((k * 137) % Math.max(20, b - a - 8)); c.vv = c.v; } setCar(c); }
-    return { x: p[0], z: p[1], y: p[2], h: Math.atan2(a.tx * way, a.tz * way), box: root.userData.box };
+    const X = EXITS.find((q) => q.e === o.from) || EXITS[0], K = X.K, inner = X.e.kind !== 'K', way = inner ? -1 : 1; let s = inner ? K.L - 30 : 30, d0 = 0;
+    if (o.at) { const [lx, lz] = lOf(o.at.x, o.at.z), q = near(K, lx, lz, null); s = q.s; d0 = q.d; } // (2026-12-09, js/naad.js) rolling on from where the van already is: out of its quarter, past the gate
+    const p = o.at ? pos(K, s, d0) : lanePos(K, s, way), a = at(K, s);
+    R.on = true; R.cur = K; R.s = s; R.d = d0; R.y = p[2]; R.i = null; R.prevS = null; R.prevRoad = null; R.trip = o.trip || null; root.visible = true;
+    traffic(X, o.trip, !!o.at);
+    const [wx, wz] = wOf(p[0], p[1]); return { x: wx, z: wz, y: p[2], h: Math.atan2(a.tx * way, a.tz * way) + A.d, box: boxW() };
   }
+  // traffic: the ring round the van's way in, the stadsroutes of where it starts and where it goes (far: none near the gate, where the van is already in view)
+  function traffic(X, trip, far) { const K = X.K;
+    const busy = [K, ...(trip && trip.exit ? [EXITS.find((q) => q.e === trip.exit).K] : [])].filter((r, i, arr) => arr.indexOf(r) === i); R.busy = busy;
+    let k = 0; for (const c of cars) { c.g.visible = true; if (c.ring) { c.s = (ringSOf(c.r, X.s) + (k++ * 61) % 900 - 300 + c.r.L) % c.r.L; c.vv = c.v; } else { c.r = busy[k++ % busy.length]; const [a, b0] = c.r.run, b = far && c.r === K ? Math.min(b0, K.L - 190) : b0; c.s = a + 4 + ((k * 137) % Math.max(20, b - a - 8)); c.vv = c.v; } setCar(c); }
+  }
+  // (js/naad.js) the network seen from a quarter before the van is on it: drawn where it is anchored, its traffic waiting out of sight
+  function preview(from, trip) { if (R.on) return; const X = EXITS.find((q) => q.e === from); if (!X) return; root.visible = true; traffic(X, trip, true); }
   const ringSOf = (r, sRing) => { const p = cPos(sRing, r.dir * CLC); return near(r, p[0], p[1], null).s; };
-  function stop() { R.on = false; root.visible = false; }
-  function groundAt(x, z) { if (!R.on || !R.cur) return 0; const q = near(R.cur, x, z, R.i, 10); return q.q < q.hw + 4 ? q.y : R.y; }
+  function stop(keep) { R.on = false; if (!keep) root.visible = false; else for (const c of cars) if (!c.ring) c.g.visible = false; } // keep: still drawn behind the van as it rolls into the quarter (js/naad.js)
+  function groundAt(x, z) { if (!R.on || !R.cur) return 0; const [lx, lz] = lOf(x, z), q = near(R.cur, lx, lz, R.i, 10); return q.q < q.hw + 4 ? q.y : R.y; }
   // after the vehicle moved: keep it on the tarmac, run the traffic, and say what it reached
-  function update(dt, B, hooks = {}) {
+  // the van's position and heading go into the network's own coordinates and back out (setAnchor)
+  function update(dt, B, hooks = {}) { if (!A.on) return update0(dt, B, hooks); const [lx, lz] = lOf(B.x, B.z); B.x = lx; B.z = lz; B.h -= A.d; if (B.hp != null) B.hp -= A.d; if (B.vh != null) B.vh -= A.d;
+    try { return update0(dt, B, hooks); } finally { const [wx, wz] = wOf(B.x, B.z); B.x = wx; B.z = wz; B.h += A.d; if (B.hp != null) B.hp += A.d; if (B.vh != null) B.vh += A.d; } }
+  function update0(dt, B, hooks = {}) {
     if (!R.on) return null;
     // which road is under the van, at the van's own height
     let best = null, mine = null;
@@ -505,11 +520,12 @@ export function createRingweg(deps) {
     if (vr.kind === 'afrit' && R.prevRoad === vr && LT.r === 'r' && R.prevS < vr.L - KHW - 4.5 && R.s >= vr.L - KHW - 4.5 && hooks.red) hooks.red();
     R.prevS = R.s; R.prevRoad = vr;
     // what the van reached: the gate of a quarter, or the end of a motorway
-    if (vr.kind === 'cross') { const X = vr.X; if (X.e.road && R.s > vr.L - 9) { R.on = false; return { type: 'gate', exit: X.e }; } if (X.e.kind === 'K' && R.s < 12) { R.on = false; return { type: 'motorway', exit: X.e }; } }
+    if (vr.kind === 'cross') { const X = vr.X; if (X.e.road && R.s > vr.L - (deps.gateAt ? deps.gateAt(X.e) : 9)) { R.on = false; return { type: 'gate', exit: X.e }; } if (X.e.kind === 'K' && R.s < 12) { R.on = false; return { type: 'motorway', exit: X.e }; } }
     return null;
   }
   // ---- where to next (the yellow light, the HUD, and the test autopilot): the end of the stretch the van is on
-  function guide() {
+  function guide() { const g = guide0(); if (!g || !A.on) return g; const o = { ...g }; [o.x, o.z] = wOf(g.x, g.z); if (g.next) { o.next = { ...g.next }; [o.next.x, o.next.z] = wOf(g.next.x, g.next.z); } return o; }
+  function guide0() {
     if (!R.cur || !R.trip) return null; const r = R.cur, T = R.trip, XT = EXITS.find((q) => q.e === T.exit), goalEnd = (K) => (K.X.e.kind === 'K' ? 12 : K.L - 9);
     const P = (road, s, d = 0) => { const p = pos(road, s, d); return { x: p[0], z: p[1] }; };
     if (r.kind === 'ring') { const ramp = XT.ramps['afrit' + r.dir], p0 = at(ramp, 0), sg = near(r, p0.x, p0.z, null).s, d = ahead(r, R.s, sg);
@@ -531,13 +547,13 @@ export function createRingweg(deps) {
   // (2026-12-08) the route guide's ground arrows (js/routeguide.js): points along the way to go from the van, at the lane to be in,
   // on the road's own height; along the road the van is on up to the next turn, then straight to the turn and the point after it
   function path(step = 6, max = 120) {
-    const g = guide(); if (!g || !R.cur) return null; const r = R.cur, way = g.way || 1, pts = [], run = Math.min(Math.max(0, g.dist), max), d0 = R.d, d1 = g.lane != null ? g.lane : d0;
+    const g = guide0(); if (!g || !R.cur) return null; const r = R.cur, way = g.way || 1, pts = [], run = Math.min(Math.max(0, g.dist), max), d0 = R.d, d1 = g.lane != null ? g.lane : d0;
     for (let t = step; t <= run; t += step) { const k = Math.min(1, t / 30), p = pos(r, R.s + way * t, d0 + (d1 - d0) * (k * k * (3 - 2 * k))); pts.push(p); }
     let last = pts.length ? pts[pts.length - 1] : pos(r, R.s, d0);
     for (const q of [g, g.next]) { if (!q) continue; const L = Math.hypot(q.x - last[0], q.z - last[1]), n = Math.floor(L / step);
       for (let i = 1; i <= n && pts.length * step < max + 40; i++) { const x = last[0] + (q.x - last[0]) * i / n, z = last[1] + (q.z - last[1]) * i / n; pts.push([x, z, hAt(x, z, pts.length ? pts[pts.length - 1][2] : R.y)]); }
       last = [q.x, q.z, hAt(q.x, q.z, last[2])]; }
-    return pts;
+    return A.on ? pts.map(([x, z, y]) => [...wOf(x, z), y]) : pts;
   }
   function hAt(x, z, yPrev) { let best = null; for (const [ri, i0] of around(x, z)) { const q = near(roads[ri], x, z, i0, 20); if (q.q < q.hw + 1 && (best == null || Math.abs(q.y - yPrev) < Math.abs(best - yPrev))) best = q.y; } return best == null ? yPrev : best; }
   const shorter = (A, B2) => (wrap(B2.s - A.s) <= C.L / 2 ? 1 : -1);
@@ -549,5 +565,14 @@ export function createRingweg(deps) {
     return `${r.name} · ${g ? g.label : ''}`;
   }
   const tripM = (T) => ({ ring: T.units * SC, road: (EXITS.find((q) => q.e === T.from).K.L - 70) + (EXITS.find((q) => q.e === T.exit).K.L - 70) });
-  return { sights: SIGHT_AT, start, stop, update, guide, path, hud, groundAt, tripM, light: () => lightOf(R.clock || 0), get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
+  // ---- the anchor (2026-12-09, js/naad.js): the whole network can be laid down elsewhere in the world, turned and moved as one, so
+  // that a stadsroute's gate meets the street of its quarter. Everything inside keeps working in the network's own coordinates.
+  const A = { on: false, x: 0, z: 0, d: 0, c: 1, s: 0 };
+  function setAnchor(a) { if (!a) { A.on = false; A.x = A.z = A.d = A.s = 0; A.c = 1; } else { A.on = true; A.x = a.x; A.z = a.z; A.d = a.d; A.c = Math.cos(a.d); A.s = Math.sin(a.d); } root.position.set(A.x, 0, A.z); root.rotation.set(0, A.d, 0); const au = root.matrixWorldAutoUpdate; root.matrixWorldAutoUpdate = true; root.updateMatrix(); root.updateMatrixWorld(true); root.matrixWorldAutoUpdate = au; } // (a hidden root is parked, js/fastmatrix.js: its world matrix would not follow)
+  const wOf = (x, z) => (A.on ? [A.x + A.c * x + A.s * z, A.z - A.s * x + A.c * z] : [x, z]);
+  const lOf = (x, z) => { if (!A.on) return [x, z]; const dx = x - A.x, dz = z - A.z; return [A.c * dx - A.s * dz, A.s * dx + A.c * dz]; };
+  const anchorFor = (g, px, pz, ph) => { const d = ph - g.h, c = Math.cos(d), s = Math.sin(d); return { x: px - (c * g.x + s * g.z), z: pz - (-s * g.x + c * g.z), d }; }; // gate g lands on world point (px, pz), heading ph
+  function boxW() { const b = root.userData.box; if (!A.on) return b; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]) { const [wx, wz] = wOf(x, z); x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); } return { x0, x1, z0, z1 }; }
+  const gateOf = (e) => GATES.find((g) => g.e === e || g.key === e) || null;
+  return { setAnchor, anchorFor, wOf, lOf, boxW, GATES, gateOf, preview, get anchor() { return A.on ? A : null; }, sights: SIGHT_AT, start, stop, update, guide, path, hud, groundAt, tripM, light: () => lightOf(R.clock || 0), get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
 }
