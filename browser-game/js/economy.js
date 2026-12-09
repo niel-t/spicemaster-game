@@ -210,9 +210,9 @@ const WH_NAKNIK_COST = 450 * M;
 // every 3 days: day ~38) and Kruidenbaron a few days after the Noshgey (14.000, was 16.500: with key accounts and the courier cut the docks waited ~20 days); raid faster and the trade has to catch up: Hipsterheuvel and the docks open when the business is big enough.
 export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [5000, 'Kruidenhandelaar'], [14000, 'Kruidenbaron'], [30000, 'Spice Master']];
 const RANKS_V1 = [0, 500, 1500, 3000, 10000]; // before the rescale: a save keeps the rank it had (ensure(), e.rankV)
-// Naknikim a rank may have in all, home and Panden together (Hulpje 1, Mengmeester 5, then the room decides; balance 2026-11-15).
+// Naknikim a rank may have in all, home and Panden together (Hulpje 2, Mengmeester 5, then the room decides; balance 2026-11-15).
 // The Panden used to skip it (gameplay audit T9).
-export const NAK_BY_RANK = [1, 5]; // Mengmeester 5 (T9 rescale made it 3; with one Naknik per mixer, T1, 3 mixed 345 kg against 500-800 wanted and the rank gates waited ~20 days): Mengmeester lasts all of Act 1
+export const NAK_BY_RANK = [2, 5]; // Hulpje 2 (was 1: one Naknik mixed 80-90 kg against 160-450 kg of orders from the first joint, so it was shorted daily, control fell to 0 and rep crawled; playtest 2026-12-09 G1). Mengmeester 5 (T9 rescale made it 3; with one Naknik per mixer, T1, 3 mixed 345 kg against 500-800 wanted and the rank gates waited ~20 days): Mengmeester lasts all of Act 1
 export const rankOf = (rep) => { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if ((rep || 0) >= x[0]) { r = x; i = k; } }); return { name: r[1], i, next: RANKS[i + 1] || null }; };
 const HISTORY = 8; // days of price history shown in the trend column
 const CRATE_KG = 20 * K; // a Lampas spice crate unpacks into 200 kg of Lampas-grade spice: about W 1.700 at the Lampas price, a little over the W 1.500 Kaasplaats pays (was 100 kg, worth half the sale: gameplay audit T12)
