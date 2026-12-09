@@ -35,7 +35,7 @@ html.aero #objective .rs li.now{background:linear-gradient(90deg,rgba(255,255,25
     // fold on small screens: keep the current step, the one after it, and any bonus step that is live
     const keep = (i, s) => i === ni || i === ni + 1 || (ni < 0 && i < 2) || (s.st === 'opt' && i > ni);
     const h = `<div class="rs"><div class="rs-h">${esc(head)}${note ? `<i>${esc(note)}</i>` : ''}</div><ol>${steps.map((s, i) => `<li data-k="${s.k}" class="${s.st}${s.hot ? ' hot' : ''}${keep(i, s) ? '' : ' fold'}"><span class="m">${s.st === 'done' ? '✓' : s.st === 'now' ? '▶' : s.st === 'opt' ? '◇' : '○'}</span><span class="t">${esc(s.t)}</span><span class="c">${esc(s.n)}</span>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</li>`).join('')}</ol>${then(steps, ni)}</div>`;
-    if (h === key) return; key = h; el.innerHTML = h;
+    if (h === key && el.firstElementChild && el.firstElementChild.classList.contains('rs')) return; key = h; el.innerHTML = h; // (redraw if anything else wrote the card in the meantime)
     const now = ni >= 0 ? steps[ni] : null, k = now ? now.k : null;
     if (k !== nowK) {
       const first = nowK === null; nowK = k;

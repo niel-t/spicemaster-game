@@ -2056,7 +2056,7 @@ const ui = { money: $('money'), income: $('income'), obj: $('objective'), prompt
 const state = { step: 'title', money: 0, shown: 0, listed: new Set(), sold: new Set(), table: false, naknik: 0, income: 0, mapSeen: false, inDialogue: false, inPC: false, kit: [], metRussian: false,
   raids: 0, loan: { amount: 1000 * M, out: false, at: 0 }, schaal: SAVE_SCALE, metNabil: false, metSchmatzel: false, armed: false };
 let hux = null; // js/hudlayout.js
-function setObjective(t) { ui.obj.innerHTML = hux ? hux.objective(t) : t; }
+function setObjective(t) { if (mission && mission.active && ui.obj.querySelector('.rs')) return; ui.obj.innerHTML = hux ? hux.objective(t) : t; } // a raid's step list owns the card until mission.exit() calls updateObjective: a street refresh mid-raid (a save, a tip, the tutorial) put the story or SPICE TRADE line there (playtest 2026-12-09)
 let toastT = 0;
 // a burst of long toasts (the morning: market day, Maandag bills, a strike) queues up instead of wiping each other out;
 // short ones still replace each other as before (playtest 2026-11-28: Pa's first-bills note was never seen)
