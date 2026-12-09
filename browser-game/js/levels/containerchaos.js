@@ -35,7 +35,7 @@ export default dock({
       [7, 3, 'shotgun', Math.PI, 'bar', true], [10, 8.5, 'makarov', -Math.PI / 2, 'bar'], [4, 9, 'bat', 0, 'bar'],
       [39, 20, 'makarov', Math.PI, 'canteen'], [43, 22, 'bat', -Math.PI / 2, 'canteen'],
       [21, 4.5, 'makarov', Math.PI, 'yard'], [29, 4.5, 'bat', Math.PI / 2, 'yard'], [37, 4.5, 'makarov', -Math.PI / 2, 'yard'], [24, 8.5, 'shotgun', Math.PI, 'yard'], [42, 8, 'makarov', Math.PI, 'yard'], [15, 9, 'bat', Math.PI / 2, 'yard'],
-      [14, 16.5, 'makarov', Math.PI / 2, 'yard'], [23, 16.5, 'makarov', 0, 'yard'], [31, 21, 'bat', Math.PI, 'yard'], [42, 15, 'shotgun', -Math.PI / 2, 'yard'], [8, 21, 'makarov', Math.PI, 'yard'],
+      [14, 16.5, 'makarov', Math.PI / 2, 'yard'], [23, 16.5, 'makarov', 0, 'yard'], [31, 21, 'bat', Math.PI, 'yard'], [42, 15, 'shotgun', -Math.PI / 2, 'yard'], [9, 18.5, 'makarov', Math.PI, 'yard'], // 11 m from the arrival: at 8,21 he saw Eddy through the open yard front (gameplay audit G2)
     ],
     loot: [[1.5, 1.5], [44, 2.5], [44, 11], [33, 23], [1.5, 22]],
     signs: [['HAVENKANTINE', 39.5, 4.4, '#e8a33d'], ['CONTAINERCHAOS · TERMINAL 7', 24, 9, '#c8d8e0']],

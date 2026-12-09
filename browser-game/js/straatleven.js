@@ -19,16 +19,16 @@
 // close to stop. A couple of cyclists (deps.ringBike, not on phones) ride in along an arm, round the fietspad and out again.
 import { bend, ARM, armPoint, armLocal, ZEBRA_U } from './rotonde.js';
 import { LINES, pick, aiHorn, conflict, near } from './verkeer.js';
+import { trafficCar, repaint } from './carmix.js'; // (2026-12-09) models and colours from one Dutch mix, a new colour each time a car comes back
 
 export function createStraatLeven(deps) {
   const { player } = deps;
   const cars = [], folk = [], pools = {}, cpools = {}; let quarter = null; // (2026-12-06) a quarter with its own street wardrobe (De Zandwijk) gets its own walkers, swapped in place of the usual ones
   let streets = null, built = false, seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const PAINT = [0xc8102e, 0xf2e8c8, 0x1f4fa0, 0x2f6a3a, 0xe8b020, 0xd8d8d8, 0x5ac8c0, 0x3a3a6a];
   function build() {
     built = true;
-    for (let i = 0; i < (deps.low ? 3 : 6); i++) { const g = deps.makeCar({ paint: PAINT[i % PAINT.length], model: [1, 0, 7, 4, 2, 3][i % 6] }); g.visible = false; deps.scene.add(g); const c = { g, half: g.userData.half || 2.2, hw: (g.userData.width || 1.7) / 2 + 0.03, v: 0, dir: 1, s: null, sol: Object.assign(deps.solid(0, 0, 0, 0), { off: true }), on: false, off: 0, offT: 0, hz: 0.88 + (i % 5) * 0.06, R: fresh() };
+    for (let i = 0; i < (deps.low ? 3 : 6); i++) { const g = trafficCar(deps.makeCar, rnd, 'wijk', { noFancy: i !== 4 }); g.visible = false; deps.scene.add(g); const c = { g, half: g.userData.half || 2.2, hw: (g.userData.width || 1.7) / 2 + 0.03, v: 0, dir: 1, s: null, sol: Object.assign(deps.solid(0, 0, 0, 0), { off: true }), on: false, off: 0, offT: 0, hz: 0.88 + (i % 5) * 0.06, R: fresh() };
       if (deps.bubble) { c.bub = deps.bubble(); g.add(c.bub); c.bub.position.set(0, 2.6, 0); } cars.push(c); }
     for (let i = 0; i < (deps.low ? 5 : 12); i++) { const police = i === 2; const p = deps.passerBy(140 + i * 3, police ? { police: true } : undefined); p.visible = false; folk.push({ p, v: police ? 1.0 : 1.0 + (i % 4) * 0.14, dir: 1, s: null, on: false, wait: 0, police }); } // one agent te voet on the district streets (js/ramming.js)
   }
@@ -47,7 +47,7 @@ export function createStraatLeven(deps) {
     if (Math.abs(x - px) < 22 && Math.abs((s.lanes[0] + s.lanes[1]) / 2 - pz) < 18) { hide(e, isCar); return; } // never pop up in view
     e.s = s; e.on = true;
     if (isCar) { if (cars.some((c) => c !== e && c.on && c.s === s && c.dir === e.dir && Math.abs(c.g.position.x - x) < 14)) { hide(e, true); return; }
-      e.z0 = s.lanes[e.dir > 0 ? 1 : 0]; e.g.position.set(x, 0, e.z0); e.g.rotation.y = e.dir > 0 ? 0 : Math.PI; e.g.visible = true; e.v = 6; e.off = 0; e.offT = 0; e.R = fresh(); }
+      e.z0 = s.lanes[e.dir > 0 ? 1 : 0]; e.g.position.set(x, 0, e.z0); e.g.rotation.y = e.dir > 0 ? 0 : Math.PI; repaint(e.g, rnd); e.g.visible = true; e.v = 6; e.off = 0; e.offT = 0; e.R = fresh(); }
     else { e.z0 = s.walks[rnd() < 0.5 ? 0 : 1] + (rnd() - 0.5) * 0.7; if (s.rings && s.ring && s.rings.some((r) => Math.abs(x - r.x) < s.ring.Lw)) { hide(e, false); return; } e.p.position.set(x, 0, e.z0); e.p.rotation.y = e.dir > 0 ? Math.PI / 2 : -Math.PI / 2; e.p.visible = true; }
   }
   // a ring cyclist's path: in along arm A on its incoming side, anticlockwise round the fietspad, out along arm B

@@ -26,6 +26,8 @@ import { WIJKEN } from './wijk.js';
 import { createSchiptagat } from './schiptagat.js';
 import { ringTrip } from './kaasgeo.js';
 import { createRingweg, SC as RING_SC } from './ringweg.js'; // (2026-12-07) the whole A10, drivable, as on the map // (2026-12-06) the A10 ring on the map decides where you leave it and how far that is
+import { trafficCar } from './carmix.js';
+import { makeBackdrop } from './wegzicht.js'; // (2026-12-09) the hazy skyline round the horizon // (2026-12-09) the strip's cars: the same mix of models and colours as the ring
 const PAR = 75, BOUNTY = 50 * M, BASE_PAY = 250 * M;
 // (2026-11-30) flitsboetes that hurt, the CJIB way: the measured speed minus the meetcorrectie (3 km/u, 3 % above 100), then
 // the tariff for how far over 120 it is. Past 50 over it is the officier van justitie, not a tariff. A flitsbus adds its kosten.
@@ -173,7 +175,7 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
     trackEngine(g, 'truck'); return { g, half: 6.1 };
   }
   function makeCaravanCombo() { // a family car towing the sleurhut: where there is a Dutch motorway, there is a caravan
-    const g = new THREE.Group(), car = deps.makeCar({ model: 2 }), ch = car.userData.half; car.position.x = 3.4; g.add(car);
+    const g = new THREE.Group(), car = deps.makeCar({ model: [2, 0, 4][Math.floor(Math.random() * 3)], paint: [0x6a6e74, 0xf0f0ec, 0x1f3c6a, 0xa8202a][Math.floor(Math.random() * 4)] }), ch = car.userData.half; car.position.x = 3.4; g.add(car);
     const K = deps.kit(), cx = -1.9; K.box(4.4, 1.9, 2.1, 0xf6f4ee, cx, 1.55, 0); K.box(4.0, 0.3, 2.0, 0xf6f4ee, cx, 2.6, 0); K.box(4.42, 0.22, 2.12, 0x2a8ad8, cx, 1.25, 0); K.box(4.42, 0.08, 2.12, 0xe8a020, cx, 1.02, 0);
     for (const s of [1, -1]) { K.box(1.3, 0.6, 0.05, GL, cx + 0.6, 1.95, s * 1.06); K.box(0.7, 0.6, 0.05, GL, cx - 1.2, 1.95, s * 1.06); } K.box(0.05, 0.7, 1.4, GL, cx + 2.21, 1.95, 0); K.box(0.05, 0.6, 1.2, GL, cx - 2.21, 2.0, 0);
     K.box(1.5, 0.08, 0.08, 0x2a2c30, cx + 2.9, 0.55, 0); K.box(0.5, 0.5, 0.7, 0xd8d4cc, cx + 2.5, 0.85, 0); wheelSet(K, [cx - 0.2], 1.0, 0.34); K.box(0.3, 0.2, 1.6, 0xf6f4ee, cx - 0.2, 2.85, 0); // towbar, gas locker, wheels, roof vent
@@ -346,7 +348,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   }
   // ---- the motorway: built once, signed and dressed per trip
   function buildStrip() {
-    strip = new THREE.Group(); scene.add(strip);
+    strip = new THREE.Group(); scene.add(strip); strip.userData.backdrop = makeBackdrop(THREE); strip.add(strip.userData.backdrop);
     const K = deps.kit(), cx = X0 + LEN / 2, L = LEN + 120;
     const road = new THREE.Mesh(new THREE.PlaneGeometry(L, SEDGE - NEDGE), deps.roadMat); { const uv = road.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) { uv.setX(i, uv.getX(i) * L / 200); uv.setY(i, uv.getY(i) * 2.2); } }
     road.rotation.x = -Math.PI / 2; road.position.set(cx, 0.02, (NEDGE + SEDGE) / 2); road.receiveShadow = true; strip.add(road);
@@ -375,7 +377,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     const mk = [() => makeTruck('box', 0), () => makeTruck('tank', 1), () => makeTruck('cont', 2), () => makeTruck('box', 3), makeCaravanCombo, makeCoach];
     for (let i = 0; i < 15; i++) {
       const heavy = i < mk.length, lane = heavy ? (i === 5 ? 0 : 1) : i < 11 ? (i % 2 ? 0 : 1) : -1; let g, half;
-      if (heavy) ({ g, half } = mk[i]()); else { g = deps.makeCar({}); half = g.userData.half; tail(g, -half - 0.02, 0.74, [0.55, -0.55], 0.3, 0.12); }
+      if (heavy) ({ g, half } = mk[i]()); else { g = trafficCar(deps.makeCar, Math.random, 'snelweg', { noFancy: i % 4 !== 1 }); half = g.userData.half; tail(g, -half - 0.02, 0.74, [0.55, -0.55], 0.3, 0.12); }
       strip.add(g); cars.push({ g, lane, truck: heavy, half, v: heavy ? (i === 5 ? 25 : i === 4 ? 22 : 21 + (i % 3)) : lane < 0 ? 31 + (i % 3) : lane === 0 ? 26 + (i % 3) : 23, vv: 0 });
     }
     for (let i = 0; i < 8; i++) { const g = farCar(i); g.position.set(X0 + i * 130, 0, NEDGE - 3.2 - (i % 3) * 3.3); strip.add(g); far.push({ g, v: 27 + (i % 4) * 2 }); } // and the other carriageway
@@ -678,13 +680,13 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   // ---- the roads of the map (2026-12-07, js/ringweg.js): from the quarter's gate down its stadsroute (80), up the oprit, round
   // the A10, off at whichever afrit Eddy takes, over the viaduct and down the stadsroute of the quarter he is going to
   let rw = null;
-  const ringweg = () => rw || (rw = createRingweg({ THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar }));
+  const ringweg = () => rw || (rw = createRingweg({ THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar, heavy: (k, i) => (k === 'coach' ? makeCoach() : k === 'caravan' ? makeCaravanCombo() : makeTruck(k, i)) }));
   const exitName = (e) => (e.kind === 'K' ? `${e.name} (${e.hw})` : `afrit ${e.id} ${e.to || e.name}`);
   function placeOnRing(from) { // at an exit's gate (or the far end of its motorway), nose to the ring
     const W = ringweg(), p = W.start({ from, trip: R.trip }), o = R.opts;
     if (strip) { strip.visible = false; solidsOff(true); }
     Object.assign(veh.k, { vmax: hwTop(), acc: o.van && o.van.turbo ? 11 : 7.5, curve: 3, turn: 1.05, grip: 9 });
-    veh.B.x = p.x; veh.B.z = p.z; veh.B.h = p.h; veh.B.v = 8; veh.gnd = null; van.position.set(p.x, p.y, p.z); van.rotation.y = p.h;
+    veh.B.x = p.x; veh.B.z = p.z; veh.B.h = p.h; veh.B.v = 11; // (rolling out of the quarter's stadspoort) veh.gnd = null; van.position.set(p.x, p.y, p.z); van.rotation.y = p.h;
     deps.setBounds(p.box); R.up = false; R.west = false; R.phase = 'aring'; R.gl = ''; R.gt = 0; deps.snapCam();
   }
   function enterBig() {
@@ -731,7 +733,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     else { ev('fail', { title }); deps.beep(160, 0.3, 'sawtooth', 0.06); }
     if (arrived && R.jump && !(sch && sch.on)) deps.toast('SNELREIS', `${o.to}. Mo's chauffeur hands Eddy the keys and takes the tram back.${o.arrived ? ' ' + o.arrived : ''}`, 3.4); else
     deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
-    const J = R.job, res = { arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title };
+    const J = R.job, res = { speed: veh ? Math.abs(veh.B.v) : 0, arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title };
     const wk = WIJKEN[o.theme], home = !arrived || res.air || /kipkruiden/i.test(o.to);
     const card = home ? { kicker: arrived ? `${R.route.a} · afslag naar huis` : 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }
       : { kicker: `Afrit ${R.route.afrit} · welkom in`, title: o.to, sub: wk ? [wk.real, wk.gang && !wk.market && !wk.custom ? `${wk.gang} turf` : ''].filter(Boolean).join(' · ') : '', theme: o.airport ? 'air' : o.theme || 'lampas', art: o.to, tips: o.airport || o.theme === 'air' ? 'air' : 'wijk' };
@@ -756,6 +758,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (!R.active || R.over || R.phase === 'fade' || !veh || deps.fiets.current !== veh) return;
     if (!state.inDialogue && !state.inPC) R.t += dt; // the run clock stops while someone is talking (Johan) or the PC is open
     const B = veh.B, sp = Math.abs(B.v);
+    { const bd = R.phase === 'aring' && rw ? rw.root.userData.backdrop : R.phase === 'ring' && strip ? strip.userData.backdrop : null; if (bd) bd.userData.follow(B.x, van.position.y, B.z, scene); } // the skyline stays round the van
     { const n = deps.nightK ? deps.nightK() : 0; headPool.visible = n > 0.3; if (headPool.visible) { headPool.position.set(B.x + Math.sin(B.h) * 9, 0.09, B.z + Math.cos(B.h) * 9); headPool.rotation.y = B.h - Math.PI / 2; } } // the van's headlights on the road
     if (R.phase === 'street') {
       if (B.x >= deps.exit.x - 3 && Math.abs(B.z - deps.RC) < 6) toRing();

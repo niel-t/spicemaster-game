@@ -13,6 +13,9 @@
 // js/rit.js drives it: start() puts the van at an exit's gate, update() keeps it on the tarmac and returns what it reached.
 import * as G from './kaasgeo.js';
 import { PAL } from './mapstyle.js';
+import { trafficCar, repaint } from './carmix.js';
+import { IS_PHONE } from './mobile.js';
+import { buildBuildings, buildBillboards, buildTrees, buildIndustry, makeBackdrop, buildSoundWalls, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
 
 export const SC = 3; // metres per map unit
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
@@ -26,10 +29,14 @@ const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t);
 //   grass once it is wide), climbs and meets the crossing road. Where two aansluitingen lie close together the oprit of one runs on
 //   into the afrit of the next as one weefvak, the Dutch way, instead of two tapers nose to nose.
 const EL = MED + 0.6 + 3 * LANE, TAP = 35, DIV = 109, GORE = 8, SHO = 2.5, CP = EL + LANE / 2; // EL: the right-hand lane's edge line; SHO: the ramp's vluchtstrook
-function rampProf(back, Lb, weave) { // back: metres from the junction (along the ring); Lb: where the ramp's far end lies
+// (2026-12-09, Tristan: "the op/afritten can be a bit nicer") an afrit opens into two lanes (an opstelvak: left turn, right turn)
+// for the last OPS metres before its stop line, the way every Dutch afrit with lights does
+const OPS = 58;
+function rampProf(back, Lb, weave, afrit) { // back: metres from the junction (along the ring); Lb: where the ramp's far end lies; afrit: this ramp ends at the lights
   let li = EL, w = LANE;
   if (back < DIV) li = CP + (JD - CP) * (1 - ss((back - 10) / (DIV - 10))) - LANE / 2;
   else if (!weave && back > Lb - TAP) w = LANE * ss((Lb - back) / TAP);
+  if (afrit && back < OPS) { const e = LANE * ss((OPS - back) / (OPS - 30)); li -= e / 2; w += e; }
   return { li, w, y: DECK * (1 - ss((back - 12) / (100 - 12))) }; // li: the lane's inner edge, metres from the ring's centre; w: its width
 }
 const toW = ([x, y]) => [OX + x * SC, OZ + y * SC], toMap = (x, z) => [(x - OX) / SC, (z - OZ) / SC];
@@ -77,6 +84,7 @@ export function createRingweg(deps) {
   const CWAY = {};
   { const a = [], b = []; for (let s = 0; s < C.L - STEP / 2; s += STEP) { a.push(cPos(s, CLC)); b.unshift(cPos(s, -CLC)); }
     CWAY[1] = addRoad(a, { kind: 'ring', dir: 1, closed: true, hw: CHW, name: 'A10' }); CWAY[-1] = addRoad(b, { kind: 'ring', dir: -1, closed: true, hw: CHW, name: 'A10' }); }
+  const RAILS = { 1: [], [-1]: [] }; // (2026-12-09) the outer vangrail's spans along the ring, per side: the van stops against it (update)
   const ringS = (r, s) => { const a = at(r, s); return cNear(a.x, a.z); }; // where a carriageway point lies along the centre line
 
   // ---- the exits: an aansluiting each
@@ -86,7 +94,8 @@ export function createRingweg(deps) {
     // the crossing road, from the outer side inwards: the motorway (a knooppunt) or a stub, the viaduct, then the stadsroute to the gate
     let pts = [];
     if (X.e.kind === 'K') { const h = G.HIGHWAYS.find((q) => q.id === X.e.hw).pts.map(toW); let acc = 0; const far = []; for (let i = 1; i < h.length && acc < 520; i++) { far.push(h[i]); acc += Math.hypot(h[i][0] - h[i - 1][0], h[i][1] - h[i - 1][1]); } pts = far.reverse().filter((p) => Math.hypot(p[0] - c.x, p[1] - c.z) > 150); pts.push(P(-JD - 55), P(-JD), P(0), P(JD), P(JD + 12)); }
-    else if (X.e.road) { pts = [P(-JD - 12), P(-JD), P(0), P(JD), P(JD + 55), ...X.e.road.map(toW).filter((p) => Math.hypot(p[0] - c.x, p[1] - c.z) > 140)]; }
+    else if (X.e.road) { pts = [P(-JD - 150), P(-JD - 70), P(-JD), P(0), P(JD), P(JD + 55), // (2026-12-09) the outer side runs on down its bank to the ground and stops at a hek, instead of a viaduct ending in mid-air
+       ...X.e.road.map(toW).filter((p) => Math.hypot(p[0] - c.x, p[1] - c.z) > 140)]; }
     else pts = [P(-JD - 12), P(-JD), P(0), P(JD), P(JD + 12)]; // an afrit to nowhere yet: the viaduct, closed at both ends
     const q = smooth(pts); let sC = 0, bd = 1e9; { let acc = 0; for (let i = 0; i < q.length; i++) { if (i) acc += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); const d = Math.hypot(q[i][0] - c.x, q[i][1] - c.z); if (d < bd) { bd = d; sC = acc; } } }
     { let acc = 0; for (let i = 0; i < q.length; i++) { if (i) acc += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); q[i][2] = DECK * (1 - ss((Math.abs(acc - sC) - FLAT) / FALL)); } }
@@ -95,17 +104,18 @@ export function createRingweg(deps) {
     for (const dir of [1, -1]) for (const kind of ['afrit', 'oprit']) {
       // the neighbour this ramp faces along the ring (an oprit: the next exit on; an afrit: the one before): close enough, one weefvak
       const D = Math.min(...EXITS.filter((Y) => Y !== X).map((Y) => wrap(dir * (kind === 'oprit' ? Y.s - X.s : X.s - Y.s)))), weave = D < 2 * RAMP + 140;
-      const Lr = weave ? D / 2 + 6 : RAMP, Lb = Lr - 1.5, n = Math.round(Lb / STEP), out = [], LI = [], LW = []; // (a weave's two halves overlap 12 m at the middle, so the van never meets a road's end there)
-      for (let k = 0; k <= n; k++) { const t = k / n * Lb, back = kind === 'afrit' ? Lb - t : t, P = rampProf(back, Lb, weave), l = P.li + P.w / 2; // t: metres along the ramp; back: metres from the junction
-        const s = kind === 'afrit' ? X.s - dir * (1.5 + back) : X.s + dir * (1.5 + back), p = cPos(s, dir * l); out.push([p[0], p[1], P.y, P.w / 2 + 2.3 + 6.5 * ss((20 - back) / 20)]); LI.push(P.li); LW.push(P.w); } // (a wide mouth at the junction, so the turn is easy)
-      X.ramps[kind + dir] = addRoad(out, { kind, X, dir, hw: RHW, Lr, Lb, weave, LI, LW, name: `${kind} ${X.e.kind === 'K' ? X.e.hw : X.e.id}` });
+      const Lr = weave ? D / 2 + 6 : RAMP, Lb = Lr - 1.5, n = Math.round(Lb / STEP), out = [], LI = [], LW = [], RS = []; // (a weave's two halves overlap 12 m at the middle, so the van never meets a road's end there)
+      for (let k = 0; k <= n; k++) { const t = k / n * Lb, back = kind === 'afrit' ? Lb - t : t, P = rampProf(back, Lb, weave, kind === 'afrit'), l = P.li + P.w / 2; // t: metres along the ramp; back: metres from the junction
+        const s = kind === 'afrit' ? X.s - dir * (1.5 + back) : X.s + dir * (1.5 + back), p = cPos(s, dir * l); out.push([p[0], p[1], P.y, P.w / 2 + 2.3 + 4.5 * ss((20 - back) / 20)]); LI.push(P.li); LW.push(P.w); RS.push(s); } // (a wide mouth at the junction, so the turn is easy)
+      X.ramps[kind + dir] = addRoad(out, { kind, X, dir, hw: RHW, Lr, Lb, weave, LI, LW, RS, name: `${kind} ${X.e.kind === 'K' ? X.e.hw : X.e.id}` });
     }
     X.sJ = { 1: sC + JD, [-1]: sC - JD };
     X.K.run = X.e.kind === 'K' ? [22, sC + JD - 10] : [sC - JD + 10, X.K.L - 22]; // traffic runs the road and over the viaduct, through the lights (cars do not take the ramps: they come and go at the far junction)
     X.K.lightS = X.e.kind === 'K' ? sC - JD : sC + JD; // the junction on its run // where each carriageway's ramps meet the crossing road (along it)
   }
 
-  const outer = (s, side) => { let o = HW; for (const Y of EXITS) for (const kind of ['afrit', 'oprit']) { const r = Y.ramps[kind + side], ds = wrap(side * (kind === 'afrit' ? Y.s - s : s - Y.s)); if (ds < 1.5 || ds > r.Lr) continue; const q = rampProf(ds - 1.5, r.Lb, r.weave); o = Math.max(o, q.li + q.w + SHO); } return o; }; // the outer edge of the tarmac at s on one carriageway: a neighbour's oprit may still run alongside
+  const outer = (s, side) => { let o = HW; for (const Y of EXITS) for (const kind of ['afrit', 'oprit']) { const r = Y.ramps[kind + side], ds = wrap(side * (kind === 'afrit' ? Y.s - s : s - Y.s)); if (ds < 1.5 || ds > r.Lr) continue; const q = rampProf(ds - 1.5, r.Lb, r.weave, kind === 'afrit'); o = Math.max(o, q.li + q.w + SHO); } return o; }; // the outer edge of the tarmac at s on one carriageway: a neighbour's oprit may still run alongside
+  const alongside = (s, side) => { for (const Y of EXITS) for (const kind of ['afrit', 'oprit']) { const r = Y.ramps[kind + side], ds = wrap(side * (kind === 'afrit' ? Y.s - s : s - Y.s)); if (ds < 1.5 || ds > r.Lr) continue; const q = rampProf(ds - 1.5, r.Lb, r.weave, kind === 'afrit'); if (q.li - EL < 0.6 && q.w > 0.25) return true; } return false; }; // a lane runs right beside the snelweg's edge line here (blokmarkering)
   // ---- a spatial hash of every road's samples
   const CELL = 28, grid = new Map(), key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
   for (const r of roads) for (let i = 0; i < r.n; i++) { const k = key(Math.floor(r.P[i * 2] / CELL), Math.floor(r.P[i * 2 + 1] / CELL)); let a = grid.get(k); if (!a) grid.set(k, (a = [])); const last = a.length - 2; if (last < 0 || a[last] !== r.i) a.push(r.i, i); }
@@ -148,19 +158,30 @@ export function createRingweg(deps) {
       for (let k = 0; k < r.n; k++) { const q = f(k); if (!q) { flush(); continue; } const a = at(r, r.cum[k]), [dl, dr] = q; A.push([a.x - a.tz * dl, a.y + lift, a.z + a.tx * dl]); B.push([a.x - a.tz * dr, a.y + lift, a.z + a.tx * dr]); } flush(); };
     const P = (k) => { const li = r.LI[k], w = r.LW[k]; return { li, w, c: li + w / 2, gap: li - EL, back: backAt(r, r.cum[k]) }; };
     // tarmac: from just over the A10's edge line (alongside, and over the narrow end of the puntstuk) or the ramp's own verge, to its vluchtstrook
-    seg((k) => { const q = P(k), wd = r.Wd[k]; return [q.back >= DIV || q.gap < GORE ? Math.min(EL - 0.3 - q.c, -wd) : -wd, Math.max(q.w / 2 + SHO, wd)]; }, 0.04, rg);
+    seg((k) => { const q = P(k), wd = r.Wd[k], f = q.back >= DIV ? 1 : 1 - ss((q.gap - GORE + 0.5) / 5), a = Math.min(EL - 0.3 - q.c, -wd); return [-wd + (a + wd) * f, Math.max(q.w / 2 + SHO, wd)]; }, 0.04, rg); // (2026-12-09) past the striped puntstuk the tarmac draws back in a rounded nose, never a square notch
     seg((k) => { const q = P(k); return q.back < 12 ? null : [q.w / 2 + 0.05, q.w / 2 + 0.2]; }, 0.06, lg); // the outer edge line
     seg((k) => { const q = P(k); return q.back < 12 || q.gap < 0.6 ? null : [-q.w / 2 - 0.2, -q.w / 2 - 0.05]; }, 0.06, lg); // the inner edge line, once the lane has left the snelweg
     seg((k) => { const q = P(k); return q.back >= DIV || q.gap >= GORE + 1 ? null : [EL - q.c - 0.15, EL - q.c + 0.15]; }, 0.06, lg); // the snelweg's edge line round the nose (the tarmac hides the A10's own)
-    for (let s0 = 1; s0 < r.L - 1.2; s0 += 3) { const q = profAt(r, s0 + 0.6); if (q.li - EL >= 0.6 || (r.weave && r.kind === 'oprit' && s0 > r.L - 7)) continue; const d = EL - q.c; const [A, B] = rows(r, d - 0.22, d + 0.23, 0.065, s0, s0 + 1.2); lg.push(strip(A, B)); } // blokmarkering: short fat blocks on the edge line
     for (let s0 = 0; s0 < r.L - 0.6; s0 += 2.4) { const q = profAt(r, s0 + 0.3), gap = q.li - EL; if (gap < 0.8 || gap >= GORE || backAt(r, s0) >= DIV) continue; const [A, B] = rows(r, EL + 0.3 - q.c, -q.w / 2 - 0.3, 0.065, s0, s0 + 0.6); lg.push(strip(A, B)); } // the puntstuk's bars
   }
   // the crossing roads (2x2, a double line in the middle) and the ramps (one lane)
-  { const X = (d) => (d + KHW) / (2 * KHW) * 256, t = tex((g) => { const line = (d, w = 0.12) => g.fillRect(X(d - w), 0, Math.max(1, X(d + w) - X(d - w)), 64); line(-0.22, 0.09); line(0.22, 0.09); line(-2 * KLANE - 0.3); line(2 * KLANE + 0.3); for (const s of [1, -1]) g.fillRect(X(s * (KLANE + 0.1) - 0.07), 0, Math.max(1, X(0.14) - X(0)), 16); });
-    const kg = [], rg = [], lg = [];
-    for (const r of roads) { if (r.kind === 'cross') { const [A, B, V] = rows(r, -KHW, KHW, 0.035); kg.push(strip(A, B, V)); }
+  // (2026-12-09) the centre line and the edge lines stop where a ramp meets the road (the kruispuntvlak is plain tarmac, no line
+  // across an afrit's mouth), and the motorway a knooppunt leads to has a steel barrier and two solid lines in the middle, not an 80 road's double line
+  { const X = (d) => (d + KHW) / (2 * KHW) * 256, lane = (g, line) => { line(-2 * KLANE - 0.3); line(2 * KLANE + 0.3); for (const s of [1, -1]) g.fillRect(X(s * (KLANE + 0.1) - 0.07), 0, Math.max(1, X(0.14) - X(0)), 16); };
+    const t = tex((g) => { const line = (d, w = 0.12) => g.fillRect(X(d - w), 0, Math.max(1, X(d + w) - X(d - w)), 64); line(-0.22, 0.09); line(0.22, 0.09); lane(g, line); });
+    const tm = tex((g) => { const line = (d, w = 0.12) => g.fillRect(X(d - w), 0, Math.max(1, X(d + w) - X(d - w)), 64); g.fillStyle = '#5a5a58'; g.fillRect(X(-0.3), 0, X(0.3) - X(-0.3), 64); g.fillStyle = '#f2f0e8'; line(-0.42, 0.08); line(0.42, 0.08); lane(g, line); });
+    const tp = tex(() => {});
+    const kg = [], kp = [], kmw = [], rg = [], lg = [], bar = [];
+    for (const r of roads) { if (r.kind === 'cross') { const J = [r.X.sJ[-1], r.X.sJ[1]].sort((a, b) => a - b), cuts = [0, J[0] - 10.5, J[0] + 10.5, J[1] - 10.5, J[1] + 10.5, r.L].map((v) => Math.max(0, Math.min(r.L, v)));
+        for (let i = 0; i < 5; i++) { const a = cuts[i], b = cuts[i + 1]; if (b - a < 0.5) continue; const [A, B, V] = rows(r, -KHW, KHW, 0.035, a, b); (i % 2 ? kp : i === 0 && r.X.e.kind === 'K' ? kmw : kg).push(strip(A, B, V));
+          if (i === 0 && r.X.e.kind === 'K' && b - a > 4) { const [A2, B2] = rows(r, 0, 0, 0.35, a, b - 1), [A3] = rows(r, 0, 0, 0.85, a, b - 1); bar.push(strip(A2, A3)); } } }
       if (r.kind === 'afrit' || r.kind === 'oprit') rampPaint(r, rg, lg); }
-    const km = new THREE.Mesh(merge(kg), lam({ map: t })); km.receiveShadow = true; root.add(km);
+    for (const [geos, map] of [[kg, t], [kp, tp], [kmw, tm]]) if (geos.length) { const m = new THREE.Mesh(merge(geos), lam({ map })); m.receiveShadow = true; root.add(m); }
+    if (bar.length) root.add(new THREE.Mesh(merge(bar), lam({ color: 0xb8bcc2, side: THREE.DoubleSide })));
+    // blokmarkering along the ring: 1 m blocks every 4 m, 0.40 wide, on the edge line wherever a ramp lane runs beside it. One phase for
+    // the whole carriageway, so the two halves of a weefvak never lay their blocks over each other where they meet
+    for (const side of [1, -1]) for (let s = 0; s < C.L - 1; s += 4) { if (!alongside(s + 0.5, side)) continue; const l0 = side * EL - 0.2, l1 = side * EL + 0.2, A = [], B = [];
+      for (const u of [s, s + 1]) { const p0 = cPos(u, l0), p1 = cPos(u, l1); A.push([p0[0], 0.065, p0[1]]); B.push([p1[0], 0.065, p1[1]]); } lg.push(strip(A, B)); }
     const off = (f) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f }); // over the A10's own ribbon, never fighting it
     const rm = new THREE.Mesh(merge(rg), lam({ color: 0x4c4e52, ...off(-1) })); rm.receiveShadow = true; root.add(rm); root.add(new THREE.Mesh(merge(lg), lam({ color: 0xf2f0e8, ...off(-2) }))); }
   // the banks under everything that is raised (1 : 1.6), parapets on the viaducts, pillars in the middenberm, rails
@@ -180,7 +201,7 @@ export function createRingweg(deps) {
     const rail = (l, s0, s1) => { const A = [], B = []; for (let s = s0; s <= s1 + 0.01; s += STEP) { const p = cPos(s, l); A.push([p[0], 0.35, p[1]]); B.push([p[0], 0.8, p[1]]); } if (A.length > 1) wall.push(strip(A, B)); };
     rail(0.3, 0, C.L); rail(-0.3, 0, C.L);
     const CLEAR = (() => { let b = 12; while (b < DIV && rampProf(b, 999, true).li - 2.3 < HW + 3) b += 1; return b; })(); // metres from the junction where a ramp has left the rail's line
-    for (const side of [1, -1]) { const gaps = EXITS.flatMap((X) => ['afrit', 'oprit'].map((kind) => { const r = X.ramps[kind + side], g = kind === 'afrit' ? -side : side, a = X.s + g * (CLEAR + 1.5), b = X.s + g * (r.Lr + 6); return [Math.min(a, b), Math.max(a, b)]; })).map(([a, b]) => [wrap(a), wrap(b)]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]); let s = 0; for (const [a, b] of gaps) { if (a > s + 8) rail(side * (HW - 0.2), s, a); s = Math.max(s, b); } if (s < C.L - 8) rail(side * (HW - 0.2), s, C.L); }
+    for (const side of [1, -1]) { const gaps = EXITS.flatMap((X) => ['afrit', 'oprit'].map((kind) => { const r = X.ramps[kind + side], g = kind === 'afrit' ? -side : side, a = X.s + g * (CLEAR + 1.5), b = X.s + g * (r.Lr + 6); return [Math.min(a, b), Math.max(a, b)]; })).map(([a, b]) => [wrap(a), wrap(b)]).filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]); let s = 0; for (const [a, b] of gaps) { if (a > s + 8) { rail(side * (HW - 0.2), s, a); RAILS[side].push([s, a]); } s = Math.max(s, b); } if (s < C.L - 8) { rail(side * (HW - 0.2), s, C.L); RAILS[side].push([s, C.L]); } }
     root.add(new THREE.Mesh(merge(wall), lam({ color: 0xb8bcc2, side: THREE.DoubleSide }))); const pm = K2.build(); if (pm) { pm.castShadow = true; root.add(pm); } }
   // lamp masts in the middenberm
   { const K = deps.kit(); K.cyl(0.1, 0.16, 11, 0x8a8e94, 0, 5.5, 0, 8); K.box(0.16, 0.1, 6.4, 0x8a8e94, 0, 10.9, 0); for (const s of [1, -1]) K.box(0.5, 0.12, 0.9, 0xfff4d0, 0, 10.95, s * 3.3);
@@ -190,25 +211,85 @@ export function createRingweg(deps) {
   { const tiles = new Map(), houses = [], trees = [], rnd = (() => { let s = 1987; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(), hex = (c) => new THREE.Color(c), ground = { ...PAL.ground, water: PAL.water };
     const kind = (mx, my) => { const r = G.regionOf(mx, my); if (r === 'lampas') { const d = Math.hypot(mx - G.C0[0], my - G.C0[1]); if (G.CANALS.some((c) => Math.abs(d - c) < 3.4)) return 'water'; } return r === 'start' && G.inPoly(mx, my, G.PIJP.poly) ? 'pijp' : r; };
     const onRoad = (x, z, m) => { for (const [ri, i0] of around(x, z)) { const r = roads[ri], q = near(r, x, z, i0, 40); if (q.q < q.hw + m + q.y * 1.6) return true; } return false; }; // span 40 (was 10): a tree stood on two afrits
-    const put = (x, z, depth) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
-      if (r === 'water' || depth < 36 || onRoad(wx, wz, 16) || G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - wx, qz - wz) < (FOOT[q.kind] || 40) + 45; })) return;
-      const P = PAL.roofs[r] || PAL.roofs.start, h = r === 'abd' ? 8 + rnd() * 6 : r === 'nosh' ? 6 + rnd() * 5 : r === 'para' ? 5 + rnd() * 4 : 10 + rnd() * 9, w = r === 'abd' ? 24 : r === 'nosh' ? 10 : 14;
-      if (rnd() < (r === 'nosh' ? 0.55 : 0.85)) { const hx = wx + (rnd() - 0.5) * 8, hz = wz + (rnd() - 0.5) * 8, hw = w * (0.7 + rnd() * 0.6), hd = w * (0.7 + rnd() * 0.6), col = hex(P[Math.floor(rnd() * P.length)]); if (!onRoad(hx, hz, Math.hypot(hw, hd) / 2 + 3)) houses.push([hx, hz, hw, h, hd, col]); } }; // (the whole footprint clear of the tarmac, not just the tile's middle)
-    for (let s = 0; s < C.L; s += 28) for (const side of [1, -1]) for (let l = HW + 20; l < 230; l += 28) { const [x, z] = cPos(s, side * l); put(x, z, l - HW); }
-    for (const X of EXITS) { const r = X.K; for (let s = 0; s < r.L; s += 26) for (const side of [1, -1]) for (let d = 26; d < 160; d += 26) { const [x, z] = pos(r, s, side * d); put(x, z, d + 12); } }
-    for (let s = 6; s < C.L; s += 17) for (const side of [1, -1]) { if (rnd() < 0.3) continue; const [x, z] = cPos(s, side * (HW + 6 + rnd() * 6)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 5)) continue; trees.push([x, z, 0.8 + rnd() * 0.5]); }
-    for (const X of EXITS) { const r = X.K; for (let s = 30; s < r.L; s += 19) for (const side of [1, -1]) { const a = at(r, s); if (a.y > 0.3) continue; const [x, z] = pos(r, s, side * (KHW + 3.5)), [mx, my] = toMap(x, z); if (kind(mx, my) === 'water' || onRoad(x, z, 1.5)) continue; trees.push([x, z, 0.75 + rnd() * 0.4]); } }
-    const T = [...tiles.values()], m4 = new THREE.Matrix4(), ti = new THREE.InstancedMesh(new THREE.PlaneGeometry(30.2, 30.2).rotateX(-Math.PI / 2), lam({ color: 0xffffff }), T.length);
-    T.forEach(([x, z, c], i) => { m4.makeTranslation(x, 0.005, z); ti.setMatrixAt(i, m4); ti.setColorAt(i, c); }); ti.frustumCulled = false; ti.receiveShadow = true; root.add(ti);
-    const hb = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), lam({ color: 0xffffff }), houses.length);
-    houses.forEach(([x, z, w, h, d, c], i) => { m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)); hb.setMatrixAt(i, m4); hb.setColorAt(i, c); }); hb.frustumCulled = false; hb.castShadow = true; root.add(hb);
-    const A = [], B = []; for (let s = 0; s <= C.L + 0.01; s += STEP * 2) { const a = cAt(s); A.push([a.x - a.rx * (HW + 22), 0, a.z - a.rz * (HW + 22)]); B.push([a.x + a.rx * (HW + 22), 0, a.z + a.rz * (HW + 22)]); }
-    const verge = new THREE.Mesh(strip(A, B), lam({ color: 0x6f8f52 })); verge.receiveShadow = true; root.add(verge);
+    // (2026-12-09) a building for each tile, of the kind the quarter and the distance from the road call for, turned to face the road:
+    // row houses with a roof, galerijflats, glass offices, bedrijfshallen; halls and offices often carry a brand on the roof
+    const WALLS = { flat: [0xe8e4da, 0xd8d0c0, 0xc8c8c0, 0xb8a890, 0xd8c8b0, 0xa8a8a0], kantoor: [0xb8d0e0, 0x9ab0c0, 0xc8d4dc, 0x8aa0b0, 0xd8dce0], hal: [0xb8bcc2, 0x8a9aa8, 0x2a5a8a, 0xd8d8d0, 0x6a7a6a, 0x9a3a2a, 0xe8e4da] };
+    const MIXB = { abd: [['hal', 6], ['kantoor', 1.5], ['flat', 1], ['huis', 1.5]], nosh: [['flat', 3], ['hal', 3], ['huis', 3], ['kantoor', 1]], para: [['flat', 5.5], ['hal', 1.5], ['huis', 3]], lampas: [['huis', 5], ['flat', 2.5], ['hal', 1.5], ['kantoor', 1]], start: [['kantoor', 3], ['flat', 2.5], ['hal', 2], ['huis', 2.5]], pijp: [['huis', 4], ['flat', 3], ['kantoor', 2], ['hal', 1]] };
+    const pickB = (r, depth) => { const L = (MIXB[r] || MIXB.start).filter(([t]) => depth < 90 || t !== 'kantoor'); let tot = 0; for (const [, w] of L) tot += w; let u = rnd() * tot; for (const [t, w] of L) { u -= w; if (u <= 0) return t; } return 'huis'; };
+    const size = (t, depth) => (t === 'huis' ? [16 + rnd() * 8, 9 + rnd(), 6 + rnd() * 3] : t === 'flat' ? [22 + rnd() * 4, 10 + rnd() * 2, 2.9 * (4 + Math.floor(rnd() * 6))] : t === 'kantoor' ? [14 + rnd() * 6, 14 + rnd() * 6, 18 + rnd() * (depth > 130 ? 30 : 12)] : [20 + rnd() * 5, 16 + rnd() * 5, 8 + rnd() * 4]);
+    // (2026-12-09, Tristan: "a nicer transition between district and highway") de stadspoort: the last 250 m of every stadsroute
+    // run in between the quarter's own houses, with pavements, street lamps and trees, and end at a row of its houses across
+    // the road, so the snelweg turns into the town before the gate (and the town opens out to the snelweg leaving it)
+    const POORT = 250, front = [], poort = deps.kit(), walk = [];
+    const onOther = (x, z, m, self) => { for (const [ri, i0] of around(x, z)) { const r = roads[ri]; if (r === self) continue; const q = near(r, x, z, i0, 40); if (q.q < q.hw + m + q.y * 1.6) return true; } return false; };
+    for (const X of EXITS) { const r = X.K; if (!X.e.road) continue;
+      const reg = { nosh: 'nosh', docks: 'abd', lampas: 'lampas', pijp: 'pijp', sand: 'para', home: 'start' }[X.e.dest[0]] || 'start', P = PAL.roofs[reg] || PAL.roofs.start;
+      for (const side of [-1, 1]) {
+        let s = r.L - POORT; while (s < r.L - 24) { const t = rnd() < (reg === 'para' || reg === 'nosh' ? 0.35 : 0.65) ? 'huis' : 'flat', w = 11 + rnd() * 8, d = t === 'huis' ? 9 + rnd() * 2 : 11 + rnd() * 2, h = t === 'huis' ? 8 + rnd() * 3 : 2.9 * (3 + Math.floor(rnd() * 3)), a = at(r, s + w / 2);
+          if (a.y < 0.3) { const off = KHW + 5.2 + d / 2, x = a.x - a.tz * side * off, z = a.z + a.tx * side * off; if (!onOther(x, z, Math.hypot(w, d) / 2 + 1, r)) { const b = { x, z, ry: Math.atan2(a.tz * side, -a.tx * side), type: t, w, d, h, wall: P[Math.floor(rnd() * P.length)], roof: [0x4a3a34, 0x3a3c40, 0x7a3a2a][Math.floor(rnd() * 3)], sign: null }; houses.push(b); front.push(b); } }
+          s += w + 0.4; }
+        const A = [], B = []; for (let s2 = r.L - POORT; s2 <= r.L; s2 += 4) { const a = at(r, s2); if (a.y > 0.3) continue; const l0 = side * (KHW + 0.3), l1 = side * (KHW + 4.6); A.push([a.x - a.tz * l0, 0.05, a.z + a.tx * l0]); B.push([a.x - a.tz * l1, 0.05, a.z + a.tx * l1]); }
+        if (A.length > 1) walk.push(side > 0 ? strip(B, A) : strip(A, B)); // the pavement
+        for (let s2 = r.L - POORT + 8; s2 < r.L - 6; s2 += 26) { const a = at(r, s2), l = side * (KHW + 1), x = a.x - a.tz * l, z = a.z + a.tx * l; poort.cyl(0.08, 0.12, 6, 0x3a3e44, x, 3, z, 6); poort.box(0.3, 0.25, 0.9, 0x3a3e44, x + a.tz * side * 0.4, 6, z - a.tx * side * 0.4, Math.atan2(a.tz, -a.tx)); // a street lamp
+          const t2 = s2 + 13; if (t2 < r.L - 10) { const b = at(r, t2), l2 = side * (KHW + 3), tx = b.x - b.tz * l2, tz = b.z + b.tx * l2; trees.push({ x: tx, z: tz, k: 0.62 + rnd() * 0.15, kind: 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } } } // and a tree between
+      const e = at(r, r.L); for (let i = -4; i <= 4; i++) { const t = i % 2 ? 'huis' : 'flat', w = 13, d = 11, h = t === 'huis' ? 9 + rnd() * 2 : 11.6 + rnd() * 3, f = 19 + Math.abs(i) * 0.5, x = e.x + e.tx * f - e.tz * i * 13.4, z = e.z + e.tz * f + e.tx * i * 13.4; // the quarter's houses across the end of the road
+        if (Math.abs(i) < 1 || !onOther(x, z, 6, r)) { const b = { x, z, ry: Math.atan2(-e.tx, -e.tz), type: t, w, d, h, wall: P[Math.abs(i * 3) % P.length], roof: 0x4a3a34, sign: null }; houses.push(b); front.push(b); } }
+      { const A = [], B = []; for (let i = -6; i <= 6; i++) { const x = e.x + e.tx * 6 - e.tz * i * 10, z = e.z + e.tz * 6 + e.tx * i * 10; A.push([x - e.tx * 6, 0.045, z - e.tz * 6]); B.push([x + e.tx * 6, 0.045, z + e.tz * 6]); } walk.push(strip(A, B)); } } // and the street that runs across it
+    if (walk.length) { const m = new THREE.Mesh(merge(walk), lam({ color: 0xc8c4bc, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.receiveShadow = true; root.add(m); }
+    { const m = poort.build(); if (m) root.add(m); }
+    // bedrijventerreinen: a block of halls with its own streets behind the berm, where the quarter is one for it and no aansluiting is near
+    const zones = [], inZone = (x, z, m = 0) => zones.some((Z) => { const dx = x - Z.ox, dz = z - Z.oz, a = dx * Z.tx + dz * Z.tz, l = dx * Z.nx + dz * Z.nz; return Math.abs(a) < Z.L / 2 + m && l > -m && l < Z.D + m; });
+    for (let s = 260, side = 1; s < C.L && zones.length < 9; s += 420 + rnd() * 200, side = -side) { if (EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 330)) continue;
+      const a = cAt(s), l0 = outer(s, side) + 26, Z = { tx: a.tx, tz: a.tz, nx: side * a.rx, nz: side * a.rz, L: 230, D: 150 }; [Z.ox, Z.oz] = cPos(s, side * l0);
+      const [mx, my] = toMap(Z.ox + Z.nx * 75, Z.oz + Z.nz * 75), r = kind(mx, my); if (!['abd', 'start', 'nosh', 'para'].includes(r)) continue;
+      let bad = 0; for (const fa of [-0.45, 0, 0.45]) for (const fl of [0.1, 0.5, 0.9]) { const x = Z.ox + Z.tx * fa * Z.L + Z.nx * fl * Z.D, z = Z.oz + Z.tz * fa * Z.L + Z.nz * fl * Z.D, [qx, qy] = toMap(x, z); if (onRoad(x, z, 10) || kind(qx, qy) === 'water') bad++; }
+      if (bad <= 1 && !G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - Z.ox - Z.nx * 75, qz - Z.oz - Z.nz * 75) < (FOOT[q.kind] || 40) + 160; })) zones.push(Z); }
+    const put = (x, z, depth, fx, fz) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
+      if (inZone(wx, wz, 14) || front.some((b) => Math.hypot(b.x - wx, b.z - wz) < 24) || r === 'water' || depth < 36 || onRoad(wx, wz, 16) || G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - wx, qz - wz) < (FOOT[q.kind] || 40) + 45; })) return;
+      if (rnd() >= (r === 'nosh' ? 0.6 : 0.88)) return;
+      const P = PAL.roofs[r] || PAL.roofs.start, hx = wx + (rnd() - 0.5) * 3, hz = wz + (rnd() - 0.5) * 3, ry = Math.atan2(fx, fz);
+      for (const t of [pickB(r, depth), 'huis']) { const [w, d, h] = size(t, depth); if (onRoad(hx, hz, Math.hypot(w, d) / 2 + 3)) continue; // (the whole footprint clear of the tarmac, not just the tile's middle)
+        const wall = t === 'huis' ? P[Math.floor(rnd() * P.length)] : WALLS[t][Math.floor(rnd() * WALLS[t].length)], roof = t === 'huis' ? [0x4a3a34, 0x3a3c40, 0x7a3a2a, 0x5a4a44][Math.floor(rnd() * 4)] : 0x5a5e64;
+        const sign = (t === 'hal' && rnd() < 0.65) || (t === 'kantoor' && rnd() < 0.6) ? Math.floor(rnd() * ADS.length) : null;
+        houses.push({ x: hx, z: hz, ry, type: t, w, d, h, wall, roof, sign }); break; } };
+    for (let s = 0; s < C.L; s += 28) for (const side of [1, -1]) for (let l = HW + 20; l < 230; l += 28) { const [x, z] = cPos(s, side * l), a = cAt(s); put(x, z, l - HW, -side * a.rx, -side * a.rz); }
+    // (the city further off is the backdrop's: js/wegzicht.js makeBackdrop, just past the fog, so nothing out there to build)
+    for (const X of EXITS) { const r = X.K; for (let s = 0; s < r.L; s += 26) for (const side of [1, -1]) for (let d = 26; d < 160; d += 26) { const [x, z] = pos(r, s, side * d), a = at(r, s); put(x, z, d + 12, side * a.tz, -side * a.tx); } }
+    for (let s = 6; s < C.L; s += 17) for (const side of [1, -1]) { if (rnd() < 0.3) continue; const [x, z] = cPos(s, side * (HW + 6 + rnd() * 6)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 5)) continue; trees.push({ x, z, k: 0.8 + rnd() * 0.5, kind: rnd() < 0.18 ? 2 : rnd() < 0.2 ? 1 : 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); }
+    for (const X of EXITS) { const r = X.K; for (let s = 30; s < (X.e.road ? r.L - POORT : r.L); s += 19) for (const side of [1, -1]) { const a = at(r, s); if (a.y > 0.3) continue; const [x, z] = pos(r, s, side * (KHW + 3.5)), [mx, my] = toMap(x, z); if (kind(mx, my) === 'water' || onRoad(x, z, 1.5)) continue; trees.push({ x, z, k: 0.75 + rnd() * 0.4, kind: 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } }
+    const T = [...tiles.values()], m4 = new THREE.Matrix4(), ti = new THREE.InstancedMesh(new THREE.PlaneGeometry(30.2, 30.2).rotateX(-Math.PI / 2), lam({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }), T.length); // (behind the grass and the tarmac in depth: no flicker far off)
+    T.forEach(([x, z, c], i) => { m4.makeTranslation(x, -0.012, z); ti.setMatrixAt(i, m4); ti.setColorAt(i, c); }); ti.frustumCulled = false; ti.receiveShadow = true; root.add(ti);
+    { const I = buildIndustry(THREE, deps.kit, lam, zones, (x, z, m) => { const [qx, qy] = toMap(x, z); return !onRoad(x, z, m) && kind(qx, qy) !== 'water'; }, rnd); houses.push(...I.halls); trees.push(...I.trees); for (const m of I.meshes) { m.frustumCulled = false; root.add(m); } root.userData.zones = zones; }
+    for (const m of buildBuildings(THREE, deps.kit, lam, houses)) { m.frustumCulled = false; root.add(m); }
+    root.userData.backdrop = makeBackdrop(THREE); root.add(root.userData.backdrop);
+    // (2026-12-09) the berm: grass along the whole snelweg, and inside every aansluiting from the carriageway out past each ramp, so the
+    // land between an afrit and the A10 is green the Dutch way instead of bare ground with a square notch where the puntstuk ends
+    const grass = []; { const A = [], B = []; for (let s = 0; s <= C.L + 0.01; s += STEP * 2) { const a = cAt(s); A.push([a.x - a.rx * (HW + 22), 0.012, a.z - a.rz * (HW + 22)]); B.push([a.x + a.rx * (HW + 22), 0.012, a.z + a.rz * (HW + 22)]); } grass.push(strip(A, B)); }
+    for (const r of roads) { if (r.kind !== 'afrit' && r.kind !== 'oprit') continue; const A = [], B = []; // in the ramp's own frame: the snelweg always lies to its left
+      for (let k = 0; k < r.n; k++) { const a = at(r, r.cum[k]), w = r.LW[k], dl = -(w / 2 + Math.max(0.5, r.LI[k] - HW + 0.5)), dr = w / 2 + SHO + 14; A.push([a.x - a.tz * dl, 0.012, a.z + a.tx * dl]); B.push([a.x - a.tz * dr, 0.012, a.z + a.tx * dr]); }
+      if (A.length > 1) grass.push(strip(A, B)); } // (double-sided: a ramp's samples run either way along the ring)
+    const verge = new THREE.Mesh(merge(grass), lam({ color: 0x6f8f52, side: THREE.DoubleSide })); verge.receiveShadow = true; root.add(verge);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const r of roads) for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.P[i * 2]); x1 = Math.max(x1, r.P[i * 2]); z0 = Math.min(z0, r.P[i * 2 + 1]); z1 = Math.max(z1, r.P[i * 2 + 1]); }
-    const base = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 1600, z1 - z0 + 1600).rotateX(-Math.PI / 2), lam({ color: hex(PAL.ground.start) })); base.position.set((x0 + x1) / 2, -0.03, (z0 + z1) / 2); root.add(base);
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 1600, z1 - z0 + 1600).rotateX(-Math.PI / 2), lam({ color: hex(PAL.ground.start), polygonOffset: true, polygonOffsetFactor: 8, polygonOffsetUnits: 8 })); base.position.set((x0 + x1) / 2, -0.03, (z0 + z1) / 2); root.add(base);
     root.userData.box = { x0: x0 - 500, x1: x1 + 500, z0: z0 - 500, z1: z1 + 500 };
-    const K = deps.kit(); K.cyl(0.18, 0.26, 3, 0x5e4a36, 0, 1.5, 0, 6); K.geo(new THREE.SphereGeometry(2.4, 7, 5), 0x5f8a3c, 0, 5, 0); const tp = K.build(), tr = new THREE.InstancedMesh(tp.geometry, tp.material, trees.length);
-    trees.forEach(([x, z, k], i) => { m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(k, k, k)); tr.setMatrixAt(i, m4); }); tr.frustumCulled = false; root.add(tr); }
+    // rows of populieren on the far side of the berm, the Dutch windbreak, in runs of 12 to 30
+    for (let s = 40; s < C.L; s += 230) for (const side of [1, -1]) { if (rnd() > 0.32 || EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 300)) continue; const n = 12 + Math.floor(rnd() * 18), l0 = HW + 15 + rnd() * 5;
+      for (let i = 0; i < n; i++) { const si = s + i * 7.5, [x, z] = cPos(si, side * (Math.max(l0, outer(si, side) + 12))), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 4)) continue; trees.push({ x, z, k: 0.9 + rnd() * 0.25, kind: 1, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } }
+    for (const m of buildTrees(THREE, deps.kit, trees)) root.add(m);
+    // (2026-12-09) geluidsschermen: along the rail wherever homes are near (not past the bedrijventerreinen), in stretches of
+    // 150-450 m, each of one real A10 kind; open at every aansluiting (the rail's own gaps, 25 m back)
+    const walls = [], WL = HW + 2.6, KINDS = { lampas: ['beton', 'beton', 'glas', 'wal'], pijp: ['beton', 'glas', 'cassette'], start: ['beton', 'cassette', 'glas', 'wal'], para: ['cassette', 'wal', 'beton'], nosh: ['wal', 'beton', 'cassette'], abd: ['wal', 'wal', 'beton'] };
+    for (const side of [1, -1]) for (const [a0, b0] of RAILS[side]) { let s = a0 + 25; while (s < b0 - 60) { const len = Math.min(b0 - 25 - s, 150 + rnd() * 300), mid = s + len / 2, [mx, my] = toMap(...cPos(mid, side * (WL + 60))), r = kind(mx, my);
+        const homes = r !== 'water' && !inZone(...cPos(mid, side * (WL + 40)), 10) && (r !== 'abd' || rnd() < 0.6), crossing = (() => { const [qx, qy] = toMap(...cPos(mid, side * (WL + 8))); return kind(qx, qy) === 'water'; })();
+        if (homes && len > 60 && rnd() < 0.92) { const L = KINDS[r] || KINDS.start, t = crossing ? 'glas' : L[Math.floor(rnd() * L.length)], pts = []; for (let q = s; q <= s + len + 0.01; q += 4) { const a = cAt(q), [x, z] = cPos(q, side * WL); pts.push([x, z, -side * a.rx, -side * a.rz]); }
+          walls.push({ side, s0: s, len, pts, type: t, h: t === 'wal' ? 4 + rnd() * 1.5 : t === 'glas' ? 4 + rnd() * 2 : 5 + rnd() * 2, col: t === 'beton' ? [0xe8e0d4, 0xd8d4cc, 0xe4d8c4][Math.floor(rnd() * 3)] : t === 'cassette' ? [0xd8dce0, 0xc8d0c8, 0xb8c4cc][Math.floor(rnd() * 3)] : 0x6f8f52, post: [0x3a7a5a, 0x2a5a8a, 0x8a4a3a][Math.floor(rnd() * 3)], ivy: t === 'beton' && rnd() < 0.6, top: t === 'wal' && rnd() < 0.4 }); }
+        s += len + 12 + rnd() * 40; } }
+    for (const m of buildSoundWalls(THREE, deps.kit, lam, walls)) { m.frustumCulled = false; root.add(m); } root.userData.walls = walls.map((w) => [w.side, Math.round(w.s0), Math.round(w.len), w.type]);
+    // reclamemasten: a two-sided screen on a mast every ~700 m, on alternate sides, clear of the aansluitingen
+    const masts = []; let ai = 0; for (let s = 300, side = 1; s < C.L; s += 380 + rnd() * 140, side = -side) { if (EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 190)) continue;
+      const a = cAt(s), [x, z] = cPos(s, side * (outer(s, side) + 10)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 8) || houses.some((b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(b.w, b.d) / 2 + 3)) continue;
+      const tx = a.tx * side, tz = a.tz * side, ux = -tx * 0.8 - side * a.rx * 0.6, uz = -tz * 0.8 - side * a.rz * 0.6; masts.push({ x, z, ry: Math.atan2(ux, uz), a: ai++ % ADS.length, b: (ai * 7 + 3) % ADS.length }); } // the front faces the traffic coming on this side, the back the other carriageway
+    root.userData.masts = masts; for (const m of buildBillboards(THREE, deps.kit, lam, masts)) { m.frustumCulled = false; root.add(m); } }
   // ---- signs
   const exLabel = (e) => (e.kind === 'K' ? e.hw : e.id), exName = (e) => (e.kind === 'K' ? e.name.replace('Knooppunt ', 'Kp. ') : e.to || e.name);
   const nextOn = (dir, s, n = 2) => EXITS.map((X) => ({ X, d: dir > 0 ? wrap(X.s - s) : wrap(s - X.s) })).filter((q) => q.d > 40).sort((a, b) => a.d - b.d).slice(0, n);
@@ -230,11 +311,14 @@ export function createRingweg(deps) {
     }
     // the stadsroutes: 80 signs, and the quarter's name at its gate
     for (const X of EXITS) { const r = X.K; if (!X.e.road) continue;
-      for (let s = r.sC + FLAT + FALL + 20; s < r.L - 60; s += 260) for (const from of [1, -1]) { const b = at(r, s), hx = b.tx * from, hz = b.tz * from, x = b.x - hz * (KHW + 1.2), z = b.z + hx * (KHW + 1.2); board([['80', 150, '#1a1a1a']], 1.5, 1.5, x, 2.6, z, -hx, -hz, '#ffffff', '#d8202a'); K.box(0.12, 2.0, 0.12, 0x8a8e94, x, 1.0, z); }
+      for (let s = r.sC + FLAT + FALL + 20; s < r.L - 280; s += 260) for (const from of [1, -1]) { const b = at(r, s), hx = b.tx * from, hz = b.tz * from, x = b.x - hz * (KHW + 1.2), z = b.z + hx * (KHW + 1.2); board([['80', 150, '#1a1a1a']], 1.5, 1.5, x, 2.6, z, -hx, -hz, '#ffffff', '#d8202a'); K.box(0.12, 2.0, 0.12, 0x8a8e94, x, 1.0, z); }
+      { const s0 = r.L - 262, b = at(r, s0), x = b.x - b.tz * (KHW + 1.4), z = b.z + b.tx * (KHW + 1.4); board([[X.e.to || X.e.name, 44], ['Kaasland', 24]], 3.4, 1.5, x, 2.6, z, -b.tx, -b.tz); K.box(0.12, 2.0, 0.12, 0x8a8e94, x - b.tx * 0.05, 1.0, z - b.tz * 0.05); // the bebouwde kom begins: the blue plaatsnaambord
+        const c = at(r, s0 + 12), x2 = c.x - c.tz * (KHW + 1.2), z2 = c.z + c.tx * (KHW + 1.2); board([['50', 150, '#1a1a1a']], 1.5, 1.5, x2, 2.6, z2, -c.tx, -c.tz, '#ffffff', '#d8202a'); K.box(0.12, 2.0, 0.12, 0x8a8e94, x2, 1.0, z2);
+        const o = at(r, s0 - 4), x3 = o.x + o.tz * (KHW + 1.4), z3 = o.z - o.tx * (KHW + 1.4); board([['A10', 40, '#ff6a7a'], ['80', 40]], 2.2, 1.5, x3, 2.6, z3, o.tx, o.tz); K.box(0.12, 2.0, 0.12, 0x8a8e94, x3, 1.0, z3); } // and leaving it: the snelweg ahead
       const g = at(r, r.L - 14); for (const side of [-1, 1]) { const x = g.x - g.tz * side * (KHW + 2), z = g.z + g.tx * side * (KHW + 2); K.box(0.3, 5.2, 0.3, 0x8a8e94, x, 2.6, z); }
       board([[X.e.to || X.e.name, 54, '#ffe14a'], ['welkom', 30]], 2 * KHW + 3, 2.4, g.x, 5.4, g.z, -g.tx, -g.tz);
-      const P = PAL.roofs[{ nosh: 'nosh', docks: 'abd', lampas: 'lampas', pijp: 'pijp', sand: 'para', home: 'start' }[X.e.dest[0]]] || PAL.roofs.start, e = at(r, r.L + 0); // a wall of the quarter's houses behind the gate
-      for (let i = -5; i <= 5; i++) { if (Math.abs(i) < 1) continue; const d = i * 9, x = e.x + e.tx * (14 + Math.abs(i) * 0.4) - e.tz * d, z = e.z + e.tz * (14 + Math.abs(i) * 0.4) + e.tx * d; K.box(8.6, 9 + (Math.abs(i * 7) % 4), 9, parseInt(P[Math.abs(i * 3) % P.length].slice(1), 16), x, 5, z, Math.atan2(e.tx, e.tz)); } }
+      { const h = at(r, 1.2), ry = Math.atan2(-h.tz, h.tx); for (let i = -4; i <= 3; i++) K.box(0.08, 0.32, 2 * KHW / 8, i % 2 ? 0xd8202a : 0xf4f2ec, h.x - h.tz * (i + 0.5) * KHW / 4, h.y + 0.95, h.z + h.tx * (i + 0.5) * KHW / 4, ry); for (const sd of [-1, 1]) K.box(0.1, 1.1, 0.1, 0x8a8e94, h.x - h.tz * sd * KHW, h.y + 0.55, h.z + h.tx * sd * KHW); } // the hek where the outer side stops
+    }
     const m = K.build(); if (m) { m.castShadow = true; root.add(m); } }
 
   // ---- markings and signs, the Rijkswaterstaat way (2026-12-07, Tristan: "a full refinement of all lines on the road, yielding
@@ -249,7 +333,7 @@ export function createRingweg(deps) {
       const c0 = cAt(far), fx = -c0.tx * side, fz = -c0.tz * side; // boards face the traffic of this carriageway
       if (isAfrit) { // afritbakens 300, 200 and 100 m before the uitvoegstrook (not on a weefvak: that lane was there all along), and 50 where the ramp bends away
         if (!rp.weave) [[300, '╱ ╱ ╱'], [200, '╱ ╱'], [100, '╱']].forEach(([m, t]) => { const sb = far - side * m, o = outer(sb, side); if (o > HW + 9) return; const [x, z] = cPos(sb, side * (o + 1.5)); plate('bk' + m, [{ t, size: 120, color: '#ffffff', weight: 900 }], '#1f4fa0', '#ffffff', 0.75, 1.5, x, 1.55, z, fx, fz); post(x, 0, z, 0.8); });
-        const q = rampProf(68.5, rp.Lb, rp.weave), [x, z] = cPos(X.s + sg * 70, side * (q.li + q.w + SHO + 1.0)); plate('v50', [{ t: '50', size: 120, color: '#1a1a1a' }], '#ffffff', '#d8202a', 1.2, 1.2, x, 2.5, z, fx, fz); post(x, 0, z, 1.9); }
+        const q = rampProf(68.5, rp.Lb, rp.weave, true), [x, z] = cPos(X.s + sg * 70, side * (q.li + q.w + SHO + 1.0)); plate('v50', [{ t: '50', size: 120, color: '#1a1a1a' }], '#ffffff', '#d8202a', 1.2, 1.2, x, 2.5, z, fx, fz); post(x, 0, z, 1.9); }
       else if (!rp.weave) { const sb = far + side * 60, [x, z] = cPos(sb, side * (outer(sb, side) + 1.5)); plate('v100', [{ t: '100', size: 100, color: '#1a1a1a' }], '#ffffff', '#d8202a', 1.3, 1.3, x, 2.6, z, fx, fz); post(x, 0, z, 2.0); } // back up to speed after the oprit
     }
     // on the crossing roads: arrows in each lane and a solid lane line on the way to every stop line; on the afrit: arrows, B6, and no-entry on its mouth
@@ -261,9 +345,12 @@ export function createRingweg(deps) {
         const a = Math.min(stop, stop - way * 34), b = Math.max(stop, stop - way * 34); if (a > 2 && b < r.L - 2) { const d = way * (KLANE + 0.2), [A, B] = rows(r, Math.min(d - 0.08, d + 0.08), Math.max(d - 0.08, d + 0.08), 0.062, a, b); paint.push(strip(A, B)); }
         for (const back of [9, 26]) { const sA = stop - way * back; if (sA < 4 || sA > r.L - 4) continue; const q = at(r, sA), hx = q.tx * way, hz = q.tz * way; for (const lane of [0, 1]) { const d = way * (KLANE / 2 + 0.25 + lane * KLANE); arrow(q.x - q.tz * d, q.y + 0.065, q.z + q.tx * d, hx, hz, lane ? 1 : -1); } } }
       const rp = X.ramps['afrit' + dir], e = at(rp, rp.L - KHW - 4.5), hx = e.tx, hz = e.tz, rx = -hz, rz = hx;
-      { const q = at(rp, rp.L - KHW - 13); arrow(q.x, q.y + 0.065, q.z, hx, hz, 2); } /* one lane, one arrow: left, straight on and right all leave from it */
+      { const sL = rp.L - KHW - 4.5; // the opstelvak: two lanes, the left one turns left, the right one right; solid between them for the last 20 m, dashed before
+        for (const back of [9, 27]) { const q = at(rp, sL - back), qx = q.tx, qz = q.tz; for (const sd of [-1, 1]) arrow(q.x - qz * sd * LANE / 2, q.y + 0.065, q.z + qx * sd * LANE / 2, qx, qz, sd); }
+        { const [A, B] = rows(rp, -0.08, 0.08, 0.064, sL - 20, sL - 0.4); paint.push(strip(A, B)); }
+        for (let s0 = sL - 23; s0 > sL - 48; s0 -= 6) { if (profAt(rp, s0).w < LANE * 1.7) break; const [A, B] = rows(rp, -0.07, 0.07, 0.064, s0 - 3, s0); paint.push(strip(A, B)); } }
       for (const sd of [-1, 1]) { plate('b6', [{ t: '▽', size: 190, color: '#d8202a' }], '#ffffff', '#ffffff', 0.95, 0.95, e.x + rx * sd * 4.6 - hx * 0.25, e.y + 1.75, e.z + rz * sd * 4.6 - hz * 0.25, -hx, -hz); }
-      for (let i = -3; i <= 3; i++) { const cx = e.x + rx * i * 0.9, cz = e.z + rz * i * 0.9, y = e.y + 0.064, ap = [cx - hx * 1.55, y, cz - hz * 1.55]; paint.push(strip([ap, [cx - hx * 0.8 - rx * 0.28, y, cz - hz * 0.8 - rz * 0.28]], [ap, [cx - hx * 0.8 + rx * 0.28, y, cz - hz * 0.8 + rz * 0.28]])); } // haaientanden, points toward whoever comes down the afrit
+      for (let i = -3; i <= 3; i++) { const cx = e.x + rx * i * 1.0, cz = e.z + rz * i * 1.0, y = e.y + 0.064, ap = [cx - hx * 1.55, y, cz - hz * 1.55]; paint.push(strip([ap, [cx - hx * 0.8 - rx * 0.28, y, cz - hz * 0.8 - rz * 0.28]], [ap, [cx - hx * 0.8 + rx * 0.28, y, cz - hz * 0.8 + rz * 0.28]])); } // haaientanden, points toward whoever comes down the afrit
       { const m = at(rp, rp.L - 3); for (const sd of [-1, 1]) { const x = m.x + rx * sd * (rp.Wd[rp.n - 1] - 0.6), z = m.z + rz * sd * (rp.Wd[rp.n - 1] - 0.6); plate('c2', [{ t: '▬', size: 150, color: '#ffffff' }], '#d8202a', '#ffffff', 0.9, 0.9, x, m.y + 2.3, z, hx, hz); post(x, m.y, z, 1.9); } } // no entry: this is where the afrit comes out
       // the oprit: a blue "this way" arrow where it leaves the junction, an edge-to-edge dashed line across its mouth
       { const op = X.ramps['oprit' + dir], o = at(op, KHW + 3), ox = o.tx, oz = o.tz; plate('d4', [{ t: '↑', size: 170, color: '#ffffff' }], '#1f4fa0', '#ffffff', 0.9, 0.9, o.x - oz * 4.4, o.y + 2.2, o.z + ox * 4.4, -ox, -oz); post(o.x - oz * 4.4, o.y, o.z + ox * 4.4, 1.8); arrow(o.x, o.y + 0.065, o.z, ox, oz, 0); }
@@ -272,6 +359,18 @@ export function createRingweg(deps) {
     for (const P of plates.values()) root.add(new THREE.Mesh(merge(P.geos), lam({ map: P.tex, emissive: 0x141414 })));
     const km = K.build(); if (km) root.add(km); }
 
+  // ---- (2026-12-09) bermpaaltjes along every ramp (white, a black band with its reflector) and a green hectometer bordje every 100 m on
+  // the snelweg's verge: two instanced meshes for the whole ring
+  { const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    const inst = (proto, pts) => { const im = new THREE.InstancedMesh(proto.geometry, proto.material, pts.length); pts.forEach(([x, y, z, ry], i) => { q4.setFromAxisAngle(up, ry); m4.compose(new THREE.Vector3(x, y, z), q4, one); im.setMatrixAt(i, m4); }); im.frustumCulled = false; root.add(im); };
+    const K1 = deps.kit(); K1.box(0.12, 1.0, 0.12, 0xf4f2ec, 0, 0.5, 0); K1.box(0.13, 0.2, 0.13, 0x1a1a1a, 0, 0.78, 0); K1.box(0.02, 0.07, 0.05, 0xffb020, 0.07, 0.8, 0);
+    const K2 = deps.kit(); K2.box(0.06, 1.2, 0.06, 0x8a8e94, 0, 0.6, 0); K2.box(0.04, 0.3, 0.42, 0x1f7a3a, 0, 1.25, 0); K2.box(0.045, 0.06, 0.2, 0xf4f2ec, 0, 1.28, 0);
+    const paal = [], hm = [];
+    for (const r of roads) { if (r.kind !== 'afrit' && r.kind !== 'oprit') continue;
+      for (let s0 = 6; s0 < r.L - 14; s0 += 25) { const q = profAt(r, s0), a = at(r, s0), gap = q.li - EL, ry = Math.atan2(a.tx, a.tz); if (gap < 3) continue; // (not while the lane still runs beside the snelweg)
+        for (const sd of [1, -1]) { const d = sd * (q.w / 2 + (sd > 0 ? SHO : 0.6) + 0.5); paal.push([a.x - a.tz * d, a.y, a.z + a.tx * d, ry]); } } }
+    for (let s0 = 0; s0 < C.L; s0 += 100) for (const side of [1, -1]) { if (EXITS.some((X) => Math.abs(wrap(s0 - X.s + C.L / 2) - C.L / 2) < KHW + 6)) continue; const a = cAt(s0), [x, z] = cPos(s0, side * (outer(s0, side) + 1.2)); hm.push([x, 0, z, Math.atan2(a.rx, a.rz)]); }
+    inst(K1.build(), paal); inst(K2.build(), hm); }
   // ---- verkeerslichten at the two junctions of every aansluiting (2026-12-07): the crossing road and the afrit take turns.
   // One clock for the whole city; six lamp materials (crossing road / afrit x red, amber, green) lit and dimmed by it.
   const CYCLE = 26, lightOf = (t) => { const u = ((t % CYCLE) + CYCLE) % CYCLE; return { k: u < 13 ? 'g' : u < 15 ? 'a' : 'r', r: u >= 16.5 && u < 23 ? 'g' : u >= 23 && u < 24.5 ? 'a' : 'r' }; };
@@ -289,7 +388,7 @@ export function createRingweg(deps) {
       // the afrit: a light at its end, a stop line and haaientanden
       const rp = X.ramps['afrit' + dir], e = at(rp, rp.L - KHW - 4.5), hx = e.tx, hz = e.tz, rx = -hz, rz = hx;
       head('r', e.x + rx * 4.6, e.y + 2.3, e.z + rz * 4.6, -hx, -hz); head('r', e.x - rx * 4.6, e.y + 2.3, e.z - rz * 4.6, -hx, -hz);
-      K.box(0.45, 0.02, 6.4, WHT, e.x, e.y + 0.06, e.z, Math.atan2(rx, rz));
+      K.box(0.45, 0.02, 2 * LANE + 0.2, WHT, e.x, e.y + 0.06, e.z, Math.atan2(rx, rz)); // across both lanes of the opstelvak
     }
     const m = K.build(); if (m) root.add(m);
     const geo = new THREE.SphereGeometry(0.15, 8, 6), COL = { r: 0xff2a1a, a: 0xffb020, g: 0x30e060 }, m4 = new THREE.Matrix4();
@@ -326,10 +425,13 @@ export function createRingweg(deps) {
 
   // ---- traffic
   const cars = [];
-  const mkCar = () => { const g = deps.makeCar ? deps.makeCar({}) : new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, 1.8), lam({ color: 0x8899aa })); root.add(g); return g; };
-  for (let i = 0; i < 22; i++) cars.push({ g: mkCar(), ring: true, r: CWAY[i % 2 ? 1 : -1], way: 1, lane: i % 3, s: 0, v: 24 + (i % 4) * 3, vv: 0 });
-  for (let i = 0; i < 14; i++) cars.push({ g: mkCar(), ring: false, r: null, way: i % 2 ? 1 : -1, lane: (i >> 1) % 2, s: 0, v: 17 + (i % 4) * 1.6, vv: 0 });
-  for (const c of cars) c.half = (c.g.userData && c.g.userData.half) || 2.2;
+  // (2026-12-09, Tristan: "the traffic is mostly the same vehicles, in the same colors") every car its own model and colour from
+  // js/carmix.js, two of the posh parody cars at most; on the ring three trucks, a coach and a caravan keep to the right-hand lane
+  let tseed = 4242, nFancy = 0; const trnd = () => { tseed = (tseed * 16807) % 2147483647; return (tseed - 1) / 2147483646; };
+  const mkCar = (where) => { const g = deps.makeCar ? trafficCar(deps.makeCar, trnd, where, { noFancy: nFancy >= 2 }) : new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, 1.8), lam({ color: 0x8899aa })); if (g.userData && g.userData.mix === 'fancy') nFancy++; root.add(g); return { g, half: (g.userData && g.userData.half) || 2.2 }; };
+  const HEAVY = [['box', 0], ['tank', 1], ['cont', 2], ['coach'], ['box', 3], ['caravan']], mkHeavy = (i) => { const [k, n] = HEAVY[i], h = deps.heavy && deps.heavy(k, n); if (!h) return null; root.add(h.g); return h; };
+  for (let i = 0; i < 22; i++) { const h = i < HEAVY.length ? mkHeavy(i) : null, { g, half } = h || mkCar('snelweg'); cars.push({ g, half, heavy: !!h, ring: true, r: CWAY[i % 2 ? 1 : -1], way: 1, lane: h ? 2 : i % 3, s: 0, v: h ? 22 + (i % 3) : 24 + (i % 4) * 3, vv: 0 }); }
+  for (let i = 0; i < 14; i++) { const h = i === 0 ? mkHeavy(4) : null, { g, half } = h || mkCar('stad'); cars.push({ g, half, heavy: !!h, ring: false, r: null, way: i % 2 ? 1 : -1, lane: h ? 1 : (i >> 1) % 2, s: 0, v: h ? 15 : 17 + (i % 4) * 1.6, vv: 0 }); }
   const laneD = (c) => (c.ring ? -CHW + 0.7 + LANE / 2 + c.lane * LANE : c.way * (KLANE / 2 + 0.25 + c.lane * KLANE));
   function setCar(c) { const a = at(c.r, c.s), d = laneD(c); c.g.position.set(a.x - a.tz * d, a.y, a.z + a.tx * d); c.g.rotation.y = Math.atan2(-a.tz * c.way, a.tx * c.way);
     if (!c.ring) { const k = Math.max(0.02, Math.min(1, (c.s - c.r.run[0]) / 10, (c.r.run[1] - c.s) / 10)); c.g.scale.setScalar(k); c.g.visible = c.r.run[1] - c.r.run[0] > 60; } } // (grows in and out at the ends of its run)
@@ -366,6 +468,17 @@ export function createRingweg(deps) {
       if (end) { const d = Math.max(-q.hw + 0.05, Math.min(q.hw - 0.05, q.d)), p = pos(r, Math.max(0.5, Math.min(r.L - 0.5, q.s)), d); B.x = p[0]; B.z = p[1]; R.d = d; } // the end of a road: a wall across it
       else { const k = (q.hw - 0.05) / Math.max(0.01, q.q); B.x = q.x + (B.x - q.x) * k; B.z = q.z + (B.z - q.z) * k; R.d = Math.sign(q.d) * (q.hw - 0.05); } // straight back towards the centre line (never along it: a van on the outside of a bend must keep moving)
       R.s = q.s; R.i = q.i; R.y = q.y; const sp = Math.abs(B.v); if (sp > 6 && hooks.scrape) hooks.scrape(sp); B.v *= 0.985; }
+    // (2026-12-09, Tristan: "the vangrail should be an obstruction you cannot go through") the A10's steel: the van's side, not its
+    // middle, stops at the middenberm rail and at the outer rail wherever no ramp runs alongside; a glancing blow scrapes it
+    // straight, a hard one costs most of the speed
+    if (R.cur.kind === 'ring') { const r = R.cur, inS = r.inS || (r.inS = Math.sign(near(r, ...cPos(0, 0), null).d) || 1), sr = ringS(r, R.s), side = r.dir;
+      const railOut = RAILS[side].some(([a, b]) => sr > a + 2 && sr < b - 2), limIn = r.hw - 0.3, limOut = railOut ? r.hw - 0.9 : 99, d = R.d * inS; // (the middenberm rail stands 0.9 m inside the carriageway, the outer one 0.2 m past it; the van is ~2 m wide)
+      let dn = null; if (d > limIn) dn = limIn; else if (-d > limOut) dn = -limOut; if (dn != null) hitRail(r, dn * inS); }
+    else if (R.y > 0.6) { const r = R.cur, sk = R.s, atJ = r.kind === 'cross' ? Math.abs(sk - r.X.sJ[1]) < RHW + 2.5 || Math.abs(sk - r.X.sJ[-1]) < RHW + 2.5 : r.kind === 'afrit' ? sk > r.L - KHW - 2 : r.kind === 'oprit' ? sk < KHW + 2 : true; // the parapets on the viaducts and the raised ramps (none across a junction)
+      if (!atJ) { const q = near(r, B.x, B.z, R.i, 6), lim = q.hw - 1.0; if (Math.abs(R.d) > lim) hitRail(r, Math.sign(R.d) * lim); } }
+    function hitRail(r, dn) { const p = pos(r, R.s, dn); B.x = p[0]; B.z = p[1]; R.d = dn; const a = at(r, R.s), al = Math.sin(B.h) * a.tx + Math.cos(B.h) * a.tz, sp = Math.abs(B.v);
+      if (Math.abs(al) < 0.995) { const dir = al >= 0 ? 1 : -1, hard = 1 - Math.abs(al); B.h = Math.atan2(a.tx * dir, a.tz * dir); if (B.yr) B.yr *= 0.2; if (B.vh) B.vh = 0; B.v *= Math.max(0.35, 1 - hard * 2.2); // turned along the rail
+        if (sp > 3 && hooks.bump && hard > 0.08) hooks.bump(sp * Math.min(1, hard * 3)); else if (sp > 4 && hooks.scrape) hooks.scrape(sp); } else if (sp > 6 && hooks.scrape) hooks.scrape(sp); }
     R.clock = (R.clock || 0) + dt; const LT = lightOf(R.clock); setLamps(LT); for (const h of root.userData.spin || []) h.rotateX(dt * 0.9);
     // traffic
     const vr = R.cur, va = at(vr, R.s), cosv = Math.sin(B.h) * va.tx + Math.cos(B.h) * va.tz, vway = vr.kind === 'cross' ? (cosv >= 0 ? 1 : -1) : 1, vAlong = B.v * cosv, across = Math.abs(cosv) < 0.8; // the van along its road: which way, how fast, or turning across it
@@ -377,9 +490,9 @@ export function createRingweg(deps) {
       if (c.hit > 0) c.hit -= dt;
       c.vv += Math.max(-16 * dt, Math.min(4 * dt, Math.max(0, want) - c.vv)); c.s += c.way * c.vv * dt;
       if (c.ring) { c.s = ((c.s % r.L) + r.L) % r.L; const ringCur = vr.kind === 'ring' ? vr : null, ref = ringCur === r ? R.s : null;
-        if (ref != null) { const t = ahead(r, ref, c.s); if (t < -200) { c.s = (ref + 380 + Math.random() * 220) % r.L; c.vv = c.v; } else if (t > 680) { c.s = (ref - 150 - Math.random() * 40 + r.L) % r.L; c.vv = c.v; } } }
-      else { const [a, b] = r.run; if (c.s > b) c.s = a + 0.5; else if (c.s < a) c.s = b - 0.5; // round and round: in at one end of the run, out at the other
-        if (vr.kind === 'cross' && (r !== vr || Math.abs(c.s - R.s) > 280)) { const [a2, b2] = vr.run, s2 = R.s + vway * (130 + Math.random() * 140), s3 = R.s - vway * (110 + Math.random() * 60), ok = (q) => q > a2 + 12 && q < b2 - 12; if (ok(s2) || ok(s3)) { c.r = vr; c.s = ok(s2) ? s2 : s3; c.vv = c.v; } } } // all of it on the road the van is on, never far from it 
+        if (ref != null) { const t = ahead(r, ref, c.s); if (t < -200) { c.s = (ref + 380 + Math.random() * 220) % r.L; c.vv = c.v; repaint(c.g, trnd); } else if (t > 680) { c.s = (ref - 150 - Math.random() * 40 + r.L) % r.L; c.vv = c.v; repaint(c.g, trnd); } } } // (back on the road in a new colour)
+      else { const [a, b] = r.run; if (c.s > b) { c.s = a + 0.5; repaint(c.g, trnd); } else if (c.s < a) { c.s = b - 0.5; repaint(c.g, trnd); } // round and round: in at one end of the run, out at the other
+        if (vr.kind === 'cross' && (r !== vr || Math.abs(c.s - R.s) > 280)) { const [a2, b2] = vr.run, s2 = R.s + vway * (130 + Math.random() * 140), s3 = R.s - vway * (110 + Math.random() * 60), ok = (q) => q > a2 + 12 && q < b2 - 12; if (ok(s2) || ok(s3)) { c.r = vr; c.s = ok(s2) ? s2 : s3; c.vv = c.v; repaint(c.g, trnd); } } } // all of it on the road the van is on, never far from it 
       setCar(c);
       if (r === vr && Math.abs(R.d - laneD(c)) < 2.0) { const gap = ahead(r, R.s, c.s); if (Math.abs(gap) < c.half + 2.4) { // a touch
         const head = c.way !== vway && !across, front = gap * vway > 0; // head-on; or the car is in front of the van

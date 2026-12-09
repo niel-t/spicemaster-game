@@ -325,7 +325,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', refit);
 function updateTouchUI(dt) {
   const m = ctx.getMission(), st = ctx.state;
   document.body.classList.toggle('in-mission', !!(m && m.active)); // the street-only touch buttons (SHMOKIA) step aside
-  const on = mode === 'touch' && st.step !== 'title' && !overlay() && !st.inDialogue && !paused;
+  const on = mode === 'touch' && st.step !== 'title' && !overlay() && !st.inDialogue && !paused && !(m && m.active && m.arriving && m.arriving()); // not during a raid's dossier / drive-in: OPNIEUW there dropped Eddy in early, and a tap skips anyway (playtest U6)
   ui.style.display = on ? 'block' : 'none';
   if (!on) { if (mode === 'touch' && (fireHeld || virt.mx || virt.mz || sprintOn)) releaseAll(); return; } // only the touch sticks are released here
   const inM = !!(m && m.active);
@@ -350,7 +350,7 @@ let stackT = 0, stacked = false;
 const STK = ['objective', 'nvHud', 'nvPark', 'nvHeist', 'nvScore', 'nvMap'];
 function stackLeft(inM) {
   const els = STK.map($).filter(Boolean), map = $('nvMap');
-  const reset = () => { for (const el of els) el.style.top = ''; if (map) map.style.left = map.style.right = map.style.transformOrigin = ''; document.body.classList.remove('in-heist'); };
+  const ban = $('nvBanner'), reset = () => { for (const el of els) el.style.top = ''; if (ban) ban.style.removeProperty('top'); if (map) map.style.left = map.style.right = map.style.transformOrigin = ''; document.body.classList.remove('in-heist'); };
   if (!inM || mode !== 'touch') { if (stacked) { reset(); stacked = false; } return; }
   if ((stackT = (stackT + 1) % 6)) return; stacked = true; // ten times a second is plenty
   const vis = (el) => el && shown(el) && el.style.opacity !== '0';
@@ -365,6 +365,7 @@ function stackLeft(inM) {
   if (map) { const l = land ? 'calc(12px + env(safe-area-inset-left))' : ''; if (map.style.left !== l) { map.style.left = l; map.style.right = land ? 'auto' : ''; map.style.transformOrigin = land ? 'left top' : ''; } }
   let y = y0;
   for (const id of land ? ['objective', 'nvHud', 'nvPark', 'nvMap'] : ['objective', 'nvHud', 'nvPark']) { const el = $(id); if (!vis(el)) continue; put(el, y); y = el.getBoundingClientRect().bottom + 8; }
+  if (ban && !land) { const t = Math.round(Math.max(innerHeight * 0.13, Math.min(y + 4, innerHeight * 0.4))) + 'px'; if (ban.style.top !== t) ban.style.setProperty('top', t, 'important'); } // raid banners (level title, BINNEN, IS YOURS) go under the top-left stack, not over it (playtest U2)
   y = Math.max(y0, bot($('kit')) + 4);
   for (const id of land ? ['nvScore'] : ['nvScore', 'nvMap']) { const el = $(id); if (!vis(el)) continue; put(el, y); y = el.getBoundingClientRect().bottom + 8; }
 }

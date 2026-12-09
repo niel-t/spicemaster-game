@@ -1,5 +1,6 @@
 // Spice Master Eddy: Chapter 0, Kipkruidenkwartier.
 // Neon Vice-style top-down browser game: three.js, PS2-style low-poly people with photo faces.
+import { createSky, SKY_BG, SKY_FOG } from './lucht.js';
 import { fonts } from './fontstyle.js'; // first: picks Aero or classic fonts before anything draws
 import * as snel from './snelreis.js'; // Snelreis: Mo's chauffeur drives, priced by the km (2026-12-07)
 import { transit } from './transit.js'; // every jump between places: the cover, the loading card, the warm-up (js/transit.js)
@@ -22,7 +23,7 @@ import { bindEngines, engines, engineFor } from './enginesound.js'; // the van's
 import { makeBikeModel, createFiets, BIKE_PAINT } from './bikes.js'; // Dutch street bikes + Eddy's own omafiets to ride
 import { makePS2Person, ps2Animate, installCharacters, lookFromPerson, LOOKS, stats as charStats, repaint } from './characters.js';
 import { createWoning } from './woning.js'; // Eddy's homes, furniture, morning visitors, knacks and outfits (from Neon Vice, in spice colours)
-import { makeOofmobiel, makeKangoo, makeCar, setLivery } from './vehicles.js';
+import { makeOofmobiel, makeKangoo, makeCar, setLivery, MODERN_CARS } from './vehicles.js';
 import { makeSloep, makeTourBoat, makeArk, makeBarge, rockBoat, PAL } from './boats.js'; // canal boats: sloep, rondvaartboot, woonark, tjalk
 import { signFace } from './livery.js'; // the warehouse sign follows the van's brand // shared van and street cars
 import { createRit } from './rit.js'; // every drive in the Oofmobiel, in 3D: the home street, then the ring road to the district
@@ -185,9 +186,10 @@ const scene = new THREE.Scene();
 const lightPool = createLightPool(scene);
 createFpsMeter(renderer, autoQ);
 installCharacters(scene); // Neon Vice-style skinned characters pose themselves right before each render
-scene.background = new THREE.Color(0xf0b4b8);
-scene.fog = new THREE.Fog(0xf0b4b8, 70, 140);
+scene.background = new THREE.Color(SKY_BG); // (2026-12-09) a blue Dutch sky with clouds (js/lucht.js), no more pink
+scene.fog = new THREE.Fog(SKY_FOG, 70, 140);
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.5, 300);
+const lucht = createSky(THREE, scene);
 // behind a loading cover: compile what the new place will draw, off the main thread (KHR_parallel_shader_compile), before
 // the cover lifts. Only what is shown and near the view: the whole scene would compile every hidden district and level
 // against the wrong lights. One frame first, so the new place has placed its camera and lit its own lights. (fps hitch fix)
@@ -2126,7 +2128,7 @@ const BUYERS = ['Snackbar Bij Henk', 'Mo van de markt', 'Grillroom Zuid', 'Tante
 const bids = {};
 function bidFor(d) { if (!bids[d.id]) bids[d.id] = { who: BUYERS[Math.floor(Math.random() * BUYERS.length)], amount: Math.round(d.price * (0.9 + Math.random() * 0.25) / 5) * 5 }; return bids[d.id]; }
 const TABLE_COST = 600 * M, NAKNIK_COST = 450 * M, NAKNIK_INCOME = 0;
-// balance 2026-11-19, the slow start: a Hulpje runs one Naknik, a Mengmeester five (T9 rescale; one Naknik per mixer, T1), a Kruidenhandelaar as many as there are tables
+// balance 2026-11-19, the slow start: a Hulpje runs two Naknikim (playtest 2026-12-09 G1), a Mengmeester five (T9 rescale; one Naknik per mixer, T1), a Kruidenhandelaar as many as there are tables
 const nakCap = () => Math.min(loods.naknikCap(), rankNow() < NAK_BY_RANK.length ? Math.max(0, NAK_BY_RANK[rankNow()] - econ.whNaknik()) : Infinity); // the rank's Naknikim count the Panden too (economy.js NAK_BY_RANK) // balance 2026-11-15: no passive timer, Naknikim earn by mixing
 let pcTab = 'sell', pcMode = 'pc';
 const LOOT_PRICE = 150 * M;
@@ -3110,7 +3112,7 @@ function bump(vx, vz, up, line) {
 const traffic = [];
 for (let i = 0; i < 6; i++) {
   const dir = i % 2 ? 1 : -1, z = RC + (dir > 0 ? 1.5 : -1.5);
-  const c = car(-60 + i * 21, z, CAR_COLS[(i * 4 + 1) % CAR_COLS.length], dir > 0 ? 0 : Math.PI, false, [0, 1, 6, 2, 5, 3][i]);
+  const c = car(-60 + i * 21, z, CAR_COLS[(i * 4 + 1) % CAR_COLS.length], dir > 0 ? 0 : Math.PI, false, [0, MODERN_CARS[0], 6, MODERN_CARS[4], 1, MODERN_CARS[1]][i]); // (2026-12-09) today's cars among the old ones
   c.userData.dir = dir; c.userData.v = 8; c.userData.vmax = 7 + (i % 3) * 1.5;
   c.userData.solid = solid(0, 0, 0, 0);
   c.userData.blockT = 0; c.userData.honkT = 0;
@@ -4359,6 +4361,7 @@ function tick(ts) {
   }
   skipHiddenMatrices();
   // the painted city covers the street on the title screen: keep the 3D scene warm with an occasional frame
+  if (lucht) lucht.update(camera, dt);
   if (!warmHold && !(state.step === 'title' && titleCity && titleCity.ready && (++titleSkip % 20))) { rootCull.begin(); try { post.render(scene, camera); } finally { rootCull.end(); } } // off-screen roots skip the render (js/rootcull.js)
   balloons.sync(state.step === 'title' ? null : scene, camera);
   requestAnimationFrame(tick);
@@ -4444,7 +4447,7 @@ function afterDrive(res, id = null, k = 'lampas') {
     if (res.paid && econ.earnVisit()) setTimeout(() => toast('SALES VISIT', `The delivery run took Eddy past the buyers: tonight one of them pays ${Math.round(econ.VISIT_PAY * 100)}% more or takes ${Math.round(econ.VISIT_KG * 100)}% more. Pick one on the Dagrapport, or Eddy calls on the biggest.`, 5), 4800); // a work day sells (gameplay audit T7)
     writeSave();
     if (res.air) { updateObjective(); return; } // Schiptagat is part of the A4 drive now: the trip ended at its A4 oprit and Eddy is home (js/rit.js)
-    if (wijk) { wijk.enter(k, { target: id, drive: true }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
+    if (wijk) { wijk.enter(k, { target: id, drive: true, speed: res.speed }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
     if (id) { mission.enter(id, owns(id) ? { remix: { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } } : {}); return; }
   } else if (res.why === 'OPGEPAKT') toast('BACK AT THE WAREHOUSE', 'After an hour on the hard shoulder with the snelweg politie, the Oofmobiel is allowed home. The fine is paid.', 3.4);
   else if (res.why === 'OMGEKEERD') toast('BACK AT THE WAREHOUSE', 'Turned round and back on the kade. The trip can wait.', 3);

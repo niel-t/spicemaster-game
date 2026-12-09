@@ -6,12 +6,22 @@
 //   - Shooki's tips wait (tips.js hold), phone calls already wait while a raid is on (js/phone.js busy);
 //   - the in-world score popups shrink to a small tag next to the hit; callouts (COUNTER!, DUBBEL!, FLOOR CLEAR) stay big;
 //   - the joint's opening banner sits higher and smaller and shows the controls only for the first two raids.
+//   - on touch in a raid the top-left goes to two thin lines: the current step, then hearts + the gun in hand + the count (playtest U2:
+//     the full card and the three weapon chips took ~530x210 px of a tablet). A tap on either brings the full card back for 5 s.
 export function createFightFocus({ state }) {
   const css = document.createElement('style');
   css.textContent = `
-body.fightfocus #objective .rs li:not(.now),body.fightfocus #objective .rs .more{display:none!important}
-body.fightfocus #objective .rs .then{display:block!important}
-body.fightfocus #objective .rs-h i{display:none}
+body.fightfocus:not(.ff-peek) #objective .rs li:not(.now),body.fightfocus:not(.ff-peek) #objective .rs .more{display:none!important}
+body.fightfocus:not(.ff-peek) #objective .rs .then{display:block!important}
+body.fightfocus:not(.ff-peek) #objective .rs-h i{display:none}
+body.touch.inraid.fightfocus:not(.ff-peek) #objective :is(.rs-h,.rs .then,.rs li small){display:none!important}
+body.touch.inraid.fightfocus:not(.ff-peek) #nvHud{padding-top:6px!important;padding-bottom:6px!important;white-space:nowrap}
+body.touch.inraid.fightfocus:not(.ff-peek) #nvHud>div{display:inline-block;vertical-align:middle;margin:0 12px 0 0}
+body.touch.inraid.fightfocus:not(.ff-peek) #nvHud>div:last-child{margin-right:0}
+body.touch.inraid.fightfocus:not(.ff-peek) #nvHud .hp{font-size:17px;letter-spacing:2px}
+body.touch.inraid.fightfocus:not(.ff-peek) #nvHud .hp+.w>span:not(.on){display:none!important}
+body.touch.inraid.fightfocus:not(.ff-peek) #nvHud .hp+.w>span{margin:0!important}
+body.touch.inraid.fightfocus #objective{pointer-events:auto}
 body.fightfocus #objective{opacity:.82;transition:opacity .3s}
 body.fightfocus #vandaag,body.fightfocus #dstrip,body.fightfocus #area,body.fightfocus #income,body.fightfocus #help,body.fightfocus #minimap,body.fightfocus #mmap,body.fightfocus #shookitip:not(.st-fight),body.fightfocus #smsPop,body.fightfocus .fly{display:none!important}
 body.fightfocus #nvScore .l,body.fightfocus #nvScore .r{display:none}
@@ -22,12 +32,15 @@ html body.inraid.hux-compact #nvBanner{top:22%!important}html body.inraid.hux-co
 html body.inraid #nvBanner .b2{font-size:14px!important;margin:4px auto 0!important;max-width:min(640px,80vw);padding:0!important;line-height:1.35}`;
   document.head.appendChild(css);
   let on = false, offT = 0, streetT = 0;
+  let peekT = 0;
+  addEventListener('pointerdown', (e) => { if (on && e.pointerType === 'touch' && e.target.closest && e.target.closest('#objective, #nvHud')) { peekT = performance.now() + 5000; document.body.classList.add('ff-peek'); } }, true);
   const held = [];
   let releaseT = 0;
   let wait = false; // a results screen or a death screen: toasts keep waiting, the HUD is left alone
   function update(dt, { threat = 0, brawl = false, mission = false, screen = false } = {}) {
     wait = screen;
     if (streetT > 0) streetT -= dt;
+    if (peekT && performance.now() > peekT) { peekT = 0; document.body.classList.remove('ff-peek'); } // wall time: dt is capped on a slow frame
     const want = (mission && threat >= 2) || brawl || streetT > 0;
     if (want) { offT = 1.5; } else if (offT > 0) offT -= dt; // a short tail so the screen does not flicker between waves
     const now = want || offT > 0;

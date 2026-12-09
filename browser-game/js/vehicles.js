@@ -650,6 +650,18 @@ export const CAR_MODELS = [
 ];
 // Shooki's Renault Kangoo: a small panel van, short sloping bonnet, tall boxy load space, windows only up front (not in the street-car pool)
 export const KANGOO = { n: 'Kangoo', W: 1.8, r: 0.2, wr: 0.3, body: [[-2.0, 0.3], [2.0, 0.3], [2.06, 0.78], [1.45, 0.98], [0.78, 1.74], [-1.94, 1.8], [-2.02, 0.95]], glass: [[1.34, 1.0], [0.8, 1.66], [0.12, 1.68], [0.12, 1.0]], lights: 'rect' };
+// (2026-12-09, Tristan: "the traffic is mostly the same vehicles, in the same colors") today's cars beside the 80s ones, in the same
+// side-profile recipe (cheap: five draw calls each): a hatchback, a city car, an electric fastback, a hybrid taxi, a crossover and a
+// bestelbus. Parody names. Picked for traffic by js/carmix.js, never by the random street-car pick above.
+const roofSign = ({ box, K, top }) => { box(0.62, 0.17, 0.3, K.cream, -0.25, top + 0.1, 0); box(0.64, 0.05, 0.32, K.black, -0.25, top + 0.02, 0); }; // the taxi's light on the roof
+export const MODERN_CARS = [
+  { n: 'Kaaspolo', W: 1.76, r: 0.14, wr: 0.31, body: [[-2.0, 0.32], [2.0, 0.32], [2.05, 0.74], [1.05, 0.92], [0.2, 1.44], [-1.55, 1.46], [-2.02, 1.02]], glass: [[1.0, 0.95], [0.2, 1.38], [-1.5, 1.4], [-1.88, 1.0]], lights: 'rect', tum: 0.12, d: { ws: [3, 4], rw: [6, 5], hood: [2, 3], grille: 'slats', gw: 0.9, gh: 0.13 } },
+  { n: 'Kaasje', W: 1.64, r: 0.2, wr: 0.28, body: [[-1.7, 0.3], [1.7, 0.3], [1.75, 0.72], [1.0, 0.9], [0.25, 1.46], [-1.45, 1.48], [-1.72, 1.0]], glass: [[0.95, 0.93], [0.26, 1.4], [-1.4, 1.42], [-1.6, 1.0]], lights: 'rect', tum: 0.12, d: { ws: [3, 4], rw: [6, 5], hood: [2, 3], grille: 'slats', gw: 0.7, gh: 0.12 } },
+  { n: 'Kaasla Model K', W: 1.86, r: 0.12, wr: 0.34, body: [[-2.35, 0.3], [2.35, 0.3], [2.4, 0.62], [1.35, 0.84], [0.35, 1.42], [-0.7, 1.45], [-2.05, 1.02], [-2.38, 0.92]], glass: [[1.3, 0.87], [0.35, 1.37], [-0.7, 1.4], [-1.9, 1.02]], lights: 'none', tum: 0.15, d: { ws: [3, 4], rw: [6, 5], hood: [2, 3], boot: [7, 6] } },
+  { n: 'Kaasius Taxi', W: 1.76, r: 0.14, wr: 0.31, body: [[-2.25, 0.32], [2.25, 0.32], [2.3, 0.68], [1.2, 0.9], [0.15, 1.5], [-1.0, 1.5], [-2.2, 1.12], [-2.3, 0.95]], glass: [[1.15, 0.93], [0.17, 1.44], [-1.0, 1.44], [-2.05, 1.08]], lights: 'rect', tum: 0.13, extra: roofSign, d: { ws: [3, 4], rw: [6, 5], hood: [2, 3], grille: 'intake', gw: 1.0, gh: 0.1, gy: 0.5 } },
+  { n: 'Kaasguan', W: 1.86, r: 0.16, wr: 0.36, body: [[-2.25, 0.38], [2.25, 0.38], [2.3, 0.9], [1.25, 1.08], [0.45, 1.66], [-1.85, 1.7], [-2.25, 1.18]], glass: [[1.2, 1.1], [0.45, 1.6], [-1.8, 1.63], [-2.12, 1.18]], lights: 'rect', tum: 0.1, rack: true, d: { ws: [3, 4], rw: [6, 5, 0.1, 0.9], hood: [2, 3], grille: 'slats', gw: 1.0, gh: 0.2, gy: 0.8 } },
+  { n: 'Kaasprinter', W: 2.0, r: 0.15, wr: 0.36, body: [[-2.9, 0.4], [2.7, 0.4], [2.8, 0.95], [2.2, 1.22], [1.55, 2.3], [1.3, 2.5], [-2.88, 2.55], [-2.95, 1.0]], glass: [[2.1, 1.25], [1.5, 2.2], [0.85, 2.2], [0.85, 1.25]], lights: 'rect', tum: 0.05, d: { ws: [3, 4], rw: [7, 6, 0.5, 0.85, 0.7], hood: [2, 3], grille: 'slats', gw: 1.0, gh: 0.2, gy: 0.8, by: 1.2 } },
+];
 const PLATE_TEXTS = ['KL-04-FR', 'NW-12-KS', '37-GVT-9', 'ZT-88-PJ', 'SPK-21-B', 'FR-1T-ES', 'KAA-5-LD', '06-BRD-2'];
 const ACCENTS = [0xffffff, 0xffd23a, 0xff3fa4, 0x1a1a1a];
 

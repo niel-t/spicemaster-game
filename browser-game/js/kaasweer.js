@@ -26,7 +26,7 @@ const HOLIDAYS = [
 // the weather. vol: what clients order; out: share of passers-by who go out; grip: the Oofmobiel on the road;
 // sky: what the pink street sky turns to and how far (k); fog: [near, far]; light: sun and sky strength; wet: tarmac
 export const WEATHER = {
-  zon: { name: 'Zonnig', icon: '☀️', vol: 1.1, out: 1, grip: 1, sky: [0xffc8a8, 0.15], fog: [70, 150], light: 1.08, wet: 0, line: 'Full terraces, everybody wants a broodje shoarma on a bench' },
+  zon: { name: 'Zonnig', icon: '☀️', vol: 1.1, out: 1, grip: 1, sky: [0xa8d0f0, 0.15], fog: [70, 150], light: 1.08, wet: 0, line: 'Full terraces, everybody wants a broodje shoarma on a bench' },
   bewolkt: { name: 'Bewolkt', icon: '☁️', vol: 1, out: 0.95, grip: 1, sky: [0xb8b4c4, 0.4], fog: [60, 135], light: 0.85, wet: 0, line: 'Grey but dry. In Kaasland that counts as a nice day' },
   motregen: { name: 'Motregen', icon: '🌦️', vol: 0.95, out: 0.8, grip: 0.85, sky: [0x9ea4b0, 0.55], fog: [45, 115], light: 0.7, wet: 0.6, rain: 0.35, line: 'That fine drizzle that seems to come up from the ground' },
   buien: { name: 'Buien', icon: '🌧️', vol: 0.85, out: 0.6, grip: 0.72, sky: [0x8a92a0, 0.68], fog: [38, 100], light: 0.6, wet: 1, rain: 0.8, line: 'Downpours. Whoever can stays in' },
@@ -34,7 +34,7 @@ export const WEATHER = {
   mist: { name: 'Mist', icon: '🌁', vol: 0.95, out: 0.8, grip: 0.9, sky: [0xd8d6dc, 0.72], fog: [5, 46], light: 0.72, wet: 0.3, line: 'Thick fog over the canals: your own bike disappears' },
   vorst: { name: 'Vorst', icon: '❄️', vol: 1.1, out: 0.7, grip: 0.55, sky: [0xc8dcf0, 0.38], fog: [70, 150], light: 1, wet: 0.2, line: 'Clear blue and freezing: hot food sells, the canals almost freeze over' },
   sneeuw: { name: 'Sneeuw', icon: '🌨️', vol: 0.85, out: 0.6, grip: 0.45, sky: [0xe0e4ec, 0.65], fog: [30, 95], light: 0.85, wet: 0.5, snow: 1, line: 'Snow! All of Kaasland slides, the trains stop, the kids go sledging' },
-  hitte: { name: 'Hittegolf', icon: '🔥', vol: 1.22, out: 0.9, grip: 1, sky: [0xffc890, 0.3], fog: [60, 140], light: 1.2, wet: 0, line: 'Thirty degrees! A barbecue on every balcony, paprika and knoflook sell like hot cakes' },
+  hitte: { name: 'Hittegolf', icon: '🔥', vol: 1.22, out: 0.9, grip: 1, sky: [0xc4dcee, 0.3], fog: [60, 140], light: 1.2, wet: 0, line: 'Thirty degrees! A barbecue on every balcony, paprika and knoflook sell like hot cakes' },
 };
 const IDS = Object.keys(WEATHER);
 // how likely each weather is in each season (zon, bewolkt, motregen, buien, storm, mist, vorst, sneeuw, hitte)

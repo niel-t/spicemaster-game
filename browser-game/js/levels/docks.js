@@ -78,7 +78,8 @@ export const DOCK_FURN = {
 
 export function dock(cfg) {
   const P = cfg.plan || classic(cfg);
-  const quaySpawns = P.quaySpawns || [[13, 27.5, 'makarov', Math.PI / 2, 'quay'], [26, 26.5, 'bat', Math.PI, 'quay'], [40, 28, 'makarov', -Math.PI / 2, 'quay']];
+  const quaySpawns = P.quaySpawns || [[18, 27.5, 'makarov', Math.PI / 2, 'quay'], // 12 m from where Eddy steps out, past the 9 m a guard sees (gameplay audit G2: at 13 he shot Eddy standing by the van)
+    [26, 26.5, 'bat', Math.PI, 'quay'], [40, 28, 'makarov', -Math.PI / 2, 'quay']];
   return {
     ...ABDAVISSIES, ...(cfg.faction || {}),
     id: cfg.id, name: cfg.name, W, H,

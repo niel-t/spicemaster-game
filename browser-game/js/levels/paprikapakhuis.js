@@ -34,7 +34,7 @@ export default dock({
     spawns: [
       [35, 20, 'makarov', Math.PI, 'kiosk'], [41, 22, 'bat', -Math.PI / 2, 'kiosk'],
       [27, 18, 'shotgun', Math.PI, 'lounge', true], [18, 20, 'makarov', Math.PI / 2, 'lounge'], [22, 22, 'makarov', 0, 'lounge'],
-      [6, 18, 'bat', Math.PI / 2, 'bay'], [11, 23, 'makarov', -Math.PI / 2, 'bay'],
+      [6, 18, 'bat', Math.PI / 2, 'bay'], [12.5, 21.5, 'makarov', -Math.PI / 2, 'bay'], // 10 m from the arrival: at 11,23 he saw Eddy through the open loading door (gameplay audit G2)
       [4.5, 4, 'makarov', 0, 'hall'], [16.5, 5, 'bat', Math.PI, 'hall'], [25.5, 4, 'makarov', 0, 'hall', false, { shield: true }], [34.5, 10, 'shotgun', Math.PI, 'hall'], [43, 5, 'makarov', -Math.PI / 2, 'hall'],
       [19, 7.5, 'bat', Math.PI / 2, 'hall'], [31, 8, 'makarov', -Math.PI / 2, 'hall'], [13.5, 10, 'bat', 0, 'hall'], [40.5, 11, 'makarov', Math.PI, 'hall', false, { shield: true }],
     ],
