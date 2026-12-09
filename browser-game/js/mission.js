@@ -19,6 +19,7 @@ import { K, M as MX } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K,
 // A level can add its own furniture letters (def.furn) and recolour the shared ones.
 
 import { virt, inputMode, glyph, controlsLine } from './input.js';
+import { touchWords } from './mobile.js'; // key names in tips, objectives and banners become the touch buttons (playtest U4)
 import { transit } from './transit.js';
 import { LOOKS, bloody, cleanBlood, setHold, holdRecoil, holdPump } from './characters.js';
 import { weaponMesh as buildWeapon, fireFlash, tickFlash, weaponKind, isTwoGun } from './weapons.js';
@@ -521,9 +522,9 @@ export function initMission(ctx) {
     hud();
   }
   function selectSlot(n, quiet) {
-    if (!M.active) { if (n >= 2) toast('NOT ON THE STREET', 'Your guns stay in the Oofmobiel. Slots 2 and 3 work on missions only. Press I for your inventory.', 2); return; }
+    if (!M.active) { if (n >= 2) toast('NOT ON THE STREET', touchWords('Your guns stay in the Oofmobiel. Slots 2 and 3 work on missions only. Press I for your inventory.'), 2); return; }
     if (n === 1) { if (P.slot === 1 && P.melee) P.useBat = !P.useBat; P.slot = 1; }
-    else { if (!P.guns[n - 2]) { if (!quiet) toast(n === 2 ? 'NO PISTOL' : 'NO MAIN GUN', `Slot ${n} is for ${n === 2 ? 'a pistol' : 'a main gun'}. Grab one from a Lampas (E), or buy one from The Russian.`, 1.4); return; } P.slot = n; P.lastGun = n; }
+    else { if (!P.guns[n - 2]) { if (!quiet) toast(n === 2 ? 'NO PISTOL' : 'NO MAIN GUN', touchWords(`Slot ${n} is for ${n === 2 ? 'a pistol' : 'a main gun'}. Grab one from a Lampas (E), or buy one from The Russian.`), 1.4); return; } P.slot = n; P.lastGun = n; }
     $('weapon').className = 'hud on'; const was = P.held; syncHeld(); if (P.held !== was) { P.fireT = Math.max(P.fireT, hasMod('sling') ? 0.06 : 0.3); P.burstQ = 0; } beep(300, 0.05, 'square', 0.03);
   }
   function cycleSlot(dir) { // mouse wheel / Tab: 1 → 2 → 3 → 1, skipping empty gun slots
@@ -1172,7 +1173,7 @@ export function initMission(ctx) {
   reloadEl.innerHTML = '<div class="g"></div><div class="f"></div><div class="m"></div><div class="t"></div>';
   { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), id = g.createImageData(160, 160); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); grainEl.style.backgroundImage = `url(${c.toDataURL()})`; }
   let bannerT = 0;
-  function banner(a, b, t = 3) { bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${b || ''}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
+  function banner(a, b, t = 3, raw = '') { bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${touchWords(b || '')}${raw}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
   // low ammo (gameplay audit R8): amber at a quarter of the magazine, red when empty, one click as it turns amber; on touch also
   // a big counter above the aim stick, where the firing thumb is (the weapon chip is on the other side of the screen)
   // where it came from (gameplay audit R2): a red arc on the side a hit came from (white for a helmet or plate), and an arrow on the
@@ -1225,7 +1226,7 @@ export function initMission(ctx) {
   function gunLabel(n) {
     const h = P.guns[n - 2]; if (!h) return `[${n}] —`;
     const on = P.slot === n;
-    return `[${n}] ${WD[h.id].name}${quiet(h.id) ? ' (S)' : ''} <em style="font-style:normal;color:${ammoTone(h)}">${h.ammo}</em>/${WD[h.id].mag}${WD[h.id].cal ? ` <span style="color:#c9ae86">+${poolOf(h.id)}</span>` : ''}` + (on && P.rl ? ` <span style="color:${P.rl.jam ? '#ff4a5a' : '#b9d46e'}">${P.rl.jam ? 'VASTGELOPEN' : 'HERLADEN'}</span>` : on && h.ammo <= 0 ? ` <span style="color:#ff4a5a">${poolOf(h.id) ? 'LEEG · ' + glyph('R') : 'LEEG · ' + glyph('F') + ' TO THROW'}</span>` : '');
+    return `[${n}] ${WD[h.id].name}${quiet(h.id) ? ' (S)' : ''} <em style="font-style:normal;color:${ammoTone(h)}">${h.ammo}</em>/${WD[h.id].mag}${WD[h.id].cal ? ` <span style="color:#c9ae86">+${poolOf(h.id)}</span>` : ''}` + (on && P.rl ? ` <span style="color:${P.rl.jam ? '#ff4a5a' : '#b9d46e'}">${P.rl.jam ? 'VASTGELOPEN' : 'HERLADEN'}</span>` : on && h.ammo <= 0 ? ` <span style="color:#ff4a5a">${poolOf(h.id) ? 'LEEG · ' + glyph('R') : 'LEEG · ' + glyph(inputMode() === 'touch' ? 'E' : 'F') + ' TO THROW'}</span>` : '');
   }
   function hud() {
     const wbox = $('weapon');
@@ -1238,7 +1239,7 @@ export function initMission(ctx) {
     hudEl.innerHTML = `<div class="hp">${hp}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN()}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
     scoreEl.innerHTML = VISIT ? `<div class="l">${LV.text.area}</div><div class="r">jouw zaak · op bezoek</div>` : `W ${R.score.toLocaleString('nl-NL')}${R.combo > 1 ? `<div class="c">COMBO ${R.combo} · ×${comboX(R.combo)}</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
   }
-  function showScreen(html) { screenEl.innerHTML = html; screenEl.style.display = 'flex'; bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
+  function showScreen(html) { screenEl.innerHTML = touchWords(html); screenEl.style.display = 'flex'; bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
   function hideScreen() { screenEl.style.display = 'none'; }
   // the screen's buttons work with a click or a tap too, same as Backspace (retry) and E (continue)
   screenEl.addEventListener('click', (e) => {
@@ -2012,7 +2013,7 @@ export function initMission(ctx) {
       resetFloor(); placeTin(); parkSetup(); if (VISIT) PK.on = false;
       setArea(LV.text.area);
       raidSteps.reset(); stepT = 0; // the objective box becomes the live step list (stepsTick)
-      startArrive(() => { if (VISIT) { holster(); syncHeld(); raidSteps.reset(); if (VISIT.onIn) VISIT.onIn({ id: LV.id, start: START().clone(), spots: enemies.map((e) => { const [x, z, r] = e.userData.foe.spawn; return { x: OX + x, z: Z0 + z, r, boss: !!e.userData.foe.boss }; }) }); return; } if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, REMIX.m.line, 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1] + (ctx.bannerControls && !ctx.bannerControls() ? '' : ' ' + controlsLine()), 3.5); }); // the controls only for the first raids (js/fightfocus.js)
+      startArrive(() => { if (VISIT) { holster(); syncHeld(); raidSteps.reset(); if (VISIT.onIn) VISIT.onIn({ id: LV.id, start: START().clone(), spots: enemies.map((e) => { const [x, z, r] = e.userData.foe.spawn; return { x: OX + x, z: Z0 + z, r, boss: !!e.userData.foe.boss }; }) }); return; } if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, REMIX.m.line, 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1], 3.5, ctx.bannerControls && !ctx.bannerControls() ? '' : ' ' + controlsLine()); }); // the controls only for the first raids (js/fightfocus.js)
     }, card ? { card } : { label: (tx.banner && tx.banner[0]) || id, theme: 'raid' });
   }
   // the home street's lamps, shop and warehouse lights stay behind while a mission runs: switched off (not just dimmed),
@@ -2680,7 +2681,7 @@ export function initMission(ctx) {
     } else if (sirenEl.style.display !== 'none') sirenEl.style.display = 'none';
     if ((stepT -= dt) > 0) return; stepT = 0.2;
     if (!M.active || ARR || VISIT) return;
-    const L2 = stepList(); raidSteps.render(L2.head, L2.S, L2.note);
+    const L2 = stepList(); raidSteps.render(L2.head, L2.S.map((s) => ({ ...s, t: touchWords(s.t), sub: touchWords(s.sub) })), L2.note);
   }
   function fleeStart() { // the results are closed: the getaway clock starts (not on a revisit, a Nachtklus or a defence)
     if (HEIST || DEF || R.revisit || R.flee) return;

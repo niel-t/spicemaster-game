@@ -93,5 +93,7 @@ export function touchWords(html) {
     .replace(/, or press <b>Esc<\/b>/g, '').replace(/<b>Esc<\/b>/g, '<b>✕</b>').replace(/\bEsc to\b/g, '✕ to')
     .replace(/<b>T<\/b>/g, '<b>SHMOKIA</b>').replace(/\(<b>B<\/b>\)/g, '(tap the blue <b>P</b> box)')
     .replace(/<b>mouse wheel<\/b> zoom/g, '<b>pinch</b> to zoom')
-    .replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap');
+    .replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap')
+    .replace(/\b([Pp])ress E\b/g, (m, p) => (p === 'P' ? 'Tap' : 'tap') + ' ACTIE').replace(/\(E grabs\)/g, '(ACTIE grabs)').replace(/\bPress R\b/g, 'Tap RELOAD').replace(/\(Shift\)/g, '(the SPRINT button)').replace(/\bPress I\b/g, 'Tap INV') // plain-text keys: tutorial chips, raid objectives, death tips, toasts (playtest U4)
+    .replace(/ \(<b>1<\/b>\)/g, ''); // "holstered (1)": on touch SLAAN draws and the stick tucks itself away (playtest U4)
 }
