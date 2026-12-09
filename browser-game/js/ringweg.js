@@ -14,7 +14,8 @@
 import * as G from './kaasgeo.js';
 import { PAL } from './mapstyle.js';
 import { trafficCar, repaint } from './carmix.js';
-import { buildBuildings, buildBillboards, buildTrees, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
+import { IS_PHONE } from './mobile.js';
+import { buildBuildings, buildBillboards, buildTrees, buildIndustry, farTex, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
 
 export const SC = 3; // metres per map unit
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
@@ -215,8 +216,15 @@ export function createRingweg(deps) {
     const MIXB = { abd: [['hal', 6], ['kantoor', 1.5], ['flat', 1], ['huis', 1.5]], nosh: [['flat', 3], ['hal', 3], ['huis', 3], ['kantoor', 1]], para: [['flat', 5.5], ['hal', 1.5], ['huis', 3]], lampas: [['huis', 5], ['flat', 2.5], ['hal', 1.5], ['kantoor', 1]], start: [['kantoor', 3], ['flat', 2.5], ['hal', 2], ['huis', 2.5]], pijp: [['huis', 4], ['flat', 3], ['kantoor', 2], ['hal', 1]] };
     const pickB = (r, depth) => { const L = (MIXB[r] || MIXB.start).filter(([t]) => depth < 90 || t !== 'kantoor'); let tot = 0; for (const [, w] of L) tot += w; let u = rnd() * tot; for (const [t, w] of L) { u -= w; if (u <= 0) return t; } return 'huis'; };
     const size = (t, depth) => (t === 'huis' ? [16 + rnd() * 8, 9 + rnd(), 6 + rnd() * 3] : t === 'flat' ? [22 + rnd() * 4, 10 + rnd() * 2, 2.9 * (4 + Math.floor(rnd() * 6))] : t === 'kantoor' ? [14 + rnd() * 6, 14 + rnd() * 6, 18 + rnd() * (depth > 130 ? 30 : 12)] : [20 + rnd() * 5, 16 + rnd() * 5, 8 + rnd() * 4]);
+    // bedrijventerreinen: a block of halls with its own streets behind the berm, where the quarter is one for it and no aansluiting is near
+    const zones = [], inZone = (x, z, m = 0) => zones.some((Z) => { const dx = x - Z.ox, dz = z - Z.oz, a = dx * Z.tx + dz * Z.tz, l = dx * Z.nx + dz * Z.nz; return Math.abs(a) < Z.L / 2 + m && l > -m && l < Z.D + m; });
+    for (let s = 260, side = 1; s < C.L && zones.length < 9; s += 420 + rnd() * 200, side = -side) { if (EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 330)) continue;
+      const a = cAt(s), l0 = outer(s, side) + 26, Z = { tx: a.tx, tz: a.tz, nx: side * a.rx, nz: side * a.rz, L: 230, D: 150 }; [Z.ox, Z.oz] = cPos(s, side * l0);
+      const [mx, my] = toMap(Z.ox + Z.nx * 75, Z.oz + Z.nz * 75), r = kind(mx, my); if (!['abd', 'start', 'nosh', 'para'].includes(r)) continue;
+      let bad = 0; for (const fa of [-0.45, 0, 0.45]) for (const fl of [0.1, 0.5, 0.9]) { const x = Z.ox + Z.tx * fa * Z.L + Z.nx * fl * Z.D, z = Z.oz + Z.tz * fa * Z.L + Z.nz * fl * Z.D, [qx, qy] = toMap(x, z); if (onRoad(x, z, 10) || kind(qx, qy) === 'water') bad++; }
+      if (bad <= 1 && !G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - Z.ox - Z.nx * 75, qz - Z.oz - Z.nz * 75) < (FOOT[q.kind] || 40) + 160; })) zones.push(Z); }
     const put = (x, z, depth, fx, fz) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
-      if (r === 'water' || depth < 36 || onRoad(wx, wz, 16) || G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - wx, qz - wz) < (FOOT[q.kind] || 40) + 45; })) return;
+      if (inZone(wx, wz, 14) || r === 'water' || depth < 36 || onRoad(wx, wz, 16) || G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - wx, qz - wz) < (FOOT[q.kind] || 40) + 45; })) return;
       if (rnd() >= (r === 'nosh' ? 0.6 : 0.88)) return;
       const P = PAL.roofs[r] || PAL.roofs.start, hx = wx + (rnd() - 0.5) * 3, hz = wz + (rnd() - 0.5) * 3, ry = Math.atan2(fx, fz);
       for (const t of [pickB(r, depth), 'huis']) { const [w, d, h] = size(t, depth); if (onRoad(hx, hz, Math.hypot(w, d) / 2 + 3)) continue; // (the whole footprint clear of the tarmac, not just the tile's middle)
@@ -224,12 +232,19 @@ export function createRingweg(deps) {
         const sign = (t === 'hal' && rnd() < 0.65) || (t === 'kantoor' && rnd() < 0.6) ? Math.floor(rnd() * ADS.length) : null;
         houses.push({ x: hx, z: hz, ry, type: t, w, d, h, wall, roof, sign }); break; } };
     for (let s = 0; s < C.L; s += 28) for (const side of [1, -1]) for (let l = HW + 20; l < 230; l += 28) { const [x, z] = cPos(s, side * l), a = cAt(s); put(x, z, l - HW, -side * a.rx, -side * a.rz); }
+    // the city further off (2026-12-09): plain blocks out to ~650 m, one instanced mesh, so the snelweg runs through a city and not a plain
+    const far = [], farK = new Set(), FS = IS_PHONE ? 80 : 60; for (let s = 0; s < C.L; s += FS) for (const side of [1, -1]) for (let l = 262; l < 650; l += FS) { const [x, z] = cPos(s, side * l), k = Math.round(x / FS) + ':' + Math.round(z / FS); if (farK.has(k) || rnd() < 0.3) continue; farK.add(k);
+      const [mx, my] = toMap(x, z), r = kind(mx, my); if (r === 'water' || inZone(x, z, 20) || onRoad(x, z, 24) || G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - x, qz - z) < (FOOT[q.kind] || 40) + 60; })) continue;
+      const P = PAL.roofs[r] || PAL.roofs.start, tall = rnd() < (r === 'start' || r === 'abd' ? 0.2 : 0.08); far.push([x + (rnd() - 0.5) * 10, z + (rnd() - 0.5) * 10, 18 + rnd() * 22, tall ? 30 + rnd() * 40 : 8 + rnd() * 10, 14 + rnd() * 22, rnd() * 3.14, tall ? [0xa8bccc, 0xc8ccd0, 0x8a9aa8][Math.floor(rnd() * 3)] : P[Math.floor(rnd() * P.length)]]); }
     for (const X of EXITS) { const r = X.K; for (let s = 0; s < r.L; s += 26) for (const side of [1, -1]) for (let d = 26; d < 160; d += 26) { const [x, z] = pos(r, s, side * d), a = at(r, s); put(x, z, d + 12, side * a.tz, -side * a.tx); } }
     for (let s = 6; s < C.L; s += 17) for (const side of [1, -1]) { if (rnd() < 0.3) continue; const [x, z] = cPos(s, side * (HW + 6 + rnd() * 6)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 5)) continue; trees.push({ x, z, k: 0.8 + rnd() * 0.5, kind: rnd() < 0.18 ? 2 : rnd() < 0.2 ? 1 : 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); }
     for (const X of EXITS) { const r = X.K; for (let s = 30; s < r.L; s += 19) for (const side of [1, -1]) { const a = at(r, s); if (a.y > 0.3) continue; const [x, z] = pos(r, s, side * (KHW + 3.5)), [mx, my] = toMap(x, z); if (kind(mx, my) === 'water' || onRoad(x, z, 1.5)) continue; trees.push({ x, z, k: 0.75 + rnd() * 0.4, kind: 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } }
     const T = [...tiles.values()], m4 = new THREE.Matrix4(), ti = new THREE.InstancedMesh(new THREE.PlaneGeometry(30.2, 30.2).rotateX(-Math.PI / 2), lam({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }), T.length); // (behind the grass and the tarmac in depth: no flicker far off)
     T.forEach(([x, z, c], i) => { m4.makeTranslation(x, -0.012, z); ti.setMatrixAt(i, m4); ti.setColorAt(i, c); }); ti.frustumCulled = false; ti.receiveShadow = true; root.add(ti);
+    { const I = buildIndustry(THREE, deps.kit, lam, zones, (x, z, m) => { const [qx, qy] = toMap(x, z); return !onRoad(x, z, m) && kind(qx, qy) !== 'water'; }, rnd); houses.push(...I.halls); for (const m of I.meshes) { m.frustumCulled = false; root.add(m); } root.userData.zones = zones; }
     for (const m of buildBuildings(THREE, deps.kit, lam, houses)) { m.frustumCulled = false; root.add(m); }
+    if (far.length) { const fb = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), lam({ color: 0xffffff, map: farTex(THREE) }), far.length), m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion(), c5 = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
+      far.forEach(([x, z, w, h, d, ry, c], i) => { q5.setFromAxisAngle(Y, ry); m5.compose(new THREE.Vector3(x, 0, z), q5, new THREE.Vector3(w, h, d)); fb.setMatrixAt(i, m5); fb.setColorAt(i, c5.set(c)); }); fb.frustumCulled = false; root.add(fb); }
     // (2026-12-09) the berm: grass along the whole snelweg, and inside every aansluiting from the carriageway out past each ramp, so the
     // land between an afrit and the A10 is green the Dutch way instead of bare ground with a square notch where the puntstuk ends
     const grass = []; { const A = [], B = []; for (let s = 0; s <= C.L + 0.01; s += STEP * 2) { const a = cAt(s); A.push([a.x - a.rx * (HW + 22), 0.012, a.z - a.rz * (HW + 22)]); B.push([a.x + a.rx * (HW + 22), 0.012, a.z + a.rz * (HW + 22)]); } grass.push(strip(A, B)); }

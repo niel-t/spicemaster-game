@@ -55,39 +55,76 @@ export function adAtlas(THREE) {
 }
 // a plane w x h printing ad i, moved by matrix m
 function adPlane(THREE, A, i, w, h, m) { const g = new THREE.PlaneGeometry(w, h), [u0, v0, u1, v1] = A.cell(i), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) ? u1 : u0, uv.getY(k) ? v1 : v0); g.applyMatrix4(m); return g; }
-// window textures, one window (or one bay of curtain wall) per repeat
-function facadeTex(THREE, office) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
-  if (office) { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#9ab8d0'); gr.addColorStop(0.7, '#4a6a88'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); g.fillStyle = '#e8eef2'; g.fillRect(0, 46, 64, 18); g.fillStyle = '#c8d0d8'; g.fillRect(0, 0, 3, 64); }
-  else { g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#26303a'; g.fillRect(12, 12, 40, 36); g.fillStyle = '#5a6a7a'; g.fillRect(12, 12, 40, 7); g.fillStyle = '#e8e4da'; g.fillRect(31, 12, 2, 36); g.fillStyle = '#c8c4ba'; g.fillRect(9, 48, 46, 4); }
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+// facade textures, each one repeat of a wall laid out in metres, light enough to take the building's colour as a tint
+const texCache = {};
+function canvasTex(THREE, key, w, h, draw) {
+  if (texCache[key]) return texCache[key];
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (texCache[key] = t);
 }
-// a box with its walls' UVs in metres (pw x ph a repeat), standing on y = 0
+const rndOf = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const glass = (g, x, y, w, h, r, lit) => { const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, lit ? '#f4d890' : '#4a5a6a'); gr.addColorStop(1, lit ? '#c8a050' : '#1e2630'); g.fillStyle = gr; g.fillRect(x, y, w, h);
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(x, y + h * 0.7); g.lineTo(x + w * 0.5, y); g.lineTo(x + w * 0.75, y); g.lineTo(x, y + h); g.fill(); if (r() < 0.35 && !lit) { g.fillStyle = r() < 0.5 ? '#e8e0d0' : '#c8b8a0'; g.fillRect(x, y, w * 0.28, h); g.fillRect(x + w * 0.72, y, w * 0.28, h); } };
+// brick row house: 4 bays x 3 floors in one 256x256 repeat (12.8 m x 8.7 m)
+function huisTex(THREE) { return canvasTex(THREE, 'huis', 256, 256, (g, W, H) => { const r = rndOf(11);
+  g.fillStyle = '#e4dcd2'; g.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 6) { const off = (y / 6) % 2 ? 7 : 0; for (let x = -off; x < W; x += 14) { const v = 210 + Math.floor(r() * 40); g.fillStyle = `rgb(${v},${v - 8},${v - 16})`; g.fillRect(x + 1, y + 1, 12, 4); } }
+  for (let f = 0; f < 3; f++) for (let b = 0; b < 4; b++) { const x = b * 64 + 14, y = f * 85 + 16, w = 36, h = f === 2 ? 40 : 52;
+    g.fillStyle = '#f6f4ee'; g.fillRect(x - 4, y - 4, w + 8, h + 8); glass(g, x, y, w, h, r, r() < 0.12); g.fillStyle = '#f6f4ee'; g.fillRect(x + w / 2 - 1.5, y, 3, h); g.fillRect(x, y + h * 0.3, w, 3);
+    g.fillStyle = '#8a8076'; g.fillRect(x - 6, y + h + 4, w + 12, 4); }
+  for (let b = 0; b < 4; b += 2) { g.fillStyle = ['#2a4a3a', '#5a2a22', '#1e2a44'][b % 3]; g.fillRect(b * 64 + 24, 214, 18, 42); } // doors on the ground floor
+}); }
+// galerijflat: concrete bands, windows and a balcony rail, 2 bays x 2 floors (7.2 m x 5.8 m)
+function flatTex(THREE) { return canvasTex(THREE, 'flat', 256, 256, (g, W, H) => { const r = rndOf(23);
+  g.fillStyle = '#ece8e0'; g.fillRect(0, 0, W, H);
+  for (let f = 0; f < 2; f++) { const y0 = f * 128; g.fillStyle = '#d4d0c8'; g.fillRect(0, y0 + 100, W, 28);
+    for (let b = 0; b < 2; b++) { const x0 = b * 128; glass(g, x0 + 10, y0 + 18, 70, 72, r, r() < 0.15); g.fillStyle = '#f4f2ec'; g.fillRect(x0 + 44, y0 + 18, 3, 72); glass(g, x0 + 90, y0 + 18, 28, 82, r, false); g.fillStyle = ['#c84a2a', '#2a6a9a', '#e8b030', '#4a8a4a'][Math.floor(r() * 4)]; g.fillRect(x0 + 90, y0 + 18, 28, 82); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x0 + 92, y0 + 22, 24, 74);
+      g.fillStyle = '#8a8e94'; g.fillRect(x0, y0 + 98, 128, 4); for (let k = 0; k < 128; k += 8) g.fillRect(x0 + k, y0 + 98, 2, 26); } }
+}); }
+// office curtain wall: 4 bays x 4 floors (7.2 m x 14.8 m), some panes lit, some blinds down
+function kantoorTex(THREE) { return canvasTex(THREE, 'kantoor', 256, 256, (g, W, H) => { const r = rndOf(37);
+  g.fillStyle = '#d8dee4'; g.fillRect(0, 0, W, H);
+  for (let f = 0; f < 4; f++) for (let b = 0; b < 4; b++) { const x = b * 64 + 3, y = f * 64 + 3, lit = r() < 0.2; const gr = g.createLinearGradient(x, y, x + 58, y + 50); gr.addColorStop(0, lit ? '#f0e4b8' : '#a8c4dc'); gr.addColorStop(1, lit ? '#c8b070' : '#3a5a7a'); g.fillStyle = gr; g.fillRect(x, y, 58, 50);
+    if (r() < 0.3) { g.fillStyle = 'rgba(230,230,224,.85)'; g.fillRect(x, y, 58, 12 + r() * 30); } g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x + 6, y, 8, 50); g.fillStyle = '#9aa4ae'; g.fillRect(x, y + 50, 58, 11); }
+}); }
+// bedrijfshal: vertical ribbed cladding over the whole height, a strip of windows high up, a plinth (u 4 m a repeat, v the full wall)
+function halTex(THREE) { return canvasTex(THREE, 'hal', 128, 256, (g, W, H) => { const r = rndOf(51);
+  g.fillStyle = '#e8e8e6'; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 8) { g.fillStyle = '#c8c8c6'; g.fillRect(x, 0, 2, H); g.fillStyle = '#f6f6f4'; g.fillRect(x + 3, 0, 2, H); }
+  g.fillStyle = '#bcbcba'; g.fillRect(0, 0, W, 10); for (let k = 0; k < 2; k++) glass(g, k * 64 + 4, 30, 56, 26, r, false); g.fillStyle = '#9a9a98'; g.fillRect(0, 28, W, 2); g.fillRect(0, 56, W, 2);
+  g.fillStyle = '#5a5e64'; g.fillRect(0, H - 26, W, 26);
+}); }
+// roof tiles for the pitched roofs (a 2 m repeat), and gravel for flat roofs
+function pannenTex(THREE) { return canvasTex(THREE, 'pannen', 128, 128, (g, W, H) => { const r = rndOf(71); g.fillStyle = '#d8d4d0'; g.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 16) for (let x = (y / 16) % 2 ? -8 : 0; x < W; x += 16) { const v = 190 + Math.floor(r() * 50); g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 16, y); g.lineTo(x + 16, y + 12); g.quadraticCurveTo(x + 8, y + 17, x, y + 12); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, y + 13, 16, 3); }
+}); }
+// a box with its walls' UVs in metres (pw x ph a repeat; ph 0: the whole height is one repeat), standing on y = 0
 function metricBox(THREE, w, h, d, pw, ph) {
-  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [0, 0], [0, 0], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k, [fw, fh] = dims[f]; uv.setXY(i, fw ? uv.getX(i) * fw / pw : 0.02, fh ? uv.getY(i) * fh / ph : 0.02); }
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [0, 0], [0, 0], [w, h], [w, h]], u0 = Math.floor(Math.random() * 4) * 0.25;
+  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k, [fw, fh] = dims[f]; uv.setXY(i, fw ? u0 + uv.getX(i) * fw / pw : 0.5, fh ? (ph ? uv.getY(i) * fh / ph : uv.getY(i)) : 0.5); }
   g.translate(0, h / 2, 0); return g;
 }
 // buildings: [{ x, z, ry, type: 'huis'|'flat'|'kantoor'|'hal', w, d, h, wall, roof, sign }] (local +z faces the road)
 export function buildBuildings(THREE, kit, lam, list) {
-  const A = adAtlas(THREE), kRes = kit(), kOff = kit(), kPlain = kit(), signs = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const A = adAtlas(THREE), kH = kit(), kF = kit(), kO = kit(), kHal = kit(), kRoof = kit(), kPlain = kit(), signs = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   const L = (b, lx, lz) => { const c = Math.cos(b.ry), s = Math.sin(b.ry); return [b.x + lx * c + lz * s, b.z - lx * s + lz * c]; }; // local → world
   for (const b of list) {
     const { w, d, h, ry } = b;
-    if (b.type === 'huis') { kRes.geo(metricBox(THREE, w, h, d, 3.2, 2.9), b.wall, b.x, 0, b.z, 0, ry);
+    if (b.type === 'huis') { kH.geo(metricBox(THREE, w, h, d, 12.8, 8.7), b.wall, b.x, 0, b.z, 0, ry);
       const rh = 3.2, sh = new THREE.Shape([new THREE.Vector2(-d / 2 - 0.3, 0), new THREE.Vector2(d / 2 + 0.3, 0), new THREE.Vector2(0, rh)]), rg = new THREE.ExtrudeGeometry(sh, { depth: w + 0.4, bevelEnabled: false }); rg.translate(0, 0, -(w + 0.4) / 2); rg.rotateY(Math.PI / 2);
-      kPlain.geo(rg, b.roof, b.x, h, b.z, 0, ry); }
-    else if (b.type === 'flat') { kRes.geo(metricBox(THREE, w, h, d, 3.6, 2.9), b.wall, b.x, 0, b.z, 0, ry); kPlain.box(w + 0.3, 0.5, d + 0.3, b.roof, b.x, h + 0.25, b.z, ry); }
-    else if (b.type === 'kantoor') { kOff.geo(metricBox(THREE, w, h, d, 1.8, 3.7), b.wall, b.x, 0, b.z, 0, ry); kPlain.box(w * 0.6, 3, d * 0.6, 0x8a8e94, b.x, h + 1.5, b.z, ry); }
-    else { kPlain.box(w, h, d, b.wall, b.x, h / 2, b.z, ry); // a hall: cladding
-      const [dx, dz] = L(b, w * 0.25, d / 2 + 0.05); kPlain.box(4.2, 4.2, 0.12, 0x2a2e34, dx, 2.1, dz, ry); } // and a loading door
+      const uv = rg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 2, uv.getY(k) / 2); kRoof.geo(rg, b.roof, b.x, h, b.z, 0, ry);
+      if (w > 14) { const [cx, cz] = L(b, w * 0.3, -d * 0.15); kPlain.box(0.9, 1.6, 0.9, 0x7a4a3a, cx, h + 2.6, cz, ry); } } // a chimney
+    else if (b.type === 'flat') { kF.geo(metricBox(THREE, w, h, d, 7.2, 5.8), b.wall, b.x, 0, b.z, 0, ry); kPlain.box(w + 0.3, 0.5, d + 0.3, 0x6a6a68, b.x, h + 0.25, b.z, ry);
+      const [sx, sz] = L(b, w * 0.3, 0); kPlain.box(3, 2.6, 3, 0xb8b4ac, sx, h + 1.3, sz, ry); } // the lift house on the roof
+    else if (b.type === 'kantoor') { kO.geo(metricBox(THREE, w, h, d, 7.2, 14.8), b.wall, b.x, 0, b.z, 0, ry); kPlain.box(w + 0.4, 0.6, d + 0.4, 0x8a9098, b.x, h + 0.3, b.z, ry); kPlain.box(w * 0.6, 3, d * 0.6, 0x8a8e94, b.x, h + 1.5, b.z, ry);
+      const [ex, ez] = L(b, 0, d / 2 + 1.5); kPlain.box(Math.min(8, w * 0.5), 0.4, 3, 0x5a5e64, ex, 3.6, ez, ry); } // the entrance canopy
+    else { kHal.geo(metricBox(THREE, w, h, d, 4, 0), b.wall, b.x, 0, b.z, 0, ry); kPlain.box(w + 0.3, 0.5, d + 0.3, 0x7a7e84, b.x, h + 0.25, b.z, ry); // a hall: cladding with a window strip, the roof edge
+      const nd = Math.max(1, Math.floor(w / 14)); for (let k = 0; k < nd; k++) { const [dx, dz] = L(b, -w / 2 + (k + 0.5) * w / nd, d / 2 + 0.06); kPlain.box(4.2, 4.6, 0.12, k % 2 ? 0x3a4a5a : 0x5a626a, dx, 2.3, dz, ry); } } // loading doors
     if (b.sign != null) { const top = b.type === 'kantoor' ? h + 3 : h + 0.4, sw = Math.min(w * 0.85, b.type === 'kantoor' ? 16 : 13), sh = sw / 2, [x, z] = L(b, 0, d / 2 - 1.2);
       kPlain.box(sw + 0.3, sh + 1.2, 0.35, 0x2a2e34, x, top + sh / 2 + 0.45, z, ry); // the frame, down to the roof
       const [fx, fz] = L(b, 0, d / 2 - 1.2 + 0.19); q.setFromAxisAngle(up, ry); m4.compose(new THREE.Vector3(fx, top + sh / 2 + 0.9, fz), q, one); signs.push(adPlane(THREE, A, b.sign, sw, sh, m4)); }
   }
-  const out = [], res = facadeTex(THREE, false), off = facadeTex(THREE, true);
-  const a = kRes.build(lam({ vertexColors: true, map: res })), b = kOff.build(lam({ vertexColors: true, map: off, emissive: 0x0a1018 })), c = kPlain.build(lam({ vertexColors: true }));
-  for (const m of [a, b, c]) if (m) { m.castShadow = !IS_PHONE; m.receiveShadow = true; out.push(m); } // (a phone skips their shadow pass: 2,600 buildings)
+  const out = [], mats = [[kH, { map: huisTex(THREE) }], [kF, { map: flatTex(THREE) }], [kO, { map: kantoorTex(THREE), emissive: 0x0a1018 }], [kHal, { map: halTex(THREE) }], [kRoof, { map: pannenTex(THREE) }], [kPlain, {}]];
+  for (const [k, o] of mats) { const m = k.build(lam({ vertexColors: true, ...o })); if (m) { m.castShadow = !IS_PHONE; m.receiveShadow = true; out.push(m); } } // (a phone skips their shadow pass: 2,600 buildings)
   if (signs.length) out.push(new THREE.Mesh(mergeGeos(THREE, signs), lam({ map: A.tex, emissive: 0xffffff, emissiveMap: A.tex, emissiveIntensity: 0.22 })));
   return out;
 }
@@ -117,3 +154,37 @@ function mergeGeos(THREE, geos) { let nv = 0, ni = 0; for (const g of geos) { nv
   const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni); let ov = 0, oi = 0;
   for (const g of geos) { P.set(g.attributes.position.array, ov * 3); N.set(g.attributes.normal.array, ov * 3); U.set(g.attributes.uv.array, ov * 2); const ix = g.index.array; for (let k = 0; k < ix.length; k++) I[oi + k] = ix[k] + ov; ov += g.attributes.position.count; oi += ix.length; g.dispose(); }
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(U, 2)); out.setIndex(new THREE.BufferAttribute(I, 1)); return out; }
+// bedrijventerreinen (2026-12-09): a block of halls behind the berm with its own streets, parking, fences, a chimney, silos and
+// tanks, readable from the A10 and from afar. zones: [{ ox, oz, tx, tz, nx, nz, L, D }] a frame (o the near middle, t along the
+// snelweg, n away from it, L long and D deep). Returns the halls (for buildBuildings, facing the snelweg) and the yard meshes.
+export function buildIndustry(THREE, kit, lam, zones, clear, rnd) {
+  const K = kit(), halls = [], CARS = [0xe8e8e6, 0x1a1c20, 0x8a9098, 0x2a3a5a, 0xb8bcc2, 0x9a2a22, 0x3a4a3a];
+  for (const Z of zones) {
+    const P = (a, l) => [Z.ox + Z.tx * a + Z.nx * l, Z.oz + Z.tz * a + Z.nz * l], ry = Math.atan2(-Z.nx, -Z.nz), ra = Math.atan2(Z.tx, Z.tz); // ry: facing the snelweg; ra: along it
+    const slab = (a, l, la, ll, y, col) => { const [x, z] = P(a, l); if (!clear(x, z, Math.hypot(la, ll) / 2)) return false; K.box(ll, 0.04, la, col, x, y, z, ra); return true; }; // la along, ll across
+    slab(0, Z.D / 2, Z.L, Z.D, 0.02, 0xb8b6b0); // the paved yard
+    const spine = Z.D * 0.5; slab(0, spine, Z.L, 9, 0.05, 0x4a4c50); // the main street along, dashed down the middle
+    for (let a = -Z.L / 2 + 4; a < Z.L / 2 - 4; a += 9) slab(a, spine, 3, 0.15, 0.08, 0xf2f2ee);
+    for (const a of [-Z.L / 2 + 6, Z.L / 2 - 6]) slab(a, Z.D / 2, 9, Z.D, 0.055, 0x4a4c50); // and a street down each end, out to the snelweg side
+    for (const [lo, hi] of [[10, spine - 6], [spine + 6, Z.D - 6]]) { // two rows of halls, each with its yard and a car park in front
+      let a = -Z.L / 2 + 14; while (a < Z.L / 2 - 20) { const w = 34 + rnd() * 26, d = Math.min(hi - lo - 14, 30 + rnd() * 14), h = 8 + rnd() * 7, ac = a + w / 2; if (ac + w / 2 > Z.L / 2 - 12) break;
+        const lc = hi - d / 2 - 1, [x, z] = P(ac, lc); if (clear(x, z, Math.hypot(w, d) / 2 + 2)) {
+          halls.push({ x, z, ry, type: 'hal', w, d, h, wall: [0xd8dce0, 0x8a9aa8, 0x3a6a9a, 0xe8e4da, 0x6a7a6a, 0xa84a32, 0xc8c8c0, 0x2a4a3a][Math.floor(rnd() * 8)], sign: rnd() < 0.8 ? Math.floor(rnd() * ADS.length) : null });
+          const pl = lc - d / 2 - 6; if (slab(ac, pl, w - 4, 10, 0.06, 0x5a5c60)) for (let k = -w / 2 + 4; k < w / 2 - 4; k += 2.6) { slab(ac + k, pl, 0.12, 9, 0.09, 0xf2f2ee); // parking bays
+            if (rnd() < 0.55) { const [cx, cz] = P(ac + k + 1.3, pl + (rnd() < 0.5 ? -2.2 : 2.2)), c = CARS[Math.floor(rnd() * CARS.length)]; K.box(1.8, 0.8, 4.2, c, cx, 0.55, cz, ra + Math.PI / 2); K.box(1.6, 0.6, 2.2, 0x2a3038, cx, 1.2, cz, ra + Math.PI / 2); } }
+          if (rnd() < 0.5) { const [tx2, tz2] = P(ac + w / 2 - 8, lc + d / 2 + 6); if (clear(tx2, tz2, 8)) { K.box(2.5, 3.6, 12, [0xe8e8e6, 0x2a5a9a, 0xc84a2a][Math.floor(rnd() * 3)], tx2, 2.3, tz2, ra + Math.PI / 2); K.box(2.5, 2.8, 2.6, 0xd8d8d6, ...P(ac + w / 2 - 15.5, lc + d / 2 + 6).flatMap((v, i) => (i ? [1.9, v] : [v])), ra + Math.PI / 2); } } } // a trailer at the back dock
+        a += w + 8 + rnd() * 6; } }
+    const fence = (a0, l0, a1, l1) => { const n = Math.ceil(Math.hypot(a1 - a0, l1 - l0) / 12); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, a = a0 + (a1 - a0) * f, l = l0 + (l1 - l0) * f, [x, z] = P(a, l); if (clear(x, z, 1)) { K.box(0.06, 1.8, 12, 0x3e5a44, x, 0.9, z, Math.atan2(Z.tx * (a1 - a0) + Z.nx * (l1 - l0), Z.tz * (a1 - a0) + Z.nz * (l1 - l0))); K.cyl(0.05, 0.05, 1.9, 0x2e4434, x, 0.95, z, 4); } } };
+    fence(-Z.L / 2 + 12, 2, Z.L / 2 - 12, 2); fence(-Z.L / 2 + 12, Z.D, Z.L / 2 - 12, Z.D); // along the snelweg side and the back
+    const pick = rnd(); // one landmark per terrein, seen from far off
+    { const [x, z] = P(Z.L / 2 - 20, Z.D - 14); if (pick < 0.4 && clear(x, z, 6)) { const H = 38 + rnd() * 20; for (let k = 0; k < 6; k++) K.cyl(1.5 - k * 0.12, 1.6 - k * 0.12, H / 6, k % 2 ? 0xc83a2a : 0xf2f0ec, x, H / 12 + k * H / 6, z, 10); } // a red and white chimney
+      else if (pick < 0.75) { for (let k = 0; k < 4; k++) { const [sx, sz] = P(Z.L / 2 - 30 + k * 7, Z.D - 12); if (!clear(sx, sz, 4)) continue; K.cyl(3.2, 3.2, 20, 0xd8dade, sx, 10, sz, 12); K.cyl(0.2, 3.2, 2.5, 0xb8bcc2, sx, 21.25, sz, 12); } const [bx, bz] = P(Z.L / 2 - 19.5, Z.D - 12); K.box(1.2, 1.2, 28, 0x8a8e94, bx, 22, bz, ra); } // silos with a conveyor along the tops
+      else for (let k = 0; k < 3; k++) { const [sx, sz] = P(Z.L / 2 - 26 + k * 15, Z.D - 14); if (clear(sx, sz, 7)) { K.cyl(6.5, 6.5, 9, 0xeef0f2, sx, 4.5, sz, 16); K.cyl(6.6, 6.6, 0.6, 0x9aa0a6, sx, 9.1, sz, 16); } } } // tanks
+    for (let a = -Z.L / 2 + 20; a < Z.L / 2 - 10; a += 30) { const [x, z] = P(a, spine + 5.5); if (clear(x, z, 1)) { K.cyl(0.1, 0.14, 9, 0x8a8e94, x, 4.5, z, 5); K.box(0.4, 0.15, 1.6, 0xf4f0d8, x, 9, z, ra + Math.PI / 2); } } // street lamps
+  }
+  const m = K.build(lam({ vertexColors: true })); if (m) { m.receiveShadow = true; m.castShadow = !IS_PHONE; }
+  return { halls, meshes: m ? [m] : [] };
+}
+// far-off blocks: a grid of windows over a whole (unit) box face, read from a distance only
+export function farTex(THREE) { return canvasTex(THREE, 'far', 64, 64, (g, W, H) => { const r = rndOf(91); g.fillStyle = '#f0ece6'; g.fillRect(0, 0, W, H);
+  for (let y = 4; y < H - 4; y += 8) for (let x = 3; x < W - 3; x += 8) { g.fillStyle = r() < 0.12 ? '#e8c878' : r() < 0.5 ? '#4a5866' : '#5e6c7a'; g.fillRect(x, y, 5, 5); } }); }
