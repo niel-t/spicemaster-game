@@ -1,5 +1,6 @@
 // Spice Master Eddy: Chapter 0, Kipkruidenkwartier.
 // Neon Vice-style top-down browser game: three.js, PS2-style low-poly people with photo faces.
+import { createSky, SKY_BG, SKY_FOG } from './lucht.js';
 import { fonts } from './fontstyle.js'; // first: picks Aero or classic fonts before anything draws
 import * as snel from './snelreis.js'; // Snelreis: Mo's chauffeur drives, priced by the km (2026-12-07)
 import { transit } from './transit.js'; // every jump between places: the cover, the loading card, the warm-up (js/transit.js)
@@ -185,9 +186,10 @@ const scene = new THREE.Scene();
 const lightPool = createLightPool(scene);
 createFpsMeter(renderer, autoQ);
 installCharacters(scene); // Neon Vice-style skinned characters pose themselves right before each render
-scene.background = new THREE.Color(0xf0b4b8);
-scene.fog = new THREE.Fog(0xf0b4b8, 70, 140);
+scene.background = new THREE.Color(SKY_BG); // (2026-12-09) a blue Dutch sky with clouds (js/lucht.js), no more pink
+scene.fog = new THREE.Fog(SKY_FOG, 70, 140);
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.5, 300);
+const lucht = createSky(THREE, scene);
 // behind a loading cover: compile what the new place will draw, off the main thread (KHR_parallel_shader_compile), before
 // the cover lifts. Only what is shown and near the view: the whole scene would compile every hidden district and level
 // against the wrong lights. One frame first, so the new place has placed its camera and lit its own lights. (fps hitch fix)
@@ -4359,6 +4361,7 @@ function tick(ts) {
   }
   skipHiddenMatrices();
   // the painted city covers the street on the title screen: keep the 3D scene warm with an occasional frame
+  if (lucht) lucht.update(camera, dt);
   if (!warmHold && !(state.step === 'title' && titleCity && titleCity.ready && (++titleSkip % 20))) { rootCull.begin(); try { post.render(scene, camera); } finally { rootCull.end(); } } // off-screen roots skip the render (js/rootcull.js)
   balloons.sync(state.step === 'title' ? null : scene, camera);
   requestAnimationFrame(tick);
