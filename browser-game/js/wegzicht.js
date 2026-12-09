@@ -230,3 +230,41 @@ export function makeBackdrop(THREE, R = 272, H = 72) {
       c.copy(f.color).lerp(scene.background && scene.background.isColor ? scene.background : f.color, 0.25); mat.color.copy(c); } };
   return m;
 }
+// geluidsschermen (2026-12-09, Tristan: "sound walls next to the highway like around the ring roads, inspired by real life").
+// The A10 kinds: houtvezelbeton panels with a metre of glass on top and klimop up the lower part (the new A10 Noord screens),
+// all-glass screens on a concrete plinth (where the ring crosses water or a road), the older aluminium cassette screens with
+// coloured posts, and earth walls with grass. runs: [{ pts: [[x, z, nx, nz]...] (n towards the road), type: 'beton' | 'glas' |
+// 'cassette' | 'wal', h, col, ivy }]. A post every 5 m; everything merged per material (six meshes for the whole ring).
+function wallTex(THREE, kind) { return canvasTex(THREE, 'wall' + kind, 128, 128, (g, W, H) => { const r = rndOf(kind === 'beton' ? 201 : kind === 'cassette' ? 203 : 205);
+  if (kind === 'beton') { g.fillStyle = '#e4ddd2'; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 6) { const v = 200 + Math.floor(r() * 40); g.fillStyle = `rgb(${v},${v - 6},${v - 14})`; g.fillRect(x, 0, 4, H); } // the wood-fibre relief, in vertical ribs
+    for (let k = 0; k < 300; k++) { g.fillStyle = r() < 0.5 ? 'rgba(90,80,60,.18)' : 'rgba(255,250,240,.2)'; g.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2); } g.fillStyle = '#7a7268'; g.fillRect(0, 0, 2, H); g.fillRect(0, 0, W, 2); } // a seam at each panel
+  else if (kind === 'cassette') { g.fillStyle = '#eef0f2'; g.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 32) { g.fillStyle = '#c4c8cc'; g.fillRect(0, y, W, 3); g.fillStyle = '#fafbfc'; g.fillRect(0, y + 3, W, 2); g.fillStyle = 'rgba(80,90,100,.25)'; for (let x = 4; x < W; x += 6) for (let yy = y + 9; yy < y + 28; yy += 6) g.fillRect(x, yy, 2, 2); } } // horizontal cassettes, perforated
+  else { g.clearRect(0, 0, W, H); for (let k = 0; k < 520; k++) { const x = r() * W, y = H * Math.pow(r(), 0.7), s = 3 + r() * 6, v = r(); g.fillStyle = v < 0.4 ? '#2e5a26' : v < 0.8 ? '#4a7a34' : '#6a9a44'; g.beginPath(); g.ellipse(x, H - y, s, s * 0.7, r() * 3, 0, 7); g.fill(); } } // klimop: thick at the foot, thinning upwards
+}); }
+// a vertical ribbon along pts from y0 to y1 (lifted by off towards the road), u in metres / uPer, v 0..1
+function ribbon(THREE, pts, y0, y1, uPer, off = 0, lean = 0) { const P = [], U = [], I = []; let acc = 0;
+  pts.forEach((p, k) => { if (k) acc += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]); const ox = p[2] * off, oz = p[3] * off, lx = p[2] * lean, lz = p[3] * lean; P.push(p[0] + ox, y0, p[1] + oz, p[0] + ox + lx, y1, p[1] + oz + lz); U.push(acc / uPer, 0, acc / uPer, 1);
+    if (k) { const a = (k - 1) * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; }
+export function buildSoundWalls(THREE, kit, lam, runs) {
+  const kB = kit(), kC = kit(), kI = kit(), kP = kit(), kW = kit(), glass = [];
+  for (const R of runs) { const { pts, h } = R; if (pts.length < 2) continue;
+    if (R.type === 'wal') { const w = h * 1.5; kW.geo(ribbonSlope(THREE, pts, h, w), R.col || 0x6f8f52, 0, 0, 0); if (R.top) { kB.geo(ribbon(THREE, pts, h - 0.2, h + 2, 5, -w), 0xd8d0c4, 0, 0, 0); } continue; } // an earth wall, sometimes with a low screen on its crown
+    const lean = R.type === 'cassette' ? 0.5 : 0; // the old screens bend over the road at the top
+    if (R.type === 'beton') { kB.geo(ribbon(THREE, pts, 0, h - 1, 5), R.col || 0xe8e0d4, 0, 0, 0); glass.push(ribbon(THREE, pts, h - 1, h, 5)); kP.geo(ribbon(THREE, pts, h - 1.08, h - 0.95, 5, 0.06), 0x6a6e74, 0, 0, 0); }
+    else if (R.type === 'glas') { kB.geo(ribbon(THREE, pts, 0, 0.7, 5), 0xc8c4bc, 0, 0, 0); glass.push(ribbon(THREE, pts, 0.7, h, 5)); }
+    else { kC.geo(ribbon(THREE, pts, 0, h, 5, 0, lean), R.col || 0xd8dce0, 0, 0, 0); }
+    if (R.type !== 'cassette') kP.geo(ribbon(THREE, pts, h - 0.02, h + 0.1, 5, 0.04), 0x6a6e74, 0, 0, 0); // the aluminium cap along the top
+    if (R.ivy) kI.geo(ribbon(THREE, pts, 0, Math.min(3, h - 1), 2.5, 0.07), 0xffffff, 0, 0, 0);
+    let acc = 0, next = 0; for (let k = 0; k < pts.length; k++) { if (k) acc += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); if (acc < next) continue; next = acc + 5; const p = pts[k], ry = Math.atan2(p[2], p[3]);
+      kP.box(0.22, h + 0.15, 0.3, R.type === 'cassette' ? R.post || 0x3a7a5a : 0x5a5e64, p[0] + p[2] * 0.12 + p[2] * lean * 0.5, (h + 0.15) / 2, p[1] + p[3] * 0.12 + p[3] * lean * 0.5, ry, R.type === 'cassette' ? -Math.atan2(lean, h) : 0); } } // the steel H-posts on the road side
+  const out = [], add = (k, o) => { const m = k.build(lam({ vertexColors: true, side: THREE.DoubleSide, ...o })); if (m) { m.receiveShadow = true; m.castShadow = !IS_PHONE; out.push(m); } return m; };
+  add(kB, { map: wallTex(THREE, 'beton') }); add(kC, { map: wallTex(THREE, 'cassette') }); add(kP, {}); add(kW, {});
+  const iv = add(kI, { map: wallTex(THREE, 'ivy'), alphaTest: 0.5 }); if (iv) iv.castShadow = false;
+  if (glass.length) { const gm = new THREE.Mesh(mergeGeos(THREE, glass.map((g) => { g.setAttribute('normal', g.getAttribute('normal')); return g; })), new THREE.MeshLambertMaterial({ color: 0x8ab8b4, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })); gm.renderOrder = 2; out.push(gm); }
+  return out;
+}
+// an earth wall's cross-section swept along pts: up from the road side, a flat crown, down the far side (w the base half-width)
+function ribbonSlope(THREE, pts, h, w) { const P = [], I = [], prof = [[0, 0], [w * 0.8, h], [w * 1.2, h], [w * 2, 0]];
+  pts.forEach((p, k) => { for (const [d, y] of prof) P.push(p[0] - p[2] * d, y, p[1] - p[3] * d); if (k) { const a = (k - 1) * 4, b = k * 4; for (let j = 0; j < 3; j++) I.push(a + j, b + j, a + j + 1, a + j + 1, b + j, b + j + 1); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }

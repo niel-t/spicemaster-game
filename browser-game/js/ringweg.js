@@ -15,7 +15,7 @@ import * as G from './kaasgeo.js';
 import { PAL } from './mapstyle.js';
 import { trafficCar, repaint } from './carmix.js';
 import { IS_PHONE } from './mobile.js';
-import { buildBuildings, buildBillboards, buildTrees, buildIndustry, makeBackdrop, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
+import { buildBuildings, buildBillboards, buildTrees, buildIndustry, makeBackdrop, buildSoundWalls, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
 
 export const SC = 3; // metres per map unit
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
@@ -276,6 +276,15 @@ export function createRingweg(deps) {
     for (let s = 40; s < C.L; s += 230) for (const side of [1, -1]) { if (rnd() > 0.32 || EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 300)) continue; const n = 12 + Math.floor(rnd() * 18), l0 = HW + 15 + rnd() * 5;
       for (let i = 0; i < n; i++) { const si = s + i * 7.5, [x, z] = cPos(si, side * (Math.max(l0, outer(si, side) + 12))), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 4)) continue; trees.push({ x, z, k: 0.9 + rnd() * 0.25, kind: 1, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } }
     for (const m of buildTrees(THREE, deps.kit, trees)) root.add(m);
+    // (2026-12-09) geluidsschermen: along the rail wherever homes are near (not past the bedrijventerreinen), in stretches of
+    // 150-450 m, each of one real A10 kind; open at every aansluiting (the rail's own gaps, 25 m back)
+    const walls = [], WL = HW + 2.6, KINDS = { lampas: ['beton', 'beton', 'glas', 'wal'], pijp: ['beton', 'glas', 'cassette'], start: ['beton', 'cassette', 'glas', 'wal'], para: ['cassette', 'wal', 'beton'], nosh: ['wal', 'beton', 'cassette'], abd: ['wal', 'wal', 'beton'] };
+    for (const side of [1, -1]) for (const [a0, b0] of RAILS[side]) { let s = a0 + 25; while (s < b0 - 60) { const len = Math.min(b0 - 25 - s, 150 + rnd() * 300), mid = s + len / 2, [mx, my] = toMap(...cPos(mid, side * (WL + 60))), r = kind(mx, my);
+        const homes = r !== 'water' && !inZone(...cPos(mid, side * (WL + 40)), 10) && (r !== 'abd' || rnd() < 0.6), crossing = (() => { const [qx, qy] = toMap(...cPos(mid, side * (WL + 8))); return kind(qx, qy) === 'water'; })();
+        if (homes && len > 60 && rnd() < 0.92) { const L = KINDS[r] || KINDS.start, t = crossing ? 'glas' : L[Math.floor(rnd() * L.length)], pts = []; for (let q = s; q <= s + len + 0.01; q += 4) { const a = cAt(q), [x, z] = cPos(q, side * WL); pts.push([x, z, -side * a.rx, -side * a.rz]); }
+          walls.push({ side, s0: s, len, pts, type: t, h: t === 'wal' ? 4 + rnd() * 1.5 : t === 'glas' ? 4 + rnd() * 2 : 5 + rnd() * 2, col: t === 'beton' ? [0xe8e0d4, 0xd8d4cc, 0xe4d8c4][Math.floor(rnd() * 3)] : t === 'cassette' ? [0xd8dce0, 0xc8d0c8, 0xb8c4cc][Math.floor(rnd() * 3)] : 0x6f8f52, post: [0x3a7a5a, 0x2a5a8a, 0x8a4a3a][Math.floor(rnd() * 3)], ivy: t === 'beton' && rnd() < 0.6, top: t === 'wal' && rnd() < 0.4 }); }
+        s += len + 12 + rnd() * 40; } }
+    for (const m of buildSoundWalls(THREE, deps.kit, lam, walls)) { m.frustumCulled = false; root.add(m); } root.userData.walls = walls.map((w) => [w.side, Math.round(w.s0), Math.round(w.len), w.type]);
     // reclamemasten: a two-sided screen on a mast every ~700 m, on alternate sides, clear of the aansluitingen
     const masts = []; let ai = 0; for (let s = 300, side = 1; s < C.L; s += 380 + rnd() * 140, side = -side) { if (EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 190)) continue;
       const a = cAt(s), [x, z] = cPos(s, side * (outer(s, side) + 10)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 8) || houses.some((b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(b.w, b.d) / 2 + 3)) continue;
