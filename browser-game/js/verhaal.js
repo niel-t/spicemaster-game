@@ -73,7 +73,7 @@ export function createVerhaal(deps) {
       return [
         { t: 'Talk to <b>Freddy Sr.</b> in the warehouse', done: i > ORDER.indexOf('talk') },
         { t: 'Sell Pa\'s old shoarma junk on <b>Kaasplaats</b>', done: i > ORDER.indexOf('sell') },
-        { t: 'Buy a mixing table and hire your first <b>Naknik</b>', done: !!state.table && (state.naknik | 0) > 0 && i > ORDER.indexOf('hire') },
+        { t: state.table ? 'Hire your first <b>Naknik</b> on the PC' : 'Buy a mixing table and hire your first <b>Naknik</b>', done: !!state.table && ((state.naknik | 0) > 0 || !!state.firstSale) && i > ORDER.indexOf('hire') }, // firstSale: hired once already (a lost siege can take every Naknik; the story card fell back to the Proloog)
         { t: 'Mix the first batch and sell it to <b>Shoarma Schmatzel</b>', done: i > ORDER.indexOf('batch') },
         { t: 'Say goodbye to Pa', done: i > ORDER.indexOf('dad2') },
         { t: 'Get a Maboota from <b>The Russian</b>', done: state.step === 'free' },
