@@ -35,9 +35,9 @@ export default dock({
     neon: { hall: 0xf2c14e, office: 0xe8a33d, kiosk: 0xf2c14e, red: 0xc2412d },
     lights: [[6, 21, 0xd8ccb0, 1.3], [6, 4, 0xe8a33d, 1.4], [18, 5, 0xffc860, 1.8], [30, 5, 0xffc860, 1.8], [40, 6, 0xffc860, 1.6], [18, 14, 0xffc860, 1.7], [30, 14, 0xffc860, 1.7], [40, 13, 0xffc860, 1.6], [38, 21, 0xc2412d, 1.3], [8, 27, 0xd8a83a, 0.9]],
     spawns: [
-      [3, 23, 'makarov', 0, 'kiosk'], [9, 21, 'bat', -Math.PI / 2, 'kiosk'],
+      [2.5, 20.5, 'makarov', Math.PI / 2, 'kiosk'], [10.5, 20.5, 'bat', -Math.PI / 2, 'kiosk'], // the back of the kiosk, 10 m from the arrival: at 3,23 and 9,21 they saw Eddy through the glass front the moment he stepped out (gameplay audit G2)
       [7, 4, 'shotgun', Math.PI, 'office', true], [2, 5, 'makarov', Math.PI / 2, 'office'],
-      [21, 6, 'makarov', Math.PI, 'hall', false, { shield: true }], [27, 7, 'bat', Math.PI / 2, 'hall'], [34, 6, 'makarov', -Math.PI / 2, 'hall'], [40, 12, 'shotgun', -Math.PI / 2, 'hall'], [20, 12, 'makarov', Math.PI / 2, 'hall'],
+      [21, 6, 'makarov', Math.PI, 'hall', false, { shield: true }], [27, 7, 'bat', Math.PI / 2, 'hall'], [34, 6, 'makarov', -Math.PI / 2, 'hall'], [40, 14.3, 'shotgun', -Math.PI / 2, 'hall'], [20, 14.3, 'makarov', Math.PI / 2, 'hall'], // out of the crane's sweep (z 9.3-13.7): at z 12 it floored them in the first seconds, and a floored guard gets up hunting Eddy across the map (gameplay audit G2)
       [28, 16, 'bat', Math.PI, 'hall'], [34, 14, 'makarov', Math.PI, 'hall', false, { shield: true }], [6, 14, 'bat', Math.PI / 2, 'hall'], [44, 5, 'makarov', -Math.PI / 2, 'hall'],
       [16, 21, 'makarov', Math.PI / 2, 'bay'], [28, 20.5, 'shotgun', Math.PI, 'bay'],
       [36, 21, 'makarov', Math.PI / 2, 'red'], [42, 22, 'bat', -Math.PI / 2, 'red'],
