@@ -205,3 +205,28 @@ export function buildIndustry(THREE, kit, lam, zones, clear, rnd) {
 // far-off blocks: a grid of windows over a whole (unit) box face, read from a distance only
 export function farTex(THREE) { return canvasTex(THREE, 'far', 64, 64, (g, W, H) => { const r = rndOf(91); g.fillStyle = '#f0ece6'; g.fillRect(0, 0, W, H);
   for (let y = 4; y < H - 4; y += 8) for (let x = 3; x < W - 3; x += 8) { g.fillStyle = r() < 0.12 ? '#e8c878' : r() < 0.5 ? '#4a5866' : '#5e6c7a'; g.fillRect(x, y, 5, 5); } }); }
+// (2026-12-09, Tristan: "everything you can see from driving should be filled, distant buildings as a background") the skyline
+// all round the horizon: a ring of city silhouettes just inside the camera's far plane, out of the fog's reach but tinted with
+// the fog's colour every frame (follow()), so past the last real building the town carries on in the haze instead of ending
+// in a pink void. Two layers in one texture: a pale far one (towers, cranes, a spire, chimneys) and a darker nearer roofline.
+export function makeBackdrop(THREE, R = 272, H = 72) {
+  const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 256; const g = cv.getContext('2d'), r = rndOf(131), W = cv.width, BOT = 256;
+  const block = (x, w, h, c) => { g.fillStyle = c; g.fillRect(x, BOT - h, w, h); };
+  for (let x = 0; x < W;) { const w = 10 + r() * 34, h = 40 + r() * 70 + (r() < 0.12 ? 60 + r() * 50 : 0); block(x, w, h, '#d4d4d4'); x += w + (r() < 0.2 ? r() * 12 : 0); } // the far layer
+  for (let k = 0; k < 7; k++) { const x = r() * W; g.fillStyle = '#c8c8c8'; if (k % 3 === 0) { g.fillRect(x, BOT - 210, 3, 210); g.fillRect(x - 40, BOT - 210, 90, 3); g.fillRect(x + 45, BOT - 210, 2, 40); } // a crane
+    else if (k % 3 === 1) { g.beginPath(); g.moveTo(x, BOT - 200); g.lineTo(x + 8, BOT - 120); g.lineTo(x - 8, BOT - 120); g.fill(); g.fillRect(x - 10, BOT - 120, 20, 120); } // a spire
+    else { g.fillRect(x, BOT - 190, 7, 190); } } // a chimney
+  for (let x = 0; x < W;) { const w = 14 + r() * 40, h = 18 + r() * 42, c = r() < 0.5 ? '#b4b4b4' : '#a8a8a8'; block(x, w, h, c);
+    if (r() < 0.55) { g.beginPath(); g.moveTo(x, BOT - h); g.lineTo(x + w / 2, BOT - h - w * 0.45); g.lineTo(x + w, BOT - h); g.fill(); } // gables
+    g.fillStyle = 'rgba(255,240,200,.35)'; for (let y = BOT - h + 6; y < BOT - 6; y += 8) for (let wx = x + 3; wx < x + w - 4; wx += 6) if (r() < 0.18) g.fillRect(wx, y, 2, 3);
+    x += w; }
+  for (let x = 0; x < W; x += 6) { const h = 6 + r() * 10; g.fillStyle = '#9a9a9a'; g.beginPath(); g.arc(x, BOT - h * 0.4, h, Math.PI, 0); g.fill(); } // the tree line in front
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(3, 1); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const geo = new THREE.CylinderGeometry(R, R, H, 72, 1, true); geo.translate(0, H / 2 - 3, 0);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.BackSide, fog: false, depthWrite: true });
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -1; m.castShadow = false; m.receiveShadow = false;
+  const c = new THREE.Color();
+  m.userData.follow = (x, y, z, scene) => { m.position.set(x, y, z); const f = scene && scene.fog; if (f) { m.scale.setScalar(Math.max(40, Math.min(R, f.far + 10)) / R); // just past the fog's end: whatever is nearer is still (faintly) seen, whatever is further is behind it
+      c.copy(f.color).lerp(scene.background && scene.background.isColor ? scene.background : f.color, 0.25); mat.color.copy(c); } };
+  return m;
+}

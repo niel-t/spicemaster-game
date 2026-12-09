@@ -11,6 +11,7 @@
 import { buildRotondes, buildGiveWays, DIMS } from './rotonde.js';
 import { buildLights, phase as lightPhase } from './stoplicht.js';
 import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, letters } from './landmarks.js';
+import { makeBackdrop } from './wegzicht.js'; // (2026-12-09) the hazy skyline past the district's last houses
 import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
 
 export const WIJKEN = {
@@ -472,13 +473,14 @@ export function createWijk(deps) {
     if (!T) return; const from = T.W.name, J = T.job && T.job.aboard && !T.job.done ? T.job : null;
     deps.fadeTo(() => { quit(); deps.trip({ from, to: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', theme: dest || (from === 'Schiptagat' ? 'air' : 'lampas'), ...(x.jump ? { jump: true } : {}), onDone: (res) => { if (J) { J.done = true; if (J.onHome) J.onHome(res); } else if (dest && res && res.arrived && !res.air) enter(dest, { drive: true, speed: res.speed }); } }); }, 0, x.jump ? null : { kicker: `${T.W.road || 'A10'} · oprit`, title: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', sub: `from ${from}`, theme: 'snelweg', art: `${T.W.road || 'A10'}|${dest ? WIJKEN[dest].name : 'Kipkruiden'}`, tips: 'drive' });
   }
-  function quit() { const t = T; if (!t) return; deps.dismount(); T = null; target = null; back = null; atOprit = false; setVis(t, false); if (t.fig) t.fig.visible = false; if (van) { van.visible = false; vanSol.off = true; } deps.setBounds(null); deps.route(null); deps.goHome(); deps.setArea('KAASLAND · KIPKRUIDENKWARTIER'); deps.snapCam(); }
+  let skyline = null;
+  function quit() { const t = T; if (!t) return; if (skyline) skyline.visible = false; deps.dismount(); T = null; target = null; back = null; atOprit = false; setVis(t, false); if (t.fig) t.fig.visible = false; if (van) { van.visible = false; vanSol.off = true; } deps.setBounds(null); deps.route(null); deps.goHome(); deps.setArea('KAASLAND · KIPKRUIDENKWARTIER'); deps.snapCam(); }
   const bounds = (t) => ({ x0: t.O.x + t.rect.x0, x1: t.O.x + t.rect.x1, z0: t.O.z + t.rect.z0, z1: t.O.z + t.rect.z1 });
   // arrive in a district (after the afrit). o.target: the joint Eddy came for (its door gets the route arrow)
   function enter(key, o = {}) {
     if (!WIJKEN[key] || T) return false;
     const t = towns[key] || build(key); setVis(t, true); T = t; target = o.target || null; back = null;
-    placeVan(t); deps.setBounds(bounds(t));
+    placeVan(t); deps.setBounds(bounds(t)); if (!skyline) { skyline = makeBackdrop(THREE); scene.add(skyline); } skyline.visible = true;
     player.visible = true; player.position.set(van.position.x + 0.4, 0, van.position.z + 2.4); player.rotation.set(0, 0, 0);
     if (o.drive) { deps.mount(veh); if (deps.riding() === veh) veh.B.v = Math.max(5, Math.min(11, (o.speed || 0) * 0.6)); } // off the afrit, still at the wheel, still rolling (2026-12-09: with some of the speed it came in at)
     deps.snapCam();
@@ -506,6 +508,7 @@ export function createWijk(deps) {
     }
     // the oprit: drive the Oofmobiel onto the yellow patch (west end of the first street in a district town; east end at Schiptagat and Almere)
     if (T.W.custom) airJob(dt);
+    if (skyline) { const r = deps.riding && deps.riding(), p = r && van ? van.position : player.position; skyline.userData.follow(p.x, 0, p.z, scene); }
     if (T.spins) for (const [m, v] of T.spins) m.rotation.z += v * dt;
     if (T.lights) T.lights.tick();
     const near = deps.riding() === veh && Math.abs(veh.B.x - (T.O.x + T.oprit.x)) < 3.2 && Math.abs(veh.B.z - (T.O.z + T.oprit.z)) < 3.2;

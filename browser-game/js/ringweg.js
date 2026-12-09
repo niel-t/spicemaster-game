@@ -15,7 +15,7 @@ import * as G from './kaasgeo.js';
 import { PAL } from './mapstyle.js';
 import { trafficCar, repaint } from './carmix.js';
 import { IS_PHONE } from './mobile.js';
-import { buildBuildings, buildBillboards, buildTrees, buildIndustry, farTex, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
+import { buildBuildings, buildBillboards, buildTrees, buildIndustry, makeBackdrop, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
 
 export const SC = 3; // metres per map unit
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
@@ -253,11 +253,7 @@ export function createRingweg(deps) {
         const sign = (t === 'hal' && rnd() < 0.65) || (t === 'kantoor' && rnd() < 0.6) ? Math.floor(rnd() * ADS.length) : null;
         houses.push({ x: hx, z: hz, ry, type: t, w, d, h, wall, roof, sign }); break; } };
     for (let s = 0; s < C.L; s += 28) for (const side of [1, -1]) for (let l = HW + 20; l < 230; l += 28) { const [x, z] = cPos(s, side * l), a = cAt(s); put(x, z, l - HW, -side * a.rx, -side * a.rz); }
-    // the city further off (2026-12-09): plain blocks out to ~650 m, one instanced mesh, so the snelweg runs through a city and not a plain
-    const far = [], farK = new Set(), FS = IS_PHONE ? 80 : 60; for (let s = 0; s < C.L; s += FS) for (const side of [1, -1]) for (let l = 262; l < 650; l += FS) { const [x, z] = cPos(s, side * l), k = Math.round(x / FS) + ':' + Math.round(z / FS); if (farK.has(k)) continue; farK.add(k); const woods = rnd() < 0.3;
-      const [mx, my] = toMap(x, z), r = kind(mx, my); if (r === 'water' || inZone(x, z, 20) || onRoad(x, z, 24) || G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - x, qz - z) < (FOOT[q.kind] || 40) + 60; })) continue;
-      if (woods) { if (r !== 'pijp' && r !== 'lampas') for (let n = (IS_PHONE ? 1 : 2) + Math.floor(rnd() * 2); n > 0; n--) trees.push({ x: x + (rnd() - 0.5) * 34, z: z + (rnd() - 0.5) * 34, k: 1.1 + rnd() * 0.6, kind: 3, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); continue; } // a wood or a park between the blocks
-      const P = PAL.roofs[r] || PAL.roofs.start, tall = rnd() < (r === 'start' || r === 'abd' ? 0.2 : 0.08); far.push([x + (rnd() - 0.5) * 10, z + (rnd() - 0.5) * 10, 18 + rnd() * 22, tall ? 30 + rnd() * 40 : 8 + rnd() * 10, 14 + rnd() * 22, rnd() * 3.14, tall ? [0xa8bccc, 0xc8ccd0, 0x8a9aa8][Math.floor(rnd() * 3)] : P[Math.floor(rnd() * P.length)]]); }
+    // (the city further off is the backdrop's: js/wegzicht.js makeBackdrop, just past the fog, so nothing out there to build)
     for (const X of EXITS) { const r = X.K; for (let s = 0; s < r.L; s += 26) for (const side of [1, -1]) for (let d = 26; d < 160; d += 26) { const [x, z] = pos(r, s, side * d), a = at(r, s); put(x, z, d + 12, side * a.tz, -side * a.tx); } }
     for (let s = 6; s < C.L; s += 17) for (const side of [1, -1]) { if (rnd() < 0.3) continue; const [x, z] = cPos(s, side * (HW + 6 + rnd() * 6)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 5)) continue; trees.push({ x, z, k: 0.8 + rnd() * 0.5, kind: rnd() < 0.18 ? 2 : rnd() < 0.2 ? 1 : 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); }
     for (const X of EXITS) { const r = X.K; for (let s = 30; s < (X.e.road ? r.L - POORT : r.L); s += 19) for (const side of [1, -1]) { const a = at(r, s); if (a.y > 0.3) continue; const [x, z] = pos(r, s, side * (KHW + 3.5)), [mx, my] = toMap(x, z); if (kind(mx, my) === 'water' || onRoad(x, z, 1.5)) continue; trees.push({ x, z, k: 0.75 + rnd() * 0.4, kind: 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } }
@@ -265,8 +261,7 @@ export function createRingweg(deps) {
     T.forEach(([x, z, c], i) => { m4.makeTranslation(x, -0.012, z); ti.setMatrixAt(i, m4); ti.setColorAt(i, c); }); ti.frustumCulled = false; ti.receiveShadow = true; root.add(ti);
     { const I = buildIndustry(THREE, deps.kit, lam, zones, (x, z, m) => { const [qx, qy] = toMap(x, z); return !onRoad(x, z, m) && kind(qx, qy) !== 'water'; }, rnd); houses.push(...I.halls); trees.push(...I.trees); for (const m of I.meshes) { m.frustumCulled = false; root.add(m); } root.userData.zones = zones; }
     for (const m of buildBuildings(THREE, deps.kit, lam, houses)) { m.frustumCulled = false; root.add(m); }
-    if (far.length) { const fb = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), lam({ color: 0xffffff, map: farTex(THREE) }), far.length), m5 = new THREE.Matrix4(), q5 = new THREE.Quaternion(), c5 = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
-      far.forEach(([x, z, w, h, d, ry, c], i) => { q5.setFromAxisAngle(Y, ry); m5.compose(new THREE.Vector3(x, 0, z), q5, new THREE.Vector3(w, h, d)); fb.setMatrixAt(i, m5); fb.setColorAt(i, c5.set(c)); }); fb.frustumCulled = false; root.add(fb); }
+    root.userData.backdrop = makeBackdrop(THREE); root.add(root.userData.backdrop);
     // (2026-12-09) the berm: grass along the whole snelweg, and inside every aansluiting from the carriageway out past each ramp, so the
     // land between an afrit and the A10 is green the Dutch way instead of bare ground with a square notch where the puntstuk ends
     const grass = []; { const A = [], B = []; for (let s = 0; s <= C.L + 0.01; s += STEP * 2) { const a = cAt(s); A.push([a.x - a.rx * (HW + 22), 0.012, a.z - a.rz * (HW + 22)]); B.push([a.x + a.rx * (HW + 22), 0.012, a.z + a.rz * (HW + 22)]); } grass.push(strip(A, B)); }
