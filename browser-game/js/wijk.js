@@ -470,7 +470,7 @@ export function createWijk(deps) {
   }
   function travel(dest, x = {}) { // onto the snelweg in the Oofmobiel: to another district, or home (x.jump: snelreis, no driving)
     if (!T) return; const from = T.W.name, J = T.job && T.job.aboard && !T.job.done ? T.job : null;
-    deps.fadeTo(() => { quit(); deps.trip({ from, to: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', theme: dest || (from === 'Schiptagat' ? 'air' : 'lampas'), ...(x.jump ? { jump: true } : {}), onDone: (res) => { if (J) { J.done = true; if (J.onHome) J.onHome(res); } else if (dest && res && res.arrived && !res.air) enter(dest); } }); }, 0, x.jump ? null : { kicker: `${T.W.road || 'A10'} · oprit`, title: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', sub: `from ${from}`, theme: 'snelweg', art: `${T.W.road || 'A10'}|${dest ? WIJKEN[dest].name : 'Kipkruiden'}`, tips: 'drive' });
+    deps.fadeTo(() => { quit(); deps.trip({ from, to: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', theme: dest || (from === 'Schiptagat' ? 'air' : 'lampas'), ...(x.jump ? { jump: true } : {}), onDone: (res) => { if (J) { J.done = true; if (J.onHome) J.onHome(res); } else if (dest && res && res.arrived && !res.air) enter(dest, { drive: true, speed: res.speed }); } }); }, 0, x.jump ? null : { kicker: `${T.W.road || 'A10'} · oprit`, title: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', sub: `from ${from}`, theme: 'snelweg', art: `${T.W.road || 'A10'}|${dest ? WIJKEN[dest].name : 'Kipkruiden'}`, tips: 'drive' });
   }
   function quit() { const t = T; if (!t) return; deps.dismount(); T = null; target = null; back = null; atOprit = false; setVis(t, false); if (t.fig) t.fig.visible = false; if (van) { van.visible = false; vanSol.off = true; } deps.setBounds(null); deps.route(null); deps.goHome(); deps.setArea('KAASLAND · KIPKRUIDENKWARTIER'); deps.snapCam(); }
   const bounds = (t) => ({ x0: t.O.x + t.rect.x0, x1: t.O.x + t.rect.x1, z0: t.O.z + t.rect.z0, z1: t.O.z + t.rect.z1 });
@@ -480,7 +480,7 @@ export function createWijk(deps) {
     const t = towns[key] || build(key); setVis(t, true); T = t; target = o.target || null; back = null;
     placeVan(t); deps.setBounds(bounds(t));
     player.visible = true; player.position.set(van.position.x + 0.4, 0, van.position.z + 2.4); player.rotation.set(0, 0, 0);
-    if (o.drive) { deps.mount(veh); if (deps.riding() === veh) veh.B.v = 5; } // off the afrit, still at the wheel
+    if (o.drive) { deps.mount(veh); if (deps.riding() === veh) veh.B.v = Math.max(5, Math.min(11, (o.speed || 0) * 0.6)); } // off the afrit, still at the wheel, still rolling (2026-12-09: with some of the speed it came in at)
     deps.snapCam();
     deps.setArea(`KAASLAND · ${t.W.name.toUpperCase()}`);
     const d = target && t.doors.find((q) => q.j.id === target);

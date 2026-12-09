@@ -4444,7 +4444,7 @@ function afterDrive(res, id = null, k = 'lampas') {
     if (res.paid && econ.earnVisit()) setTimeout(() => toast('SALES VISIT', `The delivery run took Eddy past the buyers: tonight one of them pays ${Math.round(econ.VISIT_PAY * 100)}% more or takes ${Math.round(econ.VISIT_KG * 100)}% more. Pick one on the Dagrapport, or Eddy calls on the biggest.`, 5), 4800); // a work day sells (gameplay audit T7)
     writeSave();
     if (res.air) { updateObjective(); return; } // Schiptagat is part of the A4 drive now: the trip ended at its A4 oprit and Eddy is home (js/rit.js)
-    if (wijk) { wijk.enter(k, { target: id, drive: true }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
+    if (wijk) { wijk.enter(k, { target: id, drive: true, speed: res.speed }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
     if (id) { mission.enter(id, owns(id) ? { remix: { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } } : {}); return; }
   } else if (res.why === 'OPGEPAKT') toast('BACK AT THE WAREHOUSE', 'After an hour on the hard shoulder with the snelweg politie, the Oofmobiel is allowed home. The fine is paid.', 3.4);
   else if (res.why === 'OMGEKEERD') toast('BACK AT THE WAREHOUSE', 'Turned round and back on the kade. The trip can wait.', 3);
