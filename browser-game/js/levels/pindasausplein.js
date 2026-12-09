@@ -84,7 +84,7 @@ export default eastSide({
   validateFrom: [23.5, 32.5],    // cell: inside the gate
   bossLook: { cap: 0xf3ecdc, shirt: 0xf3ecdc, front: '#f3ecdc', pants: 0xf3ecdc, belly: 1.2, head: { hair: '#d8b040', brow: '#a88030', hairLine: 46, iris: '#3a5a8a' } },
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss, enemy type
-    [20, 31.5, 'makarov', Math.PI, 'yard'], [28, 32, 'bat', -Math.PI / 2, 'yard'], [5, 28, 'makarov', 0, 'yard'], [17, 26, 'shotgun', 0, 'yard'], [30, 28, 'makarov', 0, 'yard'],
+    [21, 25, 'makarov', Math.PI, 'yard'], [28, 32, 'bat', -Math.PI / 2, 'yard'], [5, 28, 'makarov', 0, 'yard'], [17, 26, 'shotgun', 0, 'yard'], [30, 28, 'makarov', 0, 'yard'], // the first makarov 11 m from the arrival: at 20,31.5 he saw Eddy through the pier gate (gameplay audit G2)
     [11, 22, 'makarov', 0, 'yard'], [37, 25, 'makarov', -Math.PI / 2, 'yard'], [25, 22, 'bat', Math.PI / 2, 'yard'], [45, 24, 'bat', -Math.PI / 2, 'yard'],
     [43, 29.5, 'makarov', Math.PI, 'kiosk'],
     [12, 17, 'bat', 0, 'factory'], [18, 12, 'makarov', Math.PI, 'factory'], [4, 7, 'bat', Math.PI / 2, 'factory'], [26, 12, 'shotgun', -Math.PI / 2, 'factory'],
