@@ -2201,7 +2201,7 @@ function pcPrograms() {
   if (pcMode !== 'pc') return [];
   const hasWillem = !!(stations && stations.ensure().inkoop.willem);
   return icons.filter(([id]) => (!pcHidden.includes(id) || state.table) && (id !== 'inkoop' || hasWillem) && tutorial.showTab(id) && !(id === 'loods' && tutorial.active()) && (id !== 'potjes' || !!(potjes && potjes.visible())) && onDesk(id) && !(UNLOCK[id] && !UNLOCK[id].ok())).map(([id, , label0]) => {
-    const label = id === 'shop' && state.table && econ.feat('repair') ? 'Equipment' : label0; // the mixing-table shop sells the stations too (js/stations.js)
+    const label = id === 'shop' && state.table ? (econ.feat('repair') ? 'Equipment' : 'Mixing table') : label0; // the mixing-table shop sells the stations too (js/stations.js); bought, it no longer says "Buy" (playtest 2026-12-09, section 4)
     if (!tutorial.active() && UNLOCK[id] && UNLOCK[id].ok()) tutorial.markNew(id); // a tab that just opened up gets a NEW badge
     return { id, label, isNew: tutorial.isNew(id) && !(pcTab === id && kd.winOpen) };
   });
@@ -2697,7 +2697,7 @@ function afterShop() {
 function kitText() { if (mission && mission.kitSummary) { $('kit').textContent = mission.kitSummary(); return; } $('kit').textContent = state.kit.includes('maboota') ? 'Kit: Maboota' : ''; }
 function giveMaboota() {
   if (state.kit.includes('maboota')) return;
-  state.kit.unshift('maboota'); kitText(); equip(true);
+  state.kit.unshift('maboota'); kitText(); equip(false); // handed over in the jacket, as he says: drawn, the first witness called the police ~10 s after the shop (playtest 2026-12-09, section 4)
   toast('MABOOTA ACQUIRED', document.body.classList.contains('touch') ? 'Your first weapon. Tap SLAAN to draw it and swing; it tucks itself away again. Keep it holstered in public: people call the police.' : 'Your first weapon. Press 1 to draw / holster, F or click to swing. Keep it holstered in public: people call the police.', 5);
 }
 function talkRussian() {
