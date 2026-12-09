@@ -100,7 +100,7 @@ export function initMission(ctx) {
 
   // ================================================================== GEOMETRY (shared materials and floor textures)
   let levelSolids = [];
-  const solid = (...a) => { const s = ctx.solid(...a); levelSolids.push(s); return s; }; // level collision, removed on teardown
+  const solid = (...a) => { const s = ctx.solid(...a); s.lvl = true; levelSolids.push(s); return s; }; // (lvl: a prebuilt level's walls stay out of the street's way, js/naad.js: its stadsroute runs through x 300) // level collision, removed on teardown
   const solidRun = (x0, x1, z0, z1) => solid(OX + x0, OX + x1, Z0 + z0, Z0 + z1);
   let floorMats = new Map(); // per level: same texture, repeat and colour share one material (the door-cell tiles were one each)
   function floorW(x0, x1, z0, z1, tex, rep = 1, color = 0xffffff, y = 0.02, parent = root) {

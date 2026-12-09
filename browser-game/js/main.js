@@ -26,6 +26,7 @@ import { createWoning } from './woning.js'; // Eddy's homes, furniture, morning 
 import { makeOofmobiel, makeKangoo, makeCar, setLivery, MODERN_CARS } from './vehicles.js';
 import { makeSloep, makeTourBoat, makeArk, makeBarge, rockBoat, PAL } from './boats.js'; // canal boats: sloep, rondvaartboot, woonark, tjalk
 import { signFace } from './livery.js'; // the warehouse sign follows the van's brand // shared van and street cars
+import { createNaad } from './naad.js'; // (2026-12-09) the seam: the snelweg network stitched onto the towns and the home kade, no loading card
 import { createRit } from './rit.js'; // every drive in the Oofmobiel, in 3D: the home street, then the ring road to the district
 import { createEconomy, rankOf, CLIENTS, BLENDS, NAK_BY_RANK } from './economy.js';
 import { createHeists } from './heist.js'; // Nachtklussen: the Plannenbord, tools and the fence
@@ -133,7 +134,8 @@ const streetHouses = []; // the houses on the street rows, for the buurtkaart
 let stats = null, stam = null, klok = null, politie = null, mcwey = null, chats = null; // js/stats.js, js/stamklanten.js, js/klok.js, js/politie.js
 let roam = null; // js/roam.js, set up after the street and the economy
 let henk = null; // js/henk.js
-let tripPlan = null, dailyWanted = null, oofVeh = null; // (2026-11-30) the trip the map has set (OPEN DRIVE), the daily challenge a door should offer, the street Oofmobiel in the ride system
+let tripPlan = null, dailyWanted = null, oofVeh = null, naad = null, seamSwap = false, sunYaw = 0; // (2026-12-09) js/naad.js; seamSwap: a van handed over at a seam (no parking checks); sunYaw: the sun turned with the network when it moved
+const HOME_NECK = { on: false, x: 250 }; // the kade runs on past the old roadworks into the Eddylaan (js/naad.js): its gate meets the kade here // (2026-11-30) the trip the map has set (OPEN DRIVE), the daily challenge a door should offer, the street Oofmobiel in the ride system
 let parkeren = null; // js/parkeren.js
 let cjibPost = null; // js/cjibpost.js: CJIB letters and Kaasmeister
 let shoarmawijk = null; // js/shoarma.js
@@ -357,8 +359,9 @@ const solids = []; // {minx,maxx,minz,maxz}
 const BOUNDS = { cur: null }; // walkable area override (missions)
 function solid(x0, x1, z0, z1) { const s = { minx: Math.min(x0, x1), maxx: Math.max(x0, x1), minz: Math.min(z0, z1), maxz: Math.max(z0, z1) }; solids.push(s); return s; }
 function collide(p, r) {
+  const lvlOn = !!(mission && mission.active);
   for (const s of solids) {
-    if (s.off) continue;
+    if (s.off || (s.lvl && !lvlOn)) continue; // (2026-12-09) a raid level waiting off-stage at x 300 is not in the street (the Eddylaan runs there now, js/naad.js)
     const cx = Math.max(s.minx, Math.min(p.x, s.maxx)), cz = Math.max(s.minz, Math.min(p.z, s.maxz));
     const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
     if (d2 < r * r) {
@@ -371,7 +374,8 @@ function collide(p, r) {
     }
   }
   const B = BOUNDS.cur || { x0: WALK.x0, x1: WALK.x1, z0: WALK.z0, z1: FAR.front - 0.45 }; // z0: the hall and tent on the plot behind the shed; z1: the shop fronts across the canal
-  p.x = Math.max(B.x0, Math.min(B.x1, p.x));
+  const neck = !BOUNDS.cur && HOME_NECK.on && p.z > RC - 7.4 && p.z < RC + 7.4 && p.x > WALK.x1 - 4; // (2026-12-09) the neck onto the Eddylaan: the van drives on out, on foot it ends at the gate
+  p.x = Math.max(B.x0, Math.min(neck ? (fiets && fiets.current === oofVeh ? HOME_NECK.x + 6 : HOME_NECK.x - 1.5) : B.x1, p.x));
   p.z = Math.max(B.z0, Math.min(B.z1, p.z));
   if (!BOUNDS.cur) { // the canal: only over a bridge, and a bridge keeps you between its railings
     const N = 10.6 + RC, S_ = FAR.edge + 0.45;
@@ -4266,7 +4270,7 @@ function tick(ts) {
   if (loods && !mOn) loods.update(dt);
   if (johan && !mOn) johan.update(dt);
   if (venues && !mOn) venues.update(dt);
-  buurt.update(dt); routeGuideTick(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wlevenHere()); if (imperium) imperium.update(dt); if (stoep) stoep.update(dt); if (markt) markt.update(dt); if (zaak) zaak.update(dt); if (binnen) binnen.update(dt); if (razmeet) razmeet.update(dt); if (kaaskorf) kaaskorf.update(dt); if (kaassan) kaassan.update(dt); if (shoarmawijk) shoarmawijk.update(dt); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (verhaal) verhaal.update(dt); if (top10) top10.update(dt); if (potjes && !mOn) potjes.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
+  buurt.update(dt); routeGuideTick(dt); bfolk.update(dt); if (regulars) regulars.update(dt); if (wleven) wleven.update(dt, wlevenHere()); if (imperium) imperium.update(dt); if (stoep) stoep.update(dt); if (markt) markt.update(dt); if (zaak) zaak.update(dt); if (binnen) binnen.update(dt); if (razmeet) razmeet.update(dt); if (kaaskorf) kaaskorf.update(dt); if (kaassan) kaassan.update(dt); if (shoarmawijk) shoarmawijk.update(dt); if (minimap) minimap.update(dt); if (vandaag) vandaag.update(dt); if (verhaal) verhaal.update(dt); if (top10) top10.update(dt); if (potjes && !mOn) potjes.update(dt); if (hub) { hub.update(dt); checkUnlocks(dt); } if (hux) hux.update(dt); if (roam) roam.update(dt, mOn); if (wijk) wijk.update(dt, mOn); if (!mOn) openDriveTick(dt); if (naad) { if (mOn) naad.hide(); else naadTick(dt); } if (parkeren) parkeren.update(dt); if (pahuis) pahuis.update(dt); if (henk && !mOn) henk.update(dt); if (goederen && !mOn && !tripOn()) goederen.update(dt); if (spoed && !mOn) spoed.update(dt); if (leven) { leven.set(mOn || oofDrive.active ? null : wijk && wijk.active ? wijk.streets() : state.step === 'free' && !BOUNDS.cur && player.position.z < -40 ? KOMIJN : null); leven.update(dt); } if (klok) klok.update(dt); if (stats) stats.update(dt); if (politie && !mOn) politie.update(dt); if (autobestel && !mOn && !tripOn()) autobestel.update(dt);
   world.update(dt, player.position, state.step !== 'title' && !mOn && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(zaak && zaak.inside()) && !(binnen && binnen.inside()) && !(kaaskorf && kaaskorf.inside()) && !(kaassan && kaassan.inside()) && !(pahuis && pahuis.inside()) && !(henk && henk.inside()) && !isInside(player.position) && !(loods && loods.inside()) && !(venues && venues.inside())); // rain, snow and lightning on the street (js/kaasweer.js)
   { const P_ = player.position; // the song restyles inside some buildings (js/music.js setStyle), and goes back to the street version outside
     music.setStyle(mOn || tripOn() ? null : venues && venues.inClub(P_) ? 'disco' : venues && venues.inShow(P_) ? 'bollywood' : isInShop(P_) ? 'russian' : isInJoint(P_) ? 'arabic' : null); }
@@ -4309,28 +4313,31 @@ function tick(ts) {
   if (toastT > 0 && !(document.body.classList.contains('ui-modal') && !ui.toast.dataset.inWin) && !toastWait()) { toastT -= dt; /* a leftover from before the window opened waits, hidden, until it closes */ if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
   // camera: Neon Vice-style high top-down, eased
   easeLookAhead(dt);
-  const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : IS_PHONE && !oofDrive.active ? 1.0 + Math.min(0.4, carV / 40) : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * (1 - Math.exp(-dt * 1.6)); // a car pulls the camera back, more at speed (less on a phone in town: half the draw calls, 2026-11-30)
+  // (2026-12-09, js/naad.js) one chase camera for every drive, town and snelweg alike: it eases round behind the way the van travels
+  // (slowly while parking, quickly at speed) and drops lower behind it as the speed rises, so rolling from a town onto its
+  // stadsroute and on to the A10 is one continuous shot. On the snelweg it sits low, as before; in town at walking pace it is the
+  // old high town view. V still gives the north-up camera in town.
+  const cv = fiets && fiets.current, carNow = !!(cv && cv.kind === 'car' && fiets.riding() && !mOn && state.step === 'free'), polderNow = !!(wijk && wijk.town && wijk.town.W.polder && !mOn);
+  const carV = cv && cv.kind === 'car' ? Math.abs(cv.B.v) : -1; driveZoom += ((carV < 0 ? 1 : IS_PHONE && chaseLow < 0.5 ? 1.0 + Math.min(0.4, carV / 40) : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * (1 - Math.exp(-dt * 1.6)); // a car pulls the camera back, more at speed (less on a phone in town: half the draw calls, 2026-11-30)
   const off = new THREE.Vector3(0, CAM_H[0] * zoom * driveZoom, CAM_H[1] * zoom * driveZoom);
-  if (oofDrive.active && fiets && fiets.current) { // a trip in the Oofmobiel: the camera sits behind the van and turns with it, so the road ahead is up the screen (also on an upright phone)
-    const hh = fiets.current.B.h; chaseH += Math.atan2(Math.sin(hh - chaseH), Math.cos(hh - chaseH)) * Math.min(1, dt * 2.6);
-    chaseLow += ((BOUNDS.cur ? 1 : 0) - chaseLow) * Math.min(1, dt * 1.5); // on the snelweg the camera drops behind the van: the road runs to the horizon and the blue signs can be read
-    const zk = zoom * (1 + (driveZoom - 1) * (1 - 0.7 * chaseLow)), d = (7.5 + 6.5 * chaseLow) * zk; off.set(-Math.sin(chaseH) * d, (11.5 - 6.3 * chaseLow) * zk, -Math.cos(chaseH) * d);
-  } else if ((polderCam = !!(wijk && wijk.town && wijk.town.W.polder && !mOn))) { // Almere (js/wijk.js buildPolder): the snelweg camera, low with the horizon in view (Tristan 2026-11-28)
-    const v = fiets && fiets.current;
+  polderCam = false;
+  if ((oofDrive.active && cv) || (carNow && driveCam === 'mee' && !polderNow)) {
+    if (!townMee) { townMee = true; chaseH = Math.PI + flipA; }
+    const sp = Math.abs(cv.B.v), hh = cv.B.vh != null ? cv.B.vh : cv.B.h, r = 0.5 + 2.1 * Math.min(1, sp / 14);
+    chaseH += Math.atan2(Math.sin(hh - chaseH), Math.cos(hh - chaseH)) * Math.min(1, dt * r);
+    const lt = oofDrive.active ? (BOUNDS.cur ? 1 : 0) : Math.max(0, Math.min(1, (sp - 4) / 18)), low = lt * lt * (3 - 2 * lt);
+    chaseLow += (low - chaseLow) * Math.min(1, dt * 1.5);
+    const L = chaseLow, zd = zoom * driveZoom, zk = zoom * (1 + (driveZoom - 1) * 0.3), d = CAM_H[1] * zd * (1 - L) + 14 * zk * L, y = CAM_H[0] * zd * (1 - L) + 5.2 * zk * L;
+    off.set(-Math.sin(chaseH) * d, y, -Math.cos(chaseH) * d);
+  } else if ((polderCam = polderNow)) { // Almere (js/wijk.js buildPolder): the snelweg camera, low with the horizon in view (Tristan 2026-11-28)
+    const v = cv;
     if (v && v.kind === 'car') { const hh = v.B.h; chaseH += Math.atan2(Math.sin(hh - chaseH), Math.cos(hh - chaseH)) * Math.min(1, dt * 2.6); chaseLow += (1 - chaseLow) * Math.min(1, dt * 1.5);
       const zk = zoom * (1 + (driveZoom - 1) * 0.3), d = 14 * zk; off.set(-Math.sin(chaseH) * d, 5.2 * zk, -Math.cos(chaseH) * d); }
     else { chaseH = Math.PI; chaseLow = 0; off.set(0, 5.6 * zoom, 17 * zoom); } // on foot: dropped low behind Eddy, looking up the road at the halls and the A6
   } else {
-    const v = fiets && fiets.current, mee = driveCam === 'mee' && v && v.kind === 'car' && !mOn && state.step === 'free';
     chaseLow = 0;
-    if (mee) { // town, at the wheel: the camera eases round behind the car's nose (slowly while parking, so backing and filling doesn't spin the view)
-      if (!townMee) { townMee = true; chaseH = Math.PI + flipA; }
-      const r = 0.4 + 1.2 * Math.min(1, Math.abs(v.B.v) / 8), hh = v.B.vh != null ? v.B.vh : v.B.h; chaseH += Math.atan2(Math.sin(hh - chaseH), Math.cos(hh - chaseH)) * Math.min(1, dt * r); // (round 2) slower, and after the way the van travels, so small corrections don't swing the view
-      const zd = zoom * driveZoom; off.set(-Math.sin(chaseH) * CAM_H[1] * zd, CAM_H[0] * zd, -Math.cos(chaseH) * CAM_H[1] * zd);
-    } else {
-      if (townMee) { townMee = false; const a = Math.atan2(Math.sin(chaseH - Math.PI), Math.cos(chaseH - Math.PI)); flipA = a < 0 && player.position.z > CZ ? a + 2 * Math.PI : a; } // out of the car: swing back to north-up from where it was
-      chaseH = Math.PI;
-    }
+    if (townMee) { townMee = false; const a = Math.atan2(Math.sin(chaseH - Math.PI), Math.cos(chaseH - Math.PI)); flipA = a < 0 && player.position.z > CZ ? a + 2 * Math.PI : a; } // out of the car: swing back to north-up from where it was
+    chaseH = Math.PI;
   }
   if (mOn || state.step === 'title') { camFlip = false; flipA = 0; } else if (townMee || BOUNDS.cur) camFlip = false; else if (!camFlip && player.position.z > CZ + 1.2) camFlip = true; else if (camFlip && player.position.z < CZ - 1.2) camFlip = false;
   if (townMee) flipA = 0; else flipA += ((camFlip ? Math.PI : 0) - flipA) * Math.min(1, dt * (Math.abs(flipA) > 0.002 && BOUNDS.cur ? 4 : 2.2));
@@ -4354,10 +4361,10 @@ function tick(ts) {
     const ex = inCar ? B.x : player.position.x, ez = inCar ? B.z : player.position.z, ce = camera.matrixWorld.elements;
     earV.x = (ex - earV.px) / Math.max(dt, 1e-3); earV.z = (ez - earV.pz) / Math.max(dt, 1e-3); earV.px = ex; earV.pz = ez; if (Math.hypot(earV.x, earV.z) > 70) earV.x = earV.z = 0;
     if (state.step === 'title') engines.silence();
-    else engines.update(dt, { ear: { x: ex, z: ez }, earV, right: { x: ce[0], z: ce[2] }, drive: inCar ? { obj: cur.obj, type: cur.obj.userData.eng || engineFor(cur.obj.userData.model || cur.name), v: B.v, thr: B.thr || 0 } : null });
+    else engines.update(dt, { ear: { x: ex, z: ez }, earV, right: { x: ce[0], z: ce[2] }, drive: inCar ? { obj: cur.name === 'Oofmobiel' ? oof : cur.obj, /* (2026-12-09) the same engine through a seam: home, trip and town vans are one Oofmobiel */ type: cur.obj.userData.eng || engineFor(cur.obj.userData.model || cur.name), v: B.v, thr: B.thr || 0 } : null });
   }
   lightPool.update(player.position); // the 6 most useful lit room lights near Eddy go into the real ones (js/lightpool.js)
-  if (sun.shadow.autoUpdate || (++shadowTick % autoQ.shadowEvery === 0)) { sun.position.set(player.position.x - 18, 30, player.position.z + 14); sun.target.position.copy(player.position); fitShadowBox(); sun.shadow.needsUpdate = true; } // (the light only moves when its map is redrawn, so shadows never swim)
+  if (sun.shadow.autoUpdate || (++shadowTick % autoQ.shadowEvery === 0)) { { const c = Math.cos(sunYaw), s = Math.sin(sunYaw); sun.position.set(player.position.x - 18 * c + 14 * s, 30, player.position.z + 18 * s + 14 * c); } sun.target.position.copy(player.position); fitShadowBox(); sun.shadow.needsUpdate = true; } // (the light only moves when its map is redrawn, so shadows never swim)
   if (aeroWorld) aeroWorld.tick(dt);
   clutter.visible = post.mode !== 'simple'; // Simpel: no street clutter (js/richtex.js)
   if (post.mode === 'enhanced') { waterRip.offset.x = (waterRip.offset.x + dt * 0.01) % 1; waterRip.offset.y = (waterRip.offset.y + dt * 0.017) % 1; }
@@ -4377,7 +4384,7 @@ function tick(ts) {
   }
   skipHiddenMatrices();
   // the painted city covers the street on the title screen: keep the 3D scene warm with an occasional frame
-  if (lucht) lucht.update(camera, dt);
+  if (lucht) { lucht.update(camera, dt); lucht.mesh.rotation.y = sunYaw; } sunYaw *= Math.exp(-dt / 45); // (js/naad.js) a sun turned with the network drifts back over a minute
   if (!warmHold && !(state.step === 'title' && titleCity && titleCity.ready && (++titleSkip % 20))) { rootCull.begin(); try { post.render(scene, camera); } finally { rootCull.end(); } } // off-screen roots skip the render (js/rootcull.js)
   balloons.sync(state.step === 'title' ? null : scene, camera);
   requestAnimationFrame(tick);
@@ -4413,6 +4420,7 @@ function onFlitsboete(base, kind, F) {
 const oofDrive = createRit({ fineMul: () => fineMul(rankNow()), makeHandhaver: () => makeHandhaver(), personSay: (q, t, c, n) => personBubble(q, t, c, n || 'BOA'), cjib: (amt, label) => { if (cjibPost) cjibPost.issue('parkeer', amt, label); else bills.parkFine(amt, label); }, onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
   makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), makeVan: () => oof.clone(true), passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt),
   get fiets() { return fiets; }, oof, oofSolid, buurt: () => buurt, setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(),
+  gateAt: (e) => (naad ? naad.gateAt(e) : 9), seamGate: (e) => (naad ? naad.seamGate(e) : null), seamArrive: (res) => { if (naad) { naad.arrive(res); syncVans(); } }, // (2026-12-09) js/naad.js
   exit: { get x() { return Math.min(213, WALK.x1 - 3); }, z: RC + 1.5 }, blockedStart: () => !!(mission && mission.active) || !!(fiets && fiets.riding()) });
 { const start0 = oofDrive.start; oofDrive.start = (o) => { // today's weather rides along: wet or frozen roads slide (js/kaasweer.js)
   const g = world ? world.grip() : 1; start0({ grip: g, ...o });
@@ -4456,12 +4464,14 @@ const raidOnFoot = (id, inStreet) => { if (!econ.canRaid()) { raidRefused(); ret
 function afterDrive(res, id = null, k = 'lampas') {
   clearPlayerSplats(); clock.getDelta();
   if (res.cancelled) return; // another route was set before Eddy reached the oprit
+  if (res.free && res.seam) { writeSave(); updateObjective(); return; } // (2026-12-09) just a drive, no destination: Eddy is wherever he rolled into
   if (res.arrived) {
     if (res.pay) addMoney(res.pay); state.drives = state.drives || {};
     state.drives.oudvettenburg = Math.min(state.drives.oudvettenburg ?? 1e9, Math.round(res.time));
     econ.driveDone(true);
     if (res.paid && econ.earnVisit()) setTimeout(() => toast('SALES VISIT', `The delivery run took Eddy past the buyers: tonight one of them pays ${Math.round(econ.VISIT_PAY * 100)}% more or takes ${Math.round(econ.VISIT_KG * 100)}% more. Pick one on the Dagrapport, or Eddy calls on the biggest.`, 5), 4800); // a work day sells (gameplay audit T7)
     writeSave();
+    if (res.seam) { updateObjective(); return; } // (2026-12-09) rolled through a gate: js/naad.js put Eddy in the town (or on the kade) already
     if (res.air) { updateObjective(); return; } // Schiptagat is part of the A4 drive now: the trip ended at its A4 oprit and Eddy is home (js/rit.js)
     if (wijk) { wijk.enter(k, { target: id, drive: true, speed: res.speed }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
     if (id) { mission.enter(id, owns(id) ? { remix: { ...mission.remixFor(id, econ.ensure().day), retake: econ.isRetaken(id) } } : {}); return; }
@@ -4722,7 +4732,7 @@ politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie'
   paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(), busy: () => !!(mission.active || tripOn()) || state.step !== 'free', riding: () => fiets.current, dismount: () => fiets.dismount(), speedOf: () => (fiets.current ? Math.abs(fiets.state.v) : 0),
   near: (x, z, r) => walkers.some((w) => w.visible && !(w.userData.walk && w.userData.walk.home) && Math.hypot(w.position.x - x, w.position.z - z) < r),
   onChase: () => stats.add('chases'), onEscape: () => stats.add('escapes'), onArrest: (paid) => { stats.add('arrests'); stats.add('fines', paid); brep.add('kade', -4, 'arrested on the street'); }, passTime: (h) => klok.pass(h) });
-roam = createRoam({ lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
+roam = createRoam({ openEnd: () => true, lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
   busy: () => !!(mission.active || tripOn()) || state.inDialogue || choiceOpen, SROW, RC, FAR, WALK, HOME: { x0: -70, x1: 84 }, low: IS_PHONE, snapCam: () => window.__sme.snapCam(),
   owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && (!tutorial.active() || tutorial.at('raid')) /* the first raid: Eddy drives to Spekbuurt down the kade himself */, setArea: (t) => { $('area').textContent = t; },
   raid: (id) => raidOnFoot(id), raidBlock: () => raidBlock(), enterJoint: (j) => zaak && zaak.enter(j), razimAt: (id) => !!(razmeet && razmeet.active(id)), venue: (t, sign, at) => { const v = wleven && wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, at.face || 1, at.dep || 1.9); return v; }, geveltuin: (sp, z, f) => stoep && stoep.geveltuin(sp, z, f), locals: (t, spots, opt) => wleven && wleven.locals(t, spots, opt), // (2026-12-06) the buurten's shops and locals (js/wijkleven.js)
@@ -4816,10 +4826,10 @@ wijk = createWijk({ extras: (t, spots) => kaassan && kaassan.townAbris(spots), s
   fadeTo: (fn, hold, card) => transit.go(fn, { hold, card }),
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
   joints: (key) => ACT_JOINTS.filter((j) => wijkOf(j[1]) === key).map(([name, id, , ok]) => ({ name, id, open: () => !!ok(), owned: () => owns(id), retaken: () => econ.isRetaken(id) })),
-  adoptVan: (van, sol) => fiets.adopt(van, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: sol, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } }),
-  mount: (v) => fiets.mount(v), riding: () => (fiets ? fiets.current : null), isOpen: wijkOpen,
+  adoptVan: (van, sol) => fiets.adopt(van, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: sol, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7.5, curve: 3, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } }),
+  mount: (v) => fiets.mount(v), riding: () => (fiets ? fiets.current : null), isOpen: wijkOpen, seamless: () => !!naad,
   snelreis: (from, dests, go) => snelreisFrom(from, dests, go),
-  trip: (o) => { const home = o.to === 'Kipkruidenkwartier', d0 = o.onDone; return oofDrive.start({ van: garage.stats(), noPay: true, skipStreet: true, arrived: '', ...o, onDone: (res) => { if (home && res && res.arrived) arriveHome(!!o.jump); if (d0) d0(res); } }); }, // home: off the A10 onto the kade, still at the wheel
+  trip: (o) => { const home = o.to === 'Kipkruidenkwartier', d0 = o.onDone; return oofDrive.start({ van: garage.stats(), noPay: true, skipStreet: true, arrived: '', ...o, onDone: (res) => { if (home && res && res.arrived && !res.seam) arriveHome(!!o.jump); if (d0) d0(res); } }); }, // home: off the A10 onto the kade, still at the wheel
   raid: raidOnFoot, raidBlock: () => raidBlock(), clientLine: () => null, dismount: () => { if (fiets && fiets.riding()) fiets.dismount(); }, busy: () => !!mission.active || state.inDialogue || choiceOpen,
   goHome: () => { player.visible = true; player.position.set(oof.position.x + 1.9, 0, oof.position.z + 2.2); player.rotation.set(0, 0, 0); } });
 pahuis = createPaHuis({ THREE, scene, player, state, box, cyl, lam, canvasTex, signTex, solid, addInteract, dialogue, toast, beep, makePa, animate: (p, v, dt) => animate(p, v, dt), door: PA_DOOR,
@@ -4906,7 +4916,7 @@ leven = createStraatLeven({ THREE, scene, player, solid, blockers: () => roadCar
   pedal: (b, v, dt) => { const u = b.userData; for (const w of b.children) if (w.userData.r) w.rotation.z -= v * dt / w.userData.r; else if (w.userData.crank) w.rotation.z -= v * dt * 1.6; u.phase += v * dt * 1.6; u.riders.forEach((r, k) => { const L = r.userData.legs, ph = u.phase + k * 0.7; L[0].rotation.x = -0.9 + Math.sin(ph) * 0.5; L[1].rotation.x = -0.9 - Math.sin(ph) * 0.5; }); },
   eddy: () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: 1.6, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 }) });
 const KOMIJN = [{ x0: -334, x1: 214, lanes: [-54.5, -51.5], walks: [-59.3, -48.8], rings: KRING.map((x) => ({ x, z: ROT_Z })), ring: KOMIJN_RING }]; // js/roam.js BZ, and its rotondes
-window.__sme = { get binnen() { return binnen; }, oprit: () => oprit(), snelreis: { plan: (sure) => snelreisPlan(sure), from: (f, d, g) => snelreisFrom(f, d, g), quote: snel.quote }, raidRefused: () => raidRefused(), wayToJoint: (id) => wayToJoint(id), talkNaknik: (n) => talkNaknik(n), talkSchmatzel: () => talkSchmatzel(), get naknikim() { return naknikim; }, get vbel() { return vbel; }, get kaassan() { return kaassan; }, get kaaskorf() { return kaaskorf; }, get shoarmawijk() { return shoarmawijk; }, get verhaal() { return verhaal; }, updateObjective: () => updateObjective(), get zaak() { return zaak; }, get razmeet() { return razmeet; }, razWin: () => razWin(), get markt() { return markt; }, get stoep() { return stoep; }, get imperium() { return imperium; }, get potjes() { return potjes; }, get cjibPost() { return cjibPost; }, get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), driveNow: (id = null, wk = null) => { startDrive(id, wk); if (tripPlan) opritGo(); }, /* test hook: plan the route and go straight onto the snelweg (the README drive section) */ arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, weegzeef, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0] * zoom, CAM_H[1] * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, autoQ, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
+window.__sme = { get naad() { return naad; }, get camDbg() { return { chaseH, chaseLow, sunYaw, cam: camera.position.clone(), look: camLook.clone(), neck: HOME_NECK.on }; }, get binnen() { return binnen; }, oprit: () => oprit(), snelreis: { plan: (sure) => snelreisPlan(sure), from: (f, d, g) => snelreisFrom(f, d, g), quote: snel.quote }, raidRefused: () => raidRefused(), wayToJoint: (id) => wayToJoint(id), talkNaknik: (n) => talkNaknik(n), talkSchmatzel: () => talkSchmatzel(), get naknikim() { return naknikim; }, get vbel() { return vbel; }, get kaassan() { return kaassan; }, get kaaskorf() { return kaaskorf; }, get shoarmawijk() { return shoarmawijk; }, get verhaal() { return verhaal; }, updateObjective: () => updateObjective(), get zaak() { return zaak; }, get razmeet() { return razmeet; }, razWin: () => razWin(), get markt() { return markt; }, get stoep() { return stoep; }, get imperium() { return imperium; }, get potjes() { return potjes; }, get cjibPost() { return cjibPost; }, get parkeren() { return parkeren; }, get leven() { return leven; }, get oofDrive() { return oofDrive; }, get garage() { return garage; }, get bills() { return bills; }, get wijkMod() { return wijk; }, get oofObj() { return oof; }, streetHonked: (E) => streetHonked(E), get wleven() { return wleven; }, get minimap() { return minimap; }, get tripPlan() { return tripPlan; }, get oofVeh() { return oofVeh; }, driveOof: () => driveOof(), driveNow: (id = null, wk = null) => { startDrive(id, wk); if (tripPlan) opritGo(); }, /* test hook: plan the route and go straight onto the snelweg (the README drive section) */ arriveHome: () => arriveHome(), wayToJoint: (id) => wayToJoint(id), rootCull, get dents() { return dents; }, updateStreet: (dt) => updateStreet(dt), ramSweep: (v, sp) => ramSweep(v, sp), get cyclists() { return cyclists; }, get ramming() { return ramming; }, get walkers() { return walkers; }, get traffic() { return traffic; }, hitStreet: (p, f, sp) => hitStreetPerson(p, f, sp), get fiets() { return fiets; }, get stations() { return stations; }, toast: (a, b, t) => toast(a, b, t), get top10() { return top10; }, get blokaas() { return blokaas; }, get inricht() { return inricht; }, get regulars() { return regulars; }, get spoed() { return spoed; }, get wijk() { return wijk; }, get goederen() { return goederen; }, get pahuis() { return pahuis; }, get henk() { return henk; }, get freddy() { return freddy; }, get leven() { return leven; }, get stats() { return stats; }, get stam() { return stam; }, get klok() { return klok; }, get politie() { return politie; }, get roam() { return roam; }, get hub() { return hub; }, get vandaag() { return vandaag; }, get brep() { return brep; }, get winkels() { return winkels; }, get bills() { return bills; }, get buurt() { return buurt; }, get bfolk() { return bfolk; }, get world() { return world; }, get venues() { return venues; }, get autobestel() { return autobestel; }, get johan() { return johan; }, get loods() { return loods; }, get fiets() { return fiets; }, get guide() { return guide; }, score, media, get work() { return work; }, weegzeef, get prod() { return prod; }, get solli() { return solli; }, tips, tutorial, kangoo, woning, HOME_DOORS, snapCam: () => { camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0] * zoom, CAM_H[1] * zoom)); camLook.copy(player.position).setY(0.8); }, startNewGamePlus, charStats, post, autoQ, startLevel, startDrive, oofDrive, own: ownTerritories, checkDistrict, LEVELS: mission.LEVELS, writeSave, readSave, solids, clearSave, SAVE_KEY, scene, camera, renderer, makeBike, mission, BOUNDS,  clearPlayerSplats, playerSplats, nabil, schmatzel, talkNabil, talkSchmatzel, openJointDoor, JS, giveMaboota, equip, swing, spawnOfficer, officers, gulls, ducks, knock, bump, say, traffic, cyclists, walkers, openShopDoor, PS, oof, talkRussian, russian, openShop, paintHead, HEADS, setZoom: (z) => { zoom = z; }, dad, player, state, junkDefs, loods, talkDad, openPC, closePC, nextLine, sellItem, buyTable, hireNaknik, econ, ws, garage, crew, heists, siegeOver, naknikim, talkNaknik, oof, gulls, get inspector() { return inspector; }, law, razimVisit, get razim() { return razim; }, get razimM() { return razimM; }, get npcs() { return npcs; }, get freddy() { return freddy; }, get activists() { return activists; }, get phone() { return phone; }, get mcwey() { return mcwey; }, get chats() { return chats; }, folk, folkCtx, balloons, dialogue };
 // save test hooks (dev/saves.html, QA): export the save text, import one (applied on the next Continue), and check that
 // every saved field survives a save + read unchanged
 window.__sme.save = {
@@ -4981,7 +4991,7 @@ function shoveCarAhead(v, sp) {
   if (best) { best.obj.userData.half = best.obj.userData.half || best.half; dents.hit(best.obj, P, new THREE.Vector3(fx, 0, fz), sp); if (best.ctl) best.ctl.crashT = 1.6; }
 }
 fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (oofDrive.active) oofDrive.honked(); else streetHonked({ x: fiets.state.x, z: fiets.state.z, h: fiets.state.h, v: fiets.state.v }); }, onBorrow: (v) => { v.obj.userData.moved = true; if (v.solid) v.solid.moved = true; if (v.kind === 'car') { stats.add('borrowed'); if (!(autobestel && autobestel.onBorrow(v))) politie.witness('theft', v.obj.position.x, v.obj.position.z); } },
-  onLeave: (v) => { if (autobestel) autobestel.onLeave(v); if (parkeren && !oofDrive.active) parkeren.onLeave(v); }, onMount: (v) => { if (parkeren) parkeren.onMount(v); }, camToggle: () => toggleDriveCam(),
+  onLeave: (v) => { if (seamSwap || (oofDrive && v === oofDrive.vehicle())) return; if (autobestel) autobestel.onLeave(v); if (parkeren && !oofDrive.active) parkeren.onLeave(v); }, onMount: (v) => { if (parkeren && !seamSwap) parkeren.onMount(v); }, camToggle: () => toggleDriveCam(),
   onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3) ramSweep(v, sp); },
   THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: -0.5, z: -6.55, h: Math.PI / 2 }, // against the loods front, east of the roller door (Tristan 2026-12-06: not in the PRIVÉ drive)
   onCrash: (v, sp) => { if (!oofDrive.active && v.kind === 'car' && sp > 4) streetCrashed(fiets.state.x, fiets.state.z); if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
@@ -4995,7 +5005,7 @@ fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (o
 const OOF_BAY = { x: oof.position.x, z: oof.position.z, r: oof.rotation.y }, OOF_SOL = { minx: oofSolid.minx, maxx: oofSolid.maxx, minz: oofSolid.minz, maxz: oofSolid.maxz };
 const opritX = () => Math.min(213, WALK.x1 - 3);
 let oofT = 0, opritAsk = false, tutRoute = false;
-oofVeh = fiets.adopt(oof, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: oofSolid, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } });
+oofVeh = fiets.adopt(oof, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: oofSolid, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7.5, curve: 3, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } });
 function parkOofBay() { oof.position.set(OOF_BAY.x, 0, OOF_BAY.z); oof.rotation.set(0, OOF_BAY.r, 0); Object.assign(oofSolid, OOF_SOL); }
 // (2026-12-08) the route guide while driving (js/routeguide.js): the arrow over the van points at the route point of js/buurt.js,
 // and on the A10 and its 80 roads chevrons on the road show the lane to take (js/ringweg.js path())
@@ -5012,14 +5022,15 @@ function routeGuideTick(dt) {
 function driveOof() {
   if (!oofVeh || mission.active || tripOn() || fiets.riding() || !oof.visible) return;
   fiets.mount(oofVeh); if (fiets.current !== oofVeh) return; oofT = 0; opritAsk = false;
+  if (naad && !oofDrive.built()) setTimeout(() => { if (!oofDrive.active) oofDrive.prebuild(); }, 600); // the snelweg network, built while Eddy pulls out (once)
   if (tripPlan) { if (buurt) buurt.setPoint(opritX(), RC + 1.5, `A10 · ${tripPlan.o.to}`); toast(tripPlan.o.to.toUpperCase(), `Drive <b>east</b> along the kade to its end (the arrow): the <b>Eddylaan</b> takes you to the <b>A10</b>, and the A10 to ${tripPlan.o.to}.`, 4.5); }
-  else toast('OOFMOBIEL', 'Drive anywhere in Kipkruidenkwartier and park where you like (<b>E</b> to get out). The other districts are down the <b>A10</b>: the oprit is at the east end of the kade.', 4.5);
+  else toast('OOFMOBIEL', 'Drive anywhere in Kipkruidenkwartier and park where you like (<b>E</b> to get out). The other districts are down the <b>A10</b>: drive on east past the end of the kade onto the <b>Eddylaan</b> (stop at the end of the kade to pick a destination).', 4.5);
 }
 { const startIn = oofDrive.start; oofDrive.start = (o) => { // the outermost wrapper: a trip from home waits for Eddy at the oprit
   if (o.skipStreet) return startIn(o); // from a district (js/wijk.js) or the oprit itself: straight onto the snelweg
   if (tripOn() || mission.active) return false;
   if (tripPlan && tripPlan.o.onDone) { const old = tripPlan.o; tripPlan = null; old.onDone({ arrived: false, cancelled: true, pay: 0, time: 0 }); }
-  tripPlan = { o, cue: johan.driveCue() }; // Johan's Miata only meets the van on the kade (js/johan.js)
+  tripPlan = { o, cue: johan.driveCue() }; prebuildFor(o); // Johan's Miata only meets the van on the kade (js/johan.js)
   const riding = fiets.current === oofVeh;
   if (buurt) { if (riding) buurt.setPoint(opritX(), RC + 1.5, `A10 · ${o.to}`); else buurt.setPoint(oof.position.x, oof.position.z + 2.6, 'Oofmobiel'); }
   toast(`ROUTE · ${o.to.toUpperCase()}`, riding ? `East along the kade to its end, the Eddylaan to the <b>A10</b>, then on to ${o.to}.` : `Get in the <b>Oofmobiel</b> and drive east to the end of the kade. The Eddylaan takes you to the <b>A10</b>, and the A10 to ${o.to}.`, 5);
@@ -5040,20 +5051,24 @@ function opritRun(P) {
   parkOofBay(); if (buurt) buurt.clearRoute();
   oofDrive.go({ ...o, skipStreet: true }); if (!oofDrive.active) { tripPlan = P; driveOof(); } // refused (a mission, a ride): keep the plan
 }
+function opritOn() { // (2026-12-09, js/naad.js) the destination is set: drive on out onto the Eddylaan, no loading card (the old oprit when the neck is shut)
+  if (!naad || !HOME_NECK.on || !tripPlan) { opritGo(); return; }
+  opritAsk = true; if (buurt) buurt.setPoint(HOME_NECK.x + 30, RC - 3.5, `Eddylaan · ${tripPlan.o.to}`); toast(tripPlan.o.to.toUpperCase(), `Drive on east onto the <b>Eddylaan</b>: it takes you to the <b>A10</b>, and the sat-nav takes it from there.`, 4);
+}
 function oprit() {
   if (tripOn() || mission.active || state.inDialogue || choiceOpen || opritAsk) return;
   opritAsk = true; oofVeh.B.v = 0;
   if (tripPlan && tripPlan.o.raidId && raidBlock()) { const old = tripPlan.o; tripPlan = null; if (buurt) buurt.clearRoute(); if (old.onDone) old.onDone({ arrived: false, cancelled: true, pay: 0, time: 0 }); raidRefused(); return; } // worked since the route was set
-  if (tripPlan) { const q = snelQuote(tripPlan); if (!q || state.step !== 'free') { opritGo(); return; }
-    choice('A10', `${tripPlan.o.to}: drive it yourself, or let Mo's chauffeur drive?<br><small>Snelreis: ${snel.label(q)}. No flitsers, no ring, and no delivery pay.</small>`, ['Drive · A10', `Snelreis · W ${q.w.toLocaleString('nl-NL')}`], (i) => { if (i === 1) snelreisPlan(true); else opritGo(); }, 0); return; }
+  if (tripPlan) { const q = snelQuote(tripPlan); if (!q || state.step !== 'free') { opritOn(); return; }
+    choice('A10', `${tripPlan.o.to}: drive it yourself, or let Mo's chauffeur drive?<br><small>Snelreis: ${snel.label(q)}. No flitsers, no ring, and no delivery pay.</small>`, ['Drive · A10', `Snelreis · W ${q.w.toLocaleString('nl-NL')}`], (i) => { if (i === 1) snelreisPlan(true); else opritOn(); }, 0); return; }
   const ks = Object.keys(wijk.WIJKEN).filter(wijkOpen), W = wijk.WIJKEN;
   const sn = state.step === 'free'; // (2026-12-07) or Snelreis: Mo's chauffeur drives (js/snelreis.js)
   choice('A10', `The oprit at the end of the kade. Where to? <small>(Set a route on the PC map and the van knows the way.)</small>${raidBlock() ? `<br><b>${raidBlock()}</b> <small>A drive now is a delivery run.</small>` : ''}`, [...ks.map((k) => `${W[k].name} · ${k === 'air' ? 'A4' : W[k].road || 'A10'}`), ...(sn ? ["Snelreis · Mo's chauffeur drives"] : []), 'Turn back'], (i) => { if (sn && i === ks.length) { snelreisFrom('home', ks, (k) => { startDrive(null, k, true); snelreisPlan(true); }); return; } if (i >= ks.length) return; const k = ks[i];
     // (2026-12-06) a plain drive is the day's paid delivery run, and that makes today a work day: no raid after it. On a free day
     // with a joint to take down there, ask first, so a raid trip doesn't quietly cost the raid (Tristan: "the game never tells")
     const raidable = econ.canRaid() && !econ.today().plan && ACT_JOINTS.some((j) => wijkOf(j[1]) === k && j[3] && j[3]() && (!owns(j[1]) || econ.isRetaken(j[1])));
-    if (!raidable) { startDrive(null, k); opritGo(); return; }
-    choice('Eddy Jr.', `${W[k].name}. A delivery run, or a raid?<br><small>The delivery run pays and earns a sales visit (one buyer pays more tonight), but makes today a <b>work day</b>: no raid until tomorrow. A raid takes the whole day, and with the van out Shooki's courier keeps ${Math.round(econ.COURIER_CUT * 100)}% of tonight's trade.</small>`, ['Raid trip (keep the day free)', 'Delivery run (pays, no raid today)'], (r) => { startDrive(null, k, r === 0); opritGo(); }, null);
+    if (!raidable) { startDrive(null, k); opritOn(); return; }
+    choice('Eddy Jr.', `${W[k].name}. A delivery run, or a raid?<br><small>The delivery run pays and earns a sales visit (one buyer pays more tonight), but makes today a <b>work day</b>: no raid until tomorrow. A raid takes the whole day, and with the van out Shooki's courier keeps ${Math.round(econ.COURIER_CUT * 100)}% of tonight's trade.</small>`, ['Raid trip (keep the day free)', 'Delivery run (pays, no raid today)'], (r) => { startDrive(null, k, r === 0); opritOn(); }, null);
   });
 }
 function arriveHome(bay = false) { // off the A10, onto the kade, still at the wheel: the warehouse is down the street
@@ -5066,6 +5081,68 @@ function arriveHome(bay = false) { // off the A10, onto the kade, still at the w
   if (buurt) buurt.setPoint(OOF_BAY.x, OOF_BAY.z + 3, 'Eddy & Zn');
   window.__sme.snapCam(); toast('KIPKRUIDENKWARTIER', 'Off the A10 and back on the kade. The warehouse is down the street: park the Oofmobiel wherever you like.', 4);
 }
+// ================================================================== DE NAAD (2026-12-09, Tristan: "district driving should feel the same as
+// highway driving, the switch between them seamless both ways, maybe even open world"): js/naad.js stitches the snelweg network onto
+// every district town and onto the east end of the kade. Here: the kade's neck into the Eddylaan, and the hand-overs of the van.
+const HOME_SEAM = { x: HOME_NECK.x, z: RC, h: -Math.PI / 2 }; // heading into the kade: west
+const neckG = new THREE.Group(); neckG.visible = false; scene.add(neckG);
+{ const X0 = 218.6, X1 = HOME_NECK.x, quad = (x0, a0, b0, x1, a1, b1, y, m) => { const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([x0, y, RC + a0, x0, y, RC + b0, x1, y, RC + b1, x1, y, RC + a1], 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 1, (x1 - x0) / 200, 1, (x1 - x0) / 200, 0], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]); geo.computeVertexNormals();
+    const q = new THREE.Mesh(geo, m); q.receiveShadow = true; neckG.add(q); return q; };
+  { const g = new THREE.PlaneGeometry(X1 + 2 - (X0 - 0.4), 260), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (X1 - X0) / 40, uv.getY(i) * 260 / 40); // open ground where the kade's houses stop
+    const p = new THREE.Mesh(g, groundMat); p.rotation.x = -Math.PI / 2; p.position.set((X0 - 0.4 + X1 + 2) / 2, -0.01, RC - 35); p.receiveShadow = true; neckG.add(p); }
+  quad(X0, -5, 5, X1, -7.6, 7.6, 0.02, ST.road); // the kade's road widens into the Eddylaan's 2x2
+  quad(X0, -8.6, -5, X1, -12.2, -7.6, 0.014, ST.paveN); quad(X0, 5, 10.9, X1, 7.6, 12.2, 0.014, ST.paveN);
+  for (const s of [-1, 1]) { const len = Math.hypot(X1 - X0, 2.6), q = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 0.18), kerbMat); q.position.set((X0 + X1) / 2, 0.08, RC + s * 6.4); q.rotation.y = -s * Math.atan2(2.6, X1 - X0); q.receiveShadow = true; neckG.add(q);
+    const ln = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0, 0.01, 0.12), lam({ color: 0xf4f2ec })); ln.position.set((X0 + X1) / 2, 0.032, RC + s * 0.22); neckG.add(ln); }
+  { const w = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.2, FAR.edge - RC - 10.6), lam({ color: 0x8a4a34 })); w.position.set(X0 - 0.2, -1.05, (RC + 10.6 + FAR.edge) / 2); neckG.add(w); } // the canal ends in a quay wall
+  for (const s of [-1, 1]) solid(216, X1 + 8, s < 0 ? RC - 22 : RC + 8.2, s < 0 ? RC - 8.2 : RC + 30); }
+function prebuildFor(o) { // a planned trip builds the town it goes to now, while the route is being set, not on the afrit at speed
+  if (!naad || !o || o.airport || !o.theme || !wijk.seamOf(o.theme) || wijk.towns[o.theme]) return;
+  setTimeout(() => { if (!wijk.towns[o.theme] && !(wijk.active && wijk.town.key === o.theme)) { wijk.ghost(o.theme, true); wijk.ghost(o.theme, false); } }, 60);
+}
+function syncVans() { // the trip's and the towns' Oofmobielen wear exactly what the home one wears (paint, livery): through a seam they are one van
+  const A = []; oof.traverse((o) => { if (o.isMesh) A.push(o); });
+  for (const v of [oofDrive.vehicle(), wijk.vehicle()]) { if (!v || !v.obj) continue; const Bm = []; v.obj.traverse((o) => { if (o.isMesh) Bm.push(o); }); if (Bm.length === A.length) for (let i = 0; i < A.length; i++) if (Bm[i].material !== A[i].material) Bm[i].material = A[i].material; }
+}
+function seamTrip(o, sm, fromKey) { seamSwap = true; try { oofDrive.go({ van: garage.stats(), ...o, skipStreet: true, seam: sm, fromKey }); } finally { seamSwap = false; } syncVans(); return oofDrive.active; }
+function homeDepart(sm) { // out of the kade's neck onto the Eddylaan: the planned trip starts here, or just a drive
+  const P = tripPlan; seamSwap = true; if (fiets.current === oofVeh) fiets.dismount(); seamSwap = false;
+  parkOofBay(); if (buurt) buurt.clearRoute(); opritAsk = false;
+  let o;
+  if (P && !(P.o.raidId && raidBlock())) { tripPlan = null; o = { ...P.o }; let paid = false; delete o.jump;
+    if (o.run) { if (econ.canDrive()) { econ.work('rit'); paid = true; } else o.noPay = true; } // the day's paid delivery run, or just a drive
+    const done = o.onDone; o.onDone = (res) => { res.paid = paid; if (done) done(res); }; }
+  else { if (P) { tripPlan = null; if (P.o.onDone) P.o.onDone({ arrived: false, cancelled: true, pay: 0, time: 0 }); raidRefused(); }
+    o = { from: 'Kipkruidenkwartier', to: 'de stad', free: true, noPay: true, onDone: (res) => afterDrive(res) }; }
+  if (seamTrip(o, sm, 'home')) return;
+  if (P && !tripPlan) tripPlan = P; homeArrive(sm); // refused: back at the wheel where he was
+}
+function homeArrive(sm) { // off the Eddylaan onto the kade: the same van, the same speed, home
+  seamSwap = true;
+  oof.position.set(sm.x, 0, sm.z); oof.rotation.set(0, sm.h - Math.PI / 2, 0); oof.visible = true; oofSolid.off = true;
+  fiets.mount(oofVeh); if (fiets.current === oofVeh) Object.assign(oofVeh.B, { x: sm.x, z: sm.z, h: sm.h, hp: sm.h, v: sm.v || 0, vh: sm.vh ?? sm.h, yr: sm.yr || 0, sa: sm.sa || 0 });
+  seamSwap = false; oofT = 0; opritAsk = false;
+  if (buurt) buurt.setPoint(OOF_BAY.x, OOF_BAY.z + 3, 'Eddy & Zn');
+}
+function townDepart(key, dest, sm) { // out of a district town onto its stadsroute: to where the oprit menu said, or just a drive
+  const W = wijk.WIJKEN, from = W[key].name, home = dest === 'home';
+  const o = dest ? { from, to: home ? 'Kipkruidenkwartier' : W[dest].name, theme: home ? 'lampas' : dest } : { from, to: 'de stad', free: true };
+  const ok = seamTrip({ noPay: true, arrived: '', ...o, onDone: (res) => { clearPlayerSplats(); if (!res || res.cancelled || res.seam) { updateObjective(); return; }
+    if (res.arrived) { if (home || !dest) arriveHome(); else wijk.enter(dest, { drive: true, speed: res.speed }); } else afterDrive(res); } }, sm, key);
+  if (!ok) wijk.enter(key, { seam: sm }); // refused: still in the town, at the wheel
+}
+let naadSync = 0;
+function naadTick(dt) {
+  HOME_NECK.on = state.step === 'free' && WALK.x1 >= 214; neckG.visible = HOME_NECK.on;
+  if ((naadSync -= dt) <= 0) { naadSync = 1.5; syncVans(); }
+  naad.tick(dt);
+}
+naad = createNaad({ rit: oofDrive, wijk, fiets, player, open: (k) => wijkOpen(k), fogFar: () => (scene.fog ? scene.fog.far : 150), busy: () => !!mission.active || state.inDialogue || choiceOpen || state.step !== 'free',
+  setBounds: (b) => { BOUNDS.cur = b; }, sunYaw: (d) => { sunYaw += d; shadowTick = -1; },
+  cam: (T, d) => { for (const v of [camPos, camLook]) { const [x, z] = T(v.x, v.z); v.x = x; v.z = z; } const c = Math.cos(d), s = Math.sin(d), lx = lookAhead.x, lz = lookAhead.z; lookAhead.x = lx * c + lz * s; lookAhead.z = -lx * s + lz * c; chaseH += d; camera.position.copy(camPos); camera.lookAt(camLook); },
+  home: { seam: () => (HOME_NECK.on ? HOME_SEAM : null), here: () => !BOUNDS.cur && !isInside(player.position) && !(roomCam && roomCam()), vehicle: () => oofVeh, depart: homeDepart, arrive: (sm) => homeArrive(sm) },
+  townDepart });
 // ================================================================== SNELREIS (2026-12-07, js/snelreis.js): Garage Mo's chauffeur drives the
 // Oofmobiel, Eddy naps beside him. Priced by the km on the map (the A10 at its real 32 km), a bit of time on the klok, never the
 // paid delivery run. From home it takes the planned trip (tripPlan, so "kan pas morgen" and story unlocks were already checked by
@@ -5148,7 +5225,7 @@ function openDriveTick(dt) {
   const B = oofVeh.B; oofT += dt;
   if (opritAsk && (B.x < opritX() - 8 || Math.abs(B.z - RC) > 8)) opritAsk = false;
   if (tripPlan && tripPlan.cue && oofT > 6 && B.x > 30 && Math.abs(B.v) < 1.2 && !state.inDialogue) { const c = tripPlan.cue; tripPlan.cue = null; c.onMeet(() => {}); } // Johan pulls up when Eddy stops
-  if (B.x >= opritX() - 3 && Math.abs(B.z - RC) < 6 && oofT > 1) oprit();
+  if (B.x >= opritX() - 3 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && oofT > 1 && (!HOME_NECK.on || !naad || Math.abs(B.v) < 1.5)) oprit(); // (2026-12-09) with the neck open: stop on it for the menu, or just drive on out
 }
 // ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet
 dents = createDents({ THREE, scene, beep }); setTimeout(() => dents.prime(oof), 12000); // the Oofmobiel's first dent, prepared in idle time (playtest 2026-11-30)
