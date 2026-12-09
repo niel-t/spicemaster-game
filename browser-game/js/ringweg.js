@@ -13,7 +13,8 @@
 // js/rit.js drives it: start() puts the van at an exit's gate, update() keeps it on the tarmac and returns what it reached.
 import * as G from './kaasgeo.js';
 import { PAL } from './mapstyle.js';
-import { trafficCar, repaint } from './carmix.js'; // (2026-12-09) a real mix of cars, vans, trucks and colours
+import { trafficCar, repaint } from './carmix.js';
+import { buildBuildings, buildBillboards, buildTrees, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
 
 export const SC = 3; // metres per map unit
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
@@ -208,18 +209,27 @@ export function createRingweg(deps) {
   { const tiles = new Map(), houses = [], trees = [], rnd = (() => { let s = 1987; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(), hex = (c) => new THREE.Color(c), ground = { ...PAL.ground, water: PAL.water };
     const kind = (mx, my) => { const r = G.regionOf(mx, my); if (r === 'lampas') { const d = Math.hypot(mx - G.C0[0], my - G.C0[1]); if (G.CANALS.some((c) => Math.abs(d - c) < 3.4)) return 'water'; } return r === 'start' && G.inPoly(mx, my, G.PIJP.poly) ? 'pijp' : r; };
     const onRoad = (x, z, m) => { for (const [ri, i0] of around(x, z)) { const r = roads[ri], q = near(r, x, z, i0, 40); if (q.q < q.hw + m + q.y * 1.6) return true; } return false; }; // span 40 (was 10): a tree stood on two afrits
-    const put = (x, z, depth) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
+    // (2026-12-09) a building for each tile, of the kind the quarter and the distance from the road call for, turned to face the road:
+    // row houses with a roof, galerijflats, glass offices, bedrijfshallen; halls and offices often carry a brand on the roof
+    const WALLS = { flat: [0xe8e4da, 0xd8d0c0, 0xc8c8c0, 0xb8a890, 0xd8c8b0, 0xa8a8a0], kantoor: [0xb8d0e0, 0x9ab0c0, 0xc8d4dc, 0x8aa0b0, 0xd8dce0], hal: [0xb8bcc2, 0x8a9aa8, 0x2a5a8a, 0xd8d8d0, 0x6a7a6a, 0x9a3a2a, 0xe8e4da] };
+    const MIXB = { abd: [['hal', 6], ['kantoor', 1.5], ['flat', 1], ['huis', 1.5]], nosh: [['flat', 3], ['hal', 3], ['huis', 3], ['kantoor', 1]], para: [['flat', 5.5], ['hal', 1.5], ['huis', 3]], lampas: [['huis', 5], ['flat', 2.5], ['hal', 1.5], ['kantoor', 1]], start: [['kantoor', 3], ['flat', 2.5], ['hal', 2], ['huis', 2.5]], pijp: [['huis', 4], ['flat', 3], ['kantoor', 2], ['hal', 1]] };
+    const pickB = (r, depth) => { const L = (MIXB[r] || MIXB.start).filter(([t]) => depth < 90 || t !== 'kantoor'); let tot = 0; for (const [, w] of L) tot += w; let u = rnd() * tot; for (const [t, w] of L) { u -= w; if (u <= 0) return t; } return 'huis'; };
+    const size = (t, depth) => (t === 'huis' ? [16 + rnd() * 8, 9 + rnd(), 6 + rnd() * 3] : t === 'flat' ? [22 + rnd() * 4, 10 + rnd() * 2, 2.9 * (4 + Math.floor(rnd() * 6))] : t === 'kantoor' ? [14 + rnd() * 6, 14 + rnd() * 6, 18 + rnd() * (depth > 130 ? 30 : 12)] : [20 + rnd() * 5, 16 + rnd() * 5, 8 + rnd() * 4]);
+    const put = (x, z, depth, fx, fz) => { const tx = Math.round(x / 30), tz = Math.round(z / 30), k = tx + ':' + tz; if (tiles.has(k)) return; const wx = tx * 30, wz = tz * 30, [mx, my] = toMap(wx, wz), r = kind(mx, my); tiles.set(k, [wx, wz, hex(ground[r] || PAL.land)]);
       if (r === 'water' || depth < 36 || onRoad(wx, wz, 16) || G.SIGHTS.some((q) => { const [qx, qz] = SIGHT_AT.get(q); return Math.hypot(qx - wx, qz - wz) < (FOOT[q.kind] || 40) + 45; })) return;
-      const P = PAL.roofs[r] || PAL.roofs.start, h = r === 'abd' ? 8 + rnd() * 6 : r === 'nosh' ? 6 + rnd() * 5 : r === 'para' ? 5 + rnd() * 4 : 10 + rnd() * 9, w = r === 'abd' ? 24 : r === 'nosh' ? 10 : 14;
-      if (rnd() < (r === 'nosh' ? 0.55 : 0.85)) { const hx = wx + (rnd() - 0.5) * 8, hz = wz + (rnd() - 0.5) * 8, hw = w * (0.7 + rnd() * 0.6), hd = w * (0.7 + rnd() * 0.6), col = hex(P[Math.floor(rnd() * P.length)]); if (!onRoad(hx, hz, Math.hypot(hw, hd) / 2 + 3)) houses.push([hx, hz, hw, h, hd, col]); } }; // (the whole footprint clear of the tarmac, not just the tile's middle)
-    for (let s = 0; s < C.L; s += 28) for (const side of [1, -1]) for (let l = HW + 20; l < 230; l += 28) { const [x, z] = cPos(s, side * l); put(x, z, l - HW); }
-    for (const X of EXITS) { const r = X.K; for (let s = 0; s < r.L; s += 26) for (const side of [1, -1]) for (let d = 26; d < 160; d += 26) { const [x, z] = pos(r, s, side * d); put(x, z, d + 12); } }
-    for (let s = 6; s < C.L; s += 17) for (const side of [1, -1]) { if (rnd() < 0.3) continue; const [x, z] = cPos(s, side * (HW + 6 + rnd() * 6)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 5)) continue; trees.push([x, z, 0.8 + rnd() * 0.5]); }
-    for (const X of EXITS) { const r = X.K; for (let s = 30; s < r.L; s += 19) for (const side of [1, -1]) { const a = at(r, s); if (a.y > 0.3) continue; const [x, z] = pos(r, s, side * (KHW + 3.5)), [mx, my] = toMap(x, z); if (kind(mx, my) === 'water' || onRoad(x, z, 1.5)) continue; trees.push([x, z, 0.75 + rnd() * 0.4]); } }
+      if (rnd() >= (r === 'nosh' ? 0.6 : 0.88)) return;
+      const P = PAL.roofs[r] || PAL.roofs.start, hx = wx + (rnd() - 0.5) * 3, hz = wz + (rnd() - 0.5) * 3, ry = Math.atan2(fx, fz);
+      for (const t of [pickB(r, depth), 'huis']) { const [w, d, h] = size(t, depth); if (onRoad(hx, hz, Math.hypot(w, d) / 2 + 3)) continue; // (the whole footprint clear of the tarmac, not just the tile's middle)
+        const wall = t === 'huis' ? P[Math.floor(rnd() * P.length)] : WALLS[t][Math.floor(rnd() * WALLS[t].length)], roof = t === 'huis' ? [0x4a3a34, 0x3a3c40, 0x7a3a2a, 0x5a4a44][Math.floor(rnd() * 4)] : 0x5a5e64;
+        const sign = (t === 'hal' && rnd() < 0.65) || (t === 'kantoor' && rnd() < 0.6) ? Math.floor(rnd() * ADS.length) : null;
+        houses.push({ x: hx, z: hz, ry, type: t, w, d, h, wall, roof, sign }); break; } };
+    for (let s = 0; s < C.L; s += 28) for (const side of [1, -1]) for (let l = HW + 20; l < 230; l += 28) { const [x, z] = cPos(s, side * l), a = cAt(s); put(x, z, l - HW, -side * a.rx, -side * a.rz); }
+    for (const X of EXITS) { const r = X.K; for (let s = 0; s < r.L; s += 26) for (const side of [1, -1]) for (let d = 26; d < 160; d += 26) { const [x, z] = pos(r, s, side * d), a = at(r, s); put(x, z, d + 12, side * a.tz, -side * a.tx); } }
+    for (let s = 6; s < C.L; s += 17) for (const side of [1, -1]) { if (rnd() < 0.3) continue; const [x, z] = cPos(s, side * (HW + 6 + rnd() * 6)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 5)) continue; trees.push({ x, z, k: 0.8 + rnd() * 0.5, kind: rnd() < 0.18 ? 2 : rnd() < 0.2 ? 1 : 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); }
+    for (const X of EXITS) { const r = X.K; for (let s = 30; s < r.L; s += 19) for (const side of [1, -1]) { const a = at(r, s); if (a.y > 0.3) continue; const [x, z] = pos(r, s, side * (KHW + 3.5)), [mx, my] = toMap(x, z); if (kind(mx, my) === 'water' || onRoad(x, z, 1.5)) continue; trees.push({ x, z, k: 0.75 + rnd() * 0.4, kind: 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } }
     const T = [...tiles.values()], m4 = new THREE.Matrix4(), ti = new THREE.InstancedMesh(new THREE.PlaneGeometry(30.2, 30.2).rotateX(-Math.PI / 2), lam({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }), T.length); // (behind the grass and the tarmac in depth: no flicker far off)
     T.forEach(([x, z, c], i) => { m4.makeTranslation(x, -0.012, z); ti.setMatrixAt(i, m4); ti.setColorAt(i, c); }); ti.frustumCulled = false; ti.receiveShadow = true; root.add(ti);
-    const hb = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), lam({ color: 0xffffff }), houses.length);
-    houses.forEach(([x, z, w, h, d, c], i) => { m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)); hb.setMatrixAt(i, m4); hb.setColorAt(i, c); }); hb.frustumCulled = false; hb.castShadow = true; root.add(hb);
+    for (const m of buildBuildings(THREE, deps.kit, lam, houses)) { m.frustumCulled = false; root.add(m); }
     // (2026-12-09) the berm: grass along the whole snelweg, and inside every aansluiting from the carriageway out past each ramp, so the
     // land between an afrit and the A10 is green the Dutch way instead of bare ground with a square notch where the puntstuk ends
     const grass = []; { const A = [], B = []; for (let s = 0; s <= C.L + 0.01; s += STEP * 2) { const a = cAt(s); A.push([a.x - a.rx * (HW + 22), 0.012, a.z - a.rz * (HW + 22)]); B.push([a.x + a.rx * (HW + 22), 0.012, a.z + a.rz * (HW + 22)]); } grass.push(strip(A, B)); }
@@ -230,8 +240,15 @@ export function createRingweg(deps) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const r of roads) for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.P[i * 2]); x1 = Math.max(x1, r.P[i * 2]); z0 = Math.min(z0, r.P[i * 2 + 1]); z1 = Math.max(z1, r.P[i * 2 + 1]); }
     const base = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 1600, z1 - z0 + 1600).rotateX(-Math.PI / 2), lam({ color: hex(PAL.ground.start), polygonOffset: true, polygonOffsetFactor: 8, polygonOffsetUnits: 8 })); base.position.set((x0 + x1) / 2, -0.03, (z0 + z1) / 2); root.add(base);
     root.userData.box = { x0: x0 - 500, x1: x1 + 500, z0: z0 - 500, z1: z1 + 500 };
-    const K = deps.kit(); K.cyl(0.18, 0.26, 3, 0x5e4a36, 0, 1.5, 0, 6); K.geo(new THREE.SphereGeometry(2.4, 7, 5), 0x5f8a3c, 0, 5, 0); const tp = K.build(), tr = new THREE.InstancedMesh(tp.geometry, tp.material, trees.length);
-    trees.forEach(([x, z, k], i) => { m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(k, k, k)); tr.setMatrixAt(i, m4); }); tr.frustumCulled = false; root.add(tr); }
+    // rows of populieren on the far side of the berm, the Dutch windbreak, in runs of 12 to 30
+    for (let s = 40; s < C.L; s += 230) for (const side of [1, -1]) { if (rnd() > 0.32 || EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 300)) continue; const n = 12 + Math.floor(rnd() * 18), l0 = HW + 15 + rnd() * 5;
+      for (let i = 0; i < n; i++) { const si = s + i * 7.5, [x, z] = cPos(si, side * (Math.max(l0, outer(si, side) + 12))), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 4)) continue; trees.push({ x, z, k: 0.9 + rnd() * 0.25, kind: 1, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } }
+    for (const m of buildTrees(THREE, deps.kit, trees)) root.add(m);
+    // reclamemasten: a two-sided screen on a mast every ~700 m, on alternate sides, clear of the aansluitingen
+    const masts = []; let ai = 0; for (let s = 300, side = 1; s < C.L; s += 380 + rnd() * 140, side = -side) { if (EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 190)) continue;
+      const a = cAt(s), [x, z] = cPos(s, side * (outer(s, side) + 10)), [mx, my] = toMap(x, z); if (G.regionOf(mx, my) === 'water' || onRoad(x, z, 8) || houses.some((b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(b.w, b.d) / 2 + 3)) continue;
+      const tx = a.tx * side, tz = a.tz * side, ux = -tx * 0.8 - side * a.rx * 0.6, uz = -tz * 0.8 - side * a.rz * 0.6; masts.push({ x, z, ry: Math.atan2(ux, uz), a: ai++ % ADS.length, b: (ai * 7 + 3) % ADS.length }); } // the front faces the traffic coming on this side, the back the other carriageway
+    root.userData.masts = masts; for (const m of buildBillboards(THREE, deps.kit, lam, masts)) { m.frustumCulled = false; root.add(m); } }
   // ---- signs
   const exLabel = (e) => (e.kind === 'K' ? e.hw : e.id), exName = (e) => (e.kind === 'K' ? e.name.replace('Knooppunt ', 'Kp. ') : e.to || e.name);
   const nextOn = (dir, s, n = 2) => EXITS.map((X) => ({ X, d: dir > 0 ? wrap(X.s - s) : wrap(s - X.s) })).filter((q) => q.d > 40).sort((a, b) => a.d - b.d).slice(0, n);
