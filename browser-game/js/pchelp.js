@@ -5,7 +5,7 @@
 //   - wijzerHTML() / bindWijzer(body): the Wegwijzer program
 //   - unlockHTML(id): the bullets on the "Nieuw op je pc" card
 // deps: state, econ, open(tab), label(tab), has(tab) is the program on the desktop, bills(), garage(), loods(), rank() {i, name, next, need}, potjes()
-import { WAREHOUSES } from './economy.js';
+import { WAREHOUSES, NAK_BY_RANK, MIX2_RANK, RANKS, rankOf } from './economy.js';
 import { M } from './schaal.js';
 const WELL = 3, NAK_FEE = 690 * M; // a buy is signposted once the bank holds 3x its price; NAK_FEE: the agency's dearest fee (sollicitanten.js feeOf)
 export function createPcHelp(deps) {
@@ -16,7 +16,7 @@ export function createPcHelp(deps) {
   const APP = {
     wijzer: ['See how the whole trade fits together, with your own numbers, and what to do next.', 'Nothing. Open it whenever you lose the thread.', []],
     sell: ['List Dad\'s junk and take the best bid. Later: buy grills, ovens and fryers and sell them to your joints.', 'Junk listed in the street (E), or Wilders to buy machines.', [['jobs', 'machine deliveries pay extra'], ['rapport', 'a joint with your machine orders more spice'], ['werk', 'fix up broken machines']]],
-    hire: ['Hire Naknikim. Every Naknik mixes about 100 kg of blend each night, from the spice on your shelves.', 'A mixing table, rank for more than one (Hulpje 1, Mengmeester 3), W 150 a day in wages.', [['meng', 'pick what they mix tonight'], ['bills', 'their wages are paid on Maandag']]],
+    hire: ['Hire Naknikim. Every Naknik mixes about 100 kg of blend each night, from the spice on your shelves.', `A mixing table, rank for more than one (Hulpje ${NAK_BY_RANK[0]}, Mengmeester ${NAK_BY_RANK[1]} in all, Panden included), W 150 a day in wages.`, [['meng', 'pick what they mix tonight'], ['bills', 'their wages are paid on Maandag']]],
     shop: ['Buy the steel mixing table the Naknikim work at. No table, no blend.', 'W 6.000.', [['hire', 'hire your first Naknik']]],
     beurs: ['Buy the spices your recipes use. Prices move every market day: buy low. New recipes bring new spices.', 'Wilders and room on the shelves in De Loods.', [['meng', 'it arrives in 2 days (express 1), then the Naknikim mix it'], ['loods', 'more room for more spice'], ['krant', 'the forecast says when orders get bigger']]],
     meng: ['Pick the blend the Naknikim mix tonight (a Kruidenbaron splits them over two). Sell spare blend to the Groothandel.', 'Spice on the shelves (Kruidenbeurs) and Naknikim (Uitzendbureau).', [['rapport', 'clients take their orders from your blend stock'], ['beurs', 'order what a recipe is short of']]],
@@ -38,6 +38,8 @@ export function createPcHelp(deps) {
   };
   const name = (id) => (deps.label ? deps.label(id) : id);
   // ------------------------------------------------------------------ live numbers
+  const canOf = (b, day) => { let can = day; for (const [id, w] of Object.entries(b.mix)) can = Math.min(can, Math.floor(econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0) * 10 / w)); return Math.max(0, can); }; // kg of b the whole crew could mix tonight from the shelves
+  const spiceShort = (b, kg) => Object.entries(b.mix).filter(([id, w]) => econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0) * 10 / w < kg).map(([id]) => (econ.INGREDIENTS.find((g) => g.id === id) || { name: id }).name).join(' and ');
   function blendNow() {
     const e = econ.ensure(), b = econ.BLENDS.find((x) => x.id === e.order) || econ.BLENDS[0], day = econ.dayKg();
     const have = (id) => econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0);
@@ -46,12 +48,12 @@ export function createPcHelp(deps) {
     const ing = short ? (econ.INGREDIENTS.find((g) => g.id === short) || { name: short }).name : null;
     return { b, day, can: Math.max(0, can), ing, short };
   }
-  function demand() { // what the clients take tomorrow morning vs what there will be
-    const need = {}; for (const c of econ.activeClients()) need[c.blend] = (need[c.blend] || 0) + (c.kg || 0);
-    const m = blendNow(), out = [];
-    for (const [id, kg] of Object.entries(need)) { const b = econ.BLENDS.find((x) => x.id === id); if (!b) continue; const shelf = Math.floor(econ.blendOf(id).kg), have = shelf + (id === m.b.id ? m.can : 0); out.push({ id, name: b.name, kg, have, most: shelf + (id === m.b.id ? m.day : 0) }); } // most: with every spice in stock
+  function demand() { // tomorrow's orders per blend from econ.wants(), the Dagrapport's own numbers (trust, pauses, poached and key accounts, regulars, Hakan's phone order), against what there will be (playtest 2026-12-09 B3: the base c.kg said 230 kg while the clients wanted 76-447)
+    const m = blendNow(), plan = econ.mixPlan ? econ.mixPlan(m.day) : [[m.b, m.can]], out = [];
+    for (const [id, kg] of Object.entries(econ.wants ? econ.wants() : {})) { const b = econ.BLENDS.find((x) => x.id === id); if (!b || !(kg > 0)) continue; const shelf = Math.floor(econ.blendOf(id).kg), p = plan.find(([x]) => x.id === id); out.push({ id, b, name: b.name, kg, shelf, on: !!p, have: shelf + (p ? p[1] : 0), most: shelf + m.day, can: canOf(b, m.day) }); } // on: in tonight's mix; most: the whole crew on it with every spice in stock; can: the whole crew on it with the spice on the shelves
     return out;
   }
+  const crewShort = (D) => D.reduce((a, d) => a + Math.max(0, d.kg - d.shelf), 0) > econ.dayKg(); // even mixing only what's wanted, the crew can't make it all
   const rep = () => econ.ensure().report;
   const jobsOpen = () => { const j = econ.ensure().jobs; return Array.isArray(j) ? j.filter((x) => x && !x.done && !x.taken).length : 0; };
   function live(id) {
@@ -79,13 +81,13 @@ export function createPcHelp(deps) {
   function spend(out) {
     const money = state.money || 0, nk = state.naknik || 0, has = (t) => !deps.has || deps.has(t), bank = `You have ${fmt(money)} in the bank`;
     const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) return null;
-    const room = deps.nakRoom ? deps.nakRoom() : null, short = demand().some((d) => d.most < d.kg); // short: the crew can't mix what the clients want
+    const room = deps.nakRoom ? deps.nakRoom() : null, short = crewShort(demand()); // short: the crew can't mix what the clients want
     if (short && room && nk && nk < room.cap && has('hire') && money >= WELL * NAK_FEE && !out.some((x) => x[0] === 'hire')) return ['hire', `${bank}: hire Naknik number ${nk + 1}. Each mixes about ${econ.perNaknik()} kg more a night (agency fee up to ${fmt(NAK_FEE)}, then W 150 a day).`];
     const L = deps.loods && deps.loods(), up = (ids) => ids.map((id) => L.UPGRADES.find((x) => x.id === id)).find((x) => x && !L.why(x)), free = L && L.why && has('loods') && !L.ensure().job;
     if (free && short) { const u = up(['menger1', 'menger2', 'menger3']); if (u && money >= WELL * L.costOf(u) && !out.some((x) => x[0] === 'loods')) return ['loods', `${bank}: build the ${u.name} on the Loods tab (${fmt(L.costOf(u))}). ${u.what.split(/(?<=\.)\s/).pop()}`]; }
     if (free && econ.placesUsed() >= econ.places() / 2) { const u = up(['rek', 'kavel', 'hal']); if (u && money >= WELL * L.costOf(u) && !out.some((x) => x[0] === 'loods')) return ['loods', `${bank} and the shelves are ${Math.round(econ.placesUsed() / econ.places() * 100)}% full: build ${u.id === 'rek' ? 'a bay of racking' : u.name} on the Loods tab (${fmt(L.costOf(u))}) for room to buy in bulk.`]; }
-    const e = econ.ensure(), held = econ.activeClients().map((c) => c.id), w = WAREHOUSES.find((x) => held.includes(x.id) && !(e.wh || {})[x.id]);
-    if (w && money >= WELL * w.cost && has('bank')) return ['bank', `${bank}: buy ${w.name} (${fmt(w.cost)}, Panden on the Bank tab). More shelf room and two Naknik places in a district you hold.`];
+    const e = econ.ensure(), held = econ.activeClients().map((c) => c.id), w = WAREHOUSES.find((x) => held.includes(x.id) && !(e.wh || {})[x.id]), rc = NAK_BY_RANK[rankOf(e.rep).i], capped = rc !== undefined && nk + econ.whNaknik() >= rc; // capped: hireAt refuses a Naknik there too, the rank counts the Panden (playtest 2026-12-09 B4)
+    if (w && money >= WELL * w.cost && has('bank')) return ['bank', `${bank}: buy ${w.name} (${fmt(w.cost)}, Panden on the Bank tab). More shelf room${capped ? '' : ' and two Naknik places'} in a district you hold.`];
     return null;
   }
   // ------------------------------------------------------------------ Wat nu? (the three most useful next steps)
@@ -96,12 +98,18 @@ export function createPcHelp(deps) {
       else if (!nk && has('hire')) out.push(['hire', 'Hire a Naknik: they turn spice into blend every night.']);
       if (nk) { const m = blendNow(); if (m.can < m.day) { const dock = econ.dockIn ? econ.dockIn() : [], kg = Math.round(dock.filter((o) => (m.ing ? o.id === m.short : true)).reduce((a, o) => a + o.kg, 0)); // on the truck at the door: unload it, don't order more (gameplay audit G10)
         if (kg > 0) out.push(['beurs', `${kg} kg ${m.ing || 'spice'} is on the truck at the door: unload it (E at the truck; the Naknikim do it from 08:00), don't order more.`]); else out.push(['beurs', m.ing ? `Order ${m.ing}: tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg.` : `Order spice: tonight only ${m.can} of ${m.day} kg gets mixed.`]); } }
-      for (const d of demand()) if (d.have < d.kg) { // more than the crew can mix tonight: say what does help, not "mix it" (gameplay audit G2)
-        const room = deps.nakRoom ? deps.nakRoom() : null, r = deps.rank && deps.rank(), mk = blendNow().day, lead = `Clients want ${d.kg} kg ${d.name} tomorrow, you will have ${d.have} kg.`;
-        if (d.most >= d.kg || !room) out.push(['meng', `${lead} Mix it, or they go back to the Lampas.`]);
-        else if (nk < room.cap && has('hire')) out.push(['hire', `${lead} ${nk} Naknik${nk === 1 ? ' mixes' : 'im mix'} about ${mk} kg a night: hire another.`]);
-        else if (room.cap < room.home && r && r.next) out.push(['bank', `${lead} ${nk} Naknik${nk === 1 ? ' mixes' : 'im mix'} about ${mk} kg a night, the most a ${r.name} may hire. A ${r.next} may hire more: ${r.need} rep to go (clients paying, raids, Klusbord jobs).`]);
-        else out.push(['loods', `${lead} ${nk} Naknik${nk === 1 ? ' mixes' : 'im mix'} about ${mk} kg a night and the warehouse has no room for more: build on the Loods tab.`]);
+      const D = nk ? demand() : []; // no Naknik yet: the table or the hire above already says it
+      for (const d of D) if (d.have < d.kg) { // more than tonight's mix covers: name the real limit, not "mix it" (gameplay audit G2, playtest 2026-12-09 B4)
+        const room = deps.nakRoom ? deps.nakRoom() : null, r = deps.rank && deps.rank(), m = blendNow(), mk = m.day, lead = `Clients want ${d.kg} kg ${d.name} tomorrow, you will have ${d.have} kg.`, crew = `${nk} Naknik${nk === 1 ? ' mixes' : 'im mix'} about ${mk} kg a night`;
+        const ri = rankOf(econ.ensure().rep).i, rc = NAK_BY_RANK[ri], all = nk + econ.whNaknik(), two = ri >= MIX2_RANK, mix2 = `${RANKS[MIX2_RANK][1]} rank`;
+        const hireMsg = !room ? '' : nk < room.cap && has('hire') ? 'hire another' : rc !== undefined && all >= rc && r && r.next ? `a ${r.name} may have ${rc} Naknik${rc === 1 ? '' : 'im'} in all, Panden included. A ${r.next} may hire more: ${r.need} rep to go (clients paying, raids, Klusbord jobs)` : 'the warehouse has no room for more: build on the Loods tab, or hire at a Pand (Bank tab)', hireTab = !room ? '' : nk < room.cap && has('hire') ? 'hire' : rc !== undefined && all >= rc && r && r.next ? 'bank' : 'loods';
+        if (!d.on) { // one blend a night (two from Kruidenbaron), and this one isn't in it: switching is what helps tonight, more hands don't (playtest 2026-12-09 B4)
+          const more = d.can < d.kg - d.shelf ? ` with the ${spiceShort(d.b, d.kg - d.shelf)} on the shelves: order more` : ', spare keeps on the shelves', thin = crewShort(D) && hireMsg ? ` For every blend every day they're too few: ${hireMsg}.` : '';
+          if (two && econ.mixPlan(mk).length < 2) out.push(['meng', `${lead} Tonight the Naknikim mix only ${m.b.name}: add ${d.name} as the second blend in the Mengkamer (they can mix ${d.can} kg of it${more}).${thin}`]);
+          else out.push(['meng', `${lead} The Naknikim mix ${two ? 'two blends' : 'one blend'} a night and ${d.name} isn't ${two ? 'one of them' : 'it'}: switch tonight's blend to ${d.name} in the Mengkamer (they can mix ${d.can} kg${more}).${two ? '' : ` From ${mix2} they mix two a night.`}${thin}`]);
+        } else if (crewShort(D) && room) out.push([hireTab, `${lead} ${crew}${hireTab === 'hire' ? ': ' : hireTab === 'bank' ? ', and ' : ' and '}${hireMsg}.`]); // the crew is the limit
+        else if (d.can < d.kg - d.shelf) { if (!out.some((x) => x[0] === 'beurs')) out.push(['beurs', `${lead} The spice runs out first: order ${spiceShort(d.b, d.kg - d.shelf) || 'spice'} on the Kruidenbeurs.`]); } // in tonight's mix and the spice stops it (often already said above)
+        else out.push(['meng', `${lead} Give ${d.name} a bigger share of the crew (the crew split in the Mengkamer).`]); // two blends and its share is too small
         break; }
       const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) out.push(['bills', `Pay the open bills (${fmt(B.owing())}) before Van der Belasting adds interest.`]);
       const G = deps.garage && deps.garage(); if (G) { const g = G.ensure(); if (g.clamp) out.push(['garage', 'The van has a wheel clamp: pay at Garage Mo.']); else if ((g.wear || 0) >= 60) out.push(['garage', `The van is at ${Math.round(g.wear)}% wear: Mo can fix it.`]); }

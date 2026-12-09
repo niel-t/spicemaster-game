@@ -4,6 +4,7 @@
 // itself after a while, and "no more tips" turns them off. Each tip shows once (state.tips.told), saved with the game.
 
 import { cardBottom, touchWords, isTouchUI } from './mobile.js';
+import { NAK_BY_RANK } from './economy.js'; // the rank caps, so the tip can't drift from the balance (it said a Mengmeester gets three)
 export const TIPS = {
   start: ['Welcome home, cuz', "Bro! Cousin Shooki here. I text you when something's new. <b>WASD</b> walk, <b>Shift</b> run, <b>E</b> talk or use, <b>mouse wheel</b> zoom. Your dad is waiting inside. Go."],
   'step:list': ["Dad's junk", 'Walk up to every old machine and press <b>E</b> to put it up for sale. Six things. The counter is top left.'],
@@ -13,7 +14,7 @@ export const TIPS = {
   'step:free': ['How the trade works', 'Every <b>market day</b> you pick: a <b>raid</b> (that takes the whole day), or <b>warehouse work and deliveries</b> together. Then sleep: your Naknikim mix overnight, clients pay, prices move. Take joints, sell spice, get a name.'],
   'tab:sell': ['Kaasplaats', 'Second-hand market. Buyers bid on what you list, you pick. Later you buy and sell <b>shoarma machines</b> here too: sell one to a joint and they order more spice.'],
   'tab:shop': ['Mixing table', 'Steel table, bowls, sacks. It\'s where the Naknikim work. One table, up to three Naknikim, once you have the name for it.'],
-  'tab:hire': ['Naknikim', 'Each Naknik mixes <b>100 kg</b> of blend every market day from the spice on your shelves. No spice, no blend, no money. The agency trusts a <b>Hulpje</b> with one Naknik, a <b>Mengmeester</b> with three, a <b>Kruidenhandelaar</b> with a full table. More room comes with extra warehouses.'],
+  'tab:hire': ['Naknikim', 'Each Naknik mixes <b>100 kg</b> of blend every market day from the spice on your shelves. No spice, no blend, no money. The agency trusts a <b>Hulpje</b> with one Naknik, a <b>Mengmeester</b> with ' + NAK_BY_RANK[1] + ' in all (Panden included), a <b>Kruidenhandelaar</b> with as many as you have room for. The table seats three: more room comes with the Loods and extra warehouses.'],
   rest: ['Rest day', 'Bro, you already had a lazy day. Sleep comes after work: a <b>delivery run</b> in the Oofmobiel, a <b>Klusbord</b> job, racking pallets or a <b>raid</b>. One rest day every three days, that\'s the deal.'],
   shop: ['Pandjeshuis Spasibo', 'Guns, ammo, armour, attachments. <b>Cash only</b>. You can sell stuff back. Everything you buy goes into your kit for missions. Esc to leave.'],
   'tab:beurs': ['Kruidenbeurs', 'The spice market. Prices move every market day: buy low, bro. Orders come <b>two days</b> later. You only see the spices your recipes use: every new recipe brings its own. Cheap <b>Lampas</b> grade and <b>express</b> delivery come after the first three raids, five-star <b>Bio</b> after Act 1. 500 kg orders open at <b>Mengmeester</b>.'],
