@@ -631,9 +631,9 @@ export function initMission(ctx) {
   const pops = [];
   function popup(at, txt, col = '#b9d46e', big) {
     const el = document.createElement('div'); el.textContent = txt; el.className = big ? 'nvPop big' : 'nvPop';
-    el.style.cssText = `position:absolute;transform:translate(-50%,-50%);font:${big ? 18 : 12}px 'Press Start 2P',monospace;color:${col};text-shadow:2px 2px 0 #000,0 0 8px ${col};white-space:nowrap`;
+    el.style.cssText = `position:absolute;transform:translate(-50%,-100%);font:${big ? 18 : 12}px 'Press Start 2P',monospace;color:${col};text-shadow:2px 2px 0 #000,0 0 8px ${col};white-space:nowrap`;
     const n = pops.filter((q) => q.t < 0.6 && Math.hypot(q.p.x - at.x, q.p.z - at.z) < 2).length; // two callouts on one hit (COUNTER! and DUBBEL!) stack instead of printing over each other
-    popLayer.appendChild(el); pops.push({ el, p: new THREE.Vector3(at.x, 2.2 + n * 0.6, at.z), t: 0 });
+    popLayer.appendChild(el); pops.push({ el, p: new THREE.Vector3(at.x, 2.2, at.z), n, t: 0 });
   }
   const parts = [], partGeo = new THREE.BoxGeometry(1, 1, 1), bloodMs = [0x9a0a14, 0x7a0610, 0xc8141e].map((c) => new THREE.MeshBasicMaterial({ color: c }));
   const sparkM = new THREE.MeshBasicMaterial({ color: 0xffd880 }), woodM = new THREE.MeshBasicMaterial({ color: 0xb08050 }), shardM = new THREE.MeshBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.8 }), fireM = [0xffa020, 0xff6010, 0x3a3030].map((c) => new THREE.MeshBasicMaterial({ color: c }));
@@ -1913,7 +1913,7 @@ export function initMission(ctx) {
       const pend = f.wave && !off; // backup: waits off-map until the alarm (waveTick brings it in)
       Object.assign(f, { alive: !off, down: 0, hp: (f.type ? FOE_TYPES[f.type].hp : f.boss ? 2 + (LV.foeHp || 1) - 1 : (LV.foeHp || 1)) + Math.min(2, state.ngp || 0) /* New Game+: tougher every round */, dodgeT: 0, named: false, leanT: 0, flinch: 0, state: 'idle', react: 0, cd: 0, wind: 0, seeT: 99, path: null, pathT: 0, sx: 0, sz: 0, searchT: 0, turnT: Math.random() * 3, ta: r, vx: 0, vz: 0, vy: 0, y: 0, spin: 0, lkx: 0, lkz: 0, found: false, saw: false, wary: false, aiming: false, strT: 0, strD: 1, atkT: 0, body: false, mvx: 0, mvz: 0, headless: false, fountain: 0, smear: 0 });
       f.pend = pend; f.waveW = w; if (pend) f.alive = false;
-      Object.assign(f, { rage: 0, seen: false, phase: 1, argue: f.argueK || null, shield: !!f.shieldK, shHp: SHIELD.hp }); if (f.shieldM) { f.shieldM.visible = f.shield && !off; f.shieldM.userData.tray.material.color.copy(shieldM.color); }
+      Object.assign(f, { rage: 0, hurtAt: -9, seen: false, phase: 1, argue: f.argueK || null, shield: !!f.shieldK, shHp: SHIELD.hp }); if (f.shieldM) { f.shieldM.visible = f.shield && !off; f.shieldM.userData.tray.material.color.copy(shieldM.color); }
       if (LV.paravim) f.wary = true; // always angry
       f.res = false; if (f.reserve) { f.res = !off; f.alive = false; e.visible = false; setFoeWeapon(e, null); }
       if (f.type && FOE_TYPES[f.type].phase2) f.dodge = FOE_TYPES[f.type].dodge;
@@ -2343,7 +2343,7 @@ export function initMission(ctx) {
   function hitEnemy(e, type, dir, dmg) {
     const f = e.userData.foe; if (!f.alive) return;
     if (f.hpX > 1 && !isGun(type)) dmg = Math.round(dmg * f.hpX); // a bat, a door or a knife keeps its old share of a boss (R5)
-    if (f.hp > dmg) { f.hp -= dmg; bloodBurst(e.position, dir, 12, 3); floorDecal(e.position.x + dir[0] * 0.4, e.position.z + dir[1] * 0.4, 0.5, Math.random() * 6); popup(e.position, f.type ? FOE_TYPES[f.type].hurt[Math.floor(Math.random() * FOE_TYPES[f.type].hurt.length)] : 'IS DAT ALLES?!', '#ffd36b'); const was = f.state; f.state = 'chase'; f.react = was === 'chase' ? Math.max(f.react, 0.3) : Math.min(f.react, 0.2); flinch(e, dir, dmg);
+    if (f.hp > dmg) { f.hp -= dmg; bloodBurst(e.position, dir, 12, 3); floorDecal(e.position.x + dir[0] * 0.4, e.position.z + dir[1] * 0.4, 0.5, Math.random() * 6); if (!(R.time - f.hurtAt < 2.5)) { f.hurtAt = R.time; popup(e.position, f.type ? FOE_TYPES[f.type].hurt[Math.floor(Math.random() * FOE_TYPES[f.type].hurt.length)] : 'IS DAT ALLES?!', '#ffd36b'); } /* one hurt line per foe every 2.5 s: an automatic on a boss stacked five (playtest U3) */ const was = f.state; f.state = 'chase'; f.react = was === 'chase' ? Math.max(f.react, 0.3) : Math.min(f.react, 0.2); flinch(e, dir, dmg);
       const P2 = f.type && FOE_TYPES[f.type].phase2; if (P2 && f.phase !== 2 && f.hp <= Math.round(P2.at * (f.hpX || 1))) bossPhase2(e, P2); // Ras al Gara draws the scimitar
       return; }
     killEnemy(e, type, dir);
@@ -2428,13 +2428,13 @@ export function initMission(ctx) {
   addEventListener('blur', () => { held.mouse = held.key = false; });
   const moving = () => Math.hypot(player.position.x - P.last.x, player.position.z - P.last.z) > 0.01;
   function nearestDowned() { let best = null, bd = 1.15; for (const e of enemies) { const f = e.userData.foe; if (f.alive && f.down > 0) { const d = e.position.distanceTo(player.position); if (d < bd) { bd = d; best = e; } } } return best; }
-  function attack() {
+  function attack(hold) { // hold: the automatic's fire-held repeat, or a touch/pad pulse while F stays down; not a fresh press
     if (VISIT) return; // a visit to your own joint: nothing to hit
     if (!M.active || P.dead || P.exec > 0 || state.inDialogue || state.inPC || invOpen) return;
     const t = nearestDowned(); if (t && !(gunOut() && P.held.ammo <= 0) && !P.rl) { execute(t); return; }
     if (gunOut()) {
       if (P.fireT > 0 || P.rl) return;
-      if (P.held.ammo <= 0) { gunAudio.dry(WD[P.held.id].snd); if (!reloadStart()) throwHeld(); return; }
+      if (P.held.ammo <= 0) { gunAudio.dry(WD[P.held.id].snd); if (hold) { P.fireT = 0.3; reloadStart(); return; } if (!reloadStart()) throwHeld(); return; } // holding fire on an empty gun only clicks; the throw needs a fresh press (playtest B5)
       const W2 = WD[P.held.id]; P.held.ammo--; P.fireT = W2.cd; R.shots++;
       if (inputMode() !== 'mouse') player.rotation.y = P.aimA != null ? P.aimA : assist(player.rotation.y, 0.45); // pad / touch: fire where you point, with a nudge when you don't
       fireGun(player.position, player.rotation.y, P.held.id, true, moving());
@@ -2502,7 +2502,7 @@ export function initMission(ctx) {
     else if (e.code === 'Digit2' || e.code === 'Numpad2') { stop(); selectSlot(2); }
     else if (e.code === 'Digit3' || e.code === 'Numpad3') { stop(); selectSlot(3); }
     else if (e.code === 'Tab') { stop(); cycleSlot(e.shiftKey ? -1 : 1); }
-    else if (e.code === 'KeyF') { stop(); held.key = true; if (!e.repeat) attack(); }
+    else if (e.code === 'KeyF') { stop(); const was = held.key; held.key = true; if (!e.repeat) attack(was); } // was: an again() pulse from touch/pad while F stays held, not a fresh press (playtest B5)
     else if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { if (grab()) stop(); }
   }, true);
   addEventListener('pointerdown', (e) => {
@@ -2711,7 +2711,7 @@ export function initMission(ctx) {
     if (!P.dead) collideDoors(player.position, 0.42, pv[0], pv[1], true);
     reloadTick(dt); drawReload(); aimTick(); touchAimTick();
     if (P.burstQ > 0 && gunOut() && !P.rl) { if ((P.burstT -= dt) <= 0) { if (P.held.ammo > 0) { P.held.ammo--; R.shots++; fireGun(player.position, player.rotation.y, P.held.id, true, moving()); P.burstT = 0.065; P.burstQ--; if (P.held.ammo <= 0) { P.burstQ = 0; reloadStart(); } hud(); } else P.burstQ = 0; } }
-    if (fireHeld() && gunOut() && WD[P.held.id].burst && P.fireT <= 0 && !P.dead && P.exec <= 0 && !invOpen) attack(); // automatics: hold to fire
+    if (fireHeld() && gunOut() && WD[P.held.id].burst && P.fireT <= 0 && !P.dead && P.exec <= 0 && !invOpen) attack(true); // automatics: hold to fire
     // sprint (Shift, same speed as on the street): loud footsteps, every Lampas within 4.5 m hears them (Neon Vice alertNoise)
     const spd = Math.hypot(pv[0], pv[1]); P.sprint = !P.dead && shift.on && spd > 5;
     if (P.sprint) { P.stepT -= dt; if (P.stepT <= 0) { P.stepT = 0.3; alertNoise(player.position, 4.5); beep(70 + Math.random() * 20, 0.04, 'square', 0.02); } } else P.stepT = 0;
@@ -2736,8 +2736,8 @@ export function initMission(ctx) {
     if (levelMerge) levelMerge.tick();
     heistTick(dt); storeyTick(); defendTick(dt); waveTick(dt); parkTick(dt); navTick(dt); storyTick();
     for (let i = pops.length - 1; i >= 0; i--) {
-      const p = pops[i]; p.t += dt; p.p.y += dt * 0.8;
-      const v = p.p.clone().project(camera); p.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; p.el.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; p.el.style.opacity = Math.min(1, 2.2 - p.t * 1.6);
+      const p = pops[i]; p.t += dt;
+      const v = p.p.clone().project(camera); p.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; p.el.style.top = ((1 - v.y) / 2 * innerHeight - 34 - p.n * 22 - p.t * 24) + 'px'; // above the head in pixels, not on him: the camera is near top-down, so world height hardly lifts it (playtest U3) p.el.style.opacity = Math.min(1, 2.2 - p.t * 1.6);
       if (p.t > 1.4) { p.el.remove(); pops.splice(i, 1); }
     }
     P.last.copy(player.position);
@@ -2894,7 +2894,7 @@ export function initMission(ctx) {
       const bd = o.position.distanceTo(e.position); if (bd < EASY.vision * 0.8 && Math.abs(angDiff(e.rotation.y, Math.atan2(o.position.x - e.position.x, o.position.z - e.position.z))) < EASY.cone && los(e.position, o.position)) {
         of.found = true; f.wary = true; f.state = 'search'; f.sx = o.position.x; f.sz = o.position.z; f.searchT = 0; f.path = null; popup(e.position, 'BODY!', '#ffd36b'); sfx('alert'); say(u.bubble, 'Hé! Ze hebben Kees vermoord!', '#ff7a1a'); break; } }
     if (see) { if (f.state !== 'chase') { spot(e); f.state = 'chase'; f.react = (W2.melee ? 0.2 : 0.5 + Math.random() * 0.25) * EASY.react * (1 + 0.15 * pk('sense')) * (LV.paravim ? PARA.react : 1); f.seen = true; f.argue = null; say(u.bubble, FT ? pickLine(FT, 'alert') : (LV.alertLines || ALERT_LINES)[Math.floor(Math.random() * (LV.alertLines || ALERT_LINES).length)], FT ? '#ffd36b' : '#ff7a1a'); if (FT && !f.named && !FT.harmless) { f.named = true; banner(FT.name, (FT.title || 'Mini-boss') + ' · ' + pickLine(FT, 'alert'), 2.2); bars(1.6); slowmo(0.5, 0.35, true); }
-      if (f.boss && !FT && !f.named) { f.named = true; banner(bossName().toUpperCase(), 'De baas van de zaak. ' + (LV.text.bossTitle || ''), 2.2); bars(1.6); slowmo(0.5, 0.35, true); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); if (f.shield && !R.shieldSeen) { R.shieldSeen = true; setTimeout(() => { if (f.alive && f.shield) popup(e.position, 'TRAY SHIELD: GO ROUND HIM', '#e8a33d', true); }, 500); } } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; f.saw = true; }
+      if (f.boss && !FT && !f.named) { f.named = true; banner(bossName().toUpperCase(), 'De baas van de zaak. ' + (LV.text.bossTitle || ''), 2.2); bars(1.6); slowmo(0.5, 0.35, true); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); if (f.shield && !R.shieldSeen) { R.shieldSeen = true; setTimeout(() => { if (f.alive && f.shield && M.active) banner('TRAY SHIELD', 'Bullets stop at the tray. Go round him, or knock him over.', 2.6); }, 500); /* a banner: the big popup sat on him just when you had to aim at him (playtest U3) */ } } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; f.saw = true; }
     else f.seeT += dt;
     if (P.dead && f.state === 'chase') f.state = 'idle';
     let tvx = 0, tvz = 0, face = null;

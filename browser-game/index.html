@@ -374,7 +374,7 @@
   #touchUI { position: fixed; inset: 0; z-index: 8; pointer-events: none; display: none; }
   #touchUI .tzone { position: absolute; bottom: 0; height: 58%; pointer-events: auto; touch-action: none; }
   #tzL { left: 0; width: 50%; } #tzR { right: 0; width: 50%; display: none; }
-  #touchUI.mission #tzR { display: block; } #touchUI.mission .tpovz { display: none; }
+  #touchUI.mission #tzR { display: block; } #touchUI.mission .tpovz, #touchUI.mission .tp[data-k="KeyM"] { display: none; } /* no KAART in a raid: the PC won't open there (playtest B2) */
   .tbase { position: absolute; left: calc(96px + env(safe-area-inset-left)); top: calc(100% - 100px - env(safe-area-inset-bottom)); width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); opacity: .5; }
   #tzR .tbase { left: auto; right: calc(36px + env(safe-area-inset-right)); margin: -60px -60px 0 0; }
   #tzR .tbase.on { right: auto; margin: -60px 0 0 -60px; }

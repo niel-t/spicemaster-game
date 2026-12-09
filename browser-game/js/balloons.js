@@ -38,6 +38,15 @@ export function createBalloons() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const layer = document.createElement('div'); layer.id = 'balloons'; document.body.appendChild(layer);
   const all = new Set(), v = new THREE.Vector3(), placed = [];
+  // on touch the buttons sit above this layer (#touchUI z 8): balloons step up off them instead of hiding behind them (playtest U3).
+  // Their rects are read twice a second, not every frame.
+  let btns = [], btnsAt = -1e9;
+  function buttons() {
+    const now = performance.now(); if (now - btnsAt < 500) return btns; btnsAt = now; btns = [];
+    const ui = document.body.classList.contains('touch') && document.getElementById('touchUI'); if (!ui || getComputedStyle(ui).display === 'none') return btns;
+    for (const b of ui.querySelectorAll('.tb, .tp')) { const r = b.getBoundingClientRect(); if (r.width > 0 && r.height > 0) btns.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8]); }
+    return btns;
+  }
 
   function anchor() {
     const a = new THREE.Object3D(); a.visible = false;
@@ -68,6 +77,7 @@ export function createBalloons() {
     const W = innerWidth, H = innerHeight, pad = 8, top = 64; // keep clear of the objective and money HUD
     placed.length = 0;
     const show = [];
+    if (all.size) for (const r of buttons()) placed.push(r);
     for (const a of all) {
       const u = a.userData;
       if (!(u.life > 0) || rootOf(a) !== scene) { hide(a); continue; }
@@ -79,9 +89,9 @@ export function createBalloons() {
     show.sort((p, q) => q[2] - p[2]); // nearest the bottom first; later ones stack above if they overlap
     for (const [a, x, y] of show) {
       const u = a.userData, d = u.el, w = u.w, h = u.h;
-      let left = Math.min(Math.max(x - w / 2, pad), W - w - pad), tp = y - h - 10;
-      for (const r of placed) if (left < r[0] + r[2] && left + w > r[0] && tp < r[1] + r[3] && tp + h > r[1]) tp = r[1] - h - 4;
-      tp = Math.min(Math.max(tp, top), H - h - pad);
+      let left = Math.min(Math.max(x - w / 2, pad), W - w - pad), tp = Math.min(y - h - 10, H - h - pad);
+      for (let k = 0, moved = true; moved && k < 4; k++) { moved = false; for (const r of placed) if (left < r[0] + r[2] && left + w > r[0] && tp < r[1] + r[3] && tp + h > r[1]) { tp = r[1] - h - 4; moved = true; } } // again until clear: a step up can land on another
+      tp = Math.max(tp, top);
       placed.push([left, tp, w, h]);
       if (d.style.display === 'none') d.style.display = 'block';
       d.style.transform = `translate3d(${left | 0}px, ${tp | 0}px, 0)`;
