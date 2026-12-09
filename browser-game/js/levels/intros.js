@@ -166,7 +166,7 @@ export const INTROS = {
     inside: 'The oasis, with three money chests on the counting tables.',
     stake: 'Three chests of Paravim Wilders.',
     call: [[S, 'Dadelplein. They count the money out loud. You\'ll hear them from the street.'], [E, 'Three chests?'], [S, 'Three. Grab them before they run.']] },
-  kasbahalgara: { crew: 'paravim', boss: 'Ras al Gara', role: 'Chief of the Paravim. Seven hits, and a scimitar when he\'s down to three.',
+  kasbahalgara: { crew: 'paravim', boss: 'Ras al Gara', role: 'Chief of the Paravim. About forty bullets, and a scimitar once he\'s under half.' /* mission.js BOSS_HP.rasalgara 40 (playtest 2026-12-09, section 4) */,
     inside: 'A fortress hall. The Paravim ledger lies on his dais.',
     stake: 'The ledger settles it: who paid the Paravim, and who never did.',
     call: [[PA, 'Ras al Gara thinks I owe him. I don\'t. The ledger will say so. He is still angry about his sister. She chose me, Eddy. Not my fault.'], [E, 'And if it doesn\'t?'], [PA, 'It will. Watch out when he draws the scimitar. Everyone in there goes mad.']] },

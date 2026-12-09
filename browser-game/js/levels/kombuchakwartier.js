@@ -134,7 +134,7 @@ export default eastSide({
     puddles(THREE, root, pl);
     ticks.push(rain(THREE, root, [[OX - 12, Z0 + 24, OX + W + 12, 8]], 800));
     return {
-      onShot(ch, x, z) { const t = tanks.get(`${x},${z}`); if (!t || t.burst) return false; t.burst = true; t.g.scale.set(1.08, 0.5, 1.08); t.g.rotation.z = 0.3; spill(t.g.position, 2.6, { text: 'FIZZ! BOOM!', color: 0xe8a33d, kill: true, scorch: true }); return true; },
+      onShot(ch, x, z) { const t = tanks.get(`${x},${z}`); if (!t || t.burst) return false; t.burst = true; t.g.scale.set(1.08, 0.5, 1.08); t.g.rotation.z = 0.3; spill(t.g.position, 2.6, { text: 'FIZZ! BOOM!', color: 0xe8a33d, kill: true, scorch: true, death: 'Too close to a bursting copper tank.' }); return true; },
       tick(dt) { for (const f of ticks) f(dt); },
     };
   },

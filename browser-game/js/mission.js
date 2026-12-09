@@ -734,7 +734,7 @@ export function initMission(ctx) {
   // a level prop bursting (decorate's onShot calls spill): knocks down (or kills) everyone near it, Eddy included
   let levelShot = null, levelLit = null, sightCap = Infinity; // sightCap: a level can cut how far guards see (Dadelplein's sandstorm)
   const spillMs = {};
-  function spill(at, r, { text = 'SPLASH!', color = 0xf3ecdc, kill = false, scorch = false, quiet = false } = {}) {
+  function spill(at, r, { text = 'SPLASH!', color = 0xf3ecdc, kill = false, scorch = false, quiet = false, death = 'Caught in the blast.' } = {}) {
     const m = spillMs[color] || (spillMs[color] = new THREE.MeshBasicMaterial({ color }));
     if (quiet) { /* a sweep (crane, waves): just the knockdown below */ } else {
     sfx(kill ? 'boom' : 'splat'); shake(kill ? 0.8 : 0.5); FX.flash = 0.25; FX.flashC = kill ? '255,140,40' : '255,250,235';
@@ -743,7 +743,7 @@ export function initMission(ctx) {
     alertNoise(at, 12); if (text) popup(at, text, '#' + color.toString(16).padStart(6, '0'), true);
     }
     for (const e of enemies) { const f = e.userData.foe; if (!f.alive) continue; const d = Math.hypot(e.position.x - at.x, e.position.z - at.z); if (d < r) { const dir = [(e.position.x - at.x) / (d || 1), (e.position.z - at.z) / (d || 1)]; if (kill) killEnemy(e, 'boom', dir); else knockdown(e, dir); } }
-    const pd = Math.hypot(player.position.x - at.x, player.position.z - at.z); if (!P.dead && pd < r * 0.8) { const dir = [(player.position.x - at.x) / (pd || 1), (player.position.z - at.z) / (pd || 1)]; if (kill) { P.invT = 0; hurtPlayer(dir, 'boom'); } else { P.vx += dir[0] * 7; P.vz += dir[1] * 7; } }
+    const pd = Math.hypot(player.position.x - at.x, player.position.z - at.z); if (!P.dead && pd < r * 0.8) { const dir = [(player.position.x - at.x) / (pd || 1), (player.position.z - at.z) / (pd || 1)]; if (kill) { P.invT = 0; P.boomBy = death; hurtPlayer(dir, 'boom'); } else { P.vx += dir[0] * 7; P.vz += dir[1] * 7; } }
     for (const [k2, b2] of barrels) if (kill && Math.hypot(OX + b2.x + 0.5 - at.x, Z0 + b2.z + 0.5 - at.z) < r) setTimeout(() => explode(k2), 140);
     for (const [k2, q] of glass) if (Math.hypot(OX + q.x + 0.5 - at.x, Z0 + q.z + 0.5 - at.z) < r + 0.6) breakGlass(k2);
   }
@@ -754,12 +754,12 @@ export function initMission(ctx) {
     const b = barrels.get(key); if (!b) return; barrels.delete(key); G[b.z][b.x] = '.'; b.s.off = true; root.remove(b.g);
     blast(new THREE.Vector3(OX + b.x + 0.5, 0, Z0 + b.z + 0.5), 2.4);
   }
-  function blast(at, RR) { // a red barrel or an HE grenade
+  function blast(at, RR, death = 'Too close to a red barrel.') { // a red barrel or an HE grenade; death: the JE BENT DOOD line (a copper tank said "red barrel": playtest 2026-12-09, section 4)
     sfx('boom'); shake(0.8); FX.flash = 0.4; FX.flashC = '255,140,40'; muzzle(at, 9); flashT = 0.25; FX.freeze = 0.08;
     for (let i = 0; i < 40; i++) { const a = rnd(0, 6.28), v = rnd(1.5, 6); particle(fireM[i % 3], at.x, 0.5, at.z, Math.cos(a) * v, rnd(1, 5), Math.sin(a) * v, rnd(0.08, 0.18), rnd(0.4, 0.9), 'fire'); }
     floorDecal(at.x, at.z, 3.2, Math.random() * 6, scorchM); alertNoise(at, 14); popup(at, 'BOOM!', '#ffa020', true);
     for (const e of enemies) { const f = e.userData.foe; if (!f.alive) continue; const d = e.position.distanceTo(at); if (d < RR) { const dir = [(e.position.x - at.x) / (d || 1), (e.position.z - at.z) / (d || 1)]; killEnemy(e, 'boom', dir); if (Math.random() < 0.6) limbOff(e, dir); } else if (d < RR + 1.2) knockdown(e, [(e.position.x - at.x) / d, (e.position.z - at.z) / d]); }
-    const pd = player.position.distanceTo(at); if (pd < RR * 0.9) { const dir = [(player.position.x - at.x) / (pd || 1), (player.position.z - at.z) / (pd || 1)]; P.invT = 0; hurtPlayer(dir, 'boom'); }
+    const pd = player.position.distanceTo(at); if (pd < RR * 0.9) { const dir = [(player.position.x - at.x) / (pd || 1), (player.position.z - at.z) / (pd || 1)]; P.invT = 0; P.boomBy = death; hurtPlayer(dir, 'boom'); }
     for (const [k2, b2] of barrels) if (Math.hypot(OX + b2.x + 0.5 - at.x, Z0 + b2.z + 0.5 - at.z) < RR) setTimeout(() => explode(k2), 140); // chain reaction
     for (const [k2, q] of glass) if (Math.hypot(OX + q.x + 0.5 - at.x, Z0 + q.z + 0.5 - at.z) < RR + 0.6) breakGlass(k2);
   }
@@ -2394,7 +2394,7 @@ export function initMission(ctx) {
     player.rotation.y = Math.atan2(-dir[0], -dir[1]); P.vx = dir[0] * (FORCE[cause] || 4); P.vz = dir[1] * (FORCE[cause] || 4);
     bloodBurst(player.position, dir, 60, 5); floorDecal(player.position.x + dir[0] * 0.3, player.position.z + dir[1] * 0.3, 1.4, Math.random() * 6);
     sfx('splat'); sfx('die'); FX.flash = 0.5; FX.flashC = '204,0,13'; shake(0.6); hud();
-    const by = { bat: 'Beaten with a honkbalknuppel.', makarov: 'Shot with a Makarov.', shotgun: 'Blown away by a sawn-off.', pump: 'Blown away by a pump shotgun.', smg: 'Sprayed by an Uzi.', m16: 'Cut down by an M16.', revolver: 'Shot with a .357.', dual: 'Shot by dual 9mms.', goldak: 'Golden AK. Very shiny, very dead.', fists: `Punched out by a ${(LV && LV.factionName) || 'Lampas'}.`, boom: 'Too close to a red barrel.', hazard: (LV && LV.hazard && LV.hazard.death) || 'Burnt.' , machete: 'Cut down with a machete.', scimitar: "Ras al Gara's scimitar. Quick, at least." }[cause] || `Killed by the ${(LV && LV.factionName) || 'Lampas'}.`;
+    const by = { bat: 'Beaten with a honkbalknuppel.', makarov: 'Shot with a Makarov.', shotgun: 'Blown away by a sawn-off.', pump: 'Blown away by a pump shotgun.', smg: 'Sprayed by an Uzi.', m16: 'Cut down by an M16.', revolver: 'Shot with a .357.', dual: 'Shot by dual 9mms.', goldak: 'Golden AK. Very shiny, very dead.', fists: `Punched out by a ${(LV && LV.factionName) || 'Lampas'}.`, boom: P.boomBy || 'Too close to a red barrel.', hazard: (LV && LV.hazard && LV.hazard.death) || 'Burnt.' , machete: 'Cut down with a machete.', scimitar: "Ras al Gara's scimitar. Quick, at least." }[cause] || `Killed by the ${(LV && LV.factionName) || 'Lampas'}.`;
     setTimeout(() => { if (P.dead && M.active) showScreen(`<div class="big red">JE BENT DOOD</div><div class="hint" style="color:#ffb3bd">${by}</div><div class="hint">${((tl) => tl[Math.floor(Math.random() * tl.length)])([...TIPS, ...(LV.text.tips || [])])}</div><div class="btn" data-act="retry">RETRY · ${glyph('Backspace')}</div>`); }, 900);
   }
 
@@ -3063,7 +3063,7 @@ export function initMission(ctx) {
   const clouds = [];
   function detonate(k, at) {
     const N = NADES[k];
-    if (k === 'he') { blast(at, N.r); alertNoise(at, 22); return; }
+    if (k === 'he') { blast(at, N.r, 'Too close to your own grenade.'); alertNoise(at, 22); return; }
     if (k === 'smoke') {
       smokeAt(at.x - OX, at.z - Z0, N.r, N.secs); sfx('glass'); alertNoise(at, 4);
       for (let j = 0; j < 9; j++) { const a = j * 0.7, r = j ? 1.6 + Math.random() : 0, m = new THREE.Mesh(new THREE.SphereGeometry(1.4 + Math.random() * 0.6, 10, 8), new THREE.MeshLambertMaterial({ color: 0xb8bcc4, transparent: true, opacity: 0, depthWrite: false }));

@@ -1,8 +1,8 @@
 // De Zandwijk finale: Kasbah al Gara. Ras al Gara's fortress on the west quay. Built on the De Zandwijk compound outside
 // (js/levels/zandwijk.js): a walled courtyard behind the gate, the guard room in the diwan, a watchtower in the store, and Ras's hall in
 // the back house, pillars down both sides and his cushions on a dais at the end.
-// The finale: Ras al Gara (seven hits) holds the hall behind a row of tray-shield guards and fires his long rifle down it; at three hits
-// left he draws his scimitar and charges, and every Paravim still standing gets Wraak. The floor clears once you take the Paravim
+// The finale: Ras al Gara (40 hp, mission.js BOSS_HP: about forty bullets, or seven bat swings) holds the hall behind a row of tray-shield guards and fires his long rifle down it; under
+// half (3 of 7 bat swings, FOE_TYPES phase2.at) he draws his scimitar and charges, and every Paravim still standing gets Wraak. The floor clears once you take the Paravim
 // ledger (E) from the dais: Dad's handwriting on the paid shipments, Oom Gerrit's on the three that never came. The settlement.
 
 import { souk } from './zandwijk.js';
@@ -62,7 +62,7 @@ export default souk({
   text: {
     area: 'DE ZANDWIJK · KASBAH AL GARA',
     banner: ['KASBAH AL GARA', 'Ras al Gara\'s fortress. Nobody has walked out of here smiling.'],
-    objective: 'Storm <b>Kasbah al Gara</b>. Take down <b>Ras al Gara</b> in his hall (<b>seven hits</b>; at three he draws his scimitar and every Paravim goes wild) and <b>take the Paravim ledger</b> (E) from his dais. <span style="color:#ffd36b">This settles it with the Paravim.</span>',
+    objective: 'Storm <b>Kasbah al Gara</b>. Take down <b>Ras al Gara</b> in his hall (<b>about forty bullets</b>, or seven bat swings; under half he draws his scimitar and every Paravim goes wild) and <b>take the Paravim ledger</b> (E) from his dais. <span style="color:#ffd36b">This settles it with the Paravim.</span>',
     objectiveOwned: 'Kasbah al Gara is <b>yours</b>, and the Paravim are settled. Drive home in the <b>Oofmobiel</b>.',
     objectiveCleared: '<b style="color:#6ed36e">The Kasbah has fallen.</b> Grab any spice crates (E), then drive home in the <b>Oofmobiel</b>.',
     resultsTitle: 'THE PARAVIM ARE SETTLED',
@@ -70,7 +70,7 @@ export default souk({
     ownedBanner: ['KASBAH AL GARA IS YOURS', 'Grab the spice crates, then drive home in the Oofmobiel.'],
     bossDown: ['RAS AL GARA IS DOWN', 'The Paravim are beaten. Take the ledger.'],
     taskHint: 'Take the Paravim ledger from the dais (E).', tasksDone: 'HET GROOTBOEK',
-    tips: ['Ras al Gara takes seven hits. At three he drops the rifle and charges: keep moving.', 'The tray-shield guards in the hall stop bullets from the front. Go round the pillars.', 'The ledger lies on his cushions. The Kasbah only falls once you have it.'],
+    tips: ['Ras al Gara takes about forty bullets (seven bat swings). Under half he drops the rifle and charges: keep moving.', 'The tray-shield guards in the hall stop bullets from the front. Go round the pillars.', 'The ledger lies on his cushions. The Kasbah only falls once you have it.'],
   },
   decorate({ THREE, root, OX, Z0, box, cyl, lam, sign, banner }) {
     // Ras's dais: a brass lamp, a tea tray, the ledger on a low table

@@ -94,7 +94,7 @@ async function run(p, step) {
     }
     case 'arm': { // debugGive alone fills the slot but neither selects it nor gives pocket ammo: select the slot, add 3 mags to state.pool[cal]
       const id = arg || 'smg', r = await p.evaluate(async (id) => { const S = window.__sme, { WD } = await import('/js/arsenal.js'); if (!WD[id]) return { error: 'no weapon ' + id + ' (keys of WD in js/arsenal.js)' }; S.mission.debugGive(id); const w = WD[id]; if (w.cal) S.state.pool[w.cal] = (S.state.pool[w.cal] | 0) + 3 * (w.mag || 8); return { slot: S.mission.debugP().slot, cal: w.cal || null, pool: w.cal ? S.state.pool[w.cal] : 0 }; }, id);
-      if (r.error) throw new Error(r.error); await p.keyboard.press('Digit' + r.slot); await sleep(300); await toTouch(p);
+      if (r.error) throw new Error(r.error); if (r.slot !== 1) { await p.keyboard.press('Digit' + r.slot); await sleep(300); await toTouch(p); } // a melee is already in hand (debugGive sets useBat): Digit1 toggled it back to the Maboota
       log('arm', id, JSON.stringify({ ...r, held: await p.evaluate(() => { const h = window.__sme.mission.debugP().held; return h ? h.id : null; }) })); break;
     }
     case 'stick': { const [side, dx, dy, ms] = arg.split(','); await stick(p, side.toUpperCase(), +dx || 0, +dy || 0, +ms || 1000); log('stick', arg, JSON.stringify(await p.evaluate(() => [+window.__sme.player.position.x.toFixed(1), +window.__sme.player.position.z.toFixed(1)]))); break; }
