@@ -139,13 +139,29 @@ export function buildBillboards(THREE, kit, lam, list) {
 }
 // trees: [{ x, z, k, kind: 0 round | 1 populier | 2 wilg, ry, tint }]
 const TINTS = [0xffffff, 0xeef4e0, 0xdce8cc, 0xf4f0d4, 0xd0e0c4, 0xe4ecd8];
+// one texture for every tree: bark on the left quarter, leaves over the rest, light enough to take the vertex shading and tint
+function treeTex(THREE) { return canvasTex(THREE, 'tree', 256, 128, (g, W, H) => { const r = rndOf(113);
+  g.fillStyle = '#efe6da'; g.fillRect(0, 0, 64, H); for (let k = 0; k < 40; k++) { g.fillStyle = r() < 0.5 ? 'rgba(80,60,40,.35)' : 'rgba(255,250,240,.3)'; g.fillRect(r() * 64, r() * H, 1 + r() * 3, 10 + r() * 40); }
+  g.fillStyle = '#fbfff4'; g.fillRect(64, 0, W - 64, H);
+  for (let k = 0; k < 900; k++) { const x = 64 + r() * (W - 64), y = r() * H, s = 2 + r() * 4, v = r(); g.fillStyle = v < 0.35 ? 'rgba(70,100,40,.26)' : v < 0.7 ? 'rgba(170,200,120,.3)' : 'rgba(255,255,230,.5)'; g.beginPath(); g.ellipse(x, y, s, s * 0.6, r() * 3, 0, 7); g.fill(); }
+}); }
+// a crown that is not a ball: every vertex pushed in or out by a smooth hash of where it is (the seam's twins move together)
+function crown(THREE, r, ws, hs, seed, sx = 1, sy = 1, sz = 1) {
+  const g = new THREE.SphereGeometry(r, ws, hs), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + 0.16 * Math.sin(x * 2.3 + seed) * Math.cos(z * 2.1 - seed) + 0.1 * Math.sin(y * 3.1 + seed * 2);
+    p.setXYZ(i, x * n * sx, y * n * sy, z * n * sz); uv.setX(i, 0.25 + uv.getX(i) * 0.75); }
+  g.computeVertexNormals(); g.userData.canopy = true; return g;
+}
+function trunk(THREE, rt, rb, h, seg) { const g = new THREE.CylinderGeometry(rt, rb, h, seg), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.25); return g; }
+// trees: [{ x, z, k, kind: 0 round | 1 populier | 2 wilg | 3 a far-off group of crowns, ry, tint }]
 export function buildTrees(THREE, kit, list) {
-  const canopy = (g) => { g.userData.canopy = true; return g; }, protos = [];
-  { const K = kit(); K.cyl(0.18, 0.26, 3, 0x5e4a36, 0, 1.5, 0, 6); K.geo(canopy(new THREE.SphereGeometry(2.4, 7, 5)), 0x5f8a3c, 0, 5, 0); K.geo(canopy(new THREE.SphereGeometry(1.5, 5, 4)), 0x6a9444, 1.2, 6.1, 0.6); protos.push(K.build()); }
-  { const K = kit(); K.cyl(0.12, 0.2, 4, 0x6a5a44, 0, 2, 0, 6); K.geo(canopy(new THREE.SphereGeometry(1.5, 6, 6)), 0x56803a, 0, 8.6, 0, 0, 0, 0, 1, 3.6, 1); protos.push(K.build()); } // populier: tall and slim
-  { const K = kit(); K.cyl(0.3, 0.42, 2.2, 0x5a4a3a, 0, 1.1, 0, 7); K.geo(canopy(new THREE.SphereGeometry(2.6, 7, 5)), 0x8aa468, 0, 3.6, 0, 0, 0, 0, 1.35, 0.75, 1.35); protos.push(K.build()); } // wilg: low, wide and silvery
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: treeTex(THREE) }), protos = [];
+  { const K = kit(); K.geo(trunk(THREE, 0.18, 0.26, 3, 6), 0x7a6450, 0, 1.5, 0); K.geo(crown(THREE, 2.4, 7, 5, 1), 0x74a04a, 0, 5, 0); K.geo(crown(THREE, 1.5, 5, 4, 2), 0x80aa54, 1.2, 6.1, 0.6); K.geo(crown(THREE, 1.3, 5, 4, 3), 0x6c9848, -1.1, 5.6, -0.7); protos.push(K.build(mat)); }
+  { const K = kit(); K.geo(trunk(THREE, 0.12, 0.2, 4, 5), 0x7a6a54, 0, 2, 0); K.geo(crown(THREE, 1.5, 6, 7, 4, 1, 3.6, 1), 0x6a9446, 0, 8.6, 0); protos.push(K.build(mat)); } // populier: tall and slim
+  { const K = kit(); K.geo(trunk(THREE, 0.3, 0.42, 2.2, 6), 0x6a5a4a, 0, 1.1, 0); K.geo(crown(THREE, 2.6, 8, 5, 5, 1.35, 0.75, 1.35), 0x8aa468, 0, 3.6, 0); K.geo(crown(THREE, 1.6, 6, 4, 6, 1.2, 0.6, 1.2), 0x9ab478, 0.6, 2.4, 1.2); protos.push(K.build(mat)); } // wilg: low, wide and silvery, hanging lower on one side
+  { const K = kit(); K.geo(crown(THREE, 4.5, 5, 3, 7), 0x5a8238, 0, 6, 0); K.geo(crown(THREE, 3.6, 5, 3, 8), 0x4e7834, 5, 5, 2); K.geo(crown(THREE, 3.8, 5, 3, 9), 0x648c40, -3, 5.2, 4); K.geo(trunk(THREE, 0.3, 0.4, 3, 4), 0x6a5a4a, 0, 1.5, 2); protos.push(K.build(mat)); } // a group seen from far
   const out = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-  for (let kind = 0; kind < 3; kind++) { const L = list.filter((t) => t.kind === kind); if (!L.length) continue; const p = protos[kind], im = new THREE.InstancedMesh(p.geometry, p.material, L.length);
+  for (let kind = 0; kind < 4; kind++) { const L = list.filter((t) => t.kind === kind); if (!L.length) continue; const p = protos[kind], im = new THREE.InstancedMesh(p.geometry, p.material, L.length);
     L.forEach((t, i) => { q.setFromAxisAngle(up, t.ry); m4.compose(new THREE.Vector3(t.x, 0, t.z), q, new THREE.Vector3(t.k, t.k * (0.9 + (t.tint % 3) * 0.08), t.k)); im.setMatrixAt(i, m4); im.setColorAt(i, col.setHex(TINTS[t.tint % TINTS.length])); });
     im.frustumCulled = false; out.push(im); } // (no shadows: 900 trees, as before)
   return out;
@@ -158,7 +174,7 @@ function mergeGeos(THREE, geos) { let nv = 0, ni = 0; for (const g of geos) { nv
 // tanks, readable from the A10 and from afar. zones: [{ ox, oz, tx, tz, nx, nz, L, D }] a frame (o the near middle, t along the
 // snelweg, n away from it, L long and D deep). Returns the halls (for buildBuildings, facing the snelweg) and the yard meshes.
 export function buildIndustry(THREE, kit, lam, zones, clear, rnd) {
-  const K = kit(), halls = [], CARS = [0xe8e8e6, 0x1a1c20, 0x8a9098, 0x2a3a5a, 0xb8bcc2, 0x9a2a22, 0x3a4a3a];
+  const K = kit(), halls = [], trees = [], CARS = [0xe8e8e6, 0x1a1c20, 0x8a9098, 0x2a3a5a, 0xb8bcc2, 0x9a2a22, 0x3a4a3a];
   for (const Z of zones) {
     const P = (a, l) => [Z.ox + Z.tx * a + Z.nx * l, Z.oz + Z.tz * a + Z.nz * l], ry = Math.atan2(-Z.nx, -Z.nz), ra = Math.atan2(Z.tx, Z.tz); // ry: facing the snelweg; ra: along it
     const slab = (a, l, la, ll, y, col) => { const [x, z] = P(a, l); if (!clear(x, z, Math.hypot(la, ll) / 2)) return false; K.box(ll, 0.04, la, col, x, y, z, ra); return true; }; // la along, ll across
@@ -180,10 +196,11 @@ export function buildIndustry(THREE, kit, lam, zones, clear, rnd) {
     { const [x, z] = P(Z.L / 2 - 20, Z.D - 14); if (pick < 0.4 && clear(x, z, 6)) { const H = 38 + rnd() * 20; for (let k = 0; k < 6; k++) K.cyl(1.5 - k * 0.12, 1.6 - k * 0.12, H / 6, k % 2 ? 0xc83a2a : 0xf2f0ec, x, H / 12 + k * H / 6, z, 10); } // a red and white chimney
       else if (pick < 0.75) { for (let k = 0; k < 4; k++) { const [sx, sz] = P(Z.L / 2 - 30 + k * 7, Z.D - 12); if (!clear(sx, sz, 4)) continue; K.cyl(3.2, 3.2, 20, 0xd8dade, sx, 10, sz, 12); K.cyl(0.2, 3.2, 2.5, 0xb8bcc2, sx, 21.25, sz, 12); } const [bx, bz] = P(Z.L / 2 - 19.5, Z.D - 12); K.box(1.2, 1.2, 28, 0x8a8e94, bx, 22, bz, ra); } // silos with a conveyor along the tops
       else for (let k = 0; k < 3; k++) { const [sx, sz] = P(Z.L / 2 - 26 + k * 15, Z.D - 14); if (clear(sx, sz, 7)) { K.cyl(6.5, 6.5, 9, 0xeef0f2, sx, 4.5, sz, 16); K.cyl(6.6, 6.6, 0.6, 0x9aa0a6, sx, 9.1, sz, 16); } } } // tanks
-    for (let a = -Z.L / 2 + 20; a < Z.L / 2 - 10; a += 30) { const [x, z] = P(a, spine + 5.5); if (clear(x, z, 1)) { K.cyl(0.1, 0.14, 9, 0x8a8e94, x, 4.5, z, 5); K.box(0.4, 0.15, 1.6, 0xf4f0d8, x, 9, z, ra + Math.PI / 2); } } // street lamps
+    for (let a = -Z.L / 2 + 12; a < Z.L / 2 - 10; a += 15) for (const e of [-1, 1]) { const [x, z] = P(a + (e > 0 ? 7 : 0), spine + e * 6.5); if (rnd() < 0.8 && clear(x, z, 2)) trees.push({ x, z, k: 0.7 + rnd() * 0.25, kind: 0, ry: rnd() * 6.28, tint: Math.floor(rnd() * 6) }); } // a row of street trees each side
+    for (let a = -Z.L / 2 + 20; a < Z.L / 2 - 10; a += 30) { const [x, z] = P(a, spine + 4.8); if (clear(x, z, 1)) { K.cyl(0.1, 0.14, 9, 0x8a8e94, x, 4.5, z, 5); K.box(0.4, 0.15, 1.6, 0xf4f0d8, x, 9, z, ra + Math.PI / 2); } } // street lamps
   }
   const m = K.build(lam({ vertexColors: true })); if (m) { m.receiveShadow = true; m.castShadow = !IS_PHONE; }
-  return { halls, meshes: m ? [m] : [] };
+  return { halls, trees, meshes: m ? [m] : [] };
 }
 // far-off blocks: a grid of windows over a whole (unit) box face, read from a distance only
 export function farTex(THREE) { return canvasTex(THREE, 'far', 64, 64, (g, W, H) => { const r = rndOf(91); g.fillStyle = '#f0ece6'; g.fillRect(0, 0, W, H);
