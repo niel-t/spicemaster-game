@@ -84,6 +84,7 @@ export function createTips(d) {
 #shookitip .st-btns{margin-top:8px;display:flex;gap:10px;align-items:center}
 #shookitip .st-ok{font:700 13px Rubik,Arial;padding:5px 12px;border-radius:8px;border:2px solid #e8a33d;background:#a8431e;color:#fff;cursor:pointer}#shookitip .st-ok small{opacity:.7}
 #shookitip .st-off{font:400 12px Rubik,Arial;background:none;border:none;color:#c8a47a;text-decoration:underline;cursor:pointer}
+body.touch #shookitip .st-ok,body.touch #shookitip .st-off{min-height:44px} /* 44 px on touch (playtest U7) */
 @keyframes stIn{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}`;
     document.head.appendChild(css); document.body.appendChild(el);
     el.querySelector('.st-ok').onclick = (e) => { e.stopPropagation(); close(); };
@@ -99,9 +100,11 @@ export function createTips(d) {
     cur = k; life = 9 + t[1].replace(/<[^>]+>/g, '').length / 14; // reading time
     el.classList.toggle('st-fight', k === 'mission' || k === 'shield'); // the raid's controls stay up through fight focus (gameplay audit G4; js/fightfocus.js)
     el.querySelector('.st-title').textContent = t[0]; el.querySelector('.st-text').innerHTML = touchWords((isTouchUI() && TOUCH_TIPS[k]) || t[1]);
-    { const k2 = el.querySelector('.st-ok small'); if (k2) k2.textContent = document.body.classList.contains('riding') ? '' : document.body.classList.contains('pad') ? '[Y]' : '[H]'; } el.style.bottom = cardBottom() + 'px'; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    { const k2 = el.querySelector('.st-ok small'); if (k2) k2.textContent = document.body.classList.contains('riding') ? '' : document.body.classList.contains('pad') ? '[Y]' : '[H]'; } el.style.bottom = bottomNow() + 'px'; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     if (beep) { beep(1180, 0.05, 'square', 0.03); setTimeout(() => beep(1480, 0.06, 'square', 0.03), 90); }
   }
+  // on a PC in a raid the hearts / weapons box sits bottom left, where the card goes: the card stands on top of it (T3 via the lead)
+  function bottomNow() { const b = cardBottom(), h = document.getElementById('nvHud'); if (document.body.classList.contains('touch') || !h || !h.getClientRects().length) return b; const r = h.getBoundingClientRect(); return r.width && r.left < 16 + el.offsetWidth && r.top > innerHeight / 2 ? Math.max(b, Math.round(innerHeight - r.top + 8)) : b; }
   const stale = (k) => k.startsWith('step:') && state.step !== k.slice(5);
   function close() { if (!el) return; el.style.display = 'none'; cur = null; away = false; setTimeout(next, 350); }
   // show a topic's tip the first time it comes up
@@ -121,6 +124,7 @@ export function createTips(d) {
   function update(dt) {
     if (cur && d.away && (d.away() || (d.hold && d.hold(cur)))) { if (!away) { away = true; el.style.display = 'none'; } return; }
     if (away) { away = false; if (cur) { el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } }
+    if (cur) { const bt = bottomNow() + 'px'; if (el.style.bottom !== bt) el.style.bottom = bt; } // the raid HUD comes and goes under it
     if (cur && (life -= dt) <= 0) close(); else if (!cur && queue.length) next();
   }
   // a save from before the tips: anything already past Chapter 0 doesn't need the Chapter 0 ones
