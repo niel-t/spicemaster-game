@@ -70,6 +70,7 @@ export function createPcHelp(deps) {
       if (id === 'sell') return { t: `Balance ${fmt(state.money || 0)}` };
       if (id === 'loods') return { t: `${econ.placesUsed()} / ${econ.places()} pallet places used` };
       if (id === 'map') { const o = Object.keys(state.owned || {}).length; return { t: `${o} joint${o === 1 ? '' : 's'} taken so far` }; }
+      if (id === 'potjes') { const P = deps.potjes && deps.potjes(); if (!P) return null; const n = P.jarCount(), g = P.goal && P.goal(); return { t: n ? `${n.toLocaleString('nl-NL')} jars in the warehouse` : g ? `Next: ${{ save: `${fmt(g.cost)} for the jar line`, build: `${fmt(g.cost)} for the jar line`, range: 'pick your jars', list: `a listing, ${fmt(g.cost)}`, aw: `a campaign, ${fmt(g.cost)}`, auto: `the Vulautomaat, ${fmt(g.cost)}` }[g.kind] || fmt(g.cost)}` : 'Jars on the shelves' }; }
       if (id === 'ideas') { const n = Object.keys(e.ideas || {}).length; return { t: `${n} idea${n === 1 ? '' : 's'} so far` }; }
     } catch (err) { return null; }
     return null;
@@ -113,9 +114,9 @@ export function createPcHelp(deps) {
         break; }
       const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) out.push(['bills', `Pay the open bills (${fmt(B.owing())}) before Van der Belasting adds interest.`]);
       const G = deps.garage && deps.garage(); if (G) { const g = G.ensure(); if (g.clamp) out.push(['garage', 'The van has a wheel clamp: pay at Garage Mo.']); else if ((g.wear || 0) >= 60) out.push(['garage', `The van is at ${Math.round(g.wear)}% wear: Mo can fix it.`]); }
-      const buy = spend(out); if (buy) out.push(buy);
-      const P = state.act1 && !buy && deps.potjes && deps.potjes(), pg = P && P.goal && P.goal(); // after the Lampas, the money's goal: Eddy's Potjes (gameplay audit T2)
-      if (pg && has(pg.tab) && !out.some((x) => x[0] === pg.tab)) out.push([pg.tab, pg.text + (pg.cost > (state.money || 0) ? ` <small>(you have ${fmt(state.money || 0)} of ${fmt(pg.cost)})</small>` : '')]);
+      const buy = spend(out), P = state.act1 && deps.potjes && deps.potjes(), pg = P && P.goal && P.goal(), pot = pg && has(pg.tab) && !out.some((x) => x[0] === pg.tab) ? [pg.tab, pg.text + (pg.cost > (state.money || 0) ? ` <small>(you have ${fmt(state.money || 0)} of ${fmt(pg.cost)})</small>` : '')] : null; // after the Lampas, the money's goal: Eddy's Potjes (gameplay audit T2)
+      if (pot && pg.cost <= (state.money || 0)) out.push(pot); // the bank covers it: the goal goes before a small buy (playtest 2026-12-09 G3)
+      if (buy && !out.some((x) => x[0] === buy[0])) out.push(buy); else if (pot && !buy && !out.includes(pot)) out.push(pot);
       if (jobsOpen() && has('jobs')) out.push(['jobs', `${jobsOpen()} job${jobsOpen() > 1 ? 's' : ''} on the Klusbord: extra Wilders and reputation.`]);
       const nw = (deps.newTabs ? deps.newTabs() : []).filter((t) => APP[t])[0]; if (nw) out.push([nw, `New on your pc: ${name(nw)}. ${APP[nw][0]}`]);
       if (out.length < 2 && has('map')) out.push(['map', 'Take the next joint (Map of Kaasland): more clients, cheaper spice.']);
@@ -204,6 +205,7 @@ export function createPcHelp(deps) {
       card('meng', 'The Naknikim mix one blend a night.', L('meng'), W('meng')),
       card('rapport', 'Clients take their order and pay.', L('rapport'), W('rapport')),
       card('bank', 'Wilders and reputation: rank up.', L('bank')),
+      card('potjes', "The money's goal: your blends in jars in the supermarkets.", L('potjes')), // the end of the chain from Kruidenbaron on (playtest 2026-12-09 G3)
     ].join(ar) + '</div>';
     h += '<h3>Extra geld</h3><div class="row">' + card('sell', 'Sell junk, trade machines to your joints.', '') + card('jobs', 'Daily deliveries and deals.', L('jobs')) + card('werk', 'Build and repair machines.', '') + card('plan', 'Rob rival joints at night.', '') + '</div>';
     h += '<h3>Groeien</h3><div class="row">' + card('map', 'Take joints: more clients, cheaper spice.', L('map')) + card('hire', 'More Naknikim, more kg.', L('hire')) + card('loods', 'Racking and faster machines.', '') + card('ideas', 'Tips from the street open new things.', L('ideas')) + '</div>';
