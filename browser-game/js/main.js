@@ -22,7 +22,7 @@ import { bindEngines, engines, engineFor } from './enginesound.js'; // the van's
 import { makeBikeModel, createFiets, BIKE_PAINT } from './bikes.js'; // Dutch street bikes + Eddy's own omafiets to ride
 import { makePS2Person, ps2Animate, installCharacters, lookFromPerson, LOOKS, stats as charStats, repaint } from './characters.js';
 import { createWoning } from './woning.js'; // Eddy's homes, furniture, morning visitors, knacks and outfits (from Neon Vice, in spice colours)
-import { makeOofmobiel, makeKangoo, makeCar, setLivery } from './vehicles.js';
+import { makeOofmobiel, makeKangoo, makeCar, setLivery, MODERN_CARS } from './vehicles.js';
 import { makeSloep, makeTourBoat, makeArk, makeBarge, rockBoat, PAL } from './boats.js'; // canal boats: sloep, rondvaartboot, woonark, tjalk
 import { signFace } from './livery.js'; // the warehouse sign follows the van's brand // shared van and street cars
 import { createRit } from './rit.js'; // every drive in the Oofmobiel, in 3D: the home street, then the ring road to the district
@@ -3110,7 +3110,7 @@ function bump(vx, vz, up, line) {
 const traffic = [];
 for (let i = 0; i < 6; i++) {
   const dir = i % 2 ? 1 : -1, z = RC + (dir > 0 ? 1.5 : -1.5);
-  const c = car(-60 + i * 21, z, CAR_COLS[(i * 4 + 1) % CAR_COLS.length], dir > 0 ? 0 : Math.PI, false, [0, 1, 6, 2, 5, 3][i]);
+  const c = car(-60 + i * 21, z, CAR_COLS[(i * 4 + 1) % CAR_COLS.length], dir > 0 ? 0 : Math.PI, false, [0, MODERN_CARS[0], 6, MODERN_CARS[4], 1, MODERN_CARS[1]][i]); // (2026-12-09) today's cars among the old ones
   c.userData.dir = dir; c.userData.v = 8; c.userData.vmax = 7 + (i % 3) * 1.5;
   c.userData.solid = solid(0, 0, 0, 0);
   c.userData.blockT = 0; c.userData.honkT = 0;
