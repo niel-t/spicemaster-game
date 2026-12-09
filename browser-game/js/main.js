@@ -2116,9 +2116,10 @@ function nextLine() {
   $('dlgwho').textContent = who; $('dlgline').textContent = line; { const ml = line.includes('\n'); $('dlgline').style.whiteSpace = ml ? 'pre-line' : ''; $('dlgline').style.unicodeBidi = ml ? 'plaintext' : ''; } // a Hebrew line + transliteration (js/activists.js)
   const f = faces[who];
   $('dlgface').style.display = f ? 'block' : 'none'; if (f) $('dlgface').src = f; $('dialogue').classList.toggle('noface', !f); portraits.show(f, line);
-  $('dialogue').style.display = 'block'; beep(520, 0.04, 'triangle');
+  $('dialogue').style.display = 'block'; dlgNext(true); beep(520, 0.04, 'triangle');
 }
-$('dialogue').addEventListener('click', nextLine);
+function dlgNext(on) { const nx = document.querySelector('#dialogue .next'); if (nx) nx.style.visibility = on ? '' : 'hidden'; } // no "tap to continue" under a choice: only its buttons answer (playtest B1)
+$('dialogue').addEventListener('click', () => { if (!choiceOpen) nextLine(); }); // a tap beside the choice buttons must not hide the box while the choice still holds Eddy (playtest B1)
 
 // ------------------------------------------------------------------ Kaasdows XL
 const BUYERS = ['Snackbar Bij Henk', 'Mo van de markt', 'Grillroom Zuid', 'Tante Gerda', 'Frituur Het Gouden Frietje', 'Restaurant De Lepel', 'Anonymous (Lampas?)', 'Kees from Spekbuurt'];
@@ -3288,7 +3289,7 @@ function choice(who, line, options, cb, cancel = options.length - 1) {
   $('dlgwho').textContent = who; $('dlgline').style.whiteSpace = $('dlgline').style.unicodeBidi = ''; $('dlgline').innerHTML = line + '<div id="choices" style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"></div>';
   const f = faces[who]; $('dlgface').style.display = f ? 'block' : 'none'; if (f) $('dlgface').src = f; $('dialogue').classList.toggle('noface', !f); portraits.show(f, line);
   options.forEach((o, i) => { const b = document.createElement('button'); b.textContent = (i + 1) + '. ' + o; b.style.cssText = 'font:700 15px Arial;padding:7px 14px;border-radius:6px;border:2px solid #ffd36b;background:#2a1a0e;color:#fff;cursor:pointer'; b.onclick = (ev) => { ev.stopPropagation(); closeChoice(i); }; $('choices').appendChild(b); });
-  $('dialogue').style.display = 'block';
+  $('dialogue').style.display = 'block'; dlgNext(false);
 }
 function closeChoice(i) { if (!choiceOpen) return; choiceOpen = false; state.inPC = false; $('dialogue').style.display = 'none'; const cb = choiceCb; choiceCb = null; if (cb) cb(i); }
 addEventListener('keydown', (e) => { if (!choiceOpen) return; const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code), n = m ? +m[1] - 1 : -1; if (n >= 0 && n < choiceN) { e.stopImmediatePropagation(); closeChoice(n); } }, true); // number keys 1-9 pick an option

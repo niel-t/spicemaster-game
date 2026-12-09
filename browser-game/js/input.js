@@ -26,11 +26,14 @@ const GLYPH = {
   mouse: { Esc: 'ESC', Enter: 'ENTER', skip: 'E / SPACE / CLICK' },
 };
 export function glyph(k) { return (GLYPH[mode] && GLYPH[mode][k]) || GLYPH.mouse[k] || k; }
-export function controlsLine() {
-  if (mode === 'pad') return 'Left stick move · Right stick aim · RT attack · A grab / throw · X reload · Y switch · LB sprint · Back restart';
-  if (mode === 'touch') return 'Left thumb move · Right thumb aim, push past the ring to fire · ACTIE grab / throw · RELOAD · WISSEL · OPNIEUW';
-  return 'Mouse aim · click / F attack · E grab / throw · 1 · 2 · 3 / wheel weapons · R reload · Shift sprint · I inventory · Backspace restart';
-}
+const CTL = {
+  pad: 'Left stick move · Right stick aim · RT attack · A grab / throw · X reload · Y switch · LB sprint · Back restart',
+  touch: 'Left thumb move · Right thumb aim, push past the ring to fire · ACTIE grab / throw · RELOAD · WISSEL · OPNIEUW',
+  mouse: 'Mouse aim · click / F attack · E grab / throw · 1 · 2 · 3 / wheel weapons · R reload · Shift sprint · I inventory · Backspace restart',
+};
+// all three lines, the body class shows the one for the device in hand: the raid title banner is written once, and a key or tap a moment later must not leave the wrong one up (playtest U4)
+export function controlsLine() { return Object.entries(CTL).map(([m, t]) => `<span class="ctl-${m}">${t}</span>`).join(''); }
+{ const st = document.createElement('style'); st.textContent = 'body.touch .ctl-mouse,body.touch .ctl-pad,body.pad .ctl-mouse,body.pad .ctl-touch,body:not(.touch):not(.pad) .ctl-touch,body:not(.touch):not(.pad) .ctl-pad{display:none}'; document.head.appendChild(st); }
 
 // ------------------------------------------------------------------ synthetic keys (the same events the keyboard sends)
 // again(code): one more keydown while the key stays held (gameplay audit R3). Touch and pad fire used to be press() taps, a keydown
