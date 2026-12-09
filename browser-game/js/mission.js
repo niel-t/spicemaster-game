@@ -732,9 +732,9 @@ export function initMission(ctx) {
   }
   const shardDecalM = new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.55, depthWrite: false });
   // a level prop bursting (decorate's onShot calls spill): knocks down (or kills) everyone near it, Eddy included
-  let levelShot = null, levelLit = null, sightCap = Infinity; // sightCap: a level can cut how far guards see (Dadelplein's sandstorm)
+  let levelShot = null, levelLit = null, sightCap = Infinity, envShot = false; // sightCap: a level can cut how far guards see (Dadelplein's sandstorm)
   const spillMs = {};
-  function spill(at, r, { text = 'SPLASH!', color = 0xf3ecdc, kill = false, scorch = false, quiet = false, death = 'Caught in the blast.' } = {}) {
+  function spill(at, r, { text = 'SPLASH!', color = 0xf3ecdc, kill = false, scorch = false, quiet = false, sweep = quiet, death = 'Caught in the blast.' } = {}) { // sweep: the level's own machinery (crane, waves), not Eddy: a guard it floors doesn't get up hunting him
     const m = spillMs[color] || (spillMs[color] = new THREE.MeshBasicMaterial({ color }));
     if (quiet) { /* a sweep (crane, waves): just the knockdown below */ } else {
     sfx(kill ? 'boom' : 'splat'); shake(kill ? 0.8 : 0.5); FX.flash = 0.25; FX.flashC = kill ? '255,140,40' : '255,250,235';
@@ -742,7 +742,7 @@ export function initMission(ctx) {
     if (scorch) floorDecal(at.x, at.z, r * 1.2, Math.random() * 6, scorchM);
     alertNoise(at, 12); if (text) popup(at, text, '#' + color.toString(16).padStart(6, '0'), true);
     }
-    for (const e of enemies) { const f = e.userData.foe; if (!f.alive) continue; const d = Math.hypot(e.position.x - at.x, e.position.z - at.z); if (d < r) { const dir = [(e.position.x - at.x) / (d || 1), (e.position.z - at.z) / (d || 1)]; if (kill) killEnemy(e, 'boom', dir); else knockdown(e, dir); } }
+    for (const e of enemies) { const f = e.userData.foe; if (!f.alive) continue; const d = Math.hypot(e.position.x - at.x, e.position.z - at.z); if (d < r) { const dir = [(e.position.x - at.x) / (d || 1), (e.position.z - at.z) / (d || 1)]; if (kill) killEnemy(e, 'boom', dir); else knockdown(e, dir, sweep || envShot); } }
     const pd = Math.hypot(player.position.x - at.x, player.position.z - at.z); if (!P.dead && pd < r * 0.8) { const dir = [(player.position.x - at.x) / (pd || 1), (player.position.z - at.z) / (pd || 1)]; if (kill) { P.invT = 0; P.boomBy = death; hurtPlayer(dir, 'boom'); } else { P.vx += dir[0] * 7; P.vz += dir[1] * 7; } }
     for (const [k2, b2] of barrels) if (kill && Math.hypot(OX + b2.x + 0.5 - at.x, Z0 + b2.z + 0.5 - at.z) < r) setTimeout(() => explode(k2), 140);
     for (const [k2, q] of glass) if (Math.hypot(OX + q.x + 0.5 - at.x, Z0 + q.z + 0.5 - at.z) < r + 0.6) breakGlass(k2);
@@ -758,7 +758,7 @@ export function initMission(ctx) {
     sfx('boom'); shake(0.8); FX.flash = 0.4; FX.flashC = '255,140,40'; muzzle(at, 9); flashT = 0.25; FX.freeze = 0.08;
     for (let i = 0; i < 40; i++) { const a = rnd(0, 6.28), v = rnd(1.5, 6); particle(fireM[i % 3], at.x, 0.5, at.z, Math.cos(a) * v, rnd(1, 5), Math.sin(a) * v, rnd(0.08, 0.18), rnd(0.4, 0.9), 'fire'); }
     floorDecal(at.x, at.z, 3.2, Math.random() * 6, scorchM); alertNoise(at, 14); popup(at, 'BOOM!', '#ffa020', true);
-    for (const e of enemies) { const f = e.userData.foe; if (!f.alive) continue; const d = e.position.distanceTo(at); if (d < RR) { const dir = [(e.position.x - at.x) / (d || 1), (e.position.z - at.z) / (d || 1)]; killEnemy(e, 'boom', dir); if (Math.random() < 0.6) limbOff(e, dir); } else if (d < RR + 1.2) knockdown(e, [(e.position.x - at.x) / d, (e.position.z - at.z) / d]); }
+    for (const e of enemies) { const f = e.userData.foe; if (!f.alive) continue; const d = e.position.distanceTo(at); if (d < RR) { const dir = [(e.position.x - at.x) / (d || 1), (e.position.z - at.z) / (d || 1)]; killEnemy(e, 'boom', dir); if (Math.random() < 0.6) limbOff(e, dir); } else if (d < RR + 1.2) knockdown(e, [(e.position.x - at.x) / d, (e.position.z - at.z) / d], envShot); }
     const pd = player.position.distanceTo(at); if (pd < RR * 0.9) { const dir = [(player.position.x - at.x) / (pd || 1), (player.position.z - at.z) / (pd || 1)]; P.invT = 0; P.boomBy = death; hurtPlayer(dir, 'boom'); }
     for (const [k2, b2] of barrels) if (Math.hypot(OX + b2.x + 0.5 - at.x, Z0 + b2.z + 0.5 - at.z) < RR) setTimeout(() => explode(k2), 140); // chain reaction
     for (const [k2, q] of glass) if (Math.hypot(OX + q.x + 0.5 - at.x, Z0 + q.z + 0.5 - at.z) < RR + 0.6) breakGlass(k2);
@@ -1017,8 +1017,9 @@ export function initMission(ctx) {
   function bulletHitsCell(b, px, pz, nx, nz) {
     const ch = cellAt(nx, nz), key = Math.floor(nx - OX) + ',' + Math.floor(nz - Z0);
     if (ch === '%') { breakGlass(key); return false; }   // glass shatters, the bullet keeps going
-    if (ch === 'X') { explode(key); return true; }
-    if (levelShot && isCover(ch) && levelShot(ch, Math.floor(nx - OX), Math.floor(nz - Z0))) return true; // the level's own shootable props (tanks)
+    envShot = !b.byPlayer; // a guard's stray bullet popping a barrel or a tank: the guards it floors didn't see Eddy do it
+    try { if (ch === 'X') { explode(key); return true; }
+    if (levelShot && isCover(ch) && levelShot(ch, Math.floor(nx - OX), Math.floor(nz - Z0))) return true; } finally { envShot = false; } // the level's own shootable props (tanks)
     if (!isCover(ch) || (cellAt(px, pz) === ch && ch !== '#')) return false;
     if (ch === '#' && b.pen > 0 && !b.inWall) { // rifle rounds punch through one thin wall (Neon Vice ballistics), losing a body of pierce
       const fx = nx + b.dx * 1.0, fz = nz + b.dz * 1.0, cx = Math.floor(fx - OX), cz = Math.floor(fz - Z0);
@@ -1934,7 +1935,7 @@ export function initMission(ctx) {
       f.hpX = 1; if (bossy(f)) { const old = f.type ? FOE_TYPES[f.type].hp : 1 + (LV.foeHp || 1), nu = (f.type ? BOSS_HP[f.type] : BOSS_HP.gen[LV.foeHp || 1]) || old * 5; f.hpX = nu / old; f.hp = Math.round(f.hp * f.hpX); } // R5: boss hp from BOSS_HP (New Game+ scales with it)
       f.hp0 = f.hp; // the boss bar's length
       setFoeWeapon(e, off || pend ? null : w);
-      e.position.set(OX + x, 0, Z0 + z); e.rotation.y = r; e.visible = !off && !pend; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = f.glint.visible = false; f.grazed = 0; f.blind = 0;
+      e.position.set(OX + x, 0, Z0 + z); f.post = [OX + x, Z0 + z]; f.envDown = false; e.rotation.y = r; e.visible = !off && !pend; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = f.glint.visible = false; f.grazed = 0; f.blind = 0;
     }
     for (const it of items) root.remove(it.g, it.ring); items.length = 0;
     if (!VISIT) for (const t of tableGuns) { dropItem(t.id, new THREE.Vector3(t.x, 0, t.z)); const it = items[items.length - 1]; if (!it) continue; it.rest = t.y; it.g.position.y = t.y; it.g.rotation.y = t.ry; it.age = 2; } // the guns lying on the tables
@@ -2312,13 +2313,13 @@ export function initMission(ctx) {
     else if (left === 0 && tasksLeft()) popup(e.position, `${tasksLeft()} ${LV.taskName || 'TARGET'}${tasksLeft() > 1 ? 'S' : ''} LEFT`, '#e8a33d', true);
     hud();
   }
-  function knockdown(e, dir) {
+  function knockdown(e, dir, env = false) { // env: not Eddy's doing (a sweep, a guard's stray shot): no chase unless he was already hunting, or sees Eddy once up (gameplay audit G2)
     const f = e.userData.foe; if (!f.alive) return;
     if (f.boss) { stagger(e, dir); hitEnemy(e, 'door', dir, 1); return; }
     f.down = 3.0; f.vx = dir[0] * 4; f.vz = dir[1] * 4; f.wind = 0; f.laser.visible = f.glint.visible = false;
     if (f.shield) dropShield(e, dir); // kick a tray bearer over and the tray goes flying
     if (f.weapon) { dropItem(f.weapon, e.position, dir[0] * 3, dir[1] * 3); setFoeWeapon(e, null); }
-    e.rotation.y = Math.atan2(-dir[0], -dir[1]); f.state = 'chase'; sfx('hit'); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); rag.start(e, 5.5, dir, { down: true }); // floored, limbs and all: AFMAKEN with ACTIE (or SLAAN) before he gets up
+    e.rotation.y = Math.atan2(-dir[0], -dir[1]); f.envDown = env && f.state !== 'chase'; if (!f.envDown) f.state = 'chase'; sfx('hit'); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); rag.start(e, 5.5, dir, { down: true }); // floored, limbs and all: AFMAKEN with ACTIE (or SLAAN) before he gets up
     say(e.userData.bubble, ['AU!', 'Mijn hoofd!', 'Ooompf!', 'Vuile...'][Math.floor(Math.random() * 4)], '#ff7a1a');
   }
   function stagger(e, dir) { const f = e.userData.foe; f.vx += dir[0] * 3; f.vz += dir[1] * 3; f.cd = Math.max(f.cd, 0.5); f.wind = 0; sfx('hit'); flinch(e, dir, 0); if (f.state !== 'chase') { f.state = 'chase'; f.react = 0.4; } }
@@ -2881,7 +2882,8 @@ export function initMission(ctx) {
     if (f.down > 0) {
       f.down -= dt; slide(e, f, dt, 0.34);
       if (rag.active(e) && f.down > 0.4) { u.body.position.y = 0.12; rag.update(e, f, dt); } else { if (rag.active(e)) rag.clear(e); poseDown(e, f.down > 0.4 ? 1 : f.down / 0.4); }
-      if (f.down <= 0) { poseDown(e, 0); f.state = 'chase'; f.react = 0.6 * EASY.react; f.seeT = 0; e.rotation.y += Math.PI; say(u.bubble, 'Nu ben je echt dood!', '#ff7a1a'); }
+      if (f.down <= 0 && f.envDown && f.state !== 'chase') { poseDown(e, 0); f.envDown = false; e.rotation.y += Math.PI; if (f.state !== 'search') [f.sx, f.sz] = f.post || [e.position.x, e.position.z]; f.state = 'search'; f.wary = true; f.searchT = 0; f.path = null; say(u.bubble, 'Wat was DAT?!', '#ffd36b'); } // swept over, not hit (a hit on the floor makes it chase): up wary, back to his post or on with his search; the usual sight check makes him chase if Eddy is in view
+      else if (f.down <= 0) { f.envDown = false; poseDown(e, 0); f.state = 'chase'; f.react = 0.6 * EASY.react; f.seeT = 0; e.rotation.y += Math.PI; say(u.bubble, 'Nu ben je echt dood!', '#ff7a1a'); }
       return;
     }
     if (Math.hypot(f.vx, f.vz) > 0.1) slide(e, f, dt, 0.34);
