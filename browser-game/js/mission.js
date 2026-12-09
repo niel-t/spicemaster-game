@@ -1163,7 +1163,9 @@ export function initMission(ctx) {
     #nvDir .lock{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;display:none;background:linear-gradient(#ff3a3a,#ff3a3a) 0 0/12px 3px,linear-gradient(#ff3a3a,#ff3a3a) 0 0/3px 12px,linear-gradient(#ff3a3a,#ff3a3a) 100% 0/12px 3px,linear-gradient(#ff3a3a,#ff3a3a) 100% 0/3px 12px,linear-gradient(#ff3a3a,#ff3a3a) 0 100%/12px 3px,linear-gradient(#ff3a3a,#ff3a3a) 0 100%/3px 12px,linear-gradient(#ff3a3a,#ff3a3a) 100% 100%/12px 3px,linear-gradient(#ff3a3a,#ff3a3a) 100% 100%/3px 12px;background-repeat:no-repeat;filter:drop-shadow(0 0 3px #000)}
     #nvDir .arc{position:absolute;width:150px;height:40px;margin:-20px 0 0 -75px;border-radius:50%/100% 100% 0 0;border-top:7px solid rgba(255,40,50,.9);filter:drop-shadow(0 0 6px rgba(255,0,20,.8));opacity:0}
     #nvDir .arc.w{border-top-color:rgba(255,255,255,.9);filter:drop-shadow(0 0 6px rgba(255,255,255,.7))}
-    #nvDir .edge{position:absolute;width:0;height:0;margin:-16px 0 0 -13px;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:32px solid #ff3a3a;filter:drop-shadow(0 0 4px #000);display:none}`;
+    #nvDir .edge{position:absolute;width:0;height:0;margin:-16px 0 0 -13px;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:32px solid #ff3a3a;filter:drop-shadow(0 0 4px #000);display:none}
+    #nvDir .mk{position:absolute;width:0;height:0;margin:-24px 0 0 -9px;border-left:9px solid transparent;border-right:9px solid transparent;border-top:14px solid #ffd23a;filter:drop-shadow(0 0 3px #000);display:none;animation:nvMk .8s ease-in-out infinite alternate}
+    @keyframes nvMk{from{transform:translateY(-6px);opacity:1}to{transform:translateY(0);opacity:.55}}`;
   document.head.appendChild(css);
   // Press Start 2P / VT323 are vendored in assets/fonts (js/fontstyle.js), no Google Fonts request
   const mk = (id) => { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); return d; };
@@ -1199,17 +1201,28 @@ export function initMission(ctx) {
     aimLn.style.display = 'block'; aimLn.style.left = p0.x + 'px'; aimLn.style.top = p0.y + 'px'; aimLn.style.width = Math.hypot(p1.x - p0.x, p1.y - p0.y) + 'px'; aimLn.style.transform = `rotate(${Math.atan2(p1.y - p0.y, p1.x - p0.x)}rad)`;
     const e = assist.e; if (e && e.userData.foe.alive) { toScreen(e.position.x, 1.1, e.position.z, lockS); lockEl.style.display = 'block'; lockEl.style.left = lockS.x + 'px'; lockEl.style.top = lockS.y + 'px'; } else lockEl.style.display = 'none';
   }
+  // the last few (gameplay audit U1): only 3 of 41 levels have a minimap, so when the "Last N" line shows, every one left gets a
+  // yellow arrow on the screen edge and a bobbing marker over his head on screen. Any arrow that would sit under a HUD box, and any
+  // man standing under one (P2's boss, 7 m away under the objective), gets its arrow on the edge of that box instead.
+  const marks = [], FEWHUD = ['objective', 'nvHud', 'nvBoss', 'nvThreat', 'nvScore', 'nvMap', 'shookitip', 'toast'];
+  const fewLeft = () => { if (!M.active || P.dead || ARR || HEIST || DEF || VISIT || R.results || wavePending()) return false; const n = alive().length; return n > 0 && n <= (LV.waveAt ?? 3); };
+  const hudRects = () => FEWHUD.map((id) => { const el = $(id), r = el && el.getBoundingClientRect(); if (!r || !r.width || !r.height) return null; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity > 0.1 ? r : null; }).filter(Boolean);
+  const inRect = (r, x, y, g) => x > r.left - g && x < r.right + g && y > r.top - g && y < r.bottom + g;
   function dirTick(dt) {
     for (const q of arcs) if (q.t > 0) { q.t -= dt; q.d.style.opacity = Math.max(0, Math.min(1, q.t / 0.5)).toFixed(2); }
-    let n = 0; const W = innerWidth, H = innerHeight, m = 40, c = toScreen(player.position.x, 1, player.position.z, {});
-    if (M.active && !P.dead && !ARR) for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.state !== 'chase' || f.down > 0 || !e.visible) continue;
-      const s = toScreen(e.position.x, 1, e.position.z, edgeAt); if (!s.behind && s.x > 0 && s.x < W && s.y > 0 && s.y < H) continue; // on screen: you can see him
+    let n = 0, nm = 0; const W = innerWidth, H = innerHeight, m = 40, c = toScreen(player.position.x, 1, player.position.z, {}), few = fewLeft(); let hr = null; const HR = () => hr || (hr = hudRects());
+    if (M.active && !P.dead && !ARR) for (const e of enemies) { const f = e.userData.foe; if (!f.alive || !e.visible) continue; const chase = f.state === 'chase' && !(f.down > 0); if (!chase && !few) continue;
+      const s = toScreen(e.position.x, 1, e.position.z, edgeAt), on = !s.behind && s.x > (few ? m : 0) && s.x < W - (few ? m : 0) && s.y > (few ? m : 0) && s.y < H - (few ? m : 0), under = on && HR().some((r) => inRect(r, s.x, s.y, 0));
+      if (on && !under) { if (few) { let mk = marks[nm]; if (!mk) { mk = document.createElement('div'); mk.className = 'mk'; dirEl.appendChild(mk); marks.push(mk); } const h = toScreen(e.position.x, 2.2, e.position.z, {}); mk.style.display = 'block'; mk.style.left = h.x + 'px'; mk.style.top = h.y + 'px'; nm++; } continue; } // on screen: you can see him
       let dx = s.x - c.x, dy = s.y - c.y; if (s.behind) { dx = -dx; dy = -dy; }
-      const k = Math.min((dx > 0 ? W - m - c.x : c.x - m) / Math.abs(dx || 1e-6), (dy > 0 ? H - m - c.y : c.y - m) / Math.abs(dy || 1e-6));
+      let k = under ? 1 : Math.min((dx > 0 ? W - m - c.x : c.x - m) / Math.abs(dx || 1e-6), (dy > 0 ? H - m - c.y : c.y - m) / Math.abs(dy || 1e-6));
+      for (const r of HR()) if (inRect(r, c.x + dx * k, c.y + dy * k, 22) && !inRect(r, c.x, c.y, 22)) { // the arrow would sit under the HUD: pull it back to the box's edge
+        const t = Math.max(dx ? Math.min((r.left - 22 - c.x) / dx, (r.right + 22 - c.x) / dx) : -Infinity, dy ? Math.min((r.top - 22 - c.y) / dy, (r.bottom + 22 - c.y) / dy) : -Infinity); if (t > 0 && t < k) k = t; }
       let el = edges[n]; if (!el) { el = document.createElement('div'); el.className = 'edge'; dirEl.appendChild(el); edges.push(el); }
-      el.style.display = 'block'; el.style.left = (c.x + dx * k) + 'px'; el.style.top = (c.y + dy * k) + 'px'; el.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`; el.style.borderBottomColor = f.aiming ? '#ff3a3a' : '#ffb020';
+      el.style.display = 'block'; el.style.left = (c.x + dx * k) + 'px'; el.style.top = (c.y + dy * k) + 'px'; el.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`; el.style.borderBottomColor = !chase ? '#ffd23a' : f.aiming ? '#ff3a3a' : '#ffb020';
       if (++n >= 8) break; }
     for (let i = n; i < edges.length; i++) if (edges[i].style.display !== 'none') edges[i].style.display = 'none';
+    for (let i = nm; i < marks.length; i++) if (marks[i].style.display !== 'none') marks[i].style.display = 'none';
   }
   const lowAt = (h) => Math.max(1, Math.ceil(WD[h.id].mag * 0.25));
   const ammoTone = (h) => (h.ammo <= 0 ? '#ff4a5a' : h.ammo <= lowAt(h) ? '#ffb020' : 'inherit');
@@ -2660,11 +2673,11 @@ export function initMission(ctx) {
     let sub = '', hot = false;
     if (WV.fired && !WV.arrived) { sub = WV.t < 0 ? `Backup car in ${Math.ceil(-WV.t) + 2} s` : 'Their backup is pulling up!'; hot = true; }
     else if (pendingN() && !WV.fired) sub = 'Make noise and their backup drives over';
-    else if (fighting && left <= (LV.waveAt ?? 3)) sub = left === 1 ? 'Last one: blinking on the minimap' : `Last ${left}: blinking on the minimap`;
+    else if (fighting && left <= (LV.waveAt ?? 3)) sub = (left === 1 ? 'Last one: ' : `Last ${left}: `) + (LV.minimap ? 'blinking on the minimap' : 'follow the yellow arrow'); // most levels have no minimap; dirTick points to them (gameplay audit U1)
     S.push({ k: 'clear', t: `Take down the ${fac}`, n: `${down}/${total}`, st: now === 'clear' ? 'now' : R.inside && !fighting ? 'done' : 'next', sub, hot });
     if (bf) S.push({ k: 'boss', t: bossName(), n: bf.alive && bf.seen ? `${bf.hp} hp` : '', st: !bf.alive ? 'done' : now === 'boss' ? 'now' : 'next', sub: bf.alive && !bf.seen ? 'Somewhere inside' : '' });
     if (tl.length) S.push({ k: 'tasks', t: `${(LV.taskName || 'Target').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}s`, n: `${tDone}/${tl.length}`, st: tDone >= tl.length ? 'done' : now === 'tasks' ? 'now' : 'next', sub: tDone < tl.length ? (LV.text.taskHint || 'Find them and press E') : '' });
-    if (crates.length && (R.cleared || taken)) S.push({ k: 'crates', t: 'Grab the spice crates (E)', n: `${taken}/${crates.length}`, st: taken < crates.length ? 'opt' : 'done', sub: taken < crates.length ? 'Yellow on the minimap · W 150 each on Kaasplaats' : '' });
+    if (crates.length && (R.cleared || taken)) S.push({ k: 'crates', t: 'Grab the spice crates (E)', n: `${taken}/${crates.length}`, st: taken < crates.length ? 'opt' : 'done', sub: taken < crates.length ? (LV.minimap ? 'Yellow on the minimap · ' : '') + 'W 150 each on Kaasplaats' : '' });
     if (PK.on && !PK.paid && !PK.scanned && !PK.clamped) { const s = Math.max(0, Math.ceil(PK.scanAt - PK.t)); S.push({ k: 'park', t: 'Pay the parking', n: `W ${LV.parking.cost}`, st: 'opt', sub: `Meter by the shop window (E) or the app (${glyph('B')}) · scan car in ${s} s`, hot: s < 12 }); }
     S.push(out);
     return { head, note, S };
