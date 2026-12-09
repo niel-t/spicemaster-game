@@ -28,7 +28,7 @@ export function createGuide(d) {
 #guide button{font:600 14px "Segoe UI",Tahoma,Arial,sans-serif;color:#07304f;border:1px solid #5e9cc6;border-radius:10px;padding:5px 14px;cursor:pointer;background:linear-gradient(180deg,#fff 0%,#eef8fd 48%,#cfe9f8 52%,#e6f5fc 100%);box-shadow:inset 0 1px 0 #fff,0 1px 3px rgba(0,40,80,.22)}
 #guide button:hover,#guide button:focus-visible{background:linear-gradient(180deg,#e6fbff,#8fe0ff 45%,#2fb4f0 52%,#7fe4ff);box-shadow:inset 0 1px 0 #fff,0 0 10px rgba(80,210,255,.8)}
 #guide button small{opacity:.6;font-weight:400}
-#guide .g-wait{font:600 13px "Segoe UI",Tahoma,Arial,sans-serif;color:#1b7a2a;padding:4px 11px;border-radius:10px;background:linear-gradient(180deg,#f4fff0,#c9f2b8);border:1px solid #79c46a;animation:gPulse 1.4s ease-in-out infinite}
+#guide .g-wait{font:600 13px "Segoe UI",Tahoma,Arial,sans-serif;color:#1b7a2a;padding:4px 0;animation:gPulse 1.4s ease-in-out infinite}#guide .g-wait::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#3cb043;vertical-align:1px} /* a status line, not a pill: the green "Walk to Dad" box looked like a button (playtest U8) */
 #guide .g-skip{margin-left:auto;background:none!important;border:none!important;box-shadow:none!important;padding:2px 0!important;font:400 12px "Segoe UI",Tahoma,Arial!important;color:#3a6a8a!important;text-decoration:underline}
 #guide .g-confirm{display:none;margin-top:9px;padding-top:8px;border-top:1px solid rgba(80,150,200,.35);font-size:13px}#guide .g-confirm button{margin:6px 8px 0 0;font-size:13px;padding:4px 11px}
 #guide.g-dock{width:min(560px,calc(100vw - 16px));padding:8px 12px;gap:10px;align-items:center;transition:none}#guide.g-dock canvas{width:40px;height:40px}#guide.g-dock .g-text{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}#guide.g-dock .g-btns{margin-top:5px}
@@ -41,6 +41,7 @@ export function createGuide(d) {
 @keyframes gPulse{0%,100%{opacity:1}50%{opacity:.6}}
 @keyframes gBob{from{transform:translateY(-10px)}to{transform:translateY(0)}}
 @keyframes gIn{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+body.touch #guide button{min-height:44px}body.touch #guide .g-skip{min-height:44px;padding:0 8px!important;font-size:13px!important} /* 44 px on touch: Skip tutorial was 67x19 (playtest U7) */
 @media (max-width:700px){#guide{font-size:13px;padding:10px 12px;gap:9px}#guide canvas{width:52px;height:52px}}`;
     document.head.appendChild(css);
     card = document.createElement('div'); card.id = 'guide';
@@ -118,7 +119,7 @@ export function createGuide(d) {
       Object.assign(ring.style, { display: 'block', left: r.left - p + 'px', top: r.top - p + 'px', width: r.width + p * 2 + 'px', height: r.height + p * 2 + 'px' });
       dimAround(st.wait || st.dim === false ? null : [r.left - p, r.top - p, r.width + p * 2, r.height + p * 2]);
       arrow.style.display = 'none';
-      place(r);
+      place(r, st.avoid);
     } else {
       ring.style.display = 'none'; dimAround(null);
       const w = st.world ? st.world() : null, sp = w && d.project ? d.project(w) : null;
@@ -141,7 +142,7 @@ export function createGuide(d) {
     dimKey = k;
   }
   // the card goes next to what it talks about, never on top of it
-  function place(r) {
+  function place(r, avoid) {
     const cw = card.offsetWidth, ch = card.offsetHeight, W = innerWidth, H = innerHeight, m = 14;
     // a window is open and Shooki points at nothing in it: a compact card docked at the bottom edge; js/mobileui.js
     // shrinks the PC / shop / Overzicht by its height so it never covers a button (UX review 2026-12)
@@ -155,7 +156,7 @@ export function createGuide(d) {
       // of the spots that fit, the one that hides the fewest other buttons (playtest 2026-12-06: the card sat on Wim's hire button)
       // what the window shows counts too, at a quarter: the card sat on the Kaasplaats bids and agency candidate 1's card, hiding no button (gameplay audit G11)
       const rects = (sel, w) => [...document.querySelectorAll(sel)].map((e) => [e.getBoundingClientRect(), w]).filter(([b]) => b.width && b.height && !(b.left >= r.left - 2 && b.right <= r.right + 2 && b.top >= r.top - 2 && b.bottom <= r.bottom + 2));
-      const btns = [...rects('#pc button, #pc .icon, #shop button, #ovz button', 1), ...rects('#winbody td, #winbody .well, #winbody .sol-card, #winbody p', CONTENT_W)];
+      const btns = [...rects('#pc button, #pc .icon, #shop button, #ovz button', 1), ...rects('#winbody td, #winbody .well, #winbody .sol-card, #winbody p', CONTENT_W), ...(avoid ? rects(avoid, 1e4) : []), [r, 1e5]]; // a step's avoid (what the player wants next: the tour card sat on "Buy for 100 kg", playtest U8) and the ring itself stay clear
       const hides = ([a, b]) => btns.reduce((t, [q, w]) => t + w * Math.max(0, Math.min(a + cw, q.right) - Math.max(a, q.left)) * Math.max(0, Math.min(b + ch, q.bottom) - Math.max(b, q.top)), 0);
       const fit = (fits.length ? fits.map((o, k) => [o, hides(o) + k]).sort((p, q) => p[1] - q[1])[0][0] : null)
         || opts.map(([a, b]) => [Math.min(Math.max(8, a), W - cw - 8), Math.min(Math.max(8, b), H - ch - 8)]).find(([a, b]) => a + cw < r.left || a > r.right || b + ch < r.top || b > r.bottom);
@@ -243,7 +244,7 @@ export function lessons(c) {
     'tour:beurs': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'My sack is on your shelves. Back to the PC, I show you the <b>Kruidenbeurs</b>: the spice market.' },
       { pc: true, at: () => c.icon('Kruidenbeurs'), wait: () => c.tab('beurs'), doing: 'Open it', say: 'There. The new icon with the chart arrow. Open the <b>Kruidenbeurs</b>. Three spices for now: what <b>Kip Shoarma</b> needs.' }, // the spice-row card went (gameplay audit G9)
-      { pc: true, at: () => c.q('#winbody [data-buy]', 1), say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Order before the shelves run empty.' },
+      { pc: true, at: () => c.q('#winbody [data-buy]', 1), avoid: '#winbody [data-recipe]', say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Order before the shelves run empty.' },
       { pc: true, at: () => c.q('#winbody [data-endday]', 1), say: 'Your <b>day</b>. One plan a day: a <b>raid</b> takes the whole day, or <b>work and deliveries</b> together. Then you sleep. Lying in bed all day? Once in three days, bro. The rest you hustle.' },
       { pc: true, at: () => c.stockCell(), say: 'Three hundred kilo already in stock: my sack. Enough for three nights of Kip Shoarma. Buy nothing yet.', end: () => tut.next() },
     ],

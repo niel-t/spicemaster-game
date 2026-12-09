@@ -2069,6 +2069,20 @@ function toast(big, small = '', t = 2.6, opts) {
   if (toastT > 0 && toastLong && t >= 4 && now - toastAt < 1500 && toastQ.length < 3) { toastQ.push([big, small, t]); return; }
   showToast(big, small, t);
 }
+const toastWait = () => { try { if (!mission || !mission.active || !lastToast || lastToast.raid) return false; const b = document.getElementById('nvBanner'); return mission.arriving() || !!(b && +b.style.opacity > 0); } catch (e) { return false; } };
+// the street toast is centred at the top; on a tablet the "YOU KNOW THE TRADE" one sat on the right edge of a tall objective card. It
+// slides right of the card, or under it if there is no room (playtest U8). The raid HUD's toasts are left alone (body.inraid)
+let toastNudge = '', toastTop0 = 0;
+function toastClear() {
+  const o = ui.obj, T = ui.toast, B = document.body; let k = '';
+  if (T.style.display === 'block' && !B.classList.contains('inraid') && o && o.getClientRects().length && getComputedStyle(o).visibility !== 'hidden') {
+    if (toastNudge[0] !== 't') toastTop0 = T.getBoundingClientRect().top; const r = o.getBoundingClientRect(), tw = T.offsetWidth, top = toastTop0, W = innerWidth; // the top it has when not pushed down
+    if (r.width && r.bottom > top && W / 2 - tw / 2 < r.right + 8) k = r.right + 16 + tw <= W - 8 ? 'l' + Math.round(r.right + 16 + tw / 2) : 't' + Math.round(r.bottom + 8);
+  }
+  if (k === toastNudge) return; toastNudge = k;
+  T.style.removeProperty('left'); T.style.removeProperty('top');
+  if (k) T.style.setProperty(k[0] === 'l' ? 'left' : 'top', k.slice(1) + 'px', 'important');
+}
 function showToast(big, small, t) { if (hub) hub.noteToast(big); ui.toast.innerHTML = big + (small ? `<small>${small}</small>` : ''); ui.toast.style.display = 'block'; ui.toast.dataset.inWin = document.body.classList.contains('ui-modal') ? '1' : ''; /* fired from inside a window (a PC button's result): it stays visible there (js/mobileui.js) */ toastT = t; toastAt = performance.now(); toastLong = t >= 4; }
 function addMoney(n, fromEl) {
   if (stats) stats.money(n);
@@ -2148,7 +2162,7 @@ const haggle = createHaggle({ onDeal: (who, how) => (how === 'deal' && stats && 
 let guide = null; // js/guide.js, set up once the street, the van and the NPCs exist
 ffocus = createFightFocus({ state });
 const RAID_TIPS = ['mission', 'shield', 'remix', 'heist', 'siege', 'nv', 'nade', 'plate', 'park', 'parking', 'clamp']; // tips that belong in a raid; the rest wait until Eddy is back on the street
-const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(ffocus && ffocus.on && k !== 'mission' && k !== 'shield') || /* the first raid's controls come before the fight, not after it (gameplay audit G4) */ !!(mission.active && !RAID_TIPS.includes(k)) || !!(oofDrive.active && oofDrive.pol.on); } catch (e) { return false; } }, away: () => { try { return !!(state.inDialogue || choiceOpen); } catch (e) { return false; } } }); // a dialogue or choice is up: the tip card waits (choiceOpen is declared further down)
+const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(ffocus && ffocus.on && k !== 'mission' && k !== 'shield') || /* the first raid's controls come before the fight, not after it (gameplay audit G4) */ !!(mission.active && !RAID_TIPS.includes(k)) || !!(oofDrive.active && oofDrive.pol.on); } catch (e) { return false; } }, away: () => { try { return !!(state.inDialogue || choiceOpen || (mission.invOpen && mission.invOpen()) || (hub && hub.isOpen())); } catch (e) { return false; } } }); // a dialogue or choice is up, or the Inventory / Overzicht (the tip opened over them: playtest U5): the tip card waits (choiceOpen is declared further down)
 const tutorial = createTutorial({ state, econ, toast, beep, save: () => writeSave(), dialogue, choice, objective: () => updateObjective(), guided: () => !!(guide && guide.on()), refresh: () => { if (state.inPC && pcMode === 'pc' && $('pc').style.display === 'block') renderPC(); } });
 const stall = createSpiceStall({ state, econ, haggle, addMoney, toast, save: () => writeSave() });
 const rankNow = () => rankOf(econ.ensure().rep).i;
@@ -4288,7 +4302,9 @@ function tick(ts) {
   if (current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding())) { showPrompt(current); }
   else { ui.prompt.style.display = 'none'; promptFor = null; }
   if (isTouchUI()) touchLabels(current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding()) ? current : null);
-  if (toastT > 0 && !(document.body.classList.contains('ui-modal') && !ui.toast.dataset.inWin)) { toastT -= dt; /* a leftover from before the window opened waits, hidden, until it closes */ if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
+  { const w = toastT > 0 && toastWait(); if (w !== (ui.toast.style.visibility === 'hidden')) ui.toast.style.visibility = w ? 'hidden' : ''; } // a street toast waits, hidden, through the raid dossier / drive-in and the level banners (it landed on them: T3 via the lead)
+  if (toastT > 0) toastClear();
+  if (toastT > 0 && !(document.body.classList.contains('ui-modal') && !ui.toast.dataset.inWin) && !toastWait()) { toastT -= dt; /* a leftover from before the window opened waits, hidden, until it closes */ if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
   // camera: Neon Vice-style high top-down, eased
   easeLookAhead(dt);
   const carV = fiets && fiets.current && fiets.current.kind === 'car' ? Math.abs(fiets.current.B.v) : -1; driveZoom += ((carV < 0 ? 1 : IS_PHONE && !oofDrive.active ? 1.0 + Math.min(0.4, carV / 40) : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * (1 - Math.exp(-dt * 1.6)); // a car pulls the camera back, more at speed (less on a phone in town: half the draw calls, 2026-11-30)

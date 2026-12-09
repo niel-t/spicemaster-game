@@ -590,6 +590,13 @@
      can do on a mobile GPU. The panels are 0.46-0.74 opaque, so they read the same. The Kaasdows PC keeps its glass. */
   @media (pointer: coarse) { :not(#pc):not(#pc *) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
   body.touch :not(#pc):not(#pc *) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  /* touch: 44 px tap targets (playtest U7: the Kaasdows menus were 22 px, their items 30, choice buttons 35). body.touch only: the PC keeps its sizes */
+  body.touch .mbi { min-height: 44px; padding: 0 14px; } body.touch #pcdrop .dri { min-height: 44px; } body.touch .win .tb { height: 48px; } body.touch .win .tb button { height: 44px; } /* the title bar's _ and □ were 36 high, its × 44 and hanging out of a 32 px bar */
+  body.touch #pctasks .task { height: 44px; } body.touch #taskbar .tray #pcoff { width: 44px; height: 44px; }
+  body.touch #startmenu .smi, body.touch #startmenu .smf { min-height: 44px; }
+  body.touch #dialogue #choices button { min-height: 44px !important; }
+  /* PC street: the weapon chip sat under the round minimap (right 22, bottom 58, 168 px); it goes left of it while the map shows (playtest U8) */
+  body:not(.touch):has(#smeMini[style*="block"]) #weapon { right: 202px; }
 </style>
 </head>
 <body class="on-title">
