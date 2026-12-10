@@ -104,7 +104,7 @@ export function createStraatLeven(deps) {
     for (const o of cars) if (o !== c && o.on && o.s === S && onRing(o.g.position.x, o.g.position.z, o.v > 0.5)) at(D.ro + 0.6);
     return g;
   }
-  function hide(e, isCar) { e.on = false; e.wait = 0.6 + rnd() * 2; if (isCar) { e.g.visible = false; e.sol.off = true; } else { e.p.visible = false; if (e.p.userData.walkBack) e.p.userData.walkBack(); } }
+  function hide(e, isCar) { e.on = false; e.wait = 0.6 + rnd() * 2; if (isCar) { e.g.visible = false; e.sol.off = true; e.progX = undefined; } else { e.p.visible = false; if (e.p.userData.walkBack) e.p.userData.walkBack(); } }
   // the walkers of quarter q: deps.quarterFolk(q, i) makes one, or null when the quarter has no wardrobe of its own
   function dress(q) {
     if (!pools.base) pools.base = folk.filter((f) => !f.police).map((f) => f.p);
@@ -160,16 +160,18 @@ export function createStraatLeven(deps) {
         R.wait += dt;
         if (R.wait > (still.eddy && !still.own ? 3.2 : 1.8)) {
           const oz = c.s.lanes[c.dir > 0 ? 0 : 1] - c.z0; let clear = true;
-          for (const o of cars) if (o !== c && o.on && o.s === c.s && o.dir !== c.dir) { const d = (o.g.position.x - p.x) * c.dir; if (d > -6 && d < 34) clear = false; }
-          if (clear && Math.abs(E.z - (c.z0 + oz)) > 1.6 + E.r || clear && Math.abs((E.x - p.x) * c.dir) > 14) { R.swerve = { oz, bx: still.x, past: still.x + c.dir * (still.ex + c.half + 2.5) }; R.wait = 0; shout(c, LINES.swerve); }
+          for (const o of cars) if (o !== c && o.on && o.s === c.s && o.dir !== c.dir) { const d = (o.g.position.x - p.x) * c.dir; if (d > -6 && d < 16 + o.v * 4.5) clear = false; }
+          for (const b of BL) if (Math.abs(b.x - still.x) > 0.5 && Math.abs(b.z - (c.z0 + oz)) < b.ez + c.hw) { const d = (b.x - p.x) * c.dir; if (d > -4 && d < gap + 2 * (still.ex + c.half) + 6) clear = false; } // (D1) and nothing standing in the way over there
+          if (clear && Math.abs(E.z - (c.z0 + oz)) > 1.6 + E.r || clear && Math.abs((E.x - p.x) * c.dir) > 14 + Math.abs(E.v || 0) * 4.5) { R.swerve = { oz, bx: still.x, ex: still.ex, past: still.x + c.dir * (still.ex + c.half + 2.5) }; R.wait = 0; shout(c, LINES.swerve); }
         }
       } else if (!still) R.wait = 0;
       if (R.swerve && (p.x - R.swerve.past) * c.dir > 0) R.swerve = null;
       const offT = R.swerve ? R.swerve.oz : 0, dOff = offT - c.off; c.off += Math.sign(dOff) * Math.min(Math.abs(dOff), dt * 1.9);
-      if (R.swerve) { gap = 1e9; byE = false; // round it: only what is in the other lane counts now
-        for (const o of cars) if (o !== c && o.on && o.s === c.s && Math.abs(o.g.position.z - (c.z0 + c.off)) < c.hw + o.hw) { const d = (o.g.position.x - p.x) * c.dir; if (d > 0) gap = Math.min(gap, d - c.half - o.half); }
+      let onc = 1e9; if (R.swerve) { gap = 1e9; byE = false; // round it: only what is in the other lane counts now
+        for (const o of cars) if (o !== c && o.on && o.s === c.s && Math.abs(o.g.position.z - (c.z0 + c.off)) < c.hw + o.hw) { const d = (o.g.position.x - p.x) * c.dir; if (d > 0) { gap = Math.min(gap, d - c.half - o.half); if (o.dir !== c.dir) onc = Math.min(onc, d - c.half - o.half); } }
         if (!E.car && dE > 0 && Math.abs(E.z - (c.z0 + c.off)) < 1.1 + E.r) gap = Math.min(gap, dE - c.half - E.r);
-        for (const b of BL) if (Math.abs(b.x - R.swerve.bx) > 0.5 && Math.abs(b.z - (c.z0 + c.off)) < b.ez + c.hw) { const d = (b.x - p.x) * c.dir - c.half - b.ex; if (d > -1.5) gap = Math.min(gap, d); } }
+        for (const b of BL) if (Math.abs(b.x - R.swerve.bx) > 0.5 && Math.abs(b.z - (c.z0 + c.off)) < b.ez + c.hw) { const d = (b.x - p.x) * c.dir - c.half - b.ex; if (d > -1.5) { gap = Math.min(gap, d); onc = Math.min(onc, d); } } }
+      if (R.swerve && onc < 3 && (R.swerve.bx - p.x) * c.dir - c.half - R.swerve.ex > -0.3) { R.swerve = null; R.wait = -2.5; } // (playtest 2026-12-10 D1) one coming the other way (Eddy's van too) or a car in the road before we are alongside: back into our lane and let it by, not nose to nose for good
       let want = c.shoved || gap < 1.5 ? 0 : gap < 9 ? Math.min(top, gap * 0.9) : top;
       if (R.swerve && Math.abs(dOff) > 0.4) want = Math.min(want, 2.2); // ease out round it, not full speed sideways
       if (R.rubber > 0) want = Math.min(want, 1.2); // gawking at a crash
@@ -177,6 +179,9 @@ export function createStraatLeven(deps) {
       if (E.car && gap >= 9 && !c.shoved && -dE > 0 && -dE < 18 && Math.abs(E.z - p.z) < 1.7 && Math.sin(E.h) * c.dir > 0.7) { want = Math.max(want, Math.min(B ? 7 : 15, Math.abs(E.v) + 2)); c.hurry = 1; } else c.hurry = 0; // Eddy's van on our bumper (playtest 2026-11-30): speed up, don't get shoved down the street
       { const v0 = c.v; c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? (cf.d < Infinity ? 9 : 5) : c.hurry || R.hurry > 0 ? 3.5 : 1.6)); const a = (c.v - v0) / Math.max(dt, 1e-3); c.pitch = (c.pitch || 0) + (Math.max(-0.06, Math.min(0.03, a * 0.005)) - (c.pitch || 0)) * Math.min(1, dt * 8); }
       p.x += c.dir * c.v * dt;
+      // (playtest 2026-12-10 D1) the safety net: 12 s without getting anywhere and out of sight (40 s in sight, unless it is waiting for Eddy): gone, and put down again elsewhere
+      if (c.progX === undefined || c.shoved || Math.abs(p.x - c.progX) > 1.5) { c.progX = p.x; c.stuckT = 0; } else c.stuckT += dt;
+      if (c.stuckT > 12 && (Math.hypot(p.x - px, p.z - pz) > 40 || (c.stuckT > 40 && !byE))) { hide(c, true); continue; }
       if (!c.shoved) { const b = c.s.rings && c.s.ring ? bend(c.s.rings, p.x, c.z0, c.s.ring.car, c.s.ring.L) : null, lat = Math.abs(dOff) > 0.02 && c.v > 0.3 ? Math.sign(dOff) * Math.min(1.9, Math.abs(dOff) * 4) : 0;
         p.z = (b ? b.z : c.z0) + c.off; c.g.rotation.y = Math.atan2(-(b ? b.slope : 0) * c.dir, c.dir) - c.dir * Math.atan2(lat, Math.max(c.v, 1.5)); c.g.rotation.z = c.pitch || 0; c.g.rotation.x = (b ? b.slope : 0) * 0.04; } // the body dips on the brakes, leans into the rotonde, and noses out round a stopped van
       if (!c.shoved) Object.assign(c.sol, { minx: p.x - c.half, maxx: p.x + c.half, minz: p.z - c.hw, maxz: p.z + c.hw, off: false }); // its own width (2026-11-30). (rammed: js/ramming.js moves its box)
