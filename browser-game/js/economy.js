@@ -210,6 +210,7 @@ const WH_NAKNIK_COST = 450 * M;
 // every 3 days: day ~38) and Kruidenbaron a few days after the Noshgey (14.000, was 16.500: with key accounts and the courier cut the docks waited ~20 days); raid faster and the trade has to catch up: Hipsterheuvel and the docks open when the business is big enough.
 export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [5500, 'Kruidenhandelaar'], [16000, 'Kruidenbaron'], [44000, 'Spice Master']]; // T3 S+M+L (2026-12-10): was 5.000/14.000/30.000. Rep now also comes from the Groothandel and Potjes (REP_TRADE), Naam maken projects (naam.js) and tenders (contracten.js), so the bars are higher but the waits shorter: replay of P4 Kruidenhandelaar d38 / Kruidenbaron d111 / Spice Master d184 (was 55 / 162 / ~218); a raid-every-2-days player 39 / 83 / 144 (was 48 / 106 / 157), Kruidenbaron still well after the Noshgey fall (~d58)
 export const REP_TRADE = 40 * M; // W 400 of Groothandel or Potjes sales a rep point: half the client rate (deliver: W 200), so money alone doesn't buy rank (T3 S)
+const RANKS_V2 = [0, 500, 5000, 14000, 30000]; // before T3 (2026-12-10): a save keeps the rank it had (ensure(), e.rankV 3)
 const RANKS_V1 = [0, 500, 1500, 3000, 10000]; // before the rescale: a save keeps the rank it had (ensure(), e.rankV)
 // Naknikim a rank may have in all, home and Panden together (Hulpje 2, Mengmeester 6 (T3 S: was 5, P4 mixed 498 of 668 kg wanted in d31-55), then the room decides; balance 2026-11-15).
 // The Panden used to skip it (gameplay audit T9).
@@ -283,7 +284,7 @@ export function createEconomy(deps) {
     e.trust = e.trust || {}; e.owed = Array.isArray(e.owed) ? e.owed : []; e.cards = Array.isArray(e.cards) ? e.cards : []; e.pause = e.pause || {};
     e.press = Array.isArray(e.press) ? e.press : []; e.terms = e.terms || {};
     e.report = e.report || null; e.jobs = Array.isArray(e.jobs) ? e.jobs : null; e.event = e.event || null;
-    e.wh = e.wh || {}; e.rep = +e.rep || 0; if (!e.rankV) { const was = RANKS_V1.filter((x) => e.rep >= x).length - 1; if (was > rankOf(e.rep).i) e.rep = RANKS[was][0]; e.rankV = 2; } /* an older save keeps its rank (T9) */ e.ideas = e.ideas || {}; e.repairs = Array.isArray(e.repairs) ? e.repairs : [];
+    e.wh = e.wh || {}; e.rep = +e.rep || 0; if (!e.rankV) { const was = RANKS_V1.filter((x) => e.rep >= x).length - 1; if (was > rankOf(e.rep).i) e.rep = RANKS[was][0]; e.rankV = 2; } /* an older save keeps its rank (T9) */ if ((e.rankV | 0) < 3) { const was = RANKS_V2.filter((x) => e.rep >= x).length - 1; if (was > rankOf(e.rep).i) e.rep = RANKS[was][0]; e.rankV = 3; } /* the T3 retune raised the thresholds: no save drops a rank (playtest 2026-12-10 T3) */ e.ideas = e.ideas || {}; e.repairs = Array.isArray(e.repairs) ? e.repairs : [];
     e.machines = e.machines || {}; e.installed = e.installed || {}; e.offers = Array.isArray(e.offers) ? e.offers : null;
     e.inbound = Array.isArray(e.inbound) ? e.inbound : []; e.express = !!e.express;
     if (!e.today || e.today.day !== e.day) e.today = { day: e.day, plan: null, did: {} };
