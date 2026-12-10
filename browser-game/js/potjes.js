@@ -3,8 +3,8 @@
 // supermarkets of Kaasland sell them. Margins are far better than bulk (a gram in a jar pays two to three times a gram in
 // a blue bag), but a jar only sells if people know the name: every chain wants a listing fee and enough bekendheid
 // (brand awareness) before its inkoper takes the call, and bekendheid fades unless Eddy keeps paying for marketing.
-//   The line: the Naknikim in the jar-line places (the vullers) fill jars overnight from whatever blend is left after the
-//   clients took their orders (minus a bulk reserve Eddy sets). Each vuller fills JAR_RATE jars a night, x2.5 with the
+//   The line: the Naknikim in the jar-line places (the vullers) fill jars overnight: first the Potjes share of the night's
+//   kilos from the range's blends (P.share, before the clients' orders), then whatever blend is left after the clients took theirs (minus a bulk reserve Eddy sets). Each vuller fills JAR_RATE jars a night, x2.5 with the
 //   Vulautomaat, scaled by his Tempo. Glass, lid and label are paid as the jars are filled.
 //   The shops: per chain and product, sales = stores x jars a store x bekendheid curve x campaigns x weekend/holiday.
 //   The finished jars in the warehouse are shared out by demand. A chain that gets less than 60% of what it wanted three
@@ -13,7 +13,7 @@
 //   over a few days; chain campaigns (a proeverij, the weekly folder, Albert Kaas' Kaashamsterweken) push one chain.
 // Every chain is made up: parodies of the Dutch supermarket landscape, nothing real.
 // state.potjes = { skus: [{ b, g }], jars: { 'b:g': { n, q } }, aw, list: { id: { on, day, short } }, camps: [{ id, c, from, to, gain, left }],
-//   reserve, last: { day, filled, kg, sold, pay, glass, rows, lost }, hist: [{ d, sold, pay }], total: { jars, pay }, news: [{ d, head, body, p }] }
+//   reserve, share, night: { d, filled, kg, glass } (preFill's pass), last: { day, filled, kg, sold, pay, glass, rows, lost }, hist: [{ d, sold, pay }], total: { jars, pay }, news: [{ d, head, body, p }] }
 
 import { makeBoxTruck } from './truck.js'; // the box truck, shared with the goods trucks (js/goederen.js)
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
@@ -34,6 +34,7 @@ const PER_STORE = 8; // jars of one product a store sells a day at full bekendhe
 const JAR_CAP = 80000; // finished jars the carton pallets hold
 const SHORT_OUT = 3; // nights under 60% delivered before a chain drops Eddy
 const RESERVES = [0, 250, 1000, 2500, 5000];
+const SHARES = [0, 0.1, 0.2, 0.3, 0.5]; // the Potjes share of each night's mix, taken before the clients' orders (playtest 2026-12-10 T2: filling only from leftover blend starved the line)
 const AW_START = 5; // Freddy Sr.'s name still rings a bell
 
 // The supermarkets of Kaasland. px: shelf price factor, margin: what the chain keeps of the shelf price, minQ: stars,
@@ -116,6 +117,7 @@ export function createPotjes(deps) {
     if (!P.list || typeof P.list !== 'object') P.list = {};
     if (!Array.isArray(P.camps)) P.camps = [];
     if (!RESERVES.includes(P.reserve)) P.reserve = 250;
+    if (!SHARES.includes(P.share)) P.share = 0.2;
     if (!Array.isArray(P.hist)) P.hist = [];
     if (!P.total) P.total = { jars: 0, pay: 0 };
     if (!Array.isArray(P.news)) P.news = [];
@@ -127,7 +129,7 @@ export function createPotjes(deps) {
   const maxSkus = () => 2 + (auto() ? 1 : 0) + (deps.rank() >= 4 ? 3 : 0);
   const crew = () => (built() ? deps.vullers() : []);
   const working = () => crew().filter((v) => !v.nap);
-  const capacity = () => Math.round(working().reduce((a, v) => a + JAR_RATE * (0.7 + 0.1 * (v.tempo || 3)), 0) * (auto() ? AUTO : 1));
+  const capacity = () => Math.round(crew().reduce((a, v) => a + JAR_RATE * (0.7 + 0.1 * (v.tempo || 3)) * (v.nap ? 0.5 : 1), 0) * (auto() ? AUTO : 1)); // a napping vuller fills half, like a napping mixer (economy.js dayKg); it was none, so a sulking crew stopped the line dead (playtest 2026-12-10 T1/T2)
   const jarCount = () => Object.values(ensure().jars).reduce((a, j) => a + j.n, 0);
 
   // prices per jar
@@ -159,7 +161,13 @@ export function createPotjes(deps) {
     if (!P.skus.length) return 'Put a product in your range first.';
     if (!listedSkus(c).length) return c.luxe ? `None of your products is good enough: a blend worth W ${c.luxe} a kilo and ${c.minQ}★.` : `None of your jars has the ${c.minQ}★ they want.`;
     if (P.aw < c.minAw) return `Bekendheid ${Math.floor(P.aw)} of ${c.minAw}: nobody at ${c.name} knows Eddy's yet.`;
-    return null;
+    return stockWhy(c);
+  }
+  // no listing without jars for it: a chain that sees empty shelves drops Eddy in three nights and the fee is gone (playtest 2026-12-10 T2: W 675k of fees for W 45k of jars)
+  function stockWhy(c) { // the chains already on the shelf want those jars too: count their nights as well
+    const P = ensure(), sk = listedSkus(c), ks = sk.map(key), on = CHAINS.filter((x) => x !== c && P.list[x.id] && P.list[x.id].on), have = sk.reduce((a, s) => a + ((P.jars[key(s)] || { n: 0 }).n), 0);
+    const mine = sk.reduce((a, s) => a + demand(c, s, day() + 1), 0), theirs = on.reduce((a, x) => a + listedSkus(x).filter((s) => ks.includes(key(s))).reduce((b, s) => b + demand(x, s, day() + 1), 0), 0), need = Math.round((mine + theirs) * 0.6);
+    return have >= need ? null : `${c.name} wants about ${nf(mine)} jars a night${theirs ? ` on top of the ${nf(theirs)} your shelves already take` : ''}, you have ${nf(have)} in the warehouse: fill more first (a bigger Potjes share of the mix, more vullers).`;
   }
   function list(id, el) {
     const c = CHAINS.find((x) => x.id === id), P = ensure(); if (!c || (P.list[id] && P.list[id].on)) return 'Already on the shelf.';
@@ -206,12 +214,41 @@ export function createPotjes(deps) {
     const open = CHAINS.filter((c) => !(P.list[c.id] && P.list[c.id].on) && !(c.rank && r < c.rank)), why = (c) => lockWhy(c) || '';
     const can = open.filter((c) => !lockWhy(c)).sort((a, b) => a.fee - b.fee)[0];
     if (can) return { kind: 'list', tab: 'potjes', cost: can.fee, text: `Get your jars into <b>${can.name}</b> (${can.stores} store${can.stores > 1 ? 's' : ''}): listing fee ${fmt(can.fee)} on Eddy's Potjes.` };
+    const fill = open.find((c) => stockWhy(c) && why(c) === stockWhy(c)); if (fill && !jarCount()) return { kind: 'fill', tab: 'potjes', cost: 0, text: `No jars in the warehouse for <b>${fill.name}</b>: set a bigger <b>Potjes share</b> of the mix on Eddy's Potjes${P.share ? ` (now ${Math.round(P.share * 100)}%)` : ''}, and mix a blend that is in your range.` };
     const aw = open.filter((c) => /^Bekendheid/.test(why(c))).sort((a, b) => a.minAw - b.minAw)[0];
     if (aw) { const gap = aw.minAw - P.aw, k = CAMPAIGNS.find((x) => x.id === (gap <= 6 ? 'krant' : gap <= 14 ? 'abri' : 'radio')); return { kind: 'aw', tab: 'potjes', cost: k.cost, text: `<b>${aw.name}</b> wants bekendheid ${aw.minAw}, you have ${Math.floor(P.aw)}: run the ${k.name} on Eddy's Potjes (${fmt(k.cost)}), then pay their listing fee (${fmt(aw.fee)}).` }; }
     const va = U('vulautomaat'); if (va && !auto() && !loods.why(va)) return { kind: 'auto', tab: 'loods', cost: cost(va), text: `Build the <b>${va.name}</b> (${fmt(cost(va))}): ${AUTO}x the jars a night for the shelves you have.` };
     return null;
   }
 
+  // the vullers fill jars, shared over the range by what was short yesterday; room(s, blend, took) = kg of that blend they may still use (took: kg per blend so far this pass). prev: what an earlier pass tonight did
+  function fill(d, room, prev) {
+    const P = ensure(), cap = capacity(), blends = econ.ensure().blends, used = prev ? prev.filled : 0;
+    let left = Math.max(0, Math.min(cap - used, JAR_CAP - jarCount())), filled = used, kg = prev ? prev.kg : 0, glass = prev ? prev.glass : 0;
+    // fill up to a day and a half of what the shops asked for last night (a first stock of 1.500 jars before anyone lists)
+    const want = P.skus.map((s) => { const prev = P.last && P.last.want ? P.last.want[key(s)] || 0 : 0; const have = (P.jars[key(s)] || { n: 0 }).n; return Math.max(0, Math.round(Math.max(prev * 1.5, 1500) - have)); });
+    const tot = want.reduce((a, b) => a + b, 0) || 1, took = {};
+    for (let pass = 0; pass < 2 && left > 0; pass++) {
+      P.skus.forEach((s, i) => {
+        if (left <= 0 || want[i] <= 0) return;
+        const z = sizeOf(s.g), bl = blends[s.b], r = bl ? Math.min(bl.kg, room(s, bl, took)) : 0; if (!(r > 0)) return;
+        const share = pass === 0 ? Math.round(cap * want[i] / tot * z.speed) : left;
+        const n = Math.max(0, Math.min(share, left, want[i], Math.floor(r * 1000 / z.g))); want[i] -= n;
+        if (!n) return;
+        const usedKg = n * z.g / 1000; bl.kg -= usedKg; took[s.b] = (took[s.b] || 0) + usedKg; if (bl.kg <= 0.001) delete blends[s.b];
+        const j = P.jars[key(s)] || { n: 0, q: bl.q }; j.q = j.n + n ? (j.q * j.n + bl.q * n) / (j.n + n) : bl.q; j.n += n; P.jars[key(s)] = j;
+        left -= n; filled += n; kg += usedKg; glass += n * z.glass;
+      });
+    }
+    return { d, filled, kg, glass };
+  }
+  // the economy mixed tonight (economy.js advance, before deliver): the Potjes share of tonight's kilos goes into jars first, from the
+  // range's blends on the shelves (reserve or not), so the line isn't left with what the clients didn't want
+  function preFill(made) {
+    const P = ensure(); if (!built() || !made || !(made.kg > 0) || !P.share || !P.skus.length) return null;
+    const budget = made.kg * P.share;
+    P.night = fill(day() + 1, (s, bl, took) => budget - Object.values(took).reduce((a, x) => a + x, 0)); return P.night;
+  }
   // ------------------------------------------------------------------ the night: fill, then sell (called by the economy's new day)
   function onDay(d) {
     const P = ensure(); if (!built()) return null;
@@ -219,24 +256,9 @@ export function createPotjes(deps) {
     let add = 0; for (const k of P.camps) if (k.left > 0) { add += k.per; k.left--; }
     P.camps = P.camps.filter((k) => k.left > 0 || d - k.from < 14);
     P.aw = clamp(P.aw * 0.985 - 0.3 + add + (Object.values(P.list).filter((l) => l.on).length * 0.15), 0, 100);
-    // fill: the vullers' jars, shared over the range by what was short yesterday, from blend above the reserve
-    const cap = capacity(), blends = econ.ensure().blends, rows = [];
-    let left = Math.max(0, Math.min(cap, JAR_CAP - jarCount())), filled = 0, kg = 0, glass = 0;
-    // fill up to a day and a half of what the shops asked for last night (a first stock of 1.500 jars before anyone lists)
-    const want = P.skus.map((s) => { const prev = P.last && P.last.want ? P.last.want[key(s)] || 0 : 0; const have = (P.jars[key(s)] || { n: 0 }).n; return Math.max(0, Math.round(Math.max(prev * 1.5, 1500) - have)); });
-    const tot = want.reduce((a, b) => a + b, 0) || 1;
-    for (let pass = 0; pass < 2 && left > 0; pass++) {
-      P.skus.forEach((s, i) => {
-        if (left <= 0 || want[i] <= 0) return;
-        const z = sizeOf(s.g), bl = blends[s.b]; if (!bl || bl.kg <= P.reserve) return;
-        const share = pass === 0 ? Math.round(cap * want[i] / tot * z.speed) : left;
-        const n = Math.max(0, Math.min(share, left, want[i], Math.floor((bl.kg - P.reserve) * 1000 / z.g))); want[i] -= n;
-        if (!n) return;
-        const usedKg = n * z.g / 1000; bl.kg -= usedKg; if (bl.kg <= 0.001) delete blends[s.b];
-        const j = P.jars[key(s)] || { n: 0, q: bl.q }; j.q = j.n + n ? (j.q * j.n + bl.q * n) / (j.n + n) : bl.q; j.n += n; P.jars[key(s)] = j;
-        left -= n; filled += n; kg += usedKg; glass += n * z.glass;
-      });
-    }
+    // fill: the rest of the vullers' night (preFill took the Potjes share before the clients), from blend above the reserve
+    const pre = P.night && P.night.d === d ? P.night : null; P.night = null;
+    const rows = [], { filled, kg, glass } = fill(d, (s, bl, took) => bl.kg - P.reserve, pre);
     // sell: every chain that lists Eddy, by demand, from the jars in the warehouse
     const asks = []; const wantNext = {};
     for (const c of CHAINS) { const L = P.list[c.id]; if (!L || !L.on) continue; for (const s of listedSkus(c)) { const n = demand(c, s, d); asks.push({ c, s, n }); wantNext[key(s)] = (wantNext[key(s)] || 0) + n; } }
@@ -260,7 +282,7 @@ export function createPotjes(deps) {
     P.hist.push({ d, sold, pay: net }); P.hist = P.hist.slice(-14);
     P.total.jars += sold; P.total.pay += net;
     const best = rows.slice().sort((a, b) => b.pay - a.pay)[0];
-    if (filled || sold) deps.toast('POTJESLIJN', `${filled ? `The vullers filled ${nf(filled)} jars (${nf(kg)} kg). ` : `No jars filled${!crew().length ? ': no vullers at the line' : !P.skus.length ? ': no range picked' : ': no blend above the reserve'}. `}${sold ? `Supermarkets sold ${nf(sold)} jars: ${fmt(pay)}${best ? ` (best: ${CHAINS.find((c) => c.id === best.id).name})` : ''}, glass ${fmt(glass)}.` : ''}${rows.some((r) => r.short && r.short < SHORT_OUT) ? ' An inkoper is unhappy: empty shelves.' : ''}`, 5);
+    if (filled || sold) deps.toast('POTJESLIJN', `${filled ? `The vullers filled ${nf(filled)} jars (${nf(kg)} kg). ` : `No jars filled${!crew().length ? ': no vullers at the line' : !P.skus.length ? ': no range picked' : ': no blend in the range was mixed tonight or left above the reserve'}. `}${sold ? `Supermarkets sold ${nf(sold)} jars: ${fmt(pay)}${best ? ` (best: ${CHAINS.find((c) => c.id === best.id).name})` : ''}, glass ${fmt(glass)}.` : ''}${rows.some((r) => r.short && r.short < SHORT_OUT) ? ' An inkoper is unhappy: empty shelves.' : ''}`, 5);
     for (const c of lost) deps.toast(`WEG BIJ ${c.name.toUpperCase()}`, DROPPED(c), 7);
     if (sold > 20000 && !P.big) { P.big = true; news(8, "Eddy's sells 20.000 jars in a day", 'The Kaasland supermarkets report record sales of shoarma spice. Blokaas Specijeren in Almere declined to comment and went back to their Ve-tsin.'); }
     return P.last;
@@ -319,7 +341,7 @@ export function createPotjes(deps) {
     // the range
     const open = econ.BLENDS.filter((x) => econ.blendOpen(x)), blends = econ.ensure().blends;
     h += `<div class="pj-h">Het assortiment · ${P.skus.length} / ${maxSkus()} products</div>`;
-    if (!P.skus.length) h += '<div class="well">Pick what goes in the jars. The vullers fill from the blend in stock that is left after the clients took their orders.</div>';
+    if (!P.skus.length) h += '<div class="well">Pick what goes in the jars. The vullers take the Potjes share of each night\'s kilos from these blends, then what is left after the clients took their orders.</div>';
     P.skus.forEach((s, i) => {
       const bl = blendOf(s.b), z = sizeOf(s.g), j = P.jars[key(s)], ref = CHAINS.find((c) => c.id === 'pluis');
       const perKg = (eddyGets(s, ref) - z.glass) * 1000 / z.g;
@@ -329,6 +351,7 @@ export function createPotjes(deps) {
     });
     if (P.skus.length < maxSkus()) h += `<div class="pj-add"><select id="pjB">${open.map((x) => `<option value="${x.id}">${x.name} (W ${x.value}/kg)</option>`).join('')}</select><select id="pjG">${SIZES.map((z) => `<option value="${z.g}"${z.g === 100 ? ' selected' : ''}>${z.name}</option>`).join('')}</select><button class="b95" id="pjAdd">Add to the range</button></div>`;
     h += `<div class="pj-add" style="margin-top:6px"><small>Bulk reserve: keep at least</small><select id="pjRes">${RESERVES.map((k) => `<option value="${k}"${k === P.reserve ? ' selected' : ''}>${nf(k)} kg</option>`).join('')}</select><small>of each blend in blue bags (for the Groothandel and spoed jobs).</small></div>`;
+    h += `<div class="pj-add" style="margin-top:6px"><small>Potjes share:</small><select id="pjShare">${SHARES.map((k) => `<option value="${k}"${k === P.share ? ' selected' : ''}>${Math.round(k * 100)}%</option>`).join('')}</select><small>of each night's kilos go into jars before the clients get their orders, from the blends in your range on the shelves (only as many jars as the shops want). The rest of their night fills from the blend left above the reserve.</small></div>`;
     // the supermarkets
     h += '<div class="pj-h">De supermarkten</div><div class="pj-grid">';
     for (const c of CHAINS) {
@@ -370,6 +393,7 @@ export function createPotjes(deps) {
       P.skus.push(s); deps.save(); msg(null);
     };
     const res = body.querySelector('#pjRes'); if (res) res.onchange = () => { P.reserve = +res.value; deps.save(); };
+    const sh = body.querySelector('#pjShare'); if (sh) sh.onchange = () => { P.share = +sh.value; deps.save(); };
     body.querySelectorAll('[data-pjlist]').forEach((b) => b.onclick = () => msg(list(b.dataset.pjlist, b)));
     body.querySelectorAll('[data-pjcamp]').forEach((b) => b.onclick = () => { const [id, c] = b.dataset.pjcamp.split(':'); msg(campaign(id, c || null, b)); });
   }
@@ -593,5 +617,5 @@ export function createPotjes(deps) {
   }
   apply();
 
-  return { goal, carry, jarJob, ensure, built, visible, onDay, html, bind, update, apply, stories, capacity, running, list, campaign, demand, shelf, eddyGets, CHAINS, CAMPAIGNS, SIZES, jarCount };
+  return { preFill, SHARES, goal, carry, jarJob, ensure, built, visible, onDay, html, bind, update, apply, stories, capacity, running, list, campaign, demand, shelf, eddyGets, CHAINS, CAMPAIGNS, SIZES, jarCount };
 }

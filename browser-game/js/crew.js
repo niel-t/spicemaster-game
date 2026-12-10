@@ -43,10 +43,10 @@ export function createCrew(deps) {
     if (deps.toast) deps.toast('NAKNIK OUT', `${m.name} waddles off: ${ERRANDS.find((e) => e.id === kind).name.toLowerCase()}. Back tomorrow.`, 3);
     if (deps.save) deps.save();
   }
-  function dayOff(i) {
+  function dayOff(i, quiet) {
     const m = ensure()[i]; if (!m || m.away) return;
     m.away = { kind: 'off', back: day() + 1 };
-    if (deps.toast) deps.toast('DAY OFF', `${m.name} goes to the beach with a bag of crisps. Back tomorrow, happier.`, 3);
+    if (deps.toast && !quiet) deps.toast('DAY OFF', `${m.name} goes to the beach with a bag of crisps. Back tomorrow, happier.`, 3);
     if (deps.save) deps.save();
   }
   function onMarketDay(d) {
@@ -86,5 +86,17 @@ export function createCrew(deps) {
   const working = () => ensure().filter((m) => !m.away).map((m) => ({ tempo: m.tempo, skill: m.skill, nap: m.mood < 25 }));
   function add(m) { const c = Array.isArray(state.crew) ? state.crew : (state.crew = []); c.length = Math.min(c.length, Math.max(0, state.naknik || 0)); c.push(m); } // a hired candidate (js/sollicitanten.js), just before his figure spawns
   const errands = () => ERRANDS.filter((e) => !e.need || (deps.can ? deps.can(e.need) : true));
-  return { working, add, ensure, away, napping, send, dayOff, info, dayCheck, ERRANDS, errands };
+  // the crew's mood on the PC (Mengkamer, js/economy.js): it was only visible by talking to each Naknik in the warehouse (playtest 2026-12-10 T1)
+  const GRUMPY = 50;
+  function moodHTML() {
+    const c = ensure(); if (!c.length) return '';
+    const home = c.filter((m) => !m.away), avg = home.length ? Math.round(home.reduce((a, m) => a + m.mood, 0) / home.length) : 0, naps = home.filter((m) => m.mood < 25).length, grumpy = home.filter((m) => m.mood < GRUMPY).length;
+    const col = (v) => (v >= 50 ? '#070' : v >= 25 ? '#a60' : '#a00');
+    const chip = (m, i) => `<span style="display:inline-block;margin:2px 8px 2px 0;white-space:nowrap">${m.name} <b style="color:${col(m.mood)}">${m.mood}</b> <small>${m.away ? (m.away.kind === 'off' ? 'day off' : 'on an errand') : moodWord(m.mood)}</small>${m.away ? '' : ` <button class="b95" data-dayoff="${i}" title="No mixing tonight, back tomorrow with +35 mood">Day off</button>`}</span>`;
+    return `<div class="well" style="margin-bottom:8px"><b>Crew mood</b> · average <b style="color:${col(avg)}">${avg}</b>${naps ? ` · <b style="color:#a00">${naps} asleep on the sacks: they mix half</b>` : ''}${grumpy ? ` <button class="b95" data-dayoff="grumpy" title="Everyone under ${GRUMPY} skips tonight's mix and comes back tomorrow with +35 mood">Day off for the ${grumpy} under ${GRUMPY}</button>` : ''}<br>${c.map(chip).join('')}<br><small>Mixing every night wears them down (Werkethiek sets how fast). Under 25 a Naknik naps and mixes half. A day off: no mixing tonight, +35 mood tomorrow.</small></div>`;
+  }
+  function moodBind(body, rerender) {
+    body.querySelectorAll('[data-dayoff]').forEach((b) => b.onclick = () => { const k = b.dataset.dayoff; if (k === 'grumpy') ensure().forEach((m, i) => { if (!m.away && m.mood < GRUMPY) dayOff(i, true); }); else dayOff(+k); rerender(); });
+  }
+  return { moodHTML, moodBind, working, add, ensure, away, napping, send, dayOff, info, dayCheck, ERRANDS, errands };
 }

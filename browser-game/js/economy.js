@@ -300,6 +300,7 @@ export function createEconomy(deps) {
     const e = ensure(), dayT = e.today || {}; // the day that ends: its blend sales and raid pay go in the summary (gameplay audit G3)
     receive(); // whatever still stood on a truck is in by nightfall
     const made = mix(); // the Naknikim mix overnight with what's on the shelves
+    if (deps.onMixed) deps.onMixed(made); // the Potjes share goes into jars before the clients' orders (js/potjes.js preFill, playtest 2026-12-10 T2)
     if (dayT.visit && !dayT.visit.id) { const t = visitTargets().sort((a, b) => b.kg - a.kg)[0]; if (t) dayT.visit = { id: t.id, kind: 'price', auto: true }; } // a sales visit nobody picked: Eddy calls on the biggest buyer
     const rep = deliver(); // then the clients get their orders and pay (the day report)
     rep.sales = Math.round(dayT.sales || 0); rep.raid = Math.round(dayT.raid || 0); // trade and raid income apart, so it is clear what pays (gameplay audit G3)
@@ -1243,6 +1244,7 @@ export function createEconomy(deps) {
     let h = `<div class="well" style="margin-bottom:8px"><b>Mengkamer</b> · Market day <b>${e.day}</b> · ${n ? `<b>${n}</b> Naknik${n > 1 ? 'im' : ''} mix <b>${dayKg()} kg</b> every night${helpKg() ? ` (with your <b>${helpKg()} kg</b> of help today)` : ''}` : helpKg() ? `Your own work today: <b>${helpKg()} kg</b> gets mixed tonight` : '<span style="color:#a00">No Naknikim yet. Hire them at the Uitzendbureau.</span>'}<br>
       Stock: <b>${placesUsed()} / ${places()} pallet places</b> · ${stockTotal()} / ${cap()} kg (vaten of spice + bags of blend, ${PLACE_KG} kg a pallet)<br>
       <small>Quality = the average stars of the spices that went in. Lampas grade makes ★ blends, Bio makes ★★★★★.</small></div>`;
+    if (deps.crew && deps.crew()) h += deps.crew().moodHTML(); // who naps at the table (js/crew.js moodHTML, playtest 2026-12-10 T1)
     const two = rankI() >= MIX2_RANK, b2 = order2(); // a Kruidenbaron splits the crew over a second recipe
     h += two ? `<div style="margin-bottom:6px">Second blend: ${b2 ? `<b>${b2.name}</b> · crew split ${MIX2_SPLITS.map((x) => `<button class="b95" data-split="${x}" ${on(split() === x)}>${Math.round(x * 100)}/${Math.round((1 - x) * 100)}</button>`).join(' ')} <button class="b95" data-order2="">One blend</button>` : 'none: pick one with <b>+ Second</b> below and the crew splits its kilos over both'}</div>` : `<div style="margin-bottom:6px;color:#777"><small>A second blend each night opens at rank Kruidenbaron.</small></div>`;
     if (e.lastMix) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>Last night:</b> ${e.lastMix.kg ? mixWords(e.lastMix) : `no ${e.lastMix.name}, ${e.lastMix.why}`}${e.lastMix.oops ? `<br><i>Naknik: "${e.lastMix.oops}"</i>` : ''}</div>`;
@@ -1270,7 +1272,7 @@ export function createEconomy(deps) {
     return h;
   }
   function mixBind(body, rerender) {
-    const e = ensure();
+    const e = ensure(); if (deps.crew && deps.crew()) deps.crew().moodBind(body, rerender);
     body.querySelectorAll('[data-pol]').forEach((b) => b.onclick = () => { e.policy = b.dataset.pol; if (deps.save) deps.save(); rerender(); });
     body.querySelectorAll('[data-order]').forEach((b) => b.onclick = () => { if (e.order2 === b.dataset.order) e.order2 = e.order; e.order = b.dataset.order; if (deps.save) deps.save(); rerender(); }); // the second blend picked as the first: they swap
     body.querySelectorAll('[data-order2]').forEach((b) => b.onclick = () => { e.order2 = b.dataset.order2 || null; if (deps.save) deps.save(); rerender(); });
