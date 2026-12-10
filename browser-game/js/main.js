@@ -2236,9 +2236,11 @@ pcHelp = createPcHelp({ potjes: () => potjes, state, econ, open: (t) => { pcHelp
   bills: () => bills, garage: () => garage, loods: () => loods, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = rankOf(econ.ensure().rep); return { name: r.name, next: r.next ? r.next[1] : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
 $('pcmedia').innerHTML = KD_ICONS.media; $('pcmedia').onclick = (e) => { e.stopPropagation(); kd.open('media'); }; // the tray note while music plays
 function openPC(tab = 'sell', mode = 'pc') { if (mission && mission.active) { toast(tab === 'map' ? 'NO MAP IN A RAID' : 'NOT DURING A RAID', 'Kaasdows waits at home. Finish the job or leave in the van.', 1.8); return; } // the PC opened under the raid HUD and closing it put the street objective back (playtest B2)
+  if (verhaal) verhaal.defer(); if (top10) top10.defer(); // a chapter or Top 10 card waits until the PC is shut instead of sitting on top of it (playtest 2026-12-10 U4)
   kmap.warm(); // paint the aerial map while the desktop is open, so the map tab is instant
-  pcTab = tab; pcMode = mode; state.inPC = true; $('pc').style.display = 'block'; kd.login(mode); renderPC();
+  pcTab = tab; pcMode = mode; state.inPC = true; $('pc').style.display = 'block'; kd.login(mode); renderPC(); $('winbody').scrollTop = 0; // not the last session's scroll (playtest 2026-12-10 U4)
 }
+const pcShown = () => $('pc').style.display === 'block'; // the PC is up even when a choice opened from it cleared state.inPC: cards wait for this (U4)
 function closePC() { if (buurt && buurt.isOpen()) { buurt.close(); return; } media.stop(); if (!state.inPC || $('pc').style.display !== 'block') { state.inPC = false; $('pc').style.display = 'none'; return; } kd.logoff(); state.inPC = false; $('pc').style.display = 'none'; afterPC(); }
 // the window's ×: shuts the program and shows the desktop (the Oofmobiel planner has no desktop, so it logs off)
 $('pcclose').onclick = (e) => { e.stopPropagation(); if (pcMode === 'van') closePC(); else kd.closeWindow(); };
@@ -4693,7 +4695,7 @@ const STORY_CLOSE = {
 };
 verhaal = createVerhaal({ actGate, openPC: (t) => openPC(t), hasHal: () => !!(loods && loods.has('hal')), state, econ, owns, rank: () => rankNow(), D1, LAMPAS, NOSH, ABD, PARA, FINAL, freddy: () => freddy, dialogue, toast, beep, save: () => writeSave(),
   openMap: () => openPC('map'), route: (x, z, name) => { if (buurt) buurt.setPoint(x, z, name); },
-  busy: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()),
+  busy: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || pcShown() || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()),
   scene: (id) => STORY_SCENES[id] || null, closing: (id) => STORY_CLOSE[id] || null,
   sides: () => { // the side quests (Zijklussen): line = what's next (null: not known yet), done = finished
     const r = rankNow(), bl = state.blokaas && typeof state.blokaas === 'object' ? state.blokaas : {}, paraN = PARA.filter(([, id]) => owns(id)).length, dl = state.dealer || {}, ord = dl.orders || {}, hs = state.heists || {};
@@ -4725,7 +4727,7 @@ top10 = createTop10({ state, econ, stats: () => stats, world: () => world, rank:
   held: (g) => (g === 'lampas' ? [...D1, ...LAMPAS] : g === 'noshgey' ? NOSH : g === 'abdavissies' ? ABD : g === 'paravim' ? PARA : []).filter(([, id]) => owns(id)).length,
   brepAvg: () => { const L = brep.BUURTEN.filter((b) => !b.show || b.show(state)); return L.reduce((a, b) => a + brep.get(b.id), 0) / Math.max(1, L.length); },
   addMoney, addRep: (n) => { econ.ensure().rep += n; }, toast, beep, save: () => writeSave(), eligible: () => !!state.table && state.step === 'free' && !tutorial.active(),
-  busy: () => state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()), openKrant: () => openPC('krant') });
+  busy: () => state.inDialogue || choiceOpen || state.inPC || pcShown() || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()), openKrant: () => openPC('krant') });
 stam = createStamklanten({ state, econ, addMoney, toast, save: () => writeSave(), onServed: (n) => stats.add('stam', n), onHappy: () => brep.add('kade', 0.3) });
 klok = createKlok({ state, toast, save: () => writeSave(), running: () => !mission.active && !tripOn() && !state.inPC && !state.inDialogue && !choiceOpen && !isPaused(), onTime: (t) => { if (world) world.setTime(t); } });
 politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie', n, l), fine: (n) => scaleFine(n, rankNow()), THREE, scene, player, state, lam, RC, lifeWin, toast, beep, dialogue, addMoney, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }),
