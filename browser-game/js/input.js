@@ -164,7 +164,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyP' && canPause()) { e.stopImmediatePropagation(); setPaused(true); return; }
-  if (e.code === 'Escape' && e.isTrusted && canPause() && !(ctx.getMission() && ctx.getMission().invOpen())) { e.stopImmediatePropagation(); setPaused(true); }
+  if (e.code === 'Escape' && e.isTrusted && canPause() && !(ctx.getMission() && (ctx.getMission().invOpen() || (ctx.getMission().siegeDown && ctx.getMission().siegeDown())))) { e.stopImmediatePropagation(); setPaused(true); } // a lost siege's death screen owns Esc: give up the warehouse (playtest 2026-12-10 B4)
 }, true);
 
 // ------------------------------------------------------------------ gamepad

@@ -1220,14 +1220,14 @@ export function initMission(ctx) {
   // the last few (gameplay audit U1): only 3 of 41 levels have a minimap, so when the "Last N" line shows, every one left gets a
   // yellow arrow on the screen edge and a bobbing marker over his head on screen. Any arrow that would sit under a HUD box, and any
   // man standing under one (P2's boss, 7 m away under the objective), gets its arrow on the edge of that box instead.
-  const marks = [], FEWHUD = ['objective', 'nvHud', 'nvBoss', 'nvThreat', 'nvScore', 'nvMap', 'shookitip', 'toast'];
+  const marks = [], FEWHUD = ['objective', 'nvHud', 'nvBoss', 'nvThreat', 'nvScore', 'nvMap', 'shookitip', 'toast', 'tbW', 'tbR', 'tbE']; // the touch buttons too: the siege's crews walked in behind WISSEL / RELOAD / ACTIE (B4)
   const fewLeft = () => { if (!M.active || P.dead || ARR || HEIST || DEF || VISIT || R.results || wavePending()) return false; const n = alive().length; return n > 0 && n <= (LV.waveAt ?? 3); };
   const hudRects = () => FEWHUD.map((id) => { const el = $(id), r = el && el.getBoundingClientRect(); if (!r || !r.width || !r.height) return null; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity > 0.1 ? r : null; }).filter(Boolean);
   const inRect = (r, x, y, g) => x > r.left - g && x < r.right + g && y > r.top - g && y < r.bottom + g;
   function dirTick(dt) {
     for (const q of arcs) if (q.t > 0) { q.t -= dt; q.d.style.opacity = Math.max(0, Math.min(1, q.t / 0.5)).toFixed(2); }
     let n = 0, nm = 0; const W = innerWidth, H = innerHeight, m = 40, c = toScreen(player.position.x, 1, player.position.z, {}), few = fewLeft(); let hr = null; const HR = () => hr || (hr = hudRects());
-    if (M.active && !P.dead && !ARR) for (const e of enemies) { const f = e.userData.foe; if (!f.alive || !e.visible) continue; const chase = f.state === 'chase' && !(f.down > 0); if (!chase && !few) continue;
+    if (M.active && !P.dead && !ARR) for (const e of enemies) { const f = e.userData.foe; if (!f.alive || !e.visible) continue; const chase = f.state === 'chase' && !(f.down > 0), fresh = DEF && f.defT > 0; if (fresh) f.defT -= dt; if (!chase && !few && !fresh) continue;
       const s = toScreen(e.position.x, 1, e.position.z, edgeAt), on = !s.behind && s.x > (few ? m : 0) && s.x < W - (few ? m : 0) && s.y > (few ? m : 0) && s.y < H - (few ? m : 0), under = on && HR().some((r) => inRect(r, s.x, s.y, 0));
       if (on && !under) { if (few) { let mk = marks[nm]; if (!mk) { mk = document.createElement('div'); mk.className = 'mk'; dirEl.appendChild(mk); marks.push(mk); } const h = toScreen(e.position.x, 2.2, e.position.z, {}); mk.style.display = 'block'; mk.style.left = h.x + 'px'; mk.style.top = h.y + 'px'; nm++; } continue; } // on screen: you can see him
       let dx = s.x - c.x, dy = s.y - c.y; if (s.behind) { dx = -dx; dy = -dy; }
@@ -1264,7 +1264,7 @@ export function initMission(ctx) {
     mapEl.style.display = on && LV && LV.minimap && !ARR ? 'block' : 'none'; parkUi();
     if (!on) return;
     let hp = ''; for (let i = 0; i < P.maxhp; i++) hp += i < P.hp ? '♥' : '<i>♥</i>';
-    hudEl.innerHTML = `<div class="hp">${hp}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span${P.slot === 1 ? ' class="on"' : ''} style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span${P.slot === 2 ? ' class="on"' : ''} style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span${P.slot === 3 ? ' class="on"' : ''} style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN()}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
+    hudEl.innerHTML = `<div class="hp">${hp}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span${P.slot === 1 ? ' class="on"' : ''} style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span${P.slot === 2 ? ' class="on"' : ''} style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span${P.slot === 3 ? ' class="on"' : ''} style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN() + (DEF ? DS.pending.length : 0)}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
     scoreEl.innerHTML = VISIT ? `<div class="l">${LV.text.area}</div><div class="r">jouw zaak · op bezoek</div>` : `W ${R.score.toLocaleString('nl-NL')}${R.combo > 1 ? `<div class="c">COMBO ${R.combo} · ×${comboX(R.combo)}</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
   }
   function showScreen(html) { screenEl.innerHTML = touchWords(html); screenEl.style.display = 'flex'; bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
@@ -1273,7 +1273,7 @@ export function initMission(ctx) {
   screenEl.addEventListener('click', (e) => {
     const btn = e.target.closest('.btn[data-act]'); if (!btn || !M.active) return;
     e.stopPropagation();
-    if (btn.dataset.act === 'retry') { if (!ownsLevel(LV.id)) resetFloor(); } else grab();
+    if (btn.dataset.act === 'retry') { if (DEF ? P.dead : !ownsLevel(LV.id)) resetFloor(); } else if (btn.dataset.act === 'giveup') { if (DEF && P.dead) defendEnd(false); } else grab();
   });
 
   // ================================================================== INVENTORY (I)
@@ -1327,7 +1327,8 @@ export function initMission(ctx) {
   // as a trap stays by the doors. The Naknikim hide under the mixing tables and get dragged off if a crew reaches them.
   // opts.defend: { faction, barricade: 'front' | 'bay' | 'side' | null, trap: same, names: [Naknik names], onEnd(result) }
   let DEF = null;
-  const DS = { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [], boxes: [] };
+  const DS = { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [], boxes: [], marks: [] };
+  const DOOR_NAME = { front: 'the front shutter', bay: 'the loading bay', side: 'the side door' };
   const ENTRANCES = { front: { cells: [7, 15, 10, 15], drum: [11, 13] }, bay: { cells: [24, 15, 26, 15], drum: [23, 13] }, side: { cells: [29, 11, 29, 12], drum: [28, 12] } };
   const defEl = document.createElement('div');
   defEl.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;display:none;font-family:"Press Start 2P",monospace;font-size:11px;color:#fff;text-shadow:2px 2px 0 #000;text-align:center;pointer-events:none';
@@ -1336,7 +1337,8 @@ export function initMission(ctx) {
     for (const b of DS.barr) { if (b.mesh) root.remove(b.mesh); if (b.s) b.s.off = true; if (b.cell) G[b.cell[1]][b.cell[0]] = b.cell[2] || '.'; }
     for (const n of DS.naks) root.remove(n.p);
     for (const e of DS.boxes || []) { if (e.userData.defBox) e.remove(e.userData.defBox); e.userData.defBox = null; }
-    Object.assign(DS, { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [], boxes: [] });
+    for (const k of DS.marks || []) root.remove(k.m);
+    Object.assign(DS, { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [], boxes: [], marks: [] });
   }
   function defendSetup() {
     defendClear(); if (!DEF) { defEl.style.display = 'none'; return; }
@@ -1368,6 +1370,12 @@ export function initMission(ctx) {
     }
     DS.nextT = 6; // time to get in position
   }
+  const doorOf = (f) => (DEF.barricade && f.room === DEF.barricade ? (ENTRANCES.front.cells === ENTRANCES[DEF.barricade].cells ? 'bay' : 'front') : f.room);
+  function defendMark(door) { // a red flashing strip on the floor across the doorway a crew comes through (playtest 2026-12-10 B4: they came in unseen behind the touch buttons)
+    if (!ENTRANCES[door] || DS.marks.some((k) => k.door === door && k.t > 1)) return;
+    const [x0, z0, x1, z1] = ENTRANCES[door].cells, m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 2, z1 - z0 + 2), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.5, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(OX + (x0 + x1 + 1) / 2, 0.05, Z0 + (z0 + z1 + 1) / 2); root.add(m); DS.marks.push({ m, door, t: 5 });
+  }
   function defendActivate(i) {
     const e = enemies[i], f = e.userData.foe, sp = f.spawn;
     f.alive = true; f.down = 0; e.visible = true;
@@ -1379,13 +1387,15 @@ export function initMission(ctx) {
     if (abd && DS.wave >= DS.waves.length - 1) f.hp = Math.max(f.hp, 2);
     if (DEF.barricade && f.room === DEF.barricade) { const alt = ENTRANCES.front.cells === ENTRANCES[DEF.barricade].cells ? 'bay' : 'front'; const c = ENTRANCES[alt].cells; e.position.set(OX + c[0] + 1, 0, Z0 + c[1] + 3); }
     f.state = 'search'; f.sx = OX + 10; f.sz = Z0 + 8; f.searchT = -20; f.path = null; f.wary = true;
+    f.defT = 6; defendMark(doorOf(f)); hud(); // an edge arrow for each new arrival while he walks in (dirTick), and the HUD's LEFT count right away: it read 0 with three inside (B4)
   }
   function defendTick(dt) {
     if (!DEF || DS.over) return;
-    if (P.dead) { DS.deadT += dt; if (DS.deadT > 2.5) defendEnd(false); return; }
-    if (DS.nextT > 0) { DS.nextT -= dt; if (DS.nextT <= 0) { DS.wave++; const w = DS.waves[DS.wave]; { const fc = (DEF.faction || '').toLowerCase(), first = fc.startsWith('nosh') ? 'Fietskoeriers! They ride fast and take two hits.' : fc.startsWith('abd') ? 'Smugglers with real guns. Stay behind cover.' : 'Here they come.'; banner(`WAVE ${DS.wave + 1} OF ${DS.waves.length}`, DS.wave === 0 ? first : DS.wave === DS.waves.length - 1 && fc.startsWith('abd') ? 'The heavies. Two hits each.' : 'More of them. Hold on.', 2.5); } for (const i of w.now) defendActivate(i); for (const i of w.late) DS.pending.push({ i, t: 8 }); } }
+    if (P.dead) { DS.deadT += dt; return; } // the death screen asks: try the siege again from wave 1, or give up the warehouse (playtest 2026-12-10 B4: it was lost on the first death)
+    if (DS.nextT > 0) { DS.nextT -= dt; if (DS.nextT <= 0) { DS.wave++; const w = DS.waves[DS.wave]; { const fc = (DEF.faction || '').toLowerCase(), first = fc.startsWith('nosh') ? 'Fietskoeriers! They ride fast and take two hits.' : fc.startsWith('abd') ? 'Smugglers with real guns. Stay behind cover.' : 'Here they come.'; const doors = [...new Set(w.now.map((i) => doorOf(enemies[i].userData.foe)))].map((d) => DOOR_NAME[d]).filter(Boolean); banner(`WAVE ${DS.wave + 1} OF ${DS.waves.length}`, (DS.wave === 0 ? first : DS.wave === DS.waves.length - 1 && fc.startsWith('abd') ? 'The heavies. Two hits each.' : 'More of them. Hold on.') + (doors.length ? ` In through ${doors.join(' and ')}.` : ''), 3); } const door0 = DS.wave === 0 && w.now.length ? doorOf(enemies[w.now[0]].userData.foe) : null; for (const i of w.now) { const d = doorOf(enemies[i].userData.foe); if (door0 && d !== door0) DS.pending.push({ i, t: 4 }); else defendActivate(i); } for (const i of w.late) DS.pending.push({ i, t: 8 }); } } // wave 1 comes one door at a time, the second 4 s later: three guns at once from two doors took Eddy 3 to 1 hp in 4 s on the tablet (B4)
     for (const p of DS.pending) { p.t -= dt; if (p.t <= 0) { defendActivate(p.i); p.done = true; } }
     DS.pending = DS.pending.filter((p) => !p.done);
+    for (const k of DS.marks) if (k.t > 0) { k.t -= dt; k.m.material.opacity = k.t > 0 ? 0.3 + 0.3 * Math.sin(R.time * 10) : 0; k.m.visible = k.t > 0; }
     for (const n of DS.naks) { // a crew that reaches a hiding Naknik drags him off
       if (n.lost) continue;
       n.t -= dt; if (n.t <= 0) { n.t = 5 + Math.random() * 5; if (DS.wave >= 0) popup(n.p.position, ['BOSS! HELP!', 'I AM NOT HERE!', 'MAMA!', '(hides harder)'][Math.floor(Math.random() * 4)], '#a9c46a'); }
@@ -2415,7 +2425,7 @@ export function initMission(ctx) {
     bloodBurst(player.position, dir, 60, 5); floorDecal(player.position.x + dir[0] * 0.3, player.position.z + dir[1] * 0.3, 1.4, Math.random() * 6);
     sfx('splat'); sfx('die'); FX.flash = 0.5; FX.flashC = '204,0,13'; shake(0.6); hud();
     const by = { bat: 'Beaten with a honkbalknuppel.', makarov: 'Shot with a Makarov.', shotgun: 'Blown away by a sawn-off.', pump: 'Blown away by a pump shotgun.', smg: 'Sprayed by an Uzi.', m16: 'Cut down by an M16.', revolver: 'Shot with a .357.', dual: 'Shot by dual 9mms.', goldak: 'Golden AK. Very shiny, very dead.', fists: `Punched out by a ${(LV && LV.factionName) || 'Lampas'}.`, boom: P.boomBy || 'Too close to a red barrel.', hazard: (LV && LV.hazard && LV.hazard.death) || 'Burnt.' , machete: 'Cut down with a machete.', scimitar: "Ras al Gara's scimitar. Quick, at least." }[cause] || `Killed by the ${(LV && LV.factionName) || 'Lampas'}.`;
-    setTimeout(() => { if (P.dead && M.active) showScreen(`<div class="big red">JE BENT DOOD</div><div class="hint" style="color:#ffb3bd">${by}</div><div class="hint">${((tl) => tl[Math.floor(Math.random() * tl.length)])([...TIPS, ...(LV.text.tips || [])])}</div><div class="btn" data-act="retry">RETRY · ${glyph('Backspace')}</div>`); }, 900);
+    setTimeout(() => { if (P.dead && M.active) showScreen(`<div class="big red">JE BENT DOOD</div><div class="hint" style="color:#ffb3bd">${by}</div>${DEF ? `<div class="hint">The ${DEF.faction || 'Lampas'} still want the warehouse. Hold it from wave 1 again, every Naknik back under his table, or let them have it.</div><div class="btn" data-act="retry">RETRY THE SIEGE · ${glyph('Backspace')}</div><div class="btn" data-act="giveup">GIVE UP THE WAREHOUSE · ${glyph('Esc')}</div>` : `<div class="hint">${((tl) => tl[Math.floor(Math.random() * tl.length)])([...TIPS, ...(LV.text.tips || [])])}</div><div class="btn" data-act="retry">RETRY · ${glyph('Backspace')}</div>`}`); }, 900); // a siege is retried too (B4); giving up keeps the old loss
   }
 
   // ================================================================== RESULTS (Neon Vice grade: score vs. 700 per enemy)
@@ -2524,8 +2534,8 @@ export function initMission(ctx) {
       return;
     }
     if (ARR) { stop(); if (['KeyE', 'Space', 'Enter', 'Escape', 'Backspace'].includes(e.code) && performance.now() - ARR.t0 > 450) endArrive(); return; }
-    if (e.code === 'Backspace') { stop(); if (!ownsLevel(LV.id)) resetFloor(); return; }
-    if (P.dead) { stop(); return; }
+    if (e.code === 'Backspace') { stop(); if (DEF ? P.dead : !ownsLevel(LV.id)) resetFloor(); return; } // a siege restarts only from its death screen (canRestart hides OPNIEUW in one)
+    if (P.dead) { stop(); if (DEF && e.code === 'Escape' && !e.repeat) defendEnd(false); return; }
     if (e.code === 'KeyR') { stop(); if (!e.repeat) reloadInput(); return; }
     if (e.code === 'KeyG') { stop(); if (!e.repeat) { if (NADE_ORDER.some((k) => state.nades[k] > 0)) held.nade = true; else popup(player.position, 'NO GRENADES', '#e46a4c'); } return; }
     if (e.code === 'KeyQ') { stop(); if (!e.repeat) { const have = NADE_ORDER.filter((k) => state.nades[k] > 0); if (have.length) { state.nadeSel = have[(have.indexOf(nadeSel()) + 1) % have.length]; popup(player.position, NADES[state.nadeSel].name, '#e9d8b8'); hud(); } } return; }
@@ -3296,7 +3306,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
     return { nades: have.reduce((n, k) => n + state.nades[k], 0), nade: have.length ? NADES[nadeSel()].name : '', types: have.length, plate: P.armourT === 'carrier' && state.spares > 0 && P.armor < ARMOUR.carrier.plates && !(P.plateT > 0) };
   }, enumerable: true });
   Object.defineProperty(M, 'nvOK', { get: () => !!(M.active && ((HEIST && HEIST.nv) || state.gear.nvg)), enumerable: true });
-  Object.assign(M, { enter, exit, update, street, melee, meleeAim, threat: () => Math.max(0, threatK), cameraFor, hitstop, onBuy, frozen: () => P.dead || R.results || !!ARR, arriving: () => !!ARR, aiming: () => M.active, invOpen: () => invOpen, openInv, closeInv,
+  Object.assign(M, { enter, exit, update, street, melee, meleeAim, threat: () => Math.max(0, threatK), cameraFor, hitstop, onBuy, frozen: () => P.dead || R.results || !!ARR, siegeDown: () => !!DEF && P.dead && !DS.over, arriving: () => !!ARR, aiming: () => M.active, invOpen: () => invOpen, openInv, closeInv,
     enemies, items, doors, glass, barrels, P, R, lootCrates, OX, L, G, resetFloor, hud, validate, LEVELS, buildLevel, ownsLevel, setOwned, migrateLevels,
     canRestart: () => M.active && !!LV && !ownsLevel(LV.id) && !DEF, levelName: () => (LV ? LV.name : ''),
     _hit: (e) => killEnemy(e, 'maboota', [0, 1]), _hurt: (c) => hurtPlayer([0, 1], c || 'makarov'), _knock: (e) => knockdown(e, [0, 1]), _attack: attack, _grab: grab, _select: selectSlot, FOE_TYPES, _wristLock: wristLock, _tryDodge: tryDodge, endArrive, arriving: () => !!ARR, openStash, equipFromBag, unequip, slotOf, openInv, migrateKit, owns, canBuy, kitSummary, commitKit, _cycle: cycleSlot, _putInHand: putInHand, _explode: explode, _breakGlass: breakGlass, _fire: (a, id) => fireGun(player.position, a, id || 'makarov', true, false), _reload: reloadInput, _strip: stripAmmo, shift, WD, _P: () => P, NV, setNV, receive, sellables, sellKey, armour, setArmour, swapGuns, ownCals, setMod, hasMod, capOf, armourOf, STASH_CAP });
@@ -3304,6 +3314,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
   M.attackLabel = () => (!M.active || P.dead ? '' : nearestDowned() && !(gunOut() && P.held.ammo <= 0) ? 'AFMAKEN' : gunOut() ? (P.held.ammo > 0 ? 'SCHIET' : 'GOOI') : 'SLAAN'); // the touch SLAAN button says what it does (js/main.js touchLabels)
   M.debugArm = (i, id) => { enemies[i].userData.foe.weapon = id; setFoeWeapon(enemies[i], id); }; M.debugDrop = (id, x, z) => dropItem(id, new THREE.Vector3(x, 0, z)); M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugShots = (n, id = 'makarov') => { for (let i = 0; i < n; i++) fireGun(player.position, player.rotation.y + (Math.random() - 0.5) * 0.6, id, true, false); }; /* test hook: n real shots from Eddy */ M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
+  M.debugHurt = (cause = 'smg') => { P.invT = 0; hurtPlayer([0, 1], cause); return P.hp; }; M.debugDS = () => DS; /* test hooks: hurt Eddy; the live siege state */
   M.debugFoes = () => enemies.map((e) => { const f = e.userData.foe; return { alive: f.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: f.weapon, d: +e.position.distanceTo(player.position).toFixed(1), st: f.state, down: +(f.down || 0).toFixed(1), daze: +(f.dazeT || 0).toFixed(1), hp: f.hp }; });
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
