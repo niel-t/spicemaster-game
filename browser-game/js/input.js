@@ -350,21 +350,23 @@ let stackT = 0, stacked = false;
 const STK = ['objective', 'nvHud', 'nvPark', 'nvHeist', 'nvScore', 'nvMap'];
 function stackLeft(inM) {
   const els = STK.map($).filter(Boolean), map = $('nvMap');
-  const ban = $('nvBanner'), reset = () => { for (const el of els) el.style.top = ''; if (ban) ban.style.removeProperty('top'); if (map) map.style.left = map.style.right = map.style.transformOrigin = ''; document.body.classList.remove('in-heist'); };
+  const ban = $('nvBanner'), boss = $('nvBoss'), reset = () => { for (const el of els) el.style.top = ''; if (ban) ban.style.removeProperty('top'); if (boss) boss.style.top = ''; if (map) map.style.left = map.style.right = map.style.transformOrigin = ''; document.body.classList.remove('in-heist'); };
   if (!inM || mode !== 'touch') { if (stacked) { reset(); stacked = false; } return; }
   if ((stackT = (stackT + 1) % 6)) return; stacked = true; // ten times a second is plenty
   const vis = (el) => el && shown(el) && el.style.opacity !== '0';
   const bot = (el) => (vis(el) ? el.getBoundingClientRect().bottom : 0);
   const put = (el, y) => { const t = Math.round(y) + 'px'; if (el.style.top !== t) el.style.top = t; };
   const land = innerWidth > innerHeight && innerHeight <= 500; // a phone on its side: the mission buttons take the right side's middle
+  const tab = innerWidth > 820 && innerHeight > 500; // a tablet: the Nachtklus strip stays a slim block at the top centre, clear of both columns (playtest 2026-12-10 U1)
   let y0 = Math.max(bot($('area')), bot($('money')), 8) + 6;
   const yNight = Math.max(y0, bot($('income')) + 4, bot($('kit')) + 4); // the night-job strip also clears the line and kit under the money (playtest 2026-11-28)
   const hs = $('nvHeist'), heist = vis(hs);
   document.body.classList.toggle('in-heist', heist);
-  if (heist) { if (land) put(hs, 8); else { put(hs, yNight); y0 = hs.getBoundingClientRect().bottom + 6; } }
+  if (heist) { if (land) put(hs, 8); else if (tab) put(hs, 14); else { put(hs, yNight); y0 = hs.getBoundingClientRect().bottom + 6; } }
   if (map) { const l = land ? 'calc(12px + env(safe-area-inset-left))' : ''; if (map.style.left !== l) { map.style.left = l; map.style.right = land ? 'auto' : ''; map.style.transformOrigin = land ? 'left top' : ''; } }
   let y = y0;
   for (const id of land ? ['objective', 'nvHud', 'nvPark', 'nvMap'] : ['objective', 'nvHud', 'nvPark']) { const el = $(id); if (!vis(el)) continue; put(el, y); y = el.getBoundingClientRect().bottom + 8; }
+  if (tab && vis(boss)) { const b = boss.getBoundingClientRect(), yL = Math.max(0, ...['objective', 'nvHud', 'nvPark'].map($).filter((el) => vis(el) && el.getBoundingClientRect().right > b.left).map((el) => el.getBoundingClientRect().bottom)); put(boss, Math.min(Math.max(36, yL + 6), innerHeight * 0.35)); y = Math.max(y, boss.getBoundingClientRect().bottom + 4); } // the boss bar under the hearts strip, not on it (playtest 2026-12-10 U3); the banner goes under both
   if (ban && !land) { const t = Math.round(Math.max(innerHeight * 0.13, Math.min(y + 4, innerHeight * 0.4))) + 'px'; if (ban.style.top !== t) ban.style.setProperty('top', t, 'important'); } // raid banners (level title, BINNEN, IS YOURS) go under the top-left stack, not over it (playtest U2)
   y = Math.max(y0, bot($('kit')) + 4);
   for (const id of land ? ['nvScore'] : ['nvScore', 'nvMap']) { const el = $(id); if (!vis(el)) continue; put(el, y); y = el.getBoundingClientRect().bottom + 8; }
