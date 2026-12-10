@@ -1099,7 +1099,8 @@ export function createEconomy(deps) {
   }
   function propertyHTML() {
     const e = ensure();
-    let h = `<div class="well" style="margin-top:8px"><b>Panden · ${state.district1 ? "Eddy's" : "Eddy & Zn"} property</b><br>Home warehouse: <b>${STOCK_CAP + (boost().cap || 0)} kg</b>, ${MACHINE_CAP} machines, ${state.naknik || 0} Naknik(im). Total now: <b>${cap()} kg</b>, ${mcap()} machines, <b>${mixers()}</b> Naknikim mixing (${mixers() * perNaknik()} kg a day).<br><small>Buy a warehouse in a territory you hold for more space, a machine slot and two more Naknikim. A Naknik on guard duty stops mixing but cuts what a Lampas warehouse raid steals from 30% to 10%. If the Lampas retake that territory, its warehouse shuts until you win it back.</small></div>`;
+    // the kilos are dayKg(), as in the Mengkamer: Tempo, nappers and the Reuzenmenger, not a flat PER_NAKNIK each (playtest 2026-12-10 T6)
+    let h = `<div class="well" style="margin-top:8px"><b>Panden · ${state.district1 ? "Eddy's" : "Eddy & Zn"} property</b><br>Home warehouse: <b>${STOCK_CAP + (boost().cap || 0)} kg</b>, ${MACHINE_CAP} machines, ${state.naknik || 0} Naknik(im). Total now: <b>${cap()} kg</b>, ${mcap()} machines, <b>${mixers()}</b> Naknikim mixing (${dayKg()} kg a night).<br><small>Buy a warehouse in a territory you hold for more space, a machine slot and two more Naknikim. A Naknik on guard duty stops mixing but cuts what a Lampas warehouse raid steals from 30% to 10%. If the Lampas retake that territory, its warehouse shuts until you win it back.</small></div>`;
     h += '<table class="list" style="margin-top:6px"><tr><th>Warehouse</th><th>Adds</th><th>Naknikim</th><th></th></tr>';
     for (const w of WAREHOUSES) {
       const own = e.wh[w.id], held = ownedClients().some((c) => c.id === w.id) && !e.retaken[w.id];

@@ -101,7 +101,7 @@ export function createPcHelp(deps) {
         if (kg > 0) out.push(['beurs', `${kg} kg ${m.ing || 'spice'} is on the truck at the door: unload it (E at the truck; the Naknikim do it from 08:00), don't order more.`]); else out.push(['beurs', m.ing ? `Order ${m.ing}: tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg.` : `Order spice: tonight only ${m.can} of ${m.day} kg gets mixed.`]); } }
       const D = nk ? demand() : []; // no Naknik yet: the table or the hire above already says it
       for (const d of D) if (d.have < d.kg) { // more than tonight's mix covers: name the real limit, not "mix it" (gameplay audit G2, playtest 2026-12-09 B4)
-        const room = deps.nakRoom ? deps.nakRoom() : null, r = deps.rank && deps.rank(), m = blendNow(), mk = m.day, lead = `Clients want ${d.kg} kg ${d.name} tomorrow, you will have ${d.have} kg.`, crew = `${nk} Naknik${nk === 1 ? ' mixes' : 'im mix'} about ${mk} kg a night`;
+        const room = deps.nakRoom ? deps.nakRoom() : null, r = deps.rank && deps.rank(), m = blendNow(), mk = m.day, lead = `Clients want ${d.kg} kg ${d.name} tomorrow, you will have ${d.have} kg.`, crew = `${nk + econ.whNaknik()} Naknik${nk + econ.whNaknik() === 1 ? ' mixes' : 'im mix'}${econ.whNaknik() ? ` (${econ.whNaknik()} at the Panden)` : ''} about ${mk} kg a night`; // the Panden count, as in the rank cap next to it (playtest 2026-12-10 T6)
         const ri = rankOf(econ.ensure().rep).i, rc = NAK_BY_RANK[ri], all = nk + econ.whNaknik(), two = ri >= MIX2_RANK, mix2 = `${RANKS[MIX2_RANK][1]} rank`;
         const hireMsg = !room ? '' : nk < room.cap && has('hire') ? 'hire another' : rc !== undefined && all >= rc && r && r.next ? `a ${r.name} may have ${rc} Naknik${rc === 1 ? '' : 'im'} in all, Panden included. A ${r.next} may hire more: ${r.need} rep to go (clients paying, raids, Klusbord jobs)` : 'the warehouse has no room for more: build on the Loods tab, or hire at a Pand (Bank tab)', hireTab = !room ? '' : nk < room.cap && has('hire') ? 'hire' : rc !== undefined && all >= rc && r && r.next ? 'bank' : 'loods';
         if (!d.on) { // one blend a night (two from Kruidenbaron), and this one isn't in it: switching is what helps tonight, more hands don't (playtest 2026-12-09 B4)
@@ -204,7 +204,7 @@ export function createPcHelp(deps) {
     h += '<h3>Zo verdien je je geld · the spice chain</h3><div class="chain">' + [
       card('beurs', 'Buy spice. It arrives in 2 days.', L('beurs')),
       card('loods', 'The shelves where it waits.', L('loods')),
-      card('meng', 'The Naknikim mix one blend a night.', L('meng'), W('meng')),
+      card('meng', rankOf(econ.ensure().rep).i >= MIX2_RANK ? 'The Naknikim mix up to two blends a night.' : `The Naknikim mix one blend a night (two from ${RANKS[MIX2_RANK][1]}).`, L('meng'), W('meng')), // was always "one blend" (playtest 2026-12-10 T6)
       card('rapport', 'Clients take their order and pay.', L('rapport'), W('rapport')),
       card('bank', 'Wilders and reputation: rank up.', L('bank')),
       card('potjes', "The money's goal: your blends in jars in the supermarkets.", L('potjes')), // the end of the chain from Kruidenbaron on (playtest 2026-12-09 G3)
