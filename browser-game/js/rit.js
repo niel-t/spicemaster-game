@@ -684,7 +684,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   // ---- the roads of the map (2026-12-07, js/ringweg.js): from the quarter's gate down its stadsroute (80), up the oprit, round
   // the A10, off at whichever afrit Eddy takes, over the viaduct and down the stadsroute of the quarter he is going to
   let rw = null;
-  const ringweg = () => rw || (rw = createRingweg({ gateAt: (e) => (deps.gateAt ? deps.gateAt(e) : 9), THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar, heavy: (k, i) => (k === 'coach' ? makeCoach() : k === 'caravan' ? makeCaravanCombo() : makeTruck(k, i)) }));
+  const ringweg = () => rw || (rw = createRingweg({ gateAt: (e, out) => (deps.gateAt ? deps.gateAt(e, out) : 9), THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar, heavy: (k, i) => (k === 'coach' ? makeCoach() : k === 'caravan' ? makeCaravanCombo() : makeTruck(k, i)) }));
   const exitName = (e) => (e.kind === 'K' ? `${e.name} (${e.hw})` : `afrit ${e.id} ${e.to || e.name}`);
   function placeOnRing(from, sm) { // at an exit's gate (or the far end of its motorway), nose to the ring; sm: or just where the van already is (js/naad.js)
     const W = ringweg(), p = W.start({ from, trip: R.trip, at: sm || null }), o = R.opts;
