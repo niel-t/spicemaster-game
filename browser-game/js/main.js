@@ -17,6 +17,7 @@ import { createPost, bootGfx } from './post.js';
 import { createLightPool } from './lightpool.js'; // the home areas light through a pool of 6 real point lights (perf audit A1)
 import { createFpsMeter } from './fpsmeter.js'; // ?fps=1: a frame meter for measuring on the tablet or a PC (off by default)
 import { LOW as RICH_LOW, klinker, asphalt as asphaltTex, surface, macro, clapTexture, hardsteen, decal, mergeStatic, kit, kitMat, blobGeo, rng, rippleNormal, roadWear } from './richtex.js'; // richer street surfaces, trees, roofs and street furniture
+import { tileMesh } from './tilesplit.js'; const STILE = 32; // (playtest F1) street-long kits cut into 32 m tiles: about what the camera sees across
 import { createAeroWorld } from './aeroworld.js'; // the Aero setting's 3D look: clear sky, glossy canal, glass shop signs
 import { bindAudio, horn as carHorn, crash as carCrash2 } from './carsound.js'; // real car horns and crash sounds
 import { bindEngines, engines, engineFor } from './enginesound.js'; // the van's five-cylinder diesel and every car's engine (2026-12-07)
@@ -531,7 +532,7 @@ function palm(x, z, s = 1) {
 }
 const ballGeoP = new THREE.SphereGeometry(1, 10, 8);
 for (let x = -54; x <= 54; x += 12) if (Math.abs(x - 14) > 3) tree(x, ROAD.bike1 + 0.45, x % 24 === 6 ? 1.05 : 0.9); // lindens only: an Amsterdam gracht has no palms (Paravim keeps its own)
-{ const tm = treeKit.build(); if (tm) scene.add(tm); }
+{ const tm = treeKit.build(); if (tm) { scene.add(tm); tileMesh(THREE, tm, STILE); } } // the street's lindens: tiles, so the ones off screen are not drawn (playtest F1)
 
 // ------------------------------------------------------------------ houses (Amsterdam-style gables)
 const brickMats = [
@@ -1477,7 +1478,7 @@ function flushDecals() { // one merged quad mesh per decal texture
 }
 if (!RICH_LOW) for (let x = -60; x <= 60; x += 9) if (offBridge(x, 4)) { const K = clutterKit, z = CZ - 3.85; K.cyl(0.13, 0.15, 0.42, 0x26282c, x, 0.35, z, 10); K.cyl(0.19, 0.19, 0.07, 0x26282c, x, 0.58, z, 10); K.geo(new THREE.TorusGeometry(0.12, 0.025, 6, 12), 0x3a3c40, x, -0.25, CZ - 3.73, 0, 0, 0); } // iron mooring posts, a ring in the quay wall
 flushDecals();
-{ const m = streetKit.build(); if (m) scene.add(m); const c = clutterKit.build(); if (c) clutter.add(c); }
+{ const m = streetKit.build(); if (m) { scene.add(m); tileMesh(THREE, m, STILE); } const c = clutterKit.build(); if (c) { clutter.add(c); tileMesh(THREE, c, STILE); } }
 const ST = { road: wetMats[0], bay: bayMat, paveN: wetMats[3], paveS: wetMats[4], bike: wetMats[5], far: wetMats[6], coping: copingMat };
 // ---- free roaming (js/roam.js): one more stretch of the same street, from x = a to b, as a single group.
 // Same materials as the home street (so rain, snow and the Graphics setting follow), with the UVs scaled to the piece's
@@ -1490,7 +1491,7 @@ function streetPieceSteps(a, b, slices = 4) {
   const g = new THREE.Group(), K = kit(), T = kit(); let kb = null, tb = null;
   const steps = [() => { streetPieceParts(g, K, T, a, b); kb = K.buildSteps(slices); tb = T.buildSteps(1); }];
   for (let s = 0; s < slices; s++) steps.push(() => kb.steps[s]());
-  steps.push(() => { tb.steps[0](); const km = kb.mesh(), tm = tb.mesh(); if (km) g.add(km); if (tm) { tm.castShadow = true; g.add(tm); } });
+  steps.push(() => { tb.steps[0](); const km = kb.mesh(), tm = tb.mesh(); if (km) { g.add(km); tileMesh(THREE, km, STILE); } if (tm) { tm.castShadow = true; g.add(tm); tileMesh(THREE, tm, STILE); } }); // a 120 m piece in tiles: only the stretch in view is drawn (playtest F1)
   return { g, steps };
 }
 function streetPieceParts(g, K, T, a, b) {

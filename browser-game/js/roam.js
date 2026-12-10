@@ -11,6 +11,7 @@
 
 import { buildRotondes, buildGiveWays, DIMS } from './rotonde.js';
 import { build as buildLandmark, LANDMARKS, KOMIJN_LANDMARKS } from './landmarks.js';
+import { tileMesh } from './tilesplit.js';
 
 const NZ = -11.0002, SZoff = 0.0002; // a hair off the home rows, so these houses stay off the buurtkaart
 export const CHUNKS = [
@@ -212,6 +213,7 @@ export function createRoam(deps) {
     if (!c.steps) { c.steps = steps(c); c.total = c.steps.length; c.st = c.total ? 'building' : 'done'; if (!c.total) c.steps = null; return; } // the plan gets a frame of its own; the first step runs next frame
     const n0 = scene.children.length, s0 = deps.solids.length, f0 = deps.fadeables.length;
     try { c.steps[c.built](); } catch (e) { console.error('roam: ' + c.id + ' step ' + c.built, e); }
+    for (const o of scene.children.slice(n0)) for (const m of o.isMesh ? [o] : o.isGroup ? o.children.slice() : []) if (m.isMesh) tileMesh(THREE, m, 32); // street-long kits (the Komijnstraat's markings, a stretch's walls) in 32 m tiles: only what is in view draws (playtest F1)
     c.built++;
     for (let i = n0; i < scene.children.length; i++) c.objs.push(scene.children[i]);
     for (let i = s0; i < deps.solids.length; i++) c.sols.push(deps.solids[i]);
