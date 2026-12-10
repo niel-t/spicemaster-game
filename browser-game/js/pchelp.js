@@ -5,7 +5,7 @@
 //   - wijzerHTML() / bindWijzer(body): the Wegwijzer program
 //   - unlockHTML(id): the bullets on the "Nieuw op je pc" card
 // deps: state, econ, open(tab), label(tab), has(tab) is the program on the desktop, bills(), garage(), loods(), rank() {i, name, next, need}, potjes()
-import { WAREHOUSES, NAK_BY_RANK, MIX2_RANK, RANKS, rankOf } from './economy.js';
+import { WAREHOUSES, NAK_BY_RANK, MIX2_RANK, RANKS, REP_TRADE, rankOf } from './economy.js';
 import { M } from './schaal.js';
 const WELL = 3, NAK_FEE = 690 * M; // a buy is signposted once the bank holds 3x its price; NAK_FEE: the agency's dearest fee (sollicitanten.js feeOf)
 export function createPcHelp(deps) {
@@ -29,7 +29,7 @@ export function createPcHelp(deps) {
     map: ['Every district: who holds what and what is next. Raids start from here or at the joint\'s door.', 'The Oofmobiel out front, and a day you have not worked yet.', [['rapport', 'a joint you take becomes a client'], ['beurs', 'more turf, cheaper spice at home']]],
     woning: ['Your homes and furniture. Most pieces give a small knack while you live there.', 'Wilders; the bigger homes need rank.', [['bank', 'rank opens the Bovenwoning']]],
     loods: ['Build the warehouse out: racking for more spice, machines that mix faster.', 'Wilders, rank, and market days for the builders.', [['meng', 'more kg a night'], ['beurs', 'room for bigger orders']]],
-    bank: ['Your money, your rank and your property. Rank comes from reputation: clients paying, raids, jobs.', 'Nothing; it only counts.', [['loods', 'spend it on the warehouse'], ['hire', 'rank lets you hire more']]],
+    bank: ['Your money, your rank and your property. Rank comes from reputation: clients paying, raids, jobs, and at half rate the Groothandel and Potjes.', 'Nothing; it only counts.', [['loods', 'spend it on the warehouse'], ['hire', 'rank lets you hire more']]],
     krant: ['The paper: yesterday in Kaasland, the weather and the forecast. Sun and weekends mean bigger orders.', 'A new day.', [['beurs', 'order early before a storm']]],
     buurt: ['Every shop on the block: who runs it, which days it is open, and a route there.', 'Nothing.', [['rep', 'helping shopkeepers lifts your name']]],
     bills: ['What Maandag costs you: erfpacht, wages, insurance. Paid from your Wilders that morning.', 'Enough Wilders on Maandag morning.', [['bank', 'keep a buffer'], ['garage', 'tickets end up here too']]],
@@ -124,6 +124,7 @@ export function createPcHelp(deps) {
       if (jobsOpen() && has('jobs')) out.push(['jobs', `${jobsOpen()} job${jobsOpen() > 1 ? 's' : ''} on the Klusbord: extra Wilders and reputation.`]);
       const nw = (deps.newTabs ? deps.newTabs() : []).filter((t) => APP[t])[0]; if (nw) out.push([nw, `New on your pc: ${name(nw)}. ${APP[nw][0]}`]);
       if (out.length < 2 && has('map')) out.push(['map', 'Take the next joint (Map of Kaasland): more clients, cheaper spice.']);
+      { const ri = rankOf(econ.ensure().rep).i, nx = RANKS[ri + 1], rc = NAK_BY_RANK[ri], story = (state.act1 && !state.act2 && ri < 2) || (state.act2 && !state.act3 && ri < 3), cap = rc !== undefined && nk + econ.whNaknik() >= rc && nk && crewShort(D), n = jobsOpen(); if (nx && (story || cap)) { const j = out.findIndex((x) => x[0] === 'jobs'); if (j >= 0) out.splice(j, 1); out.splice(Math.min(out.length, 2), 0, [n && has('jobs') ? 'jobs' : 'bank', `${story ? 'The next chapter waits' : 'The agency hires no more Naknikim'} for ${nx[1]} rank: ${Math.max(0, nx[0] - Math.round(econ.ensure().rep)).toLocaleString('nl-NL')} reputation to go. It comes from Klusbord jobs (60 each${n ? `, ${n} on the board today` : ''}), remix raids on joints you hold (100, an S grade 250), client sales (1 a ${fmt(20 * M)}) and the Groothandel in the Mengkamer (1 a ${fmt(REP_TRADE)}).`]); } } // a rank gate holds and money can't buy it: name the rep sources, the jobs first (T3 S; P4 and the sim never took a Klusbord job)
     } catch (err) { /* a fresh save without an economy yet */ }
     return out.slice(0, 4);
   }
