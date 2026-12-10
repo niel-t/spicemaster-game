@@ -563,6 +563,7 @@ export function createEconomy(deps) {
       paid += o.amount; rows.push({ name: o.name, note: `paid ${fmt(o.amount)} they owed`, pay: o.amount });
     }
     e.owed = e.owed.filter((x) => x.days > 0);
+    paid += deps.tender ? deps.tender('pre', rows) : 0; // a signed tender takes its kilos first, unless the player put the clients first (js/contracten.js, T3 option L)
     const sold = (c, ok) => (c.acct ? deps.onGroup && deps.onGroup(c.group, ok) : deps.onSale && deps.onSale(c.id, ok)); // a key account counts for its district's buurt
     for (const c of [...activeClients(), ...accounts()]) { // the joints' clients, then the key accounts (gameplay audit T4)
       const cb = blendFor(c);
@@ -606,6 +607,7 @@ export function createEconomy(deps) {
         paid += pay;
       }
     }
+    paid += deps.tender ? deps.tender('post', rows) : 0; // 'clients first' tenders take the rest; the deadline is settled here
     if (paid) { deps.addMoney(paid); addRep(paid / (20 * M)); } // rep per Wilder stays where it was (the money is x M now)
     return { day: e.day, rows, paid, missed, short, shortKg, courier: Math.round(cut), visit };
   }
@@ -996,6 +998,7 @@ export function createEconomy(deps) {
     for (const c of [...activeClients(), ...accounts()]) if (!e.pause[c.id] && !(c.acct && pressOn(c).poached)) { const b = blendFor(c); want[b] = (want[b] || 0) + orderKg(c); }
     if (e.phoneOrder) want.kip = (want.kip || 0) + e.phoneOrder.kg;
     if (deps.regularsKg) for (const [id, k] of Object.entries(deps.regularsKg() || {})) if (k > 0) want[id] = (want[id] || 0) + Math.round(k);
+    if (deps.tenderKg) for (const [id, k] of Object.entries(deps.tenderKg() || {})) if (k > 0) want[id] = (want[id] || 0) + k; // tonight's tender kilos (js/contracten.js)
     return want;
   }
   function capacityHTML() {
@@ -1007,7 +1010,7 @@ export function createEconomy(deps) {
     // short per blend: kilos of Kip don't feed a Lams client, so "you keep up" on the total hid a blend nobody mixed (playtest 2026-12-09 B4)
     const left = Object.entries(want).map(([id, k]) => [id, k - Math.floor(blendOf(id).kg || 0) - ((plan.find(([x]) => x.id === id) || [])[1] || 0)]).filter(([, k]) => k > 0), short = left.reduce((a, [, k]) => a + k, 0);
     const off = left.filter(([id]) => !plan.some(([x]) => x.id === id)).map(([id]) => (BLENDS.find((x) => x.id === id) || { name: id }).name), offN = off.length, offS = off.join(', ').replace(/, ([^,]*)$/, ' and $1');
-    const need = Object.entries(want).reduce((a, [id, k]) => a + Math.max(0, k - Math.floor(blendOf(id).kg || 0)), 0), rc = NAK_BY_RANK[rankI()], nx = RANKS[rankI() + 1], capped = rc !== undefined && (state.naknik || 0) + whNaknik() >= rc;
+    const need = Object.entries(want).reduce((a, [id, k]) => a + Math.max(0, k - Math.floor(blendOf(id).kg || 0)), 0), rc = NAK_BY_RANK[rankI()], nx = RANKS[rankI() + 1], capped = rc !== undefined && regulars() + whNaknik() >= rc;
     const pct = (k) => Math.max(0, Math.min(100, Math.round(k / total * 100)));
     const lim = capped && nx ? `a ${RANKS[rankI()][1]} may have ${rc} Naknikim in all, Panden included: a ${nx[1]} may hire more (${Math.max(0, nx[0] - Math.round(e.rep))} rep to go)` : 'hire more at the Uitzendbureau, build mixers on the Loods tab, or hire at a Pand', thin = need > crew ? ` And the crew mixes ${crew} of the ${need} kg wanted a day: ${lim}.` : '';
     const why = !crew ? 'No Naknikim mixing: hire one at the Uitzendbureau.' : short <= 0 ? 'You keep up. Spare blend goes to the Groothandel in the Mengkamer.' : spice < crew && left.some(([id]) => plan.some(([x]) => x.id === id)) ? `Spice runs out first: your Naknikim could mix ${crew} kg, the shelves hold enough ${names} spice for ${spice} kg. Order on the Kruidenbeurs.` : offN ? `${rankI() < MIX2_RANK ? `The Naknikim mix one blend a night and it isn't ${offS}: switch tonight's blend in the Mengkamer (spare keeps on the shelves), or mix two a night from ${RANKS[MIX2_RANK][1]}.` : two ? `${offS} ${offN > 1 ? "aren't" : "isn't"} in tonight's two blends: switch one in the Mengkamer.` : `${offS} ${offN > 1 ? "aren't" : "isn't"} in tonight's mix: pick one with + Second in the Mengkamer.`}${thin}` : need > crew ? `Your Naknikim are the limit: ${lim}.` : 'The crew split is the limit: give the short blend a bigger share in the Mengkamer.';
@@ -1032,6 +1035,7 @@ export function createEconomy(deps) {
     h += r && r.rows.length ? `<details data-fold="rows"${repFold.rows ? ' open' : ''}><summary><small>Who paid, client by client (${r.rows.length})</small></summary><table class="list" style="margin-top:4px"><tr><th>Client</th><th>Order</th><th>Delivered</th><th>Paid</th><th></th></tr>` + r.rows.map((x) => `<tr><td>${x.name}</td><td>${x.want || ''}</td><td>${x.kg ? `${x.kg} kg ${stars(Math.round(x.q))}` : '-'}</td><td>${x.pay ? fmt(x.pay) : '-'}</td><td><small>${x.note}</small></td></tr>`).join('') + '</table></details>' : '<br>End the day (a raid, or sleep after a work day) to see who pays.';
     if (r && Array.isArray(r.bills)) h += r.bills.map((x) => `<br><small${x.bad ? ' style="color:#a00"' : ''}>${x.t}</small>`).join(''); // this morning's Maandag bill or a collected open bill (js/bills.js note, playtest 2026-12-10 B3)
     h += '</div>';
+    h += deps.reportExtra ? deps.reportExtra() : ''; // the open or signed tender (js/contracten.js)
     h += capacityHTML();
     h += planHTML();
     h += `<div class="well" style="margin-bottom:8px">${e.turfNews.length ? `<b style="color:#a00">YOUR RIVALS STRUCK BACK:</b> ${e.turfNews.join(' ')}<br>` : ''}${turfHTML(false)}</div>`;
@@ -1092,11 +1096,12 @@ export function createEconomy(deps) {
     if (state.money < w.cost) return `Not enough Wilders (${fmt(w.cost)}).`;
     deps.addMoney(-w.cost, el); e.wh[id] = { naknik: 0, guard: false }; addControl(id, 10); if (deps.save) deps.save(); return null;
   }
+  const regulars = () => (state.naknik || 0) - (deps.temps ? deps.temps() : 0); // temps don't count against the rank's cap (js/contracten.js)
   const whNaknik = () => Object.values(ensure().wh || {}).reduce((a, h) => a + (h.naknik || 0), 0);
   function hireAt(id, el) {
     const e = ensure(), w = WAREHOUSES.find((x) => x.id === id), h = e.wh[id];
     if (!h) return null; if (h.naknik >= w.slots) return 'No more room there.';
-    const rk = rankOf(e.rep), rc = NAK_BY_RANK[rk.i]; if (rc !== undefined && (state.naknik || 0) + whNaknik() >= rc) return `The agency wants a bigger name first: a ${rk.name} gets ${rc} Naknik${rc > 1 ? 'im' : ''} in all, here and at home. ${RANKS[rk.i + 1][1]} gets more.`;
+    const rk = rankOf(e.rep), rc = NAK_BY_RANK[rk.i]; if (rc !== undefined && regulars() + whNaknik() >= rc) return `The agency wants a bigger name first: a ${rk.name} gets ${rc} Naknik${rc > 1 ? 'im' : ''} in all, here and at home. ${RANKS[rk.i + 1][1]} gets more.`;
     if (state.money < WH_NAKNIK_COST) return `Not enough Wilders (${fmt(WH_NAKNIK_COST)}).`;
     deps.addMoney(-WH_NAKNIK_COST, el); h.naknik++; if (deps.save) deps.save(); return null;
   }
