@@ -233,8 +233,8 @@ export function createRoam(deps) {
   let lastArea = '', frame = 0, wasMission = false; const all = [homeBack, ...chunks];
   function update(dt, inMission) {
     if (inMission) { wasMission = true; return; }
-    if (wasMission) { wasMission = false; lastArea = ''; if (back) { player.position.set(back.x, 0, back.z); back = null; if (deps.snapCam) deps.snapCam(); } }
     const on = deps.canRoam();
+    if (wasMission) { wasMission = false; lastArea = ''; if (back && on) { player.position.set(back.x, 0, back.z); if (deps.snapCam) deps.snapCam(); } else if (back && deps.offRoam) deps.offRoam(); back = null; } // the first raid ends the tour's 'raid' step and the kade shuts again: stay where the raid dropped him (the shed), not at the clamp at x -70 (playtest 2026-12-10 B7)
     deps.WALK.x0 = on ? chunks[0].a + 4 : deps.HOME.x0; deps.WALK.x1 = on ? chunks[chunks.length - 1].b - 4 : deps.HOME.x1; deps.WALK.z0 = on ? BZ.pN + 0.3 : -37.2;
     if (!on) { if (homeBack.st !== 'done') buildStep(homeBack); homeBack.vis = true; return; } // the Komijnstraat is the view behind the plot from day one
     const x = player.position.x; frame++;

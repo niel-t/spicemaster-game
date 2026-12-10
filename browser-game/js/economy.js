@@ -376,7 +376,7 @@ export function createEconomy(deps) {
   function planLine() { // one line for the HUD
     const t = today();
     if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day · the courier keeps ${pct(COURIER_CUT)} of tonight's deliveries`;
-    if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${Object.keys(t.did).map((k) => DID[k] + ' ✓').join(', ')}${t.did.rit ? t.visit && !t.visit.id ? ' · <b>sales visit</b>: pick a buyer (Dagrapport)' : '' : ' · a delivery run still fits'} · <b>no raid today</b> · <i>sleep to end the day</i>`;
+    if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${[...Object.keys(t.did).map((k) => DID[k] + ' ✓'), ...(t.spoedOn ? ['Klusbord delivery under way'] : [])].join(', ')}${t.did.rit ? t.visit && !t.visit.id ? ' · <b>sales visit</b>: pick a buyer (Dagrapport)' : '' : ' · a delivery run still fits'} · <b>no raid today</b> · <i>sleep to end the day</i>`;
     return `<b>Day ${t.day}</b> · Free: a raid (courier keeps ${pct(COURIER_CUT)}), or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
   }
   function planHTML() { // the "Vandaag" box on the Dagrapport and Kruidenbeurs
@@ -938,12 +938,14 @@ export function createEconomy(deps) {
     if (cur.kg < j.kg) return `You need ${j.kg} kg ${B ? B.name : j.blend} in stock (you have ${Math.floor(cur.kg)}).`;
     if (today().plan === 'raid') return 'Today is a raid day. Deliver it tomorrow.';
     const q = cur.q; cur.kg -= j.kg; if (cur.kg <= 0.001) delete ensure().blends[j.blend]; else ensure().blends[j.blend] = cur; if (deps.onKg) deps.onKg(j.kg);
-    work('levering'); if (deps.save) deps.save(); return { q };
+    { const t = today(), fresh = !t.plan; t.plan = 'werk'; t.spoedOn = true; if (fresh && deps.onPlan) deps.onPlan(); } // taking it makes today a work day (no raid), but "Klusbord delivery ✓" waits for the delivery (playtest 2026-12-10 B5)
+    if (deps.save) deps.save(); return { q };
   }
-  function spoedBack(blend, kg, q) { const e = ensure(), cur = e.blends[blend] || { kg: 0, q }; cur.q = cur.kg > 0 ? (cur.q * cur.kg + q * kg) / (cur.kg + kg) : q; cur.kg += kg; e.blends[blend] = cur; if (deps.onKg) deps.onKg(-kg); if (deps.save) deps.save(); }
+  function spoedBack(blend, kg, q) { { const t = today(); if (t.spoedOn) { t.spoedOn = false; if (t.plan === 'werk' && !Object.keys(t.did).length) { t.plan = null; if (deps.onPlan) deps.onPlan(); } } } const e = ensure(), cur = e.blends[blend] || { kg: 0, q }; cur.q = cur.kg > 0 ? (cur.q * cur.kg + q * kg) / (cur.kg + kg) : q; cur.kg += kg; e.blends[blend] = cur; if (deps.onKg) deps.onKg(-kg); if (deps.save) deps.save(); }
   function spoedPaid(n, day, pay, rep, el, note) {
     const e = ensure(), j = e.day === day ? (e.jobs || [])[n] : null;
     if (j) { j.done = true; j.run = null; }
+    if (e.day === day) { today().spoedOn = false; work('levering'); }
     if (pay) deps.addMoney(pay, el); addRep(rep); earned('sales', pay);
     if (deps.toast && note !== '') deps.toast('SPOED GELEVERD', note || `+${fmt(pay)}.`, 4.5);
     if (deps.save) deps.save();

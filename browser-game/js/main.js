@@ -3034,7 +3034,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
     if (state.inDialogue) { nextLine(); return; }
     if (choiceOpen) return;
-    if (!state.inPC && current) current.act();
+    if (!state.inPC && current && performance.now() - dlgClosedAt > 500) current.act(); // the E presses that mash through a dialogue don't also act on what is near once it closes (playtest 2026-12-10 B6)
   }
   if (e.code === 'Escape' && top10 && top10.isOpen()) { e.preventDefault(); top10.escape(); return; }
   if ((e.code === 'Escape' || e.code === 'Tab') && hub && hub.isOpen()) { e.preventDefault(); hub.escape(); return; } // the top window closes first
@@ -4736,7 +4736,7 @@ politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie'
   paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(), busy: () => !!(mission.active || tripOn()) || state.step !== 'free', riding: () => fiets.current, dismount: () => fiets.dismount(), speedOf: () => (fiets.current ? Math.abs(fiets.state.v) : 0),
   near: (x, z, r) => walkers.some((w) => w.visible && !(w.userData.walk && w.userData.walk.home) && Math.hypot(w.position.x - x, w.position.z - z) < r),
   onChase: () => stats.add('chases'), onEscape: () => stats.add('escapes'), onArrest: (paid) => { stats.add('arrests'); stats.add('fines', paid); brep.add('kade', -4, 'arrested on the street'); }, passTime: (h) => klok.pass(h) });
-roam = createRoam({ openEnd: () => true, lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
+roam = createRoam({ offRoam: () => { if (oofVeh && !fiets.riding() && (oof.position.x < -70 || oof.position.x > 84)) parkOofBay(); } /* the van left at a joint the kade no longer reaches comes home too (playtest 2026-12-10 B7) */, openEnd: () => true, lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
   busy: () => !!(mission.active || tripOn()) || state.inDialogue || choiceOpen, SROW, RC, FAR, WALK, HOME: { x0: -70, x1: 84 }, low: IS_PHONE, snapCam: () => window.__sme.snapCam(),
   owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && (!tutorial.active() || tutorial.at('raid')) /* the first raid: Eddy drives to Spekbuurt down the kade himself */, setArea: (t) => { $('area').textContent = t; },
   raid: (id) => raidOnFoot(id), raidBlock: () => raidBlock(), enterJoint: (j) => zaak && zaak.enter(j), razimAt: (id) => !!(razmeet && razmeet.active(id)), venue: (t, sign, at) => { const v = wleven && wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, at.face || 1, at.dep || 1.9); return v; }, geveltuin: (sp, z, f) => stoep && stoep.geveltuin(sp, z, f), locals: (t, spots, opt) => wleven && wleven.locals(t, spots, opt), // (2026-12-06) the buurten's shops and locals (js/wijkleven.js)
@@ -4908,7 +4908,7 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
   makeShooki: () => { const c = npcs.CAST.find((q) => q.id === 'shooki'); return makePS2Person(lookFromPerson(c.look, HEADS), { scale: c.look.scale, scene }); },
   passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt), naknik: () => state.naknik | 0, kangooOn: () => !!state.district1 && !!(npcs && npcs.met('shooki')),
   drive: (o) => oofDrive.start(o), driving: () => oofDrive.active || !!tripPlan, par: oofDrive.PAR, vanStats: () => garage.stats(), clamp: () => !!garage.ensure().clamp, wijk,
-  riding: () => (fiets ? fiets.current : null), dismount: () => { if (fiets && fiets.riding()) fiets.dismount(); }, closePC: () => closePC(), openDoor: () => { if (shutterTarget < 1) openShutter(); },
+  riding: () => (fiets ? fiets.current : null), dismount: () => { if (fiets && fiets.riding()) fiets.dismount(); }, dockOut: () => { seamSwap = true; try { if (fiets && fiets.riding()) fiets.dismount(); } finally { seamSwap = false; } } /* out at the shed door: no parking checks (playtest 2026-12-10 B5) */, closePC: () => closePC(), openDoor: () => { if (shutterTarget < 1) openShutter(); },
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done) && !mission.active && !tripOn(), away: () => !!mission.active || tripOn(),
   fmtH: (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`, onDelivered: (who) => { if (stats) stats.add('spoed'); if (brep && who === 'eddy') brep.add('kade', 0.5); } });
 { const sc = npcs.CAST.find((c) => c.id === 'shooki'); if (sc) { const show0 = sc.show; sc.show = () => show0() && !(spoed && spoed.shookiBusy()); } } // out with the Kangoo, or carrying bags in his own figure
@@ -5008,7 +5008,7 @@ fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (o
 // never holds two districts at once. Back home he comes off the A10 onto the kade still at the wheel.
 const OOF_BAY = { x: oof.position.x, z: oof.position.z, r: oof.rotation.y }, OOF_SOL = { minx: oofSolid.minx, maxx: oofSolid.maxx, minz: oofSolid.minz, maxz: oofSolid.maxz };
 const opritX = () => Math.min(213, WALK.x1 - 3);
-let oofT = 0, opritAsk = false, tutRoute = false;
+let oofT = 0, opritAsk = false, tutRoute = false, opritHint = false;
 oofVeh = fiets.adopt(oof, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: oofSolid, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7.5, curve: 3, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } });
 function parkOofBay() { oof.position.set(OOF_BAY.x, 0, OOF_BAY.z); oof.rotation.set(0, OOF_BAY.r, 0); Object.assign(oofSolid, OOF_SOL); }
 // (2026-12-08) the route guide while driving (js/routeguide.js): the arrow over the van points at the route point of js/buurt.js,
@@ -5100,7 +5100,8 @@ const neckG = new THREE.Group(); neckG.visible = false; scene.add(neckG);
   for (const s of [-1, 1]) { const len = Math.hypot(X1 - X0, 2.6), q = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 0.18), kerbMat); q.position.set((X0 + X1) / 2, 0.08, RC + s * 6.4); q.rotation.y = -s * Math.atan2(2.6, X1 - X0); q.receiveShadow = true; neckG.add(q);
     const ln = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0, 0.01, 0.12), lam({ color: 0xf4f2ec })); ln.position.set((X0 + X1) / 2, 0.032, RC + s * 0.22); neckG.add(ln); }
   { const w = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.2, FAR.edge - RC - 10.6), lam({ color: 0x8a4a34 })); w.position.set(X0 - 0.2, -1.05, (RC + 10.6 + FAR.edge) / 2); neckG.add(w); } // the canal ends in a quay wall
-  for (const s of [-1, 1]) solid(216, X1 + 8, s < 0 ? RC - 22 : RC + 8.2, s < 0 ? RC - 8.2 : RC + 30); }
+  for (const s of [-1, 1]) solid(216, X1 + 8, s < 0 ? RC - 22 : RC + 8.2, s < 0 ? RC - 8.2 : RC + 30);
+  { const a = 210, b = HOME_NECK.x - 20, pm = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 2 * ROAD.lane), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.32, depthWrite: false })); pm.rotation.x = -Math.PI / 2; pm.position.set((a + b) / 2, 0.05, RC); neckG.add(pm); } } // the oprit menu's stretch (openDriveTick) painted as the towns' yellow patch: stop on it to pick where to go (playtest 2026-12-10 D3)
 function prebuildFor(o) { // a planned trip builds the town it goes to now, while the route is being set, not on the afrit at speed
   if (!naad || !o || o.airport || !o.theme || !wijk.seamOf(o.theme) || wijk.towns[o.theme]) return;
   setTimeout(() => { if (!wijk.towns[o.theme] && !(wijk.active && wijk.town.key === o.theme)) { wijk.ghost(o.theme, true); wijk.ghost(o.theme, false); } }, 60);
@@ -5230,6 +5231,7 @@ function openDriveTick(dt) {
   const B = oofVeh.B; oofT += dt;
   if (opritAsk && (B.x < opritX() - 8 || Math.abs(B.z - RC) > 8)) opritAsk = false;
   if (tripPlan && tripPlan.cue && oofT > 6 && B.x > 30 && Math.abs(B.v) < 1.2 && !state.inDialogue) { const c = tripPlan.cue; tripPlan.cue = null; c.onMeet(() => {}); } // Johan pulls up when Eddy stops
+  if (HOME_NECK.on && naad && !tripPlan && !opritAsk) { const ahead = B.x > opritX() - 30 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && Math.sin(B.h) > 0.5 && Math.abs(B.v) > 2.5; if (ahead && !opritHint) { opritHint = true; toast('A10', 'Stop on the <b>yellow patch</b> to pick where to go. Drive on through and it is just a drive.', 3.5); } else if (B.x < opritX() - 45) opritHint = false; } // at speed the menu never opens (playtest 2026-12-10 D3)
   if (B.x >= opritX() - 3 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && oofT > 1 && (!HOME_NECK.on || !naad || Math.abs(B.v) < 1.5)) oprit(); // (2026-12-09) with the neck open: stop on it for the menu, or just drive on out
 }
 // ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet
