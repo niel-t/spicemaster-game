@@ -51,7 +51,7 @@ export function createBills(deps) {
     const held = Object.keys(state.owned || {}).filter((id) => state.owned[id] && !ret[id]), area = (id) => Object.keys(JOINT_AREA).find((k) => JOINT_AREA[k].includes(id)) || 'lampas';
     add('wijk', 'Wijkposten', held.reduce((a, id) => a + JOINT_WEEK[area(id)], 0) * m, `${held.length} joint${held.length === 1 ? '' : 's'} you hold: a lookout, a bakfiets and an envelope each`);
     const b0 = ensure(); add('stukloon', 'Stukloon en zakken', b0.kg * KG_COST, `${Math.round(b0.kg).toLocaleString('nl-NL')} kg mixed this week × W ${KG_COST.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`);
-    const home = deps.crew ? deps.crew.ensure().length : (state.naknik | 0), inPand = panden.reduce((a, id) => a + (wh[id].naknik | 0), 0), crew = home + inPand; // the Pand Naknikim draw the same wage (playtest 2026-12-10 T6: they were missing from Lonen)
+    const home = deps.crew ? deps.crew.ensure().filter((m) => !m.temp).length : (state.naknik | 0), /* temps are paid by the day (js/contracten.js) */ inPand = panden.reduce((a, id) => a + (wh[id].naknik | 0), 0), crew = home + inPand; // the Pand Naknikim draw the same wage (playtest 2026-12-10 T6: they were missing from Lonen)
     add('lonen', 'Lonen', crew * WAGE_DAY * 7, `${crew} Naknik${crew === 1 ? '' : 'im'}${inPand ? ` (${inPand} in the Panden)` : ''} × ${fmt(WAGE_DAY)} a day`);
     const b = ensure(), tier = deps.garage ? deps.garage.ensure().tier : 'blauw';
     add('brandstof', 'Brandstof', b.fuel * (FUEL[tier] || 25), `${b.fuel} drive${b.fuel === 1 ? '' : 's'} this week`);
