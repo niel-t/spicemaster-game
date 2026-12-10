@@ -3031,7 +3031,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
     if (state.inDialogue) { nextLine(); return; }
     if (choiceOpen) return;
-    if (!state.inPC && current) current.act();
+    if (!state.inPC && current && performance.now() - dlgClosedAt > 500) current.act(); // the E presses that mash through a dialogue don't also act on what is near once it closes (playtest 2026-12-10 B6)
   }
   if (e.code === 'Escape' && top10 && top10.isOpen()) { e.preventDefault(); top10.escape(); return; }
   if ((e.code === 'Escape' || e.code === 'Tab') && hub && hub.isOpen()) { e.preventDefault(); hub.escape(); return; } // the top window closes first
