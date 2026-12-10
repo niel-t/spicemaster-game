@@ -15,7 +15,8 @@
 //
 // deps: THREE, scene, fiets, streets() -> [street], privates() -> [{ x0, x1, z0, z1 }], makeHandhaver(), animate(p, v, dt),
 //   personSay(p, text, col), toast(t, html, s), ticket(where) -> { fine, n, clamp }, cjib(amt, label), pay(n) -> paid amount,
-//   note(kind, data), hour(), day(), paused(), clamped(), clampTarget() (the van that wears the clamp), player
+//   note(kind, data), hour(), day(), paused(), clamped(), clampTarget() (the van that wears the clamp), player,
+//   held(v)? -> true while the van has a reason to stand in the lane (a car right in front of it, the route's stop, the oprit)
 // street: { name, x0, x1, rate, lanes: [z0, z1], bays: [{ z0, z1, road: +1 | -1, segs: [[x0, x1, ph]], skip(x)? }],
 //   paves: [[z0, z1, 'stoep' | 'fietspad']], zebras: [[x0, x1]], walk: [z, ...] (pavement lines the handhaver walks) }
 
@@ -90,7 +91,7 @@ export function createParkeren(deps) {
   const colOf = (j) => (j.ok ? 0x48e070 : j.soft ? 0xf2b234 : 0xe8402a);
 
   // ---- sessions (paid parking) and cases (a handhaver on the way)
-  let session = null, cases = [], hh = null, nets = 0, netDay = -1, slowT = 0, lastJ = null;
+  let session = null, cases = [], hh = null, nets = 0, netDay = -1, slowT = 0, stopT = 0, lastJ = null;
   const S0 = () => deps.state ? (deps.state.parkeer || (deps.state.parkeer = { fines: 0, bonnen: 0, netjes: 0, paid: 0 })) : { fines: 0, bonnen: 0, netjes: 0, paid: 0 };
   function onLeave(v) {
     if (!v || v.kind !== 'car') return;
@@ -178,11 +179,11 @@ export function createParkeren(deps) {
     chipT -= dt;
     const v = deps.fiets.current, B = v && deps.fiets.state;
     if (v && v.kind === 'car' && !(deps.paused && deps.paused())) {
-      const slow = Math.abs(B.v) < 3.5; slowT = slow ? slowT + dt : 0;
+      const slow = Math.abs(B.v) < 3.5; slowT = slow ? slowT + dt : 0; stopT = Math.abs(B.v) < 1.5 ? stopT + dt : 0;
       if (slow) {
         const j = judgeV(v);
         if (j && j.rect) { outline(j.rect[0], j.rect[1], j.rect[2], j.rect[3], colOf(j)); showChip(j.kind, j.kind === 'netjes' ? '' : j.kind === 'scheef' ? `${Math.round(j.ang)}°` : j.kind === 'lijn' || j.kind === 'twee' ? `${j.overLine.toFixed(1).replace('.', ',')} m` : j.kind === 'insteek' ? `${j.overRoad.toFixed(1).replace('.', ',')} m` : '', colOf(j)); }
-        else { ring.visible = false; if (j && !j.ok && (j.kind !== 'rijbaan' || slowT > 1.5) && Math.abs(B.v) < 1.5) showChip(j.kind, j.fine ? `${fmt(j.fine)} boete` : '', 0xe8402a); else hideChip(); }
+        else { ring.visible = false; if (j && !j.ok && (j.kind !== 'rijbaan' || (stopT > 9 && !(deps.held && deps.held(v)))) && Math.abs(B.v) < 1.5) showChip(j.kind, j.fine ? `${fmt(j.fine)} boete` : '', 0xe8402a); else hideChip(); } // (playtest 2026-12-10 D1) queued behind a car, at the route's stop or a few seconds stood still is driving, not parking: the lane warning only after ~9 s with nothing in front
       } else { ring.visible = false; hideChip(); }
     } else { ring.visible = false; hideChip(); }
     if (deps.paused && deps.paused()) return;
