@@ -8,7 +8,7 @@
 //   Verzekering optional van insurance at Garage Mo: half price repairs and a free tow out of the canal
 // Tuned to "start slow, hustle, become a trader": the first week is on Pa, rent is cheaper while Eddy is a Hulpje or
 // Mengmeester, and a week he can't pay isn't game over: the bill waits (a 10% incasso fee after another week) and unpaid
-// Naknikim sulk (mood drops, so they nap) until they get their money.
+// Naknikim sulk (mood drops, so they nap) until they get their money; the bank collects it the first morning the Wilders cover it.
 // state.bills = { from, week, fuel, ins, debt: [{ week, total, items, late }], last: { week, total, items, paid } }
 
 const WAGE_DAY = 150; // W per Naknik per day (2026-12-06: a real day's pay, next to bulk kilos at real prices; was 18)
@@ -48,8 +48,8 @@ export function createBills(deps) {
     const held = Object.keys(state.owned || {}).filter((id) => state.owned[id] && !ret[id]), area = (id) => Object.keys(JOINT_AREA).find((k) => JOINT_AREA[k].includes(id)) || 'lampas';
     add('wijk', 'Wijkposten', held.reduce((a, id) => a + JOINT_WEEK[area(id)], 0) * m, `${held.length} joint${held.length === 1 ? '' : 's'} you hold: a lookout, a bakfiets and an envelope each`);
     const b0 = ensure(); add('stukloon', 'Stukloon en zakken', b0.kg * KG_COST, `${Math.round(b0.kg).toLocaleString('nl-NL')} kg mixed this week × W ${KG_COST.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`);
-    const crew = deps.crew ? deps.crew.ensure().length : (state.naknik | 0);
-    add('lonen', 'Lonen', crew * WAGE_DAY * 7, `${crew} Naknik${crew === 1 ? '' : 'im'} × ${fmt(WAGE_DAY)} a day`);
+    const home = deps.crew ? deps.crew.ensure().length : (state.naknik | 0), inPand = panden.reduce((a, id) => a + (wh[id].naknik | 0), 0), crew = home + inPand; // the Pand Naknikim draw the same wage (playtest 2026-12-10 T6: they were missing from Lonen)
+    add('lonen', 'Lonen', crew * WAGE_DAY * 7, `${crew} Naknik${crew === 1 ? '' : 'im'}${inPand ? ` (${inPand} in the Panden)` : ''} × ${fmt(WAGE_DAY)} a day`);
     const b = ensure(), tier = deps.garage ? deps.garage.ensure().tier : 'blauw';
     add('brandstof', 'Brandstof', b.fuel * (FUEL[tier] || 25), `${b.fuel} drive${b.fuel === 1 ? '' : 's'} this week`);
     if (b.ins) add('verzekering', 'Verzekering', RENT.ins, 'Garage Mo, van cover');
@@ -65,6 +65,7 @@ export function createBills(deps) {
     if (!deps.eligible || !deps.eligible()) { b.from = null; return; }
     if (!b.from) { b.from = d; b.week = weekOf(d); b.fuel = 0; b.kg = 0; return; } // the clock starts once the business does
     b.kg += (econ.ensure().lastMix || {}).kg || 0; // last night's mix goes on this week's stukloon (T2)
+    if (b.debt.length && state.money >= debtSum()) payDebt(null, true); // the bank collects open bills the first morning it covers them, before the incasso and the new week (playtest 2026-12-10 B3: week 10 still open on day 144 with W 298k)
     for (const x of b.debt) if (!x.late && weekOf(d) > x.week + 1) { x.late = true; x.total = Math.round(x.total * 1.1 / 5) * 5; } // another week unpaid: incasso
     if ((d - 1) % 7 !== 0 || weekOf(d) <= (b.week || 0)) return;
     const wk = weekOf(d) - 1; b.week = weekOf(d);
@@ -76,23 +77,26 @@ export function createBills(deps) {
     }
     if (!sum) return;
     if (state.money >= sum) {
-      deps.addMoney(-sum); b.last = { week: wk, total: sum, items: list, paid: true };
+      deps.addMoney(-sum); b.last = { week: wk, total: sum, items: list, paid: true }; note(`Weekrekeningen week ${wk}: −${fmt(sum)}, paid.`);
       if (deps.toast) deps.toast('WEEKREKENINGEN BETAALD', `${list.map((x) => `${x.label} ${fmt(x.amt)}`).join(' · ')}. Total −${fmt(sum)}.`, 5);
     } else {
-      b.debt.push({ week: wk, total: sum, items: list, late: false }); b.last = { week: wk, total: sum, items: list, paid: false };
+      b.debt.push({ week: wk, total: sum, items: list, late: false }); b.last = { week: wk, total: sum, items: list, paid: false }; note(`Weekrekeningen week ${wk}: ${fmt(sum)} not paid, short on Wilders. The bank takes it the first morning you have it.`, true);
       sulk();
-      if (deps.toast) deps.toast('AANMANING', `Not enough Wilders for this week's bills (${fmt(sum)}). They wait on the PC (Rekeningen), but the Naknikim want their pay and the gemeente adds 10% if it's still open next Maandag.`, 6);
+      if (deps.toast) deps.toast('AANMANING', `Not enough Wilders for this week's bills (${fmt(sum)}). The bank takes them the first morning your Wilders cover it (or pay on the PC, Rekeningen), but the Naknikim want their pay and the gemeente adds 10% if it's still open next Maandag.`, 6);
       if (deps.tip) deps.tip('aanmaning');
     }
     if (deps.save) deps.save();
   }
+  function note(t, bad) { const r = econ.ensure().report; if (r) (r.bills = r.bills || []).push({ t, bad: !!bad }); } // a line on today's Dagrapport (js/economy.js reportHTML)
   function sulk() { if (!deps.crew) return; for (const m of deps.crew.ensure()) m.mood = Math.max(0, (m.mood | 0) - 25); }
-  function payDebt(el) {
+  function payDebt(el, auto) { // auto: the morning collection in onDay
     const b = ensure(), sum = debtSum(); if (!sum) return true;
     if (state.money < sum) { if (deps.toast) deps.toast('REKENINGEN', `You need ${fmt(sum)} to clear the open bills.`, 2.5); return false; }
+    const wks = b.debt.map((x) => x.week).join(', ');
     deps.addMoney(-sum, el); b.debt = []; if (b.last && b.last.paid === false) b.last.paid = true;
     if (deps.crew) for (const m of deps.crew.ensure()) m.mood = Math.min(100, (m.mood | 0) + 15);
-    if (deps.toast) deps.toast('REKENINGEN BETAALD', `−${fmt(sum)}. The gemeente is quiet again and the Naknikim count their money twice.`, 3.5);
+    if (auto) note(`Open bills (week ${wks}) collected: −${fmt(sum)}.`);
+    if (deps.toast) deps.toast('REKENINGEN BETAALD', `${auto ? `The bank collected the open bills (week ${wks}): ` : ''}−${fmt(sum)}. The gemeente is quiet again and the Naknikim count their money twice.`, auto ? 5 : 3.5);
     if (deps.save) deps.save(); return true;
   }
   const drove = () => { ensure().fuel++; };
