@@ -11,6 +11,7 @@
 import { buildRotondes, buildGiveWays, DIMS } from './rotonde.js';
 import { buildLights, phase as lightPhase } from './stoplicht.js';
 import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, letters } from './landmarks.js';
+import { tileMesh } from './tilesplit.js';
 import { makeBackdrop } from './wegzicht.js'; // (2026-12-09) the hazy skyline past the district's last houses
 import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
 
@@ -194,7 +195,8 @@ export function createWijk(deps) {
   function build(key) {
     const W = WIJKEN[key], O = origin(W), low = deps.low, ST = deps.ST, t = { key, W, O, objs: [], sols: [], houses: [], doors: [], vis: true };
     const n0 = scene.children.length, s0 = deps.solids.length, f0 = deps.fadeables.length;
-    const track = () => { for (let i = n0; i < scene.children.length; i++) t.objs.push(scene.children[i]); for (let i = s0; i < deps.solids.length; i++) t.sols.push(deps.solids[i]); for (let i = f0; i < deps.fadeables.length; i++) t.houses.push(deps.fadeables[i]); return (towns[key] = t); };
+    const track = () => { if (!W.custom && !W.polder) for (const o of scene.children.slice(n0)) for (const m of o.isMesh ? [o] : o.isGroup ? o.children.slice() : []) if (m.isMesh) tileMesh(THREE, m, 32); // the town's street-long kits in 32 m tiles: only what is in view draws (playtest F1)
+      for (let i = n0; i < scene.children.length; i++) t.objs.push(scene.children[i]); for (let i = s0; i < deps.solids.length; i++) t.sols.push(deps.solids[i]); for (let i = f0; i < deps.fadeables.length; i++) t.houses.push(deps.fadeables[i]); return (towns[key] = t); };
     if (W.polder) { buildPolder(t); return track(); }
     if (W.custom) { buildAir(t); return track(); }
     // a district is as long as its joints need: every joint gets a row of shops to itself (three rows a block, less the plein)

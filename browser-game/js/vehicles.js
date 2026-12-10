@@ -188,10 +188,16 @@ export function tessellate(THREE, geo, L, ax = [1, 2]) { // (2026-11-30) typed a
     for (let ai = 0; ai < NA; ai++) { const s = S[ai], w = W[ai], o = out[ai]; let k = n * s; for (let j = 0; j < s; j++) o[k++] = w[a * s + j]; for (let j = 0; j < s; j++) o[k++] = w[b * s + j]; for (let j = 0; j < s; j++) o[k++] = w[c * s + j]; }
     n += 3;
   };
+  // (2026-12-10, playtest F1) longest-edge bisection instead of splitting all three edges: the same rule (no edge over L, every
+  // long edge cut at its midpoints, so neighbours still meet), but a long thin triangle (a bevel strip, a shape's fan) is cut along
+  // its length only, not into 4^depth slivers across it too. The Oofmobiel drew ~120k triangles (body 61k); now about a quarter.
   function rec(a, b, c, depth) {
-    if (depth >= 6 || Math.max(e2(a, b), e2(b, c), e2(c, a)) <= L2) { emit(a, b, c); return; }
-    const m01 = 3 + depth * 3, m12 = m01 + 1, m20 = m01 + 2; mid(m01, a, b); mid(m12, b, c); mid(m20, c, a);
-    rec(a, m01, m20, depth + 1); rec(m01, b, m12, depth + 1); rec(m20, m12, c, depth + 1); rec(m01, m12, m20, depth + 1);
+    const ab = e2(a, b), bc = e2(b, c), ca = e2(c, a);
+    if (depth >= 18 || Math.max(ab, bc, ca) <= L2) { emit(a, b, c); return; }
+    const m = 3 + depth;
+    if (ab >= bc && ab >= ca) { mid(m, a, b); rec(a, m, c, depth + 1); rec(m, b, c, depth + 1); }
+    else if (bc >= ca) { mid(m, b, c); rec(a, b, m, depth + 1); rec(a, m, c, depth + 1); }
+    else { mid(m, c, a); rec(a, b, m, depth + 1); rec(m, b, c, depth + 1); }
   }
   for (let t = 0; t < T; t++) { for (let ai = 0; ai < NA; ai++) { const s = S[ai], w = W[ai], f = src[ai], o = t * 3 * s; for (let c = 0; c < 3 * s; c++) w[c] = f[o + c]; } rec(0, 1, 2, 0); }
   const g = new THREE.BufferGeometry();

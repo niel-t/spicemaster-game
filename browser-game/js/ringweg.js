@@ -15,6 +15,7 @@ import * as G from './kaasgeo.js';
 import { PAL } from './mapstyle.js';
 import { trafficCar, repaint } from './carmix.js';
 import { IS_PHONE } from './mobile.js';
+import { tileSplit } from './tilesplit.js';
 import { buildBuildings, buildBillboards, buildTrees, buildIndustry, makeBackdrop, buildSoundWalls, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
 
 export const SC = 3; // metres per map unit
@@ -428,6 +429,7 @@ export function createRingweg(deps) {
       else for (const way of [1, -1]) put(best.road, best.n.s - way * 120, way * (KHW + 2.2), way); }
     const m = K.build(); if (m) { m.castShadow = true; root.add(m); } root.userData.spin = spinner; }
 
+  { const t = tileSplit(THREE, root); root.userData.tiles = t; } // everything above is static: cut the map-wide meshes into tiles so only what is in view draws (playtest F1, js/tilesplit.js)
   // ---- traffic
   const cars = [];
   // (2026-12-09, Tristan: "the traffic is mostly the same vehicles, in the same colors") every car its own model and colour from
