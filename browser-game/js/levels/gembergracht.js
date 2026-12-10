@@ -104,7 +104,7 @@ export default eastSide({
     bossDown: ['THE GEMBERKONING IS DOWN', 'Dethroned.'],
     tips: ['Tray shields stop bullets from the front until they buckle. He turns slow: walk round him, or grenade him.', 'The crowd runs for the CLUB door the moment a shot is fired. Wait for them to clear before you go loud.', 'The VIP room looks down on the club through glass.', 'The long bar stops bullets. Booths don\'t.'],
   },
-  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, floorW, T, WALL_H, neonRect, signTex, canvasTex, makePerson, animate, path, run }) {
+  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, front, floorW, T, WALL_H, neonRect, signTex, canvasTex, makePerson, animate, path, run }) {
     const ticks = [];
     const sign = (t, w, h, bg, fg, x, y, z, ry = 0, size = 60) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTex([{ t, size }], bg, fg, 512, Math.round(512 * h / w)) })); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); return m; };
     // the canal street, the canal and its humpback bridge
@@ -113,7 +113,7 @@ export default eastSide({
     const arch = new THREE.Mesh(new THREE.TorusGeometry(3, 0.6, 8, 20, Math.PI), lam({ color: 0x7a3a2a })); arch.position.set(OX + 34, 0, 11); root.add(arch);
     box(7, 0.4, 3, lam({ color: 0x6a3428 }), OX + 34, 3.2, 11, root, false);
     // the canal-house gable over the tasting room
-    for (let s = 0; s < 4; s++) box(16 - s * 4, 1.1, 0.6, lam({ color: 0x7a3a2a }), OX + 8.5, WALL_H + 0.55 + s * 1.1, Z0 + 27.4, root, false);
+    { const gf = front(); for (let s = 0; s < 4; s++) box(16 - s * 4, 1.1, 0.6, lam({ color: 0x7a3a2a }), OX + 8.5, WALL_H + 0.55 + s * 1.1, Z0 + 27.4, gf, false); } // front(): fades while Eddy stands behind it (playtest U8)
     sign('PROEFLOKAAL DE GEMBERWORTEL', 9, 0.55, '#140a06', '#e8a33d', OX + 8.5, 2.75, Z0 + 27.02, 0, 46);
     sign('CLUB GEMBER', 5, 0.7, '#0a140c', '#a9c46a', OX + 38.5, 2.9, Z0 + 27.02, 0, 70); neonRect(root, OX + 38.5, 2.9, 5.2, 0.85, Z0 + 27.06, 0xa9c46a);
     // club: neon tubes along the walls, a mirror ball over the dance floor

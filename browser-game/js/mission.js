@@ -139,11 +139,24 @@ export function initMission(ctx) {
   let levelMerge = null; // js/levelmerge.js: this level's static props merged by look (tick() hands back any that change)
   let notes = []; // story props Eddy reads when he walks up to them (js/levels/story.js)
   let glass = new Map(), barrels = new Map(), lights = [], van = null, levelTick = null, levelReset = null, START = null, VAN_PARK = 0;
+  // tall fronts (a gable over the shop, a townhouse above the deli): a level draws them into front() and they fade while they stand
+  // between the camera and Eddy, as the street houses do (main.js cutaway). Before, the Kombucha gable hid him in the doorway (playtest U8)
+  let fronts = [];
+  const frontRay = new THREE.Ray(), frontHit = new THREE.Vector3(), frontEye = new THREE.Vector3();
+  function front() { const g = new THREE.Group(); g.userData.kit = true; root.add(g); fronts.push({ g, f: 1, box: null }); return g; } // kit: never merged (levelmerge.js), its materials fade
+  function frontsReady() { for (const q of fronts) { q.box = new THREE.Box3().setFromObject(q.g).expandByScalar(0.3); q.g.traverse((c) => { if (c.isMesh) { c.material = c.material.clone(); c.material.transparent = true; } }); } }
+  function frontsTick(dt) {
+    if (!fronts.length) return;
+    frontEye.copy(player.position).setY(1); frontRay.origin.copy(camera.position); frontRay.direction.copy(frontEye).sub(camera.position); const far = frontRay.direction.length(); frontRay.direction.normalize();
+    for (const q of fronts) { const hit = frontRay.intersectBox(q.box, frontHit), tgt = hit && hit.distanceTo(camera.position) < far ? 0.18 : 1; if (Math.abs(q.f - tgt) < 0.01) continue;
+      q.f += (tgt - q.f) * Math.min(1, dt * 8); q.g.traverse((c) => { if (c.isMesh) { c.material.opacity = q.f; c.material.depthWrite = q.f > 0.95; } }); }
+  }
 
   // builds a level into a fresh root group; the previous level is torn down first
   function buildLevel(def) {
     teardown();
     LV = def; W = def.W; H = def.H; Z0 = -H;
+    fronts = [];
     G = Array.from({ length: H }, () => Array(W).fill('#'));
     root = new THREE.Group(); root.visible = false; scene.add(root); // only drawn while the mission is on
     floorMats = new Map();
@@ -218,8 +231,9 @@ export function initMission(ctx) {
     }
     // the level's own props (street, signs, vehicles, ...)
     const carIn = (...a) => { const g = ctx.car(...a); root.add(g); return g; };
-    const deco = def.decorate({ THREE, root, OX, Z0, W, H, G, L, box, cyl, lam, solid, solidRun, floorW, T: floorT, WALL_H, neonTube, neonRect, signTex, canvasTex, brand: ctx.brand ? ctx.brand() : 'zn', car: carIn, wallM, capM, makePerson, animate, player, path, run: () => R, LOOKS, alarm: alertNoise, popup, spill, smokeAt, sight: (m) => { sightCap = m; }, banner, shake, reinforce, reserves: () => enemies.filter((e) => e.userData.foe.res).length, alive: () => alive().length, foes: () => enemies, paraAlarm: (at) => paraAlarm(at), beep, bank: (n, at) => { addMoney(n); R.bank = (R.bank || 0) + n; popup(at || player.position, `+W ${n.toLocaleString('nl-NL')}`, '#6ed36e', true); sfx('pick'); hud(); }, keep: () => { const k = state.lvlKeep || (state.lvlKeep = {}); return k[def.id] || (k[def.id] = {}); }, checkClear: () => { if (!alive().length && !tasksLeft() && !wavePending() && !R.cleared && !R.results) { R.cleared = true; banner('FLOOR CLEAR', '', 1.5); setTimeout(results, 1500); hud(); } } }) || {};
+    const deco = def.decorate({ THREE, root, OX, Z0, W, H, G, L, box, cyl, lam, front, solid, solidRun, floorW, T: floorT, WALL_H, neonTube, neonRect, signTex, canvasTex, brand: ctx.brand ? ctx.brand() : 'zn', car: carIn, wallM, capM, makePerson, animate, player, path, run: () => R, LOOKS, alarm: alertNoise, popup, spill, smokeAt, sight: (m) => { sightCap = m; }, banner, shake, reinforce, reserves: () => enemies.filter((e) => e.userData.foe.res).length, alive: () => alive().length, foes: () => enemies, paraAlarm: (at) => paraAlarm(at), beep, bank: (n, at) => { addMoney(n); R.bank = (R.bank || 0) + n; popup(at || player.position, `+W ${n.toLocaleString('nl-NL')}`, '#6ed36e', true); sfx('pick'); hud(); }, keep: () => { const k = state.lvlKeep || (state.lvlKeep = {}); return k[def.id] || (k[def.id] = {}); }, checkClear: () => { if (!alive().length && !tasksLeft() && !wavePending() && !R.cleared && !R.results) { R.cleared = true; banner('FLOOR CLEAR', '', 1.5); setTimeout(results, 1500); hud(); } } }) || {};
     levelShot = deco.onShot || null; levelReset = deco.reset || null; levelLit = deco.lit || null;
+    frontsReady();
     tasks = deco.tasks || []; for (const t of tasks) t.done = false; // objective props: sabotage these as well as clearing the floor
     const rolls = spits(def, G, THREE, root, lam, OX, Z0, dressed); mergeStatic(dg); mergeStatic(SG);
     tableGuns = stash(def, G, THREE, root, lam, OX, Z0, (c) => FM[c][0]); // covert ops: guns on the tables (picked up with E, dropped in by resetFloor) // shoarma spits turning on the counters
@@ -2715,6 +2729,7 @@ export function initMission(ctx) {
     @keyframes nvSiren{0%{box-shadow:inset 0 0 90px 10px rgba(40,90,255,.55)}50%{box-shadow:inset 0 0 90px 10px rgba(255,40,40,.5)}}`;
   function update(dt) {
     if (levelMerge) levelMerge.tick(); // props changed since the last frame (by the street, a remix, a level) draw on their own again
+    frontsTick(dt);
     scoreTick(dt); stepsTick(dt);
     if (ARR) { if (!transit.holding) updateArrive(dt); ammoTick(); return; } // the van waits behind the loading card, then pulls up in view; ammoTick hides the touch ammo counter till arrival (playtest U6)
     R.time += dt; updateTin(dt); if (smoke.size) for (const [k, t] of smoke) if (t < R.time) smoke.delete(k);
