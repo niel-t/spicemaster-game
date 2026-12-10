@@ -35,7 +35,7 @@ import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, 
 import { setPlaces as setMapPlaces } from './kaasgeo.js';
 import { createKaasMap } from './kaasmap.js'; // the Map of Kaasland: aerial view + place list (PC + Oofmobiel)
 import { createJohan } from './johan.js';
-import { createStations } from './stations.js';
+import { createStations, INKOOP_PC_COST, WILLEM_COST } from './stations.js';
 import { createRamming } from './ramming.js';
 import { createDents } from './dents.js'; // dents, cracked glass, flying bits and smoke on crashed cars // GTA-style hits: people fly (ragdoll), cars get shoved, the agent te voet gives chase // the repair table with Werkplaats-chef Henk, the inkoop computer with Willem de Inkoper
 import { createVenues } from './venues.js'; // the street's two new ends: Club Monique (west) and Tryshtahn Auto (east) // Johan, the childhood friend with The Letter: a Miata on the road, a forklift in the hall
@@ -2232,7 +2232,8 @@ const kd = createKaasdows({ $, beep, programs: pcPrograms, afterIcons: (el, prog
   user: () => ({ name: 'Eddy Jr.', face: faces['Eddy Jr.'] }),
   onOpenTab: (id) => { pcTab = id; renderPC(); }, onLogoff: () => closePC(),
   help: (tab) => { if (!(tab && tips.again('tab:' + tab))) kd.msg('Kaasdows Help', 'Click (or tap) an icon on the desktop, or pick a program from the green <b>start</b> button. The <b>×</b> closes a window, <b>_</b> tucks it away on the taskbar. Log off with the red button bottom-right, or <b>Esc</b>.'); } });
-pcHelp = createPcHelp({ potjes: () => potjes, state, econ, open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
+pcHelp = createPcHelp({ potjes: () => potjes, state, econ, willem: () => { if (!stations || !econ.feat('inkoop') || !(loods && loods.has('hal'))) return null; const k = stations.ensure().inkoop; return k.willem ? null : { pc: !!k.pc, cost: (k.pc ? 0 : INKOOP_PC_COST) + WILLEM_COST }; }, // Willem de Inkoper not hired yet, once he can be (playtest 2026-12-10 T5)
+   open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
   bills: () => bills, garage: () => garage, loods: () => loods, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = rankOf(econ.ensure().rep); return { name: r.name, next: r.next ? r.next[1] : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
 $('pcmedia').innerHTML = KD_ICONS.media; $('pcmedia').onclick = (e) => { e.stopPropagation(); kd.open('media'); }; // the tray note while music plays
 function openPC(tab = 'sell', mode = 'pc') { if (mission && mission.active) { toast(tab === 'map' ? 'NO MAP IN A RAID' : 'NOT DURING A RAID', 'Kaasdows waits at home. Finish the job or leave in the van.', 1.8); return; } // the PC opened under the raid HUD and closing it put the street objective back (playtest B2)
