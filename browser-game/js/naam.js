@@ -6,7 +6,7 @@
 import { RANKS, NAK_BY_RANK } from './economy.js';
 import { M } from './schaal.js';
 // THE TABLE (retune here). cost in W / M (x M below, like the Loods), rep paid on completion, days to build.
-// Under half the gap with today's RANKS (4.500 / 9.000 / 16.000) and with T3S's 4.000 / 11.000 / 26.000 (gaps 3.500 / 7.000 / 15.000).
+// Tier rep in all 1.600 / 3.400 / 5.000: under half the gap with the T3 S+M+L RANKS 5.500 / 16.000 / 44.000 (gaps 5.000 / 10.500 / 28.000).
 export const PROJECTS = [
   { id: 'shirt', tier: 1, name: 'Shirt sponsor VV Kaaswijk Boys', what: '"EDDY & ZN KRUIDEN" across eleven bellies every Zondag.', perk: 'The kantine sells your blend to the fans: +W 1.000 a week (Rekeningen).', cost: 4000, rep: 250, days: 2, done: 'Zondag the Kaaswijk Boys run out in your shirts. They lose 4-1, but the whole kantine chants "EDDY! EDDY!"' },
   { id: 'kraam', tier: 1, name: 'A stall on the Albert Kuipmarkt', what: 'A Zaterdag stall with tasting bowls and a hand-painted board.', cost: 5000, rep: 300, days: 3, done: 'The Kuipmarkt stall is up. Tantes queue for a taste and leave with a bag and your phone number.' },

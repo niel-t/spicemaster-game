@@ -15,24 +15,24 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
 // ---- the tuning, in one place (the T3 proposal's numbers). kg and W are real kilos and Wilders (not x K / x M).
 export const TENDER = {
-  every: 10, wait: 3, first: 2, // market days between offers, days an offer stays open, days to the first offer once a rank opens them
+  every: 15, wait: 3, first: 2, // market days between offers (15, was 10: with S and M stacked, every 10 days brought Kruidenbaron ~d75 for P4; T3 combined replay), days an offer stays open, days to the first offer once a rank opens them
   failGap: 14, // a failed tender: days before the next offer
   shortTrust: 20, // buurt trust lost when nothing was delivered (scaled by the share short)
   doneTrust: 5, // buurt trust gained by a full delivery
   tiers: [ // by rank index: 0 Hulpje gets none, 1 Mengmeester, 2 Kruidenhandelaar, 3+ Kruidenbaron and Spice Master
     [],
     [
-      { id: 'kermis', name: 'Kermis Kaasland', who: 'Kermisbaas Toon', buurt: 'kade', blend: 'kip', kg: 3000, days: 7, minQ: 1, per: 30, bonus: 600, text: 'Forty shoarma stands on the Kermis, one week, all of them on your Kip.' },
-      { id: 'braderie', name: 'Braderie Kipkruidenkade', who: 'Winkeliersvereniging', buurt: 'kade', blend: 'kip', kg: 2500, days: 6, minQ: 1, per: 31, bonus: 500, text: 'The whole quay grills for six days. They want the boy of Freddy Sr.' },
+      { id: 'kermis', name: 'Kermis Kaasland', who: 'Kermisbaas Toon', buurt: 'kade', blend: 'kip', kg: 3000, days: 7, minQ: 1, per: 30, bonus: 450, text: 'Forty shoarma stands on the Kermis, one week, all of them on your Kip.' },
+      { id: 'braderie', name: 'Braderie Kipkruidenkade', who: 'Winkeliersvereniging', buurt: 'kade', blend: 'kip', kg: 2500, days: 6, minQ: 1, per: 31, bonus: 400, text: 'The whole quay grills for six days. They want the boy of Freddy Sr.' },
     ],
     [
-      { id: 'kazerne', name: 'Defensie catering, Kazerne Kaaswijk', who: 'Majoor Van Dalen', buurt: 'vettenburg', blend: 'kip', kg: 8000, days: 14, minQ: 2, per: 30, bonus: 1500, text: 'Two thousand soldiers on exercise eat shoarma twice a day. Standaard or better, no excuses.' },
-      { id: 'klm', name: 'KLM inflight catering', who: 'Inkoper Schiphol-Kaas', buurt: 'vettenburg', blend: 'lams', kg: 8000, days: 14, minQ: 2, per: 33, bonus: 1500, text: 'A lamb wrap on every flight to the sun. The trays are counted to the gram.' },
-      { id: 'kaaspop', name: 'Festival Kaaspop', who: 'Producer Floor', buurt: 'vettenburg', blend: 'kip', kg: 6000, days: 10, minQ: 2, per: 31, bonus: 1200, text: 'Three stages, ninety food trucks, ten days. All of them on one Kip.' },
+      { id: 'kazerne', name: 'Defensie catering, Kazerne Kaaswijk', who: 'Majoor Van Dalen', buurt: 'vettenburg', blend: 'kip', kg: 8000, days: 14, minQ: 2, per: 30, bonus: 1100, text: 'Two thousand soldiers on exercise eat shoarma twice a day. Standaard or better, no excuses.' },
+      { id: 'klm', name: 'KLM inflight catering', who: 'Inkoper Schiphol-Kaas', buurt: 'vettenburg', blend: 'lams', kg: 8000, days: 14, minQ: 2, per: 33, bonus: 1100, text: 'A lamb wrap on every flight to the sun. The trays are counted to the gram.' },
+      { id: 'kaaspop', name: 'Festival Kaaspop', who: 'Producer Floor', buurt: 'vettenburg', blend: 'kip', kg: 6000, days: 10, minQ: 2, per: 31, bonus: 900, text: 'Three stages, ninety food trucks, ten days. All of them on one Kip.' },
     ],
     [
-      { id: 'ns', name: 'NS stationsrestauraties', who: 'Category manager Ingrid', buurt: 'dokken', blend: 'kebab', kg: 15000, days: 21, minQ: 3, per: 45, bonus: 3000, text: 'Every station kiosk in Kaasland sells a kebab broodje. Three weeks to fill the pipeline.' },
-      { id: 'ziekenhuis', name: 'Ziekenhuizen Kaasland (keukens)', who: 'Diëtist Marloes', buurt: 'hipster', blend: 'groen', kg: 12000, days: 18, minQ: 3, per: 55, bonus: 3000, text: 'Healthy and green, says the board. Your Groene Shoarma, for every hospital kitchen.' },
+      { id: 'ns', name: 'NS stationsrestauraties', who: 'Category manager Ingrid', buurt: 'dokken', blend: 'kebab', kg: 15000, days: 21, minQ: 3, per: 45, bonus: 1500, text: 'Every station kiosk in Kaasland sells a kebab broodje. Three weeks to fill the pipeline.' },
+      { id: 'ziekenhuis', name: 'Ziekenhuizen Kaasland (keukens)', who: 'Diëtist Marloes', buurt: 'hipster', blend: 'groen', kg: 12000, days: 18, minQ: 3, per: 55, bonus: 1500, text: 'Healthy and green, says the board. Your Groene Shoarma, for every hospital kitchen.' },
     ],
   ],
   temp: { fee: 6900, day: 600, days: 7, max: 2 },
