@@ -17,7 +17,10 @@ const RENT = { loods: 900, hal: 1400, tent: 1200, pand: 600, boven: 350, gracht:
 // Costs that grow with the empire (gameplay audit T2): bills were under 2% of income from Act 2 on, so money stopped mattering.
 // Every joint Eddy holds costs a week (the lookout, the bakfiets, the envelope for the wijkagent; dearer in the richer districts),
 // and every kilo the line mixes costs its stukloon, the blue bag and the power. Bills come to about 10-20% of the trade's income.
-const JOINT_WEEK = { lampas: 1000, nosh: 3500, abd: 4500, para: 4500 }; // W a week per joint, by district (D1's joints count as lampas)
+// (playtest 2026-12-10 T4) was 1000/3500/4500/4500: Wijkposten alone took 24-26% of trade income in 200-day sims (33-45% late; P4 saw up to 69%),
+// all bills 35%. A district's key accounts pay W 15k-39k a week per joint at full delivery; this is about 6-7% of that per joint. Same sims after:
+// Wijkposten 13-14% and all bills 22-25% with a sleepy crew missing orders, so near the 10-20% above once the orders are met.
+const JOINT_WEEK = { lampas: 800, nosh: 1500, abd: 2000, para: 2500 }; // W a week per joint, by district (D1's joints count as lampas)
 const JOINT_AREA = { nosh: ['joppiehaven', 'frikandelhaven', 'havermelkhaven', 'kombuchakwartier', 'gembergracht', 'avocadoakkers', 'glutenvrijegaarde', 'quinoaplantage', 'oatoase', 'speltpolder'], abd: ['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok'], para: ['couscouskade', 'zaatarmarkt', 'sumaksteeg', 'harissahof', 'dadelplein', 'kasbahalgara'] };
 const KG_COST = 2; // W per kg of blend mixed: stukloon, blue bags, power
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
