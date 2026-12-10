@@ -18,12 +18,8 @@ import { K, M as MX } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K,
 //   low (bullets fly over): T table, S sofa, c card table, P pool table, G gym bench, p plant
 // A level can add its own furniture letters (def.furn) and recolour the shared ones.
 
-<<<<<<< HEAD
-import { virt, inputMode, glyph, controlsLine } from './input.js';
-import { hudRects as hudRectsOf, inRect, pullIn } from './hudavoid.js'; // edge arrows keep out of the HUD boxes (shared with js/hub.js)
-=======
 import { virt, inputMode, glyph, controlsLine, onInputMode } from './input.js';
->>>>>>> origin/main
+import { hudRects as hudRectsOf, inRect, pullIn } from './hudavoid.js'; // edge arrows keep out of the HUD boxes (shared with js/hub.js)
 import { touchWords } from './mobile.js'; // key names in tips, objectives and banners become the touch buttons (playtest U4)
 import { transit } from './transit.js';
 import { LOOKS, bloody, cleanBlood, setHold, holdRecoil, holdPump } from './characters.js';
