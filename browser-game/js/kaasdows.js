@@ -222,7 +222,7 @@ export function createKaasdows(deps) {
       applyWin();
     },
     logoff() { toggleStart(false); closeDrop(); endBoot(); stopChime(); playLogoff(); },
-    open(id) { const was = winState === 'open' && lastTab === id; lastTab = id; winState = 'open'; ui(was ? 'click' : 'open'); deps.onOpenTab(id); applyWin(); },
+    open(id) { const was = winState === 'open' && lastTab === id; lastTab = id; winState = 'open'; ui(was ? 'click' : 'open'); deps.onOpenTab(id); applyWin(); if (!was) { const wb = deps.$('winbody'); if (wb) wb.scrollTop = 0; } }, // a newly opened program starts at its top: #winbody is shared, so the last program's scroll carried over (playtest 2026-12-10 U4)
     setTab(id) { lastTab = id; },
     closeWindow() { winState = 'closed'; ui('close'); applyWin(); deps.refresh(); },
     showDesktop() { if (winState === 'open') winState = 'min'; applyWin(); deps.refresh(); },

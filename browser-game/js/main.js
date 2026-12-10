@@ -35,7 +35,7 @@ import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, 
 import { setPlaces as setMapPlaces } from './kaasgeo.js';
 import { createKaasMap } from './kaasmap.js'; // the Map of Kaasland: aerial view + place list (PC + Oofmobiel)
 import { createJohan } from './johan.js';
-import { createStations } from './stations.js';
+import { createStations, INKOOP_PC_COST, WILLEM_COST } from './stations.js';
 import { createRamming } from './ramming.js';
 import { createDents } from './dents.js'; // dents, cracked glass, flying bits and smoke on crashed cars // GTA-style hits: people fly (ragdoll), cars get shoved, the agent te voet gives chase // the repair table with Werkplaats-chef Henk, the inkoop computer with Willem de Inkoper
 import { createVenues } from './venues.js'; // the street's two new ends: Club Monique (west) and Tryshtahn Auto (east) // Johan, the childhood friend with The Letter: a Miata on the road, a forklift in the hall
@@ -2232,14 +2232,17 @@ const kd = createKaasdows({ $, beep, programs: pcPrograms, afterIcons: (el, prog
   user: () => ({ name: 'Eddy Jr.', face: faces['Eddy Jr.'] }),
   onOpenTab: (id) => { pcTab = id; renderPC(); }, onLogoff: () => closePC(),
   help: (tab) => { if (!(tab && tips.again('tab:' + tab))) kd.msg('Kaasdows Help', 'Click (or tap) an icon on the desktop, or pick a program from the green <b>start</b> button. The <b>×</b> closes a window, <b>_</b> tucks it away on the taskbar. Log off with the red button bottom-right, or <b>Esc</b>.'); } });
-pcHelp = createPcHelp({ potjes: () => potjes, state, econ, open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
+pcHelp = createPcHelp({ potjes: () => potjes, state, econ, willem: () => { if (!stations || !econ.feat('inkoop') || !(loods && loods.has('hal'))) return null; const k = stations.ensure().inkoop; return k.willem ? null : { pc: !!k.pc, cost: (k.pc ? 0 : INKOOP_PC_COST) + WILLEM_COST }; }, // Willem de Inkoper not hired yet, once he can be (playtest 2026-12-10 T5)
+   open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
   bills: () => bills, garage: () => garage, loods: () => loods, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = rankOf(econ.ensure().rep); return { name: r.name, next: r.next ? r.next[1] : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
 $('pcmedia').innerHTML = KD_ICONS.media; $('pcmedia').onclick = (e) => { e.stopPropagation(); kd.open('media'); }; // the tray note while music plays
 function openPC(tab = 'sell', mode = 'pc') { if (mission && mission.active) { toast(tab === 'map' ? 'NO MAP IN A RAID' : 'NOT DURING A RAID', 'Kaasdows waits at home. Finish the job or leave in the van.', 1.8); return; } // the PC opened under the raid HUD and closing it put the street objective back (playtest B2)
+  if (verhaal) verhaal.defer(); if (top10) top10.defer(); // a chapter or Top 10 card waits until the PC is shut instead of sitting on top of it (playtest 2026-12-10 U4)
   kmap.warm(); // paint the aerial map while the desktop is open, so the map tab is instant
-  pcTab = tab; pcMode = mode; state.inPC = true; $('pc').style.display = 'block'; kd.login(mode); renderPC();
+  pcTab = tab; pcMode = mode; state.inPC = true; $('pc').style.display = 'block'; document.body.classList.add('pcup'); kd.login(mode); renderPC(); $('winbody').scrollTop = 0; // not the last session's scroll (playtest 2026-12-10 U4)
 }
-function closePC() { if (buurt && buurt.isOpen()) { buurt.close(); return; } media.stop(); if (!state.inPC || $('pc').style.display !== 'block') { state.inPC = false; $('pc').style.display = 'none'; return; } kd.logoff(); state.inPC = false; $('pc').style.display = 'none'; afterPC(); }
+const pcShown = () => $('pc').style.display === 'block'; // the PC is up even when a choice opened from it cleared state.inPC: cards wait for this (U4)
+function closePC() { if (buurt && buurt.isOpen()) { buurt.close(); return; } media.stop(); document.body.classList.remove('pcup'); if (!state.inPC || $('pc').style.display !== 'block') { state.inPC = false; $('pc').style.display = 'none'; return; } kd.logoff(); state.inPC = false; $('pc').style.display = 'none'; afterPC(); }
 // the window's ×: shuts the program and shows the desktop (the Oofmobiel planner has no desktop, so it logs off)
 $('pcclose').onclick = (e) => { e.stopPropagation(); if (pcMode === 'van') closePC(); else kd.closeWindow(); };
 const PC_TITLE = { wijzer: 'Wegwijzer · how it all fits together', buurt: 'Buurtkaart', krant: 'Krant voor het Kaasvolk', sell: 'Kaasplaats', hire: 'Naknik Uitzendbureau', shop: 'Mixing table', inkoop: 'Inkoop · Willem de Inkoper', beurs: 'Kruidenbeurs', meng: 'Mengkamer', rapport: 'Dagrapport', jobs: 'Klusbord', ideas: 'Ideeënboek', werk: 'Werkplaats', garage: 'Garage Mo', plan: 'Plannenbord', map: 'Map of Kaasland', woning: 'Woning', loods: 'De Loods', potjes: "Eddy's Potjes", bank: 'My Wilders', media: 'Kaasdows Mediaspeler' };
@@ -3031,7 +3034,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
     if (state.inDialogue) { nextLine(); return; }
     if (choiceOpen) return;
-    if (!state.inPC && current) current.act();
+    if (!state.inPC && current && performance.now() - dlgClosedAt > 500) current.act(); // the E presses that mash through a dialogue don't also act on what is near once it closes (playtest 2026-12-10 B6)
   }
   if (e.code === 'Escape' && top10 && top10.isOpen()) { e.preventDefault(); top10.escape(); return; }
   if ((e.code === 'Escape' || e.code === 'Tab') && hub && hub.isOpen()) { e.preventDefault(); hub.escape(); return; } // the top window closes first
@@ -4693,7 +4696,7 @@ const STORY_CLOSE = {
 };
 verhaal = createVerhaal({ actGate, openPC: (t) => openPC(t), hasHal: () => !!(loods && loods.has('hal')), state, econ, owns, rank: () => rankNow(), D1, LAMPAS, NOSH, ABD, PARA, FINAL, freddy: () => freddy, dialogue, toast, beep, save: () => writeSave(),
   openMap: () => openPC('map'), route: (x, z, name) => { if (buurt) buurt.setPoint(x, z, name); },
-  busy: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()),
+  busy: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || pcShown() || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()),
   scene: (id) => STORY_SCENES[id] || null, closing: (id) => STORY_CLOSE[id] || null,
   sides: () => { // the side quests (Zijklussen): line = what's next (null: not known yet), done = finished
     const r = rankNow(), bl = state.blokaas && typeof state.blokaas === 'object' ? state.blokaas : {}, paraN = PARA.filter(([, id]) => owns(id)).length, dl = state.dealer || {}, ord = dl.orders || {}, hs = state.heists || {};
@@ -4725,7 +4728,7 @@ top10 = createTop10({ state, econ, stats: () => stats, world: () => world, rank:
   held: (g) => (g === 'lampas' ? [...D1, ...LAMPAS] : g === 'noshgey' ? NOSH : g === 'abdavissies' ? ABD : g === 'paravim' ? PARA : []).filter(([, id]) => owns(id)).length,
   brepAvg: () => { const L = brep.BUURTEN.filter((b) => !b.show || b.show(state)); return L.reduce((a, b) => a + brep.get(b.id), 0) / Math.max(1, L.length); },
   addMoney, addRep: (n) => { econ.ensure().rep += n; }, toast, beep, save: () => writeSave(), eligible: () => !!state.table && state.step === 'free' && !tutorial.active(),
-  busy: () => state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()), openKrant: () => openPC('krant') });
+  busy: () => state.inDialogue || choiceOpen || state.inPC || pcShown() || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()), openKrant: () => openPC('krant') });
 stam = createStamklanten({ state, econ, addMoney, toast, save: () => writeSave(), onServed: (n) => stats.add('stam', n), onHappy: () => brep.add('kade', 0.3) });
 klok = createKlok({ state, toast, save: () => writeSave(), running: () => !mission.active && !tripOn() && !state.inPC && !state.inDialogue && !choiceOpen && !isPaused(), onTime: (t) => { if (world) world.setTime(t); } });
 politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie', n, l), fine: (n) => scaleFine(n, rankNow()), THREE, scene, player, state, lam, RC, lifeWin, toast, beep, dialogue, addMoney, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }),
@@ -4733,7 +4736,7 @@ politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie'
   paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(), busy: () => !!(mission.active || tripOn()) || state.step !== 'free', riding: () => fiets.current, dismount: () => fiets.dismount(), speedOf: () => (fiets.current ? Math.abs(fiets.state.v) : 0),
   near: (x, z, r) => walkers.some((w) => w.visible && !(w.userData.walk && w.userData.walk.home) && Math.hypot(w.position.x - x, w.position.z - z) < r),
   onChase: () => stats.add('chases'), onEscape: () => stats.add('escapes'), onArrest: (paid) => { stats.add('arrests'); stats.add('fines', paid); brep.add('kade', -4, 'arrested on the street'); }, passTime: (h) => klok.pass(h) });
-roam = createRoam({ openEnd: () => true, lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
+roam = createRoam({ offRoam: () => { if (oofVeh && !fiets.riding() && (oof.position.x < -70 || oof.position.x > 84)) parkOofBay(); } /* the van left at a joint the kade no longer reaches comes home too (playtest 2026-12-10 B7) */, openEnd: () => true, lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
   busy: () => !!(mission.active || tripOn()) || state.inDialogue || choiceOpen, SROW, RC, FAR, WALK, HOME: { x0: -70, x1: 84 }, low: IS_PHONE, snapCam: () => window.__sme.snapCam(),
   owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && (!tutorial.active() || tutorial.at('raid')) /* the first raid: Eddy drives to Spekbuurt down the kade himself */, setArea: (t) => { $('area').textContent = t; },
   raid: (id) => raidOnFoot(id), raidBlock: () => raidBlock(), enterJoint: (j) => zaak && zaak.enter(j), razimAt: (id) => !!(razmeet && razmeet.active(id)), venue: (t, sign, at) => { const v = wleven && wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, at.face || 1, at.dep || 1.9); return v; }, geveltuin: (sp, z, f) => stoep && stoep.geveltuin(sp, z, f), locals: (t, spots, opt) => wleven && wleven.locals(t, spots, opt), // (2026-12-06) the buurten's shops and locals (js/wijkleven.js)
@@ -4905,7 +4908,7 @@ spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex
   makeShooki: () => { const c = npcs.CAST.find((q) => q.id === 'shooki'); return makePS2Person(lookFromPerson(c.look, HEADS), { scale: c.look.scale, scene }); },
   passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt), naknik: () => state.naknik | 0, kangooOn: () => !!state.district1 && !!(npcs && npcs.met('shooki')),
   drive: (o) => oofDrive.start(o), driving: () => oofDrive.active || !!tripPlan, par: oofDrive.PAR, vanStats: () => garage.stats(), clamp: () => !!garage.ensure().clamp, wijk,
-  riding: () => (fiets ? fiets.current : null), dismount: () => { if (fiets && fiets.riding()) fiets.dismount(); }, closePC: () => closePC(), openDoor: () => { if (shutterTarget < 1) openShutter(); },
+  riding: () => (fiets ? fiets.current : null), dismount: () => { if (fiets && fiets.riding()) fiets.dismount(); }, dockOut: () => { seamSwap = true; try { if (fiets && fiets.riding()) fiets.dismount(); } finally { seamSwap = false; } } /* out at the shed door: no parking checks (playtest 2026-12-10 B5) */, closePC: () => closePC(), openDoor: () => { if (shutterTarget < 1) openShutter(); },
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done) && !mission.active && !tripOn(), away: () => !!mission.active || tripOn(),
   fmtH: (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`, onDelivered: (who) => { if (stats) stats.add('spoed'); if (brep && who === 'eddy') brep.add('kade', 0.5); } });
 { const sc = npcs.CAST.find((c) => c.id === 'shooki'); if (sc) { const show0 = sc.show; sc.show = () => show0() && !(spoed && spoed.shookiBusy()); } } // out with the Kangoo, or carrying bags in his own figure
@@ -5005,7 +5008,7 @@ fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (o
 // never holds two districts at once. Back home he comes off the A10 onto the kade still at the wheel.
 const OOF_BAY = { x: oof.position.x, z: oof.position.z, r: oof.rotation.y }, OOF_SOL = { minx: oofSolid.minx, maxx: oofSolid.maxx, minz: oofSolid.minz, maxz: oofSolid.maxz };
 const opritX = () => Math.min(213, WALK.x1 - 3);
-let oofT = 0, opritAsk = false, tutRoute = false;
+let oofT = 0, opritAsk = false, tutRoute = false, opritHint = false;
 oofVeh = fiets.adopt(oof, { kind: 'car', name: 'Oofmobiel', own: true, quiet: true, solid: oofSolid, half: 2.6, width: 2.0, k: { vmax: 17, acc: 7.5, curve: 3, brake: 16, rev: -5, turn: 1.5, grip: 4.5, r: 1.0, nose: 1.9 } });
 function parkOofBay() { oof.position.set(OOF_BAY.x, 0, OOF_BAY.z); oof.rotation.set(0, OOF_BAY.r, 0); Object.assign(oofSolid, OOF_SOL); }
 // (2026-12-08) the route guide while driving (js/routeguide.js): the arrow over the van points at the route point of js/buurt.js,
@@ -5097,7 +5100,8 @@ const neckG = new THREE.Group(); neckG.visible = false; scene.add(neckG);
   for (const s of [-1, 1]) { const len = Math.hypot(X1 - X0, 2.6), q = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 0.18), kerbMat); q.position.set((X0 + X1) / 2, 0.08, RC + s * 6.4); q.rotation.y = -s * Math.atan2(2.6, X1 - X0); q.receiveShadow = true; neckG.add(q);
     const ln = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0, 0.01, 0.12), lam({ color: 0xf4f2ec })); ln.position.set((X0 + X1) / 2, 0.032, RC + s * 0.22); neckG.add(ln); }
   { const w = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.2, FAR.edge - RC - 10.6), lam({ color: 0x8a4a34 })); w.position.set(X0 - 0.2, -1.05, (RC + 10.6 + FAR.edge) / 2); neckG.add(w); } // the canal ends in a quay wall
-  for (const s of [-1, 1]) solid(216, X1 + 8, s < 0 ? RC - 22 : RC + 8.2, s < 0 ? RC - 8.2 : RC + 30); }
+  for (const s of [-1, 1]) solid(216, X1 + 8, s < 0 ? RC - 22 : RC + 8.2, s < 0 ? RC - 8.2 : RC + 30);
+  { const a = 210, b = HOME_NECK.x - 20, pm = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 2 * ROAD.lane), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.32, depthWrite: false })); pm.rotation.x = -Math.PI / 2; pm.position.set((a + b) / 2, 0.05, RC); neckG.add(pm); } } // the oprit menu's stretch (openDriveTick) painted as the towns' yellow patch: stop on it to pick where to go (playtest 2026-12-10 D3)
 function prebuildFor(o) { // a planned trip builds the town it goes to now, while the route is being set, not on the afrit at speed
   if (!naad || !o || o.airport || !o.theme || !wijk.seamOf(o.theme) || wijk.towns[o.theme]) return;
   setTimeout(() => { if (!wijk.towns[o.theme] && !(wijk.active && wijk.town.key === o.theme)) { wijk.ghost(o.theme, true); wijk.ghost(o.theme, false); } }, 60);
@@ -5227,6 +5231,7 @@ function openDriveTick(dt) {
   const B = oofVeh.B; oofT += dt;
   if (opritAsk && (B.x < opritX() - 8 || Math.abs(B.z - RC) > 8)) opritAsk = false;
   if (tripPlan && tripPlan.cue && oofT > 6 && B.x > 30 && Math.abs(B.v) < 1.2 && !state.inDialogue) { const c = tripPlan.cue; tripPlan.cue = null; c.onMeet(() => {}); } // Johan pulls up when Eddy stops
+  if (HOME_NECK.on && naad && !tripPlan && !opritAsk) { const ahead = B.x > opritX() - 30 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && Math.sin(B.h) > 0.5 && Math.abs(B.v) > 2.5; if (ahead && !opritHint) { opritHint = true; toast('A10', 'Stop on the <b>yellow patch</b> to pick where to go. Drive on through and it is just a drive.', 3.5); } else if (B.x < opritX() - 45) opritHint = false; } // at speed the menu never opens (playtest 2026-12-10 D3)
   if (B.x >= opritX() - 3 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && oofT > 1 && (!HOME_NECK.on || !naad || Math.abs(B.v) < 1.5)) oprit(); // (2026-12-09) with the neck open: stop on it for the menu, or just drive on out
 }
 // ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet

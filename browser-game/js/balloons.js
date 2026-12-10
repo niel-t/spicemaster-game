@@ -47,6 +47,14 @@ export function createBalloons() {
     for (const b of ui.querySelectorAll('.tb, .tp')) { const r = b.getBoundingClientRect(); if (r.width > 0 && r.height > 0) btns.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8]); }
     return btns;
   }
+  // the raid banner (TRAY SHIELD, ...) and the boss bar: a balloon that lands on them drops below instead (U2). Read with the buttons.
+  let tops = [], topsAt = -1e9;
+  function keepOut() {
+    const now = performance.now(); if (now - topsAt < 500) return tops; topsAt = now; tops = [];
+    for (const id of ['nvBanner', 'nvBoss']) { const e = document.getElementById(id); if (!e) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || +cs.opacity < 0.1) continue;
+      const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.bottom < innerHeight / 2) tops.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8]); }
+    return tops;
+  }
 
   function anchor() {
     const a = new THREE.Object3D(); a.visible = false;
@@ -59,8 +67,33 @@ export function createBalloons() {
     d.innerHTML = '<b class="nm"></b><span class="bt"></span><i class="tl"></i>'; layer.appendChild(d);
     u.el = d; return d;
   }
+  // A raid alarm had 10+ foe balloons up at once on Dadelplein, the same line four times, over the banner and the boss bar (playtest
+  // 2026-12-10 U2). Anchors marked crowd (mission.js: every foe; boss: true for a boss) share CROWD_CAP slots: a line no foe said in
+  // the last CROWD_SAME ms takes a free slot, or the weakest one (the boss before the rest, then nearest the screen centre, i.e. Eddy;
+  // the newer line on a tie). Decided once when a line starts, so balloons never flicker in and out as Eddy walks.
+  const CROWD_CAP = 3, CROWD_SAME = 4500, saidAt = new Map(); let cam = null;
+  function crowdRank(a) { // smaller = keep: [boss first, distance from the screen centre in 150 px steps]
+    if (!cam) return [a.userData.boss ? 0 : 1, 0];
+    a.getWorldPosition(v); v.project(cam); return [a.userData.boss ? 0 : 1, Math.round(Math.hypot(v.x * innerWidth, v.y * innerHeight) / 2 / 150)];
+  }
+  function crowdSlot(a, t) {
+    const u = a.userData, now = performance.now();
+    if (now - (saidAt.get(t) ?? -1e9) < CROWD_SAME && !(u.life > 0 && u.text === t)) return false;
+    if (!(u.life > 0 && a.visible)) {
+      const live = []; for (const b of all) if (b !== a && b.userData.crowd && b.userData.life > 0 && b.visible && rootOf(b)) live.push(b);
+      if (live.length >= CROWD_CAP) {
+        const r = crowdRank(a), cmp = (p, q) => p[0] - q[0] || p[1] - q[1];
+        let worst = null, wr = null; for (const b of live) { const br = crowdRank(b); if (!worst || cmp(br, wr) > 0 || (cmp(br, wr) === 0 && b.userData.at < worst.userData.at)) { worst = b; wr = br; } }
+        if (cmp(r, wr) > 0) return false;
+        worst.userData.life = 0; worst.visible = false; hide(worst);
+      }
+    }
+    saidAt.set(t, now); u.at = now; u.text = t; return true;
+  }
   function say(a, text, col = '#e8a33d', life = 2.2, name = '') {
-    const u = a.userData, d = el(a), t = String(text);
+    const u = a.userData, t = String(text);
+    if (u.crowd && !crowdSlot(a, t)) return;
+    const d = el(a);
     d.style.setProperty('--c', col);
     d.querySelector('.bt').textContent = t;
     const nm = d.querySelector('.nm'); nm.textContent = name || ''; nm.style.display = name ? 'block' : 'none';
@@ -75,7 +108,7 @@ export function createBalloons() {
 
   function sync(scene, camera) {
     const W = innerWidth, H = innerHeight, pad = 8, top = 64; // keep clear of the objective and money HUD
-    placed.length = 0;
+    placed.length = 0; cam = camera;
     const show = [];
     if (all.size) for (const r of buttons()) placed.push(r);
     for (const a of all) {
@@ -92,6 +125,7 @@ export function createBalloons() {
       let left = Math.min(Math.max(x - w / 2, pad), W - w - pad), tp = Math.min(y - h - 10, H - h - pad);
       for (let k = 0, moved = true; moved && k < 4; k++) { moved = false; for (const r of placed) if (left < r[0] + r[2] && left + w > r[0] && tp < r[1] + r[3] && tp + h > r[1]) { tp = r[1] - h - 4; moved = true; } } // again until clear: a step up can land on another
       tp = Math.max(tp, top);
+      if (all.size) for (const r of keepOut()) if (left < r[0] + r[2] && left + w > r[0] && tp < r[1] + r[3] && tp + h > r[1]) tp = r[1] + r[3] + 4;
       placed.push([left, tp, w, h]);
       if (d.style.display === 'none') d.style.display = 'block';
       d.style.transform = `translate3d(${left | 0}px, ${tp | 0}px, 0)`;

@@ -51,7 +51,7 @@ const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 // deps: THREE, scene, player, state, econ, klok, kit, lam, signTex, addInteract, toast, beep, choice, dialogue, addMoney, save, objective,
 //       oof, oofSolid, kangoo, goederen, hal(), inHall(), fade(fn), route(x, z, label) | route(null), makeBag(id), makeNaknik(), makeShooki(),
 //       passerBy(seed), animate(p, v, dt), naknik(), kangooOn(), shookiNpc, drive(o) -> bool, par, vanStats(), clamp(), wijk, riding(),
-//       dismount(), ready() (free play, home, nothing in the way), away() (a mission or a trip), closePC(), fmtH(h), onDelivered(who)
+//       dismount(), dockOut() (dismount without the parking checks), ready() (free play, home, nothing in the way), away() (a mission or a trip), closePC(), fmtH(h), onDelivered(who)
 export function createSpoed(deps) {
   const { THREE, scene, player, state, econ } = deps;
   const D = () => { const s = state.spoed && typeof state.spoed === 'object' ? state.spoed : (state.spoed = {}); if (s.run === undefined) s.run = null; if (s.shooki === undefined) s.shooki = null; return s; };
@@ -74,6 +74,10 @@ export function createSpoed(deps) {
   }
   const home = (k) => put(k, bay[k].x, bay[k].z, bay[k].r);
   const atDock = (k) => { const s = SITES[R().site][k]; put(k, s[0], s[1], s[2]); };
+  // the Oofmobiel is home: parked (not driven) near its bay. Out in the street it has to come back first (playtest 2026-12-10 B5)
+  const ridingOof = () => { const v = deps.riding(); return v && v.obj === deps.oof ? v : null; };
+  const nearBay = (x, z, m) => Math.hypot(x - bay.oof.x, z - bay.oof.z) < m;
+  const vanHome = () => !ridingOof() && nearBay(deps.oof.position.x, deps.oof.position.z, 14);
 
   // ---- back doors open, the cargo opening, and the bags inside (on any van: the trip vans and the district van are clones of
   // the Oofmobiel, so the overlay is found by name on whatever object carries it)
@@ -161,21 +165,29 @@ export function createSpoed(deps) {
     const got = econ.spoedTake(j); if (typeof got === 'string') { deps.toast('KLUSBORD', got, 3); return; }
     const e = econ.ensure(), r = D().run = { n: j.n, day: e.day, cust: j.cust || 'Grillroom Zuid', blend: j.blend, kg: j.kg, q: got.q, reward: j.reward, bags: Math.max(1, Math.ceil(j.kg / BAG_KG)), who, ph: 'wacht', taken: 0, loaded: 0, unloaded: 0, site: siteNow(), fast: false };
     j.run = who === 'eddy' ? 'Eddy is loading the Oofmobiel' : 'Shooki is loading the Kangoo';
-    toDock(true);
+    toDock(true); if (r.ph === 'haal') j.run = 'Eddy brings the Oofmobiel back to the shed';
     if (r.ph === 'wacht') deps.toast('SPOED · WACHTEN', `${truckAt(r.site) === 'in' ? 'Peper & Zn' : 'Kaasland Koerier'} is at ${SITES[r.site].name}. The ${VEH[vk(r)].name} backs up as soon as the truck has gone. Help unload it and it goes quicker.`, 5.5);
     deps.save(); deps.objective();
   }
   const vk = (r) => (r.who === 'shooki' ? 'kangoo' : 'oof');
-  function toDock(first) {
-    const r = R(); if (!r) return;
+  let docking = false; // the fade from the street to the door is running (update must not start another)
+  function toDock(first, back) {
+    const r = R(); if (!r) return; docking = false;
     r.site = siteNow(); if (truckAt(r.site)) { r.ph = 'wacht'; showStage(); return; }
+    if (r.who === 'eddy' && !back && !vanHome()) { // the van is out in the street: no snapping it to the door from 200 m away
+      if (r.ph !== 'haal') { r.ph = 'haal'; showStage(); deps.route(bay.oof.x, bay.oof.z + 3, 'Eddy & Zn'); deps.toast('SPOED · TERUG NAAR DE LOODS', `${r.bags} blue bags are going on the SPOED pallet at ${SITES[r.site].name}. Bring the <b>Oofmobiel</b> back to Eddy & Zn and stop by its bay: it backs up to the door to load.`, 5.5); deps.objective(); }
+      return;
+    }
     const go = () => {
+      docking = false; if (R() !== r) return;
+      { const v = ridingOof(); if (v) { const s = SITES[r.site].oof; Object.assign(v.B, { x: s[0], z: s[1], h: s[2] + Math.PI / 2, v: 0 }); (deps.dockOut || deps.dismount)(); } } // out of the van at the door, not in the middle of the road, and no parking chip for the dock
+      if (r.who === 'eddy') { const j = (econ.ensure().jobs || [])[r.n]; if (j && econ.ensure().day === r.day) j.run = 'Eddy is loading the Oofmobiel'; }
       if (r.site === 'front' && deps.openDoor) deps.openDoor(); atDock(vk(r)); r.ph = 'laden'; showOv(vehOf(r.who), vk(r), true, r.loaded, r.blend); showStage();
       deps.route(SITES[r.site].stage[0], SITES[r.site].stage[1], 'spoed');
       deps.toast(r.who === 'eddy' ? 'SPOED · LADEN' : 'SHOOKI LAADT', r.who === 'eddy' ? `The Oofmobiel is backed up to ${SITES[r.site].name}. ${r.bags} blue bags on the SPOED pallet: <b>E</b> at the pallet, <b>E</b> at the back doors.${deps.naknik() ? ' A Naknik comes out to help.' : ''}` : `Shooki backs the Kangoo up to ${SITES[r.site].name} and starts carrying. ${r.bags} bags. Lend a hand and he is gone sooner.`, 5.5);
       deps.objective();
     };
-    if (first && deps.fade) deps.fade(go); else go();
+    if (first && deps.fade) { docking = !!back; deps.fade(go); } else go();
   }
   function loadOne(by) {
     const r = R(); if (!r || r.ph !== 'laden') return;
@@ -323,7 +335,7 @@ export function createSpoed(deps) {
   // ---- a new market day: what was still at the door goes back on the shelf; Shooki always comes back
   function onDay() {
     const r = R();
-    if (r && (r.ph === 'wacht' || r.ph === 'laden' || r.ph === 'klaar')) {
+    if (r && (r.ph === 'wacht' || r.ph === 'haal' || r.ph === 'laden' || r.ph === 'klaar')) {
       econ.spoedBack(r.blend, r.kg, r.q); D().run = null; setHold(false); helpers0(); showOv(r.who === 'shooki' ? deps.kangoo : deps.oof, vk(r), false, 0); home(vk(r)); showStage(); deps.route(null);
       const cn = r.cust, kg = r.kg; setTimeout(() => deps.toast('SPOED VERLOPEN', `${cn} gave up and called the Lampas. The ${kg} kg went back on the shelf.`, 5), 5200); // (after the market-day toast)
     }
@@ -348,6 +360,7 @@ export function createSpoed(deps) {
     if (s && deps.ready() && !deps.away() && deps.klok.hour() >= s.back) shookiBack(false);
     if (!r) { if (hold && !inPijp()) setHold(false); if (helpers.some((h) => h.p.visible)) helpers0(); return; }
     if (r.ph === 'wacht' && deps.ready() && !truckAt(siteNow())) toDock(false);
+    if (r.ph === 'haal' && !docking && deps.ready()) { const v = ridingOof(); if ((v && nearBay(v.B.x, v.B.z, 14) && Math.abs(v.B.v) < 1.5) || vanHome()) toDock(true, true); } // back at the shed (stopped by the bay, or parked there): it backs up to the door
     if (r.ph === 'laden') {
       if (deps.away()) { for (const h of helpers) h.p.visible = false; return; }
       if (r.who === 'shooki') runHelper(helper('shooki'), dt);
@@ -361,6 +374,7 @@ export function createSpoed(deps) {
     if (!r) return s ? `<b style="color:#ffd36b">Spoed</b>: Shooki took the Kangoo to <b>${s.cust}</b> in De Peperpijp. Back around ${deps.fmtH(s.back)} with the money.` : null;
     const S0 = SITES[r.site].name;
     const t = r.ph === 'wacht' ? `the ${VEH[vk(r)].name} waits for the truck at ${S0} to leave. Help it along.`
+      : r.ph === 'haal' ? `bring the <b>Oofmobiel</b> back to Eddy & Zn and stop by its bay: it backs up to ${S0} to load ${r.bags} bags.`
       : r.ph === 'laden' ? (r.who === 'eddy' ? `load the Oofmobiel at ${S0}: <b>${r.loaded}/${r.bags}</b> bags (E at the SPOED pallet, E at the back doors).` : `Shooki loads his Kangoo at ${S0}: <b>${r.loaded}/${r.bags}</b>. Lend a hand if you like.`)
         : r.ph === 'klaar' ? `loaded. Get in the <b>Oofmobiel</b> and drive to <b>${r.cust}</b>, De Peperpijp (A10, afrit S109).`
           : r.ph === 'rit' ? `drive to <b>${r.cust}</b>, De Peperpijp.`

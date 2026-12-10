@@ -18,7 +18,8 @@ import { K, M as MX } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K,
 //   low (bullets fly over): T table, S sofa, c card table, P pool table, G gym bench, p plant
 // A level can add its own furniture letters (def.furn) and recolour the shared ones.
 
-import { virt, inputMode, glyph, controlsLine } from './input.js';
+import { virt, inputMode, glyph, controlsLine, onInputMode } from './input.js';
+import { hudRects as hudRectsOf, inRect, pullIn } from './hudavoid.js'; // edge arrows keep out of the HUD boxes (shared with js/hub.js)
 import { touchWords } from './mobile.js'; // key names in tips, objectives and banners become the touch buttons (playtest U4)
 import { transit } from './transit.js';
 import { LOOKS, bloody, cleanBlood, setHold, holdRecoil, holdPump } from './characters.js';
@@ -648,7 +649,11 @@ export function initMission(ctx) {
     const el = document.createElement('div'); el.textContent = txt; el.className = big ? 'nvPop big' : 'nvPop';
     el.style.cssText = `position:absolute;transform:translate(-50%,-100%);font:${big ? 18 : 12}px 'Press Start 2P',monospace;color:${col};text-shadow:2px 2px 0 #000,0 0 8px ${col};white-space:nowrap`;
     const n = pops.filter((q) => q.t < 0.6 && Math.hypot(q.p.x - at.x, q.p.z - at.z) < 2).length; // two callouts on one hit (COUNTER! and DUBBEL!) stack instead of printing over each other
-    popLayer.appendChild(el); pops.push({ el, p: new THREE.Vector3(at.x, 2.2, at.z), n, t: 0 });
+    const q = { el, p: new THREE.Vector3(at.x, 2.2, at.z), n, t: 0 }; popLayer.appendChild(el); pops.push(q); return q;
+  }
+  function ting(e) { // a burst on a tray shield: one TING that counts up, not a stack of them (four rose over the boss bar, playtest 2026-12-10 U2)
+    const f = e.userData.foe, q = f.ting; if (q && q.t < 0.9 && pops.includes(q)) { q.k++; q.el.textContent = 'TING! ×' + q.k; q.t = Math.min(q.t, 0.3); q.p.set(e.position.x, 2.2, e.position.z); return; }
+    f.ting = popup(e.position, 'TING!', '#e8a33d'); f.ting.k = 1;
   }
   const parts = [], partGeo = new THREE.BoxGeometry(1, 1, 1), bloodMs = [0x9a0a14, 0x7a0610, 0xc8141e].map((c) => new THREE.MeshBasicMaterial({ color: c }));
   const sparkM = new THREE.MeshBasicMaterial({ color: 0xffd880 }), woodM = new THREE.MeshBasicMaterial({ color: 0xb08050 }), shardM = new THREE.MeshBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.8 }), fireM = [0xffa020, 0xff6010, 0x3a3030].map((c) => new THREE.MeshBasicMaterial({ color: c }));
@@ -937,7 +942,7 @@ export function initMission(ctx) {
     const laser = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 1), laserM.clone()); laser.visible = false; laser.userData.kit = true; root.add(laser);
     const glint = new THREE.Sprite(glintM); glint.visible = false; glint.renderOrder = 5; glint.userData.kit = true; root.add(glint); // kit: a gunman's own, never merged or moved to the backdrop
     p.userData.foe = { id: i, spawn: [x, z, rot, w], room, boss: !!boss, type: type || null, wave: !!(opt && opt.wave), hand, laser, glint, skin, shirt, pers: ['rush', 'careful', 'normal'][i % 3], mass: FT ? FT.mass : boss ? 2.6 : 1 + (i % 3) * 0.15 };
-    p.userData.bubble = bubble(); p.add(p.userData.bubble); p.userData.bubble.position.set(0, 2.5, 0);
+    p.userData.bubble = bubble(); p.add(p.userData.bubble); p.userData.bubble.position.set(0, 2.5, 0); Object.assign(p.userData.bubble.userData, { crowd: true, boss: !!boss }); /* foes share three balloon slots, the boss first (js/balloons.js, playtest 2026-12-10 U2) */
     // Paravim extras: { shield: true } carries a copper tray that stops bullets from the front; { argue: 'a' } pairs up two who bicker (and see nothing)
     if (opt && opt.shield) { const sh = new THREE.Group(); const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 22), shieldM.clone()); sh.userData.tray = tray; /* his own copy: it reddens as it takes hits (R10) */ tray.rotation.x = Math.PI / 2; sh.add(tray);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 6, 22), shieldRimM); sh.add(rim); tray.userData.kit = rim.userData.kit = true; /* kit: the frame-rate merge would freeze the tray where he stood (R10) */ sh.position.set(0.05, 1.18, 0.44); sh.rotation.x = -0.75; sh.scale.setScalar(1.15); p.add(sh); /* tipped back and a bit bigger: from the top-down camera a disc, not an edge (R10) */ p.userData.foe.shieldM = sh; p.userData.foe.shieldK = true; }
@@ -1168,6 +1173,7 @@ export function initMission(ctx) {
     @media (max-width:820px),(max-height:500px){#nvHud{left:12px;bottom:10px}#nvHud .hp{font-size:16px}#nvHud .w{font-size:8px;margin-top:5px}#nvScore{font-size:13px;right:12px;top:58px}#nvScore .c{font-size:10px}#nvScore .l{font-size:7px}#nvBanner .b2{font-size:18px;padding:0 12px}#nvInv .box{padding:12px}#nvInv .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
     body.touch #nvHud{bottom:auto;top:calc(96px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
     @media (orientation:portrait){body.touch #nvThreat{left:auto;right:calc(12px + env(safe-area-inset-right));transform:none;top:calc(112px + env(safe-area-inset-top))}body.touch.in-heist #nvThreat{display:none!important}}
+    body.touch.in-heist #nvThreat{display:none!important}
     #nvInv .box{touch-action:pan-y;-webkit-overflow-scrolling:touch}
     #nvInv button{min-height:36px}
     #nvInv .foot{font:18px 'VT323',monospace;color:#9a86b6;margin-top:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -1190,7 +1196,9 @@ export function initMission(ctx) {
   reloadEl.innerHTML = '<div class="g"></div><div class="f"></div><div class="m"></div><div class="t"></div>';
   { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), id = g.createImageData(160, 160); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); grainEl.style.backgroundImage = `url(${c.toDataURL()})`; }
   let bannerT = 0;
-  function banner(a, b, t = 3, raw = '') { bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${touchWords(b || '')}${raw}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
+  let banArgs = null;
+  function banner(a, b, t = 3, raw = '') { banArgs = [a, b, raw]; bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${touchWords(b || '')}${raw}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
+  onInputMode(() => { if (bannerT > 0 && banArgs) banner(banArgs[0], banArgs[1], bannerT, banArgs[2]); }); // a banner drawn while a key was the last input kept "E grabs" after the next tap (playtest 2026-12-10 U7)
   // low ammo (gameplay audit R8): amber at a quarter of the magazine, red when empty, one click as it turns amber; on touch also
   // a big counter above the aim stick, where the firing thumb is (the weapon chip is on the other side of the screen)
   // where it came from (gameplay audit R2): a red arc on the side a hit came from (white for a helmet or plate), and an arrow on the
@@ -1222,8 +1230,7 @@ export function initMission(ctx) {
   // man standing under one (P2's boss, 7 m away under the objective), gets its arrow on the edge of that box instead.
   const marks = [], FEWHUD = ['objective', 'nvHud', 'nvBoss', 'nvThreat', 'nvScore', 'nvMap', 'shookitip', 'toast', 'tbW', 'tbR', 'tbE']; // the touch buttons too: the siege's crews walked in behind WISSEL / RELOAD / ACTIE (B4)
   const fewLeft = () => { if (!M.active || P.dead || ARR || HEIST || DEF || VISIT || R.results || wavePending()) return false; const n = alive().length; return n > 0 && n <= (LV.waveAt ?? 3); };
-  const hudRects = () => FEWHUD.map((id) => { const el = $(id), r = el && el.getBoundingClientRect(); if (!r || !r.width || !r.height) return null; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity > 0.1 ? r : null; }).filter(Boolean);
-  const inRect = (r, x, y, g) => x > r.left - g && x < r.right + g && y > r.top - g && y < r.bottom + g;
+  const hudRects = () => hudRectsOf(FEWHUD.map((id) => '#' + id)); // js/hudavoid.js, shared with the street's route arrow
   function dirTick(dt) {
     for (const q of arcs) if (q.t > 0) { q.t -= dt; q.d.style.opacity = Math.max(0, Math.min(1, q.t / 0.5)).toFixed(2); }
     let n = 0, nm = 0; const W = innerWidth, H = innerHeight, m = 40, c = toScreen(player.position.x, 1, player.position.z, {}), few = fewLeft(); let hr = null; const HR = () => hr || (hr = hudRects());
@@ -1232,8 +1239,7 @@ export function initMission(ctx) {
       if (on && !under) { if (few) { let mk = marks[nm]; if (!mk) { mk = document.createElement('div'); mk.className = 'mk'; dirEl.appendChild(mk); marks.push(mk); } const h = toScreen(e.position.x, 2.2, e.position.z, {}); mk.style.display = 'block'; mk.style.left = h.x + 'px'; mk.style.top = h.y + 'px'; nm++; } continue; } // on screen: you can see him
       let dx = s.x - c.x, dy = s.y - c.y; if (s.behind) { dx = -dx; dy = -dy; }
       let k = under ? 1 : Math.min((dx > 0 ? W - m - c.x : c.x - m) / Math.abs(dx || 1e-6), (dy > 0 ? H - m - c.y : c.y - m) / Math.abs(dy || 1e-6));
-      for (const r of HR()) if (inRect(r, c.x + dx * k, c.y + dy * k, 22) && !inRect(r, c.x, c.y, 22)) { // the arrow would sit under the HUD: pull it back to the box's edge
-        const t = Math.max(dx ? Math.min((r.left - 22 - c.x) / dx, (r.right + 22 - c.x) / dx) : -Infinity, dy ? Math.min((r.top - 22 - c.y) / dy, (r.bottom + 22 - c.y) / dy) : -Infinity); if (t > 0 && t < k) k = t; }
+      k = pullIn(HR(), c.x, c.y, dx, dy, k); // the arrow would sit under the HUD: pull it back to the box's edge
       let el = edges[n]; if (!el) { el = document.createElement('div'); el.className = 'edge'; dirEl.appendChild(el); edges.push(el); }
       el.style.display = 'block'; el.style.left = (c.x + dx * k) + 'px'; el.style.top = (c.y + dy * k) + 'px'; el.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`; el.style.borderBottomColor = !chase ? '#ffd23a' : f.aiming ? '#ff3a3a' : '#ffb020';
       if (++n >= 8) break; }
@@ -1330,7 +1336,7 @@ export function initMission(ctx) {
   const DS = { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [], boxes: [], marks: [] };
   const DOOR_NAME = { front: 'the front shutter', bay: 'the loading bay', side: 'the side door' };
   const ENTRANCES = { front: { cells: [7, 15, 10, 15], drum: [11, 13] }, bay: { cells: [24, 15, 26, 15], drum: [23, 13] }, side: { cells: [29, 11, 29, 12], drum: [28, 12] } };
-  const defEl = document.createElement('div');
+  const defEl = document.createElement('div'); defEl.id = 'nvDef';
   defEl.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;display:none;font-family:"Press Start 2P",monospace;font-size:11px;color:#fff;text-shadow:2px 2px 0 #000;text-align:center;pointer-events:none';
   document.body.appendChild(defEl);
   function defendClear() {
@@ -1407,7 +1413,7 @@ export function initMission(ctx) {
     }
     const safe = DS.naks.filter((n) => !n.lost).length;
     defEl.style.display = 'block';
-    defEl.innerHTML = `SPICE WAR · ${DS.wave < 0 ? 'GET READY' : `WAVE ${DS.wave + 1}/${DS.waves.length}`}<div style="margin-top:6px;color:#a9c46a">${DS.naks.length ? `NAKNIKIM SAFE ${safe}/${DS.naks.length}` : 'NO NAKNIKIM TO PROTECT'}</div>`;
+    defEl.innerHTML = `${document.body.classList.contains('touch') ? '' : 'SPICE WAR · '}${DS.wave < 0 ? 'GET READY' : `WAVE ${DS.wave + 1}/${DS.waves.length}`}<div style="margin-top:6px;color:#a9c46a">${DS.naks.length ? `NAKNIKIM SAFE ${safe}/${DS.naks.length}` : 'NO NAKNIKIM TO PROTECT'}</div>`;
   }
   function defendEnd(win) {
     if (DS.over) return; DS.over = true;
@@ -1579,7 +1585,8 @@ export function initMission(ctx) {
     // (phones: js/input.js stackLeft() places this strip, 2026-11-28 phone pass)
     const bagN = HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:')).length + (HS.bag.includes('grill') ? (HEIST.cap || 3) - 1 : 0); // paperwork never fills the bag
     const loudTxt = HS.failed ? (HEIST.kind === 'spook' ? 'CONTRACT BLOWN' : HEIST.kind === 'blokaas' ? 'GESNAPT' : 'ALARM!') : 'ALARM!';
-    heistEl.innerHTML = `NACHTKLUS · ${HEIST.title || ''}<div class="hbar" style="margin:6px auto 0;width:220px;height:10px;border:2px solid #000;background:#1e140c"><div style="height:100%;width:${a}%;background:${col}"></div></div><div style="margin-top:4px;color:${col}">${HS.loud ? loudTxt : 'ALARM ' + a + '%'}</div><div style="margin-top:6px;color:#ffd23a">BAG ${bagN}/${HEIST.cap || 3} · IN THE VAN ${HS.banked.length}${HS.cash ? ' · CASH W ' + HS.cash : ''}</div>${job ? `<div style="margin-top:6px;color:#e8c27a">${job}</div>` : ''}${gem}`;
+    const tab = document.body.classList.contains('touch') && innerWidth > 820 && innerHeight > 500; // a tablet: one slim block at the top centre, the title once (playtest 2026-12-10 U1)
+    heistEl.innerHTML = `${tab ? '' : `NACHTKLUS · ${HEIST.title || ''}`}<div class="hbar" style="margin:${tab ? 0 : 6}px auto 0;width:220px;height:10px;border:2px solid #000;background:#1e140c"><div style="height:100%;width:${a}%;background:${col}"></div></div><div style="margin-top:4px;color:${col}${tab ? ';display:inline' : ''}">${HS.loud ? loudTxt : 'ALARM ' + a + '%'}</div>${tab ? '<span> · </span>' : ''}<div style="margin-top:6px;color:#ffd23a${tab ? ';display:inline' : ''}">BAG ${bagN}/${HEIST.cap || 3} · IN THE VAN ${HS.banked.length}${HS.cash ? ' · CASH W ' + HS.cash : ''}</div>${job ? `<div style="margin-top:6px;color:#e8c27a">${job}</div>` : ''}${gem}`;
   }
   function heistGrab() { // E near the special item, a crate or the safe
     if (stealthUse()) return true; // takedown, bug, fuse box first: E near a dropped gun must not pick it up instead
@@ -2655,7 +2662,7 @@ export function initMission(ctx) {
     const k = s.done || P.dead ? 0 : boss ? 3 : S.mode === 'combat' ? 2 : search ? 1 : 0;
     if (k !== threatK) { threatK = k; const lab = ['RUSTIG', 'ONRAAD', 'GEVECHT', 'BAAS'][k];
       threatEl.innerHTML = lab + [1, 2, 3].map((i) => `<span class="pip${i <= k ? ' on' + Math.min(3, k) : ''}"></span>`).join(''); }
-    threatEl.style.display = M.active && !ARR ? 'block' : 'none';
+    threatEl.style.display = M.active && !ARR && !DEF ? 'block' : 'none'; // a siege: SPICE WAR · WAVE sits where the pill is (playtest 2026-12-10 U1); a touch heist hides it in CSS (body.in-heist)
     // boss bar
     const bf = bossE && bossE.userData.foe, key = bf ? `${bf.id}:${bf.hp}:${bf.phase}` : '';
     if (key !== bossKey) { bossKey = key;
@@ -2687,7 +2694,7 @@ export function initMission(ctx) {
         { k: 'home', t: 'Drive home with the haul', st: bank && !bag ? 'now' : 'next' }] }; }
     const S = [], total = R.foes || 1, left = alive().length + pendingN(), down = Math.max(0, total - left);
     const head = REMIX ? (REMIX.daily ? `DAILY · ${REMIX.m.name}` : REMIX.retake ? `TAKE IT BACK · ${area}` : `REMIX · ${REMIX.m.name}`) : R.revisit ? `${area} · YOURS` : `RAID · ${area}`;
-    const note = CROWD && !R.revisit ? (CROWD.k < 0.8 ? 'rustig: part of the crew is out' : CROWD.k > 0.95 ? 'druk: the whole crew is in' : '') : '';
+    const note = CROWD && !R.revisit ? (CROWD.k < 0.8 ? 'dun bezet: part of the crew is out' : CROWD.k > 0.95 ? 'volle bak: the whole crew is in' : '') : ''; // not rustig/druk: RUSTIG is the threat pill's word, right beside it (playtest 2026-12-10 U7)
     const crates = lootCrates.filter((l) => l.c.visible || l.taken), taken = crates.filter((l) => l.taken).length;
     const fl = R.flee, out = { k: 'out', t: 'Back to the Oofmobiel (E)', st: R.cleared && !R.results ? 'now' : 'next', n: fl && fl.t > 0 ? `${Math.floor(fl.t / 60)}:${String(Math.ceil(fl.t) % 60).padStart(2, '0')}` : '', sub: fl ? (fl.t > 0 ? `Politie on its way: be gone in time for +W ${fl.bonus}` : 'The politie is here. Just drive.') : '', hot: !!(fl && fl.t > 0 && fl.t < 12) };
     if (R.revisit) {
@@ -2782,7 +2789,8 @@ export function initMission(ctx) {
     heistTick(dt); storeyTick(); defendTick(dt); waveTick(dt); parkTick(dt); navTick(dt); storyTick();
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i]; p.t += dt;
-      const v = p.p.clone().project(camera); p.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; p.el.style.top = ((1 - v.y) / 2 * innerHeight - 34 - p.n * 22 - p.t * 24) + 'px'; // above the head in pixels, not on him: the camera is near top-down, so world height hardly lifts it (playtest U3) p.el.style.opacity = Math.min(1, 2.2 - p.t * 1.6);
+      const v = p.p.clone().project(camera); p.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; p.el.style.top = ((1 - v.y) / 2 * innerHeight - 34 - p.n * 22 - p.t * 24) + 'px'; // above the head in pixels, not on him: the camera is near top-down, so world height hardly lifts it (playtest U3)
+      p.el.style.opacity = Math.min(1, 2.2 - p.t * 1.6); // was inside the comment above since U3, so popups never faded
       if (p.t > 1.4) { p.el.remove(); pops.splice(i, 1); }
     }
     P.last.copy(player.position);
@@ -2853,7 +2861,7 @@ export function initMission(ctx) {
         const dir = [b.dx, b.dz];
         if (b.byPlayer) {
           for (const e of enemies) { const f = e.userData.foe; if (!e.visible || b.hit.has(e)) continue;
-            if (f.alive) { const r = f.down > 0 ? 0.5 : 0.42; if (Math.hypot(e.position.x - nx, e.position.z - nz) < r) { if (shieldBlocks(e, b)) { sparks(nx, 1.1, nz, undefined, 8); popup(e.position, 'TING!', '#e8a33d'); sfx('thud'); shieldHit(e, b, dir); gone = true; break; } if (tryDodge(e, b)) continue; R.hits++; if (b.shot && !b.shot.hit) { b.shot.hit = true; R.hitShots++; } b.hit.add(e); if (WD[b.id] && WD[b.id].weak && !f.boss && f.down <= 0 && !f.grazed) { f.grazed = 1; stagger(e, dir); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); popup(e.position, 'WINGED!', '#ffd36b'); } else if (f.down > 0) killEnemy(e, b.id, dir); else { const d = bulletDmg(b, e); if (d > 0) hitEnemy(e, b.id, dir, d); } markHit(e, !f.alive); if (--b.pierce <= 0) { gone = true; break; } } }
+            if (f.alive) { const r = f.down > 0 ? 0.5 : 0.42; if (Math.hypot(e.position.x - nx, e.position.z - nz) < r) { if (shieldBlocks(e, b)) { sparks(nx, 1.1, nz, undefined, 8); ting(e); sfx('thud'); shieldHit(e, b, dir); gone = true; break; } if (tryDodge(e, b)) continue; R.hits++; if (b.shot && !b.shot.hit) { b.shot.hit = true; R.hitShots++; } b.hit.add(e); if (WD[b.id] && WD[b.id].weak && !f.boss && f.down <= 0 && !f.grazed) { f.grazed = 1; stagger(e, dir); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); popup(e.position, 'WINGED!', '#ffd36b'); } else if (f.down > 0) killEnemy(e, b.id, dir); else { const d = bulletDmg(b, e); if (d > 0) hitEnemy(e, b.id, dir, d); } markHit(e, !f.alive); if (--b.pierce <= 0) { gone = true; break; } } }
             else if (Math.hypot(e.position.x - nx, e.position.z - nz) < 0.45) { b.hit.add(e); rag.poke(e, FORCE[b.id] || 4, dir); const kk = (FORCE[b.id] || 4) * 0.45 / f.mass; f.vx += b.dx * kk; f.vz += b.dz * kk; f.spin = (f.spin || 0) + rnd(-2, 2); bloodBurst(e.position, dir, 8, 2.5, 0.3); floorDecal(nx + b.dx * 0.4, nz + b.dz * 0.4, rnd(0.3, 0.5), Math.random() * 6); } }
         } else if (!P.dead && Math.hypot(player.position.x - nx, player.position.z - nz) < 0.38) { hurtPlayer(dir, b.id); gone = true; }
       }

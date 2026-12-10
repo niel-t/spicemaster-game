@@ -247,7 +247,7 @@ export function createTop10(deps) {
   document.head.appendChild(css);
   const card = document.createElement('div'); card.id = 't10card'; document.body.appendChild(card);
   ['pointerdown', 'mousedown', 'touchstart', 'wheel'].forEach((ev) => card.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
-  let pending = null, cardOpen = false;
+  let pending = null, cardOpen = false, shown = null;
   const mv = (x) => (x.nw ? '<span class="t10-nw">NIEUW</span>' : !x.prev ? '' : x.prev > x.pos ? `<span class="t10-up">▲${x.prev - x.pos}</span>` : x.prev < x.pos ? `<span class="t10-dn">▼${x.pos - x.prev}</span>` : '<span style="color:#a08a6a">=</span>');
   function listHTML(rows, opts = {}) {
     const top = rows.slice(0, 10), me = rows.find((x) => x.id === 'eddy');
@@ -255,7 +255,7 @@ export function createTop10(deps) {
     return `<table class="t10-list">${top.map(tr).join('')}${me && me.pos > 10 ? `<tr><td colspan="4" style="text-align:center;color:#a08a6a">…</td></tr>${tr(me)}` : ''}</table>`;
   }
   function showCard() {
-    const r = pending; pending = null; if (!r) return; cardOpen = true; state.inPC = true;
+    const r = shown = pending; pending = null; if (!r) return; cardOpen = true; state.inPC = true;
     const c = comments(r), head = r.pos === 1 ? 'Eddy Jr. is nummer één!' : !r.was ? (r.pos <= 10 ? `Eddy Jr. enters at number ${r.pos}` : `Eddy Jr. in the paper: number ${r.pos}`) : r.pos < r.was ? `Eddy Jr. climbs to number ${r.pos}` : r.pos > r.was ? `Eddy Jr. slips to number ${r.pos}` : `Eddy Jr. holds number ${r.pos}`;
     card.innerHTML = `<div class="t10-h"><div class="t10-k">Krant voor het Kaasvolk · Kaasland Top 10 · week ${r.wk}</div><div class="t10-t">${head}</div></div><div class="t10-b">
       ${listHTML(r.rows)}
@@ -267,6 +267,7 @@ export function createTop10(deps) {
     card.style.display = 'block'; if (deps.beep) { deps.beep(659, 0.08, 'triangle', 0.05); setTimeout(() => deps.beep(988, 0.12, 'triangle', 0.05), 120); }
     card.querySelector('.ok').onclick = () => closeCard(false); card.querySelector('.go').onclick = () => closeCard(true);
   }
+  function defer() { if (!cardOpen) return; cardOpen = false; card.style.display = 'none'; if (!pending) pending = shown; } // the PC opened over it: back in the queue until the PC is shut (playtest 2026-12-10 U4)
   function closeCard(krant) { if (!cardOpen) return; cardOpen = false; card.style.display = 'none'; state.inPC = false; if (krant && deps.openKrant) deps.openKrant(); }
 
   // ---------------------------------------------------------------- the Dagdoel row in Shooki's card (js/vandaag.js)
@@ -327,5 +328,5 @@ export function createTop10(deps) {
   const sellBias = () => (live() ? stickerOf(S().pos) : 1);
   const isOpen = () => cardOpen;
   function escape() { if (cardOpen) { closeCard(false); return true; } return false; }
-  return { ensure: S, sold, onDay, update, publish, projection, rollDD, settleDD, vandaagHTML, stories, paperBox, html, sellBias, isOpen, escape, comments, RIVALS, get pending() { return pending; } };
+  return { ensure: S, sold, onDay, update, publish, projection, rollDD, settleDD, vandaagHTML, stories, paperBox, html, sellBias, isOpen, escape, defer, comments, RIVALS, get pending() { return pending; } };
 }
