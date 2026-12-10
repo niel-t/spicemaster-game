@@ -1895,12 +1895,14 @@ export function initMission(ctx) {
     const r = rng32(opt.seed ^ 0x9e3779b9), m = REMIX_MODS[opt.mod] || REMIX_MODS.normaal;
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const grunts = enemies.map((e, i) => i).filter((i) => !enemies[i].userData.foe.boss && !enemies[i].userData.foe.type && !enemies[i].userData.foe.wave);
-    const spots = shuffle(grunts.map((i) => enemies[i].userData.foe.spawn));
+    const movers = grunts.filter((i) => !enemies[i].userData.foe.argueK); // an arguing pair keeps its own two spots: shuffled apart, each bickered with a man across the floor (B2)
+    const spots = shuffle(movers.map((i) => enemies[i].userData.foe.spawn));
     const arms = shuffle(grunts.map((i) => enemies[i].userData.foe.spawn[3]));
     const place = {}, weapons = {}, keep = new Set(enemies.map((e, i) => i).filter((i) => !grunts.includes(i)));
     const nKeep = Math.round(grunts.length * (m.keep[0] + r() * (m.keep[1] - m.keep[0])));
-    grunts.forEach((i, k) => { place[i] = spots[k]; let w = arms[k]; if (m.guns && r() < m.guns) w = w === 'makarov' ? 'shotgun' : 'makarov'; weapons[i] = w; });
-    for (const i of shuffle(grunts.slice()).slice(0, nKeep)) keep.add(i);
+    grunts.forEach((i, k) => { const s = movers.indexOf(i); if (s >= 0) place[i] = spots[s]; let w = arms[k]; if (m.guns && r() < m.guns) w = w === 'makarov' ? 'shotgun' : 'makarov'; weapons[i] = w; });
+    const units = new Map(); for (const i of grunts) { const a = enemies[i].userData.foe.argueK, g = a ? 'a:' + a : 'i:' + i; if (!units.has(g)) units.set(g, []); units.get(g).push(i); } // and comes in or stays out as one: a lone arguer sees normally (B2)
+    let kept = 0; for (const u of shuffle([...units.values()])) if (Math.abs(kept + u.length - nKeep) < Math.abs(kept - nKeep)) { u.forEach((i) => keep.add(i)); kept += u.length; }
     const loot = new Set(shuffle(lootCrates.map((l, i) => i)).slice(0, Math.min(3, lootCrates.length)));
     return { ...opt, m, place, weapons, keep, loot };
   }
@@ -1913,8 +1915,11 @@ export function initMission(ctx) {
   function rollCrowd(id, td) {
     const day = (LV.busy || (DAY_BUSY.has(id) ? 'day' : 'night')) === 'day', k = day ? 1 - 0.4 * td.n : 0.6 + 0.4 * td.n, r = rng32(hashStr(id + '#drukte'));
     const pool = enemies.map((e, i) => i).filter((i) => { const f = enemies[i].userData.foe; return !f.boss && !f.type && !f.wave && (!REMIX || REMIX.keep.has(i)); });
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const off = new Set(pool.slice(0, Math.round(pool.length * (1 - k)))), who = LV.factionName || 'Lampas';
+    // a bickering pair (same argueK) and the tray shields of one room (Kasbah's shield wall) stay home or come in together: a man left alone stops arguing and sees (playtest 2026-12-10 B2)
+    const units = new Map(); for (const i of pool) { const f = enemies[i].userData.foe, g = f.argueK ? 'a:' + f.argueK : f.shieldK ? 's:' + f.room : 'i:' + i; if (!units.has(g)) units.set(g, []); units.get(g).push(i); }
+    const us = [...units.values()]; for (let i = us.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [us[i], us[j]] = [us[j], us[i]]; }
+    const off = new Set(), want = Math.round(pool.length * (1 - k)), who = LV.factionName || 'Lampas';
+    for (const u of us) if (Math.abs(off.size + u.length - want) < Math.abs(off.size - want)) u.forEach((i) => off.add(i)); // the same head count as before, near enough
     const note = k < 0.8 ? (day ? `<b>After hours</b>: the day shift went home, only part of the ${who} crew is in.` : `<b>Quiet hour</b>: the place only fills up after dark, part of the ${who} crew is not in yet.`) : k > 0.95 ? (day ? '<b>Working hours</b>: the whole crew is on the floor.' : '<b>Busy night</b>: the place is full, the whole crew is in.') : '';
     return { k, off, note, day };
   }
@@ -1948,8 +1953,8 @@ export function initMission(ctx) {
       if (f.type && FOE_TYPES[f.type].phase2) f.dodge = FOE_TYPES[f.type].dodge;
       f.hpX = 1; if (bossy(f)) { const old = f.type ? FOE_TYPES[f.type].hp : 1 + (LV.foeHp || 1), nu = (f.type ? BOSS_HP[f.type] : BOSS_HP.gen[LV.foeHp || 1]) || old * 5; f.hpX = nu / old; f.hp = Math.round(f.hp * f.hpX); } // R5: boss hp from BOSS_HP (New Game+ scales with it)
       f.hp0 = f.hp; // the boss bar's length
-      setFoeWeapon(e, off || pend ? null : w);
-      e.position.set(OX + x, 0, Z0 + z); f.post = [OX + x, Z0 + z]; f.envDown = false; e.rotation.y = r; e.visible = !off && !pend; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = f.glint.visible = false; f.grazed = 0; f.blind = 0;
+      setFoeWeapon(e, off || pend || f.reserve ? null : w);
+      e.position.set(OX + x, 0, Z0 + z); f.post = [OX + x, Z0 + z]; f.envDown = false; e.rotation.y = r; e.visible = !off && !pend && !f.reserve /* a held-back reserve stays hidden: visible and not alive, the guards next to him found a "body" (Sumaksteeg's arguing pair broke at t=0.05 s, B2) */; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = f.glint.visible = false; f.grazed = 0; f.blind = 0;
     }
     for (const it of items) root.remove(it.g, it.ring); items.length = 0;
     if (!VISIT) for (const t of tableGuns) { dropItem(t.id, new THREE.Vector3(t.x, 0, t.z)); const it = items[items.length - 1]; if (!it) continue; it.rest = t.y; it.g.position.y = t.y; it.g.rotation.y = t.ry; it.age = 2; } // the guns lying on the tables
@@ -3304,7 +3309,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
   M.debugWave = () => ({ time: +R.time.toFixed(2), fired: WV.fired, arrived: WV.arrived, t: +WV.t.toFixed(1), pending: pendingN(), room: navRoom, arrow: arrow.visible, left: alive().length, cleared: R.cleared, results: R.results, flee: R.flee ? +R.flee.t.toFixed(1) : null, tasks: tasksLeft() });
   M.debugTasks = () => tasks.map((t) => ({ label: typeof t.label === 'function' ? t.label() : t.label, done: !!t.done, optional: !!t.optional, x: +t.pos.x.toFixed(1), z: +t.pos.z.toFixed(1) })); M._doTask = (i) => doTask(tasks[i]);
-  M.shieldFoes = () => enemies.filter((e) => e.userData.foe.shieldK && !e.userData.foe.paraSkip).length; M.SHIELD = SHIELD; // Shooki's tray-shield tip (R10, js/main.js)
+  M.shieldFoes = () => enemies.filter((e) => { const f = e.userData.foe; return f.shieldK && !f.paraSkip && (f.alive || f.pend || f.res); }).length; /* only trays that are in: not the crew roll's men at home (B2) */ M.SHIELD = SHIELD; // Shooki's tray-shield tip (R10, js/main.js)
   M.BOSS_HP = BOSS_HP; // for the TTK probe (R5)
   M.debugClear = () => { for (const e of enemies) e.userData.foe.alive = false; R.score = R.score || 9000; results(); };
   buildLevel(spekbuurt); // Mission 1 is built up front (as before); other levels replace it when they're launched
