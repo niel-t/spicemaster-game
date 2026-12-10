@@ -520,13 +520,13 @@ export function createRingweg(deps) {
     if (vr.kind === 'afrit' && R.prevRoad === vr && LT.r === 'r' && R.prevS < vr.L - KHW - 4.5 && R.s >= vr.L - KHW - 4.5 && hooks.red) hooks.red();
     R.prevS = R.s; R.prevRoad = vr;
     // what the van reached: the gate of a quarter, or the end of a motorway
-    if (vr.kind === 'cross') { const X = vr.X; if (X.e.road && R.s > vr.L - (deps.gateAt ? deps.gateAt(X.e) : 9)) { R.on = false; return { type: 'gate', exit: X.e }; } if (X.e.kind === 'K' && R.s < 12) { R.on = false; return { type: 'motorway', exit: X.e }; } }
+    if (vr.kind === 'cross') { const X = vr.X, a = at(vr, R.s), out = Math.sin(B.h) * a.tx + Math.cos(B.h) * a.tz < 0; /* facing away from the gate: just out of a quarter (js/naad.js gateAt) */ if (X.e.road && R.s > vr.L - (deps.gateAt ? deps.gateAt(X.e, out) : 9)) { R.on = false; return { type: 'gate', exit: X.e }; } if (X.e.kind === 'K' && R.s < 12) { R.on = false; return { type: 'motorway', exit: X.e }; } }
     return null;
   }
   // ---- where to next (the yellow light, the HUD, and the test autopilot): the end of the stretch the van is on
   function guide() { const g = guide0(); if (!g || !A.on) return g; const o = { ...g }; [o.x, o.z] = wOf(g.x, g.z); if (g.next) { o.next = { ...g.next }; [o.next.x, o.next.z] = wOf(g.next.x, g.next.z); } return o; }
   function guide0() {
-    if (!R.cur || !R.trip) return null; const r = R.cur, T = R.trip, XT = EXITS.find((q) => q.e === T.exit), goalEnd = (K) => (K.X.e.kind === 'K' ? 12 : K.L - 9);
+    if (!R.cur || !R.trip) return null; const r = R.cur, T = R.trip, XT = EXITS.find((q) => q.e === T.exit), goalEnd = (K) => (K.X.e.kind === 'K' ? 12 : K.L - (deps.gateAt ? deps.gateAt(K.X.e) : 9)), RING_IN = 2.5; // the HUD counts to where the gate triggers (update0), the yellow ring stands RING_IN past it: stopped on the ring is arrived (playtest 2026-12-10 B1)
     const P = (road, s, d = 0) => { const p = pos(road, s, d); return { x: p[0], z: p[1] }; };
     if (r.kind === 'ring') { const ramp = XT.ramps['afrit' + r.dir], p0 = at(ramp, 0), sg = near(r, p0.x, p0.z, null).s, d = ahead(r, R.s, sg);
       if (d < 0 && d > -(PAR + 70)) return { road: r, s: R.s, way: 1, dist: 0, ...P(ramp, -d + 25), next: P(ramp, -d + 45), label: `afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: CHW - 2.5 - LANE / 2 }; // alongside the uitvoegstrook: keep pointing into it
@@ -540,7 +540,7 @@ export function createRingweg(deps) {
     if (r.kind === 'oprit') { const c = CWAY[r.dir], e = at(r, r.L), sc = near(c, e.x, e.z, null).s; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(c, sc + 30, CHW - 2.5 - LANE / 2), next: P(c, sc + 50, CHW - 2.5 - LANE / 2), label: 'A10', lane: 0 }; }
     // a crossing road: on to the gate if this is the one, else to the oprit that goes the right way round
     const X = r.X;
-    if (X === XT) { const sg = goalEnd(r), way = sg > R.s ? 1 : -1; return { road: r, s: sg, way, dist: Math.abs(sg - R.s), ...P(r, sg, way * (KLANE + 0.25)), next: P(r, sg, way * (KLANE + 0.25)), label: exName(T.exit), lane: way * (KLANE / 2 + 0.25 + KLANE), goal: true }; }
+    if (X === XT) { const sg = goalEnd(r), way = sg > R.s ? 1 : -1, sr = X.e.kind === 'K' ? sg : Math.min(r.L - 0.5, sg + RING_IN); return { road: r, s: sg, way, dist: Math.abs(sg - R.s), ...P(r, sr, way * (KLANE + 0.25)), next: P(r, sr, way * (KLANE + 0.25)), label: exName(T.exit), lane: way * (KLANE / 2 + 0.25 + KLANE), goal: true }; }
     const dir = X.e === T.from.e || X.e === T.from ? T.dir : shorter(X, XT), sJ = X.sJ[dir], way = sJ > R.s ? 1 : -1, op = X.ramps['oprit' + dir];
     return { road: r, s: sJ - way * 5, way, dist: Math.abs(sJ - R.s), ...P(op, 12), next: P(op, 24), label: `oprit A10 → ${nextOn(dir, X.s + dir * RAMP, 1).map((q) => `${exLabel(q.X.e)} ${exName(q.X.e)}`)[0] || ''}`, lane: way * (KLANE / 2 + 0.25 + KLANE), slow: 9 };
   }
@@ -559,7 +559,7 @@ export function createRingweg(deps) {
   const shorter = (A, B2) => (wrap(B2.s - A.s) <= C.L / 2 ? 1 : -1);
   // what the HUD says
   function hud() {
-    if (!R.cur) return ''; const r = R.cur, fmt = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.max(0, Math.round(d / 10) * 10)} m`), tag = (e) => (e.kind === 'K' ? `<span class="an">${e.hw}</span>` : `<span class="an" style="background:#14499a">${e.id}</span>`), g = guide();
+    if (!R.cur) return ''; const r = R.cur, fmt = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${d < 9.5 ? Math.max(0, Math.ceil(d)) : Math.round(d / 10) * 10} m`), tag = (e) => (e.kind === 'K' ? `<span class="an">${e.hw}</span>` : `<span class="an" style="background:#14499a">${e.id}</span>`), g = guide();
     if (r.kind === 'ring') { const sR = ringS(r, R.s), nx = nextOn(r.dir, sR, 3), mine = R.trip && nx.find((q) => q.X.e === R.trip.exit); return `<span class="an">A10</span> ${nx.map((q) => `${tag(q.X.e)} ${fmt(q.d - RAMP)}`).join(' · ')}${R.trip && !mine ? ` · <small>jouw afrit: ${exLabel(R.trip.exit)} ${exName(R.trip.exit)}</small>` : ''}`; }
     if (r.kind === 'cross') return `${r.X.e.kind === 'K' ? `<span class="an">${r.X.e.hw}</span>` : `${tag(r.X.e)} ${r.X.e.street} · <b>80</b>`} · ${g ? `${g.label} ${fmt(g.dist)}` : ''}`;
     return `${r.name} · ${g ? g.label : ''}`;

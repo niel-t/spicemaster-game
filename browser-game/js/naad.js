@@ -91,7 +91,7 @@ export function createNaad(deps) {
     if (key === 'home') { deps.home.arrive(sm, res); return; }
     if (ghostKey === key) ghostKey = null; wijk.enter(key, { seam: sm, target: res.target || null });
   }
-  const gateAt = (e) => { const rw = ring(), g = rw && rw.gateOf(e); return g && anchorKey === g.key && canStitch(g.key) ? 0.3 : 9; }; // js/ringweg.js: where a gate counts as reached
+  const gateAt = (e, out) => { const rw = ring(), g = rw && rw.gateOf(e); return g && anchorKey === g.key && canStitch(g.key) ? (out ? 0.3 : 5) : 9; }; // js/ringweg.js: where a gate counts as reached. Stitched, heading in: 5 m short of the seam, so a van stopped on the yellow ring (2.5 m past this, js/ringweg.js guide) has arrived, and still inside the town's rect (8 m) and the kade's neck clamp (6 m), so the hand-over moves nothing (playtest 2026-12-10 B1: was 0.3 for both, the ring sat at 9). out (facing away from the quarter): 0.3, or a van that just left (out() at 1.2 m) would be handed straight back
   const seamGate = (e) => { const rw = ring(), g = rw && rw.gateOf(e); return g && anchorKey === g.key && canStitch(g.key) ? g.key : null; };
   function hide() { if (rit.active) return; if (shown) show(false); if (anchorKey) anchorTo(null, false); if (ghostKey) ghost(null); } // a raid: its level stands at x 300, where the Eddylaan would be drawn
   return { tick, hide, arrive, gateAt, seamGate, ready: () => !!ring(), get anchor() { return anchorKey; }, get ghost() { return ghostKey; } };

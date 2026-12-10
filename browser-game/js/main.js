@@ -4420,7 +4420,7 @@ function onFlitsboete(base, kind, F) {
 const oofDrive = createRit({ fineMul: () => fineMul(rankNow()), makeHandhaver: () => makeHandhaver(), personSay: (q, t, c, n) => personBubble(q, t, c, n || 'BOA'), cjib: (amt, label) => { if (cjibPost) cjibPost.issue('parkeer', amt, label); else bills.parkFine(amt, label); }, onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
   makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), makeVan: () => oof.clone(true), passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt),
   get fiets() { return fiets; }, oof, oofSolid, buurt: () => buurt, setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(),
-  gateAt: (e) => (naad ? naad.gateAt(e) : 9), seamGate: (e) => (naad ? naad.seamGate(e) : null), seamArrive: (res) => { if (naad) { naad.arrive(res); syncVans(); } }, // (2026-12-09) js/naad.js
+  gateAt: (e, out) => (naad ? naad.gateAt(e, out) : 9), seamGate: (e) => (naad ? naad.seamGate(e) : null), seamArrive: (res) => { if (naad) { naad.arrive(res); syncVans(); } }, // (2026-12-09) js/naad.js
   exit: { get x() { return Math.min(213, WALK.x1 - 3); }, z: RC + 1.5 }, blockedStart: () => !!(mission && mission.active) || !!(fiets && fiets.riding()) });
 { const start0 = oofDrive.start; oofDrive.start = (o) => { // today's weather rides along: wet or frozen roads slide (js/kaasweer.js)
   const g = world ? world.grip() : 1; start0({ grip: g, ...o });
@@ -5124,6 +5124,7 @@ function homeArrive(sm) { // off the Eddylaan onto the kade: the same van, the s
   fiets.mount(oofVeh); if (fiets.current === oofVeh) Object.assign(oofVeh.B, { x: sm.x, z: sm.z, h: sm.h, hp: sm.h, v: sm.v || 0, vh: sm.vh ?? sm.h, yr: sm.yr || 0, sa: sm.sa || 0 });
   seamSwap = false; oofT = 0; opritAsk = false;
   if (buurt) buurt.setPoint(OOF_BAY.x, OOF_BAY.z + 3, 'Eddy & Zn');
+  $('area').textContent = `KAASLAND · ${(roam ? roam.regionAt(sm.x) : 'Kipkruidenkwartier').toUpperCase()}`; // the town it left set its own name; js/roam.js only writes on a change of region (playtest 2026-12-10 B8)
 }
 function townDepart(key, dest, sm) { // out of a district town onto its stadsroute: to where the oprit menu said, or just a drive
   const W = wijk.WIJKEN, from = W[key].name, home = dest === 'home';
