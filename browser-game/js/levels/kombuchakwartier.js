@@ -110,12 +110,12 @@ export default eastSide({
     bossDown: ['FERMENTEUR FLOOR IS DOWN', 'Over-fermented.'],
     tips: ['Tray shields stop bullets from the front until they buckle. He turns slow: walk round him, or grenade him.', 'Copper tanks burst like red barrels. Keep your distance when you shoot one.', 'The lab window looks out on the hall. Floor sees you coming.', 'Booths and tables in the lounge don\'t stop bullets.'],
   },
-  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, floorW, T, WALL_H, neonRect, signTex, canvasTex, spill }) {
+  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, front, floorW, T, WALL_H, neonRect, signTex, canvasTex, spill }) {
     const ticks = [];
     const sign = (t, w, h, bg, fg, x, y, z, ry = 0, size = 60) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTex([{ t, size }], bg, fg, 512, Math.round(512 * h / w)) })); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); return m; };
     floorW(OX - 14, OX + W + 14, 0, 2.6, T.paving, 1.5); floorW(OX - 14, OX + W + 14, 2.6, 7.6, T.asphalt, 4);
     // the tall brick gable over the bar, the shop sign
-    for (let s = 0; s < 4; s++) box(12 - s * 3, 1.1, 0.6, lam({ color: 0x7a3a2a }), OX + 6.5, WALL_H + 0.55 + s * 1.1, Z0 + 23.4, root, false);
+    { const gf = front(); for (let s = 0; s < 4; s++) box(12 - s * 3, 1.1, 0.6, lam({ color: 0x7a3a2a }), OX + 6.5, WALL_H + 0.55 + s * 1.1, Z0 + 23.4, gf, false); } // front(): fades while Eddy stands behind it (playtest U8)
     sign('KOMBUCHA COLLECTIEF', 6, 0.55, '#0a140c', '#f3e6c8', OX + 6.5, 2.75, Z0 + 23.02, 0, 56); neonRect(root, OX + 6.5, 2.75, 6.2, 0.7, Z0 + 23.06, 0xa9c46a);
     sign('PALM LOUNGE', 3.6, 0.45, '#140a0a', '#e8a33d', OX + 20, 2.7, Z0 + 23.02, 0, 48);
     // palms (bigger than the default plant) in the bar and lounge

@@ -106,11 +106,11 @@ export default eastSide({
     bossDown: ['TANTE TARWEVRIJ IS DOWN', 'No crumbs left.'],
     tips: ['Bamboo hides you from the Noshgey, and them from you. Bullets go through it.', 'The garden gate off the street skips the deli.', 'The conservatory\'s glass wall faces the garden: they can see you from the lab.'],
   },
-  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, floorW, T, WALL_H, neonRect, signTex, canvasTex }) {
+  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, front, floorW, T, WALL_H, neonRect, signTex, canvasTex }) {
     const ticks = [];
     const sign = (t, w, h, bg, fg, x, y, z, ry = 0, size = 60) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTex([{ t, size }], bg, fg, 512, Math.round(512 * h / w)) })); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); return m; };
     floorW(OX - 14, OX + W + 14, 0, 2.6, T.paving, 1.5); floorW(OX - 14, OX + W + 14, 2.6, 7.6, T.asphalt, 4);
-    box(12, 2.2, 0.4, lam({ color: 0xf3ecdc }), OX + 6.5, WALL_H + 1.1, Z0 + 23.2, root, false); // the white townhouse rises above the deli
+    box(12, 2.2, 0.4, lam({ color: 0xf3ecdc }), OX + 6.5, WALL_H + 1.1, Z0 + 23.2, front(), false); // front(): fades while Eddy stands behind it (playtest U8) // the white townhouse rises above the deli
     sign('DE GLUTENVRIJE GAARDE', 6, 0.5, '#f3ecdc', '#5a6a3a', OX + 6.5, 2.75, Z0 + 23.02, 0, 50);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = '#5a6a3a'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#f3ecdc'; g.font = '900 20px Arial'; g.textAlign = 'center'; g.fillText('GLUTEN', 64, 58); g.fillText('VRIJ', 64, 82); }) }));
     disc.position.set(OX + 0.6, 2.6, Z0 + 23.5); disc.rotation.y = -Math.PI / 4; root.add(disc);

@@ -129,7 +129,7 @@ export default eastSide({
     tasksDone: 'VAULT CRACKED',
     tips: ['Two ways into the cellar: the stairs behind the bar, or the kitchen door at the back of the shop. The quiet way skips the cellar: the coal door into the vault, down the east alley.', 'The vault is at the far end of the cellar, through the round door.', 'The bar stops bullets. The pool table doesn\'t.'],
   },
-  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, floorW, T, WALL_H, neonRect, signTex, canvasTex }) {
+  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, front, floorW, T, WALL_H, neonRect, signTex, canvasTex }) {
     const ticks = [];
     const sign = (t, w, h, bg, fg, x, y, z, ry = 0, size = 60) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTex([{ t, size }], bg, fg, 512, Math.round(512 * h / w)) })); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); return m; };
     floorW(OX - 14, OX + W + 14, 0, 7.6, T.cobble, 1.6);
@@ -141,7 +141,7 @@ export default eastSide({
     for (let i = 0; i < 11; i++) house(OX - 12 + i * 6.2, 11, 6, 6, 9 + (i * 3) % 4, [0x6a3428, 0x4a2a24, 0x7a4430, 0x5a3a30][i % 4], -1);
     box(10, 9, H - 4, lam({ color: 0x4a2a24 }), OX - 5, 4.5, Z0 + (H - 4) / 2, root); box(10, 9, H - 4, lam({ color: 0x5a3428 }), OX + W + 5, 4.5, Z0 + (H - 4) / 2, root);
     // the white stepped gable over the shop, the café's dark front
-    for (let s = 0; s < 4; s++) box(9 - s * 2.2, 1.0, 0.6, lam({ color: 0xf3ecdc }), OX + 5, WALL_H + 0.5 + s * 1.0, Z0 + 23.4, root, false);
+    { const gf = front(); for (let s = 0; s < 4; s++) box(9 - s * 2.2, 1.0, 0.6, lam({ color: 0xf3ecdc }), OX + 5, WALL_H + 0.5 + s * 1.0, Z0 + 23.4, gf, false); } // front(): fades while Eddy stands behind it (playtest U8)
     sign('HALAL SHOARMA', 4.8, 0.55, '#1a0e08', '#f2c14e', OX + 5, 2.65, Z0 + 23.02, 0, 60); neonRect(root, OX + 5, 2.65, 5, 0.7, Z0 + 23.06, 0xf2c14e);
     sign('CAFÉ DE GOUDEN BITTERBAL', 8, 0.55, '#1a0e08', '#e8a33d', OX + 20.5, 2.75, Z0 + 23.02, 0, 56);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = '#f2c14e'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#7a2e1a'; g.beginPath(); g.arc(64, 64, 48, 0, 7); g.fill(); g.fillStyle = '#f2c14e'; g.font = '900 18px Arial'; g.textAlign = 'center'; g.fillText('KAAS', 62, 60); g.fillText('PILS', 62, 82); }) }));

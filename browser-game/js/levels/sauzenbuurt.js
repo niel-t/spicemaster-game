@@ -131,7 +131,7 @@ export default eastSide({
     tasksDone: 'ALL KETTLES DOWN',
     tips: ['The floor only clears when all four kettles are on their side. Walk up to one and press E.', 'The workers in blue caps run for the loading bay. Let them go.', 'Two wide openings join the kettle hall and the bottling line. Conveyors are low: bullets fly over them.'],
   },
-  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, floorW, T, WALL_H, neonRect, signTex, canvasTex, makePerson, animate, path, run }) {
+  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, front, floorW, T, WALL_H, neonRect, signTex, canvasTex, makePerson, animate, path, run }) {
     const ticks = [];
     const sign = (t, w, h, bg, fg, x, y, z, ry = 0, size = 60) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTex([{ t, size }], bg, fg, 512, Math.round(512 * h / w)) })); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); return m; };
     // the quay, its edge and the canal
@@ -149,7 +149,7 @@ export default eastSide({
     for (let i = 0; i < 3; i++) house(OX + W + 3 + i * 5.2, Z0 + 13, 5, 26, 10 - (i % 2) * 2, [0x5a3a30, 0x6a3428, 0x4a2a24][i], 1);
     for (let i = 0; i < 12; i++) house(OX - 14 + i * 6, 27, 5.8, 6, 9 + (i * 3) % 4, [0x6a3428, 0x4a2a24, 0x7a4430, 0x5a3a30][i % 4], -1);
     // the shop's stepped gable rises above the front wall
-    for (let s = 0; s < 3; s++) box(10 - s * 3, 1.2, 0.6, lam({ color: 0x7a3a28 }), OX + 5.5, WALL_H + 0.6 + s * 1.2, Z0 + 25.4, root, false);
+    { const gf = front(); for (let s = 0; s < 3; s++) box(10 - s * 3, 1.2, 0.6, lam({ color: 0x7a3a28 }), OX + 5.5, WALL_H + 0.6 + s * 1.2, Z0 + 25.4, gf, false); } // front(): fades while Eddy stands behind it (playtest U8)
     // wall skins: yellow factory tiles, wood office
     const skin = (x0, z0, x1, z1, color) => {
       const m = lam({ color }), add = (x, z, rot) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(1, WALL_H - 0.1), m); p.position.set(x, (WALL_H - 0.1) / 2, z); p.rotation.y = rot; root.add(p); };

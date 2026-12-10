@@ -101,11 +101,11 @@ export default eastSide({
     bossDown: ['OPZICHTER KORREL IS DOWN', 'Harvested.'],
     tips: ['Shoot a sack pile to throw up a dust cloud: nobody sees through it, you included.', 'The mezzanine rail is glass: the lounge looks down on the warehouse.', 'Sack piles stop bullets until you burst them.'],
   },
-  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, floorW, T, WALL_H, neonRect, signTex, canvasTex, smokeAt, popup }) {
+  decorate({ THREE, root, OX, Z0, G, box, cyl, lam, front, floorW, T, WALL_H, neonRect, signTex, canvasTex, smokeAt, popup }) {
     const ticks = [];
     const sign = (t, w, h, bg, fg, x, y, z, ry = 0, size = 60) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTex([{ t, size }], bg, fg, 512, Math.round(512 * h / w)) })); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); return m; };
     floorW(OX - 14, OX + W + 14, 0, 2.6, T.paving, 1.5); floorW(OX - 14, OX + W + 14, 2.6, 7.6, T.asphalt, 4);
-    for (let s = 0; s < 4; s++) box(12 - s * 3, 1.1, 0.6, lam({ color: 0x7a3a2a }), OX + 6.5, WALL_H + 0.55 + s * 1.1, Z0 + 25.4, root, false);
+    { const gf = front(); for (let s = 0; s < 4; s++) box(12 - s * 3, 1.1, 0.6, lam({ color: 0x7a3a2a }), OX + 6.5, WALL_H + 0.55 + s * 1.1, Z0 + 25.4, gf, false); } // front(): fades while Eddy stands behind it (playtest U8)
     sign('DE SUPERKORREL', 5.4, 0.55, '#0a140c', '#e8a33d', OX + 6.5, 2.75, Z0 + 25.02, 0, 60); neonRect(root, OX + 6.5, 2.75, 5.6, 0.7, Z0 + 25.06, 0xe8a33d);
     sign('QUINOA · SPELT · GIERST', 6, 0.42, '#1a1a1a', '#d8c8a0', OX + 28, 2.8, Z0 + 25.02, 0, 40);
     // dust clouds: a burst sack pile throws up a cloud that blocks sight for 5 seconds
