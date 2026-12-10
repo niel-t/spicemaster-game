@@ -60,7 +60,7 @@ export function createVerhaal(deps) {
   // the business a chapter needs before its first joint opens (main.js actGate): a step each, gone once that chapter has a joint
   function gates(n) {
     const list = n === 2 ? deps.NOSH : deps.ABD; if (list.some((j) => owns(j[1]))) return [];
-    const r = deps.rank(), out = [], rep = Math.round(deps.econ.ensure().rep || 0), need = (i) => (r >= i ? '' : ` <small>(reputation ${rep.toLocaleString('nl-NL')} of ${RANKS[i][0].toLocaleString('nl-NL')}: clients paying, raids, jobs)</small>`); // the gate binds now (gameplay audit T9): say how far
+    const r = deps.rank(), out = [], rep = Math.round(deps.econ.ensure().rep || 0), need = (i) => (r >= i ? '' : ` <small>(reputation ${rep.toLocaleString('nl-NL')} of ${RANKS[i][0].toLocaleString('nl-NL')}: clients paying, raids, jobs${r >= 1 ? ', Naam maken projects on the Bank tab' : ''})</small>`); // the gate binds now (gameplay audit T9): say how far
     if (n === 2) {
       out.push({ t: 'Grow the trade: become a <b>Kruidenhandelaar</b>' + need(2), done: r >= 2, go: { pc: 'bank' } });
       out.push({ t: 'A bigger warehouse: build <b>De Hal</b> behind the shed', done: !!deps.hasHal(), go: { pc: 'loods' } });

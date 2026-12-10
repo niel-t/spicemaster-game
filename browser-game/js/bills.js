@@ -25,7 +25,7 @@ const JOINT_AREA = { nosh: ['joppiehaven', 'frikandelhaven', 'havermelkhaven', '
 const KG_COST = 2; // W per kg of blend mixed: stukloon, blue bags, power
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
-// deps: state, econ, garage, loods(), woning(), crew, rank(), addMoney(n, el), toast(t, txt, s), tip(k), save(), eligible(), dayName(d)
+// deps: state, econ, garage, loods(), naam(), woning(), crew, rank(), addMoney(n, el), toast(t, txt, s), tip(k), save(), eligible(), dayName(d)
 export function createBills(deps) {
   const { state, econ } = deps;
   function ensure() {
@@ -57,6 +57,7 @@ export function createBills(deps) {
     add('brandstof', 'Brandstof', b.fuel * (FUEL[tier] || 25), `${b.fuel} drive${b.fuel === 1 ? '' : 's'} this week`);
     if (b.ins) add('verzekering', 'Verzekering', RENT.ins, 'Garage Mo, van cover');
     if (b.park.length) out.push({ k: 'parkeren', label: 'Parkeerboetes (CJIB)', amt: b.park.reduce((a, x) => a + x.amt, 0), note: b.park.slice(-3).map((x) => x.label).join('; ') + (b.park.length > 3 ? ` +${b.park.length - 3} more` : '') });
+    const N = deps.naam && deps.naam(); if (N) out.push(...N.weekly()); // income from a Naam maken perk, as a negative line (playtest 2026-12-10 T3)
     return out;
   }
   const total = (list) => list.reduce((a, x) => a + x.amt, 0);
