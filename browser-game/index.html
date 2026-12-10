@@ -36,6 +36,7 @@
   #help { position: fixed; bottom: 10px; right: 14px; color: #ddd; font: 12px "Rubik", Arial, sans-serif; text-shadow: 1px 1px 0 #000; pointer-events: none; }
   /* ---------- Kaasdows XL (js/kaasdows.js): early-2000s desktop, all original art ---------- */
   #pc { position: fixed; inset: 0; display: none; overflow: hidden; background: #3a6ea5 var(--wall) center / cover no-repeat; font: 13px Tahoma, "Segoe UI", "Rubik", Arial, sans-serif; color: #000; --tbh: 40px; --iconsW: 100px; }
+body.pcup #fts, body.pcup #balloons, body.pcup #help { display: none !important; } /* the van's speedometer, pedals and hint bar and the street's speech bubbles sit above the PC's stacking order: hide them while it is open (playtest 2026-12-10 U5) */
   #pc .icons { position: absolute; top: 12px; left: 10px; bottom: calc(var(--tbh) + 10px); display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 92px); grid-auto-columns: 92px; gap: 4px 6px; align-content: start; }
   #pc .icon { width: 92px; height: 92px; box-sizing: border-box; padding: 6px 2px 2px; text-align: center; color: #fff; cursor: pointer; border-radius: 4px; border: 1px solid transparent; outline: none; }
   #pc .icon .g { position: relative; width: 44px; height: 44px; margin: 0 auto 4px; filter: drop-shadow(1px 2px 1px rgba(0,0,0,.45)); }

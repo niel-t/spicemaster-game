@@ -19,6 +19,7 @@ import { K, M as MX } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K,
 // A level can add its own furniture letters (def.furn) and recolour the shared ones.
 
 import { virt, inputMode, glyph, controlsLine, onInputMode } from './input.js';
+import { hudRects as hudRectsOf, inRect, pullIn } from './hudavoid.js'; // edge arrows keep out of the HUD boxes (shared with js/hub.js)
 import { touchWords } from './mobile.js'; // key names in tips, objectives and banners become the touch buttons (playtest U4)
 import { transit } from './transit.js';
 import { LOOKS, bloody, cleanBlood, setHold, holdRecoil, holdPump } from './characters.js';
@@ -1229,8 +1230,7 @@ export function initMission(ctx) {
   // man standing under one (P2's boss, 7 m away under the objective), gets its arrow on the edge of that box instead.
   const marks = [], FEWHUD = ['objective', 'nvHud', 'nvBoss', 'nvThreat', 'nvScore', 'nvMap', 'shookitip', 'toast', 'tbW', 'tbR', 'tbE']; // the touch buttons too: the siege's crews walked in behind WISSEL / RELOAD / ACTIE (B4)
   const fewLeft = () => { if (!M.active || P.dead || ARR || HEIST || DEF || VISIT || R.results || wavePending()) return false; const n = alive().length; return n > 0 && n <= (LV.waveAt ?? 3); };
-  const hudRects = () => FEWHUD.map((id) => { const el = $(id), r = el && el.getBoundingClientRect(); if (!r || !r.width || !r.height) return null; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity > 0.1 ? r : null; }).filter(Boolean);
-  const inRect = (r, x, y, g) => x > r.left - g && x < r.right + g && y > r.top - g && y < r.bottom + g;
+  const hudRects = () => hudRectsOf(FEWHUD.map((id) => '#' + id)); // js/hudavoid.js, shared with the street's route arrow
   function dirTick(dt) {
     for (const q of arcs) if (q.t > 0) { q.t -= dt; q.d.style.opacity = Math.max(0, Math.min(1, q.t / 0.5)).toFixed(2); }
     let n = 0, nm = 0; const W = innerWidth, H = innerHeight, m = 40, c = toScreen(player.position.x, 1, player.position.z, {}), few = fewLeft(); let hr = null; const HR = () => hr || (hr = hudRects());
@@ -1239,8 +1239,7 @@ export function initMission(ctx) {
       if (on && !under) { if (few) { let mk = marks[nm]; if (!mk) { mk = document.createElement('div'); mk.className = 'mk'; dirEl.appendChild(mk); marks.push(mk); } const h = toScreen(e.position.x, 2.2, e.position.z, {}); mk.style.display = 'block'; mk.style.left = h.x + 'px'; mk.style.top = h.y + 'px'; nm++; } continue; } // on screen: you can see him
       let dx = s.x - c.x, dy = s.y - c.y; if (s.behind) { dx = -dx; dy = -dy; }
       let k = under ? 1 : Math.min((dx > 0 ? W - m - c.x : c.x - m) / Math.abs(dx || 1e-6), (dy > 0 ? H - m - c.y : c.y - m) / Math.abs(dy || 1e-6));
-      for (const r of HR()) if (inRect(r, c.x + dx * k, c.y + dy * k, 22) && !inRect(r, c.x, c.y, 22)) { // the arrow would sit under the HUD: pull it back to the box's edge
-        const t = Math.max(dx ? Math.min((r.left - 22 - c.x) / dx, (r.right + 22 - c.x) / dx) : -Infinity, dy ? Math.min((r.top - 22 - c.y) / dy, (r.bottom + 22 - c.y) / dy) : -Infinity); if (t > 0 && t < k) k = t; }
+      k = pullIn(HR(), c.x, c.y, dx, dy, k); // the arrow would sit under the HUD: pull it back to the box's edge
       let el = edges[n]; if (!el) { el = document.createElement('div'); el.className = 'edge'; dirEl.appendChild(el); edges.push(el); }
       el.style.display = 'block'; el.style.left = (c.x + dx * k) + 'px'; el.style.top = (c.y + dy * k) + 'px'; el.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`; el.style.borderBottomColor = !chase ? '#ffd23a' : f.aiming ? '#ff3a3a' : '#ffb020';
       if (++n >= 8) break; }

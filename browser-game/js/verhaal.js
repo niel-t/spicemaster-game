@@ -201,7 +201,7 @@ export function createVerhaal(deps) {
   function chapterCard(id, then) { queue.push({ id, then }); }
   function showNext() {
     if (cardOpen || !queue.length || deps.busy()) return;
-    const q = cardOpen = queue.shift(), c = CHAPTERS.find((x) => x.id === q.id); if (!c) { cardOpen = null; return; }
+    const q = cardOpen = queue.shift(), c = CHAPTERS.find((x) => x.id === q.id); if (!c || doneCh(c.id)) { cardOpen = null; return; } // a chapter already finished while its card waited: stale, drop it (playtest 2026-12-10 U4)
     state.inPC = true;
     card.innerHTML = `<div class="vc"><div class="vc-k">${c.title}</div><div class="vc-t">${esc(c.name)}</div><div class="vc-w">${esc(c.where)}${c.faction && c.faction !== 'everyone' ? ` · ${esc(c.faction)} turf` : ''}</div><div class="vc-bar"></div><div class="vc-s">${esc(c.stake)}</div><div class="vc-g">${document.body.classList.contains('touch') ? 'TAP' : 'CLICK OR PRESS E'} TO GO ON</div></div>`;
     card.style.display = 'flex';
@@ -210,6 +210,7 @@ export function createVerhaal(deps) {
     card.onclick = () => { if (performance.now() - t0 > 600) closeCard(); };
   }
   function closeCard() { if (!cardOpen) return; const q = cardOpen; cardOpen = null; card.style.display = 'none'; state.inPC = false; if (q.then) q.then(); }
+  function defer() { if (!cardOpen) return; queue.unshift(cardOpen); cardOpen = null; card.style.display = 'none'; } // the PC opened over it: show it again once the PC is shut, not stacked on top (U4)
   function key(k) { if (cardOpen && (k === 'e' || k === 'enter' || k === ' ' || k === 'escape')) { closeCard(); return true; } return false; }
 
   // a chapter opens: its card once, then its opening scene (deps.scene(id) returns dialogue lines or null)
@@ -230,5 +231,5 @@ export function createVerhaal(deps) {
   // an old save that is already deep in the story should not get every past card: mark what is behind you as seen
   function settle() { const v = V(), { ch } = now(); for (const c of CHAPTERS) { if (c === ch) break; v.seen[c.id] = v.seen[c.id] || 1; } }
 
-  return { closing, now, line, cardHTML, html, sideHTML, bind, go, update, settle, key, chapterCard, isOpen: () => !!cardOpen, CHAPTERS, steps };
+  return { closing, now, line, cardHTML, html, sideHTML, bind, go, update, settle, key, chapterCard, defer, isOpen: () => !!cardOpen, CHAPTERS, steps };
 }

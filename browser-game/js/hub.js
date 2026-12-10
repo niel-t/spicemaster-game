@@ -9,6 +9,7 @@
 //   Route:   a goal or a shop can set the yellow light (js/buurt.js); when it is off screen an arrow on the edge points to it.
 // Everything here only reads the other systems; it never changes their rules.
 import { INGREDIENTS, BLENDS, GRADES } from './economy.js';
+import { hudRects, pullIn } from './hudavoid.js'; // the route arrow keeps out of the HUD boxes, like the raid's foe arrows
 
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -179,7 +180,7 @@ body.riding #dstrip{display:none!important}
 
   // ================================================================ Route: an arrow on the screen edge
   const wa = document.createElement('div'); wa.id = 'wayarrow'; wa.innerHTML = '<div class="wa"></div><small></small>'; document.body.appendChild(wa);
-  const V = new deps.THREE.Vector3();
+  const V = new deps.THREE.Vector3(), WA_HUD = ['#objective', '#money', '#aeroMoney', '#income', '#area', '#toast', '#shmbtn', '#weapon', '#fts .spd', '#fts .hint', '#fts .pd', '#touchUI .tb', '#touchUI .tp', '#vandaag', '#help'];
   function arrow() {
     const B = deps.buurt(), r = B && B.route;
     const trip = deps.arrowOk && deps.arrowOk(); // on a drive (js/rit.js) the arrow is the sat-nav
@@ -189,7 +190,7 @@ body.riding #dstrip{display:none!important}
     const onScreen = !behind && x > 30 && x < innerWidth - 30 && y > 30 && y < innerHeight - 30;
     if (onScreen) { wa.style.display = 'none'; return; }
     const cx = innerWidth / 2, cy = innerHeight / 2; let dx = x - cx, dy = y - cy; if (behind) { dx = -dx; dy = -dy; }
-    const k = Math.min((innerWidth / 2 - 46) / Math.abs(dx || 1e-3), (innerHeight / 2 - 60) / Math.abs(dy || 1e-3));
+    const k = pullIn(hudRects(WA_HUD), cx, cy, dx, dy, Math.min((innerWidth / 2 - 46) / Math.abs(dx || 1e-3), (innerHeight / 2 - 60) / Math.abs(dy || 1e-3)), 34); // 34: the ball and its pointer; not on the objective card, the money, the speedometer or the pedals (playtest 2026-12-10 U6)
     wa.style.left = (cx + dx * k) + 'px'; wa.style.top = Math.max(trip ? (innerWidth < 600 ? 150 : 60) : 0, cy + dy * k) + 'px'; wa.style.display = 'block'; // clear of the trip card
     wa.querySelector('.wa').style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
     const d = Math.round(Math.hypot(deps.player.position.x - r.x, deps.player.position.z - r.z)); wa.querySelector('small').textContent = `${r.name || ''} ${d} m`;
