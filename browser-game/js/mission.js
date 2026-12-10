@@ -18,7 +18,7 @@ import { K, M as MX } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K,
 //   low (bullets fly over): T table, S sofa, c card table, P pool table, G gym bench, p plant
 // A level can add its own furniture letters (def.furn) and recolour the shared ones.
 
-import { virt, inputMode, glyph, controlsLine } from './input.js';
+import { virt, inputMode, glyph, controlsLine, onInputMode } from './input.js';
 import { touchWords } from './mobile.js'; // key names in tips, objectives and banners become the touch buttons (playtest U4)
 import { transit } from './transit.js';
 import { LOOKS, bloody, cleanBlood, setHold, holdRecoil, holdPump } from './characters.js';
@@ -1168,6 +1168,7 @@ export function initMission(ctx) {
     @media (max-width:820px),(max-height:500px){#nvHud{left:12px;bottom:10px}#nvHud .hp{font-size:16px}#nvHud .w{font-size:8px;margin-top:5px}#nvScore{font-size:13px;right:12px;top:58px}#nvScore .c{font-size:10px}#nvScore .l{font-size:7px}#nvBanner .b2{font-size:18px;padding:0 12px}#nvInv .box{padding:12px}#nvInv .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
     body.touch #nvHud{bottom:auto;top:calc(96px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
     @media (orientation:portrait){body.touch #nvThreat{left:auto;right:calc(12px + env(safe-area-inset-right));transform:none;top:calc(112px + env(safe-area-inset-top))}body.touch.in-heist #nvThreat{display:none!important}}
+    body.touch.in-heist #nvThreat{display:none!important}
     #nvInv .box{touch-action:pan-y;-webkit-overflow-scrolling:touch}
     #nvInv button{min-height:36px}
     #nvInv .foot{font:18px 'VT323',monospace;color:#9a86b6;margin-top:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -1190,7 +1191,9 @@ export function initMission(ctx) {
   reloadEl.innerHTML = '<div class="g"></div><div class="f"></div><div class="m"></div><div class="t"></div>';
   { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), id = g.createImageData(160, 160); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); grainEl.style.backgroundImage = `url(${c.toDataURL()})`; }
   let bannerT = 0;
-  function banner(a, b, t = 3, raw = '') { bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${touchWords(b || '')}${raw}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
+  let banArgs = null;
+  function banner(a, b, t = 3, raw = '') { banArgs = [a, b, raw]; bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${touchWords(b || '')}${raw}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
+  onInputMode(() => { if (bannerT > 0 && banArgs) banner(banArgs[0], banArgs[1], bannerT, banArgs[2]); }); // a banner drawn while a key was the last input kept "E grabs" after the next tap (playtest 2026-12-10 U7)
   // low ammo (gameplay audit R8): amber at a quarter of the magazine, red when empty, one click as it turns amber; on touch also
   // a big counter above the aim stick, where the firing thumb is (the weapon chip is on the other side of the screen)
   // where it came from (gameplay audit R2): a red arc on the side a hit came from (white for a helmet or plate), and an arrow on the
@@ -1330,7 +1333,7 @@ export function initMission(ctx) {
   const DS = { waves: [], wave: -1, nextT: 0, pending: [], naks: [], lost: 0, deadT: 0, over: false, barr: [], boxes: [], marks: [] };
   const DOOR_NAME = { front: 'the front shutter', bay: 'the loading bay', side: 'the side door' };
   const ENTRANCES = { front: { cells: [7, 15, 10, 15], drum: [11, 13] }, bay: { cells: [24, 15, 26, 15], drum: [23, 13] }, side: { cells: [29, 11, 29, 12], drum: [28, 12] } };
-  const defEl = document.createElement('div');
+  const defEl = document.createElement('div'); defEl.id = 'nvDef';
   defEl.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;display:none;font-family:"Press Start 2P",monospace;font-size:11px;color:#fff;text-shadow:2px 2px 0 #000;text-align:center;pointer-events:none';
   document.body.appendChild(defEl);
   function defendClear() {
@@ -1407,7 +1410,7 @@ export function initMission(ctx) {
     }
     const safe = DS.naks.filter((n) => !n.lost).length;
     defEl.style.display = 'block';
-    defEl.innerHTML = `SPICE WAR · ${DS.wave < 0 ? 'GET READY' : `WAVE ${DS.wave + 1}/${DS.waves.length}`}<div style="margin-top:6px;color:#a9c46a">${DS.naks.length ? `NAKNIKIM SAFE ${safe}/${DS.naks.length}` : 'NO NAKNIKIM TO PROTECT'}</div>`;
+    defEl.innerHTML = `${document.body.classList.contains('touch') ? '' : 'SPICE WAR · '}${DS.wave < 0 ? 'GET READY' : `WAVE ${DS.wave + 1}/${DS.waves.length}`}<div style="margin-top:6px;color:#a9c46a">${DS.naks.length ? `NAKNIKIM SAFE ${safe}/${DS.naks.length}` : 'NO NAKNIKIM TO PROTECT'}</div>`;
   }
   function defendEnd(win) {
     if (DS.over) return; DS.over = true;
@@ -1579,7 +1582,8 @@ export function initMission(ctx) {
     // (phones: js/input.js stackLeft() places this strip, 2026-11-28 phone pass)
     const bagN = HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:')).length + (HS.bag.includes('grill') ? (HEIST.cap || 3) - 1 : 0); // paperwork never fills the bag
     const loudTxt = HS.failed ? (HEIST.kind === 'spook' ? 'CONTRACT BLOWN' : HEIST.kind === 'blokaas' ? 'GESNAPT' : 'ALARM!') : 'ALARM!';
-    heistEl.innerHTML = `NACHTKLUS · ${HEIST.title || ''}<div class="hbar" style="margin:6px auto 0;width:220px;height:10px;border:2px solid #000;background:#1e140c"><div style="height:100%;width:${a}%;background:${col}"></div></div><div style="margin-top:4px;color:${col}">${HS.loud ? loudTxt : 'ALARM ' + a + '%'}</div><div style="margin-top:6px;color:#ffd23a">BAG ${bagN}/${HEIST.cap || 3} · IN THE VAN ${HS.banked.length}${HS.cash ? ' · CASH W ' + HS.cash : ''}</div>${job ? `<div style="margin-top:6px;color:#e8c27a">${job}</div>` : ''}${gem}`;
+    const tab = document.body.classList.contains('touch') && innerWidth > 820 && innerHeight > 500; // a tablet: one slim block at the top centre, the title once (playtest 2026-12-10 U1)
+    heistEl.innerHTML = `${tab ? '' : `NACHTKLUS · ${HEIST.title || ''}`}<div class="hbar" style="margin:${tab ? 0 : 6}px auto 0;width:220px;height:10px;border:2px solid #000;background:#1e140c"><div style="height:100%;width:${a}%;background:${col}"></div></div><div style="margin-top:4px;color:${col}${tab ? ';display:inline' : ''}">${HS.loud ? loudTxt : 'ALARM ' + a + '%'}</div>${tab ? '<span> · </span>' : ''}<div style="margin-top:6px;color:#ffd23a${tab ? ';display:inline' : ''}">BAG ${bagN}/${HEIST.cap || 3} · IN THE VAN ${HS.banked.length}${HS.cash ? ' · CASH W ' + HS.cash : ''}</div>${job ? `<div style="margin-top:6px;color:#e8c27a">${job}</div>` : ''}${gem}`;
   }
   function heistGrab() { // E near the special item, a crate or the safe
     if (stealthUse()) return true; // takedown, bug, fuse box first: E near a dropped gun must not pick it up instead
@@ -2655,7 +2659,7 @@ export function initMission(ctx) {
     const k = s.done || P.dead ? 0 : boss ? 3 : S.mode === 'combat' ? 2 : search ? 1 : 0;
     if (k !== threatK) { threatK = k; const lab = ['RUSTIG', 'ONRAAD', 'GEVECHT', 'BAAS'][k];
       threatEl.innerHTML = lab + [1, 2, 3].map((i) => `<span class="pip${i <= k ? ' on' + Math.min(3, k) : ''}"></span>`).join(''); }
-    threatEl.style.display = M.active && !ARR ? 'block' : 'none';
+    threatEl.style.display = M.active && !ARR && !DEF ? 'block' : 'none'; // a siege: SPICE WAR · WAVE sits where the pill is (playtest 2026-12-10 U1); a touch heist hides it in CSS (body.in-heist)
     // boss bar
     const bf = bossE && bossE.userData.foe, key = bf ? `${bf.id}:${bf.hp}:${bf.phase}` : '';
     if (key !== bossKey) { bossKey = key;
@@ -2687,7 +2691,7 @@ export function initMission(ctx) {
         { k: 'home', t: 'Drive home with the haul', st: bank && !bag ? 'now' : 'next' }] }; }
     const S = [], total = R.foes || 1, left = alive().length + pendingN(), down = Math.max(0, total - left);
     const head = REMIX ? (REMIX.daily ? `DAILY · ${REMIX.m.name}` : REMIX.retake ? `TAKE IT BACK · ${area}` : `REMIX · ${REMIX.m.name}`) : R.revisit ? `${area} · YOURS` : `RAID · ${area}`;
-    const note = CROWD && !R.revisit ? (CROWD.k < 0.8 ? 'rustig: part of the crew is out' : CROWD.k > 0.95 ? 'druk: the whole crew is in' : '') : '';
+    const note = CROWD && !R.revisit ? (CROWD.k < 0.8 ? 'dun bezet: part of the crew is out' : CROWD.k > 0.95 ? 'volle bak: the whole crew is in' : '') : ''; // not rustig/druk: RUSTIG is the threat pill's word, right beside it (playtest 2026-12-10 U7)
     const crates = lootCrates.filter((l) => l.c.visible || l.taken), taken = crates.filter((l) => l.taken).length;
     const fl = R.flee, out = { k: 'out', t: 'Back to the Oofmobiel (E)', st: R.cleared && !R.results ? 'now' : 'next', n: fl && fl.t > 0 ? `${Math.floor(fl.t / 60)}:${String(Math.ceil(fl.t) % 60).padStart(2, '0')}` : '', sub: fl ? (fl.t > 0 ? `Politie on its way: be gone in time for +W ${fl.bonus}` : 'The politie is here. Just drive.') : '', hot: !!(fl && fl.t > 0 && fl.t < 12) };
     if (R.revisit) {
