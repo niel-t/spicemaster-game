@@ -1913,8 +1913,11 @@ export function initMission(ctx) {
   function rollCrowd(id, td) {
     const day = (LV.busy || (DAY_BUSY.has(id) ? 'day' : 'night')) === 'day', k = day ? 1 - 0.4 * td.n : 0.6 + 0.4 * td.n, r = rng32(hashStr(id + '#drukte'));
     const pool = enemies.map((e, i) => i).filter((i) => { const f = enemies[i].userData.foe; return !f.boss && !f.type && !f.wave && (!REMIX || REMIX.keep.has(i)); });
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const off = new Set(pool.slice(0, Math.round(pool.length * (1 - k)))), who = LV.factionName || 'Lampas';
+    // a bickering pair (same argueK) and the tray shields of one room (Kasbah's shield wall) stay home or come in together: a man left alone stops arguing and sees (playtest 2026-12-10 B2)
+    const units = new Map(); for (const i of pool) { const f = enemies[i].userData.foe, g = f.argueK ? 'a:' + f.argueK : f.shieldK ? 's:' + f.room : 'i:' + i; if (!units.has(g)) units.set(g, []); units.get(g).push(i); }
+    const us = [...units.values()]; for (let i = us.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [us[i], us[j]] = [us[j], us[i]]; }
+    const off = new Set(), want = Math.round(pool.length * (1 - k)), who = LV.factionName || 'Lampas';
+    for (const u of us) if (Math.abs(off.size + u.length - want) < Math.abs(off.size - want)) u.forEach((i) => off.add(i)); // the same head count as before, near enough
     const note = k < 0.8 ? (day ? `<b>After hours</b>: the day shift went home, only part of the ${who} crew is in.` : `<b>Quiet hour</b>: the place only fills up after dark, part of the ${who} crew is not in yet.`) : k > 0.95 ? (day ? '<b>Working hours</b>: the whole crew is on the floor.' : '<b>Busy night</b>: the place is full, the whole crew is in.') : '';
     return { k, off, note, day };
   }
@@ -3304,7 +3307,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
   M.debugWave = () => ({ time: +R.time.toFixed(2), fired: WV.fired, arrived: WV.arrived, t: +WV.t.toFixed(1), pending: pendingN(), room: navRoom, arrow: arrow.visible, left: alive().length, cleared: R.cleared, results: R.results, flee: R.flee ? +R.flee.t.toFixed(1) : null, tasks: tasksLeft() });
   M.debugTasks = () => tasks.map((t) => ({ label: typeof t.label === 'function' ? t.label() : t.label, done: !!t.done, optional: !!t.optional, x: +t.pos.x.toFixed(1), z: +t.pos.z.toFixed(1) })); M._doTask = (i) => doTask(tasks[i]);
-  M.shieldFoes = () => enemies.filter((e) => e.userData.foe.shieldK && !e.userData.foe.paraSkip).length; M.SHIELD = SHIELD; // Shooki's tray-shield tip (R10, js/main.js)
+  M.shieldFoes = () => enemies.filter((e) => { const f = e.userData.foe; return f.shieldK && !f.paraSkip && (f.alive || f.pend || f.res); }).length; /* only trays that are in: not the crew roll's men at home (B2) */ M.SHIELD = SHIELD; // Shooki's tray-shield tip (R10, js/main.js)
   M.BOSS_HP = BOSS_HP; // for the TTK probe (R5)
   M.debugClear = () => { for (const e of enemies) e.userData.foe.alive = false; R.score = R.score || 9000; results(); };
   buildLevel(spekbuurt); // Mission 1 is built up front (as before); other levels replace it when they're launched
