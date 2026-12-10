@@ -160,6 +160,7 @@ export function initMission(ctx) {
     fronts = [];
     G = Array.from({ length: H }, () => Array(W).fill('#'));
     root = new THREE.Group(); root.visible = false; scene.add(root); // only drawn while the mission is on
+    { const add0 = root.add; root.add = function (...o) { for (const x of o) adopted.add(x); return add0.apply(this, o); }; } // remembered, so what is later taken out again (dropped guns, the tin, heist props) is freed too (playtest F2)
     floorMats = new Map();
     const carve = (x0, z0, x1, z1, ch = '.') => { for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) G[z][x] = ch; };
     const put = (x, z, ch) => { G[z][x] = ch; };
@@ -273,6 +274,27 @@ export function initMission(ctx) {
       levelMerge = M.levelMerge = mergeLevel([root, outer], (o) => own.has(o)); }
     Object.assign(M, { enemies, doors, glass, barrels, lootCrates, L, G, level: def.id, def, W, H, Z0 });
   }
+  // GPU memory: everything this level put into root and no longer draws. teardown frees the whole level; resetFloor (every entry,
+  // also re-entering the same level) frees what was taken out of it since: dropped guns and their rings, the tin, heist and siege
+  // props, grenade clouds. Each entry left one geometry and material per dropped gun and the like behind (playtest F2). Kept: the shared objects
+  // below and anything the rest of the scene still draws with (the street shares character bodies, weapons and textures);
+  // dispose() only frees the GPU copy, so something shown again later is simply uploaded again.
+  let adopted = new Set();
+  const mats = (o) => (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []);
+  const texOf = (m, f) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) f(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) f(v); } };
+  function freeDropped(all) {
+    const keep = new Set([partGeo, decalGeo, ...tracerG, ...tracerM, ...bloodMs, casingM, shellM, laserM, glintM, glintM.map, ...gibMats.values(), scene.environment, scene.background]);
+    const inScene = (o) => { while (o.parent) o = o.parent; return o === scene; };
+    for (const o of [flashL, flashSp, arrow, meterHit, nadeRing]) adopted.delete(o); // every level's: they move on to the next root
+    const gone = []; for (const o of adopted) if (all || !inScene(o)) { gone.push(o); adopted.delete(o); }
+    if (all && root) gone.push(root);
+    if (!gone.length) return 0;
+    scene.traverse((o) => { if (o.geometry) keep.add(o.geometry); for (const m of mats(o)) { keep.add(m); texOf(m, (t) => keep.add(t)); } });
+    const free = new Set();
+    for (const g of gone) g.traverse((o) => { if (o.geometry && !keep.has(o.geometry)) free.add(o.geometry); if (o.isSkinnedMesh && o.skeleton) free.add(o.skeleton); for (const m of mats(o)) { if (!keep.has(m)) free.add(m); texOf(m, (t) => { if (!keep.has(t) && !t.isRenderTargetTexture) free.add(t); }); } });
+    for (const x of free) x.dispose();
+    return free.size;
+  }
   function teardown() {
     if (!root) return;
     scene.remove(root); clearDecals();
@@ -282,13 +304,7 @@ export function initMission(ctx) {
     // the scene still draws with (the street shares character bodies, weapons and textures). A cache that only raids use is
     // freed too; three.js uploads it again on its next use.
     for (const o of [flashL, flashSp, arrow, meterHit, nadeRing]) if (o.parent === root) root.remove(o);
-    const keep = new Set([partGeo, decalGeo, ...tracerG, ...tracerM, ...bloodMs, casingM, shellM, laserM, glintM, glintM.map, ...gibMats.values(), scene.environment, scene.background]);
-    const mats = (o) => (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []);
-    const texOf = (m, f) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) f(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) f(v); } };
-    scene.traverse((o) => { if (o.geometry) keep.add(o.geometry); for (const m of mats(o)) { keep.add(m); texOf(m, (t) => keep.add(t)); } });
-    const free = new Set();
-    root.traverse((o) => { if (o.geometry && !keep.has(o.geometry)) free.add(o.geometry); if (o.isSkinnedMesh && o.skeleton) free.add(o.skeleton); for (const m of mats(o)) { if (!keep.has(m)) free.add(m); texOf(m, (t) => { if (!keep.has(t) && !t.isRenderTargetTexture) free.add(t); }); } });
-    for (const x of free) x.dispose();
+    freeDropped(true);
     for (const s of levelSolids) { const i = ctx.solids.indexOf(s); if (i >= 0) ctx.solids.splice(i, 1); }
     levelSolids = []; doors.length = 0; enemies.length = 0; lootCrates.length = 0; items.length = 0; bullets.length = 0; parts.length = 0; gibs.length = 0; clearCasings();
     root = null; LV = null; levelMerge = null;
@@ -1994,6 +2010,7 @@ export function initMission(ctx) {
     heistSetup(); defendSetup();
     if (state.paravim && !REMIX && enemies.some((e) => e.userData.foe.paraSkip)) setTimeout(() => { if (M.active) banner('DE PARAVIM ZIJN ER', 'Ras al Gara’s men cleared the garden for you. Settled is settled.', 3); }, 4500);
     P.slot = 1; selectSlot(P.guns[0] ? 2 : P.guns[1] ? 3 : 1, true); hideScreen(); FX.shake = FX.freeze = FX.flash = FX.hurtT = 0; M.snap = true; hud();
+    freeDropped(); // what the last visit took out of the level (dropped guns, the tin, props): its GPU memory goes (playtest F2)
   }
   // ================================================================== KRUIDENBLIK (Neon Vice hidden stash): one of Dad's old spice tins per level
   // Seeded per level, so it's always in the same spot: a reachable floor cell against a wall, far from the front door. Only visible up close.

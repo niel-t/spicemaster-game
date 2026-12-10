@@ -3821,7 +3821,7 @@ function makeGull() {
 }
 for (let i = 0; i < 2; i++) gulls.push(makeGull());
 function squawk() { beep(1400, 0.08, 'sawtooth', 0.025); setTimeout(() => beep(1100, 0.12, 'sawtooth', 0.025), 90); setTimeout(() => beep(1300, 0.1, 'sawtooth', 0.02), 230); }
-const splatMat = lam({ color: 0xf6f6ee });
+const splatMat = lam({ color: 0xf6f6ee }); const poopGeo = new THREE.SphereGeometry(0.06, 6, 5), splatGeo = new THREE.SphereGeometry(0.09, 8, 6); // shared: a new sphere per drop and per splat was never disposed (playtest F2)
 // poop on Eddy's head stays until he changes location (travel); call clearPlayerSplats() on every location change
 const playerSplats = [];
 function clearPlayerSplats() { for (const sp of playerSplats) sp.parent && sp.parent.remove(sp); playerSplats.length = 0; }
@@ -3852,7 +3852,7 @@ function updateGulls(dt) {
         const bun = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.16, 3, 6), lam({ color: 0xd8a860 })); bun.rotation.z = Math.PI / 2; bun.position.set(0.2, -0.12, 0); G.g.add(bun); G.bun = bun;
         G.state = 'leave'; G.t = 4;
       } else if (Math.hypot(G.g.position.x - tx, G.g.position.z - tz) < 0.6 && G.g.position.y < 4.4) {
-        const pp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), splatMat); pp.position.copy(G.g.position); pp.userData = { vy: 0, target: G.target }; scene.add(pp); poops.push(pp);
+        const pp = new THREE.Mesh(poopGeo, splatMat); pp.position.copy(G.g.position); pp.userData = { vy: 0, target: G.target }; scene.add(pp); poops.push(pp);
         G.state = 'leave'; G.t = 3; squawk();
       }
     } else if (G.state === 'land') { // waddle and peck; Eddy running at it sends it up with a squawk
@@ -3871,7 +3871,7 @@ function updateGulls(dt) {
     u.vy -= 16 * dt; pp.position.y += u.vy * dt;
     const T = u.target, top = T === player ? 1.95 : 1.95 * (T.userData.body.scale.x || 1);
     if (pp.position.y < top && Math.hypot(pp.position.x - T.position.x, pp.position.z - T.position.z) < 0.7) {
-      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), splatMat); sp.scale.set(1.3, 0.35, 1.1); sp.position.set(0, 0.36, 0); T.userData.head.add(sp); if (T === player) playerSplats.push(sp); else setTimeout(() => sp.parent && sp.parent.remove(sp), 20000);
+      const sp = new THREE.Mesh(splatGeo, splatMat); sp.scale.set(1.3, 0.35, 1.1); sp.position.set(0, 0.36, 0); T.userData.head.add(sp); if (T === player) playerSplats.push(sp); else setTimeout(() => sp.parent && sp.parent.remove(sp), 20000);
       if (T === player) toast('SPLAT!', 'A seagull got you. Lucky, they say.', 2.2); else { personBubble(T, ['GADVERDAMME!', 'Bah! Een meeuw!', 'Niet weer!', 'Mijn nieuwe jas!'][Math.floor(Math.random() * 4)], '#f6f6ee'); T.userData.walk.wait = 1.6; }
       beep(220, 0.05, 'sine', 0.05); scene.remove(pp); poops.splice(i, 1); continue;
     }
@@ -4028,8 +4028,10 @@ function trafficTouch(c, u) { let me = TOUCH_FOOT.get(c); if (!me) TOUCH_FOOT.se
   for (const ob of roadCars()) { if (Math.abs(ob.x - c.position.x) > ob.ex + u.half + 1 || Math.abs(ob.z - c.position.z) > ob.ez + 1.5) continue; const h = boxHit(me, ob); if (!h) continue; if (ob.eddy && (ob.x - c.position.x) * u.dir < 0) continue; // Eddy's car on our tail is his to bump (js/bikes.js stops him): not a crash that halts us (playtest 2026-11-30)
     const pw = Math.abs(u.v) + (ob.eddy ? Math.abs(fiets.state.v) * 0.6 : 0); if (u.crashT > 0 && pw < 1.8) { c.position.x += h.nx * h.d; continue; } carCrash(c, ob, h, Math.max(pw, u.v)); me.x = c.position.x; } }
 function bikeLaneFree(b, u, free) { for (const o of cyclists) if (o !== b && o.userData.dir === u.dir) { const d = (o.position.x - b.position.x) * u.dir - u.len - o.userData.len - 0.6; if (d > -1) free = Math.min(free, d); } return free; }
+const SEEN_FR = new THREE.Frustum(), SEEN_M = new THREE.Matrix4(), SEEN_S = new THREE.Sphere(new THREE.Vector3(), 3.2);
+function streetSeen(x, z) { SEEN_S.center.set(x, 0.8, z); return SEEN_FR.intersectsSphere(SEEN_S); } // is the camera on this spot (SEEN_FR is set at the top of updateStreet)
 function updateStreet(dt) {
-  const P = player.position;
+  const P = player.position; SEEN_FR.setFromProjectionMatrix(SEEN_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const c of traffic) {
     const u = c.userData;
     // brake for the player (or anyone) in our lane ahead, and for the car in front
@@ -4045,10 +4047,13 @@ function updateStreet(dt) {
     // a car that is not going anywhere: after a while, round it through the other lane (when that is clear)
     const wallStill = wall && (!wall.eddy || Math.abs(fiets.state.v) < 0.4); // (2026-12-05) Eddy's own van standing in the lane, or Eddy sitting in it: round it as well, after a longer wait
     if (wallStill && free < 3 && u.v < 0.6) u.waitObs = (u.waitObs || 0) + dt; else if (!u.swerve) u.waitObs = 0;
-    if (!u.swerve && u.waitObs > (wall && (wall.eddy || wall.v.own) ? 3.2 : 2.2)) { const other = RC + (u.dir > 0 ? -1.5 : 1.5); let clear = true; for (const o of traffic) if (o !== c && o.userData.dir !== u.dir) { const d = (o.position.x - c.position.x) * u.dir; if (d > -6 && d < 32) clear = false; } if (clear) { u.swerve = { z: other, ob: wall.obj, back: wall.ex + u.half + 2 }; u.waitObs = 0; if (wall.eddy || wall.v.own) streetSay(c, VK.swerve); } }
-    if (u.swerve) { const ob = u.swerve.ob; if (!ob.visible || (c.position.x - ob.position.x) * u.dir > u.swerve.back) u.swerve = null; }
+    if (!u.swerve && u.waitObs > (wall && (wall.eddy || wall.v.own) ? 3.2 : 2.2)) { const other = RC + (u.dir > 0 ? -1.5 : 1.5); let clear = true; const path = free + 2 * wall.ex + 2 * u.half + 6; for (const o of traffic) if (o !== c && (o.userData.dir !== u.dir || Math.abs(o.position.z - other) < 1.5)) { const d = (o.position.x - c.position.x) * u.dir; if (d > -6 && d < Math.max(path, o.userData.dir !== u.dir ? 16 + o.userData.v * 4.5 : 0)) clear = false; } for (const ob of obs) if (ob !== wall && Math.abs(ob.z - other) < ob.ez + 1) { const d = (ob.x - c.position.x) * u.dir; if (d > -4 && d < path) clear = false; } if (eddyCar) { const E = fiets.state, d = (E.x - c.position.x) * u.dir; if (Math.abs(E.z - other) < 2.4 && d > -6 && d < 16 + Math.abs(E.v) * 4.5) clear = false; } if (clear) { u.swerve = { z: other, ob: wall.obj, ex: wall.ex, back: wall.ex + u.half + 2 }; u.waitObs = 0; if (wall.eddy || wall.v.own) streetSay(c, VK.swerve); } }
+    if (u.swerve) { const ob = u.swerve.ob; if (!ob.visible || (c.position.x - ob.position.x) * u.dir > u.swerve.back) { // past it: back into our lane, unless the next car standing in it is right there (playtest 2026-12-10 D1: they cut back in and hit it)
+      const nx = obs.find((q) => { if (q.obj === ob || Math.abs(q.z - u.z0) > q.ez + (c.userData.width || 1.8) / 2) return false; const r = (q.x - c.position.x) * u.dir; return r > -(q.ex + u.half + 1) && r - u.half - q.ex < 7; }); // (alongside one counts too)
+      if (nx) Object.assign(u.swerve, { ob: nx.obj, ex: nx.ex, back: nx.ex + u.half + 2 }); else u.swerve = null; } }
     { const tz = u.swerve ? u.swerve.z : u.z0, dz = tz - c.position.z; if (Math.abs(dz) > 0.01 && !u.shoved) { c.position.z += dz * Math.min(1, dt * 1.6); c.rotation.y = (u.dir > 0 ? 0 : Math.PI) + Math.max(-0.35, Math.min(0.35, -dz * 0.25 * u.dir)) ; } else if (!u.shoved) c.rotation.y = u.dir > 0 ? 0 : Math.PI; }
-    if (u.swerve) { free = 99; for (const ob of obs) { if (ob.obj === u.swerve.ob || Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5) free = Math.min(free, d); } for (const o of traffic) if (o !== c && Math.abs(o.position.z - c.position.z) < 1.5) free = aheadOf(c, u, o.position.x, o.position.z, o.userData.half, free); }
+    if (u.swerve) { free = 99; let onc = 99; for (const ob of obs) { if (ob.obj === u.swerve.ob || Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5) { free = Math.min(free, d); onc = Math.min(onc, d); } } for (const o of traffic) if (o !== c && Math.abs(o.position.z - c.position.z) < 1.5) { const f = aheadOf(c, u, o.position.x, o.position.z, o.userData.half, free); if (o.userData.dir !== u.dir) onc = Math.min(onc, f); free = f; }
+      if (onc < 4 && (u.swerve.ob.position.x - c.position.x) * u.dir - u.half - u.swerve.ex > -0.3) { u.swerve = null; u.waitObs = -2.5; } } // (playtest 2026-12-10 D1) an oncoming car (Eddy's van, a car in the road) in the way before we are alongside: back into our own lane and let it by (both used to stand nose to nose for good)
     if (u.crashT > 0) { u.crashT -= dt; free = 0; }
     // (2026-12-05, js/verkeer.js) Eddy at the wheel pulling out across us, or coming the wrong way down our lane: brake hard and lean on the horn
     u.warnT = (u.warnT || 0) - dt; u.nmT = (u.nmT || 0) - dt; u.rubber = (u.rubber || 0) - dt; u.hurry = (u.hurry || 0) - dt; u.sayT = (u.sayT || 0) - dt;
@@ -4070,8 +4075,14 @@ function updateStreet(dt) {
     { const v0 = u.v; u.hard = Math.max(0, (u.hard || 0) - dt); u.v += Math.max((u.hard > 0 ? -18 : -12) * dt, Math.min(5 * dt, want - u.v)); // (2026-11-30) the body answers: nose down under braking, a squat pulling away
       const a = (u.v - v0) / Math.max(dt, 1e-3); u.pitch = (u.pitch || 0) + (Math.max(-0.045, Math.min(0.03, a * 0.005)) - (u.pitch || 0)) * Math.min(1, dt * 8); if (!u.shoved) c.rotation.z = u.pitch; }
     c.position.x += u.v * u.dir * dt;
+    // (playtest 2026-12-10 D1) the safety net: a car that has got nowhere for 12 s (a jam nothing else untangles) is put back where the
+    // street's traffic comes in, once the camera is off it; after 40 s in view too, unless it is just waiting behind Eddy
+    if (u.progX === undefined || u.shoved || Math.abs(c.position.x - u.progX) > 1.5) { u.progX = c.position.x; u.stuckT = 0; } else u.stuckT = (u.stuckT || 0) + dt;
+    if (u.stuckT > 12 && (!streetSeen(c.position.x, c.position.z) || (u.stuckT > 40 && !byPlayer))) { const [lo, hi] = lifeWin(), x = u.dir > 0 ? lo : hi, z = RC + (u.dir > 0 ? 1.5 : -1.5);
+      if (!streetSeen(x, z) && !traffic.some((o) => o !== c && Math.abs(o.position.z - z) < 1.5 && Math.abs(o.position.x - x) < 12)) { c.position.set(x, c.position.y, z); c.rotation.y = u.dir > 0 ? 0 : Math.PI; u.z0 = z; u.swerve = null; u.waitObs = 0; u.blockT = 0; u.v = u.vmax * 0.7; u.progX = x; u.stuckT = 0; } }
     if (!u.shoved) trafficTouch(c, u); // touching a road car anyway (Eddy pulled out in front of it): a crash, never a pass-through
-    { const [lo, hi] = lifeWin(); if (u.dir > 0 ? c.position.x > hi : c.position.x < lo) c.position.x = u.dir > 0 ? lo : hi; else if (u.dir > 0 ? c.position.x < lo - 30 : c.position.x > hi + 30) c.position.x = u.dir > 0 ? lo : hi; }
+    { const [lo, hi] = lifeWin(); if (u.dir > 0 ? c.position.x > hi || c.position.x < lo - 30 : c.position.x < lo || c.position.x > hi + 30) { // round again from the far end; (playtest 2026-12-10 D1) one behind the other, not stacked on one spot
+      let x = u.dir > 0 ? lo : hi; for (let k = 0; k < 3 && traffic.some((o) => o !== c && o.userData.dir === u.dir && Math.abs(o.position.x - x) < 9); k++) x -= u.dir * 9; c.position.x = x; c.position.z = u.z0; c.rotation.y = u.dir > 0 ? 0 : Math.PI; u.swerve = null; u.waitObs = 0; } }
     const bu = u.bubble.userData; if (bu.life > 0) { bu.life -= dt; if (bu.life <= 0) u.bubble.visible = false; }
     const sd = u.solid; sd.off = knock.t > 0; sd.minx = c.position.x - u.half; sd.maxx = c.position.x + u.half; sd.minz = c.position.z - (c.userData.width || 1.8) / 2 - 0.03; sd.maxz = c.position.z + (c.userData.width || 1.8) / 2 + 0.03; // its own width (2026-11-30: was 1.9 m for every model)
   }
@@ -5240,7 +5251,18 @@ function makeHandhaver() { // a handhaver of the gemeente: navy uniform, a cap, 
 parkeren = createParkeren({ fineMul: () => fineMul(rankNow()), THREE, scene, fiets, player, state, streets: parkStreets, privates: parkPrivates, makeHandhaver, animate: (q, v, dt) => animate(q, v, dt), personSay: (q, t, c) => personBubble(q, t, c, 'Handhaving'),
   toast: (t, h, d) => toast(t, h, d), ticket: (w) => garage.addTicket(w), cjib: (amt, label) => { if (cjibPost) cjibPost.issue('parkeer', amt, label.charAt(0).toUpperCase() + label.slice(1)); else bills.parkFine(amt, label); }, pay: (n) => { const q = Math.min(Math.max(0, state.money), n); if (q > 0) addMoney(-q); return q; },
   note: (k, d) => { if (world) world.note(k, d); }, hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day, paused: () => !!(mission && mission.active) || state.inDialogue || state.inPC || isPaused() || transit.busy,
-  clamped: () => !!garage.ensure().clamp, clampTarget: () => (oofVeh && oof.visible && !oofVeh.B.on ? oofVeh : null) });
+  clamped: () => !!garage.ensure().clamp, clampTarget: () => (oofVeh && oof.visible && !oofVeh.B.on ? oofVeh : null), held: (v) => laneHeld(v) });
+// (playtest 2026-12-10 D1) a reason for the van to stand in the lane: a car right in front of its nose (traffic, a street car, a
+// car standing in the road), the route's stop close by, or the oprit at the end of the kade. js/parkeren.js keeps quiet then
+function laneHeld(v) {
+  const B = v.B, fx = Math.sin(B.h), fz = Math.cos(B.h), reach = (v.half || 2.2) + 12;
+  const front = (x, z, half) => { const dx = x - B.x, dz = z - B.z, a = dx * fx + dz * fz; return a > 0 && a < reach + (half || 2) && Math.abs(dx * fz - dz * fx) < 1.7; };
+  for (const c of traffic) if (c.visible && front(c.position.x, c.position.z, c.userData.half)) return true;
+  if (leven && leven.on) for (const c of leven.cars) if (c.on && front(c.g.position.x, c.g.position.z, c.half)) return true;
+  for (const o of roadCars()) if (o.v !== v && front(o.x, o.z, o.ex)) return true;
+  const rt = buurt && buurt.route; if (rt && Math.hypot(rt.x - B.x, rt.z - B.z) < 20) return true;
+  return !(wijk && wijk.active) && B.x > opritX() - 14 && Math.abs(B.z - RC) < 6;
+}
 function openDriveTick(dt) {
   if (!oofVeh || tripOn()) return;
   if (tutorial.active() && tutorial.at('raid') && !tutRoute && buurt && roam) { tutRoute = true; const c = roam.chunks.find((q) => q.joint === 'spekbuurt'); if (c) buurt.setPoint(c.door.x, c.door.z + 0.6, 'Spekbuurt'); }
