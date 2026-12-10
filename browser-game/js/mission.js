@@ -1895,12 +1895,14 @@ export function initMission(ctx) {
     const r = rng32(opt.seed ^ 0x9e3779b9), m = REMIX_MODS[opt.mod] || REMIX_MODS.normaal;
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const grunts = enemies.map((e, i) => i).filter((i) => !enemies[i].userData.foe.boss && !enemies[i].userData.foe.type && !enemies[i].userData.foe.wave);
-    const spots = shuffle(grunts.map((i) => enemies[i].userData.foe.spawn));
+    const movers = grunts.filter((i) => !enemies[i].userData.foe.argueK); // an arguing pair keeps its own two spots: shuffled apart, each bickered with a man across the floor (B2)
+    const spots = shuffle(movers.map((i) => enemies[i].userData.foe.spawn));
     const arms = shuffle(grunts.map((i) => enemies[i].userData.foe.spawn[3]));
     const place = {}, weapons = {}, keep = new Set(enemies.map((e, i) => i).filter((i) => !grunts.includes(i)));
     const nKeep = Math.round(grunts.length * (m.keep[0] + r() * (m.keep[1] - m.keep[0])));
-    grunts.forEach((i, k) => { place[i] = spots[k]; let w = arms[k]; if (m.guns && r() < m.guns) w = w === 'makarov' ? 'shotgun' : 'makarov'; weapons[i] = w; });
-    for (const i of shuffle(grunts.slice()).slice(0, nKeep)) keep.add(i);
+    grunts.forEach((i, k) => { const s = movers.indexOf(i); if (s >= 0) place[i] = spots[s]; let w = arms[k]; if (m.guns && r() < m.guns) w = w === 'makarov' ? 'shotgun' : 'makarov'; weapons[i] = w; });
+    const units = new Map(); for (const i of grunts) { const a = enemies[i].userData.foe.argueK, g = a ? 'a:' + a : 'i:' + i; if (!units.has(g)) units.set(g, []); units.get(g).push(i); } // and comes in or stays out as one: a lone arguer sees normally (B2)
+    let kept = 0; for (const u of shuffle([...units.values()])) if (Math.abs(kept + u.length - nKeep) < Math.abs(kept - nKeep)) { u.forEach((i) => keep.add(i)); kept += u.length; }
     const loot = new Set(shuffle(lootCrates.map((l, i) => i)).slice(0, Math.min(3, lootCrates.length)));
     return { ...opt, m, place, weapons, keep, loot };
   }
@@ -1951,8 +1953,8 @@ export function initMission(ctx) {
       if (f.type && FOE_TYPES[f.type].phase2) f.dodge = FOE_TYPES[f.type].dodge;
       f.hpX = 1; if (bossy(f)) { const old = f.type ? FOE_TYPES[f.type].hp : 1 + (LV.foeHp || 1), nu = (f.type ? BOSS_HP[f.type] : BOSS_HP.gen[LV.foeHp || 1]) || old * 5; f.hpX = nu / old; f.hp = Math.round(f.hp * f.hpX); } // R5: boss hp from BOSS_HP (New Game+ scales with it)
       f.hp0 = f.hp; // the boss bar's length
-      setFoeWeapon(e, off || pend ? null : w);
-      e.position.set(OX + x, 0, Z0 + z); f.post = [OX + x, Z0 + z]; f.envDown = false; e.rotation.y = r; e.visible = !off && !pend; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = f.glint.visible = false; f.grazed = 0; f.blind = 0;
+      setFoeWeapon(e, off || pend || f.reserve ? null : w);
+      e.position.set(OX + x, 0, Z0 + z); f.post = [OX + x, Z0 + z]; f.envDown = false; e.rotation.y = r; e.visible = !off && !pend && !f.reserve /* a held-back reserve stays hidden: visible and not alive, the guards next to him found a "body" (Sumaksteeg's arguing pair broke at t=0.05 s, B2) */; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = f.glint.visible = false; f.grazed = 0; f.blind = 0;
     }
     for (const it of items) root.remove(it.g, it.ring); items.length = 0;
     if (!VISIT) for (const t of tableGuns) { dropItem(t.id, new THREE.Vector3(t.x, 0, t.z)); const it = items[items.length - 1]; if (!it) continue; it.rest = t.y; it.g.position.y = t.y; it.g.rotation.y = t.ry; it.age = 2; } // the guns lying on the tables
