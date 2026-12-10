@@ -27,7 +27,7 @@ export const TIPS = {
   'tab:plan': ['Plannenbord', 'Night jobs. Sneak in, fill the bag, carry it to the van, drive home. Get seen and the alarm fills: then it\'s loud and the gang remembers. The Russian buys the hot crates.'],
   'tab:map': ['Map of Kaasland', 'Every district, who holds what, what\'s next. You drive there from the <b>Oofmobiel</b> out front.'],
   'tab:woning': ['Woning', 'Your own place upstairs. Furniture is not just pretty, bro: every piece gives a little perk.'],
-  'tab:bank': ['My Wilders', 'Your money, your <b>rank</b> and your property. Rank comes from reputation: clients paying, raids, jobs. Higher rank, better gear and better parts.'],
+  'tab:bank': ['My Wilders', 'Your money, your <b>rank</b> and your property. Rank comes from reputation: clients paying, raids, Klusbord jobs, and at half rate the Groothandel and Potjes. Higher rank, better gear and better parts.'],
   mission: ['First raid', '<b>Mouse</b> aims, <b>click</b> or <b>F</b> attacks. <b>1 2 3</b> weapons, <b>R</b> reload, <b>E</b> grab and throw. Three hits and you\'re down: <b>Backspace</b> tries again. Clear the floor and the joint is yours.'],
   shield: ['Tray shields', 'Bro, see the guy with the <b>copper tray</b>? It stops bullets from the front, until it buckles. He turns slow: <b>walk round him</b> and shoot his side or back. Or a <b>grenade</b>, or the Maboota: one hit and he reels, two and the tray goes flying.'], // gameplay audit R10
   remix: ['Remix raid', 'A joint you already own, but tonight it\'s different: other rules, other score. Stash jobs on the Klusbord pay for these.'],

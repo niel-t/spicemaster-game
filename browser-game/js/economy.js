@@ -208,11 +208,13 @@ const WH_NAKNIK_COST = 450 * M;
 // Rescaled (gameplay audit T9): rep is W 200 of sales a point and was never x M scaled, so a Kruidenbaron came on day ~29 and
 // the act gates (main.js actGate) never held. Now Kruidenhandelaar comes about 5 days after the Lampas fall (campaign sim, a raid
 // every 3 days: day ~38) and Kruidenbaron a few days after the Noshgey (14.000, was 16.500: with key accounts and the courier cut the docks waited ~20 days); raid faster and the trade has to catch up: Hipsterheuvel and the docks open when the business is big enough.
-export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [5000, 'Kruidenhandelaar'], [14000, 'Kruidenbaron'], [30000, 'Spice Master']];
+export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [5500, 'Kruidenhandelaar'], [16000, 'Kruidenbaron'], [44000, 'Spice Master']]; // T3 S+M+L (2026-12-10): was 5.000/14.000/30.000. Rep now also comes from the Groothandel and Potjes (REP_TRADE), Naam maken projects (naam.js) and tenders (contracten.js), so the bars are higher but the waits shorter: replay of P4 Kruidenhandelaar d38 / Kruidenbaron d111 / Spice Master d184 (was 55 / 162 / ~218); a raid-every-2-days player 39 / 83 / 144 (was 48 / 106 / 157), Kruidenbaron still well after the Noshgey fall (~d58)
+export const REP_TRADE = 40 * M; // W 400 of Groothandel or Potjes sales a rep point: half the client rate (deliver: W 200), so money alone doesn't buy rank (T3 S)
+const RANKS_V2 = [0, 500, 5000, 14000, 30000]; // before T3 (2026-12-10): a save keeps the rank it had (ensure(), e.rankV 3)
 const RANKS_V1 = [0, 500, 1500, 3000, 10000]; // before the rescale: a save keeps the rank it had (ensure(), e.rankV)
-// Naknikim a rank may have in all, home and Panden together (Hulpje 2, Mengmeester 5, then the room decides; balance 2026-11-15).
+// Naknikim a rank may have in all, home and Panden together (Hulpje 2, Mengmeester 6 (T3 S: was 5, P4 mixed 498 of 668 kg wanted in d31-55), then the room decides; balance 2026-11-15).
 // The Panden used to skip it (gameplay audit T9).
-export const NAK_BY_RANK = [2, 5]; // Hulpje 2 (was 1: one Naknik mixed 80-90 kg against 160-450 kg of orders from the first joint, so it was shorted daily, control fell to 0 and rep crawled; playtest 2026-12-09 G1). Mengmeester 5 (T9 rescale made it 3; with one Naknik per mixer, T1, 3 mixed 345 kg against 500-800 wanted and the rank gates waited ~20 days): Mengmeester lasts all of Act 1
+export const NAK_BY_RANK = [2, 6]; // Hulpje 2 (was 1: one Naknik mixed 80-90 kg against 160-450 kg of orders from the first joint, so it was shorted daily, control fell to 0 and rep crawled; playtest 2026-12-09 G1). Mengmeester 5 (T9 rescale made it 3; with one Naknik per mixer, T1, 3 mixed 345 kg against 500-800 wanted and the rank gates waited ~20 days): Mengmeester lasts all of Act 1
 export const rankOf = (rep) => { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if ((rep || 0) >= x[0]) { r = x; i = k; } }); return { name: r[1], i, next: RANKS[i + 1] || null }; };
 const HISTORY = 8; // days of price history shown in the trend column
 const CRATE_KG = 20 * K; // a Lampas spice crate unpacks into 200 kg of Lampas-grade spice: about W 1.700 at the Lampas price, a little over the W 1.500 Kaasplaats pays (was 100 kg, worth half the sale: gameplay audit T12)
@@ -282,7 +284,7 @@ export function createEconomy(deps) {
     e.trust = e.trust || {}; e.owed = Array.isArray(e.owed) ? e.owed : []; e.cards = Array.isArray(e.cards) ? e.cards : []; e.pause = e.pause || {};
     e.press = Array.isArray(e.press) ? e.press : []; e.terms = e.terms || {};
     e.report = e.report || null; e.jobs = Array.isArray(e.jobs) ? e.jobs : null; e.event = e.event || null;
-    e.wh = e.wh || {}; e.rep = +e.rep || 0; if (!e.rankV) { const was = RANKS_V1.filter((x) => e.rep >= x).length - 1; if (was > rankOf(e.rep).i) e.rep = RANKS[was][0]; e.rankV = 2; } /* an older save keeps its rank (T9) */ e.ideas = e.ideas || {}; e.repairs = Array.isArray(e.repairs) ? e.repairs : [];
+    e.wh = e.wh || {}; e.rep = +e.rep || 0; if (!e.rankV) { const was = RANKS_V1.filter((x) => e.rep >= x).length - 1; if (was > rankOf(e.rep).i) e.rep = RANKS[was][0]; e.rankV = 2; } /* an older save keeps its rank (T9) */ if ((e.rankV | 0) < 3) { const was = RANKS_V2.filter((x) => e.rep >= x).length - 1; if (was > rankOf(e.rep).i) e.rep = RANKS[was][0]; e.rankV = 3; } /* the T3 retune raised the thresholds: no save drops a rank (playtest 2026-12-10 T3) */ e.ideas = e.ideas || {}; e.repairs = Array.isArray(e.repairs) ? e.repairs : [];
     e.machines = e.machines || {}; e.installed = e.installed || {}; e.offers = Array.isArray(e.offers) ? e.offers : null;
     e.inbound = Array.isArray(e.inbound) ? e.inbound : []; e.express = !!e.express;
     if (!e.today || e.today.day !== e.day) e.today = { day: e.day, plan: null, did: {} };
@@ -563,6 +565,7 @@ export function createEconomy(deps) {
       paid += o.amount; rows.push({ name: o.name, note: `paid ${fmt(o.amount)} they owed`, pay: o.amount });
     }
     e.owed = e.owed.filter((x) => x.days > 0);
+    paid += deps.tender ? deps.tender('pre', rows) : 0; // a signed tender takes its kilos first, unless the player put the clients first (js/contracten.js, T3 option L)
     const sold = (c, ok) => (c.acct ? deps.onGroup && deps.onGroup(c.group, ok) : deps.onSale && deps.onSale(c.id, ok)); // a key account counts for its district's buurt
     for (const c of [...activeClients(), ...accounts()]) { // the joints' clients, then the key accounts (gameplay audit T4)
       const cb = blendFor(c);
@@ -606,7 +609,8 @@ export function createEconomy(deps) {
         paid += pay;
       }
     }
-    if (paid) { deps.addMoney(paid); addRep(paid / (20 * M)); } // rep per Wilder stays where it was (the money is x M now)
+    paid += deps.tender ? deps.tender('post', rows) : 0; // 'clients first' tenders take the rest; the deadline is settled here
+    if (paid) { deps.addMoney(paid); addRep(paid / (20 * M)); } // rep per Wilder stays where it was (the money is x M now): W 200 a point; trade with no client (Groothandel, Potjes) gets half, REP_TRADE
     return { day: e.day, rows, paid, missed, short, shortKg, courier: Math.round(cut), visit };
   }
   // who Eddy can call on with the delivery run's sales visit: the clients and key accounts buying now (gameplay audit T7)
@@ -631,7 +635,7 @@ export function createEconomy(deps) {
   }
   function rankHTML() {
     const e = ensure(), r = rankOf(e.rep), pct = r.next ? Math.round((e.rep - RANKS[r.i][0]) / (r.next[0] - RANKS[r.i][0]) * 100) : 100;
-    return `<div class="well" style="margin-top:8px"><b>Rank: ${r.name}</b> · reputation <b>${e.rep.toLocaleString('nl-NL')}</b>${r.next ? ` · next: ${r.next[1]} at ${r.next[0].toLocaleString('nl-NL')}` : ' · the top of Kaasland'}<br><span style="display:inline-block;width:240px;height:10px;border:1px solid #808080;background:#fff"><span style="display:block;height:100%;width:${pct}%;background:#000080"></span></span><br><small>Reputation comes from client sales, raids (S grades count double), jobs and retaking joints. ${RANKS.map((x) => x[1]).join(' · ')}</small></div>`;
+    return `<div class="well" style="margin-top:8px"><b>Rank: ${r.name}</b> · reputation <b>${e.rep.toLocaleString('nl-NL')}</b>${r.next ? ` · next: ${r.next[1]} at ${r.next[0].toLocaleString('nl-NL')}` : ' · the top of Kaasland'}<br><span style="display:inline-block;width:240px;height:10px;border:1px solid #808080;background:#fff"><span style="display:block;height:100%;width:${pct}%;background:#000080"></span></span><br><small>Reputation comes from client sales (1 a W ${(20 * M).toLocaleString('nl-NL')}), the Groothandel and Potjes (1 a W ${REP_TRADE.toLocaleString('nl-NL')}), raids and remix raids (S grades count double), Klusbord jobs and retaking joints. ${RANKS.map((x) => x[1]).join(' · ')}</small></div>`;
   }
   // ---- turf: Lampas heat (0-100) rises with every joint you hold and every raid, and cools a little each day.
   // 40: price war and pressure on control · 60: they lean on a client · 80: they retake a joint · 100: they raid the warehouse
@@ -996,6 +1000,7 @@ export function createEconomy(deps) {
     for (const c of [...activeClients(), ...accounts()]) if (!e.pause[c.id] && !(c.acct && pressOn(c).poached)) { const b = blendFor(c); want[b] = (want[b] || 0) + orderKg(c); }
     if (e.phoneOrder) want.kip = (want.kip || 0) + e.phoneOrder.kg;
     if (deps.regularsKg) for (const [id, k] of Object.entries(deps.regularsKg() || {})) if (k > 0) want[id] = (want[id] || 0) + Math.round(k);
+    if (deps.tenderKg) for (const [id, k] of Object.entries(deps.tenderKg() || {})) if (k > 0) want[id] = (want[id] || 0) + k; // tonight's tender kilos (js/contracten.js)
     return want;
   }
   function capacityHTML() {
@@ -1007,7 +1012,7 @@ export function createEconomy(deps) {
     // short per blend: kilos of Kip don't feed a Lams client, so "you keep up" on the total hid a blend nobody mixed (playtest 2026-12-09 B4)
     const left = Object.entries(want).map(([id, k]) => [id, k - Math.floor(blendOf(id).kg || 0) - ((plan.find(([x]) => x.id === id) || [])[1] || 0)]).filter(([, k]) => k > 0), short = left.reduce((a, [, k]) => a + k, 0);
     const off = left.filter(([id]) => !plan.some(([x]) => x.id === id)).map(([id]) => (BLENDS.find((x) => x.id === id) || { name: id }).name), offN = off.length, offS = off.join(', ').replace(/, ([^,]*)$/, ' and $1');
-    const need = Object.entries(want).reduce((a, [id, k]) => a + Math.max(0, k - Math.floor(blendOf(id).kg || 0)), 0), rc = NAK_BY_RANK[rankI()], nx = RANKS[rankI() + 1], capped = rc !== undefined && (state.naknik || 0) + whNaknik() >= rc;
+    const need = Object.entries(want).reduce((a, [id, k]) => a + Math.max(0, k - Math.floor(blendOf(id).kg || 0)), 0), rc = NAK_BY_RANK[rankI()], nx = RANKS[rankI() + 1], capped = rc !== undefined && regulars() + whNaknik() >= rc;
     const pct = (k) => Math.max(0, Math.min(100, Math.round(k / total * 100)));
     const lim = capped && nx ? `a ${RANKS[rankI()][1]} may have ${rc} Naknikim in all, Panden included: a ${nx[1]} may hire more (${Math.max(0, nx[0] - Math.round(e.rep))} rep to go)` : 'hire more at the Uitzendbureau, build mixers on the Loods tab, or hire at a Pand', thin = need > crew ? ` And the crew mixes ${crew} of the ${need} kg wanted a day: ${lim}.` : '';
     const why = !crew ? 'No Naknikim mixing: hire one at the Uitzendbureau.' : short <= 0 ? 'You keep up. Spare blend goes to the Groothandel in the Mengkamer.' : spice < crew && left.some(([id]) => plan.some(([x]) => x.id === id)) ? `Spice runs out first: your Naknikim could mix ${crew} kg, the shelves hold enough ${names} spice for ${spice} kg. Order on the Kruidenbeurs.` : offN ? `${rankI() < MIX2_RANK ? `The Naknikim mix one blend a night and it isn't ${offS}: switch tonight's blend in the Mengkamer (spare keeps on the shelves), or mix two a night from ${RANKS[MIX2_RANK][1]}.` : two ? `${offS} ${offN > 1 ? "aren't" : "isn't"} in tonight's two blends: switch one in the Mengkamer.` : `${offS} ${offN > 1 ? "aren't" : "isn't"} in tonight's mix: pick one with + Second in the Mengkamer.`}${thin}` : need > crew ? `Your Naknikim are the limit: ${lim}.` : 'The crew split is the limit: give the short blend a bigger share in the Mengkamer.';
@@ -1032,6 +1037,7 @@ export function createEconomy(deps) {
     h += r && r.rows.length ? `<details data-fold="rows"${repFold.rows ? ' open' : ''}><summary><small>Who paid, client by client (${r.rows.length})</small></summary><table class="list" style="margin-top:4px"><tr><th>Client</th><th>Order</th><th>Delivered</th><th>Paid</th><th></th></tr>` + r.rows.map((x) => `<tr><td>${x.name}</td><td>${x.want || ''}</td><td>${x.kg ? `${x.kg} kg ${stars(Math.round(x.q))}` : '-'}</td><td>${x.pay ? fmt(x.pay) : '-'}</td><td><small>${x.note}</small></td></tr>`).join('') + '</table></details>' : '<br>End the day (a raid, or sleep after a work day) to see who pays.';
     if (r && Array.isArray(r.bills)) h += r.bills.map((x) => `<br><small${x.bad ? ' style="color:#a00"' : ''}>${x.t}</small>`).join(''); // this morning's Maandag bill or a collected open bill (js/bills.js note, playtest 2026-12-10 B3)
     h += '</div>';
+    h += deps.reportExtra ? deps.reportExtra() : ''; // the open or signed tender (js/contracten.js)
     h += capacityHTML();
     h += planHTML();
     h += `<div class="well" style="margin-bottom:8px">${e.turfNews.length ? `<b style="color:#a00">YOUR RIVALS STRUCK BACK:</b> ${e.turfNews.join(' ')}<br>` : ''}${turfHTML(false)}</div>`;
@@ -1069,7 +1075,7 @@ export function createEconomy(deps) {
     if (kg <= 0) return { ok: false, why: cur.kg <= 0 ? 'Nothing in stock.' : 'The Groothandel has bought enough for today.' };
     const pay = Math.round(wholesalePrice(id) * kg);
     cur.kg -= kg; e.wholesaleLeft -= kg; if (cur.kg <= 0) delete e.blends[id]; else e.blends[id] = cur; if (deps.onKg) deps.onKg(kg); // the Kaasland Top 10 counts kilos sold (js/top10.js)
-    deps.addMoney(pay, el); earned('sales', pay); if (deps.save) deps.save();
+    deps.addMoney(pay, el); earned('sales', pay); addRep(pay / REP_TRADE); if (deps.save) deps.save(); // the Groothandel gives rep too, at half the client rate (T3 S: spare kilos in stretch 2 had no buyer that counted)
     return { ok: true, kg, pay };
   }
   // ---- warehouses (home + bought ones). A warehouse in a joint the Lampas retook is shut until you win it back.
@@ -1092,11 +1098,12 @@ export function createEconomy(deps) {
     if (state.money < w.cost) return `Not enough Wilders (${fmt(w.cost)}).`;
     deps.addMoney(-w.cost, el); e.wh[id] = { naknik: 0, guard: false }; addControl(id, 10); if (deps.save) deps.save(); return null;
   }
+  const regulars = () => (state.naknik || 0) - (deps.temps ? deps.temps() : 0); // temps don't count against the rank's cap (js/contracten.js)
   const whNaknik = () => Object.values(ensure().wh || {}).reduce((a, h) => a + (h.naknik || 0), 0);
   function hireAt(id, el) {
     const e = ensure(), w = WAREHOUSES.find((x) => x.id === id), h = e.wh[id];
     if (!h) return null; if (h.naknik >= w.slots) return 'No more room there.';
-    const rk = rankOf(e.rep), rc = NAK_BY_RANK[rk.i]; if (rc !== undefined && (state.naknik || 0) + whNaknik() >= rc) return `The agency wants a bigger name first: a ${rk.name} gets ${rc} Naknik${rc > 1 ? 'im' : ''} in all, here and at home. ${RANKS[rk.i + 1][1]} gets more.`;
+    const rk = rankOf(e.rep), rc = NAK_BY_RANK[rk.i]; if (rc !== undefined && regulars() + whNaknik() >= rc) return `The agency wants a bigger name first: a ${rk.name} gets ${rc} Naknik${rc > 1 ? 'im' : ''} in all, here and at home. ${RANKS[rk.i + 1][1]} gets more.`;
     if (state.money < WH_NAKNIK_COST) return `Not enough Wilders (${fmt(WH_NAKNIK_COST)}).`;
     deps.addMoney(-WH_NAKNIK_COST, el); h.naknik++; if (deps.save) deps.save(); return null;
   }
@@ -1265,7 +1272,7 @@ export function createEconomy(deps) {
     if (BLENDS.some((b) => !blendOpen(b))) h += '<p style="margin:4px 0"><small>New recipes unlock as you take Kaasland. Their spices appear on the Kruidenbeurs with them.</small></p>';
     if (deps.inkoopLine) { const l = deps.inkoopLine(); if (l) h += `<div class="well" style="margin-top:6px">${l}</div>`; }
     const stocked = BLENDS.filter((b) => blendOf(b.id).kg > 0);
-    h += `<div class="well" style="margin-top:8px"><b>Blends in stock</b> · Groothandel Van Kruidenburg buys <b>${e.wholesaleLeft} kg</b> more today<br>`;
+    h += `<div class="well" style="margin-top:8px"><b>Blends in stock</b> · Groothandel Van Kruidenburg buys <b>${e.wholesaleLeft} kg</b> more today <small>(1 reputation a W ${REP_TRADE.toLocaleString('nl-NL')} sold)</small><br>`;
     // stock kg rounded: mixing leaves float crumbs ("0.30000000000001137 kg", playtest 2026-12-10 U4)
     h += stocked.length ? '<table class="list" style="margin-top:4px"><tr><th>Blend</th><th>Stock</th><th>Quality</th><th>Groothandel pays</th><th></th></tr>' + stocked.map((b) => `<tr><td>${b.name}</td><td>${+blendOf(b.id).kg.toFixed(1)} kg</td><td>${stars(Math.round(blendOf(b.id).q))}</td><td>${fmt(wholesalePrice(b.id))}/kg</td><td><button class="b95" data-sellbl="${b.id}:100">Sell 100 kg</button> <button class="b95" data-sellbl="${b.id}:999">Sell max</button></td></tr>`).join('') + '</table>' : 'Nothing yet. Order spices at the Kruidenbeurs; once they arrive, the Naknikim mix overnight.';
     h += '<br><small>Your own joints pay better than the Groothandel: keep enough stock for their orders (Dagrapport).</small></div>';

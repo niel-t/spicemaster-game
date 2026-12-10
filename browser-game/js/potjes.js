@@ -15,6 +15,7 @@
 // state.potjes = { skus: [{ b, g }], jars: { 'b:g': { n, q } }, aw, list: { id: { on, day, short } }, camps: [{ id, c, from, to, gain, left }],
 //   reserve, share, night: { d, filled, kg, glass } (preFill's pass), last: { day, filled, kg, sold, pay, glass, rows, lost }, hist: [{ d, sold, pay }], total: { jars, pay }, news: [{ d, head, body, p }] }
 
+import { REP_TRADE } from './economy.js'; // jar sales give rep at the Groothandel rate (T3 S)
 import { makeBoxTruck } from './truck.js'; // the box truck, shared with the goods trucks (js/goederen.js)
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const fmt2 = (n) => 'W ' + n.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -277,6 +278,7 @@ export function createPotjes(deps) {
     }
     const net = Math.round(pay - glass);
     if (net) deps.addMoney(net);
+    if (pay > 0 && econ.addRep) econ.addRep(pay / REP_TRADE); // the shops' money counts for the name too, at half the client rate (T3 S)
     if (soldKg && deps.onKg) deps.onKg(soldKg); // the Kaasland Top 10 counts kilos sold
     P.last = { day: d, filled, kg: Math.round(kg), sold, pay: Math.round(pay), glass: Math.round(glass), rows, want: wantNext, lost: lost.map((c) => c.id) };
     P.hist.push({ d, sold, pay: net }); P.hist = P.hist.slice(-14);
