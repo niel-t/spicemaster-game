@@ -648,7 +648,11 @@ export function initMission(ctx) {
     const el = document.createElement('div'); el.textContent = txt; el.className = big ? 'nvPop big' : 'nvPop';
     el.style.cssText = `position:absolute;transform:translate(-50%,-100%);font:${big ? 18 : 12}px 'Press Start 2P',monospace;color:${col};text-shadow:2px 2px 0 #000,0 0 8px ${col};white-space:nowrap`;
     const n = pops.filter((q) => q.t < 0.6 && Math.hypot(q.p.x - at.x, q.p.z - at.z) < 2).length; // two callouts on one hit (COUNTER! and DUBBEL!) stack instead of printing over each other
-    popLayer.appendChild(el); pops.push({ el, p: new THREE.Vector3(at.x, 2.2, at.z), n, t: 0 });
+    const q = { el, p: new THREE.Vector3(at.x, 2.2, at.z), n, t: 0 }; popLayer.appendChild(el); pops.push(q); return q;
+  }
+  function ting(e) { // a burst on a tray shield: one TING that counts up, not a stack of them (four rose over the boss bar, playtest 2026-12-10 U2)
+    const f = e.userData.foe, q = f.ting; if (q && q.t < 0.9 && pops.includes(q)) { q.k++; q.el.textContent = 'TING! ×' + q.k; q.t = Math.min(q.t, 0.3); q.p.set(e.position.x, 2.2, e.position.z); return; }
+    f.ting = popup(e.position, 'TING!', '#e8a33d'); f.ting.k = 1;
   }
   const parts = [], partGeo = new THREE.BoxGeometry(1, 1, 1), bloodMs = [0x9a0a14, 0x7a0610, 0xc8141e].map((c) => new THREE.MeshBasicMaterial({ color: c }));
   const sparkM = new THREE.MeshBasicMaterial({ color: 0xffd880 }), woodM = new THREE.MeshBasicMaterial({ color: 0xb08050 }), shardM = new THREE.MeshBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.8 }), fireM = [0xffa020, 0xff6010, 0x3a3030].map((c) => new THREE.MeshBasicMaterial({ color: c }));
@@ -937,7 +941,7 @@ export function initMission(ctx) {
     const laser = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 1), laserM.clone()); laser.visible = false; laser.userData.kit = true; root.add(laser);
     const glint = new THREE.Sprite(glintM); glint.visible = false; glint.renderOrder = 5; glint.userData.kit = true; root.add(glint); // kit: a gunman's own, never merged or moved to the backdrop
     p.userData.foe = { id: i, spawn: [x, z, rot, w], room, boss: !!boss, type: type || null, wave: !!(opt && opt.wave), hand, laser, glint, skin, shirt, pers: ['rush', 'careful', 'normal'][i % 3], mass: FT ? FT.mass : boss ? 2.6 : 1 + (i % 3) * 0.15 };
-    p.userData.bubble = bubble(); p.add(p.userData.bubble); p.userData.bubble.position.set(0, 2.5, 0);
+    p.userData.bubble = bubble(); p.add(p.userData.bubble); p.userData.bubble.position.set(0, 2.5, 0); Object.assign(p.userData.bubble.userData, { crowd: true, boss: !!boss }); /* foes share three balloon slots, the boss first (js/balloons.js, playtest 2026-12-10 U2) */
     // Paravim extras: { shield: true } carries a copper tray that stops bullets from the front; { argue: 'a' } pairs up two who bicker (and see nothing)
     if (opt && opt.shield) { const sh = new THREE.Group(); const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 22), shieldM.clone()); sh.userData.tray = tray; /* his own copy: it reddens as it takes hits (R10) */ tray.rotation.x = Math.PI / 2; sh.add(tray);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 6, 22), shieldRimM); sh.add(rim); tray.userData.kit = rim.userData.kit = true; /* kit: the frame-rate merge would freeze the tray where he stood (R10) */ sh.position.set(0.05, 1.18, 0.44); sh.rotation.x = -0.75; sh.scale.setScalar(1.15); p.add(sh); /* tipped back and a bit bigger: from the top-down camera a disc, not an edge (R10) */ p.userData.foe.shieldM = sh; p.userData.foe.shieldK = true; }
@@ -2782,7 +2786,8 @@ export function initMission(ctx) {
     heistTick(dt); storeyTick(); defendTick(dt); waveTick(dt); parkTick(dt); navTick(dt); storyTick();
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i]; p.t += dt;
-      const v = p.p.clone().project(camera); p.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; p.el.style.top = ((1 - v.y) / 2 * innerHeight - 34 - p.n * 22 - p.t * 24) + 'px'; // above the head in pixels, not on him: the camera is near top-down, so world height hardly lifts it (playtest U3) p.el.style.opacity = Math.min(1, 2.2 - p.t * 1.6);
+      const v = p.p.clone().project(camera); p.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; p.el.style.top = ((1 - v.y) / 2 * innerHeight - 34 - p.n * 22 - p.t * 24) + 'px'; // above the head in pixels, not on him: the camera is near top-down, so world height hardly lifts it (playtest U3)
+      p.el.style.opacity = Math.min(1, 2.2 - p.t * 1.6); // was inside the comment above since U3, so popups never faded
       if (p.t > 1.4) { p.el.remove(); pops.splice(i, 1); }
     }
     P.last.copy(player.position);
@@ -2853,7 +2858,7 @@ export function initMission(ctx) {
         const dir = [b.dx, b.dz];
         if (b.byPlayer) {
           for (const e of enemies) { const f = e.userData.foe; if (!e.visible || b.hit.has(e)) continue;
-            if (f.alive) { const r = f.down > 0 ? 0.5 : 0.42; if (Math.hypot(e.position.x - nx, e.position.z - nz) < r) { if (shieldBlocks(e, b)) { sparks(nx, 1.1, nz, undefined, 8); popup(e.position, 'TING!', '#e8a33d'); sfx('thud'); shieldHit(e, b, dir); gone = true; break; } if (tryDodge(e, b)) continue; R.hits++; if (b.shot && !b.shot.hit) { b.shot.hit = true; R.hitShots++; } b.hit.add(e); if (WD[b.id] && WD[b.id].weak && !f.boss && f.down <= 0 && !f.grazed) { f.grazed = 1; stagger(e, dir); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); popup(e.position, 'WINGED!', '#ffd36b'); } else if (f.down > 0) killEnemy(e, b.id, dir); else { const d = bulletDmg(b, e); if (d > 0) hitEnemy(e, b.id, dir, d); } markHit(e, !f.alive); if (--b.pierce <= 0) { gone = true; break; } } }
+            if (f.alive) { const r = f.down > 0 ? 0.5 : 0.42; if (Math.hypot(e.position.x - nx, e.position.z - nz) < r) { if (shieldBlocks(e, b)) { sparks(nx, 1.1, nz, undefined, 8); ting(e); sfx('thud'); shieldHit(e, b, dir); gone = true; break; } if (tryDodge(e, b)) continue; R.hits++; if (b.shot && !b.shot.hit) { b.shot.hit = true; R.hitShots++; } b.hit.add(e); if (WD[b.id] && WD[b.id].weak && !f.boss && f.down <= 0 && !f.grazed) { f.grazed = 1; stagger(e, dir); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); popup(e.position, 'WINGED!', '#ffd36b'); } else if (f.down > 0) killEnemy(e, b.id, dir); else { const d = bulletDmg(b, e); if (d > 0) hitEnemy(e, b.id, dir, d); } markHit(e, !f.alive); if (--b.pierce <= 0) { gone = true; break; } } }
             else if (Math.hypot(e.position.x - nx, e.position.z - nz) < 0.45) { b.hit.add(e); rag.poke(e, FORCE[b.id] || 4, dir); const kk = (FORCE[b.id] || 4) * 0.45 / f.mass; f.vx += b.dx * kk; f.vz += b.dz * kk; f.spin = (f.spin || 0) + rnd(-2, 2); bloodBurst(e.position, dir, 8, 2.5, 0.3); floorDecal(nx + b.dx * 0.4, nz + b.dz * 0.4, rnd(0.3, 0.5), Math.random() * 6); } }
         } else if (!P.dead && Math.hypot(player.position.x - nx, player.position.z - nz) < 0.38) { hurtPlayer(dir, b.id); gone = true; }
       }
