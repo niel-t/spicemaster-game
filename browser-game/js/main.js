@@ -3805,7 +3805,7 @@ function makeGull() {
 }
 for (let i = 0; i < 2; i++) gulls.push(makeGull());
 function squawk() { beep(1400, 0.08, 'sawtooth', 0.025); setTimeout(() => beep(1100, 0.12, 'sawtooth', 0.025), 90); setTimeout(() => beep(1300, 0.1, 'sawtooth', 0.02), 230); }
-const splatMat = lam({ color: 0xf6f6ee });
+const splatMat = lam({ color: 0xf6f6ee }); const poopGeo = new THREE.SphereGeometry(0.06, 6, 5), splatGeo = new THREE.SphereGeometry(0.09, 8, 6); // shared: a new sphere per drop and per splat was never disposed (playtest F2)
 // poop on Eddy's head stays until he changes location (travel); call clearPlayerSplats() on every location change
 const playerSplats = [];
 function clearPlayerSplats() { for (const sp of playerSplats) sp.parent && sp.parent.remove(sp); playerSplats.length = 0; }
@@ -3836,7 +3836,7 @@ function updateGulls(dt) {
         const bun = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.16, 3, 6), lam({ color: 0xd8a860 })); bun.rotation.z = Math.PI / 2; bun.position.set(0.2, -0.12, 0); G.g.add(bun); G.bun = bun;
         G.state = 'leave'; G.t = 4;
       } else if (Math.hypot(G.g.position.x - tx, G.g.position.z - tz) < 0.6 && G.g.position.y < 4.4) {
-        const pp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), splatMat); pp.position.copy(G.g.position); pp.userData = { vy: 0, target: G.target }; scene.add(pp); poops.push(pp);
+        const pp = new THREE.Mesh(poopGeo, splatMat); pp.position.copy(G.g.position); pp.userData = { vy: 0, target: G.target }; scene.add(pp); poops.push(pp);
         G.state = 'leave'; G.t = 3; squawk();
       }
     } else if (G.state === 'land') { // waddle and peck; Eddy running at it sends it up with a squawk
@@ -3855,7 +3855,7 @@ function updateGulls(dt) {
     u.vy -= 16 * dt; pp.position.y += u.vy * dt;
     const T = u.target, top = T === player ? 1.95 : 1.95 * (T.userData.body.scale.x || 1);
     if (pp.position.y < top && Math.hypot(pp.position.x - T.position.x, pp.position.z - T.position.z) < 0.7) {
-      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), splatMat); sp.scale.set(1.3, 0.35, 1.1); sp.position.set(0, 0.36, 0); T.userData.head.add(sp); if (T === player) playerSplats.push(sp); else setTimeout(() => sp.parent && sp.parent.remove(sp), 20000);
+      const sp = new THREE.Mesh(splatGeo, splatMat); sp.scale.set(1.3, 0.35, 1.1); sp.position.set(0, 0.36, 0); T.userData.head.add(sp); if (T === player) playerSplats.push(sp); else setTimeout(() => sp.parent && sp.parent.remove(sp), 20000);
       if (T === player) toast('SPLAT!', 'A seagull got you. Lucky, they say.', 2.2); else { personBubble(T, ['GADVERDAMME!', 'Bah! Een meeuw!', 'Niet weer!', 'Mijn nieuwe jas!'][Math.floor(Math.random() * 4)], '#f6f6ee'); T.userData.walk.wait = 1.6; }
       beep(220, 0.05, 'sine', 0.05); scene.remove(pp); poops.splice(i, 1); continue;
     }
