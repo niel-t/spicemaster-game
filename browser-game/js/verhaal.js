@@ -198,10 +198,10 @@ export function createVerhaal(deps) {
   document.head.appendChild(css);
   const card = document.createElement('div'); card.id = 'vhcard'; document.body.appendChild(card);
   let cardOpen = null; const queue = [];
-  function chapterCard(id, then) { queue.push({ id, then }); }
+  function chapterCard(id, then, c) { queue.push({ id, then, c }); } // c: a card of its own ({ k, t, w, s }), e.g. the Nalatenschap ending (naam.js, T1 B1)
   function showNext() {
     if (cardOpen || !queue.length || deps.busy()) return;
-    const q = cardOpen = queue.shift(), c = CHAPTERS.find((x) => x.id === q.id); if (!c || doneCh(c.id)) { cardOpen = null; return; } // a chapter already finished while its card waited: stale, drop it (playtest 2026-12-10 U4)
+    const q = cardOpen = queue.shift(), c = q.c ? { title: q.c.k, name: q.c.t, where: q.c.w, stake: q.c.s } : CHAPTERS.find((x) => x.id === q.id); if (!c || (!q.c && doneCh(c.id))) { cardOpen = null; return; } // a chapter already finished while its card waited: stale, drop it (playtest 2026-12-10 U4)
     state.inPC = true;
     card.innerHTML = `<div class="vc"><div class="vc-k">${c.title}</div><div class="vc-t">${esc(c.name)}</div><div class="vc-w">${esc(c.where)}${c.faction && c.faction !== 'everyone' ? ` · ${esc(c.faction)} turf` : ''}</div><div class="vc-bar"></div><div class="vc-s">${esc(c.stake)}</div><div class="vc-g">${document.body.classList.contains('touch') ? 'TAP' : 'CLICK OR PRESS E'} TO GO ON</div></div>`;
     card.style.display = 'flex';

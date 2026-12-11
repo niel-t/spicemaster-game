@@ -287,7 +287,7 @@ export function createPotjes(deps) {
     }
     const net = Math.round(pay - glass);
     if (net) deps.addMoney(net);
-    if (pay > 0 && econ.addRep) econ.addRep(pay / REP_TRADE); // the shops' money counts for the name too, at half the client rate (T3 S)
+    if (pay > 0 && econ.addRep) econ.addRep(pay / REP_TRADE / (econ.salesDim ? econ.salesDim() : 1)); // the shops' money counts for the name too, at half the client rate (T3 S)
     if (soldKg && deps.onKg) deps.onKg(soldKg); // the Kaasland Top 10 counts kilos sold
     P.last = { day: d, filled, kg: Math.round(kg), sold, pay: Math.round(pay), glass: Math.round(glass), rows, want: wantNext, lost: lost.map((c) => c.id) };
     P.hist.push({ d, sold, pay: net }); P.hist = P.hist.slice(-14);

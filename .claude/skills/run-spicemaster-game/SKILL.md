@@ -49,13 +49,13 @@ Trade loop: tutorial off, end two days, then read the report and the mixing scre
 ```bash
 node .claude/skills/run-spicemaster-game/driver.mjs --out /tmp/sme-shots ready day:2 pc:rapport shot:rapport closepc pc:meng shot:meng
 ```
-Jump to a late rank to test rank-gated mechanics (rank 3 Kruidenbaron = 16.000 rep; ranks are `RANKS` in `js/economy.js`):
+Jump to a late rank to test rank-gated mechanics (rank 3 Kruidenbaron = 24.000 rep; ranks are `RANKS` in `js/economy.js`):
 ```bash
-node .claude/skills/run-spicemaster-game/driver.mjs --tablet --hd --out /tmp/sme-shots 'eval:(S.state.money = 500000, S.econ.ensure().rep = 16500, S.state.money)' state pc:meng shot:meng-rank3
+node .claude/skills/run-spicemaster-game/driver.mjs --tablet --hd --out /tmp/sme-shots 'eval:(S.state.money = 500000, S.econ.ensure().rep = 24500, S.state.money)' state pc:meng shot:meng-rank3
 ```
 Mid game (District 1 taken, rank 2, 3 Naknikim). `S.own(...)` pays the chapter bonuses and pops chapter cards and tips:
 ```bash
-node .claude/skills/run-spicemaster-game/driver.mjs --tablet --out /tmp/sme-shots ready 'eval:(S.state.money = 600000, S.econ.ensure().rep = 6000, S.own("kroketkade","uitjesbuurt","frietwijk","sauzenbuurt","knoflooksteeg","mayonaisemarkt","loempialaan","halvekipplein","bitterbalbuurt","pindasausplein"), Object.keys(S.state.owned).length)' 'eval:(S.hireNaknik(), S.hireNaknik(), S.hireNaknik(), S.state.naknik)' day:2 state pc:meng shot:mid-meng
+node .claude/skills/run-spicemaster-game/driver.mjs --tablet --out /tmp/sme-shots ready 'eval:(S.state.money = 600000, S.econ.ensure().rep = 7000, S.own("kroketkade","uitjesbuurt","frietwijk","sauzenbuurt","knoflooksteeg","mayonaisemarkt","loempialaan","halvekipplein","bitterbalbuurt","pindasausplein"), Object.keys(S.state.owned).length)' 'eval:(S.hireNaknik(), S.hireNaknik(), S.hireNaknik(), S.state.naknik)' day:2 state pc:meng shot:mid-meng
 ```
 Late game (junk sold, every joint, every Loods upgrade built). `S.hireNaknik()` hires the day's cheapest candidate
 (3-4 a day), up to `NAK_BY_RANK` and `S.loods.naknikCap()`, so hire again after a `day`:
