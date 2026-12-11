@@ -370,6 +370,7 @@ export function createFiets(deps) {
     else if (hit > 0.02 && Math.abs(B.v) > 3) { if (car) crashSound(Math.abs(B.v)); else if (deps.beep) deps.beep(90, 0.08, 'square', 0.05); if (deps.onCrash) deps.onCrash(cur, Math.abs(B.v)); B.v *= car ? 0.25 : 0.35; } else if (hit > 0.02) B.v *= 0.7;
     const moved = Math.hypot(p.x - B.x, p.z - B.z); B.x = p.x; B.z = p.z;
     if (deps.onMove && moved > 0) deps.onMove(cur, moved, Math.abs(B.v));
+    B.ms = (B.ms || 0) + ((moved < 8 ? Math.min(moved / Math.max(dt, 1e-3), Math.abs(B.v) + 1) : B.ms || 0) - (B.ms || 0)) * Math.min(1, dt * 6); // what the speedometers show: the ground actually covered, not the wheels (wedged against a rail it read 15-29 km/u, playtest 2026-12-11 D7); never above the wheels (a wall's push-out is a jolt, not speed), a jump over 8 m in a frame is a teleport
     B.lean += ((car ? 0 : -st * Math.min(1, Math.abs(B.v) / 5) * 0.28) - B.lean) * Math.min(1, dt * 6);
     place(); if (car && cur.ground) settle(dt);
     if (car) { const acc = (B.v - (B.pv ?? B.v)) / Math.max(dt, 1e-3); B.pv = B.v; B.acc = (B.acc || 0) + (acc - (B.acc || 0)) * (1 - Math.exp(-dt * 10)); B.pitch = (B.pitch || 0) + ((Math.max(-0.05, Math.min(0.05, B.acc * 0.006))) - (B.pitch || 0)) * (1 - Math.exp(-dt * 7)); B.roll = (B.roll || 0) + ((Math.max(-0.055, Math.min(0.055, (B.yr || 0) * B.v * 0.0042))) - (B.roll || 0)) * Math.min(1, dt * 6); if (!cur.ground) { ro.rotateX(B.roll); ro.rotateZ(B.pitch); } } // the body dips when it brakes, squats when it pulls away and leans in a bend
@@ -385,7 +386,7 @@ export function createFiets(deps) {
       if (u.arms) { u.arms[0].rotation.x = u.arms[1].rotation.x = -1.05; }
       if (u.body) u.body.rotation.x = stand ? 0.25 : 0.08;
     }
-    $('ftsSpd').textContent = `${Math.round(Math.abs(B.v) * 3.6)} km/u${stand && thr > 0 ? ' · STAAN' : ''}`;
+    $('ftsSpd').textContent = `${Math.round(B.ms * 3.6)} km/u${stand && thr > 0 ? ' · STAAN' : ''}`;
     return true;
   }
   return { update, riding: () => B.on, mount, dismount, bike, adopt, fleet, get current() { return B.on ? cur : null; }, get state() { return B; } };

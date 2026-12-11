@@ -68,16 +68,30 @@ export function createCrew(deps) {
         m.mood = Math.min(100, m.mood + 3);
       } else if (!m.away) m.mood = Math.max(0, m.mood - Math.max(1, 6 - (m.ethic || 3) + Math.floor(Math.random() * 3))); // mixing all day wears them down: Werkethiek 5 loses 1-3 a day, 1 loses 5-7
     }
+    const R = rota(); R.last = null; R.lastDay = d; // the rest rota (playtest 2026-12-11 T8): the P7 player gave 1-3 days off by hand every day; now the lowest moods under ROTA_BELOW take tonight off, at most 1 in 6 so the mix holds
+    if (R.on) { const c = ensure(), cand = c.map((m, i) => [m, i]).filter(([m]) => !m.away && !m.temp && m.mood < ROTA_BELOW).sort((a, b) => a[0].mood - b[0].mood).slice(0, Math.max(1, Math.floor(c.filter((m) => !m.temp).length / 6))); for (const [, i] of cand) dayOff(i, true); if (cand.length) { R.last = cand.map(([m]) => m.name); out.push(`Rest rota: ${R.last.join(' and ')} take${cand.length > 1 ? '' : 's'} tonight off.`); } }
     if (out.length && deps.toast) deps.toast('NAKNIKIM', out.join('<br>'), 5.5);
     if (deps.save) deps.save();
   }
-  function dayCheck() { // returns the economy's mixing mistake of a new day (if any), for the warehouse to show
-    const c = ensure(), d = day();
-    if (state.crewDay === undefined) { state.crewDay = d; return null; }
-    if (state.crewDay === d) return null;
-    state.crewDay = d; onMarketDay(d);
-    const lm = econ.ensure().lastMix; return lm && lm.oops ? lm.oops : null;
+  // under 25 a Naknik naps and mixes half; mood above that changes nothing at the table, so the rota waits until just above it: the fewest nights lost (T8)
+  const ROTA_BELOW = 30;
+  function rota() { // on for new saves; an older save gets it on too, with a one-time note (its player was doing this by hand)
+    if (!state.crewRota || typeof state.crewRota !== 'object') { state.crewRota = { on: true }; if (state.crewDay !== undefined && ensure().length) { state.crewRota.newUntil = day() + 3; if (deps.toast) deps.toast('NEW: REST ROTA', `Each night the Naknikim under ${ROTA_BELOW} mood (lowest first, at most 1 in 6) take a day off by themselves. The Dagrapport says who. Switch it off in the Mengkamer's crew mood block.`, 7); } }
+    return state.crewRota;
   }
+  function rotaHTML() { // the Dagrapport line (js/economy.js reportHTML via reportExtra)
+    const R = rota(); if (!ensure().length) return '';
+    return `<div class="well" style="margin-bottom:8px"><b>Rest rota</b> · ${!R.on ? 'off: give days off by hand (Mengkamer)' : R.lastDay === day() && R.last ? `${R.last.join(' and ')} take${R.last.length > 1 ? '' : 's'} tonight off (mood under ${ROTA_BELOW}), back tomorrow with +35` : `nobody needs a day off tonight (all at ${ROTA_BELOW}+ mood)`}${R.newUntil >= day() ? `<br><small><b>New:</b> the Naknikim now take their days off by themselves (a toast can be missed, so it is said here for a few days). The Mengkamer's crew mood block switches it off.</small>` : ''}</div>`;
+  }
+  let oops = null;
+  function catchUp() { // the new day's moods, returns and rota; also run by the Dagrapport, which Dag afsluiten redraws before the next frame's dayCheck
+    const d = day(); if (state.step === 'title') return; // the title screen's frames run before a save is restored: a crewRota made then would survive the restore and hide that the save is older
+    if (state.crewDay === undefined) { ensure(); rota(); state.crewDay = d; return; }
+    if (state.crewDay === d) return;
+    state.crewDay = d; onMarketDay(d);
+    const lm = econ.ensure().lastMix; oops = lm && lm.oops ? lm.oops : null;
+  }
+  function dayCheck() { catchUp(); const o = oops; oops = null; return o; } // returns the economy's mixing mistake of a new day (if any), for the warehouse to show
   function info(i) {
     const m = ensure()[i]; if (!m) return null;
     return { ...m, stars: stars(m.skill), moodWord: moodWord(m.mood) };
@@ -93,10 +107,12 @@ export function createCrew(deps) {
     const home = c.filter((m) => !m.away), avg = home.length ? Math.round(home.reduce((a, m) => a + m.mood, 0) / home.length) : 0, naps = home.filter((m) => m.mood < 25).length, grumpy = home.filter((m) => m.mood < GRUMPY).length;
     const col = (v) => (v >= 50 ? '#070' : v >= 25 ? '#a60' : '#a00');
     const chip = (m, i) => `<span style="display:inline-block;margin:2px 8px 2px 0;white-space:nowrap">${m.name}${m.temp ? ` <small style="color:#c06000">temp, until day ${m.temp.until}</small>` : ''} <b style="color:${col(m.mood)}">${m.mood}</b> <small>${m.away ? (m.away.kind === 'off' ? 'day off' : 'on an errand') : moodWord(m.mood)}</small>${m.away ? '' : ` <button class="b95" data-dayoff="${i}" title="No mixing tonight, back tomorrow with +35 mood">Day off</button>`}</span>`;
-    return `<div class="well" style="margin-bottom:8px"><b>Crew mood</b> · average <b style="color:${col(avg)}">${avg}</b>${naps ? ` · <b style="color:#a00">${naps} asleep on the sacks: they mix half</b>` : ''}${grumpy ? ` <button class="b95" data-dayoff="grumpy" title="Everyone under ${GRUMPY} skips tonight's mix and comes back tomorrow with +35 mood">Day off for the ${grumpy} under ${GRUMPY}</button>` : ''}<br>${c.map(chip).join('')}<br><small>Mixing every night wears them down (Werkethiek sets how fast). Under 25 a Naknik naps and mixes half. A day off: no mixing tonight, +35 mood tomorrow.</small></div>`;
+    const R = rota(), rb = `<button class="b95" data-rota="1" title="Each night the lowest moods under ${ROTA_BELOW} take a day off by themselves, at most 1 in 6">Rest rota: <b>${R.on ? 'on' : 'off'}</b></button>`;
+    return `<div class="well" style="margin-bottom:8px"><b>Crew mood</b> ${rb} · average <b style="color:${col(avg)}">${avg}</b>${naps ? ` · <b style="color:#a00">${naps} asleep on the sacks: they mix half</b>` : ''}${grumpy ? ` <button class="b95" data-dayoff="grumpy" title="Everyone under ${GRUMPY} skips tonight's mix and comes back tomorrow with +35 mood">Day off for the ${grumpy} under ${GRUMPY}</button>` : ''}<br>${c.map(chip).join('')}<br><small>Mixing every night wears them down (Werkethiek sets how fast). Under 25 a Naknik naps and mixes half. A day off: no mixing tonight, +35 mood tomorrow.${R.on ? ` The rest rota does this each night for whoever drops under ${ROTA_BELOW}.` : ''}</small></div>`;
   }
   function moodBind(body, rerender) {
+    body.querySelectorAll('[data-rota]').forEach((b) => b.onclick = () => { const R = rota(); R.on = !R.on; if (deps.save) deps.save(); rerender(); });
     body.querySelectorAll('[data-dayoff]').forEach((b) => b.onclick = () => { const k = b.dataset.dayoff; if (k === 'grumpy') ensure().forEach((m, i) => { if (!m.away && m.mood < GRUMPY) dayOff(i, true); }); else dayOff(+k); rerender(); });
   }
-  return { moodHTML, moodBind, working, add, ensure, away, napping, send, dayOff, info, dayCheck, ERRANDS, errands };
+  return { moodHTML, moodBind, rotaHTML, catchUp, working, add, ensure, away, napping, send, dayOff, info, dayCheck, ERRANDS, errands };
 }

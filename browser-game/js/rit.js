@@ -94,6 +94,7 @@ export const ROUTES = {
 //       solid(), setBounds(b), snapCam(), buurt(), toast, beep, choice, RC, exit: { x, z }, roadMat, day(), blockedStart()
 export function createRit(deps) {
   const { THREE, scene, player, state } = deps;
+  let hpCarry = 100; // the van's dents carry from the drive out to the drive back: it read 55% on arrival and 99% on the way home (playtest 2026-12-11 D7); home, or a wreck, starts fresh
   const R = { active: false, phase: null, opts: null, t: 0, hp: 100, bumped: 0, wrecked: 0, smart: 0, ambush: 0, over: false, route: ROUTES.lampas, flashed: false };
   let van = null, veh = null, strip = null, scenery = null, ring = null, flash = null;
   const cars = [], works = [], gang = [], sols = [], far = [], spinners = []; let lampPool = null, headPool = null; let johanCue = null, vBase = 19, crashT = 0;
@@ -114,7 +115,7 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
   hudEl.addEventListener('click', (e) => { if (e.target.closest('button')) { e.stopPropagation(); giveUp(); } });
   let hudKey = '';
   function hud() {
-    const o = R.opts, rt = R.route, kmh = Math.round(Math.abs(veh.B.v) * 3.6);
+    const o = R.opts, rt = R.route, kmh = Math.round((veh.B.ms ?? Math.abs(veh.B.v)) * 3.6); // ground speed (js/bikes.js B.ms, playtest 2026-12-11 D7)
     const where = R.phase === 'aring' && rw ? rw.hud()
       : R.phase === 'street' ? `oprit <span class="an">A10</span> ${Math.max(0, Math.round(deps.exit.x - veh.B.x))} m`
       : R.west ? `<span class="an">${rt.a}</span> the other way · knooppunt ${Math.max(0, Math.round(veh.B.x - turnX()))} m`
@@ -655,7 +656,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       R.ringM = R.trip.units * RING_SC; R.off = EXIT0 - 200; // the ring is driven for real now (js/ringweg.js); the strip is only the last stretch to the afrit
       R.roadM = R.trip.roadUnits * RING_SC; R.par = Math.round(22 + R.ringM / 30 + R.roadM / 19 + (key === 'air' || key === 'almere' ? 22 : 0)); }
     }
-    Object.assign(R, { active: true, phase: 'street', t: 0, hp: 100, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
+    Object.assign(R, { active: true, phase: 'street', t: 0, hp: hpCarry, hp0: hpCarry, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
     vBase = Math.max(15, ((o.van && o.van.maxV) || 26) * 0.72); Object.assign(veh.k, { vmax: vBase, acc: 7, curve: 0, turn: 1.5, grip: 4.5 }); veh.cruise.on = false; R.bananas = 3; veh.gripMul = Math.max(0.35, o.grip || 1);
     johanCue = o.johan || null;
     // (2026-12-07) Snelreis (js/snelreis.js): Mo's chauffeur drives, Eddy skips the ring. A district or home arrives at once, through
@@ -749,18 +750,18 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   function finish(arrived, title, sub, sm) {
     if (R.over) return; R.over = true;
     if (sm) { const o = R.opts, free = !R.trip, pay = !arrived || free ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M))) + (R.bonus | 0);
-      if (arrived && !free) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(100 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160);
+      if (arrived && !free) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(R.hp0 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160);
         deps.toast('AANGEKOMEN!', `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}`, 4.5); }
       else if (!arrived) { ev('fail', { title }); deps.toast('ANDERE AFSLAG', sub, 3.6); }
       const res = { speed: Math.abs(sm.v || 0), arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: false, job: R.job, why: arrived ? '' : title, seam: sm, place: sm.key, cancelled: !arrived, free, target: R.opts && R.opts.raidId || null };
-      stopSeam(); if (deps.seamArrive) deps.seamArrive(res); if (o.onDone) o.onDone(res); return; }
+      hpCarry = sm.key === 'home' || R.hp <= 0 ? 100 : R.hp; stopSeam(); if (deps.seamArrive) deps.seamArrive(res); if (o.onDone) o.onDone(res); return; }
     const o = R.opts, pay = !arrived ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M))) + (R.bonus | 0); // the flitsboetes went to the CJIB on the spot (deps.onFine)
-    if (arrived) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(100 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160); }
+    if (arrived) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(R.hp0 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160); }
     else { ev('fail', { title }); deps.beep(160, 0.3, 'sawtooth', 0.06); }
     if (arrived && R.jump && !(sch && sch.on)) deps.toast('SNELREIS', `${o.to}. Mo's chauffeur hands Eddy the keys and takes the tram back.${o.arrived ? ' ' + o.arrived : ''}`, 3.4); else
     deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
     const J = R.job, res = { speed: veh ? Math.abs(veh.B.v) : 0, arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title };
-    const wk = WIJKEN[o.theme], home = !arrived || res.air || /kipkruiden/i.test(o.to);
+    const wk = WIJKEN[o.theme], home = !arrived || res.air || /kipkruiden/i.test(o.to); hpCarry = home || R.hp <= 0 ? 100 : R.hp;
     const card = home ? { kicker: arrived ? `${R.route.a} · afslag naar huis` : 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }
       : { kicker: `Afrit ${R.route.afrit} · welkom in`, title: o.to, sub: wk ? [wk.real, wk.gang && !wk.market && !wk.custom ? `${wk.gang} turf` : ''].filter(Boolean).join(' · ') : '', theme: o.airport ? 'air' : o.theme || 'lampas', art: o.to, tips: o.airport || o.theme === 'air' ? 'air' : 'wijk' };
     setTimeout(() => fadeTo(() => { stop(); if (o.onDone) o.onDone(res);
