@@ -22,8 +22,8 @@ export const TENDER = {
   tiers: [ // by rank index: 0 Hulpje gets none, 1 Mengmeester, 2 Kruidenhandelaar, 3+ Kruidenbaron and Spice Master
     [],
     [
-      { id: 'kermis', name: 'Kermis Kaasland', who: 'Kermisbaas Toon', buurt: 'kade', blend: 'kip', kg: 3000, days: 7, minQ: 1, per: 30, bonus: 450, text: 'Forty shoarma stands on the Kermis, one week, all of them on your Kip.' },
-      { id: 'braderie', name: 'Braderie Kipkruidenkade', who: 'Winkeliersvereniging', buurt: 'kade', blend: 'kip', kg: 2500, days: 6, minQ: 1, per: 31, bonus: 400, text: 'The whole quay grills for six days. They want the boy of Freddy Sr.' },
+      { id: 'kermis', name: 'Kermis Kaasland', who: 'Kermisbaas Toon', buurt: 'kade', blend: 'kip', kg: 1800, days: 7, minQ: 1, per: 30, bonus: 450, text: 'Forty shoarma stands on the Kermis, one week, all of them on your Kip.' }, // tier 1 kg -40% (playtest 2026-12-11 T4): 3.000 / 2.500 kg was 429 / 417 kg a night against a Mengmeester crew's spare of -460 to +105 kg (+200-240 with 2 temps), so it never fit; now 257 / 250
+      { id: 'braderie', name: 'Braderie Kipkruidenkade', who: 'Winkeliersvereniging', buurt: 'kade', blend: 'kip', kg: 1500, days: 6, minQ: 1, per: 31, bonus: 400, text: 'The whole quay grills for six days. They want the boy of Freddy Sr.' },
     ],
     [
       { id: 'kazerne', name: 'Defensie catering, Kazerne Kaaswijk', who: 'Majoor Van Dalen', buurt: 'vettenburg', blend: 'kip', kg: 8000, days: 14, minQ: 2, per: 30, bonus: 1100, text: 'Two thousand soldiers on exercise eat shoarma twice a day. Standaard or better, no excuses.' },
@@ -153,12 +153,12 @@ export function createContracten(deps) {
         <button class="b95" data-tacc="schema" style="min-height:38px;font-weight:bold">Accept (on schedule)</button> <button class="b95" data-tacc="voorrang" style="min-height:38px">Accept (tender first)</button> <button class="b95" data-tdec style="min-height:38px">Decline</button></div>`;
     }
     if (a) {
-      const left = a.kg - a.done, dl = daysLeft(a, d), q = quota(a, d), pct = Math.round(a.done / a.kg * 100), cl = (want[a.blend] || 0) - q, shelf = Math.floor(econ.blendOf(a.blend).kg || 0), take = Math.min(takeToday(a), a.mode === 'rest' ? Math.max(0, shelf - cl) : shelf);
+      const left = a.kg - a.done, dl = daysLeft(a, d), q = quota(a, d), pct = Math.round(a.done / a.kg * 100), cl = (want[a.blend] || 0) - q, shelf = Math.floor(econ.blendOf(a.blend).kg || 0), mixT = (econ.mixPlan(econ.mixers() || econ.helpKg() ? crewKg : 0).find(([b]) => b.id === a.blend) || [0, 0])[1], night = shelf + mixT, tk = takeToday(a), take = Math.min(tk, a.mode === 'rest' ? Math.max(0, night - cl) : night); // the tender takes its kilos after the night's mix (playtest 2026-12-11 T3): the morning shelf alone said 0 kg while 700+ went out
       h += `<div class="well" style="margin-bottom:8px;border:2px solid #3a8a2a"><b style="font-size:15px">${a.name}</b> <small>· ${a.who} · ${stars(a.minQ)} or better</small><br>
         <b>${nf(a.done)} / ${nf(a.kg)} kg ${bName(a.blend)}</b> · ${fmt(a.paid)} paid · <b>${dl}</b> delivery night${dl > 1 ? 's' : ''} left (last on market day ${a.due - 1})
         <div style="height:14px;margin:5px 0;background:#ddd;border:1px solid #888"><i style="display:block;height:100%;width:${pct}%;background:#3a8a2a"></i></div>
         Still to go: <b>${nf(left)} kg</b>, about <b>${nf(q)} kg a night</b>. On the shelf now: ${nf(shelf)} kg ${bName(a.blend)}; your clients want ${nf(Math.max(0, cl))} kg of it a day.<br>
-        <b>Tonight</b> the tender takes ${a.mode === 'rest' ? 'what the clients leave' : `<b>${nf(Math.min(takeToday(a), shelf))} kg</b> before the clients`}${a.mode === 'rest' ? ` (about ${nf(take)} kg if nothing else is mixed)` : Math.min(takeToday(a), shelf) > 0 && shelf - Math.min(takeToday(a), shelf) < cl ? `, <b style="color:#b06000">so your clients go ${nf(cl - (shelf - Math.min(takeToday(a), shelf)))} kg short</b> unless tonight's mix covers it` : ''}.<br>
+        <b>Tonight</b> the tender takes ${a.mode === 'rest' ? 'what the clients leave' : `<b>${nf(tk)} kg</b> before the clients`} <small>(${MODES[a.mode][0].toLowerCase()}; the crew mixes about ${nf(mixT)} kg ${bName(a.blend)} tonight, so about ${nf(night)} kg is there)</small>${a.mode === 'rest' ? `: about <b>${nf(take)} kg</b>` : take < tk ? `, <b style="color:#b06000">but only about ${nf(take)} kg is there</b>` : night - tk < cl ? `, <b style="color:#b06000">so your clients go about ${nf(cl - Math.max(0, night - tk))} kg short</b>` : ''}.<br>
         <span>Who goes first: ${Object.entries(MODES).map(([k, [n, w]]) => `<button class="b95" data-tmode="${k}" style="min-height:34px;${a.mode === k ? 'font-weight:bold;border-style:inset' : ''}" title="${w}">${n}</button>`).join(' ')}</span><br><small>${MODES[a.mode][0]}: the tender gets ${MODES[a.mode][1]}.</small>
         ${a.log.length ? `<br><small>Deliveries: ${a.log.slice(-7).map((x) => `day ${x.d} ${nf(x.kg)} kg`).join(' · ')}</small>` : ''}</div>`;
     }
