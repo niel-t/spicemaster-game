@@ -44,15 +44,16 @@ export function createBalloons() {
   function buttons() {
     const now = performance.now(); if (now - btnsAt < 500) return btns; btnsAt = now; btns = [];
     const ui = document.body.classList.contains('touch') && document.getElementById('touchUI'); if (!ui || getComputedStyle(ui).display === 'none') return btns;
-    for (const b of ui.querySelectorAll('.tb, .tp')) { const r = b.getBoundingClientRect(); if (r.width > 0 && r.height > 0) btns.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8]); }
+    for (const b of ui.querySelectorAll('.tb, .tp, .tbcap')) { const r = b.getBoundingClientRect(); if (r.width > 0 && r.height > 0) btns.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8]); }
     return btns;
   }
-  // the raid banner (TRAY SHIELD, ...) and the boss bar: a balloon that lands on them drops below instead (U2). Read with the buttons.
+  // ACTIE's caption ("Pak: UZI", js/main.js #tbE .tbcap) sits outside its button's box and hid a balloon (playtest 2026-12-11 R8): .tbcap above.
+  // The raid banner (TRAY SHIELD, ...) and the boss bar: a balloon that lands on them drops below instead (U2). Read with the buttons.
   let tops = [], topsAt = -1e9;
   function keepOut() {
     const now = performance.now(); if (now - topsAt < 500) return tops; topsAt = now; tops = [];
     for (const id of ['nvBanner', 'nvBoss']) { const e = document.getElementById(id); if (!e) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || +cs.opacity < 0.1) continue;
-      const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.bottom < innerHeight / 2) tops.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8]); }
+      const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.bottom < innerHeight / 2) tops.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8, 1]); } // 1: step below only
     return tops;
   }
 
@@ -106,11 +107,27 @@ export function createBalloons() {
   function hide(a) { const u = a.userData; if (u.el && u.el.style.display !== 'none') u.el.style.display = 'none'; }
   function rootOf(o) { for (let n = o; n; n = n.parent) { if (!n.visible) return null; if (n.isScene) return n; } return null; }
 
+  // Where a balloon goes when its spot is taken (playtest 2026-12-11 R2: an arguing pair 1.3 m apart printed both lines on one spot, and
+  // two balloons pushed below the TRAY SHIELD banner landed on each other). It used to step up only, then the top clamp and the banner put it
+  // back on the other one. Now a small search: from the spot, for the box it overlaps most, try above it, below it, left and right of it,
+  // 3 steps deep; the first spot nothing overlaps wins, the cheapest move first (up < down < sideways). Banner/boss boxes (r[4]) only send it below.
+  function overlap(l, t, w, h) { let a = 0, big = null, ba = 0; for (const r of placed) { const ox = Math.min(l + w, r[0] + r[2]) - Math.max(l, r[0]), oy = Math.min(t + h, r[1] + r[3]) - Math.max(t, r[1]); if (ox > 0 && oy > 0) { a += ox * oy; if (ox * oy > ba) { ba = ox * oy; big = r; } } } return [a, big]; }
+  function spot(l0, t0, w, h, W, H, pad, top) {
+    const cl = (l) => Math.min(Math.max(l, pad), W - w - pad), ct = (t) => Math.min(Math.max(t, top), H - h - pad), q = [[l0, t0, 0]]; let best = q[0], bc = Infinity;
+    for (let i = 0; i < q.length && i < 64; i++) {
+      const [l, t, dep] = q[i], [a, r] = overlap(l, t, w, h), c = a * 4 + Math.abs(l - l0) * 1.3 + (t < t0 ? t0 - t : (t - t0) * 1.6);
+      if (c < bc) { bc = c; best = q[i]; } if (!r || dep >= 3) continue;
+      q.push([l, ct(r[1] + r[3] + 4), dep + 1]); if (!r[4]) q.push([l, ct(r[1] - h - 4), dep + 1], [cl(r[0] - w - 6), t, dep + 1], [cl(r[0] + r[2] + 6), t, dep + 1]);
+    }
+    return best;
+  }
+
   function sync(scene, camera) {
     const W = innerWidth, H = innerHeight, pad = 8, top = 64; // keep clear of the objective and money HUD
     placed.length = 0; cam = camera;
     const show = [];
     if (all.size) for (const r of buttons()) placed.push(r);
+    if (all.size) for (const r of keepOut()) placed.push(r);
     for (const a of all) {
       const u = a.userData;
       if (!(u.life > 0) || rootOf(a) !== scene) { hide(a); continue; }
@@ -122,10 +139,7 @@ export function createBalloons() {
     show.sort((p, q) => q[2] - p[2]); // nearest the bottom first; later ones stack above if they overlap
     for (const [a, x, y] of show) {
       const u = a.userData, d = u.el, w = u.w, h = u.h;
-      let left = Math.min(Math.max(x - w / 2, pad), W - w - pad), tp = Math.min(y - h - 10, H - h - pad);
-      for (let k = 0, moved = true; moved && k < 4; k++) { moved = false; for (const r of placed) if (left < r[0] + r[2] && left + w > r[0] && tp < r[1] + r[3] && tp + h > r[1]) { tp = r[1] - h - 4; moved = true; } } // again until clear: a step up can land on another
-      tp = Math.max(tp, top);
-      if (all.size) for (const r of keepOut()) if (left < r[0] + r[2] && left + w > r[0] && tp < r[1] + r[3] && tp + h > r[1]) tp = r[1] + r[3] + 4;
+      const [left, tp] = spot(Math.min(Math.max(x - w / 2, pad), W - w - pad), Math.min(Math.max(y - h - 10, top), H - h - pad), w, h, W, H, pad, top);
       placed.push([left, tp, w, h]);
       if (d.style.display === 'none') d.style.display = 'block';
       d.style.transform = `translate3d(${left | 0}px, ${tp | 0}px, 0)`;

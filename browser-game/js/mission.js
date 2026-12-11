@@ -1244,7 +1244,7 @@ export function initMission(ctx) {
   // the last few (gameplay audit U1): only 3 of 41 levels have a minimap, so when the "Last N" line shows, every one left gets a
   // yellow arrow on the screen edge and a bobbing marker over his head on screen. Any arrow that would sit under a HUD box, and any
   // man standing under one (P2's boss, 7 m away under the objective), gets its arrow on the edge of that box instead.
-  const marks = [], FEWHUD = ['objective', 'nvHud', 'nvBoss', 'nvThreat', 'nvScore', 'nvMap', 'shookitip', 'toast', 'tbW', 'tbR', 'tbE']; // the touch buttons too: the siege's crews walked in behind WISSEL / RELOAD / ACTIE (B4)
+  const marks = [], drawn = [], FEWHUD = ['objective', 'nvHud', 'nvBoss', 'nvBanner', 'nvThreat', 'nvScore', 'nvMap', 'shookitip', 'toast', 'tbW', 'tbR', 'tbE']; // the touch buttons too: the siege's crews walked in behind WISSEL / RELOAD / ACTIE (B4)
   const fewLeft = () => { if (!M.active || P.dead || ARR || HEIST || DEF || VISIT || R.results || wavePending()) return false; const n = alive().length; return n > 0 && n <= (LV.waveAt ?? 3); };
   const hudRects = () => hudRectsOf(FEWHUD.map((id) => '#' + id)); // js/hudavoid.js, shared with the street's route arrow
   function dirTick(dt) {
@@ -1256,9 +1256,12 @@ export function initMission(ctx) {
       let dx = s.x - c.x, dy = s.y - c.y; if (s.behind) { dx = -dx; dy = -dy; }
       let k = under ? 1 : Math.min((dx > 0 ? W - m - c.x : c.x - m) / Math.abs(dx || 1e-6), (dy > 0 ? H - m - c.y : c.y - m) / Math.abs(dy || 1e-6));
       k = pullIn(HR(), c.x, c.y, dx, dy, k); // the arrow would sit under the HUD: pull it back to the box's edge
+      const ax = c.x + dx * k, ay = c.y + dy * k, pri = !chase ? 0 : f.aiming ? 2 : 1, col = ['#ffd23a', '#ffb020', '#ff3a3a'];
+      const same = drawn.find((q) => q.n < n && Math.hypot(q.x - ax, q.y - ay) < 50); // one arrow per way, in the most urgent colour: five stacked over the boss bar told nothing more (playtest 2026-12-11 R7)
+      if (same) { if (pri > same.pri) { same.pri = pri; edges[same.n].style.borderBottomColor = col[pri]; } continue; }
       let el = edges[n]; if (!el) { el = document.createElement('div'); el.className = 'edge'; dirEl.appendChild(el); edges.push(el); }
-      el.style.display = 'block'; el.style.left = (c.x + dx * k) + 'px'; el.style.top = (c.y + dy * k) + 'px'; el.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`; el.style.borderBottomColor = !chase ? '#ffd23a' : f.aiming ? '#ff3a3a' : '#ffb020';
-      if (++n >= 8) break; }
+      el.style.display = 'block'; el.style.left = ax + 'px'; el.style.top = ay + 'px'; el.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`; el.style.borderBottomColor = col[pri];
+      drawn[n] = { n, x: ax, y: ay, pri }; if (++n >= 8) break; }
     for (let i = n; i < edges.length; i++) if (edges[i].style.display !== 'none') edges[i].style.display = 'none';
     for (let i = nm; i < marks.length; i++) if (marks[i].style.display !== 'none') marks[i].style.display = 'none';
   }
@@ -2636,7 +2639,7 @@ export function initMission(ctx) {
     for (const pl of pools) if (pl.s < pl.max) { pl.s = Math.min(pl.max, pl.s + dt * 0.28); pl.m.scale.set(pl.s, pl.s, 1); pl.m.position.x = pl.e.position.x; pl.m.position.z = pl.e.position.z; syncDecal(pl.m); }
   }
   function drawReload() {
-    const r = P.rl; if (!r || !M.active) { reloadEl.style.display = 'none'; return; }
+    const r = P.rl; if (!r || !M.active || R.results) { reloadEl.style.display = 'none'; return; } // not over the results table (playtest 2026-12-11 R8)
     const v = player.position.clone().setY(2.35).project(camera);
     reloadEl.style.display = 'block'; reloadEl.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; reloadEl.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
     reloadEl.className = r.jam ? 'jam' : '';
@@ -2804,6 +2807,7 @@ export function initMission(ctx) {
     if (levelTick) levelTick(dt);
     if (levelMerge) levelMerge.tick();
     heistTick(dt); storeyTick(); defendTick(dt); waveTick(dt); parkTick(dt); navTick(dt); storyTick();
+    if (R.results && pops.length) { for (const p of pops) p.el.remove(); pops.length = 0; } // no WRAAK!/+W popups over the result titles (playtest 2026-12-11 R8)
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i]; p.t += dt;
       const v = p.p.clone().project(camera); p.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; p.el.style.top = ((1 - v.y) / 2 * innerHeight - 34 - p.n * 22 - p.t * 24) + 'px'; // above the head in pixels, not on him: the camera is near top-down, so world height hardly lifts it (playtest U3)
