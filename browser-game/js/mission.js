@@ -2081,7 +2081,7 @@ export function initMission(ctx) {
       if (REMIX && REMIX.m.dark) { lights.forEach(([l, k]) => { l.intensity = k * 0.2; }); hemi.intensity *= 0.45; sun.intensity *= 0.4; }
       setBounds({ x0: OX + LV.bounds[0], x1: OX + LV.bounds[1], z0: LV.bounds[2], z1: LV.bounds[3] });
       R.lootAtStart = state.loot || 0; saveOwnAmmo(); R.ammoAtStart = { ...state.ammo }; R.poolAtStart = { ...state.pool }; R.loadoutAtStart = JSON.parse(JSON.stringify(state.loadout));
-      resetFloor(); placeTin(); parkSetup(); if (VISIT) PK.on = false;
+      resetFloor(); placeTin(); parkSetup(); if (VISIT) PK.on = false; padRaidLights(true);
       setArea(LV.text.area);
       raidSteps.reset(); stepT = 0; // the objective box becomes the live step list (stepsTick)
       startArrive(() => { if (VISIT) { holster(); syncHeld(); raidSteps.reset(); if (VISIT.onIn) VISIT.onIn({ id: LV.id, start: START().clone(), spots: enemies.map((e) => { const [x, z, r] = e.userData.foe.spawn; return { x: OX + x, z: Z0 + z, r, boss: !!e.userData.foe.boss }; }) }); return; } if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, REMIX.m.line, 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1], 3.5, ctx.bannerControls && !ctx.bannerControls() ? '' : ' ' + controlsLine()); }); // the controls only for the first raids (js/fightfocus.js)
@@ -2095,11 +2095,23 @@ export function initMission(ctx) {
     if (off) { poolSuspend(); hubOff = []; /* js/lightpool.js steps aside first: a raid lights itself the old way */ scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.visible && o !== flashL && !lights.some(([l]) => l === o)) { let x = o.parent; while (x && x !== root) x = x.parent; if (!x) { o.visible = false; hubOff.push(o); } } }); }
     else { for (const o of hubOff) o.visible = true; hubOff = []; poolResume(); }
   }
+  // every lit (and unlit: the key holds the light counts for all of them) material compiles one shader per point-light count, and
+  // the levels light 9-16 lamps: each new level recompiled ~25-35 programs on entry (playtest F4). Dark spare lights round the
+  // count up to a multiple of 4, so all raids share two or three light setups. Intensity 0 lights add nothing to the picture
+  const padLights = [];
+  function padRaidLights(on) {
+    for (const l of padLights) l.visible = false; if (!on) return;
+    let n = 0; const shown = (o) => { for (let q = o; q; q = q.parent) { if (!q.visible) return false; if (q === scene) return true; } return false; };
+    scene.traverse((o) => { if (o.isPointLight && shown(o)) n++; });
+    const want = Math.ceil(n / 4) * 4 - n;
+    while (padLights.length < want) { const l = new THREE.PointLight(0x000000, 0, 1, 2); l.position.set(0, -500, 0); l.castShadow = false; scene.add(l); padLights.push(l); }
+    for (let i = 0; i < want; i++) padLights[i].visible = true;
+  }
   function exit() {
     fleePay(); closeInv(); const vis = VISIT;
     transit.go(() => {
       if (ctx.parkDone && PK.on) ctx.parkDone({ paid: PK.paid, how: PK.how, level: LV.id }); PK.on = false; parkUi();
-      if (ctx.left) ctx.left(); setNV(false); saveOwnAmmo(); M.active = false; feel.update({ on: false, el: ctx.canvas }); root.visible = false; hubLights(false); REMIX = null; HEIST = null; heistSetup(); heistHud(); DEF = null; defendSetup(); clearPlayerSplats(); P.rl = null; reloadEl.style.display = 'none';
+      if (ctx.left) ctx.left(); setNV(false); saveOwnAmmo(); M.active = false; feel.update({ on: false, el: ctx.canvas }); root.visible = false; padRaidLights(false); hubLights(false); REMIX = null; HEIST = null; heistSetup(); heistHud(); DEF = null; defendSetup(); clearPlayerSplats(); P.rl = null; reloadEl.style.display = 'none';
       scene.background.copy(saved.bg); scene.fog.color.copy(saved.fog[0]); scene.fog.near = saved.fog[1]; scene.fog.far = saved.fog[2]; hemi.intensity = saved.hemi; if (saved.hemiC) { hemi.color.copy(saved.hemiC[0]); hemi.groundColor.copy(saved.hemiC[1]); } sun.intensity = saved.sun;
       lights.forEach(([l]) => { l.intensity = 0; }); flashL.intensity = 0;
       setBounds(null);
