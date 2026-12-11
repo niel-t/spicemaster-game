@@ -39,6 +39,40 @@ export const ICONS = {
   van: S('<path d="M4 32 L4 18 C4 14 7 12 11 12 L30 12 L38 20 L44 22 L44 32 Z" fill="#e8e1cf" stroke="#4d5a66" stroke-width="2" stroke-linejoin="round"/><path d="M30 14 L36 21 L30 21 Z" fill="#7fc3ff"/><circle cx="13" cy="34" r="5" fill="#333"/><circle cx="35" cy="34" r="5" fill="#333"/>'),
 };
 
+// ------------------------------------------------------------------ the polder mill on the wallpaper's hill: a Dutch stellingmolen
+// (brick base, thatched octagonal body, a gallery with railing and struts, a capped kap with its tail and wheel, four lattice sails
+// standing still in the X "rust" position). 2026-12-11: the sails no longer turn. A SMIL turn inside a CSS background repainted the
+// whole wallpaper and re-blurred every glass window above it about 100 times a second (measured: ~60 ms/s GPU, 3-4x the main-thread
+// work on a throttled phone); still, it costs nothing.
+const ARM = '<path d="M0 8 L0 -196" stroke="#4a3424" stroke-width="7" stroke-linecap="round"/>'
+  + '<rect x="3" y="-192" width="31" height="150" fill="#fff" fill-opacity=".38"/>'
+  + '<rect x="-10" y="-192" width="7" height="150" fill="#d8c8b0" stroke="#6a5444" stroke-width="1.5"/>'
+  + '<path d="M34 -192 V-42 M3 -192 H34' + Array.from({ length: 12 }, (_, i) => ` M3 ${-54 - i * 12.5} H34`).join('') + '" fill="none" stroke="#7a5a44" stroke-width="2.2"/>'
+  + '<path d="M18.5 -192 V-42" stroke="#9a7a62" stroke-width="1.2"/>'
+  + '<path d="M0 -196 L0 -176" stroke="#fff" stroke-width="7"/><path d="M0 -176 L0 -160" stroke="#c43a2a" stroke-width="7"/>';
+const MILL = `<g transform="translate(1320 470)">
+<defs><linearGradient id="mb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a8a70"/><stop offset=".45" stop-color="#5e5e4a"/><stop offset="1" stop-color="#34342a"/></linearGradient>
+<linearGradient id="mk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e07a5a"/><stop offset=".5" stop-color="#b44a32"/><stop offset="1" stop-color="#7a2a1c"/></linearGradient>
+<linearGradient id="mc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a6a5a"/><stop offset="1" stop-color="#1e3a2e"/></linearGradient></defs>
+<path d="M14 18 L70 160" stroke="#4a3424" stroke-width="6"/><circle cx="70" cy="150" r="13" fill="none" stroke="#4a3424" stroke-width="3"/><path d="M57 150 H83 M70 137 V163" stroke="#4a3424" stroke-width="2"/>
+<path d="M-63 262 L63 262 L53 160 L-53 160 Z" fill="url(#mk)" stroke="#6a2216" stroke-width="2"/>
+<path d="M-60 228 H60 M-58 206 H58 M-56 184 H56" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>
+<path d="M-12 256 L-12 222 Q0 208 12 222 L12 256 Z" fill="#1e4a3a" stroke="#fff" stroke-width="2.5"/>
+<path d="M-50 160 L50 160 L31 20 L-31 20 Z" fill="url(#mb)" stroke="#2a2a20" stroke-width="2"/>
+<path d="M-20 160 L-12 20 M20 160 L12 20" stroke="#a8a890" stroke-opacity=".55" stroke-width="2"/>
+<path d="M-44 150 L-27 28 L-21 28 L-35 150 Z" fill="#fff" opacity=".22"/>
+<rect x="-8" y="70" width="16" height="22" rx="2" fill="#bfe8ff" stroke="#fff" stroke-width="3"/><path d="M0 70 V92 M-8 81 H8" stroke="#fff" stroke-width="1.5"/>
+<rect x="-17" y="70" width="8" height="22" fill="#2a7a4a" stroke="#fff" stroke-width="1.2"/><rect x="9" y="70" width="8" height="22" fill="#2a7a4a" stroke="#fff" stroke-width="1.2"/>
+<path d="M-90 160 L-56 192 M90 160 L56 192 M-70 160 L-55 176 M70 160 L55 176" stroke="#4a3424" stroke-width="3"/>
+<rect x="-96" y="156" width="192" height="7" rx="2" fill="#6a4a34" stroke="#3a2416" stroke-width="1.5"/>
+<path d="M-94 156 V136 M-70 156 V136 M-46 156 V136 M46 156 V136 M70 156 V136 M94 156 V136 M-94 136 H-40 M40 136 H94 M-94 146 H-40 M40 146 H94" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M-38 20 L38 20 Q40 -8 0 -26 Q-40 -8 -38 20 Z" fill="url(#mc)" stroke="#12261c" stroke-width="2"/>
+<path d="M-28 10 Q-26 -8 -4 -18" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"/>
+<rect x="-40" y="17" width="80" height="7" rx="3" fill="#fff"/>
+${[45, 135, 225, 315].map((a) => `<g transform="rotate(${a})">${ARM}</g>`).join('')}
+<circle r="13" fill="#2a2a24" stroke="#fff" stroke-width="2.5"/><circle r="5" fill="#c43a2a"/><circle cx="-4" cy="-5" r="3" fill="#fff" opacity=".6"/>
+</g>`;
+
 // ------------------------------------------------------------------ wallpaper: an aqua polder morning with bubbles and light rays, all hand-drawn shapes
 const WALL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
 <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0277c9"/><stop offset=".45" stop-color="#2fb6f0"/><stop offset=".75" stop-color="#9ee6ff"/><stop offset="1" stop-color="#e8fbff"/></linearGradient>
@@ -55,7 +89,7 @@ const WALL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" pr
 <path d="M-50 520 C300 380 700 640 1050 470 C1300 350 1500 420 1700 360" fill="none" stroke="url(#rib)" stroke-width="70"/>
 <path d="M-50 600 C350 470 760 700 1120 540 C1340 450 1500 500 1700 450" fill="none" stroke="url(#rib)" stroke-width="26"/>
 <g fill="#fff" opacity=".9"><ellipse cx="1180" cy="170" rx="140" ry="30"/><ellipse cx="1250" cy="148" rx="80" ry="38"/><ellipse cx="1110" cy="160" rx="60" ry="26"/><ellipse cx="760" cy="250" rx="90" ry="18"/></g>
-<g transform="translate(1320 540)"><path d="M-26 175 L26 175 L17 0 L-17 0 Z" fill="#f4f8fb" stroke="#bcd3e2" stroke-width="2"/><path d="M-26 175 L26 175 L24 150 L-24 150 Z" fill="#dfeaf2"/><rect x="-7" y="138" width="14" height="37" rx="7" fill="#3a6a8a"/><rect x="-6" y="70" width="12" height="16" rx="6" fill="#9fd8ff" stroke="#3a6a8a" stroke-width="2"/><path d="M-22 4 Q0 -34 22 4 Z" fill="#c43a2a"/><g><g transform="rotate(0)"><g><path d="M0 0 L0 -168" stroke="#5a4636" stroke-width="5"/><rect x="3" y="-166" width="26" height="124" fill="#fff" fill-opacity=".88" stroke="#7a6a5a" stroke-width="2"/><path d="M3 -135 H29 M3 -104 H29 M3 -73 H29 M16 -166 V-42" stroke="#9a8a7a" stroke-width="1.5"/></g></g><g transform="rotate(90)"><g><path d="M0 0 L0 -168" stroke="#5a4636" stroke-width="5"/><rect x="3" y="-166" width="26" height="124" fill="#fff" fill-opacity=".88" stroke="#7a6a5a" stroke-width="2"/><path d="M3 -135 H29 M3 -104 H29 M3 -73 H29 M16 -166 V-42" stroke="#9a8a7a" stroke-width="1.5"/></g></g><g transform="rotate(180)"><g><path d="M0 0 L0 -168" stroke="#5a4636" stroke-width="5"/><rect x="3" y="-166" width="26" height="124" fill="#fff" fill-opacity=".88" stroke="#7a6a5a" stroke-width="2"/><path d="M3 -135 H29 M3 -104 H29 M3 -73 H29 M16 -166 V-42" stroke="#9a8a7a" stroke-width="1.5"/></g></g><g transform="rotate(270)"><g><path d="M0 0 L0 -168" stroke="#5a4636" stroke-width="5"/><rect x="3" y="-166" width="26" height="124" fill="#fff" fill-opacity=".88" stroke="#7a6a5a" stroke-width="2"/><path d="M3 -135 H29 M3 -104 H29 M3 -73 H29 M16 -166 V-42" stroke="#9a8a7a" stroke-width="1.5"/></g></g><animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="16s" repeatCount="indefinite"/></g><circle cx="0" cy="0" r="9" fill="#2a5a7a" stroke="#fff" stroke-width="2"/></g>
+${MILL}
 
 <path d="M0 720 C320 600 660 660 920 720 C1180 780 1400 690 1600 680 L1600 1000 L0 1000 Z" fill="url(#g1)"/>
 <path d="M0 720 C320 600 660 660 920 720 C1180 780 1400 690 1600 680 L1600 730 C1400 740 1180 820 920 770 C660 715 320 655 0 770 Z" fill="url(#sh)" opacity=".55"/>
@@ -63,8 +97,8 @@ const WALL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" pr
 <path d="M-20 935 C420 860 900 950 1620 860 L1620 900 C900 990 420 905 -20 975 Z" fill="url(#wt)" opacity=".85"/>
 <path d="M-20 935 C420 860 900 950 1620 860" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>
 <g fill="url(#b)" stroke="#fff" stroke-opacity=".6" stroke-width="1.5">
-<circle cx="140" cy="520" r="46"/><circle cx="230" cy="430" r="22"/><circle cx="90" cy="370" r="14"/><circle cx="1480" cy="420" r="58"/><circle cx="1390" cy="330" r="26"/><circle cx="1540" cy="270" r="16"/>
-<circle cx="980" cy="580" r="34"/><circle cx="1040" cy="510" r="14"/><circle cx="560" cy="430" r="18"/><circle cx="640" cy="560" r="40"/><circle cx="1220" cy="620" r="20"/><circle cx="380" cy="640" r="28"/></g>
+<circle cx="140" cy="520" r="46"/><circle cx="230" cy="430" r="22"/><circle cx="90" cy="370" r="14"/><circle cx="1530" cy="480" r="50"/><circle cx="1090" cy="330" r="26"/><circle cx="1540" cy="270" r="16"/>
+<circle cx="980" cy="580" r="34"/><circle cx="1040" cy="510" r="14"/><circle cx="560" cy="430" r="18"/><circle cx="640" cy="560" r="40"/><circle cx="1070" cy="640" r="20"/><circle cx="380" cy="640" r="28"/></g>
 <g fill="#fff"><path d="M500 300 l3 -12 l3 12 l12 3 l-12 3 l-3 12 l-3 -12 l-12 -3 Z" opacity=".9"/><path d="M1120 380 l2 -9 l2 9 l9 2 l-9 2 l-2 9 l-2 -9 l-9 -2 Z" opacity=".8"/><path d="M860 140 l2 -8 l2 8 l8 2 l-8 2 l-2 8 l-2 -8 l-8 -2 Z" opacity=".8"/></g>
 <g><circle cx="230" cy="905" r="6" fill="#ffd23a"/><circle cx="260" cy="915" r="6" fill="#ff5a4a"/><circle cx="290" cy="903" r="6" fill="#ffd23a"/><circle cx="1290" cy="932" r="6" fill="#ff5a4a"/><circle cx="1320" cy="920" r="6" fill="#ffd23a"/><circle cx="1350" cy="934" r="6" fill="#ff5a4a"/></g>
 </svg>`;
