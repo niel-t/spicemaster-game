@@ -8,7 +8,7 @@ import { crash as crashSound } from './carsound.js';
 //    slides to a stop, lies there groaning, gets up and complains. The Maboota knocks them over the same way, just shorter.
 //    Nobody dies on a Kaasland street: they always get up again.
 //  · Cars: hit a car and it gets shoved: it slides the way it was hit and spins a little, honks, the driver shouts; a car in
-//    traffic then steers back into its lane and drives on, a parked car stays where it ended up. Eddy's own vehicle loses speed
+//    traffic then steers back into its lane and drives on, a parked car stays where it ended up (until Eddy is out of sight of it: then it is back in its bay). Eddy's own vehicle loses speed
 //    (js/bikes.js already brakes it on the crash).
 //  · De agent te voet: a police officer on foot who sees it (close enough, facing that way) blows his whistle and runs after
 //    Eddy. He calls it in too (the patrol car of js/politie.js). If he catches Eddy (on foot, or on a vehicle that has stopped)
@@ -32,6 +32,7 @@ export function createRamming(deps) {
   const rag = { start: (p, ...a) => hasRag(p) && rag0.start(p, ...a), poke: (p, ...a) => hasRag(p) && rag0.poke(p, ...a), update: (p, ...a) => hasRag(p) && rag0.update(p, ...a), clear: (p) => hasRag(p) && rag0.clear(p) };
   const flying = new Set(); // people who were hit: in the air, sliding, or lying there
   const shoved = new Map(); // cars that were hit: { vx, vz, spin, t, z0, ry0, back }
+  const towed = new Map(); // parked cars left where a shove put them: { x0, z0, ry0, s } (their bay), put back once nobody sees it
   let cop = null; // the officer on foot who is after Eddy: { p, t, lost, said }
 
   // ---------------------------------------------------------------- people
@@ -88,14 +89,27 @@ export function createRamming(deps) {
     const o = e.obj, L = Math.hypot(dx, dz) || 1, fx = dx / L, fz = dz / L;
     const rel = new THREE.Vector3(o.position.x - player.position.x, 0, o.position.z - player.position.z);
     const cross = fx * rel.z - fz * rel.x; // which side of Eddy's line the car's middle is: that way it spins
-    const k = speed * mass, s = shoved.get(o) || { z0: o.position.z, ry0: o.rotation.y, vx: 0, vz: 0, spin: 0, t: 0, kind: e.kind, e, ctl: e.ctl, sol: e.solid || (e.ctl && (e.ctl.solid || e.ctl.sol)) };
+    const k = speed * mass, t0 = towed.get(o), s = shoved.get(o) || { x0: t0 ? t0.x0 : o.position.x, z0: t0 ? t0.z0 : o.position.z, ry0: t0 ? t0.ry0 : o.rotation.y, vx: 0, vz: 0, spin: 0, t: 0, kind: e.kind, e, ctl: e.ctl, sol: e.solid || (e.ctl && (e.ctl.solid || e.ctl.sol)) };
     s.vx += fx * k * 1.1 + (rel.x / (rel.length() || 1)) * k * 0.25; s.vz += fz * k * 1.1 + (rel.z / (rel.length() || 1)) * k * 0.35; s.spin += Math.sign(cross || 1) * Math.min(2.4, speed * 0.16); s.t = 0; s.back = 0;
-    shoved.set(o, s);
+    shoved.set(o, s); towed.delete(o);
     if (e.ctl) { if ('v' in e.ctl) e.ctl.v = 0; e.ctl.shoved = true; } // its driver (main.js traffic / js/straatleven.js) stops steering until it has come to rest
     crashSound(speed); // metal on metal (js/carsound.js)
     if (speed > 4) { deps.thump(Math.min(0.45, speed * 0.035)); setTimeout(() => { if (deps.honk) deps.honk(); if (deps.carShout) deps.carShout(o, SHOUT[Math.floor(Math.random() * SHOUT.length)]); }, 350); }
   }
   function done(o, s) { shoved.delete(o); if (s.ctl) s.ctl.shoved = false; }
+  function fitSol(o, s) { if (!s.sol) return; const sd = s.sol, hx = s.e.half || 2, hz = (s.e.width || 1.8) / 2, c = Math.abs(Math.cos(o.rotation.y)), sn = Math.abs(Math.sin(o.rotation.y)), ex = hx * c + hz * sn, ez = hx * sn + hz * c; Object.assign(sd, { minx: o.position.x - ex, maxx: o.position.x + ex, minz: o.position.z - ez, maxz: o.position.z + ez }); }
+  // (playtest 2026-12-11 D5) a shoved parked car stood across the lane for good: once Eddy is well away (out of the camera's
+  // ~35 m), the owner has straightened it back into its bay. Not if Eddy drove off in it, or something stands in the bay now.
+  function towTick() {
+    const r = deps.riding(), P = player.position;
+    for (const [o, t] of [...towed]) {
+      if (!o.visible || (r && r.obj === o)) { towed.delete(o); continue; }
+      const far = (x, z) => Math.hypot(x - P.x, z - P.z) > 55; if (!far(o.position.x, o.position.z) || !far(t.x0, t.z0)) continue;
+      const at = new THREE.Vector3(t.x0, 0, t.z0), w = at.clone(), own = t.s.sol, was = own && own.off; if (own) own.off = true; deps.collide(at, 0.9); if (own) own.off = was;
+      towed.delete(o); if (at.distanceToSquared(w) > 1e-4) continue; // the bay is taken: leave it
+      o.position.x = t.x0; o.position.z = t.z0; o.rotation.y = t.ry0; fitSol(o, t.s);
+    }
+  }
   function carTick(o, s, dt) {
     if (s.lx !== undefined && Math.abs(o.position.x - s.lx) > 8) { done(o, s); return; } // traffic put it back at the far end of the street: forget it
     s.t += dt;
@@ -104,11 +118,11 @@ export function createRamming(deps) {
     const own = s.sol, was = own && own.off; if (own) own.off = true; // (not against its own box)
     deps.collide(step, 0.9); if (own) own.off = was; if (step.distanceToSquared(w) > 1e-6) { s.vx *= -0.3; s.vz *= -0.3; } // into a wall or another car: it stops there
     o.position.x = step.x; o.position.z = step.z; o.rotation.y += s.spin * dt;
-    if (s.sol && s.kind !== 'traffic') { const sd = s.sol, hx = s.e.half || 2, hz = (s.e.width || 1.8) / 2, c = Math.abs(Math.cos(o.rotation.y)), sn = Math.abs(Math.sin(o.rotation.y)), ex = hx * c + hz * sn, ez = hx * sn + hz * c; Object.assign(sd, { minx: o.position.x - ex, maxx: o.position.x + ex, minz: o.position.z - ez, maxz: o.position.z + ez }); }
+    if (s.kind !== 'traffic') fitSol(o, s);
     s.lx = o.position.x;
     const still = Math.hypot(s.vx, s.vz) < 0.15 && Math.abs(s.spin) < 0.05;
     if (!still) return;
-    if (s.kind === 'parked') { done(o, s); return; } // parked: it stays where it ended up
+    if (s.kind === 'parked') { done(o, s); towed.set(o, { x0: s.x0, z0: s.z0, ry0: s.ry0, s }); return; } // parked: it stays where it ended up, until it is out of sight (towTick)
     // in traffic: the driver straightens out and steers back into the lane
     s.back = Math.min(1, s.back + dt * 0.6);
     o.position.z += (s.z0 - o.position.z) * Math.min(1, dt * 1.4); o.rotation.y += Math.atan2(Math.sin(s.ry0 - o.rotation.y), Math.cos(s.ry0 - o.rotation.y)) * Math.min(1, dt * 2);
@@ -166,7 +180,7 @@ export function createRamming(deps) {
     if (deps.paused && deps.paused()) return;
     for (const p of [...flying]) personTick(p, dt);
     for (const [o, s] of [...shoved]) { if (!o.visible) { done(o, s); continue; } carTick(o, s, dt); }
-    copTick(dt);
+    copTick(dt); if (towed.size) towTick();
   }
   return { fling, shove, seen, update, isDown, chasing: () => !!cop, copOf: () => (cop ? cop.p : null), stand };
 }

@@ -1245,7 +1245,7 @@ function keepOut(p, who, wantsIn, angry) {
 const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.35), lam({ map: signFace(canvasTex, 'zn', 1024, 182) })); // Eddy & Zn, then Eddy's (updateKangoo)
 sign.position.set((WH.doorX0 + WH.doorX1) / 2, 4.25, WH.z1 + 0.2); frontHigh.add(sign);
 // roof (hidden while inside)
-const roof = new THREE.Group(); wh.add(roof);
+const roof = new THREE.Group(); wh.add(roof); let whRoofK = 1; const WH_ROOF_BOX = new THREE.Box3(new THREE.Vector3(WH.x0 - 0.4, WH.h - 0.2, WH.z0 - 0.4), new THREE.Vector3(WH.x1 + 0.4, WH.h + 1.6, WH.z1 + 0.4)), WH_ROOF_HIT = new THREE.Vector3(); // the roof fades out of the chase cam's way (tick)
 const roofMesh = box(WH.x1 - WH.x0 + 0.8, 0.25, WH.z1 - WH.z0 + 0.8, lam({ map: tex('roof_rust.jpg', 4, 4), color: 0xa08070 }), (WH.x0 + WH.x1) / 2, WH.h + 0.1, (WH.z0 + WH.z1) / 2, roof);
 for (let i = 0; i < 2; i++) box(1.2, 0.5, 1.2, lam({ color: 0x8a8f94 }), WH.x0 + 3 + i * 6, WH.h + 0.45, -13, roof);
 // sawtooth front parapet (like the outlet sheds), white trim + pink neon along the teeth
@@ -2293,7 +2293,7 @@ function renderPCInner() {
     const sl = $('sellLoot'); if (sl) sl.onclick = () => { addMoney(state.loot * LOOT_PRICE, sl); toast('SOLD', `${state.loot} crate(s) of Lampas spice. Kees doesn't ask questions.`, 2); state.loot = 0; writeSave(); renderPC(); };
   } else if (pcTab === 'hire') {
     title.textContent = 'Naknik Uitzendbureau · "They get it done. Mostly."';
-    body.innerHTML = (stations ? stations.hireHTML() : '') + (contracten ? contracten.tempHTML() : '') + solli.html(); solli.bind(body, renderPC); if (stations) stations.bind(body, renderPC); if (contracten) contracten.tempBind(body, renderPC); // Henk and Willem on top, then the day's candidates with a name, a face, stats and a work ethic (js/sollicitanten.js)
+    body.innerHTML = (stations ? stations.hireHTML() : '') + (contracten && state.step === 'free' && (rankNow() >= 1 || !tutorial.active()) ? contracten.tempHTML() : '') + solli.html(); solli.bind(body, renderPC); if (stations) stations.bind(body, renderPC); if (contracten) contracten.tempBind(body, renderPC); /* no temps box (W 6.900) above Chapter 0's W 2.500 candidates or during the tour: rank 1 or the tour done (playtest 2026-12-11 D4) */ // Henk and Willem on top, then the day's candidates with a name, a face, stats and a work ethic (js/sollicitanten.js)
   } else if (pcTab === 'shop') {
     title.textContent = 'Van Kruidenburg Wholesale · Mixing tables';
     body.innerHTML = `<div class="well"><b>Mixing table "Basis"</b><br>Steel table, mixing bowl, three sacks of starter spices (paprika, knoflook, komijn: one batch of Kip Shoarma). Fine for beginners.<br><br>Price: <b>${fmt(TABLE_COST)}</b></div><br>
@@ -2692,6 +2692,14 @@ function onMapSeen() {
 // ------------------------------------------------------------------ interactables
 const inter = [];
 function addInteract(o) { inter.push(o); return o; }
+function tutTarget() { // what the first hour is asking for right now: its E wins over whoever walks past (playtest 2026-12-11 D3)
+  const st = state.step;
+  if (st === 'sell' || st === 'hire') return desk;
+  if (st === 'batch' && state.firstSale && !state.firstSale.mixed) return naknikim;
+  if (st !== 'free' || !tutorial.active()) return null;
+  if (tutorial.at('shooki')) { const c = npcs && npcs.CAST.find((q) => q.id === 'shooki'); return c ? c.p : null; }
+  const s = tutorial.step(); return s && s.tab ? desk : null;
+}
 addInteract({ obj: dad, pos: () => dad.position, r: 2.2, enabled: () => dad.visible && !dad.userData.leaving && (!freddy || freddy.talkable()), label: () => (freddy && freddy.back() ? 'Talk to Pa' : 'Talk to Dad'), act: talkDad });
 addInteract({ obj: russian, pos: () => russian.position, r: 2.9, enabled: () => isInShop(player.position), label: () => 'Talk to The Russian', act: talkRussian });
 addInteract({ obj: shopDoor, pos: () => new THREE.Vector3((PS.doorX0 + PS.doorX1) / 2, 0, PS.z1 + 0.4), r: 1.6, enabled: () => shopDoorTarget === 0,
@@ -4170,7 +4178,7 @@ function updateStreet(dt) {
 function tickBubble(o, dt) { const b = o.userData.bubble, bu = b && b.userData; if (bu && bu.life > 0) { bu.life -= dt; if (bu.life <= 0) b.visible = false; } }
 
 // ------------------------------------------------------------------ loop
-let current = null; const walkFrom = { x: 0, z: 0 }, unstick = { x: 0, z: 0, t: 0 };
+let current = null, frameN = 0; const walkFrom = { x: 0, z: 0 }, unstick = { x: 0, z: 0, t: 0 };
 const clock = new THREE.Clock();
 const occl = new THREE.Raycaster(), occlNear = [];
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
@@ -4327,13 +4335,16 @@ function tick(ts) {
   shopRoof.visible = !inShop; shopFrontHigh.visible = !inShop;
   for (const [l, k] of shopLights) l.intensity += ((inShop ? k : 0) - l.intensity) * Math.min(1, dt * 4);
   // interaction prompt
-  current = null; let best = 1e9;
-  const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
+  current = null; let best = 1e9; frameN++;
+  const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y), tgt = tutTarget();
   for (const it of inter) {
     if (it.enabled && !it.enabled()) continue;
-    const p = it.pos(), dx = p.x - player.position.x, dz = p.z - player.position.z, d = Math.hypot(dx, dz);
+    const p = it.pos(), lp = it.lp || (it.lp = { x: p.x, z: p.z, v: 0, f: 0 }); if (lp.f !== frameN - 1) { lp.x = p.x; lp.z = p.z; lp.v = 0; } lp.f = frameN; // its walking pace, smoothed
+    lp.v += ((dt > 0 ? Math.min(20, Math.hypot(p.x - lp.x, p.z - lp.z) / dt) : 0) - lp.v) * Math.min(1, dt * 6); lp.x = p.x; lp.z = p.z;
+    const dx = p.x - player.position.x, dz = p.z - player.position.z, d = Math.hypot(dx, dz);
     if (d >= it.r) continue;
-    const score = d - (d > 0.05 ? (dx * fx + dz * fz) / d : 1) * 0.6 + (it.low && it.low() ? 1.2 : 0); // two things in reach: the one Eddy faces wins (a thing already dealt with gives way)
+    const hit = tgt && it.obj && (Array.isArray(tgt) ? tgt.includes(it.obj) : it.obj === tgt);
+    const score = d - (d > 0.05 ? (dx * fx + dz * fz) / d : 1) * 0.6 + (it.low && it.low() ? 1.2 : 0) + (lp.v > 0.4 ? 1.5 : 0) - (hit ? 4 : 0); // two things in reach: the one Eddy faces wins (a thing already dealt with gives way); someone walking past gives way to what stands still, and the tutorial's target beats both (playtest 2026-12-11 D3: Rinus took Shooki's E, a walking Naknik took the PC's)
     if (score < best) { best = score; current = it; }
   }
   if (current && !state.inDialogue && !state.inPC && state.step !== 'title' && !(fiets && fiets.riding())) { showPrompt(current); }
@@ -4406,6 +4417,9 @@ function tick(ts) {
   occl.far = camera.position.distanceTo(player.position);
   occlNear.length = 0; for (const g of fadeables) { const e = g.matrixWorld.elements; if (Math.abs(e[12] - player.position.x) < 45 && Math.abs(e[14] - player.position.z) < 45) occlNear.push(g); } // only the houses near Eddy can stand between him and the camera
   const hits = new Set(); for (const h of occl.intersectObjects(occlNear, true)) { let o = h.object; while (o && !o.userData.fade) o = o.parent; if (o) hits.add(o); }
+  { const want = !inside && fiets && fiets.riding() && occl.ray.intersectBox(WH_ROOF_BOX, WH_ROOF_HIT) && occl.ray.origin.distanceTo(WH_ROOF_HIT) < occl.far ? 0.14 : 1; // at the wheel by the shed, the chase cam looked down through the warehouse roof at the van: it fades like a house (playtest 2026-12-11 D6)
+    if (Math.abs(whRoofK - want) > 0.01 || (want === 1 && whRoofK !== 1)) { whRoofK = Math.abs(whRoofK - want) < 0.02 ? want : whRoofK + (want - whRoofK) * Math.min(1, dt * 8); roof.traverse((c) => { if (c.isMesh) { c.material.transparent = whRoofK < 1; c.material.opacity = whRoofK; c.material.depthWrite = whRoofK === 1; } }); } }
+  for (const g of occlNear) { const e = g.matrixWorld.elements, u = g.userData; if (!u.bb || u.bbx !== e[12] || u.bbz !== e[14]) { u.bb = (u.bb || new THREE.Box3()).setFromObject(g).expandByScalar(0.4); u.bbx = e[12]; u.bbz = e[14]; } if (u.bb.containsPoint(camera.position)) hits.add(g); } // the camera inside a house (the chase cam backed under a roof at the van's bay): the ray from in there meets only back faces, so the house never faded (playtest 2026-12-11 D6)
   for (const g of fadeables) {
     const tgt = g.userData.cut && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30 ? 0 : hits.has(g) || (false && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30) ? 0.14 : 1; // cut: a row with its back to the camera (js/wijk.js) opens up along the whole stretch Eddy is on; 2026-12-06 it goes fully clear (its shadow stays): a 10% ghost of a whole row read as a smear over the street
     if (Math.abs(g.userData.fade - tgt) > 0.01) {
@@ -5056,7 +5070,7 @@ function driveOof() {
   fiets.mount(oofVeh); if (fiets.current !== oofVeh) return; oofT = 0; opritAsk = false;
   if (naad && !oofDrive.built()) setTimeout(() => { if (!oofDrive.active) oofDrive.prebuild(); }, 600); // the snelweg network, built while Eddy pulls out (once)
   if (tripPlan) { if (buurt) buurt.setPoint(opritX(), RC + 1.5, `A10 · ${tripPlan.o.to}`); toast(tripPlan.o.to.toUpperCase(), `Drive <b>east</b> along the kade to its end (the arrow): the <b>Eddylaan</b> takes you to the <b>A10</b>, and the A10 to ${tripPlan.o.to}.`, 4.5); }
-  else toast('OOFMOBIEL', 'Drive anywhere in Kipkruidenkwartier and park where you like (<b>E</b> to get out). The other districts are down the <b>A10</b>: drive on east past the end of the kade onto the <b>Eddylaan</b> (stop at the end of the kade to pick a destination).', 4.5);
+  else toast('OOFMOBIEL', `Drive anywhere in Kipkruidenkwartier and park where you like (${isTouchUI() ? '<b>UITSTAPPEN</b>' : '<b>E</b>'} to get out). The other districts are down the <b>A10</b>: drive on east past the end of the kade onto the <b>Eddylaan</b> (stop at the end of the kade to pick a destination).`, 4.5); // the touch button's name on a tablet (playtest 2026-12-11 D6)
 }
 { const startIn = oofDrive.start; oofDrive.start = (o) => { // the outermost wrapper: a trip from home waits for Eddy at the oprit
   if (o.skipStreet) return startIn(o); // from a district (js/wijk.js) or the oprit itself: straight onto the snelweg
@@ -5271,7 +5285,8 @@ function openDriveTick(dt) {
   if (opritAsk && (B.x < opritX() - 8 || Math.abs(B.z - RC) > 8)) opritAsk = false;
   if (tripPlan && tripPlan.cue && oofT > 6 && B.x > 30 && Math.abs(B.v) < 1.2 && !state.inDialogue) { const c = tripPlan.cue; tripPlan.cue = null; c.onMeet(() => {}); } // Johan pulls up when Eddy stops
   if (HOME_NECK.on && naad && !tripPlan && !opritAsk) { const ahead = B.x > opritX() - 30 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && Math.sin(B.h) > 0.5 && Math.abs(B.v) > 2.5; if (ahead && !opritHint) { opritHint = true; toast('A10', 'Stop on the <b>yellow patch</b> to pick where to go. Drive on through and it is just a drive.', 3.5); } else if (B.x < opritX() - 45) opritHint = false; } // at speed the menu never opens (playtest 2026-12-10 D3)
-  if (B.x >= opritX() - 3 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && oofT > 1 && (!HOME_NECK.on || !naad || Math.abs(B.v) < 1.5)) oprit(); // (2026-12-09) with the neck open: stop on it for the menu, or just drive on out
+  const haal = !!(spoed && spoed.state().run && spoed.state().run.ph === 'haal'), east = Math.sin(B.h) > 0.2; // only on the way out: not stopped facing home after an A10 return, nor while a spoed run brings the van back (playtest 2026-12-11 D2)
+  if (east && !haal && B.x >= opritX() - 3 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && oofT > 1 && (!HOME_NECK.on || !naad || Math.abs(B.v) < 1.5)) oprit(); // (2026-12-09) with the neck open: stop on it for the menu, or just drive on out
 }
 // ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet
 dents = createDents({ THREE, scene, beep }); setTimeout(() => dents.prime(oof), 12000); // the Oofmobiel's first dent, prepared in idle time (playtest 2026-11-30)
