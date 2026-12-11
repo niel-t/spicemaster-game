@@ -2764,6 +2764,7 @@ export function initMission(ctx) {
   css.textContent += `#nvBars{position:fixed;inset:0;pointer-events:none;z-index:5}#nvBars i{position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .35s ease}#nvBars i:first-child{top:0;transform:translateY(-100%)}#nvBars i:last-child{bottom:0;transform:translateY(100%)}#nvBars.on i{transform:none}`;
   css.textContent += `body.visiting #nvHud,body.visiting #nvThreat,body.visiting #nvBoss,body.visiting #nvPulse,body.visiting #nvScore .c{display:none!important}`; // a visit to your own joint: no hearts, no guns, no threat meter
   css.textContent += `body.inraid #money,body.inraid #income,body.inraid #help,body.inraid #kit,body.inraid #area,body.inraid #dstrip{display:none!important}
+    body.inraid #objective{z-index:5} /* above the night-vision and sandstorm layers (z 4), or the heist goal is a ghost with NACHTZICHT on (playtest 2026-12-11 R3) */
     #nvSiren{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;animation:nvSiren .5s steps(1) infinite}
     @keyframes nvSiren{0%{box-shadow:inset 0 0 90px 10px rgba(40,90,255,.55)}50%{box-shadow:inset 0 0 90px 10px rgba(255,40,40,.5)}}`;
   function update(dt) {
