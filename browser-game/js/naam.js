@@ -2,11 +2,14 @@
 // worked at with the money that piles up in the long stretches (P4: W 43k → 329k at Mengmeester, d31-55). Each tier opens
 // at its rank and pays well under half of the gap to the next rank in all, and the build days set a floor, so slow players
 // gain most and nobody buys a rank outright. One project at a time (like the Loods builders), finished on the day end.
-// deps: state, econ, rank() index, addMoney(n, el), toast(t, txt, s), save(), beep?
+// Tier 4, Nalatenschap (playtest 2026-12-11 T1 B1): after Act 3 money piled up with nothing to buy (W 2.2-2.6M at Spice Master,
+// all 14 projects done). Five dear legacy projects, in order, open on Act 3 (not a rank); their rep toward Spice Master is 4.000
+// in all (RANKS pays for it), after Spice Master each gives a legacy star instead, and the last ends on the closing card.
+// deps: state, econ, rank() index, addMoney(n, el), toast(t, txt, s), save(), beep?, endCard(card)
 import { RANKS, NAK_BY_RANK } from './economy.js';
 import { M } from './schaal.js';
 // THE TABLE (retune here). cost in W / M (x M below, like the Loods), rep paid on completion, days to build.
-// Tier rep in all 1.600 / 3.400 / 5.000: under half the gap with the T3 S+M+L RANKS 5.500 / 16.000 / 44.000 (gaps 5.000 / 10.500 / 28.000).
+// Tier rep in all 1.600 / 3.400 / 5.000 / 4.000: under half the gap with the T1 A2 RANKS 7.000 / 24.000 / 48.000 (gaps 6.500 / 17.000 / 24.000).
 export const PROJECTS = [
   { id: 'shirt', tier: 1, name: 'Shirt sponsor VV Kaaswijk Boys', what: '"EDDY & ZN KRUIDEN" across eleven bellies every Zondag.', perk: 'The kantine sells your blend to the fans: +W 1.000 a week (Rekeningen).', cost: 4000, rep: 250, days: 2, done: 'Zondag the Kaaswijk Boys run out in your shirts. They lose 4-1, but the whole kantine chants "EDDY! EDDY!"' },
   { id: 'kraam', tier: 1, name: 'A stall on the Albert Kuipmarkt', what: 'A Zaterdag stall with tasting bowls and a hand-painted board.', cost: 5000, rep: 300, days: 3, done: 'The Kuipmarkt stall is up. Tantes queue for a taste and leave with a bag and your phone number.' },
@@ -22,18 +25,31 @@ export const PROJECTS = [
   { id: 'kookboek', tier: 3, name: 'The Eddy & Zn kookboek', what: 'Pa\'s recipes (the safe ones) in a hardback with photos.', cost: 40000, rep: 900, days: 3, done: 'The kookboek is in every shop window. The safe recipes, Pa insists. The real ones stay in the notebook.' },
   { id: 'float', tier: 3, name: 'A Gouden Mix float', what: 'A float in the parade: a golden mixing kuip, two storeys high.', cost: 60000, rep: 1200, days: 4, done: 'The Gouden Mix float rolls down the gracht, the Naknikim throwing sachets. The paper calls it "smakelijk".' },
   { id: 'beeld', tier: 3, name: 'A statue of Pa on the kade', what: 'Freddy Sr. in bronze, holding a bag of blend, looking at the water.', cost: 100000, rep: 1900, days: 5, done: 'The statue of Freddy Sr. is unveiled on the kade. Pa cries, then complains the nose is wrong.' },
+  // tier 4, Nalatenschap: opens after Act 3, one after the other; 600-1.000 rep each (4.000 in all, T1 B1 cap), a legacy star once Eddy is Spice Master
+  { id: 'museum', tier: 4, name: 'Het Kruidenmuseum', what: "Pa's first mixing kuip, the 1987 price lists and a smell room, in the old waag.", perk: 'Tickets and the museum shop: +W 5.000 a week (Rekeningen).', cost: 80000, rep: 600, days: 5, done: 'The Kruidenmuseum opens. A school class sniffs the smell room and one boy shouts "dit is mijn oma\'s keuken!"' },
+  { id: 'stichting', tier: 4, name: 'Eddy & Zn Stichting', what: 'Kitchen lessons and a first job for Kaasland kids who need one.', perk: 'Every client trusts you a little more: +3 trust every Maandag.', cost: 120000, rep: 700, days: 6, done: 'The first twelve kids of the Stichting mix their own blend. Shooki teaches them to haggle. Too well.' },
+  { id: 'fabriek', tier: 4, name: 'The Gouden Mix fabriek', what: 'A real factory on the ringweg, a golden kuip on the roof. The recipe stays in the safe.', cost: 160000, rep: 800, days: 6, done: 'The fabriek runs its first shift. On the roof the golden kuip turns slowly. Pa checks the safe twice.' },
+  { id: 'prijs', tier: 4, name: 'De Kaasland Kruidenprijs', what: 'A yearly prize for the best young kitchen in Kaasland, with Eddy on the jury.', cost: 200000, rep: 900, days: 7, done: 'The first Kruidenprijs goes to a snackbar from De Zandwijk. McWey hands it over and steals a bitterbal.' },
+  { id: 'dam', tier: 4, name: "Pa's bronze on the Dam", what: 'Freddy Sr. and Eddy Jr. in bronze on the Dam, one bag of blend between them.', cost: 250000, rep: 1000, days: 8, done: 'On the Dam the cloth comes off: father and son in bronze. Pa looks a long time. "The nose is right this time, jongen."' },
 ];
 for (const p of PROJECTS) p.cost *= M; // W at trader prices, like the Loods upgrades
 export const SPONSOR_WEEK = 100 * M; // the shirt's kantine sales, a week
+export const MUSEUM_WEEK = 500 * M; // the Kruidenmuseum's tickets, a week (tier 4)
+export const STICHTING_TRUST = 3; // the Stichting: every client, every Maandag (tier 4)
+export const LEGACY_FROM = 4; // rank index (Spice Master): from here a tier-4 project gives a legacy star, not rep
 export const KEUR_TRUST = 5; // the keurmerk, for picky clients: on completion and every Maandag
 export function createNaam(deps) {
   const { state, econ } = deps;
   const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
   const day = () => econ.ensure().day;
   const rank = () => (deps.rank ? deps.rank() : 0);
-  function ensure() { const n = state.naam && typeof state.naam === 'object' ? state.naam : (state.naam = {}); n.done = n.done && typeof n.done === 'object' ? n.done : {}; n.job = n.job || null; return n; }
+  function ensure() { const n = state.naam && typeof state.naam === 'object' ? state.naam : (state.naam = {}); n.done = n.done && typeof n.done === 'object' ? n.done : {}; n.job = n.job || null; n.stars = n.stars | 0; return n; }
   const has = (id) => !!ensure().done[id];
-  const why = (p) => (has(p.id) ? 'done' : rank() < p.tier ? `opens at ${RANKS[p.tier][1]}` : null);
+  const act3 = () => !!state.act3 || (state.ngp | 0) > 0; // tier 4 waits on the story, not a rank (T1 B1); New Game+ resets act3 but it was done
+  const T4 = PROJECTS.filter((p) => p.tier === 4);
+  const why = (p) => (has(p.id) ? 'done' : p.tier === 4 ? (!act3() ? 'opens after Act 3, the Abdavissies' : T4.find((x) => !has(x.id)) !== p ? `opens after ${T4[T4.indexOf(p) - 1].name}` : null) : rank() < p.tier ? `opens at ${RANKS[p.tier][1]}` : null); // tier 4 goes in order: the bronze on the Dam is the last
+  const legacy = () => rank() >= LEGACY_FROM; // a tier-4 project now gives a legacy star instead of rep
+  const repOf = (p) => (p.tier === 4 && legacy() ? 0 : p.rep);
   const open = () => PROJECTS.filter((p) => !why(p));
   function start(id, el) {
     const n = ensure(), p = PROJECTS.find((x) => x.id === id); if (!p) return 'Unknown.';
@@ -46,20 +62,24 @@ export function createNaam(deps) {
   }
   const picky = () => [...econ.activeClients(), ...(econ.accounts ? econ.accounts() : [])].filter((c) => c.kind === 'picky');
   function keur() { const e = econ.ensure(); for (const c of picky()) e.trust[c.id] = Math.min(100, econ.trustOf(c.id) + KEUR_TRUST); }
+  function stichting() { const e = econ.ensure(); for (const c of [...econ.activeClients(), ...(econ.accounts ? econ.accounts() : [])]) e.trust[c.id] = Math.min(100, econ.trustOf(c.id) + STICHTING_TRUST); }
   function finish() {
     const n = ensure(), j = n.job; if (!j) return; n.job = null;
     const p = PROJECTS.find((x) => x.id === j.id); if (!p) return;
-    n.done[p.id] = day(); econ.addRep(p.rep); if (p.id === 'keurmerk') keur();
-    const r = econ.ensure().report; if (r) (r.bills = r.bills || []).push({ t: `Naam maken: ${p.name} is done, +${p.rep.toLocaleString('nl-NL')} reputation.` }); // a line on the Dagrapport (its bills list is the morning's notes)
-    if (deps.toast) deps.toast('NAAM GEMAAKT', `${p.done} <b>+${p.rep.toLocaleString('nl-NL')} reputation.</b>${p.perk ? ` <small>${p.perk}</small>` : ''}`, 6);
+    const rp = repOf(p), got = rp ? `+${rp.toLocaleString('nl-NL')} reputation` : `a legacy star (${'★'.repeat(n.stars + 1)})`;
+    n.done[p.id] = day(); if (rp) econ.addRep(rp); else n.stars++; if (p.id === 'keurmerk') keur(); if (p.id === 'stichting') stichting();
+    const r = econ.ensure().report; if (r) (r.bills = r.bills || []).push({ t: `Naam maken: ${p.name} is done, ${got}.` }); // a line on the Dagrapport (its bills list is the morning's notes)
+    if (deps.toast) deps.toast(p.tier === 4 ? 'NALATENSCHAP' : 'NAAM GEMAAKT', `${p.done} <b>${got[0].toUpperCase() + got.slice(1)}.</b>${p.perk ? ` <small>${p.perk}</small>` : ''}`, 6);
+    if (p.id === 'dam' && deps.endCard) deps.endCard({ k: 'Nalatenschap', t: 'Spice Master of Kaasland', w: 'De Dam, Kaasland', s: `From a shed full of Pa's junk to a bronze on the Dam. ${econ.ensure().day} market days, and every kitchen in Kaasland knows the name Eddy & Zn. Pa was right about the recipe. He was wrong about the nose.` }); // the last tier-4 project: the closing card (verhaal.js card style)
     if (deps.save) deps.save();
   }
   function onDay(d) { // a market day began (econ deps.onDay)
     const n = ensure();
     if (n.job && d >= n.job.done) finish();
     if (has('keurmerk') && (d - 1) % 7 === 0) keur();
+    if (has('stichting') && (d - 1) % 7 === 0) stichting();
   }
-  const weekly = () => (has('shirt') ? [{ k: 'sponsor', label: 'Kantine VV Kaaswijk Boys', amt: -SPONSOR_WEEK, note: 'your shirt sponsor: the fans buy your blend (income)' }] : []); // a negative line on the Maandag bills (js/bills.js)
+  const weekly = () => [...(has('shirt') ? [{ k: 'sponsor', label: 'Kantine VV Kaaswijk Boys', amt: -SPONSOR_WEEK, note: 'your shirt sponsor: the fans buy your blend (income)' }] : []), ...(has('museum') ? [{ k: 'museum', label: 'Het Kruidenmuseum', amt: -MUSEUM_WEEK, note: 'tickets and the museum shop (income)' }] : [])]; // a negative line on the Maandag bills (js/bills.js)
   // the gate holds: the story or the crew waits on the next rank (for "Wat nu?", js/pchelp.js)
   function gate() {
     const r = rank(); if (!RANKS[r + 1]) return false;
@@ -67,27 +87,29 @@ export function createNaam(deps) {
     return capped || (!!state.act1 && !state.act2 && r < 2) || (!!state.act2 && !state.act3 && r < 3);
   }
   const suggest = () => (ensure().job ? null : open().sort((a, b) => a.cost - b.cost)[0] || null); // the cheapest project that can start now
+  const nextLegacy = () => (act3() ? T4.find((p) => !has(p.id)) || null : null); // the late money goal for "Wat nu?" (js/pchelp.js, T1 B1)
   function html() {
     const n = ensure(), r = rank(); if (r < 1) return '';
     const btn = 'class="b95" style="min-height:44px;min-width:96px;padding:6px 12px"';
     const j = n.job && PROJECTS.find((x) => x.id === n.job.id);
-    let h = `<div class="well" style="margin-top:8px"><b>Naam maken</b> · make a name in Kaasland. Projects turn Wilders into reputation, one at a time.${j ? `<br>Building now: <b>${j.name}</b>, ready on day <b>${n.job.done}</b> (+${j.rep.toLocaleString('nl-NL')} rep).` : ''}</div>`;
-    const tiers = [1, 2, 3].filter((t) => t <= r);
+    let h = `<div class="well" style="margin-top:8px"><b>Naam maken</b> · make a name in Kaasland. Projects turn Wilders into reputation, one at a time.${j ? `<br>Building now: <b>${j.name}</b>, ready on day <b>${n.job.done}</b> (${repOf(j) ? `+${repOf(j).toLocaleString('nl-NL')} rep` : 'a legacy star'}).` : ''}${n.stars ? `<br>Legacy: <b style="color:#b07a10">${'★'.repeat(n.stars)}</b>` : ''}</div>`;
+    const tiers = [1, 2, 3].filter((t) => t <= r).concat(act3() ? [4] : []);
     for (const t of tiers) {
       const list = PROJECTS.filter((p) => p.tier === t), left = list.filter((p) => !has(p.id));
-      h += `<table class="list" style="margin-top:6px"><tr><th>${RANKS[t][1]} projects · ${list.length - left.length} / ${list.length} done</th><th style="text-align:right">Cost</th><th style="text-align:right">Rep</th><th></th></tr>`;
+      h += `<table class="list" style="margin-top:6px"><tr><th>${t === 4 ? 'Nalatenschap (legacy), one after the other' : `${RANKS[t][1]} projects`} · ${list.length - left.length} / ${list.length} done</th><th style="text-align:right">Cost</th><th style="text-align:right">Rep</th><th></th></tr>`;
       for (const p of list) {
         const done = has(p.id), busy = n.job && n.job.id === p.id;
-        const act = done ? `<small>done day ${n.done[p.id]}</small>` : busy ? `<small>ready day ${n.job.done}</small>` : `<button ${btn} data-naam="${p.id}"${n.job || (state.money || 0) < p.cost ? ' disabled' : ''}>Start · ${p.days} day${p.days > 1 ? 's' : ''}</button>`;
-        h += `<tr${done ? ' style="opacity:.55"' : ''}><td><b>${p.name}</b><br><small>${p.what}${p.perk ? ` <b>${p.perk}</b>` : ''}</small></td><td style="text-align:right;white-space:nowrap">${fmt(p.cost)}</td><td style="text-align:right;white-space:nowrap">+${p.rep.toLocaleString('nl-NL')}</td><td>${act}</td></tr>`;
+        const w = !done && !busy && why(p), act = done ? `<small>done day ${n.done[p.id]}</small>` : busy ? `<small>ready day ${n.job.done}</small>` : w ? `<small>${w}</small>` : `<button ${btn} data-naam="${p.id}"${n.job || (state.money || 0) < p.cost ? ' disabled' : ''}>Start · ${p.days} day${p.days > 1 ? 's' : ''}</button>`;
+        h += `<tr${done ? ' style="opacity:.55"' : ''}><td><b>${p.name}</b><br><small>${p.what}${p.perk ? ` <b>${p.perk}</b>` : ''}</small></td><td style="text-align:right;white-space:nowrap">${fmt(p.cost)}</td><td style="text-align:right;white-space:nowrap">${repOf(p) ? `+${repOf(p).toLocaleString('nl-NL')}` : '★'}</td><td>${act}</td></tr>`;
       }
       h += '</table>';
     }
     if (RANKS[r + 1] && r + 1 <= 3) { const nx = PROJECTS.filter((p) => p.tier === r + 1); h += `<div class="well" style="margin-top:6px"><small>${nx.length} more projects open at ${RANKS[r + 1][1]} (+${nx.reduce((a, p) => a + p.rep, 0).toLocaleString('nl-NL')} rep in all).</small></div>`; }
+    if (r >= 3 && !act3()) h += `<div class="well" style="margin-top:6px"><small>${T4.length} Nalatenschap (legacy) projects open after Act 3, the Abdavissies: the big money goals of Kaasland.</small></div>`;
     return h;
   }
   function bind(body, rerender) {
     body.querySelectorAll('[data-naam]').forEach((b) => b.onclick = () => { const err = start(b.dataset.naam, b); if (err && deps.toast) deps.toast('NAAM MAKEN', err, 2.5); rerender(); });
   }
-  return { PROJECTS, ensure, has, why, open, start, finish, onDay, weekly, gate, suggest, html, bind };
+  return { PROJECTS, ensure, has, why, open, start, finish, onDay, weekly, gate, suggest, nextLegacy, repOf, html, bind };
 }

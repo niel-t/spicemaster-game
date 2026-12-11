@@ -2210,7 +2210,7 @@ const garage = createGarage({ books: () => henk, bills: () => bills, tip: (k) =>
 const crew = createCrew({ can: canDo, state, econ, ws, addMoney, toast, save: () => writeSave() });
 bills = createBills({ naam: () => naam, state, econ, garage, crew, loods: () => loods, woning: () => woning, rank: () => rankNow(), addMoney, toast, tip: (k) => tips.show(k), save: () => writeSave(),
   eligible: () => !!state.table && state.step === 'free' && !tutorial.active(), dayName: (d) => (world ? world.cal(d).wdName : '') });
-naam = createNaam({ state, econ, rank: () => rankNow(), addMoney, toast, beep, save: () => writeSave() });
+naam = createNaam({ state, econ, rank: () => rankNow(), addMoney, toast, beep, save: () => writeSave(), endCard: (c) => verhaal && verhaal.chapterCard(null, null, c) }); // endCard: the Nalatenschap ending (T1 B1)
 const heists = createHeists({ nightsOpen: (f) => actNights(f), extraTarget: () => (blokaas ? blokaas.heistTarget() : null), rank: rankNow, state, econ, garage, addMoney, toast, save: () => writeSave(), closePC: () => closePC(),
   levels: () => JOINTS.map(([name, id, , ok]) => ({ id, name, faction: NOSH.some((j) => j[1] === id) ? 'noshgey' : ABD.some((j) => j[1] === id) ? 'abdavissies' : PARA.some((j) => j[1] === id) ? 'paravim' : 'lampas', owned: owns(id), unlocked: typeof ok === 'function' ? !!ok() : id === 'spekbuurt' || owns('spekbuurt') })),
   go: function heistGo(id, h) { // drive there first, park round the corner, then the night begins
