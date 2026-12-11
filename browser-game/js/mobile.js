@@ -58,7 +58,7 @@ const STEPS = [
 ];
 export function createAutoQuality(renderer, post) {
   const base = Math.min(devicePixelRatio || 1, IS_TOUCH_DEVICE ? 1.5 : 2);
-  let step = 0, acc = 0, frames = 0, good = 0, last = 0, hold = 0, dropped = false, sun = null;
+  let step = 0, acc = 0, frames = 0, good = 0, last = 0, hold = 0, dropped = false, sun = null, locked = null; // locked: a step the ladder may not leave (tests: under SwiftShader every window is < 40 fps, so force() alone slides back down one window later)
   const apply = () => {
     const S = STEPS[step], pr = Math.max(0.75, base * S.pr); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) renderer.setPixelRatio(pr); // three.js resizes the drawing buffer itself
     if (!sun) return;
@@ -68,6 +68,7 @@ export function createAutoQuality(renderer, post) {
   apply();
   // call once per rendered frame; `busy` frames (title, loading, a paused game) don't count
   function tick(now, busy) {
+    if (locked !== null) return;
     if (!last || busy || document.hidden) { last = now; acc = frames = 0; return; }
     const dt = now - last; last = now;
     if (dt > 250) { acc = frames = 0; return; } // a hitch (tab switch, level build), not the steady frame rate
@@ -79,7 +80,7 @@ export function createAutoQuality(renderer, post) {
     if (fps < 28 && step === STEPS.length - 1 && !dropped && post.mode !== 'simple' && !userPickedGfx()) { dropped = true; post.setAuto('simple'); hold = 1; return; }
     if (fps > 57) { if (++good >= 5 && step > 0) { step--; good = 0; hold = 1; apply(); } } else good = 0;
   }
-  return { tick, attachSun: (s) => { sun = s; apply(); }, force: (n) => { step = Math.max(0, Math.min(STEPS.length - 1, n)); good = 0; hold = 1; apply(); }, /* test hook: __sme.autoQ.force(2) */ get shadowEvery() { return STEPS[step].every; }, get step() { return step; }, get scale() { return STEPS[step].pr; }, get pixelRatio() { return renderer.getPixelRatio(); }, base };
+  return { tick, attachSun: (s) => { sun = s; apply(); }, force: (n) => { step = Math.max(0, Math.min(STEPS.length - 1, n)); good = 0; hold = 1; apply(); }, /* test hook: __sme.autoQ.force(2) */ lock: (n) => { locked = n == null || n === false ? null : Math.max(0, Math.min(STEPS.length - 1, n | 0)); if (locked !== null) { step = locked; apply(); } return locked; }, /* test hook: __sme.autoQ.lock(0) holds a step (no auto drop to 'simple' either), lock(null) frees it */ get locked() { return locked; }, get shadowEvery() { return STEPS[step].every; }, get step() { return step; }, get scale() { return STEPS[step].pr; }, get pixelRatio() { return renderer.getPixelRatio(); }, base };
 }
 
 // ------------------------------------------------------------------ words: Shooki's cards name the touch buttons on a touch screen

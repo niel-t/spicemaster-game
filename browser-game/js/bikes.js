@@ -226,7 +226,7 @@ export function createFiets(deps) {
   pedal('ftsBell', () => ring());
   pedal('ftsOff', () => dismount());
   pedal('ftsCam', () => { if (deps.camToggle) deps.camToggle(); }); // the driving camera: turns with the van, or stays north-up (js/main.js)
-  const steerAt = (e) => { const r = $('ftsSteer').getBoundingClientRect(), k = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.3); tp.steer = -Math.max(-1, Math.min(1, Math.abs(k) < 0.12 ? 0 : k)); };
+  const steerAt = (e) => { const r = $('ftsSteer').getBoundingClientRect(); if (!r.width) return; /* a hidden bar measures 0 wide: k would be NaN and stick in tp.steer (playtest 2026-12-11 section 5) */ const k = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.3); tp.steer = -Math.max(-1, Math.min(1, Math.abs(k) < 0.12 ? 0 : k)); };
   pedal('ftsSteer', steerAt, () => { tp.steer = 0; }); $('ftsSteer')._move = steerAt;
   function padInput() {
     let gps = []; try { gps = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return null; }
