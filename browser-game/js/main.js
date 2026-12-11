@@ -3668,9 +3668,17 @@ function siegeOver(res) {
 // ================================================================== TAX INSPECTOR Van der Belasting (Garage Mo / js/garage.js rolls when he comes)
 // He walks up to Eddy in the street when Eddy carries a lot of cash: pay a fine, try a bribe, or offer a free garlic sauce.
 let inspector = null;
+// A walk-up visitor speaks only once Eddy has been free for half a second: the 60 ms gaps between the siege call's choices and the
+// fade into a raid were enough for the inspector to open his choice over the siege's GET READY (playtest 2026-12-11 R1).
+const calmFor = (o, dt) => (o.calm = state.inDialogue || state.inPC || transit.busy || mission.active ? 0 : (o.calm || 0) + dt) > 0.5;
+// A raid takes Eddy away from whoever was still walking up or off: they go. The inspector stays due and comes back after (R1).
+function dropVisitors() {
+  if (inspector && (!inspector.talked || inspector.left)) { scene.remove(inspector.p); inspector = null; }
+  if (razim && (!razim.talked || razim.left)) { scene.remove(razim.p); razim = null; }
+}
 function updateInspector(dt) {
   if (!inspector) {
-    if (!garage.inspectorDue() || state.step !== 'free' || state.inPC || state.inDialogue || mission.active) return;
+    if (!garage.inspectorDue() || state.step !== 'free' || state.inPC || state.inDialogue || mission.active || transit.busy) return;
     const from = Math.random() < 0.5 ? -1 : 1;
     const p = makePS2Person(lookFromPerson({ head: { skin: 0xf0c4a4, hair: '#8a7a62', brow: '#6a5a48', hairLine: 70, sideLine: 110, backLine: 140, mouth: 'flat', iris: '#4a5a6a' }, suit: true, suitShirt: 0xf2f2ee, shirt: 0x2e3036, pants: 0x2e3036, shoes: 0x111111, belly: 0.2, skin: 0xf0c4a4 }, HEADS), { scene }); // grey suit, white shirt, lanyard (assets/face_belasting.jpg)
     const brief = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.1), lam({ color: 0x4a2a14 })); brief.position.set(0, -0.62, 0.05); p.userData.arms[1].add(brief);
@@ -3683,7 +3691,7 @@ function updateInspector(dt) {
   inspector.t += dt;
   if (inspector.left) { p.position.x += inspector.left * 2.2 * dt; animate(p, 2.2, dt); if (Math.abs(p.position.x - player.position.x) > 40) { scene.remove(p); inspector = null; } return; }
   if (L > 1.6) { d.normalize(); p.position.addScaledVector(d, Math.min(L - 1.5, 2.0 * dt)); p.rotation.y = Math.atan2(d.x, d.z); animate(p, 2.0, dt); }
-  else if (!inspector.talked && !state.inDialogue && !state.inPC) {
+  else if (!inspector.talked && calmFor(inspector, dt)) {
     inspector.talked = true; animate(p, 0, dt);
     const fine = garage.inspectorFine();
     tips.show('inspector');
@@ -3758,7 +3766,7 @@ function updateRazim(dt) {
     return;
   }
   if (L > 1.6) { d.normalize(); p.position.addScaledVector(d, Math.min(L - 1.5, 3.0 * dt)); p.rotation.y = Math.atan2(d.x, d.z); animate(p, 3.0, dt); }
-  else if (!razim.talked && !state.inDialogue && !state.inPC) {
+  else if (!razim.talked && calmFor(razim, dt)) {
     razim.talked = true; animate(p, 0, dt);
     tips.show('razimVisit');
     dialogue([['Razim', rnd(['EDDY! I was just walking by. For forty minutes. Around your place.', 'Surprise! You didn\'t answer, so I came. A taxi here was W 22, so you owe me a broodje. Minimum.', 'Eddy! I priced your warehouse on the way in. Don\'t worry about it. Shoarma?', 'Eddy! I texted, you didn\'t reply, so I thought: he\'s probably dead. You\'re not dead! Shoarma?', 'Eddy! Ik kom op bezoek! ...Is correct? I come to visit you. Surprise. Shoarma?'])]],
@@ -4265,7 +4273,7 @@ function tick(ts) {
   if (isInShop(player.position)) { let dr = toR - russian.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); russian.rotation.y += dr * Math.min(1, dt * 4); }
   animate(russian, 0, dt);
   if (!mOn && cjibPost) cjibPost.tick();
-  if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); if (ramming) ramming.update(dt); dents.update(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); if (vbel) vbel.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); }
+  if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); if (ramming) ramming.update(dt); dents.update(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); if (vbel) vbel.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); dropVisitors(); }
   if (ffocus.on && lastToast && !lastToast.raid && ui.toast.style.display === 'block') { ui.toast.style.display = 'none'; toastT = 0; const L = lastToast; lastToast = null; ffocus.hold(L.big, L.small, L.t, (a, b, c) => toast(a, b, c, { urgent: true }), {}); } // a toast from before the fight started goes back in the queue
   ffocus.update(dt, { threat: mOn && mission.threat ? mission.threat() : 0, brawl: !!(activists && activists.brawl), mission: mOn && !mission.arriving(), screen: mOn && mission.frozen() && !mission.arriving() });
   setDuck('fight', score.on ? 0 : 1); // the fight score replaces the street song
