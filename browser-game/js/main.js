@@ -2071,7 +2071,9 @@ let toastT = 0;
 // short ones still replace each other as before (playtest 2026-11-28: Pa's first-bills note was never seen)
 const toastQ = []; let toastAt = 0, toastLong = false;
 let ffocus = null, lastToast = null; // js/fightfocus.js (made once state exists)
+const raidHeld = []; // street toasts that came in during a raid ("MARKET DAY 12" over the heist alarm strip): they wait until Eddy is out (playtest 2026-12-11 R4)
 function toast(big, small = '', t = 2.6, opts) {
+  if (mission && mission.active && !(opts && opts.raid)) { const k = String(big).replace(/<[^>]*>/g, '').slice(0, 24), i = raidHeld.findIndex((h) => String(h[0]).replace(/<[^>]*>/g, '').slice(0, 24) === k); if (i >= 0) raidHeld.splice(i, 1); raidHeld.push([big, small, t]); if (raidHeld.length > 6) raidHeld.shift(); return; }
   if (ffocus && ffocus.hold(big, small, t, (a, b, c) => toast(a, b, c, { urgent: true }), opts || {})) return; // a fight is on: it waits
   lastToast = { big, small, t, raid: !!(opts && (opts.raid || opts.urgent)) };
   const now = performance.now();
@@ -4350,6 +4352,7 @@ function tick(ts) {
   { const w = toastT > 0 && toastWait(); if (w !== (ui.toast.style.visibility === 'hidden')) ui.toast.style.visibility = w ? 'hidden' : ''; } // a street toast waits, hidden, through the raid dossier / drive-in and the level banners (it landed on them: T3 via the lead)
   if (toastT > 0) toastClear();
   if (toastT > 0 && !(document.body.classList.contains('ui-modal') && !ui.toast.dataset.inWin) && !toastWait()) { toastT -= dt; /* a leftover from before the window opened waits, hidden, until it closes */ if (toastT <= 0) { if (toastQ.length) showToast(...toastQ.shift()); else ui.toast.style.display = 'none'; } }
+  if (raidHeld.length && toastT <= 0 && !mission.active && !transit.busy) toast(...raidHeld.shift()); // one by one, once the raid is left (R4)
   // camera: Neon Vice-style high top-down, eased
   easeLookAhead(dt);
   // (2026-12-09, js/naad.js) one chase camera for every drive, town and snelweg alike: it eases round behind the way the van travels
