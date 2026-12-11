@@ -1122,7 +1122,7 @@ export function initMission(ctx) {
       f.res = false; f.alive = true; e.visible = true; setFoeWeapon(e, f.spawn[3]); e.position.set(x + rnd(-1.2, 1.2), 0, z + rnd(-0.5, 0.5));
       Object.assign(f, { state: 'search', seen: true, wary: true, sx: player.position.x, sz: player.position.z, searchT: 0, path: null, down: 0 });
       if (lines) say(e.userData.bubble, lines[k % lines.length], '#ff7a1a'); k++; }
-    if (k) hud(); return k;
+    if (k) { R.foes += k; hud(); } return k; // they join the count: 11/11 read 8/11 when Couscouskade's boat landed (playtest 2026-12-11 R5)
   }
   function arguePartner(e) {
     const f = e.userData.foe; if (!f.argue) return null;
@@ -3348,6 +3348,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   M.debugTasks = () => tasks.map((t) => ({ label: typeof t.label === 'function' ? t.label() : t.label, done: !!t.done, optional: !!t.optional, x: +t.pos.x.toFixed(1), z: +t.pos.z.toFixed(1) })); M._doTask = (i) => doTask(tasks[i]);
   M.shieldFoes = () => enemies.filter((e) => { const f = e.userData.foe; return f.shieldK && !f.paraSkip && (f.alive || f.pend || f.res); }).length; /* only trays that are in: not the crew roll's men at home (B2) */ M.SHIELD = SHIELD; // Shooki's tray-shield tip (R10, js/main.js)
   M.BOSS_HP = BOSS_HP; // for the TTK probe (R5)
+  M.debugReinforce = (n = 3) => reinforce(n, player.position.x + 4, player.position.z); // test hook: a level's reserves arrive now (Couscouskade's boat)
   M.debugClear = () => { for (const e of enemies) e.userData.foe.alive = false; R.score = R.score || 9000; results(); };
   buildLevel(spekbuurt); // Mission 1 is built up front (as before); other levels replace it when they're launched
   hud();
