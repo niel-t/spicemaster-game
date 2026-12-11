@@ -7,6 +7,10 @@ import * as THREE from '../vendor/three.module.min.js';
 const X = [1, 0, 0], Y = [0, 1, 0];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lerp = (a, b, k) => a + (b - a) * k;
+// (2026-12-11, playtest F2) a pushed or pulled prop casts its shadow from its bulk only (body, hood, wheels, bag): the rattle,
+// the dummy, a milk carton or a handle bar are a shadow-pass draw call each for a smudge of a few pixels
+const _ws = new THREE.Vector3();
+function bulkShadow(g, r = 0.12) { g.updateMatrixWorld(true); g.traverse((o) => { if (!o.isMesh) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.getWorldScale(_ws); o.castShadow = o.geometry.boundingSphere.radius * Math.max(_ws.x, _ws.y, _ws.z) >= r; }); }
 
 // arm pose: lo = lowered from the A-pose, ax = raised forward (negative), ay = turned inward, el = elbow bend
 const A = {
@@ -168,7 +172,7 @@ export function createStreetFolk({ scene, lam, mat, box, beep }) {
     const nappy = bag(0xe8d8b0, false); nappy.scale.setScalar(0.7); nappy.position.set(-0.36, 0.84, 0.18); g.add(nappy);
     const kid = makeKid(); kid.userData.seated = true; kid.scale.setScalar(0.5); kid.position.set(0.02, 0.32, 0); kid.rotation.y = Math.PI / 2; g.add(kid);
     g.userData.kid = kid;
-    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    bulkShadow(g);
     scene.add(g); return g;
   }
   function makePram(seed) { // a deep pram: a baby in a bonnet under a blanket, a rattle on a string
@@ -186,7 +190,7 @@ export function createStreetFolk({ scene, lam, mat, box, beep }) {
     box(0.004, 0.18, 0.004, mat.white, 0.12, 0.95, 0, g, false);
     box(0.04, 0.5, 0.04, mat.dark, -0.42, 0.62, 0, g, false).rotation.z = 0.5; box(0.04, 0.04, 0.42, mat.dark, -0.52, 0.84, 0, g, false);
     g.userData.baby = baby; g.userData.rattle = rattle; g.userData.blanket = blanket;
-    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    bulkShadow(g);
     scene.add(g); return g;
   }
   function makeRollator() { // rollator: four wheels, brakes, a seat and a basket with groceries
@@ -197,7 +201,7 @@ export function createStreetFolk({ scene, lam, mat, box, beep }) {
     const basket = box(0.26, 0.16, 0.36, lam({ color: 0x2a2a30 }), 0.14, 0.4, 0, g, false);
     const loaf = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.2, 3, 6), lam({ color: 0xd89a4a })); loaf.rotation.x = Math.PI / 2; loaf.position.set(0.14, 0.5, 0.04); g.add(loaf);
     const milk = box(0.06, 0.14, 0.06, lam({ color: 0xf0f0f0 }), 0.18, 0.52, -0.1, g, false);
-    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    bulkShadow(g);
     scene.add(g); return g;
   }
   function makeTrolley() { // the tartan "boodschappentrolley", pulled behind: handle at +X so it trails the walker
@@ -211,7 +215,7 @@ export function createStreetFolk({ scene, lam, mat, box, beep }) {
     const rod = box(0.03, 0.85, 0.03, mat.steel, 0.16, 0.55, 0, g, false); rod.rotation.z = -0.4;
     box(0.04, 0.04, 0.2, mat.black, 0.33, 0.95, 0, g, false);
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12), lam({ color: 0x1a2a4a })); lid.position.set(0.11, 0.66, 0); lid.rotation.z = -0.35; g.add(lid);
-    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    bulkShadow(g);
     scene.add(g); return g;
   }
 

@@ -2797,6 +2797,18 @@ function talkDad() {
     dialogue([['Freddy Sr.', lines[state.step] || 'Get to work, jongen. You are lucky I am here to teach you the way.']]);
   }
 }
+// (2026-12-11, playtest F2) under a roof the tables, racks, chairs, chips and crates throw their shadows into the roof's own
+// shadow: ~40 shadow-pass draws on the home street for nothing. While a roof is on (Eddy outside) what stands inside its walls
+// casts none; with the roof hidden (Eddy inside), as before. The warehouse's loose machines are already off (whCull, below);
+// this is what is built into the buildings' own groups. In view of an open door it keeps its shadow (sun can reach in there).
+const ROOFED = {};
+function roofShade(r, roofOn) {
+  if (!r || r.on === roofOn) return; r.on = roofOn;
+  if (!r.list) { r.list = []; const bb = new THREE.Box3(), B = r.B; r.g.updateMatrixWorld(true);
+    r.g.traverse((o) => { if (!o.isMesh || !o.castShadow) return; for (let q = o.parent; q && q !== r.g; q = q.parent) if (r.skip.includes(q)) return; if (r.skip.includes(o)) return;
+      bb.setFromObject(o); if (bb.max.y < B.h - 0.3 && bb.min.x > B.x0 + 0.2 && bb.max.x < B.x1 - 0.2 && bb.min.z > B.z0 + 0.2 && bb.max.z < B.z1 - 0.3 && !(bb.max.x > B.doorX0 - 0.8 && bb.min.x < B.doorX1 + 0.8 && bb.max.z > B.z1 - 3)) r.list.push(o); }); }
+  for (const o of r.list) o.castShadow = !roofOn;
+}
 let shutterOpen = 0, shutterTarget = 0;
 // What stands inside the warehouse is not drawn while the roof is on (Eddy outside, or away): the mixers, the racks and the
 // production line were a quarter of the home street's draw calls and nobody could see them. Things in view of the open
@@ -2811,6 +2823,9 @@ function whCull(inside) {
     const b = whBox, within = b.min.x > WH.x0 + 0.15 && b.max.x < WH.x1 - 0.15 && b.min.z > WH.z0 + 0.15 && b.max.z < WH.z1 - 0.3 && b.max.y < WH.h - 0.15;
     const inDoorView = b.max.x > WH.doorX0 - 0.8 && b.min.x < WH.doorX1 + 0.8 && b.max.z > WH.z1 - 4.5;
     if (within && !inDoorView) { whIn.push(o); if (whHidden) whLayer(o, true); }
+    else if (!within && o.isGroup && o.children.length > 1) for (const c of o.children) { // (2026-12-11, playtest F2) a root that reaches outside (js/loods.js' shed: the machines in here, the hall's out there): its parts that stand inside count one by one
+      if (c.isLight || !(c.isGroup || c.isMesh)) continue; let sk = false; c.traverse((d) => { if (d.isSkinnedMesh || d.isInstancedMesh || d.isLight) sk = true; }); if (sk) continue; whBox.setFromObject(c); if (whBox.isEmpty()) continue; const q = whBox;
+      if (q.min.x > WH.x0 + 0.15 && q.max.x < WH.x1 - 0.15 && q.min.z > WH.z0 + 0.15 && q.max.z < WH.z1 - 0.3 && q.max.y < WH.h - 0.15 && !(q.max.x > WH.doorX0 - 0.8 && q.min.x < WH.doorX1 + 0.8 && q.max.z > WH.z1 - 4.5)) { whIn.push(c); if (whHidden) whLayer(c, true); } }
   }
   const hide = !inside;
   if (hide !== whHidden) { whHidden = hide; for (const o of whIn) whLayer(o, hide); }
@@ -3496,6 +3511,7 @@ function updateJoint(dt) {
   if (jDoorTarget === 0 && isInJoint(player.position)) openJointDoor(); // same as the pawnshop: never shut in
   jDoorOpen += (jDoorTarget - jDoorOpen) * Math.min(1, dt * 3); jDoor.rotation.y = jDoorOpen * 1.7;
   const inJ = isInJoint(player.position);
+  roofShade(ROOFED.joint || (ROOFED.joint = { g: joint, B: JS, skip: [jointRoof, jointFront] }), !inJ);
   jointRoof.visible = !inJ; jointFront.visible = !inJ;
   for (const [l, k] of jointLights) l.intensity += ((inJ ? k : 0) - l.intensity) * Math.min(1, dt * 4);
   doner.rotation.y += dt * 0.8;
@@ -4317,6 +4333,7 @@ function tick(ts) {
   // inside the warehouse: hide roof + front wall, switch on lights
   const inside = isInside(player.position) && state.step !== 'title'; // the title backdrop shows the street with the roof on
   shedFront(!!(loods && loods.has('hal'))); yardTick(!!(loods && loods.has('hal')));
+  roofShade(ROOFED.wh || (ROOFED.wh = { g: wh, B: WH, skip: [roof, frontHigh, shutter] }), !inside); roofShade(ROOFED.shop || (ROOFED.shop = { g: shop, B: PS, skip: [shopRoof, shopFrontHigh] }), !isInShop(player.position));
   roof.visible = !inside; frontHigh.visible = !inside; shutter.visible = !doorOnly.on && (!inside || shutterOpen < 0.5);
   whCull(inside); whZoneTick(); doorGuard(dt);
   const li = inside ? 2.2 : 0; inLight1.intensity += (li - inLight1.intensity) * dt * 4; inLight2.intensity = inLight1.intensity;

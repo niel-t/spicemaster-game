@@ -124,7 +124,7 @@ function vanKit(THREE) {
   // honeycomb grille mesh
   const mt = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#050505'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#3a3c40'; x.lineWidth = 3; for (let r = 0; r < 9; r++) for (let q = 0; q < 9; q++) { const cx = q * 16 + (r % 2) * 8, cy = r * 14; x.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; x.lineTo(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8); } x.closePath(); x.stroke(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
   V.meshTex = mt;
-  V.mesh = (rx, ry) => { const t = mt.clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return std({ map: t, roughness: 0.7, metalness: 0.2 }); };
+  V.mesh = (rx, ry) => share(() => { const t = mt.clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return std({ map: t, roughness: 0.7, metalness: 0.2 }); });
   return V;
 }
 // a chrome script badge on a transparent plane ('Oofmobiel' on the back door)
@@ -261,11 +261,29 @@ function lampTex(THREE, canvasTex, kind) {
   t.anisotropy = 8;
   return (V[k] = new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: kind === 'tail' ? 0.35 : 0.22, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, polygonOffset: true, polygonOffsetFactor: -3 }));
 }
+// (2026-12-11, playtest F1) the vans' far LOD. The Oofmobiel is ~48k triangles (Shooki's Kangoo ~51k): 40-65% of a drive's
+// frame. Each van is built twice: the full model for close-ups (walking up to it, getting in, a zoomed-in camera) and a coarse
+// twin for the chase cam (body split at 0.45 m instead of 0.16, skins and bumpers at 0.3, fewer bevel and wheel segments: ~15k),
+// swapped by THREE.LOD on the camera's distance. Side by side at the chase cam's 18-20 m the two read the same.
+// The twin shares the full model's materials (share()), so paint, livery swaps and syncVans() reach both; dents.js bends the
+// meshes of both levels (it walks hidden levels too), so a dent shows whichever is drawn. Phones only ever build the coarse one.
+let LO = false, REC = null, RI = 0;
+const lo = () => IS_PHONE || LO;
+const share = (f) => { if (!REC) return f(); if (!LO) { const m = f(); REC.push(m); return m; } return REC[RI++] || f(); }; // the twin gets the full build's materials, in creation order
+export const VAN_LOD_M = 17; // camera distance (m) past which the coarse twin is drawn: on foot by the van ~15 m, the chase cam 18-20 m
+function vanLOD(THREE, build) {
+  if (IS_PHONE) return build();
+  let hi, low; REC = []; RI = 0;
+  try { hi = build(); LO = true; low = build(); } finally { LO = false; REC = null; }
+  const L = new THREE.LOD(); L.addLevel(hi, 0); L.addLevel(low, VAN_LOD_M, 0.06);
+  L.userData = hi.userData; hi.userData = {}; low.userData = {}; // paint, livery, size, engine: on the root only (setLivery walks every userData.livery)
+  return L;
+}
 // helpers bound to one van group
 function vanTools(THREE, g, S) {
   const D = vanDeform(S);
   const add = (m, shadow) => { m.castShadow = !!shadow; m.receiveShadow = !!shadow; g.add(m); return m; };
-  const skin = (m) => { m.updateMatrix(); const g1 = m.geometry.clone(); g1.applyMatrix4(m.matrix); const geo = tessellate(THREE, g1, IS_PHONE ? 0.2 : 0.1); D.apply(geo); m.geometry = geo; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); return m; };
+  const skin = (m) => { m.updateMatrix(); const g1 = m.geometry.clone(); g1.applyMatrix4(m.matrix); const geo = tessellate(THREE, g1, LO ? 0.3 : lo() ? 0.2 : 0.1); D.apply(geo); m.geometry = geo; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); return m; };
   // a flat polygon on one side of the body (pts in z, y), facing out; off = distance off the side
   const sidePoly = (pts, sx, off, mat, r = 0.04) => {
     const sh = roundPoly(THREE, pts.map(([z, y, rr]) => [sx > 0 ? -z : z, y, rr ?? r]));
@@ -327,7 +345,7 @@ function vanTools(THREE, g, S) {
   };
   const proj = (pts, dir, mat, off = 0.006) => {
     const sh = roundPoly(THREE, pts.map(([x, y, r]) => [x, y, r ?? 0.03])), g0 = new THREE.ShapeGeometry(sh, 6);
-    const geo = tessellate(THREE, g0, IS_PHONE ? 0.1 : 0.06, [0, 1]), p = geo.attributes.position, uv = [], hits = new Map();
+    const geo = tessellate(THREE, g0, lo() ? 0.1 : 0.06, [0, 1]), p = geo.attributes.position, uv = [], hits = new Map();
     const xs = pts.map((q) => Math.abs(q[0])), ys = pts.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const key = 'proxy' + dir;
     if (!T[key]) { // only the body's triangles near this end, so the rays stay cheap
@@ -352,21 +370,21 @@ function vanTools(THREE, g, S) {
 }
 // a van wheel facing +x (turned for the other side): tyre with rounded shoulders and a tread band, steel or covered rim, brake disc
 function vanWheel(THREE, r, cover) {
-  const V = K.van, key = 'vw' + r.toFixed(3) + (cover ? 'c' : 's');
+  const V = K.van, key = 'vw' + r.toFixed(3) + (cover ? 'c' : 's') + (lo() ? 'L' : ''), sg = lo() ? 16 : 32; // the far LOD: 16-sided wheels
   if (!V[key]) {
     const tw = r * 0.62, rimR = r * 0.66, h = tw / 2, sh = r * 0.09;
     const tp = [[rimR, -h * 0.92], [rimR + 0.02, -h * 1.02], [r * 0.86, -h * 1.06], [r - sh * 0.4, -h * 0.98], [r, -h + sh], [r, h - sh], [r - sh * 0.4, h * 0.98], [r * 0.86, h * 1.06], [rimR + 0.02, h * 1.02], [rimR, h * 0.92]].map(([a, b]) => new THREE.Vector2(a, b));
-    const tyre = new THREE.LatheGeometry(tp, 32); tyre.rotateZ(-Math.PI / 2);
-    const tread = new THREE.CylinderGeometry(r + 0.004, r + 0.004, tw * 0.72, 32, 1, true); tread.rotateZ(Math.PI / 2);
+    const tyre = new THREE.LatheGeometry(tp, sg); tyre.rotateZ(-Math.PI / 2);
+    const tread = new THREE.CylinderGeometry(r + 0.004, r + 0.004, tw * 0.72, sg, 1, true); tread.rotateZ(Math.PI / 2);
     const dp = cover
       ? [[0, h * 0.62], [rimR * 0.25, h * 0.6], [rimR * 0.5, h * 0.5], [rimR * 0.8, h * 0.55], [rimR * 0.97, h * 0.72], [rimR * 1.02, h * 0.62], [rimR, h * 0.3]]
       : [[0, h * 0.42], [rimR * 0.2, h * 0.42], [rimR * 0.32, h * 0.3], [rimR * 0.62, h * 0.24], [rimR * 0.82, h * 0.36], [rimR * 0.98, h * 0.62], [rimR * 1.02, h * 0.55], [rimR, h * 0.2]];
-    const disc = new THREE.LatheGeometry(dp.map(([a, b]) => new THREE.Vector2(a, b)), 28); disc.rotateZ(-Math.PI / 2);
-    const barrel = new THREE.CylinderGeometry(rimR, rimR, tw * 0.9, 28, 1, true); barrel.rotateZ(Math.PI / 2);
+    const disc = new THREE.LatheGeometry(dp.map(([a, b]) => new THREE.Vector2(a, b)), sg - 4); disc.rotateZ(-Math.PI / 2);
+    const barrel = new THREE.CylinderGeometry(rimR, rimR, tw * 0.9, sg - 4, 1, true); barrel.rotateZ(Math.PI / 2);
     const brake = new THREE.CylinderGeometry(rimR * 0.78, rimR * 0.78, 0.025, 24); brake.rotateZ(Math.PI / 2);
     const hole = new THREE.CircleGeometry(rimR * 0.1, 10); hole.rotateY(Math.PI / 2);
     const nut = new THREE.CylinderGeometry(rimR * 0.045, rimR * 0.045, 0.025, 6); nut.rotateZ(Math.PI / 2);
-    const cap = new THREE.SphereGeometry(rimR * 0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2); cap.rotateZ(-Math.PI / 2); cap.scale(0.35, 1, 1);
+    const cap = new THREE.SphereGeometry(rimR * 0.2, lo() ? 8 : 14, lo() ? 3 : 8, 0, Math.PI * 2, 0, Math.PI / 2); cap.rotateZ(-Math.PI / 2); cap.scale(0.35, 1, 1);
     V[key] = { tyre, tread, disc, barrel, brake, hole, nut, cap, h, rimR };
   }
   const G = V[key], w = new THREE.Group();
@@ -387,8 +405,8 @@ function lampUnit(THREE, w, h, d, r, lensM, opts = {}) {
   ex(w, h, d, V.housing, -d);
   if (lensM === V.lensClear) {
     for (const [cx, rr] of opts.bowls || [[0, Math.min(w, h) * 0.38]]) {
-      const bowl = new THREE.Mesh(new THREE.SphereGeometry(rr, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), V.reflector); bowl.rotation.x = -Math.PI / 2; bowl.scale.z = 0.5; bowl.position.set(cx, 0, -0.005); u.add(bowl);
-      const b = new THREE.Mesh(new THREE.SphereGeometry(rr * 0.28, 10, 8), V.bulb); b.position.set(cx, 0, -rr * 0.15); u.add(b);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(rr, lo() ? 10 : 18, lo() ? 4 : 10, 0, Math.PI * 2, 0, Math.PI / 2), V.reflector); bowl.rotation.x = -Math.PI / 2; bowl.scale.z = 0.5; bowl.position.set(cx, 0, -0.005); u.add(bowl);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(rr * 0.28, lo() ? 6 : 10, lo() ? 4 : 8), V.bulb); b.position.set(cx, 0, -rr * 0.15); u.add(b);
     }
     ex(w * 0.98, h * 0.96, 0.012, V.lensClear, 0.0, r * 0.9);
   } else ex(w * 0.98, h * 0.96, 0.02, lensM, -0.004, r * 0.9);
@@ -399,13 +417,13 @@ function vanMirror(THREE, sx, paint) {
   const V = K.van, m = new THREE.Group();
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.07), V.trimDark); arm.position.set(sx * 0.08, -0.06, 0.02); m.add(arm);
   const hs = roundPoly(THREE, [[-0.07, -0.15, 0.04], [0.07, -0.15, 0.04], [0.08, 0.15, 0.05], [-0.06, 0.15, 0.05]]);
-  const hg = new THREE.ExtrudeGeometry(hs, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.02, bevelSegments: 3, curveSegments: 5 });
+  const hg = new THREE.ExtrudeGeometry(hs, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.02, bevelSegments: lo() ? 1 : 3, curveSegments: lo() ? 3 : 5 });
   const house = new THREE.Mesh(hg, paint || V.trimDark); house.position.set(sx * 0.22, 0.04, -0.03); house.castShadow = true; m.add(house);
   const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.27), V.mirror); gl.rotation.y = Math.PI; gl.position.set(sx * 0.22, 0.04, -0.062); m.add(gl);
   const rep = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.02), V.amberLens); rep.position.set(sx * 0.27, -0.06, 0.1); m.add(rep);
   return m;
 }
-function vinylM(THREE, map) { return new THREE.MeshPhysicalMaterial({ map, transparent: true, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); }
+function vinylM(THREE, map) { return share(() => new THREE.MeshPhysicalMaterial({ map, transparent: true, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); }
 // the printed cargo-side vinyl: a polygon (with an arch notch) whose uvs read left-to-right from either side
 function cargoVinyl(THREE, canvasTex, T, S, sx, id) {
   const { z0, z1, y0, y1 } = S.liv, len = z0 - z1, hgt = y1 - y0, cw = 1024, ch = Math.round(cw * hgt / len);
@@ -431,9 +449,9 @@ function cargoVinyl(THREE, canvasTex, T, S, sx, id) {
 function vanBody(THREE, g, S, T, paint) {
   const V = K.van, bev = S.bev, bs = S.bs;
   const shape = roundPoly(THREE, sideOutline(S.upper, S.sill, S.arches), 0.03);
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: S.W - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bs, bevelSegments: IS_PHONE ? 3 : 5, curveSegments: IS_PHONE ? 6 : 8 });
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: S.W - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bs, bevelSegments: LO ? 2 : lo() ? 3 : 5, curveSegments: LO ? 5 : lo() ? 6 : 8 });
   geo.rotateY(-Math.PI / 2); geo.translate(S.W / 2 - bev, 0, 0);
-  const bg = tessellate(THREE, geo, IS_PHONE ? 0.3 : 0.16); T.D.apply(bg);
+  const bg = tessellate(THREE, geo, LO ? 0.45 : lo() ? 0.3 : 0.16); T.D.apply(bg);
   const body = new THREE.Mesh(bg, paint); body.castShadow = body.receiveShadow = true; g.add(body);
   for (const a of S.arches) { // black wheelhouse liners so the arches read as deep holes
     const lg = new THREE.CylinderGeometry(a.R - bs + 0.01, a.R - bs + 0.01, S.W - 0.06, 22, 1, true, -0.25, Math.PI + 0.5); lg.rotateZ(Math.PI / 2);
@@ -467,15 +485,16 @@ function vanClad(THREE, T, S, end, yb, yT, prot, mat, out = 0.012) {
   const t0 = Math.asin(Math.max(-0.99, (yb - a.y) / R)), t1 = Math.asin(Math.min(0.99, (yT - a.y) / R)), zN = (end > 0 ? S.zF : S.zR) + end * prot;
   if (end > 0) { pts.push([a.z + Math.cos(t1) * R, yT, 0.02], [zN, yT, 0.1], [zN, yb, 0.05]); for (let k = 0; k < N; k++) { const t = t0 + (t1 - t0) * k / N; pts.push([a.z + Math.cos(t) * R, a.y + Math.sin(t) * R, 0]); } }
   else { pts.push([zN, yb, 0.05], [zN, yT, 0.1], [a.z - Math.cos(t1) * R, yT, 0.02]); for (let k = 1; k <= N; k++) { const t = t1 + (t0 - t1) * k / N; pts.push([a.z - Math.cos(t) * R, a.y + Math.sin(t) * R, 0]); } }
-  const geo = new THREE.ExtrudeGeometry(roundPoly(THREE, pts), { depth: S.W + 2 * out - 2 * S.bev, bevelEnabled: true, bevelThickness: S.bev, bevelSize: S.bs + out, bevelSegments: IS_PHONE ? 3 : 5, curveSegments: 6 });
+  const geo = new THREE.ExtrudeGeometry(roundPoly(THREE, pts), { depth: S.W + 2 * out - 2 * S.bev, bevelEnabled: true, bevelThickness: S.bev, bevelSize: S.bs + out, bevelSegments: lo() ? 3 : 5, curveSegments: 6 });
   geo.rotateY(-Math.PI / 2); geo.translate(S.W / 2 + out - S.bev, 0, 0);
-  const bg = tessellate(THREE, geo, IS_PHONE ? 0.2 : 0.1); T.D.apply(bg);
+  const bg = tessellate(THREE, geo, LO ? 0.3 : lo() ? 0.2 : 0.1); T.D.apply(bg);
   return T.add(new THREE.Mesh(bg, mat), true);
 }
-export function makeOofmobiel(THREE, canvasTex) {
+export function makeOofmobiel(THREE, canvasTex) { return vanLOD(THREE, () => oofmobiel(THREE, canvasTex)); }
+function oofmobiel(THREE, canvasTex) {
   kit(THREE, canvasTex); const V = vanKit(THREE);
   const g = new THREE.Group();
-  const blue = new THREE.MeshPhysicalMaterial({ color: 0x2c4fa6, metalness: 0.5, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 });
+  const blue = share(() => new THREE.MeshPhysicalMaterial({ color: 0x2c4fa6, metalness: 0.5, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 }));
   const S = {
     // (2026-12-07, Tristan: "more like a Transporter T5, rounder shapes, black plastic bumpers") softer edges all round (bev/bs),
     // a nose that rounds off in plan (kN/noseLen), a roof that curves into the windscreen and the tail, a raked bonnet
@@ -520,7 +539,7 @@ export function makeOofmobiel(THREE, canvasTex) {
   for (const sx of [-1, 1]) {
     proj([[sx * 0.44, 0.83, 0.03], [sx * 0.84, 0.83, 0.05], [sx * 0.9, 0.97, 0.07], [sx * 0.86, 1.03, 0.04], [sx * 0.46, 1.0, 0.03]], 1, lampTex(THREE, canvasTex, 'headT5')); // big one-piece clear lamps that wrap round the corner
   }
-  const bumperM = new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.86, metalness: 0 }); // unpainted black plastic
+  const bumperM = share(() => new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.86, metalness: 0 })); // unpainted black plastic
   // the big T5 front bumper: from 0.33 m up to the lamps, a wide lower grille across it, the plate under that, round fogs at the corners
   const bFace = S.zF + 0.06 + bs + 0.012;
   vanClad(THREE, T, S, 1, S.sill - 0.01, 0.74, 0.06, bumperM);
@@ -558,11 +577,12 @@ export function makeOofmobiel(THREE, canvasTex) {
 }
 
 // ---------------------------------------------------------------- Shooki's Renault Kangoo ("Kangoofie"): small white panel van
-export function makeKangoo(THREE, canvasTex, opts = {}) {
+export function makeKangoo(THREE, canvasTex, opts = {}) { return trackEngine(vanLOD(THREE, () => kangoo(THREE, canvasTex, opts)), 'diesel4'); } // a 1.5 dCi
+function kangoo(THREE, canvasTex, opts) {
   kit(THREE, canvasTex); const V = vanKit(THREE);
   const g = new THREE.Group(); // built nose +z like the Oofmobiel, then turned so its nose is +x like the street cars
   const body = new THREE.Group(); g.add(body);
-  const white = new THREE.MeshPhysicalMaterial({ color: opts.paint ?? 0xbfbdb6, metalness: 0, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.1 });
+  const white = share(() => new THREE.MeshPhysicalMaterial({ color: opts.paint ?? 0xbfbdb6, metalness: 0, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.1 }));
   const S = {
     // (2026-12-07) proportions from Tristan's Kangoo drawing: 4.49 m over bumpers, 2.72 m wheelbase, 0.97 m front / 0.83 m rear
     // overhang, 1.86 m wide, 1.85 m tall; a long bonnet that runs into a steeply raked windscreen, a near-upright tail
@@ -629,7 +649,7 @@ export function makeKangoo(THREE, canvasTex, opts = {}) {
   { const rd = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.16), roofM); rd.rotation.order = 'YXZ'; rd.rotation.set(-Math.PI / 2 + tilt, 0, -Math.PI / 2); rd.position.set(0, roofAt(-0.85) + 0.02, -0.85); T.skin(add(rd)); }
   body.rotation.y = Math.PI / 2; // nose +x
   g.userData.paint = white; g.userData.livery = { sides, roof: roofM, id: opts.livery || 'shooki', toJSON: () => null };
-  g.userData.half = 2.28; g.userData.width = S.W; g.userData.model = 'Kangoo'; trackEngine(g, 'diesel4'); // a 1.5 dCi
+  g.userData.half = 2.28; g.userData.width = S.W; g.userData.model = 'Kangoo';
   mergeVan(g, THREE, canvasTex);
   return g;
 }
