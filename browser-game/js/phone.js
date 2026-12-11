@@ -325,7 +325,7 @@ export function initPhone(d) {
           say(r.ok ? `${r.kg}kg ${g.name} -W${r.cost}, komt dag ${r.day}` : r.why);
         } })),
       ];
-      return { t: 'Kruidenbeurs', items, foot: `Opslag ${econ.stockTotal()}+${econ.inboundKg()}/${econ.cap()} kg` };
+      return { t: 'Kruidenbeurs', items, foot: `Opslag ${Math.round(econ.stockTotal())}+${Math.round(econ.inboundKg())}/${econ.cap()} kg` };
     },
     henk() {
       return { t: 'Henk Cijfer', items: [{ l: 'Bel: tip?', act: () => {

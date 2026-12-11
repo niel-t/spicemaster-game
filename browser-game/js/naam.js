@@ -79,7 +79,7 @@ export function createNaam(deps) {
       for (const p of list) {
         const done = has(p.id), busy = n.job && n.job.id === p.id;
         const act = done ? `<small>done day ${n.done[p.id]}</small>` : busy ? `<small>ready day ${n.job.done}</small>` : `<button ${btn} data-naam="${p.id}"${n.job || (state.money || 0) < p.cost ? ' disabled' : ''}>Start · ${p.days} day${p.days > 1 ? 's' : ''}</button>`;
-        h += `<tr${done ? ' style="opacity:.55"' : ''}><td><b>${p.name}</b><br><small>${p.what}${p.perk ? ` <b>${p.perk}</b>` : ''}</small></td><td style="text-align:right">${fmt(p.cost)}</td><td style="text-align:right">+${p.rep.toLocaleString('nl-NL')}</td><td>${act}</td></tr>`;
+        h += `<tr${done ? ' style="opacity:.55"' : ''}><td><b>${p.name}</b><br><small>${p.what}${p.perk ? ` <b>${p.perk}</b>` : ''}</small></td><td style="text-align:right;white-space:nowrap">${fmt(p.cost)}</td><td style="text-align:right;white-space:nowrap">+${p.rep.toLocaleString('nl-NL')}</td><td>${act}</td></tr>`;
       }
       h += '</table>';
     }
