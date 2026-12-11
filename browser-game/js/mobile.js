@@ -43,7 +43,7 @@ const GFX_KEY = 'spiceMasterEddy.gfx';
 export const userPickedGfx = () => { try { return !!localStorage.getItem(GFX_KEY); } catch (e) { return false; } };
 export const defaultGfx = () => (IS_PHONE ? 'simple' : 'enhanced');
 export const msaaSamples = () => (IS_TOUCH_DEVICE ? 0 : 4);
-export const shadowSize = () => (IS_PHONE ? 1024 : 2048);
+export const shadowSize = () => (IS_TOUCH_DEVICE ? 1024 : 2048); // (2026-12-11, playtest F2) tablets too: the fitted box (js/main.js fitShadowBox) is ~30 x 26 m at home, so 1024 is still ~3 cm a texel, and a quarter of the depth fill
 
 // the quality ladder, one step down per 2 s under 40 fps and back up after 10 s over 57: the pixel ratio, and the sun's
 // shadow (map size, redrawn every n-th frame). A shadow redraw is ~400 draw calls on the home street, about twice the scene
