@@ -165,7 +165,15 @@ export function createPotjes(deps) {
     return stockWhy(c);
   }
   // no listing without jars for it: a chain that sees empty shelves drops Eddy in three nights and the fee is gone (playtest 2026-12-10 T2: W 675k of fees for W 45k of jars)
+  // a chain that just dropped Eddy for empty shelves (playtest 2026-12-11 T5: 27 listings, W 1.44M of fees): the jars piled up while nobody bought them, so the
+  // stock check passed and the next listing failed the same way. Wait for more jars a night (a bigger share or more vullers) or 10 days.
+  const DROP_WAIT = 10;
+  function dropWhy(c) {
+    const P = ensure(), L = P.list[c.id], dr = L && !L.on && L.drop; if (!dr || day() - dr.d >= DROP_WAIT || P.share > dr.share || capacity() > dr.cap * 1.1) return null;
+    return `${c.name} dropped you on day ${dr.d}: ${SHORT_OUT} nights of empty shelves. Listing again only pays once the jars keep up: ${P.share < SHARES[SHARES.length - 1] ? `raise the Potjes share (now ${Math.round(P.share * 100)}%)` : 'more vullers'} first, or wait until day ${dr.d + DROP_WAIT}.`;
+  }
   function stockWhy(c) { // the chains already on the shelf want those jars too: count their nights as well
+    const dw = dropWhy(c); if (dw) return dw;
     const P = ensure(), sk = listedSkus(c), ks = sk.map(key), on = CHAINS.filter((x) => x !== c && P.list[x.id] && P.list[x.id].on), have = sk.reduce((a, s) => a + ((P.jars[key(s)] || { n: 0 }).n), 0);
     const mine = sk.reduce((a, s) => a + demand(c, s, day() + 1), 0), theirs = on.reduce((a, x) => a + listedSkus(x).filter((s) => ks.includes(key(s))).reduce((b, s) => b + demand(x, s, day() + 1), 0), 0), need = Math.round((mine + theirs) * 0.6);
     return have >= need ? null : `${c.name} wants about ${nf(mine)} jars a night${theirs ? ` on top of the ${nf(theirs)} your shelves already take` : ''}, you have ${nf(have)} in the warehouse: fill more first (a bigger Potjes share of the mix, more vullers).`;
@@ -215,6 +223,7 @@ export function createPotjes(deps) {
     const open = CHAINS.filter((c) => !(P.list[c.id] && P.list[c.id].on) && !(c.rank && r < c.rank)), why = (c) => lockWhy(c) || '';
     const can = open.filter((c) => !lockWhy(c)).sort((a, b) => a.fee - b.fee)[0];
     if (can) return { kind: 'list', tab: 'potjes', cost: can.fee, text: `Get your jars into <b>${can.name}</b> (${can.stores} store${can.stores > 1 ? 's' : ''}): listing fee ${fmt(can.fee)} on Eddy's Potjes.` };
+    const dr = open.find((c) => dropWhy(c) && why(c) === dropWhy(c)); if (dr) return { kind: 'fill', tab: 'potjes', cost: 0, text: `<b>${dr.name}</b> dropped you on day ${P.list[dr.id].drop.d} for empty shelves: ${P.share < SHARES[SHARES.length - 1] ? `set a bigger <b>Potjes share</b> of the mix (now ${Math.round(P.share * 100)}%)` : 'put more vullers on the line'} before you pay their listing fee again.` }; // not "list again" (T5)
     const fill = open.find((c) => stockWhy(c) && why(c) === stockWhy(c)); if (fill && !jarCount()) return { kind: 'fill', tab: 'potjes', cost: 0, text: `No jars in the warehouse for <b>${fill.name}</b>: set a bigger <b>Potjes share</b> of the mix on Eddy's Potjes${P.share ? ` (now ${Math.round(P.share * 100)}%)` : ''}, and mix a blend that is in your range.` };
     const aw = open.filter((c) => /^Bekendheid/.test(why(c))).sort((a, b) => a.minAw - b.minAw)[0];
     if (aw) { const gap = aw.minAw - P.aw, k = CAMPAIGNS.find((x) => x.id === (gap <= 6 ? 'krant' : gap <= 14 ? 'abri' : 'radio')); return { kind: 'aw', tab: 'potjes', cost: k.cost, text: `<b>${aw.name}</b> wants bekendheid ${aw.minAw}, you have ${Math.floor(P.aw)}: run the ${k.name} on Eddy's Potjes (${fmt(k.cost)}), then pay their listing fee (${fmt(aw.fee)}).` }; }
@@ -273,7 +282,7 @@ export function createPotjes(deps) {
     for (const a of asks) { per[a.c.id] = per[a.c.id] || { n: 0, pay: 0, ask: 0 }; per[a.c.id].ask += a.n; }
     for (const c of CHAINS) {
       const L = P.list[c.id], r = per[c.id]; if (!L || !L.on || !r) continue;
-      if (r.ask > 0 && r.n < r.ask * 0.6 && d - L.day >= 2) { /* two nights' grace for the first trucks */ L.short = (L.short || 0) + 1; if (L.short >= SHORT_OUT) { L.on = false; L.short = 0; lost.push(c); } } else L.short = 0;
+      if (r.ask > 0 && r.n < r.ask * 0.6 && d - L.day >= 2) { /* two nights' grace for the first trucks */ L.short = (L.short || 0) + 1; if (L.short >= SHORT_OUT) { L.on = false; L.short = 0; L.drop = { d, share: P.share, cap: capacity() }; lost.push(c); } } else L.short = 0;
       rows.push({ id: c.id, n: r.n, ask: r.ask, pay: Math.round(r.pay), short: L.short || 0 });
     }
     const net = Math.round(pay - glass);
@@ -285,7 +294,7 @@ export function createPotjes(deps) {
     P.total.jars += sold; P.total.pay += net;
     const best = rows.slice().sort((a, b) => b.pay - a.pay)[0];
     if (filled || sold) deps.toast('POTJESLIJN', `${filled ? `The vullers filled ${nf(filled)} jars (${nf(kg)} kg). ` : `No jars filled${!crew().length ? ': no vullers at the line' : !P.skus.length ? ': no range picked' : ': no blend in the range was mixed tonight or left above the reserve'}. `}${sold ? `Supermarkets sold ${nf(sold)} jars: ${fmt(pay)}${best ? ` (best: ${CHAINS.find((c) => c.id === best.id).name})` : ''}, glass ${fmt(glass)}.` : ''}${rows.some((r) => r.short && r.short < SHORT_OUT) ? ' An inkoper is unhappy: empty shelves.' : ''}`, 5);
-    for (const c of lost) deps.toast(`WEG BIJ ${c.name.toUpperCase()}`, DROPPED(c), 7);
+    for (const c of lost) deps.toast(`WEG BIJ ${c.name.toUpperCase()}`, `${DROPPED(c)}<br><small>The vullers couldn't keep up. Before you list again: ${P.share < SHARES[SHARES.length - 1] ? 'a bigger Potjes share of the mix' : 'more vullers'} (Eddy's Potjes).</small>`, 8);
     if (sold > 20000 && !P.big) { P.big = true; news(8, "Eddy's sells 20.000 jars in a day", 'The Kaasland supermarkets report record sales of shoarma spice. Blokaas Specijeren in Almere declined to comment and went back to their Ve-tsin.'); }
     return P.last;
   }
