@@ -426,6 +426,21 @@ export function createWijk(deps) {
     for (const s of t.sols) s.off = !on;
     const F = deps.fadeables;
     if (on) { for (const h of t.houses) if (!F.includes(h)) F.push(h); } else for (const h of t.houses) { const i = F.indexOf(h); if (i >= 0) F.splice(i, 1); }
+    if (!on) setTimeout(() => freeGPU(t), 20000); // (out of sight a while: the stadsroute's ghost goes on and off near its gate)
+  }
+  // GPU memory (playtest 2026-12-11 F3): a town out of sight keeps its objects (going back builds nothing, as before) but not their
+  // GPU copies: its geometries, instance buffers and textures are freed, and three uploads them again the first frame they are drawn.
+  // One trip to De Peperpijp left ~2.6k geometries on the GPU for the rest of the session. Kept: anything the rest of the scene
+  // draws with (shared kits, the vans, materials' textures used at home). Materials stay: their shader programs are shared and costly to compile.
+  const texOf = (m, f) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) f(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) f(v); } };
+  const matsOf = (o) => (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []);
+  function freeGPU(t) {
+    if (t.vis || T === t || towns[t.key] !== t) return 0;
+    const own = new Set(t.objs), keep = new Set([scene.environment, scene.background]), free = new Set();
+    for (const o of scene.children) if (!own.has(o)) o.traverse((c) => { if (c.geometry) keep.add(c.geometry); for (const m of matsOf(c)) texOf(m, (x) => keep.add(x)); });
+    for (const o of t.objs) o.traverse((c) => { if (c.geometry && !keep.has(c.geometry)) free.add(c.geometry); if (c.isInstancedMesh) free.add(c); for (const m of matsOf(c)) texOf(m, (x) => { if (!keep.has(x) && !x.isRenderTargetTexture) free.add(x); }); });
+    for (const x of free) x.dispose();
+    return free.size;
   }
   function knock(t, door) {
     const j = door.j, W = t.W;
@@ -543,5 +558,5 @@ export function createWijk(deps) {
   let lineKey = null, lineOut = null;
   const streets = () => { if (!T) return null; if (lineKey !== T) { lineKey = T; lineOut = T.lines.map((l) => ({ x0: T.O.x + l.x0, x1: T.O.x + l.x1, lanes: l.lanes.map((z) => T.O.z + z), walks: l.walks.map((z) => T.O.z + z), rings: l.rings && l.rings.map((r) => ({ x: T.O.x + r.x, z: T.O.z + r.z })), ring: RING_WIJK, lights: l.lights && { ...l.lights, list: l.lights.list.map((q) => ({ x: T.O.x + q.x, z: T.O.z + q.z })) } })); lineOut.quarter = T.key; } return lineOut; }; // (quarter: js/straatleven.js dresses the walkers for it)
   const debugRaid = (i = 0) => { const door = T && T.doors[i]; if (!door) return false; back = { x: door.x, z: door.z + 1.0 }; deps.dismount(); deps.raid(door.j.id, { apply: (R) => lineUp(T, door, R) }); return door.j.id; }; // tests: kick door i in without the choice box
-  return { ghost, seamOf, leaveSeam, XG, debugRaid, enter, leave, travel, snelweg, streets, update, AIR, WIJKEN, get XS() { return T && T.XS ? T.XS : XS; }, SZ, vehicle: () => veh, get active() { return !!T; }, get town() { return T; }, towns, rect: RECT, origin: (key) => origin(WIJKEN[key]) };
+  return { ghost, seamOf, leaveSeam, XG, debugRaid, freeGPU, enter, leave, travel, snelweg, streets, update, AIR, WIJKEN, get XS() { return T && T.XS ? T.XS : XS; }, SZ, vehicle: () => veh, get active() { return !!T; }, get town() { return T; }, towns, rect: RECT, origin: (key) => origin(WIJKEN[key]) };
 }
