@@ -109,7 +109,11 @@ export function createJohan(deps) {
       <div style="white-space:pre-line">${LETTER.open}</div><ul style="padding-left:22px;margin:10px 0">${pts}</ul><div style="white-space:pre-line">${LETTER.close}</div>
       <div style="margin-top:14px;font:700 12px Rubik,Arial;color:#8a7a5a;text-align:right">click to fold it up</div></div>`;
     letterEl.style.display = 'flex'; state.inDialogue = true; beep(900, 0.05, 'triangle', 0.03);
-    letterEl.onclick = () => { letterEl.style.display = 'none'; state.inDialogue = false; if (done) done(); };
+    // E / Space / Enter / Esc fold it too, and main.js never sees them: its dialogue key ran nextLine() on an empty queue, which
+    // cleared inDialogue under the open letter, so the van drove on and the trip clock ran behind it (playtest 2026-12-11 D1)
+    const key = (e) => { if (!['KeyE', 'Space', 'Enter', 'Escape'].includes(e.code)) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) letterEl.onclick(); };
+    letterEl.onclick = () => { removeEventListener('keydown', key, true); letterEl.style.display = 'none'; state.inDialogue = false; if (done) done(); };
+    addEventListener('keydown', key, true);
   }
 
   // ------------------------------------------------------------------ 1. the Miata on the road (js/rit.js)

@@ -180,7 +180,7 @@ body.riding #dstrip{display:none!important}
 
   // ================================================================ Route: an arrow on the screen edge
   const wa = document.createElement('div'); wa.id = 'wayarrow'; wa.innerHTML = '<div class="wa"></div><small></small>'; document.body.appendChild(wa);
-  const V = new deps.THREE.Vector3(), WA_HUD = ['#objective', '#money', '#aeroMoney', '#income', '#area', '#toast', '#shmbtn', '#weapon', '#fts .spd', '#fts .hint', '#fts .pd', '#touchUI .tb', '#touchUI .tp', '#vandaag', '#help'];
+  const V = new deps.THREE.Vector3(), WA_HUD = ['#objective', '#money', '#aeroMoney', '#income', '#area', '#toast', '#shmbtn', '#weapon', '#fts .spd', '#fts .hint', '#fts .pd', '#touchUI .tb', '#touchUI .tp', '#vandaag', '#help', '#shookitip', '#guide']; // + Shooki's tip bubble and tour card (playtest 2026-12-11 D6: the marker hid under his panel)
   function arrow() {
     const B = deps.buurt(), r = B && B.route;
     const trip = deps.arrowOk && deps.arrowOk(); // on a drive (js/rit.js) the arrow is the sat-nav
