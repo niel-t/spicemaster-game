@@ -25,23 +25,34 @@ writes `/tmp/sme-shots/home.png`. Boot is about 25 s; a recipe below takes 1-4 m
 
 Options: `--tablet` (OnePlus Pad 3, 1203x860, touch: the main platform) · `--phone` · `--hd` (deviceScaleFactor 2,
 for screenshots a person will look at) · `--save <file>` · `--save fresh` (new game past Chapter 0 and the tutorial: W 0,
-no table, no joints) · `--save none` (stays on the title screen) · `--out <dir>` · `--port <n>`.
+no table, no joints) · `--save none` (stays on the title screen) · `--out <dir>` · `--port <n>` · `--q <0-5>` (lock the
+auto-quality step, see Gotchas; use `--q 0` for perf numbers and screenshots).
 
 | Step | Does |
 |---|---|
 | `state` | `{step, day, money, rep, rank, raids, owned, naknik, raid:{alive}}` |
 | `shot:NAME` | `<out>/NAME.png` |
-| `wait:MS` · `key:CODE[:HOLDMS]` | e.g. `key:KeyW:1500` walks forward 1.5 s |
+| `wait:MS` · `key:CODE[:HOLDMS]` | e.g. `key:KeyW:1500` walks forward 1.5 s (wall time) |
+| `gwait:SEC` | wait SEC **game** seconds (`window.__gt`, see Gotchas: SwiftShader runs the game at 0.1-0.3x) |
 | `eval:JS` | expression with `S = window.__sme`; prints the JSON result |
 | `ready` | tutorial off and a mixing table (free if W is short): both hide PC icons. The dev save sits at tutorial 1/19 |
 | `day[:N]` | `S.econ.endDay()` N times (night mix, deliveries, report), then `S.econ.receive()` (the truck the clock unloads at 09:00) |
-| `pc[:TAB]` · `closepc` | Kaasdows PC: `rapport`, `meng`, `beurs`, ... (skips the boot splash) |
+| `pc[:TAB]` · `closepc` | Kaasdows PC (skips the boot splash). TAB ids: `sell` (Kaasplaats) `shop` (Equipment) `hire` `inkoop` `beurs` `meng` `rapport` `loods` `jobs` (Klusbord) `ideas` `werk` `garage` `plan` (Plannenbord) `map` `buurt` `krant` `woning` `potjes` `tender` (Aanbestedingen) `bank` (My Wilders) `rep` `bills` (Rekeningen) `media` `wijzer`. Anything else (`report`, `tenders`) prints a `WARN` and opens an empty window |
+| `cards[:go]` | close the "Nieuw op je pc" cards (they queue; only their buttons close them, a tap beside does nothing): `Later` on each, or `Laat zien` on the first. Prints the names |
 | `raid:LEVEL` | `S.startLevel(LEVEL)`, skips the intro/drive-in (Escape, only while it runs); default `kroketkade` |
-| `raidstate` | `{active, hp, alive, chasing}` |
+| `heist:ID[,KIND]` | a Nachtklus straight in (no Plannenbord, no drive): cased, night vision, bag of 3. KIND `kratten` (default) `recept` `bug` `stroom` `spook` `kas` `ruim`; `heist:blokaashal` is the Blokaas hall (paperwork) |
+| `siege[:FACTION[,BAR[,TRAP]]]` | the warehouse defence: `abdavissies` (default) `lampas` `noshgey`; BAR/TRAP `front` `bay` `side`. Raises `naknik` to 3 if lower; the result goes to `raidstate.end`, not `siegeOver` (no real losses) |
+| `remix:ID[,MOD]` | an owned joint's remix (`MOD`: `normaal` `stroom` `spits` `kassa` `rustig` `nacht`, default tonight's roll). An unowned ID is `S.own()`ed first |
+| `raidstate` | `{active, hp, alive, chasing, remix, end}`; `end` = a heist/siege `onEnd` result |
 | `arm:ID` | `debugGive(ID)`, selects its slot, adds 3 mags to `S.state.pool[cal]` (debugGive alone does neither) |
 | `stick:L\|R,DX,DY[,MS]` | touch drag on the move (`L`) or aim/fire (`R`) stick, held MS; `L,0,-80` walks up. Prints Eddy's x,z |
 | `exit` | `S.mission.testExit()`: leave the raid (after the results too). A raid only ends its day once it is left |
 | `tap:X,Y` | a real touch (CDP), not a mouse click |
+| `drive:gas\|rev,MS[,STEER]` · `steer:K,MS` | hold the #fts pedals / steering bar with real touches (PC: W/S/A/D). K -1..1, + = right. Prints `{x,z,v,gt}` before and after. Mount first: `eval:S.fiets.mount()` (own bike), `eval:S.driveOof()` (the van) |
+| `goto:X,Z[,VMAX[,SEC]]` | autopilot (pedals on touch, keys on PC) to within 3 m and stop. VMAX m/s (8), gives up after SEC **game** s (90). Stuck = under 0.5 m in 4 game s: reverses 1.5 game s. Prints `why` (`arrived` `timeout` `not riding`) and a stuck log. Chain gotos for a route |
+| `perf[:SEC]` | over SEC game s (5): fps, game speed, and per frame `calls`/`triangles` (every render pass: shadow and post too), plus `geometries` `textures` `programs`, pixel ratio, quality step |
+| `quality:N\|auto` | `S.autoQ.lock(N)` / free it |
+| `snapshot:FILE` | `writeSave()` + `S.save.export()` to `<out>/FILE` (or an absolute path): a later `--save FILE`. In a raid the write is refused and you get the last save (`fresh:false`) |
 | `repl` | more steps from stdin, one per line, `quit` ends; each line ends with an `ok` line (wait for it) |
 
 ### Gameplay recipes (all run as shown)
@@ -77,6 +88,17 @@ node .claude/skills/run-spicemaster-game/driver.mjs --save fresh --out /tmp/sme-
 ```bash
 printf 'state\neval:S.state.money\nday\nquit\n' | node .claude/skills/run-spicemaster-game/driver.mjs --out /tmp/sme-shots repl
 ```
+Heist, siege and remix, then perf with the quality locked (each ~1 min on SwiftShader; one raid a market day, so `exit` between):
+```bash
+node .claude/skills/run-spicemaster-game/driver.mjs --tablet --q 0 --out /tmp/sme-shots heist:blokaashal raidstate shot:heist exit siege raidstate exit remix:kroketkade,spits raidstate exit perf:3
+```
+Ride: mount the bike, hold the pedals, then the autopilot (coordinates are the home street's):
+```bash
+node .claude/skills/run-spicemaster-game/driver.mjs --tablet --out /tmp/sme-shots 'eval:(S.fiets.mount(), S.fiets.riding())' drive:gas,3000 steer:1,1500 goto:8,-6.5,4,30 shot:ride
+```
+Long runs: start them with `setsid` (`setsid node ... repl < fifo > log 2>&1 &`); a plain background job or a tool's
+shell dies at 30 min. A container restart wipes the browser profile and scratch saves alike: `snapshot:` to a durable
+path often, and resume with `--save` that file.
 
 ### Balance without a browser
 ```bash
@@ -109,7 +131,12 @@ Where the tuning lives (one named table each; change it, rerun the driver):
   as full when nothing was fired. Use it for the results screen, not for balance numbers; `exit` afterwards to end the day.
 - **The PC boots a splash** ("click to skip") on the first open of a day: `pc:` dispatches the pointerdown on `#pcboot`.
 - **`rankOf` is a module export** (`import('/js/economy.js')`), not on `S.econ`.
-- **SwiftShader** renders 2-15 fps: give waits generously.
+- **SwiftShader** renders 2-15 fps and the game clamps a frame to 0.05 s, so game time runs at 0.1-0.3x wall time. Use
+  `gwait:`, `goto:` SEC and `perf:` (game seconds), not `wait:`, for anything that must happen in the game.
+- **Quality**: the auto ladder (`js/mobile.js` `createAutoQuality`) steps down every 2 s under 40 fps and at the bottom
+  switches post to `simple`; `S.autoQ.force(0)` only skips one window, so at 5-40 fps it is back at step 5 in ~12 s.
+  `--q N` / `quality:N` call `S.autoQ.lock(N)`, which stops the ladder (and the post drop) until `quality:auto`.
+- **God mode in a raid**: `eval:(S.mission.debugP().invT = 1e9)` (`P.invT`) is the one that holds.
 - **Project rule:** never screenshot The Russian (the pawnshop owner, `talkRussian`/`openShop`) outside scratch; his photo stays only in the Google doc.
 
 ## Troubleshooting

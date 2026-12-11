@@ -3,13 +3,16 @@
 // loads a save (or a fresh game past the tutorial) and runs steps. Run from the repo root:
 //   node .claude/skills/run-spicemaster-game/driver.mjs [options] [step ...]
 // Options: --tablet (OnePlus Pad 3, 1203x860 touch) | --phone | default PC 1280x800; --hd (deviceScaleFactor 2, for screenshots a person sees);
-//          --save <file|fresh|none> (default browser-game/dev/saves/current-v2.json); --out <dir> (default /tmp/sme-shots); --port <n>.
-// Steps (in order): state · shot:NAME · wait:MS · key:CODE[:HOLDMS] · eval:JS (S = window.__sme) · ready · day[:N] · raid:LEVEL · raidstate ·
-//          arm:ID · stick:L|R,DX,DY[,MS] · exit · pc[:TAB] · closepc · tap:X,Y · repl (more steps from stdin, one per line; for tmux).
+//          --save <file|fresh|none> (default browser-game/dev/saves/current-v2.json); --out <dir> (default /tmp/sme-shots); --port <n>;
+//          --q <0-5> (lock the auto-quality step: S.autoQ.lock, else SwiftShader's low fps walks it down to 5 and post to 'simple').
+// Steps (in order): state · shot:NAME · wait:MS · gwait:SEC (game seconds) · key:CODE[:HOLDMS] · eval:JS (S = window.__sme) · ready · day[:N] ·
+//          raid:LEVEL · heist:ID[,KIND] · siege[:FACTION[,BARRICADE[,TRAP]]] · remix:ID[,MOD] · raidstate · arm:ID · stick:L|R,DX,DY[,MS] · exit ·
+//          pc[:TAB] · closepc · cards[:go] · tap:X,Y · drive:gas|rev,MS[,STEER] · steer:K,MS · goto:X,Z[,VMAX[,SEC]] · perf[:SEC] ·
+//          quality:N|auto · snapshot:FILE · repl (more steps from stdin, one per line; for tmux).
 // Page errors print live as "ERROR ..." lines and again at the end; exit code 1 if the page threw (pageerror or console.error).
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import readline from 'node:readline';
@@ -25,7 +28,7 @@ const argv = process.argv.slice(2), opt = { save: resolve(GAME, 'dev/saves/curre
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--tablet') opt.view = 'tablet'; else if (a === '--phone') opt.view = 'phone'; else if (a === '--hd') opt.hd = true;
-  else if (a === '--save') opt.save = argv[++i]; else if (a === '--out') opt.out = argv[++i]; else if (a === '--port') opt.port = +argv[++i];
+  else if (a === '--save') opt.save = argv[++i]; else if (a === '--out') opt.out = argv[++i]; else if (a === '--port') opt.port = +argv[++i]; else if (a === '--q') opt.q = +argv[++i];
   else steps.push(a);
 }
 if (!steps.length) steps.push('state', 'shot:home');
@@ -58,6 +61,58 @@ async function stick(p, side, dx, dy, ms) {
   for (let k = 1; k <= 4; k++) { await sleep(30); await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(k / 4) }); }
   await sleep(ms); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach(); await sleep(200);
 }
+// game time: the game steps min(frame dt, 0.05 s) per frame (js/main.js animate loop), so under SwiftShader (2-15 fps) it runs at 0.1-0.3x wall time.
+// window.__gt mirrors that clamp (it also counts paused frames); window.__fr counts frames. Anything "stuck"/"timeout" below uses it, never wall time.
+const gameT = (p) => p.evaluate(() => window.__gt || 0);
+async function gwait(p, sec, wallMax = Math.max(60000, sec * 20000)) { const g0 = await gameT(p), t0 = Date.now(); while ((await gameT(p)) - g0 < sec && Date.now() - t0 < wallMax) await sleep(250); }
+const PC_TABS = ['sell', 'shop', 'hire', 'inkoop', 'beurs', 'meng', 'rapport', 'loods', 'jobs', 'ideas', 'werk', 'garage', 'plan', 'map', 'buurt', 'krant', 'woning', 'potjes', 'tender', 'bank', 'rep', 'bills', 'media', 'wijzer']; // the pcTab ids js/main.js renderPCInner draws (PC_TITLE + rep, bills)
+// skip a joint intro / drive-in: Escape only while it runs (a stray E in the raid picks up or throws), click through talk
+async function skipIntro(p) {
+  await waitFor(p, () => window.__sme.mission.active, 60000); await sleep(600);
+  for (let i = 0, calm = 0; i < 60 && calm < 3; i++) {
+    const s = await p.evaluate(() => { const S = window.__sme; if (S.state.inDialogue) return 'talk'; return S.mission.debugArr() ? 'arrive' : 'calm'; });
+    if (s === 'arrive') await p.keyboard.press('Escape'); else if (s === 'talk') await p.evaluate(() => window.__sme.nextLine());
+    calm = s === 'calm' ? calm + 1 : 0; await sleep(500);
+  }
+  await toTouch(p); await sleep(1500);
+}
+// hold touch pedals (#fts, js/bikes.js: the bike, a borrowed car and the Oofmobiel share them) with real CDP touches; on PC, the keys
+async function pedals(p, gas, rev, steer, ms) {
+  if (opt.view === 'pc') { const ks = [gas && 'KeyW', rev && 'KeyS', steer > 0.1 && 'KeyD', steer < -0.1 && 'KeyA'].filter(Boolean); for (const k of ks) await p.keyboard.down(k); await sleep(ms); for (const k of ks) await p.keyboard.up(k); return; }
+  const r = await p.evaluate(() => { const b = (id) => { const e = document.getElementById(id), q = e && e.getBoundingClientRect(); return q && q.width ? [q.left + q.width / 2, q.top + q.height / 2, q.width] : null; }; return { gas: b('ftsGas'), rev: b('ftsRev'), steer: b('ftsSteer') }; });
+  const pts = []; if (gas) pts.push(r.gas); if (rev) pts.push(r.rev); if (steer) pts.push(r.steer && [r.steer[0] + Math.max(-1, Math.min(1, steer)) * r.steer[2] * 0.3, r.steer[1]]); // steerAt: k = offset / (0.3 width), so K = 1 is full lock to the right
+  if (pts.some((x) => !x)) throw new Error('pedals: #fts pedals are not shown (mount first: eval:S.fiets.mount(), or S.driveOof())');
+  const c = await p.context().newCDPSession(p), tp = pts.map(([x, y], i) => ({ x: Math.round(x), y: Math.round(y), id: 11 + i }));
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp }); await sleep(ms); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach(); await sleep(200);
+}
+const rideState = (p) => p.evaluate(() => { const S = window.__sme, B = S.fiets.state; return { riding: !!S.fiets.riding(), x: +(+B.x).toFixed(1), z: +(+B.z).toFixed(1), v: +(+B.v).toFixed(2), gt: +(window.__gt || 0).toFixed(2) }; });
+// autopilot in the page (after scratch p9/ap.js, ped.js): steer at the target, hold speed under VMAX, brake to a stop on it. Touch views press the
+// #fts pedals with pointer events, PC the WASD keys. Stuck = under 0.5 m in 4 game s with the gas on: reverse 1.5 game s, steering the other way.
+function autopilot(cfg) {
+  const S = window.__sme, F = S.fiets, touch = document.body.classList.contains('touch'), ap = window.__ap2 = { log: [], done: null, held: {}, keys: {}, pid: 70, hist: [], rev: 0, g0: window.__gt || 0 };
+  const ev = (el, type, x, y, id) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y }));
+  const up = (id) => { const q = ap.held[id]; if (!q) return; delete ap.held[id]; ev(document.getElementById(id), 'pointerup', 0, 0, q); };
+  const down = (id, k = 0) => { const el = document.getElementById(id), r = el && el.getBoundingClientRect(); if (!r || !r.width) { up(id); return; } const x = r.left + r.width / 2 + k * r.width * 0.3, y = r.top + r.height / 2; if (ap.held[id]) { ev(el, 'pointermove', x, y, ap.held[id]); return; } ap.held[id] = ++ap.pid; ev(el, 'pointerdown', x, y, ap.held[id]); };
+  const key = (c, d) => { if (!!ap.keys[c] === d) return; ap.keys[c] = d; window.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true })); };
+  const ctl = (gas, rev, st) => { if (touch) { if (gas) down('ftsGas'); else up('ftsGas'); if (rev) down('ftsRev'); else up('ftsRev'); if (st) down('ftsSteer', st); else up('ftsSteer'); } else { key('KeyW', gas); key('KeyS', rev); key('KeyD', st > 0); key('KeyA', st < 0); } };
+  const end = (why) => { clearInterval(ap.iv); ctl(false, false, 0); const B = F.state; ap.done = { why, x: +B.x.toFixed(1), z: +B.z.toFixed(1), v: +B.v.toFixed(2), gameS: +((window.__gt || 0) - ap.g0).toFixed(1), stuck: ap.log.length }; };
+  ap.stop = () => end('stopped');
+  ap.iv = setInterval(() => {
+    const B = F.state, gt = window.__gt || 0; if (!F.riding()) return end('not riding');
+    if (S.state.inDialogue || S.state.inPC) { ctl(false, false, 0); return; }
+    if (gt - ap.g0 > cfg.sec) return end('timeout');
+    const dx = cfg.x - B.x, dz = cfg.z - B.z, d = Math.hypot(dx, dz);
+    if (d < cfg.r) { ctl(false, B.v > 0.3, 0); if (Math.abs(B.v) < 0.3) end('arrived'); return; }
+    let e = Math.atan2(dx, dz) - B.h; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
+    const st = Math.abs(e) > 0.05 ? Math.max(-1, Math.min(1, -e * 2.5)) : 0;
+    if (ap.rev > gt) { ctl(false, true, -st); return; }
+    const vm = Math.min(cfg.vmax, Math.abs(e) > 0.7 ? 3 : Math.abs(e) > 0.3 ? 6 : cfg.vmax, Math.max(1.5, d * 0.4));
+    ctl(B.v < vm, B.v > vm + 2, st);
+    ap.hist.push([gt, B.x, B.z]); while (ap.hist.length > 2 && gt - ap.hist[1][0] > 4) ap.hist.shift();
+    const h = ap.hist[0]; if (gt - h[0] > 4 && Math.hypot(B.x - h[1], B.z - h[2]) < 0.5) { ap.rev = gt + 1.5; ap.hist = []; ap.log.push(`stuck at ${B.x.toFixed(1)},${B.z.toFixed(1)} (game ${(gt - ap.g0).toFixed(1)} s)`); }
+  }, 80);
+  return touch ? 'touch' : 'keys';
+}
 async function dialogue(p) { // click through talk; a chapter card or night talk can start a moment after the last one closed, so look twice
   for (let round = 0, i = 0; round < 2 && i < 300; round++) { for (; i < 300; i++) { const more = await p.evaluate(() => { const S = window.__sme; if (S.state.inDialogue) { S.nextLine(); return true; } return false; }); if (!more) break; await sleep(120); } await sleep(800); if (await p.evaluate(() => window.__sme.state.inDialogue)) round = -1; } }
 
@@ -84,13 +139,38 @@ async function run(p, step) {
     }
     case 'raid': {
       await p.evaluate((id) => window.__sme.startLevel(id), arg || 'kroketkade');
-      await waitFor(p, () => window.__sme.mission.active, 60000); await sleep(600);
-      for (let i = 0, calm = 0; i < 60 && calm < 3; i++) { // skip the joint intro / drive-in: Escape only while it runs (a stray E in the raid picks up or throws)
-        const s = await p.evaluate(() => { const S = window.__sme; if (S.state.inDialogue) return 'talk'; return S.mission.debugArr() ? 'arrive' : 'calm'; });
-        if (s === 'arrive') await p.keyboard.press('Escape'); else if (s === 'talk') await p.evaluate(() => window.__sme.nextLine());
-        calm = s === 'calm' ? calm + 1 : 0; await sleep(500);
-      }
-      await toTouch(p); await sleep(1500); log('raid', arg || 'kroketkade', JSON.stringify(await summary(p))); break; // M doesn't expose the level id: we print the one we asked for
+      await skipIntro(p); log('raid', arg || 'kroketkade', JSON.stringify(await summary(p))); break; // M doesn't expose the level id: we print the one we asked for
+    }
+    case 'heist': { // a Nachtklus straight in, no Plannenbord or drive (js/heist.js go builds the same opts). KIND: kratten (default) recept bug stroom spook kas ruim blokaas; blokaashal = Blokaas Specijeren
+      const [id = 'spekbuurt', kind0] = arg.split(','), r = await p.evaluate(([id, kind0]) => {
+        const S = window.__sme, st = S.state; if (!S.LEVELS[id]) return { error: 'no level ' + id + ' (keys of S.LEVELS)' }; if (!S.econ.canRaid()) return { error: 'S.econ.canRaid() is false: one raid a market day (run day first)' };
+        if (!['russian', 'free'].includes(st.step)) st.step = 'free'; if (!st.kit.includes('maboota')) S.giveMaboota(); S.closePC();
+        const t = (S.heists.ensure().targets || []).find((x) => x.id === id) || {}, bt = id === 'blokaashal' ? (S.blokaas && S.blokaas.heistTarget()) || { faction: 'blokaas', kind: 'blokaas', docs: [{ id: 'recepten', name: 'Recepten', col: 1 }], absent: [] } : null;
+        const kind = kind0 || (bt ? 'blokaas' : t.kind || 'kratten'), b = bt || t;
+        window.__raidEnd = null; S.mission.enter(id, { heist: { title: b.title || id + ' (driver)', day: S.econ.ensure().day, cap: 3, cased: true, nv: true, faction: b.faction || 'lampas', kind, safe: kind !== 'blokaas', special: kind === 'recept' ? 'book' : null, blackout: kind === 'stroom', extra: 0, docs: b.docs, absent: b.absent, onEnd: (res) => { window.__raidEnd = res; } } });
+        return { id, kind, faction: b.faction || 'lampas' };
+      }, [id, kind0]);
+      if (r.error) throw new Error(r.error); await skipIntro(p); log('heist', JSON.stringify({ ...r, ...(await summary(p)) })); break;
+    }
+    case 'siege': { // the warehouse defence (js/main.js updateSiege, without the three choices); results land in window.__raidEnd, not siegeOver (no real losses)
+      const [fac = 'abdavissies', bar = 'front', trap = 'bay'] = arg ? arg.split(',') : [], r = await p.evaluate(([fac, bar, trap]) => {
+        const S = window.__sme, st = S.state, FN = { lampas: 'Lampas', noshgey: 'Noshgey Kariot', abdavissies: 'Abdavissies' }; if (!FN[fac]) return { error: 'faction: lampas | noshgey | abdavissies' };
+        if (!['russian', 'free'].includes(st.step)) st.step = 'free'; if (!st.kit.includes('maboota')) S.giveMaboota(); S.closePC(); st.naknik = Math.max(st.naknik | 0, 3); // known to work with 3 Naknikim (they fight beside Eddy)
+        window.__raidEnd = null; S.mission.enter('warehouse', { defend: { faction: FN[fac], looks: fac, barricade: bar, trap, naknik: st.naknik, names: (st.crew || []).map((c) => c && c.name).filter(Boolean), onEnd: (res) => { window.__raidEnd = res; } } });
+        return { faction: fac, barricade: bar, trap, naknik: st.naknik };
+      }, [fac, bar, trap]);
+      if (r.error) throw new Error(r.error); await skipIntro(p); log('siege', JSON.stringify({ ...r, ...(await summary(p)) })); break;
+    }
+    case 'remix': { // an owned joint's remix (js/mission.js rollRemix: guards reshuffled, MOD from REMIX_MODS); an unowned ID is S.own()ed first (pays like a take)
+      const [id = 'kroketkade', mod] = arg.split(','), r = await p.evaluate(([id, mod]) => {
+        const S = window.__sme, st = S.state, M = S.mission; if (!S.LEVELS[id]) return { error: 'no level ' + id }; if (!S.econ.canRaid()) return { error: 'S.econ.canRaid() is false: one raid a market day (run day first)' };
+        if (mod && !M.REMIX_MODS[mod]) return { error: 'mod: ' + Object.keys(M.REMIX_MODS).join(' | ') };
+        const owned = !!(st.owned && st.owned[id]); if (!owned) S.own(id);
+        if (!['russian', 'free'].includes(st.step)) st.step = 'free'; if (!st.kit.includes('maboota')) S.giveMaboota(); S.closePC();
+        const rx = M.remixFor(id, S.econ.ensure().day); if (mod) rx.mod = mod; M.enter(id, { remix: rx });
+        return { id, mod: rx.mod, ownedBefore: owned }; // M.remix is set a frame later: raidstate shows it
+      }, [id, mod]);
+      if (r.error) throw new Error(r.error); await skipIntro(p); log('remix', JSON.stringify({ ...r, ...(await summary(p)) })); break;
     }
     case 'arm': { // debugGive alone fills the slot but neither selects it nor gives pocket ammo: select the slot, add 3 mags to state.pool[cal]
       const id = arg || 'smg', r = await p.evaluate(async (id) => { const S = window.__sme, { WD } = await import('/js/arsenal.js'); if (!WD[id]) return { error: 'no weapon ' + id + ' (keys of WD in js/arsenal.js)' }; S.mission.debugGive(id); const w = WD[id]; if (w.cal) S.state.pool[w.cal] = (S.state.pool[w.cal] | 0) + 3 * (w.mag || 8); return { slot: S.mission.debugP().slot, cal: w.cal || null, pool: w.cal ? S.state.pool[w.cal] : 0 }; }, id);
@@ -101,9 +181,44 @@ async function run(p, step) {
     case 'exit': { // leave the raid without walking to the van (S.mission.testExit); a finished raid also ends the day
       await p.evaluate(() => window.__sme.mission.testExit()); await waitFor(p, () => !window.__sme.mission.active, 30000); await sleep(2500); await dialogue(p); log('exit', JSON.stringify(await summary(p))); break;
     }
-    case 'raidstate': log('raidstate', await p.evaluate(() => { const S = window.__sme, m = S.mission; return JSON.stringify({ active: !!m.active, hp: S.state.hp ?? (m.debugP ? m.debugP().hp : null), alive: (m.enemies || []).filter((e) => e.userData.foe && e.userData.foe.alive).length, chasing: (m.enemies || []).filter((e) => e.userData.foe && e.userData.foe.alive && e.userData.foe.state !== 'idle').length }); })); break;
-    case 'pc': await p.evaluate((t) => window.__sme.openPC(t || undefined), arg); await sleep(600); await p.evaluate(() => { const b = document.getElementById('pcboot'); if (b && b.style.display === 'flex') b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }); await sleep(1200); break; // skip the Kaasdows boot splash (first open of a day)
+    case 'raidstate': log('raidstate', await p.evaluate(() => { const S = window.__sme, m = S.mission; return JSON.stringify({ active: !!m.active, hp: S.state.hp ?? (m.debugP ? m.debugP().hp : null), alive: (m.enemies || []).filter((e) => e.userData.foe && e.userData.foe.alive).length, chasing: (m.enemies || []).filter((e) => e.userData.foe && e.userData.foe.alive && e.userData.foe.state !== 'idle').length, remix: m.remix ? true : undefined, end: window.__raidEnd || undefined }); })); break; // end: a heist / siege onEnd result
+    case 'pc': if (arg && !PC_TABS.includes(arg)) log('WARN pc:' + arg + ' is not a tab id (' + PC_TABS.join(' ') + '): the window stays empty'); await p.evaluate((t) => window.__sme.openPC(t || undefined), arg); await sleep(600); await p.evaluate(() => { const b = document.getElementById('pcboot'); if (b && b.style.display === 'flex') b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }); await sleep(1200); break; // skip the Kaasdows boot splash (first open of a day)
     case 'closepc': await p.evaluate(() => window.__sme.closePC()); await sleep(500); break;
+    case 'cards': { // "Nieuw op je pc" cards (js/hub.js nextCard): they queue one after another and only a click on a button closes them. "cards" = Later on each, "cards:go" = Laat zien on the first
+      const seen = []; let idle = await gameT(p);
+      for (let i = 0; i < 40; i++) {
+        const t = await p.evaluate((go) => { const nc = document.getElementById('nieuwcard'); if (!nc || nc.style.display !== 'block') return null; const t = nc.querySelector('.nc-t'), b = nc.querySelector(go ? '.go' : '.later'); const name = t ? t.textContent : '?'; b.click(); return name; }, arg === 'go');
+        if (t) { seen.push(t); idle = await gameT(p); if (arg === 'go') break; } else if ((await gameT(p)) - idle > 1.5) break; // the hub shows the next one within 0.25 game s
+        await sleep(400);
+      }
+      log('cards', JSON.stringify(seen)); break;
+    }
+    case 'gwait': await gwait(p, +arg || 1); break;
+    case 'drive': { const [ped = 'gas', ms, st] = arg.split(','); if (!['gas', 'rev'].includes(ped)) throw new Error('drive:gas|rev,MS[,STEER]'); const a = await rideState(p); await pedals(p, ped === 'gas', ped === 'rev', +st || 0, +ms || 1500); log('drive', arg, JSON.stringify({ from: a, to: await rideState(p) })); break; }
+    case 'steer': { const [k, ms] = arg.split(','); const a = await rideState(p); await pedals(p, false, false, +k || 0, +ms || 1000); log('steer', arg, JSON.stringify({ from: a, to: await rideState(p) })); break; }
+    case 'goto': { // autopilot to X,Z: VMAX m/s (default 8), gives up after SEC game seconds (default 90); prints why it stopped
+      const [x, z, vmax, sec] = arg.split(',').map(Number); if (!Number.isFinite(x) || !Number.isFinite(z)) throw new Error('goto:X,Z[,VMAX[,SEC]]');
+      if (!(await p.evaluate(() => window.__sme.fiets.riding()))) throw new Error('goto: not riding (eval:S.fiets.mount() for the bike, S.driveOof() for the van)');
+      const how = await p.evaluate(`(${autopilot})(${JSON.stringify({ x, z, vmax: vmax || 8, sec: sec || 90, r: 3 })})`);
+      const t0 = Date.now(); let d = null; while (!(d = await p.evaluate(() => window.__ap2.done)) && Date.now() - t0 < Math.max(120000, (sec || 90) * 15000)) await sleep(500);
+      if (!d) { await p.evaluate(() => window.__ap2.stop()); d = await p.evaluate(() => window.__ap2.done); d.why = 'wall timeout'; }
+      log('goto', arg, how, JSON.stringify({ ...d, wallS: Math.round((Date.now() - t0) / 1000), log: await p.evaluate(() => window.__ap2.log) })); break;
+    }
+    case 'perf': { // renderer.info per frame (shadow passes and post included: autoReset off, so every render call of a frame counts) over SEC game seconds
+      const sec = +arg || 5, r = await p.evaluate(async (sec) => {
+        const S = window.__sme, R = S.renderer, I = R.info, ar = I.autoReset; I.autoReset = false; I.reset();
+        const g0 = window.__gt, f0 = window.__fr, t0 = performance.now(); await new Promise((ok) => { const c = () => (window.__gt - g0 >= sec || performance.now() - t0 > Math.max(60000, sec * 20000) ? ok() : setTimeout(c, 100)); c(); });
+        const fr = Math.max(1, window.__fr - f0), wall = (performance.now() - t0) / 1000, gs = window.__gt - g0, per = (k) => Math.round(I.render[k] / fr); const out = { frames: fr, wallS: +wall.toFixed(1), gameS: +gs.toFixed(1), fps: +(fr / wall).toFixed(1), speed: +(gs / wall).toFixed(2), calls: per('calls'), triangles: per('triangles'), points: per('points'), lines: per('lines'), geometries: I.memory.geometries, textures: I.memory.textures, programs: (I.programs || []).length, px: +R.getPixelRatio().toFixed(2), q: S.autoQ.step, locked: S.autoQ.locked ?? null, post: S.post && S.post.mode };
+        I.autoReset = ar; return out;
+      }, sec);
+      log('perf', JSON.stringify(r)); break;
+    }
+    case 'quality': { const r = await p.evaluate((a) => { const q = window.__sme.autoQ; if (!q.lock) return 'no autoQ.lock in this build'; q.lock(a === 'auto' ? null : +a); return { step: q.step, locked: q.locked, px: +window.__sme.renderer.getPixelRatio().toFixed(2) }; }, arg || '0'); log('quality', JSON.stringify(r)); break; }
+    case 'snapshot': { // write the save to a file (a --save file later): survives a container restart, unlike the browser's localStorage. writeSave first; in a raid it is refused, so you get the last save
+      const f = resolve(opt.out, arg || 'snapshot.json'), r = await p.evaluate(() => { const S = window.__sme; const fresh = !!S.writeSave(); return { fresh, text: S.save.export() }; });
+      if (!r.text) throw new Error('snapshot: no save in localStorage'); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, r.text); const d = JSON.parse(r.text);
+      log('snapshot', f, JSON.stringify({ bytes: r.text.length, fresh: r.fresh, day: d.state && d.state.econ && d.state.econ.day, money: d.state && d.state.money })); break;
+    }
     case 'tap': { const [x, y] = arg.split(',').map(Number); await touchAt(p, x, y); break; } // a real touch (CDP), not a mouse click
     case 'repl': {
       const rl = readline.createInterface({ input: process.stdin, terminal: false }); log('repl ready: one step per line (e.g. shot:x, eval:S.state.money, day, raid:spekbuurt); "quit" ends');
@@ -123,11 +238,14 @@ try {
     const raw = JSON.parse(readFileSync(resolve(opt.save), 'utf8')), sv = JSON.stringify(raw.save && raw.save.state ? raw.save : raw); // dev/saves wrap the save in {name, about, save}
     await ctx.addInitScript((s) => { if (!sessionStorage.getItem('smeLoaded')) { sessionStorage.setItem('smeLoaded', '1'); localStorage.setItem('spiceMasterEddy.save', s); } }, sv);
   } else await ctx.addInitScript(() => { if (!sessionStorage.getItem('smeLoaded')) { sessionStorage.setItem('smeLoaded', '1'); localStorage.clear(); } });
+  await ctx.addInitScript(() => { let last = 0; window.__gt = 0; window.__fr = 0; const f = (t) => { if (last) window.__gt += Math.min((t - last) / 1000, 0.05); last = t; window.__fr++; requestAnimationFrame(f); }; requestAnimationFrame(f); }); // game seconds (see gameT)
   const p = await ctx.newPage();
   p.on('pageerror', (e) => err('pageerror: ' + String(e).slice(0, 300)));
   p.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) err('console: ' + m.text().slice(0, 300)); });
   await p.goto(`http://127.0.0.1:${port}/index.html`);
-  await waitFor(p, () => window.__sme && window.__sme.state, 180000); await sleep(4000);
+  await waitFor(p, () => window.__sme && window.__sme.state, 180000);
+  if (opt.q != null) log('quality', JSON.stringify(await p.evaluate((n) => { const q = window.__sme.autoQ; return q.lock ? { locked: q.lock(n) } : 'no autoQ.lock in this build'; }, opt.q))); // before the title: the ladder starts judging once a save runs
+  await sleep(4000);
   if (opt.save === 'fresh') { // new game, then past Chapter 0's talk and the tutorial into free play
     await p.keyboard.press('KeyN'); await sleep(1500); await p.keyboard.press('KeyJ'); await sleep(3000); await dialogue(p);
     await p.evaluate(() => { const S = window.__sme; S.tutorial.skipAll(); S.state.step = 'free'; });
