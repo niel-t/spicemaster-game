@@ -327,8 +327,9 @@ function updateTouchUI(dt) {
   document.body.classList.toggle('in-mission', !!(m && m.active)); // the street-only touch buttons (SHMOKIA) step aside
   const on = mode === 'touch' && st.step !== 'title' && !overlay() && !st.inDialogue && !paused && !(m && m.active && m.arriving && m.arriving()); // not during a raid's dossier / drive-in: OPNIEUW there dropped Eddy in early, and a tap skips anyway (playtest U6)
   ui.style.display = on ? 'block' : 'none';
-  if (!on) { if (mode === 'touch' && (fireHeld || virt.mx || virt.mz || sprintOn)) releaseAll(); return; } // only the touch sticks are released here
   const inM = !!(m && m.active);
+  stackLeft(inM); // also while the sticks are hidden (GET READY, a results screen, a dialogue): the objective and hearts panels sat on each other there (playtest 2026-12-11 R6)
+  if (!on) { if (mode === 'touch' && (fireHeld || virt.mx || virt.mz || sprintOn)) releaseAll(); return; } // only the touch sticks are released here
   ui.classList.toggle('mission', inM); ui.classList.toggle('street', !inM);
   const tk = inM && m.touchKit; // grenades and spare plates: their buttons only show when there's something to use
   ui.classList.toggle('nades', !!(tk && tk.nades)); ui.classList.toggle('ntypes', !!(tk && tk.types > 1)); ui.classList.toggle('plate', !!(tk && tk.plate));
@@ -336,7 +337,6 @@ function updateTouchUI(dt) {
   ui.classList.toggle('armed', st.kit.includes('maboota'));
   ui.classList.toggle('nvok', inM && !!m.nvOK); // a Nachtklus with night-vision goggles: a NACHTZICHT button
   layoutMission(inM);
-  stackLeft(inM);
   $('tpRestart').style.display = inM && (m.canRestart ? m.canRestart() : !st.spekbuurt) ? '' : 'none';
   hold('KeyF', fireHeld && inM); // held: an automatic fires at its own rate
   if (fireHeld && inM) { if ((fireT -= dt) <= 0) { if (fireT0) again('KeyF'); fireT0 = true; fireT = 0.12; } } else { fireT = 0; fireT0 = false; } // the first pull is the hold's own keydown
@@ -346,13 +346,14 @@ function updateTouchUI(dt) {
 // so they stack under each other (the objective can be one line or four). The Nachtklus strip (alarm, bag) goes in a
 // row of its own under the area name and the money, and the score box and the floor plan stack down the right side,
 // so nothing piles up on an upright phone (2026-11-28 phone pass).
-let stackT = 0, stacked = false;
+let stackT = 0, stacked = false, stackNow = false, stackRO = null;
 const STK = ['objective', 'nvHud', 'nvPark', 'nvHeist', 'nvScore', 'nvMap'];
 function stackLeft(inM) {
   const els = STK.map($).filter(Boolean), map = $('nvMap');
   const ban = $('nvBanner'), boss = $('nvBoss'), reset = () => { for (const el of els) el.style.top = ''; if (ban) ban.style.removeProperty('top'); if (boss) boss.style.top = ''; if (map) map.style.left = map.style.right = map.style.transformOrigin = ''; document.body.classList.remove('in-heist'); };
   if (!inM || mode !== 'touch') { if (stacked) { reset(); stacked = false; } return; }
-  if ((stackT = (stackT + 1) % 6)) return; stacked = true; // ten times a second is plenty
+  if (!stackRO && window.ResizeObserver) { stackRO = new ResizeObserver(() => { stackNow = true; }); for (const id of ['objective', 'nvHud', 'nvPark', 'nvBoss']) if ($(id)) stackRO.observe($(id)); } // a panel that grows (a weapon change opens the hearts strip) restacks at once: the boss bar sat on it until the next pass (R6)
+  const now = performance.now(); if (!stackNow && now < stackT) return; stackT = now + 100; stackNow = false; stacked = true; // ten times a second is plenty (wall time: six frames was 3 s at a slow frame rate)
   const vis = (el) => el && shown(el) && el.style.opacity !== '0';
   const bot = (el) => (vis(el) ? el.getBoundingClientRect().bottom : 0);
   const put = (el, y) => { const t = Math.round(y) + 'px'; if (el.style.top !== t) el.style.top = t; };
