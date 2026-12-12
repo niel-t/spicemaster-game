@@ -1224,10 +1224,10 @@ export function initMission(ctx) {
   const feel = createAimFeel({ beep });
   reloadEl.innerHTML = '<div class="g"></div><div class="f"></div><div class="m"></div><div class="t"></div>';
   { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), id = g.createImageData(160, 160); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); grainEl.style.backgroundImage = `url(${c.toDataURL()})`; }
-  let bannerT = 0;
+  let bannerT = 0, introBan = false; // introBan: the raid's opening title card is up (the touch buttons step back, see below)
   let banArgs = null;
-  function banner(a, b, t = 3, raw = '') { banArgs = [a, b, raw]; bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${touchWords(b || '')}${raw}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
-  onInputMode(() => { if (bannerT > 0 && banArgs) banner(banArgs[0], banArgs[1], bannerT, banArgs[2]); }); // a banner drawn while a key was the last input kept "E grabs" after the next tap (playtest 2026-12-10 U7)
+  function banner(a, b, t = 3, raw = '') { banArgs = [a, b, raw]; introBan = false; bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${touchWords(b || '')}${raw}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
+  onInputMode(() => { if (bannerT > 0 && banArgs) { const ib = introBan; banner(banArgs[0], banArgs[1], bannerT, banArgs[2]); introBan = ib; } }); // a banner drawn while a key was the last input kept "E grabs" after the next tap (playtest 2026-12-10 U7)
   // low ammo (gameplay audit R8): amber at a quarter of the magazine, red when empty, one click as it turns amber; on touch also
   // a big counter above the aim stick, where the firing thumb is (the weapon chip is on the other side of the screen)
   // where it came from (gameplay audit R2): a red arc on the side a hit came from (white for a helmet or plate), and an arrow on the
@@ -1260,6 +1260,13 @@ export function initMission(ctx) {
   const marks = [], drawn = [], FEWHUD = ['objective', 'nvHud', 'nvBoss', 'nvBanner', 'nvThreat', 'nvScore', 'nvMap', 'shookitip', 'toast', 'tbW', 'tbR', 'tbE']; // the touch buttons too: the siege's crews walked in behind WISSEL / RELOAD / ACTIE (B4)
   const fewLeft = () => { if (!M.active || P.dead || ARR || HEIST || DEF || VISIT || R.results || wavePending()) return false; const n = alive().length; return n > 0 && n <= (LV.waveAt ?? 3); };
   const hudRects = () => hudRectsOf(FEWHUD.map((id) => '#' + id)); // js/hudavoid.js, shared with the street's route arrow
+  let tgT = 0, tgP = null;
+  function taskGoal(dt) { // the nearest unfinished target by walking distance once nobody is left to fight, twice a second (playtest 2026-12-12 R1)
+    if ((tgT -= dt) > 0) return tgP; tgT = 0.5; tgP = null;
+    if (!M.active || P.dead || ARR || HEIST || DEF || VISIT || R.results || R.cleared || alive().length || wavePending() || !tasksLeft()) return null;
+    let bd = Infinity; for (const t of tasks) if (!t.done && !t.optional) { const q = path(player.position, t.pos), d = q ? q.length : 1e4 + Math.hypot(t.pos.x - player.position.x, t.pos.z - player.position.z); if (d < bd) { bd = d; tgP = t.pos; } }
+    return tgP;
+  }
   function dirTick(dt) {
     for (const q of arcs) if (q.t > 0) { q.t -= dt; q.d.style.opacity = Math.max(0, Math.min(1, q.t / 0.5)).toFixed(2); }
     let n = 0, nm = 0; const W = innerWidth, H = innerHeight, m = 40, c = toScreen(player.position.x, 1, player.position.z, {}), few = fewLeft(); let hr = null; const HR = () => hr || (hr = hudRects());
@@ -1275,6 +1282,12 @@ export function initMission(ctx) {
       let el = edges[n]; if (!el) { el = document.createElement('div'); el.className = 'edge'; dirEl.appendChild(el); edges.push(el); }
       el.style.display = 'block'; el.style.left = ax + 'px'; el.style.top = ay + 'px'; el.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`; el.style.borderBottomColor = col[pri];
       drawn[n] = { n, x: ax, y: ay, pri }; if (++n >= 8) break; }
+    const tg = n < 8 && taskGoal(dt); // every Lampas down, targets left: the same yellow arrow / marker on the nearest one (playtest 2026-12-12 R1)
+    if (tg) { const s = toScreen(tg.x, 1, tg.z, edgeAt), on = !s.behind && s.x > m && s.x < W - m && s.y > m && s.y < H - m && !HR().some((r) => inRect(r, s.x, s.y, 0));
+      if (on) { let mk = marks[nm]; if (!mk) { mk = document.createElement('div'); mk.className = 'mk'; dirEl.appendChild(mk); marks.push(mk); } const h = toScreen(tg.x, 1.6, tg.z, {}); mk.style.display = 'block'; mk.style.left = h.x + 'px'; mk.style.top = h.y + 'px'; nm++; }
+      else { let dx = s.x - c.x, dy = s.y - c.y; if (s.behind) { dx = -dx; dy = -dy; } const k = pullIn(HR(), c.x, c.y, dx, dy, Math.min((dx > 0 ? W - m - c.x : c.x - m) / Math.abs(dx || 1e-6), (dy > 0 ? H - m - c.y : c.y - m) / Math.abs(dy || 1e-6)));
+        let el = edges[n]; if (!el) { el = document.createElement('div'); el.className = 'edge'; dirEl.appendChild(el); edges.push(el); }
+        el.style.display = 'block'; el.style.left = (c.x + dx * k) + 'px'; el.style.top = (c.y + dy * k) + 'px'; el.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`; el.style.borderBottomColor = '#ffd23a'; n++; } }
     for (let i = n; i < edges.length; i++) if (edges[i].style.display !== 'none') edges[i].style.display = 'none';
     for (let i = nm; i < marks.length; i++) if (marks[i].style.display !== 'none') marks[i].style.display = 'none';
   }
@@ -1305,8 +1318,11 @@ export function initMission(ctx) {
     hudEl.innerHTML = `<div class="hp">${hp}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span${P.slot === 1 ? ' class="on"' : ''} style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span${P.slot === 2 ? ' class="on"' : ''} style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span${P.slot === 3 ? ' class="on"' : ''} style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN() + (DEF ? DS.pending.length : 0)}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
     scoreEl.innerHTML = VISIT ? `<div class="l">${LV.text.area}</div><div class="r">jouw zaak · op bezoek</div>` : `W ${R.score.toLocaleString('nl-NL')}${R.combo > 1 ? `<div class="c">COMBO ${R.combo} · ×${comboX(R.combo)}</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
   }
-  function showScreen(html) { screenEl.innerHTML = touchWords(html); screenEl.style.display = 'flex'; bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
-  function hideScreen() { screenEl.style.display = 'none'; }
+  function showScreen(html) { screenEl.innerHTML = touchWords(html); screenEl.style.display = 'flex'; document.body.classList.add('nv-screen'); bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
+  function hideScreen() { screenEl.style.display = 'none'; document.body.classList.remove('nv-screen'); }
+  css.textContent += `#touchUI .tb{transition:opacity .3s}body.raid-intro #touchUI.mission :is(#tbE,#tbR,#tbW,#tbN,#tbG,#tbQ,#tbH){opacity:0!important;pointer-events:none!important}`;
+  // the results / death screen is see-through: the HUD under it ran through its stat panels (playtest 2026-12-12 R2)
+  css.textContent += `body.nv-screen :is(#objective,#nvHud,#nvThreat,#nvBoss,#nvHeist,#nvScore,#nvMap,#nvPark,#nvAmmo,#nvReload,#nvDir,#nvBanner,#touchUI,#shookitip,#weapon){visibility:hidden!important}`;
   // the screen's buttons work with a click or a tap too, same as Backspace (retry) and E (continue)
   screenEl.addEventListener('click', (e) => {
     const btn = e.target.closest('.btn[data-act]'); if (!btn || !M.active) return;
@@ -2014,7 +2030,7 @@ export function initMission(ctx) {
     clearDecals();
     for (const d of doors) { d.th = 0; d.w = 0; d.g.rotation.y = d.base; d.g.position.x = d.hx; d.g.position.z = d.hz; }
     for (const p of pops) p.el.remove(); pops.length = 0;
-    state.loot = R.lootAtStart; lootCrates.forEach((l, i) => { const t = VISIT ? true : REMIX ? !REMIX.loot.has(i) : (state.lootTaken[LV.id] || []).includes(i); l.taken = t; l.c.visible = l.glow.visible = !t; });
+    state.loot = R.lootAtStart; lootCrates.forEach((l, i) => { const t = VISIT ? true : REMIX ? !REMIX.loot.has(i) : (state.lootTaken[LV.id] || []).includes(i); l.taken = t; l.run = false; l.c.visible = l.glow.visible = !t; });
     Object.assign(state.ammo, R.ammoAtStart); Object.assign(state.pool, R.poolAtStart);
     for (const t of tasks) { t.done = !!done || !!VISIT; if (t.reset) t.reset(t.done); }
     smoke.clear(); for (const n of nades) root.remove(n.g); nades.length = 0; for (const c of clouds) root.remove(c.m); clouds.length = 0; sightCap = Infinity; if (levelReset) levelReset(); waveReset();
@@ -2025,6 +2041,7 @@ export function initMission(ctx) {
     const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
     player.position.copy(START()); player.rotation.y = Math.PI; P.last.copy(player.position);
     heistSetup(); defendSetup();
+    if (ctx.score) { ctx.score.hold = 0; ctx.score.mode = 'calm'; } threatK = -1; // a retry starts calm: the last fight's 5 s music tail read GEVECHT on the fresh floor (playtest 2026-12-12 R9)
     if (state.paravim && !REMIX && enemies.some((e) => e.userData.foe.paraSkip)) setTimeout(() => { if (M.active) banner('DE PARAVIM ZIJN ER', 'Ras al Gara’s men cleared the garden for you. Settled is settled.', 3); }, 4500);
     P.slot = 1; selectSlot(P.guns[0] ? 2 : P.guns[1] ? 3 : 1, true); hideScreen(); FX.shake = FX.freeze = FX.flash = FX.hurtT = 0; M.snap = true; hud();
     freeDropped(); // what the last visit took out of the level (dropped guns, the tin, props): its GPU memory goes (playtest F2)
@@ -2097,7 +2114,7 @@ export function initMission(ctx) {
       resetFloor(); placeTin(); parkSetup(); if (VISIT) PK.on = false; padRaidLights(true);
       setArea(LV.text.area);
       raidSteps.reset(); stepT = 0; // the objective box becomes the live step list (stepsTick)
-      startArrive(() => { if (VISIT) { holster(); syncHeld(); raidSteps.reset(); if (VISIT.onIn) VISIT.onIn({ id: LV.id, start: START().clone(), spots: enemies.map((e) => { const [x, z, r] = e.userData.foe.spawn; return { x: OX + x, z: Z0 + z, r, boss: !!e.userData.foe.boss }; }) }); return; } if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, REMIX.m.line, 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1], 3.5, ctx.bannerControls && !ctx.bannerControls() ? '' : ' ' + controlsLine()); }); // the controls only for the first raids (js/fightfocus.js)
+      startArrive(() => { if (VISIT) { holster(); syncHeld(); raidSteps.reset(); if (VISIT.onIn) VISIT.onIn({ id: LV.id, start: START().clone(), spots: enemies.map((e) => { const [x, z, r] = e.userData.foe.spawn; return { x: OX + x, z: Z0 + z, r, boss: !!e.userData.foe.boss }; }) }); return; } if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, REMIX.m.line, 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1], 3.5, ctx.bannerControls && !ctx.bannerControls() ? '' : ' ' + controlsLine()); introBan = bannerT > 0; }); // the controls only for the first raids (js/fightfocus.js)
     }, card ? { card } : { label: (tx.banner && tx.banner[0]) || id, theme: 'raid' });
   }
   // the home street's lamps, shop and warehouse lights stay behind while a mission runs: switched off (not just dimmed),
@@ -2133,7 +2150,7 @@ export function initMission(ctx) {
       holster(); syncHeld(); equip(false); // back on the street: Eddy puts the Maboota away (js/maboota.js)
       const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
       player.position.set(5.3, 0, -5.8); player.rotation.y = Math.PI; if (ctx.snapCam) ctx.snapCam(); // the camera starts at home, not gliding in from the level: transit's wide warm-up draw from out there uploaded half the town (boats, the far kade) for nothing
-      setArea('KAASLAND · KIPKRUIDENKWARTIER'); hideScreen(); for (const p of pops) p.el.remove(); pops.length = 0;
+      setArea('KAASLAND · KIPKRUIDENKWARTIER'); hideScreen(); introBan = false; document.body.classList.remove('raid-intro'); for (const p of pops) p.el.remove(); pops.length = 0;
       vigEl.style.opacity = flashEl.style.opacity = 0; flashEl._o = vigEl._b = null; bannerEl.style.opacity = 0; threatEl.style.display = bossEl.style.display = pulseEl.style.display = 'none'; bossKey = ''; threatK = -1; hud();
       updateObjective(); if (ctx.save) ctx.save();
       VISIT = null; if (vis && vis.onOut) vis.onOut();
@@ -2324,6 +2341,7 @@ export function initMission(ctx) {
         let p = null;
         if (R.cleared && !wavePending()) p = path(player.position, L(LV.validateFrom[0], LV.validateFrom[1]));
         else if (left.length && left.length <= (LV.waveAt ?? 3) && !wavePending()) for (const e of left) { const q = path(player.position, e.position); if (q && (!p || q.length < p.length)) p = q; }
+        else if (!left.length && !wavePending()) for (const t of tasks) if (!t.done && !t.optional) { const q = path(player.position, t.pos); if (q && (!p || q.length < p.length)) p = q; } // targets left: to the nearest (R1)
         navTarget = p && p.length > 3 ? p[Math.min(2, p.length - 1)] : null;
       }
     }
@@ -2483,6 +2501,10 @@ export function initMission(ctx) {
   }
 
   // ================================================================== RESULTS (Neon Vice grade: score vs. 700 per enemy)
+  // a remix plays a joint you already own: no first-capture lines ("Your first joint in ...", "... IS YOURS") (playtest 2026-12-12 R3)
+  const areaName = () => String(LV.text.area || LV.name || '').split('·').pop().trim();
+  const remixHint = () => (!REMIX ? LV.text.resultsHint : `${REMIX.retake ? 'Back where it belongs.' : REMIX.daily ? 'Daily done, and the joint is still yours.' : 'Still yours, and tonight it paid.'} Grab the spice crates (E), then drive home.`);
+  const ownedBan = () => (!REMIX ? LV.text.ownedBanner : [`${areaName()} ${REMIX.retake ? 'IS YOURS AGAIN' : 'STAYS YOURS'}`, LV.text.ownedBanner[1]]);
   function results() {
     if (!M.active || HEIST || DEF || R.results) return; // a Nachtklus never takes the joint, a defence isn't a raid; once only (the bonuses add to R.score)
     R.results = true; setOwned(LV.id); state.lastRaid = { id: LV.id, remix: !!REMIX, grade: null }; state.raids = (state.raids || 0) + 1;
@@ -2509,7 +2531,7 @@ export function initMission(ctx) {
     const CH = [['S', 'S GRADE'], ['melee', 'NO GUNS FIRED'], ['par', `UNDER ${Math.floor(par / 60)}:${String(par % 60).padStart(2, '0')}`], ['clean', 'NO HITS TAKEN']];
     const chLine = CH.map(([k, t]) => `<span style="color:${ch[k] ? '#ffd36b' : bs.stars[k] ? '#9a8a60' : '#555'}">${ch[k] || bs.stars[k] ? '★' : '☆'} ${t}</span>`).join(' &nbsp; ') + ` &nbsp; <span style="color:${R.tin ? '#e8a33d' : state.tins && state.tins[LV.id] ? '#9a8a60' : '#555'}">${state.tins && state.tins[LV.id] ? '◆' : '◇'} ${state.tins && state.tins[LV.id] ? 'KRUIDENBLIK' : 'HIDDEN TIN'}</span>`;
     const t = Math.floor(R.time), acc = R.shots ? Math.round(accF * 100) + '%' : '—'; // shots that hit someone (a shotgun shell counts once)
-    showScreen(`<div class="logo2">${REMIX ? (REMIX.daily ? 'DAILY CHALLENGE DONE' : REMIX.retake ? `${LV.text.area.split('·').pop().trim()} IS YOURS AGAIN` : 'REMIX CLEARED') : LV.text.resultsTitle}</div><div class="cols"><div class="stats">KILLS<b>${R.kills}</b><br>EXECUTIONS<b>${R.execs}</b><br>HEADSHOTS<b>${R.heads}</b><br>BEST COMBO<b>${R.maxCombo}×</b><br>ACCURACY<b>${acc}</b><br>WINDOWS BROKEN<b>${R.glass}</b><br>HITS TAKEN<b>${R.taken}</b><br>TIME<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div><div class="stats">KILLS &amp; COMBOS<b>W ${base.toLocaleString('nl-NL')}</b><br>${B.map(([k, v, w]) => `${k} <span style="color:#c9ae86">${v}</span><b style="color:${w ? '#b9d46e' : '#6a6a5a'}">+W ${w.toLocaleString('nl-NL')}</b>`).join('<br>')}<br>SCORE<b>W ${R.score.toLocaleString('nl-NL')}${isBest ? ' <span style="color:#f08a3c">NEW BEST</span>' : ''}</b><br>${REMIX ? `${REMIX.daily ? 'DAILY' : 'REMIX'}<b>${REMIX.m.name} · x${REMIX.m.pay}</b><br>` : ''}WILDERS EARNED<b style="color:#ffd36b">+W ${pay.toLocaleString('nl-NL')}</b></div></div><div class="grade">${gr}</div><div class="hint" style="font-size:16px;letter-spacing:1px">${chLine}${newStar ? ' &nbsp; <span style="color:#f08a3c">NEW STAR</span>' : ''}</div><div class="hint">${LV.text.resultsHint}</div><div class="btn" data-act="continue">CONTINUE · ${glyph('E')}</div>`);
+    showScreen(`<div class="logo2">${REMIX ? (REMIX.daily ? 'DAILY CHALLENGE DONE' : REMIX.retake ? `${LV.text.area.split('·').pop().trim()} IS YOURS AGAIN` : 'REMIX CLEARED') : LV.text.resultsTitle}</div><div class="cols"><div class="stats">KILLS<b>${R.kills}</b><br>EXECUTIONS<b>${R.execs}</b><br>HEADSHOTS<b>${R.heads}</b><br>BEST COMBO<b>${R.maxCombo}×</b><br>ACCURACY<b>${acc}</b><br>WINDOWS BROKEN<b>${R.glass}</b><br>HITS TAKEN<b>${R.taken}</b><br>TIME<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div><div class="stats">KILLS &amp; COMBOS<b>W ${base.toLocaleString('nl-NL')}</b><br>${B.map(([k, v, w]) => `${k} <span style="color:#c9ae86">${v}</span><b style="color:${w ? '#b9d46e' : '#6a6a5a'}">+W ${w.toLocaleString('nl-NL')}</b>`).join('<br>')}<br>SCORE<b>W ${R.score.toLocaleString('nl-NL')}${isBest ? ' <span style="color:#f08a3c">NEW BEST</span>' : ''}</b><br>${REMIX ? `${REMIX.daily ? 'DAILY' : 'REMIX'}<b>${REMIX.m.name} · x${REMIX.m.pay}</b><br>` : ''}WILDERS EARNED<b style="color:#ffd36b">+W ${pay.toLocaleString('nl-NL')}</b></div></div><div class="grade">${gr}</div><div class="hint" style="font-size:16px;letter-spacing:1px">${chLine}${newStar ? ' &nbsp; <span style="color:#f08a3c">NEW STAR</span>' : ''}</div><div class="hint">${remixHint()}</div><div class="btn" data-act="continue">CONTINUE · ${glyph('E')}</div>`);
     sfx('cash'); addMoney(pay); commitKit();
     if (ctx.save) setTimeout(() => { const a = M.active; M.active = false; ctx.save(); M.active = a; }, 0); // mission end: autosave the win
   }
@@ -2552,11 +2574,11 @@ export function initMission(ctx) {
   }
   function grab() {
     if (P.dead || !M.active) return false;
-    if (R.results) { hideScreen(); R.results = false; fleeStart(); banner(LV.text.ownedBanner[0], R.flee ? `Politie on its way: Oofmobiel within ${Math.round(R.flee.t)} s for +W ${R.flee.bonus}. Crates first, if you dare.` : LV.text.ownedBanner[1], 3.5); return true; }
+    if (R.results) { hideScreen(); R.results = false; fleeStart(); banner(ownedBan()[0], R.flee ? `Politie on its way: Oofmobiel within ${Math.round(R.flee.t)} s for +W ${R.flee.bonus}. Crates first, if you dare.` : ownedBan()[1], 3.5); return true; }
     { const dn = nearestDowned(); if (dn && !P.rl) { execute(dn); return true; } } // ACTIE on a floored Lampas: the execution (SLAAN does it too)
     if (HEIST && heistGrab()) return true;
     for (const [i, l] of lootCrates.entries()) if (!l.taken && Math.hypot(l.c.position.x - player.position.x, l.c.position.z - player.position.z) < 1.2) {
-      l.taken = true; l.c.visible = l.glow.visible = false; state.loot = (state.loot || 0) + 1;
+      l.taken = l.run = true; l.c.visible = l.glow.visible = false; state.loot = (state.loot || 0) + 1;
       if (ownsLevel(LV.id) && !REMIX) setLootTaken(LV.id, [...(state.lootTaken[LV.id] || []), i]);
       const got = crateAmmo(); popup(player.position, '+1 CRATE OF LAMPAS SPICE', '#ffd23a'); toast('+1 CRATE OF LAMPAS SPICE', 'Sell it on Kaasplaats (PC) for W 150. Check it with I.' + (got ? ' Inside: ' + got + '.' : ''), 1.8); sfx('pick'); hud(); return true;
     }
@@ -2706,7 +2728,7 @@ export function initMission(ctx) {
       : { heist: !!HEIST && !loudHeist, chase, search, lowhp: !P.dead && P.hp <= 1 && P.maxhp > 1 ? 1 : 0, boss, dead: P.dead, done: !!(R.cleared || R.results) };
     S.update(dt, s, ctx.musicOn ? ctx.musicOn() : true);
     // threat pips: 0 rustig, 1 onraad, 2 gevecht, 3 baas
-    const k = s.done || P.dead ? 0 : boss ? 3 : S.mode === 'combat' ? 2 : search ? 1 : 0;
+    const k = s.done || P.dead ? 0 : boss ? 3 : S.mode === 'combat' && (alive().length || wavePending()) ? 2 : search ? 1 : 0; // the music's 5 s tail is no fight once nobody is left: GEVECHT kept the HUD folded over the target hint (playtest 2026-12-12 R1)
     if (k !== threatK) { threatK = k; const lab = ['RUSTIG', 'ONRAAD', 'GEVECHT', 'BAAS'][k];
       threatEl.innerHTML = lab + [1, 2, 3].map((i) => `<span class="pip${i <= k ? ' on' + Math.min(3, k) : ''}"></span>`).join(''); }
     threatEl.style.display = M.active && !ARR && !DEF ? 'block' : 'none'; // a siege: SPICE WAR · WAVE sits where the pill is (playtest 2026-12-10 U1); a touch heist hides it in CSS (body.in-heist)
@@ -2742,7 +2764,7 @@ export function initMission(ctx) {
     const S = [], total = R.foes || 1, left = alive().length + pendingN(), down = Math.max(0, total - left);
     const head = REMIX ? (REMIX.daily ? `DAILY · ${REMIX.m.name}` : REMIX.retake ? `TAKE IT BACK · ${area}` : `REMIX · ${REMIX.m.name}`) : R.revisit ? `${area} · YOURS` : `RAID · ${area}`;
     const note = CROWD && !R.revisit && !REMIX ? (CROWD.k < 0.8 ? 'dun bezet: part of the crew is out' : CROWD.k > 0.95 ? 'volle bak: the whole crew is in' : '') : ''; // not rustig/druk: RUSTIG is the threat pill's word, right beside it (playtest 2026-12-10 U7); a remix's name is already the crowd word: "RUSTIGE AVOND · volle bak" (playtest 2026-12-11 R9)
-    const crates = lootCrates.filter((l) => l.c.visible || l.taken), taken = crates.filter((l) => l.taken).length;
+    const crates = lootCrates.filter((l) => l.c.visible || (l.taken && (!REMIX || l.run))), taken = crates.filter((l) => l.taken).length; // a remix counts tonight's crates only: the ones it left out are "taken" (playtest 2026-12-12 R10)
     const fl = R.flee, out = { k: 'out', t: 'Back to the Oofmobiel (E)', st: R.cleared && !R.results ? 'now' : 'next', n: fl && fl.t > 0 ? `${Math.floor(fl.t / 60)}:${String(Math.ceil(fl.t) % 60).padStart(2, '0')}` : '', sub: fl ? (fl.t > 0 ? `Politie on its way: be gone in time for +W ${fl.bonus}` : 'The politie is here. Just drive.') : '', hot: !!(fl && fl.t > 0 && fl.t < 12) };
     if (R.revisit) {
       if (crates.length) S.push({ k: 'crates', t: 'Grab the spice crates (E)', n: `${taken}/${crates.length}`, st: taken < crates.length ? 'opt' : 'done' });
@@ -2804,6 +2826,7 @@ export function initMission(ctx) {
     if (ARR) { if (!transit.holding) updateArrive(dt); ammoTick(); return; } // the van waits behind the loading card, then pulls up in view; ammoTick hides the touch ammo counter till arrival (playtest U6)
     R.time += dt; updateTin(dt); if (smoke.size) for (const [k, t] of smoke) if (t < R.time) smoke.delete(k);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) bannerEl.style.opacity = 0; }
+    document.body.classList.toggle('raid-intro', introBan && bannerT > 0); // NACHTZICHT / WISSEL / RELOAD / ACTIE sat over the title card on a tablet (playtest 2026-12-12 R4)
     if (!P.dead) { if (P.lockT > 0) P.lockT -= dt; if (P.exec > 0) P.exec -= dt; else if (P.lockT > 0) player.rotation.y += angDiff(player.rotation.y, P.lockA) * Math.min(1, dt * 30); else aimAtMouse(dt); holdPose(dt); } // a Maboota swing locked onto a Lampas keeps facing him until it lands
     else { P.deadT += dt; const u = player.userData; u.body.rotation.x = Math.max(-1.5, -P.deadT * 6); u.body.position.y = 0.1; slide(player, P, dt, 0.38); }
     if (!P.dead && (P.vx || P.vz)) { player.position.x += P.vx * dt; player.position.z += P.vz * dt; ctx.collide(player.position, 0.38); P.vx *= Math.exp(-dt * 8); P.vz *= Math.exp(-dt * 8); if (Math.hypot(P.vx, P.vz) < 0.05) P.vx = P.vz = 0; }
@@ -3371,7 +3394,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
   M.attackLabel = () => (!M.active || P.dead ? '' : nearestDowned() && !(gunOut() && P.held.ammo <= 0) ? 'AFMAKEN' : gunOut() ? (P.held.ammo > 0 ? 'SCHIET' : 'GOOI') : 'SLAAN'); // the touch SLAAN button says what it does (js/main.js touchLabels)
   M.debugArm = (i, id) => { enemies[i].userData.foe.weapon = id; setFoeWeapon(enemies[i], id); }; M.debugDrop = (id, x, z) => dropItem(id, new THREE.Vector3(x, 0, z)); M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugShots = (n, id = 'makarov') => { for (let i = 0; i < n; i++) fireGun(player.position, player.rotation.y + (Math.random() - 0.5) * 0.6, id, true, false); }; /* test hook: n real shots from Eddy */ M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
-  M.debugHurt = (cause = 'smg') => { P.invT = 0; hurtPlayer([0, 1], cause); return P.hp; }; M.debugDS = () => DS; /* test hooks: hurt Eddy; the live siege state */
+  M.debugHurt = (cause = 'smg') => { P.invT = 0; hurtPlayer([0, 1], cause); return P.hp; }; M.debugDS = () => DS; M.debugAlarm = (n = 100) => heistAlarm(n, 'TEST'); /* a Nachtklus alarm now (R4 check);  test hooks: hurt Eddy; the live siege state */
   M.debugFoes = () => enemies.map((e) => { const f = e.userData.foe; return { alive: f.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: f.weapon, d: +e.position.distanceTo(player.position).toFixed(1), st: f.state, down: +(f.down || 0).toFixed(1), daze: +(f.dazeT || 0).toFixed(1), hp: f.hp }; });
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };

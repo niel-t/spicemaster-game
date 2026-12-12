@@ -175,10 +175,10 @@ export function initMobileUI({ state }) {
   }
   // the first free spot next to the minimap / score card that doesn't touch the raid HUD or a touch button
   function placeTipUp(el) {
-    const W = innerWidth, h = el.offsetHeight || 44, MIN = 140;
+    const W = innerWidth, h = el.offsetHeight || 44, MIN = 200; // 140 squeezed it beside the Nachtklus strip, "TAP TO / READ" on two lines (playtest 2026-12-12 R4): it goes under the score card instead
     const rects = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
     const map = rects('#nvMap')[0], score = rects('#nvScore')[0];
-    const obs = rects('#objective,#nvHud,#nvScore,#nvThreat,#nvPark,#nvMap,#money,#touchUI .tp,[id^=tb]');
+    const obs = rects('#objective,#nvHud,#nvScore,#nvThreat,#nvPark,#nvMap,#nvHeist,#nvBoss,#money,#touchUI .tp,[id^=tb]'); // + the Nachtklus strip and the boss bar: the pill sat on the alarm line (playtest 2026-12-12 R4)
     const spots = [];
     if (map) spots.push([map.bottom + 8, W - 8], [map.top, map.left - 8]);
     if (score) spots.push([score.top, score.left - 8], [score.bottom + 8, W - 8]);
