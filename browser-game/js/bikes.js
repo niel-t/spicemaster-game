@@ -355,7 +355,7 @@ export function createFiets(deps) {
       if (gm < 0.95 && Math.abs(B.v) > 6) { slide += (st * (1 - gm) * Math.abs(B.v) * 0.5 - slide) * Math.min(1, dt * 2); } else slide *= Math.max(0, 1 - dt * 3); // it keeps going where it was going
     }
     const fx = Math.sin(B.h), fz = Math.cos(B.h), mx = Math.sin(vh), mz = Math.cos(vh), p = new THREE.Vector3(B.x + (mx * B.v - fz * slide) * dt + pvx, 0, B.z + (mz * B.v + fx * slide) * dt + pvz);
-    const before = p.clone();
+    const before = p.clone(), gd = B.gx == null ? -1 : Math.hypot(B.x - B.gx, B.z - B.gz); B.gx = B.x; B.gz = B.z; const gdt = B.gdt || dt; B.gdt = dt; // gd: where the van really got to since the last frame, after whatever moved it back after this update (js/ringweg.js rails and road ends, a town's kerb clamp), not just this update's own push-outs
     if (car) { // (2026-11-30) the car's own footprint: a row of circles as wide as the body, end to end along its real length, instead of
       // one fat circle and two nose points (a Daf was a 4.5 m blob, a Volvo 245 lost its bumpers, and the sides let things in)
       const hw = (cur.width || 1.8) / 2, L = cur.half || 2.3, span = Math.max(0, L - hw), n = Math.max(2, Math.ceil(span / (hw * 0.7)) + 1), F = new THREE.Vector3(fx, 0, fz);
@@ -370,7 +370,7 @@ export function createFiets(deps) {
     else if (hit > 0.02 && Math.abs(B.v) > 3) { if (car) crashSound(Math.abs(B.v)); else if (deps.beep) deps.beep(90, 0.08, 'square', 0.05); if (deps.onCrash) deps.onCrash(cur, Math.abs(B.v)); B.v *= car ? 0.25 : 0.35; } else if (hit > 0.02) B.v *= 0.7;
     const moved = Math.hypot(p.x - B.x, p.z - B.z); B.x = p.x; B.z = p.z;
     if (deps.onMove && moved > 0) deps.onMove(cur, moved, Math.abs(B.v));
-    B.ms = (B.ms || 0) + ((moved < 8 ? Math.min(moved / Math.max(dt, 1e-3), Math.abs(B.v) + 1) : B.ms || 0) - (B.ms || 0)) * Math.min(1, dt * 6); // what the speedometers show: the ground actually covered, not the wheels (wedged against a rail it read 15-29 km/u, playtest 2026-12-11 D7); never above the wheels (a wall's push-out is a jolt, not speed), a jump over 8 m in a frame is a teleport
+    { const g = gd < 0 ? moved : gd, gt = gd < 0 ? dt : gdt; B.ms = (B.ms || 0) + ((g < 8 ? Math.min(g / Math.max(gt, 1e-3), Math.abs(B.v) + 1) : B.ms || 0) - (B.ms || 0)) * Math.min(1, dt * 6); } // (playtest 2026-12-12 D2: wedged at the S109 Kuiplaan corner it still read 12-13 km/u, as ringweg put the van back after every frame's move) // what the speedometers show: the ground actually covered, not the wheels (wedged against a rail it read 15-29 km/u, playtest 2026-12-11 D7); never above the wheels (a wall's push-out is a jolt, not speed), a jump over 8 m in a frame is a teleport
     B.lean += ((car ? 0 : -st * Math.min(1, Math.abs(B.v) / 5) * 0.28) - B.lean) * Math.min(1, dt * 6);
     place(); if (car && cur.ground) settle(dt);
     if (car) { const acc = (B.v - (B.pv ?? B.v)) / Math.max(dt, 1e-3); B.pv = B.v; B.acc = (B.acc || 0) + (acc - (B.acc || 0)) * (1 - Math.exp(-dt * 10)); B.pitch = (B.pitch || 0) + ((Math.max(-0.05, Math.min(0.05, B.acc * 0.006))) - (B.pitch || 0)) * (1 - Math.exp(-dt * 7)); B.roll = (B.roll || 0) + ((Math.max(-0.055, Math.min(0.055, (B.yr || 0) * B.v * 0.0042))) - (B.roll || 0)) * Math.min(1, dt * 6); if (!cur.ground) { ro.rotateX(B.roll); ro.rotateZ(B.pitch); } } // the body dips when it brakes, squats when it pulls away and leans in a bend

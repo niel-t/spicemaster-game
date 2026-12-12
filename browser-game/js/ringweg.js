@@ -21,7 +21,7 @@ import { buildBuildings, buildBillboards, buildTrees, buildIndustry, makeBackdro
 export const SC = 3; // metres per map unit
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
 const STEP = 4, LANE = 3.5, MED = 1.3, CW0 = MED - 0.1, CW1 = MED + 0.6 + 3 * LANE + 2.5, CLC = (CW0 + CW1) / 2, CHW = (CW1 - CW0) / 2, HW = CW1 + 0.4; // a carriageway spans l = CW0..CW1 from the ring's centre
-const KHW = 7.6, KLANE = 3.3, RHW = 3.3, DECK = 6.2, JD = 62, FLAT = 80, FALL = 115, RAMP = 204, PAR = 70; // crossing road half width; ramp half width; deck height; junctions at +-JD from the ring; ramp length; parallel lane
+const KHW = 7.6, KLANE = 3.3, RHW = 3.3, DECK = 6.2, JD = 62, FLAT = 80, FALL = 115, RAMP = 204, PAR = 70; const JGAP = 10.5; // crossing road half width; ramp half width; (JGAP: the parapet's gap either side of a junction, as wide as the ramp's flared mouth (~10.3 m half width): at RHW + 2.5 a van turning in a little late was held by the stub on the deck, wedged at the S109 Kuiplaan oprit losing 27%, playtest 2026-12-12 D2) deck height; junctions at +-JD from the ring; ramp length; parallel lane
 const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 // (2026-12-08, Tristan: "afritten should be proper separate deceleration lanes branching off the highway, not the road widening
 // randomly with weird lane lines") every ramp is a real uitvoeg-/invoegstrook now, measured from the snelweg's own edge line EL:
@@ -199,7 +199,7 @@ export function createRingweg(deps) {
         for (let k = 0; k < r.n; k++) { const x = r.P[k * 2], z = r.P[k * 2 + 1], y = r.Y[k], hw = r.Wd[k], a = at(r, r.cum[k]), nx = -a.tz * side, nz = a.tx * side, ex = x + nx * hw, ez = z + nz * hw;
           if (y < 0.08) { flush(); continue; }
           if (over(x, z)) { if (A.length) { if (A.length > 1) bank.push(side > 0 ? strip(A, B) : strip(B, A)); A = []; B = []; } } else { A.push([ex, y + 0.02, ez]); B.push([ex + nx * y * 1.6, 0, ez + nz * y * 1.6]); }
-          const sk = r.cum[k], atJ = r.kind === 'cross' ? Math.abs(sk - r.X.sJ[1]) < RHW + 2.5 || Math.abs(sk - r.X.sJ[-1]) < RHW + 2.5 : r.kind === 'afrit' ? sk > r.L - KHW - 2 : sk < KHW + 2; // no parapet across a junction
+          const sk = r.cum[k], atJ = r.kind === 'cross' ? Math.abs(sk - r.X.sJ[1]) < JGAP || Math.abs(sk - r.X.sJ[-1]) < JGAP : r.kind === 'afrit' ? sk > r.L - KHW - 2 : sk < KHW + 2; // no parapet across a junction
           if (y > 0.6 && !atJ) { WA.push([ex, y + 0.35, ez]); WB.push([ex, y + 0.95, ez]); } else if (WA.length) { if (WA.length > 1) wall.push(strip(WA, WB)); WA = []; WB = []; } }
         flush(); } }
     for (const X of EXITS) { const c = cAt(X.s); for (const l of [0, -(HW + 1.2), HW + 1.2]) for (const d of [-5, 5]) { const x = c.x + c.rx * l + c.tx * d, z = c.z + c.rz * l + c.tz * d; K2.box(1.1, DECK - 0.3, 1.1, 0x9a9a94, x, (DECK - 0.3) / 2, z, Math.atan2(c.tx, c.tz)); }
@@ -491,7 +491,7 @@ export function createRingweg(deps) {
     if (R.cur.kind === 'ring') { const r = R.cur, inS = r.inS || (r.inS = Math.sign(near(r, ...cPos(0, 0), null).d) || 1), sr = ringS(r, R.s), side = r.dir;
       const railOut = RAILS[side].some(([a, b]) => sr > a + 2 && sr < b - 2), limIn = r.hw - 0.3, limOut = railOut ? r.hw - 0.9 : 99, d = R.d * inS; // (the middenberm rail stands 0.9 m inside the carriageway, the outer one 0.2 m past it; the van is ~2 m wide)
       let dn = null; if (d > limIn) dn = limIn; else if (-d > limOut) dn = -limOut; if (dn != null) hitRail(r, dn * inS); }
-    else if (R.y > 0.6) { const r = R.cur, sk = R.s, atJ = r.kind === 'cross' ? Math.abs(sk - r.X.sJ[1]) < RHW + 2.5 || Math.abs(sk - r.X.sJ[-1]) < RHW + 2.5 : r.kind === 'afrit' ? sk > r.L - KHW - 2 : r.kind === 'oprit' ? sk < KHW + 2 : true; // the parapets on the viaducts and the raised ramps (none across a junction)
+    else if (R.y > 0.6) { const r = R.cur, sk = R.s, atJ = r.kind === 'cross' ? Math.abs(sk - r.X.sJ[1]) < JGAP || Math.abs(sk - r.X.sJ[-1]) < JGAP : r.kind === 'afrit' ? sk > r.L - KHW - 2 : r.kind === 'oprit' ? sk < KHW + 2 : true; // the parapets on the viaducts and the raised ramps (none across a junction)
       if (!atJ) { const q = near(r, B.x, B.z, R.i, 6), lim = q.hw - 1.0; if (Math.abs(R.d) > lim) hitRail(r, Math.sign(R.d) * lim); } }
     function hitRail(r, dn) { const p = pos(r, R.s, dn); B.x = p[0]; B.z = p[1]; R.d = dn; const a = at(r, R.s), al = Math.sin(B.h) * a.tx + Math.cos(B.h) * a.tz, sp = Math.abs(B.v);
       if (Math.abs(al) < 0.995) { const dir = al >= 0 ? 1 : -1, hard = 1 - Math.abs(al); B.h = Math.atan2(a.tx * dir, a.tz * dir); if (B.yr) B.yr *= 0.2; if (B.vh) B.vh = 0; B.v *= Math.max(0.35, 1 - hard * 2.2); // turned along the rail

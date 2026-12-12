@@ -2140,14 +2140,14 @@ function beep(freq, dur, type = 'square', vol = 0.05) {
 // dialogue
 const faces = { 'Johan': './assets/face_johan.jpg', 'Tryshtahn': './assets/face_tryshtahn.jpg', 'Bryan': './assets/face_bryan.jpg', 'Jossi': './assets/face_jossi.jpg', 'Freddy Sr.': './assets/face_sr.jpg', 'Freddy Sr. (telefoon)': './assets/face_sr.jpg', 'Eddy Jr.': './assets/face_jr.jpg', 'The Russian': './assets/face_ru.jpg', 'Naknik': null, 'Nabil': './assets/face_nabil.jpg', 'Schmatzel': null, 'Hakan (telefoon)': './assets/face_hakan.jpg', 'Shooki': './assets/face_shooki.jpg', 'Shooki (telefoon)': './assets/face_shooki.jpg', 'Razim (telefoon)': './assets/face_razim.jpg', 'Razim': './assets/face_razim.jpg', 'Henk Cijfer': './assets/face_henk.jpg', 'Henk Cijfer (telefoon)': './assets/face_henk.jpg', 'Van der Belasting': './assets/face_belasting.jpg' };
 Object.assign(faces, BLK_FACES); Object.assign(faces, REG_FACES, { 'Bram met de Bakfiets (telefoon)': REG_FACES['Bram met de Bakfiets'], 'Monteur Mo': './assets/face_mo.jpg', 'Monteur Mo (telefoon)': './assets/face_mo.jpg', 'Wijkagent Bakker': './assets/face_bakker.jpg', 'Wijkagent Bakker (telefoon)': './assets/face_bakker.jpg', 'Wijkagent': './assets/face_bakker.jpg', 'Wijkagent (telefoon)': './assets/face_bakker.jpg', 'Naknik': './assets/face_naknik1.jpg', 'Naknik (telefoon)': './assets/face_naknik1.jpg', 'Creplach': './assets/face_creplach.jpg', 'Creplach (telefoon)': './assets/face_creplach.jpg', 'Ome Joop': './assets/face_joop.jpg', 'Ome Joop (telefoon)': './assets/face_joop.jpg', 'Kevin': './assets/face_kevin.jpg', 'Kevin (telefoon)': './assets/face_kevin.jpg', 'Slager Bram': './assets/face_slager.jpg', 'Slager Bram (telefoon)': './assets/face_slager.jpg', 'De Fluisteraar': './assets/face_fluister.jpg', 'De Fluisteraar (telefoon)': './assets/face_fluister.jpg', 'Naknikim': './assets/face_naknik2.jpg' }); // drawn portraits (tools/portraits/cast.js)
-let dlgQueue = [], dlgDone = null;
+let dlgQueue = [], dlgDone = null, dlgCur = null; // dlgCur: the line on screen, so a choice closed over it can put it back (closeChoice)
 const portraits = createPortraits($('dlgface'));
 let dlgClosedAt = 0; // when the last dialogue closed (js/bikes.js: the E that closed it must not also open the car door)
 function dialogue(lines, done) { if (freddy) lines = freddy.chime(lines); dlgQueue = lines.slice(); // Pa adds his word when he is there (js/freddy.js)
   dlgDone = done; state.inDialogue = true; nextLine(); }
 function nextLine() {
-  if (!dlgQueue.length) { $('dialogue').style.display = 'none'; state.inDialogue = false; dlgClosedAt = performance.now(); const d = dlgDone; dlgDone = null; if (d) d(); return; }
-  const [who, line] = dlgQueue.shift();
+  if (!dlgQueue.length) { $('dialogue').style.display = 'none'; state.inDialogue = false; dlgCur = null; dlgClosedAt = performance.now(); const d = dlgDone; dlgDone = null; if (d) d(); return; }
+  const [who, line] = dlgCur = dlgQueue.shift();
   $('dlgwho').textContent = who; $('dlgline').textContent = line; { const ml = line.includes('\n'); $('dlgline').style.whiteSpace = ml ? 'pre-line' : ''; $('dlgline').style.unicodeBidi = ml ? 'plaintext' : ''; } // a Hebrew line + transliteration (js/activists.js)
   const f = faces[who];
   $('dlgface').style.display = f ? 'block' : 'none'; if (f) $('dlgface').src = f; $('dialogue').classList.toggle('noface', !f); portraits.show(f, line);
@@ -3365,7 +3365,7 @@ function choice(who, line, options, cb, cancel = options.length - 1) {
   options.forEach((o, i) => { const b = document.createElement('button'); b.textContent = (i + 1) + '. ' + o; b.style.cssText = 'font:700 15px Arial;padding:7px 14px;border-radius:6px;border:2px solid #ffd36b;background:#2a1a0e;color:#fff;cursor:pointer'; b.onclick = (ev) => { ev.stopPropagation(); closeChoice(i); }; $('choices').appendChild(b); });
   $('dialogue').style.display = 'block'; dlgNext(false);
 }
-function closeChoice(i) { if (!choiceOpen) return; choiceOpen = false; state.inPC = false; $('dialogue').style.display = 'none'; const cb = choiceCb; choiceCb = null; if (cb) cb(i); }
+function closeChoice(i) { if (!choiceOpen) return; choiceOpen = false; state.inPC = false; $('dialogue').style.display = 'none'; if (state.inDialogue && dlgCur) { dlgQueue.unshift(dlgCur); nextLine(); } /* a dialogue that opened under the choice shares its box: show its line again, or it stays open unseen and holds the van (playtest 2026-12-12 D3) */ const cb = choiceCb; choiceCb = null; if (cb) cb(i); }
 addEventListener('keydown', (e) => { if (!choiceOpen) return; const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code), n = m ? +m[1] - 1 : -1; if (n >= 0 && n < choiceN) { e.stopImmediatePropagation(); closeChoice(n); } }, true); // number keys 1-9 pick an option
 
 // seated pose for diners and card players (not driven by animate())
@@ -5210,9 +5210,10 @@ function homeArrive(sm) { // off the Eddylaan onto the kade: the same van, the s
   if (buurt) buurt.setPoint(OOF_BAY.x, OOF_BAY.z + 3, 'Eddy & Zn');
   $('area').textContent = `KAASLAND · ${(roam ? roam.regionAt(sm.x) : 'Kipkruidenkwartier').toUpperCase()}`; // the town it left set its own name; js/roam.js only writes on a change of region (playtest 2026-12-10 B8)
 }
-function townDepart(key, dest, sm) { // out of a district town onto its stadsroute: to where the oprit menu said, or just a drive
+function townDepart(key, dest, sm) { // out of a district town onto its stadsroute: to where the oprit menu said, or home
+  dest = dest || 'home'; // driven straight out past the yellow patch: the sat-nav takes him home, not a free drive with no route and a par clock (playtest 2026-12-12 D1)
   const W = wijk.WIJKEN, from = W[key].name, home = dest === 'home';
-  const o = dest ? { from, to: home ? 'Kipkruidenkwartier' : W[dest].name, theme: home ? 'lampas' : dest } : { from, to: 'de stad', free: true };
+  const o = { from, to: home ? 'Kipkruidenkwartier' : W[dest].name, theme: home ? 'lampas' : dest };
   const ok = seamTrip({ noPay: true, arrived: '', ...o, onDone: (res) => { clearPlayerSplats(); if (!res || res.cancelled || res.seam) { updateObjective(); return; }
     if (res.arrived) { if (home || !dest) arriveHome(); else wijk.enter(dest, { drive: true, speed: res.speed }); } else afterDrive(res); } }, sm, key);
   if (!ok) wijk.enter(key, { seam: sm }); // refused: still in the town, at the wheel
@@ -5320,7 +5321,7 @@ function openDriveTick(dt) {
   if (fiets.current !== oofVeh) return;
   const B = oofVeh.B; oofT += dt;
   if (opritAsk && (B.x < opritX() - 8 || Math.abs(B.z - RC) > 8)) opritAsk = false;
-  if (tripPlan && tripPlan.cue && oofT > 6 && B.x > 30 && Math.abs(B.v) < 1.2 && !state.inDialogue) { const c = tripPlan.cue; tripPlan.cue = null; c.onMeet(() => {}); } // Johan pulls up when Eddy stops
+  if (tripPlan && tripPlan.cue && oofT > 6 && B.x > 30 && Math.abs(B.v) < 1.2 && !state.inDialogue && !choiceOpen) { const c = tripPlan.cue; tripPlan.cue = null; c.onMeet(() => {}); } // Johan pulls up when Eddy stops, not over the oprit's Drive/Snelreis choice: he waits until it is answered (playtest 2026-12-12 D3)
   if (HOME_NECK.on && naad && !tripPlan && !opritAsk) { const ahead = B.x > opritX() - 30 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && Math.sin(B.h) > 0.5 && Math.abs(B.v) > 2.5; if (ahead && !opritHint) { opritHint = true; toast('A10', 'Stop on the <b>yellow patch</b> to pick where to go. Drive on through and it is just a drive.', 3.5); } else if (B.x < opritX() - 45) opritHint = false; } // at speed the menu never opens (playtest 2026-12-10 D3)
   const haal = !!(spoed && spoed.state().run && spoed.state().run.ph === 'haal'), east = Math.sin(B.h) > 0.2; // only on the way out: not stopped facing home after an A10 return, nor while a spoed run brings the van back (playtest 2026-12-11 D2)
   if (east && !haal && B.x >= opritX() - 3 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && oofT > 1 && (!HOME_NECK.on || !naad || Math.abs(B.v) < 1.5)) oprit(); // (2026-12-09) with the neck open: stop on it for the menu, or just drive on out
