@@ -173,6 +173,7 @@ export function createVerhaal(deps) {
 #vhcard .vc-t{font:900 44px/1.05 "Arial Black",Rubik,Arial;margin:8px 0 6px;color:#fff;letter-spacing:.02em;background:linear-gradient(180deg,#fff6d8,#ffd36b 55%,#e8901a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))}
 #vhcard .vc-w{font-size:14px;color:#e8c890;margin-bottom:14px}
 #vhcard .vc-s{max-width:520px;margin:0 auto}
+#vhcard button.vc-g{border:0;cursor:pointer;font-size:15px;padding:10px 28px}
 #vhcard .vc-g{display:inline-block;margin-top:18px;font:700 13px Rubik,Arial;letter-spacing:.08em;padding:7px 18px;border-radius:999px;color:#3a2000;background:linear-gradient(180deg,#fff1c8,#ffd27a 22%,#f2b84b 49%,#df8d1c 51%,#eda43a 80%,#ffc865);box-shadow:0 0 0 1px #b07a10,0 4px 12px rgba(0,0,0,.4)}
 #vhcard .vc-bar{height:3px;width:180px;margin:12px auto 0;background:linear-gradient(90deg,transparent,#ffd36b,transparent)}
 @keyframes vcIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
@@ -203,15 +204,15 @@ export function createVerhaal(deps) {
     if (cardOpen || !queue.length || deps.busy()) return;
     const q = cardOpen = queue.shift(), c = q.c ? { title: q.c.k, name: q.c.t, where: q.c.w, stake: q.c.s } : CHAPTERS.find((x) => x.id === q.id); if (!c || (!q.c && doneCh(c.id))) { cardOpen = null; return; } // a chapter already finished while its card waited: stale, drop it (playtest 2026-12-10 U4)
     state.inPC = true;
-    card.innerHTML = `<div class="vc"><div class="vc-k">${c.title}</div><div class="vc-t">${esc(c.name)}</div><div class="vc-w">${esc(c.where)}${c.faction && c.faction !== 'everyone' ? ` · ${esc(c.faction)} turf` : ''}</div><div class="vc-bar"></div><div class="vc-s">${esc(c.stake)}</div><div class="vc-g">${document.body.classList.contains('touch') ? 'TAP' : 'CLICK OR PRESS E'} TO GO ON</div></div>`;
+    card.innerHTML = `<div class="vc"><div class="vc-k">${c.title}</div><div class="vc-t">${esc(c.name)}</div><div class="vc-w">${esc(c.where)}${c.faction && c.faction !== 'everyone' ? ` · ${esc(c.faction)} turf` : ''}</div><div class="vc-bar"></div><div class="vc-s">${esc(c.stake)}</div>${q.c ? '<button class="vc-g" data-vcgo="1">GO ON</button>' : `<div class="vc-g">${document.body.classList.contains('touch') ? 'TAP' : 'CLICK OR PRESS E'} TO GO ON</div>`}</div>`;
     card.style.display = 'flex';
     [392, 523, 659, 784].forEach((f, i) => setTimeout(() => deps.beep && deps.beep(f, 0.3, 'triangle', 0.05), i * 160));
     const t0 = performance.now();
-    card.onclick = () => { if (performance.now() - t0 > 600) closeCard(); };
+    card.onclick = (ev) => { if (performance.now() - t0 > 600 && (!q.c || (ev.target.closest && ev.target.closest('[data-vcgo]')))) closeCard(); }; // the ending card closes on its button only: a stray tap lost it (playtest 2026-12-12 P4)
   }
   function closeCard() { if (!cardOpen) return; const q = cardOpen; cardOpen = null; card.style.display = 'none'; state.inPC = false; if (q.then) q.then(); }
   function defer() { if (!cardOpen) return; queue.unshift(cardOpen); cardOpen = null; card.style.display = 'none'; } // the PC opened over it: show it again once the PC is shut, not stacked on top (U4)
-  function key(k) { if (cardOpen && (k === 'e' || k === 'enter' || k === ' ' || k === 'escape')) { closeCard(); return true; } return false; }
+  function key(k) { if (cardOpen && (k === 'e' || k === 'enter' || k === ' ' || k === 'escape')) { if (!cardOpen.c || k === 'enter' || k === 'e') closeCard(); return true; } return false; }
 
   // a chapter opens: its card once, then its opening scene (deps.scene(id) returns dialogue lines or null)
   let watchT = 0; const sceneQ = [];
@@ -231,5 +232,5 @@ export function createVerhaal(deps) {
   // an old save that is already deep in the story should not get every past card: mark what is behind you as seen
   function settle() { const v = V(), { ch } = now(); for (const c of CHAPTERS) { if (c === ch) break; v.seen[c.id] = v.seen[c.id] || 1; } }
 
-  return { closing, now, line, cardHTML, html, sideHTML, bind, go, update, settle, key, chapterCard, defer, isOpen: () => !!cardOpen, CHAPTERS, steps };
+  return { closing, now, line, cardHTML, html, sideHTML, bind, go, update, settle, key, chapterCard, defer, isOpen: () => !!cardOpen, ending: () => !!(cardOpen && cardOpen.c), CHAPTERS, steps };
 }

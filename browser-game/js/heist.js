@@ -1,4 +1,5 @@
 import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
+import { afterAct } from './economy.js'; // "opens at Kruidenbaron (after Act 2)" (playtest 2026-12-12 P1)
 // Nachtklussen on the Kaasdows PC: the Plannenbord lists tonight's targets (a rival joint's back rooms at night),
 // sells floor plans (show the guards' sight cones) and tools, and fences hot goods through The Russian.
 // The heist itself runs in the mission engine (mission.js, opts.heist). A clean night adds no faction heat; a loud
@@ -105,7 +106,7 @@ export function createHeists(deps) {
     if (state.money < T.price) return 'Not enough Wilders.';
     deps.addMoney(-T.price, el); h.tools[id] = day(); if (deps.save) deps.save();
   }
-  const lockOf = (t) => { const J = JOBS[t.kind || 'kratten']; if (!J || t.tutorial || t.daily) return null; if (rank() < J.rank) return `opens at ${RANK_NAMES[J.rank]}`; if (J.needs && !ensure().tools[J.needs] && !(J.needs === 'nv' && state.gear && state.gear.nvg)) return 'needs night-vision goggles'; return null; };
+  const lockOf = (t) => { const J = JOBS[t.kind || 'kratten']; if (!J || t.tutorial || t.daily) return null; if (rank() < J.rank) return `opens at ${RANK_NAMES[J.rank]}${afterAct(J.rank, state)}`; if (J.needs && !ensure().tools[J.needs] && !(J.needs === 'nv' && state.gear && state.gear.nvg)) return 'needs night-vision goggles'; return null; };
   function go(n) {
     const h = ensure(), t = h.targets[n]; if (!t) return;
     const lock = lockOf(t); if (lock) { if (deps.toast) deps.toast('PLANNENBORD', `Kevin: "Not this one yet, boss. It ${lock}."`, 3); return; }

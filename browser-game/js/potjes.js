@@ -15,7 +15,7 @@
 // state.potjes = { skus: [{ b, g }], jars: { 'b:g': { n, q } }, aw, list: { id: { on, day, short } }, camps: [{ id, c, from, to, gain, left }],
 //   reserve, share, night: { d, filled, kg, glass } (preFill's pass), last: { day, filled, kg, sold, pay, glass, rows, lost }, hist: [{ d, sold, pay }], total: { jars, pay }, news: [{ d, head, body, p }] }
 
-import { REP_TRADE } from './economy.js'; // jar sales give rep at the Groothandel rate (T3 S)
+import { REP_TRADE, afterAct } from './economy.js'; // jar sales give rep at the Groothandel rate (T3 S)
 import { makeBoxTruck } from './truck.js'; // the box truck, shared with the goods trucks (js/goederen.js)
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const fmt2 = (n) => 'W ' + n.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -216,7 +216,7 @@ export function createPotjes(deps) {
     if (!built()) {
       const left = ['tent', 'potjeslijn'].map(U).filter((u) => u && !loods.has(u.id)), sum = left.reduce((a, u) => a + cost(u), 0) + first;
       const u = left[0], w = u && loods.why(u);
-      if (r < 3 || (w && w !== 'built')) return { kind: 'save', tab: r < 3 ? 'bank' : 'loods', cost: sum, text: `Save for <b>Eddy's Potjes</b>: your blends in jars on supermarket shelves, at two to three times the bulk price a gram. ${left.map((x) => `${x.name} ${fmt(cost(x))}`).join(', ')}, a first listing from ${fmt(first)}${r < 3 ? '; it opens at Kruidenbaron' : w ? ` (first: ${w})` : ''}.` };
+      if (r < 3 || (w && w !== 'built')) return { kind: 'save', tab: r < 3 ? 'bank' : 'loods', cost: sum, text: `Save for <b>Eddy's Potjes</b>: your blends in jars on supermarket shelves, at two to three times the bulk price a gram. ${left.map((x) => `${x.name} ${fmt(cost(x))}`).join(', ')}, a first listing from ${fmt(first)}${r < 3 ? `; it opens at Kruidenbaron${afterAct(3, state)}` : w ? ` (first: ${w})` : ''}.` };
       return { kind: 'build', tab: 'loods', cost: cost(u), text: `Build the <b>${u.name}</b> on the Loods tab (${fmt(cost(u))}): ${u.id === 'tent' ? 'the hall the jar line goes in' : 'the jar line for Eddy\'s Potjes'}.` };
     }
     if (!P.skus.length) return { kind: 'range', tab: 'potjes', cost: 0, text: "The Potjeslijn stands: pick the jars you make on <b>Eddy's Potjes</b>." };

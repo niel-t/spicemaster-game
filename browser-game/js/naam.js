@@ -6,7 +6,7 @@
 // all 14 projects done). Five dear legacy projects, in order, open on Act 3 (not a rank); their rep toward Spice Master is 4.000
 // in all (RANKS pays for it), after Spice Master each gives a legacy star instead, and the last ends on the closing card.
 // deps: state, econ, rank() index, addMoney(n, el), toast(t, txt, s), save(), beep?, endCard(card)
-import { RANKS, NAK_BY_RANK, RANK_ACT } from './economy.js';
+import { RANKS, NAK_BY_RANK, RANK_ACT, afterAct } from './economy.js';
 import { M } from './schaal.js';
 // THE TABLE (retune here). cost in W / M (x M below, like the Loods), rep paid on completion, days to build.
 // Tier rep in all 1.600 / 3.400 / 5.000 / 4.000: under half the gap with the T1 A2 RANKS 7.000 / 24.000 / 48.000 (gaps 6.500 / 17.000 / 24.000).
@@ -47,7 +47,7 @@ export function createNaam(deps) {
   const has = (id) => !!ensure().done[id];
   const act3 = () => !!state.act3 || (state.ngp | 0) > 0; // tier 4 waits on the story, not a rank (T1 B1); New Game+ resets act3 but it was done
   const T4 = PROJECTS.filter((p) => p.tier === 4);
-  const why = (p) => (has(p.id) ? 'done' : p.tier === 4 ? (!act3() ? 'opens after Act 3, the Abdavissies' : T4.find((x) => !has(x.id)) !== p ? `opens after ${T4[T4.indexOf(p) - 1].name}` : null) : rank() < p.tier ? `opens at ${RANKS[p.tier][1]}` : null); // tier 4 goes in order: the bronze on the Dam is the last
+  const why = (p) => (has(p.id) ? 'done' : p.tier === 4 ? (!act3() ? 'opens after Act 3, the Abdavissies' : T4.find((x) => !has(x.id)) !== p ? `opens after ${T4[T4.indexOf(p) - 1].name}` : null) : rank() < p.tier ? `opens at ${RANKS[p.tier][1]}${afterAct(p.tier, state)}` : null); // tier 4 goes in order: the bronze on the Dam is the last
   const legacy = () => rank() >= LEGACY_FROM; // a tier-4 project now gives a legacy star instead of rep
   const repOf = (p) => (p.tier === 4 && legacy() ? 0 : p.rep);
   const open = () => PROJECTS.filter((p) => !why(p));
