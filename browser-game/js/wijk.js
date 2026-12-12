@@ -486,7 +486,7 @@ export function createWijk(deps) {
   }
   function placeVan(t) {
     if (!van) { van = deps.makeVan(); scene.add(van); vanSol = deps.solid(0, 0, 0, 0); veh = deps.adoptVan(van, vanSol);
-      deps.addInteract({ pos: () => van.position, r: 3.2, enabled: () => !!T && !deps.busy() && !deps.riding(), label: () => `Oofmobiel · get in (the ${T.W.road || 'A10'} ${T.W.polder || T.W.custom ? 'oprit is at the east end' : 'is the way you came in, west: just drive out, or stop on the yellow patch'})`, act: () => deps.mount(veh) }); } // (2026-11-30) no menu: drive to the oprit to leave
+      deps.addInteract({ pos: () => van.position, r: 3.2, enabled: () => !!T && !deps.busy() && !deps.riding(), label: () => `Oofmobiel · get in (the ${T.W.road || 'A10'} ${T.W.polder || T.W.custom ? 'oprit is at the east end' : 'is the way you came in, west: drive out to go home, or stop on the yellow patch for elsewhere'})`, act: () => deps.mount(veh) }); } // (2026-11-30) no menu: drive to the oprit to leave
     const x = t.O.x + t.vanAt.x, z = t.O.z + t.vanAt.z; van.position.set(x, 0, z); van.rotation.y = 0; van.visible = true; // nose east, down the street
     Object.assign(veh.B, { x, z, h: Math.PI / 2, v: 0 });
     Object.assign(vanSol, { minx: x - 2.6, maxx: x + 2.6, minz: z - 1.05, maxz: z + 1.05, off: false });
@@ -530,7 +530,7 @@ export function createWijk(deps) {
       deps.toast('SCHIPTAGAT', J && J.kind === 'pickup' ? `${J.who} is at <b>Aankomst</b>. Step into the Oofmobiel, drive up the forecourt and stop on the yellow bay.` : J ? `${J.who} has a plane to catch: stop on the blue bay at <b>Vertrek</b>.` : 'Aankomst to pick people up, Vertrek to drop them off. The A4 oprit is at the far end.', 6);
       return true; }
     if (t.W.intro && !d) { deps.toast(t.W.name.toUpperCase(), t.W.intro, 5); if (deps.onEnter) deps.onEnter(t); return true; }
-    deps.toast(t.W.name.toUpperCase(), d ? `${d.j.name} is down the street. Walk or drive there. The way back to the A10 is the way you came in: drive out west onto the stadsroute (stop on the yellow patch to pick a destination).` : `${t.W.gang} turf. Every joint has its own door. The way back to the A10 is the way you came in: drive out west onto the stadsroute (stop on the yellow patch to pick a destination).`, 5);
+    deps.toast(t.W.name.toUpperCase(), d ? `${d.j.name} is down the street. Walk or drive there. The way back to the A10 is the way you came in: drive out west and the sat-nav takes you home (stop on the yellow patch to go somewhere else).` : `${t.W.gang} turf. Every joint has its own door. The way back to the A10 is the way you came in: drive out west and the sat-nav takes you home (stop on the yellow patch to go somewhere else).`, 5);
     return true;
   }
   // ---- the seam (2026-12-09, js/naad.js): a town is stitched onto the end of its stadsroute. ghost: drawn (and built, the first time)
