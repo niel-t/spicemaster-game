@@ -14,7 +14,7 @@ export function createFightFocus({ state }) {
 body.fightfocus:not(.ff-peek) #objective .rs li:not(.now),body.fightfocus:not(.ff-peek) #objective .rs .more{display:none!important}
 body.fightfocus:not(.ff-peek) #objective .rs .then{display:block!important}
 body.fightfocus:not(.ff-peek) #objective .rs-h i{display:none}
-body.touch.inraid.fightfocus:not(.ff-peek) #objective :is(.rs-h,.rs .then,.rs li small){display:none!important}
+body.touch.inraid.fightfocus:not(.ff-peek) #objective :is(.rs-h,.rs .then,.rs li:not([data-k=tasks]) small){display:none!important} /* the targets' hint stays: it says where to go (playtest 2026-12-12 R1) */
 body.touch.inraid.fightfocus:not(.ff-peek) #nvHud{padding-top:6px!important;padding-bottom:6px!important;white-space:nowrap}
 body.touch.inraid.fightfocus:not(.ff-peek) #nvHud>div{display:inline-block;vertical-align:middle;margin:0 12px 0 0}
 body.touch.inraid.fightfocus:not(.ff-peek) #nvHud>div:last-child{margin-right:0}
