@@ -3308,6 +3308,11 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
     player.position.copy(START()); player.rotation.y = Math.PI; P.last.copy(player.position); P.vx = P.vz = 0;
     letterbox(false); M.snap = true; if (then) then();
   }
+  // where the camera goes once the loading card lifts: the van parked and Eddy at the start. transit's wide warm-up draws from
+  // these too, so the drive-in doesn't upload and compile what it pans onto (~33 geometries, 10 textures, 3 programs in
+  // the first 12 frames after the lift in kroketkade: q2's slow frames 4-6) in full view (playtest 2026-12-12 R6)
+  M.warmPoses = (zoom) => { if (!M.active || !ARR) return []; const v = new THREE.Vector3(VAN_PARK, 0.8, van.position.z), e = START(), l = e.clone().setY(0.8);
+    return [{ pos: v.clone().add(new THREE.Vector3(0, 12 * zoom, 8 * zoom)), look: v }, { pos: l.clone().add(new THREE.Vector3(0, 17 * zoom, 3.6 * zoom)), look: l, eddy: e }]; };
   function cancelArrive() { if (ARR) { ARR.then = null; endArrive(); } }
   function updateArrive(dt) {
     const A = ARR; A.t += dt;
