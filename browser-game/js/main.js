@@ -2083,6 +2083,14 @@ function toast(big, small = '', t = 2.6, opts) {
   showToast(big, small, t);
 }
 const toastWait = () => { try { if (!mission || !mission.active || !lastToast || lastToast.raid) return false; const b = document.getElementById('nvBanner'); return mission.arriving() || !!(b && +b.style.opacity > 0); } catch (e) { return false; } };
+// a raid, heist or siege starts: the street's lines stay outside. Eddy's own balloon ("Somebody across the street is watching the loods")
+// went in with him and froze there, nothing ticks it in a raid; a street toast still up or queued waits with the others until he is out (R4)
+let raidWas = false;
+function streetHush() {
+  const pb = player.userData.bubble; if (pb) { pb.visible = false; pb.userData.life = 0; }
+  if (toastT > 0 && lastToast && !lastToast.raid) { raidHeld.push([lastToast.big, lastToast.small, lastToast.t]); toastT = 0; ui.toast.style.display = 'none'; lastToast = null; }
+  while (toastQ.length) raidHeld.push(toastQ.shift());
+}
 // the street toast is centred at the top; on a tablet the "YOU KNOW THE TRADE" one sat on the right edge of a tall objective card. It
 // slides right of the card, or under it if there is no room (playtest U8). The raid HUD's toasts are left alone (body.inraid)
 let toastNudge = '', toastTop0 = 0;
@@ -4299,6 +4307,7 @@ function tick(ts) {
   if (isInShop(player.position)) { let dr = toR - russian.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); russian.rotation.y += dr * Math.min(1, dt * 4); }
   animate(russian, 0, dt);
   if (!mOn && cjibPost) cjibPost.tick();
+  if (mOn && !raidWas) streetHush(); raidWas = !!mOn;
   if (!mOn) { score.update(dt, null); updateStreet(dt); updateCanal(dt); updateOfficers(dt); if (ramming) ramming.update(dt); dents.update(dt); updateGulls(dt); updateInspector(dt); law.update(dt); updateRazim(dt); if (activists) { activists.update(dt); activists.tick(dt); } if (blokaas) blokaas.update(dt); if (vbel) vbel.update(dt); updateSiege(); mission.street(dt); } else { mission.update(dt); updateRazimMission(dt); dropVisitors(); }
   if (ffocus.on && lastToast && !lastToast.raid && ui.toast.style.display === 'block') { ui.toast.style.display = 'none'; toastT = 0; const L = lastToast; lastToast = null; ffocus.hold(L.big, L.small, L.t, (a, b, c) => toast(a, b, c, { urgent: true }), {}); } // a toast from before the fight started goes back in the queue
   ffocus.update(dt, { threat: mOn && mission.threat ? mission.threat() : 0, brawl: !!(activists && activists.brawl), mission: mOn && !mission.arriving(), screen: mOn && mission.frozen() && !mission.arriving() });
@@ -4651,7 +4660,7 @@ activists = createActivists({ keepOut, bell: ringBell, knock: (vx, vz, up) => bu
   scene, lam, box, passerBy, personBubble, animate, player, dad, state, econ, folk, addInteract, dialogue, choice, toast, beep, save: () => writeSave(),
   freddy: () => freddy, phone: () => phone, metShooki: () => npcs.met('shooki'), inspectorDue: () => garage.inspectorDue(),
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done),
-  busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) || isPaused(),
+  busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || transit.busy || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) || isPaused(), // nothing new on the pavement behind a loading cover: it would land in the raid
   hidden: () => state.step === 'title' || mission.active || tripOn() || !!(woning && woning.inside()) });
 cjibPost = createCjibPost({ THREE, scene, state, day: () => econ.ensure().day, addMoney: (n) => addMoney(n), toast: (t, h, d) => toast(t, h, d), beep, dialogue: (l, cb) => dialogue(l, cb), choice: (w, l, o, cb, c) => choice(w, l, o, cb, c), addInteract, save: () => writeSave(),
   stats: (amt) => { if (stats) stats.add('fines', amt); }, weekday: (d) => (world ? world.cal(d).wdName : 'dag ' + d), busy: () => state.inDialogue || choiceOpen || mission.active || tripOn() });
@@ -4661,7 +4670,7 @@ blokaas = createBlokaas({ letter: (n, l) => cjibPost && cjibPost.issue('blokaas'
   busyAway: () => state.inDialogue || state.inPC || choiceOpen || mission.active || !!(phone && phone.isOpen) || isPaused(), // in a district (tripOn) Eddy can still talk
   freddy: () => freddy, phone: () => phone, metShooki: () => npcs.met('shooki'), inspectorDue: () => garage.inspectorDue(), activistsHere: () => !!(activists && activists.state().here && !activists.state().gone),
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done),
-  busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) || isPaused(),
+  busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || transit.busy || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) || isPaused(), // nothing new on the pavement behind a loading cover: it would land in the raid
   hidden: () => state.step === 'title' || mission.active || tripOn() || !!(woning && woning.inside()) || !!(pahuis && pahuis.inside()) || !!(henk && henk.inside()) });
 // Shooki's guided tutorial (js/guide.js): click-through cards that point at the thing to click or the place to go
 {
