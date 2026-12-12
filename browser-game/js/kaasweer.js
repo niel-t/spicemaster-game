@@ -315,6 +315,7 @@ export function createKaasweer(deps) {
     const prot = y.find((f) => f.kind === 'protest') || (state.activists && state.activists.day === d - 1 && state.activists.seen); // the PRO picket (js/activists.js)
     if (prot) stories.push({ p: 6, head: 'Protesters outside the spice trader', body: 'With banners and a megaphone. A local: "No idea what it was about, but they had good coffee."' });
     if (deps.stories) stories.push(...deps.stories(y, d, pk)); // js/blokaas.js: the rivals from Almere
+    { const fo = y.find((f) => f.kind === 'fonds'); if (fo) stories.push({ p: 8.5, head: fo.head, body: fo.body }); } // a Kaasland fonds gift (js/naam.js, playtest 2026-12-12 P5)
     const rep = e.report;
     if (rep && rep.rows && rep.rows.length > 1 && r() < 0.6) stories.push({ p: 4, head: rep.missed ? 'Snackbars complain: "No spice delivered"' : 'Snackbar owners happy with new supplier', body: rep.missed ? `${rep.missed} joint${rep.missed > 1 ? 's' : ''} went without spice yesterday. "Salt it is, then," sighs a grill master.` : '"On time, a fair price, and the knoflook is knoflook again," says a happy grill master.' });
     if (c.holi) stories.push({ p: 5, head: c.holi.name + '!', body: c.holi.line + '.' });

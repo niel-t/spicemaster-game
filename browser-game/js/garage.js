@@ -28,6 +28,7 @@ const ACT_TXT = { 2: 'after a Hipsterheuvel joint', 3: 'after a dock joint' };
 const CHASE_TXT = 'once the snelweg politie has chased you';
 import { scaleFine } from './boete.js';
 import { M } from './schaal.js'; // (2026-12-06) bulk trade: fixed money x M
+import { quote } from './snelreis.js';
 const CLAMP_FINE0 = 150, MO_CLAMP = 100;
 const TICKET0 = 95, CLAMP_AT = 2, COLLECT = 1.5; // a naheffingsaanslag; open tickets that bring the handhaver; the inspector's collection markup
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
@@ -63,6 +64,14 @@ export function createGarage(deps) {
     if (deps.tip && v.wear >= 30) deps.tip('wear'); }
   const insured = () => !!(deps.bills && deps.bills() && deps.bills().insured());
   const repairCost = () => { const v = ensure(); return Math.round(v.wear * (WEAR_COST[v.tier] || 6) * (insured() ? 0.5 : 1) / 5) * 5; };
+  // ---- the tow truck and the dents (playtest 2026-12-12 D4): Omkeren or a wreck was a free trip home with the van good as new.
+  // Mo's tow costs the Snelreis fare from that district at Hulpje and climbs with the rank (a Spice Master pays 6x), half with
+  // the insurance; whatever damage the van brings home turns into wear (and so a repair bill). Both go on the Dagrapport.
+  const TOW_MUL = [1, 1.5, 2.5, 4, 6], DENT_WEAR = 0.15;
+  const note = (t, bad) => { const r = econ.ensure().report; if (r) (r.bills = r.bills || []).push({ t, bad: !!bad }); };
+  const towFee = (key) => { const f = quote(key || 'lampas', 'home').w * TOW_MUL[Math.max(0, Math.min(4, rk() | 0))]; return Math.max(5, Math.round(f * (insured() ? 0.5 : 1) / 5) * 5); };
+  function tow(amt, why) { const paid = Math.min(amt, Math.max(0, state.money | 0)); if (paid) deps.addMoney(-paid); note(`Garage Mo towed the Oofmobiel home after ${why}: −${fmt(paid)}${paid < amt ? ` (all you had; Mo let the rest go)` : ''}${insured() ? ', half paid by the insurance' : ''}.`, true); if (deps.save) deps.save(); return paid; }
+  function homeDents(n) { if (n < 1) return; const v = ensure(), w0 = v.wear; addWear(n * DENT_WEAR); const dw = v.wear - w0; if (dw >= 0.5) note(`The Oofmobiel came home at ${Math.round(100 - n)}%: the dents add ${Math.round(dw)}% wear (repair at Garage Mo now ${fmt(repairCost())}).`, n >= 50); if (deps.save) deps.save(); }
   function repair(el) {
     const v = ensure(), cost = repairCost(); if (v.wear < 1) return 'Mo: "Nothing to fix. Go and earn some money."';
     if (state.money < cost) return 'Not enough Wilders.';
@@ -189,5 +198,5 @@ export function createGarage(deps) {
   }
   // the snelweg politie had a go (js/snelpolitie.js via main): Mo hears about it and gets the turbo in
   function chased() { const v = ensure(), first = !v.chased; v.chased = (v.chased | 0) + 1; if (deps.save) deps.save(); return first; }
-  return { chased, addWear, repair, repairCost, insured, ensure, stats, has, buyVan, buyMod, afterMission, unclamp, addTicket, payTickets, ticketSum, parkingDone, get TICKET() { return TICKETf(); }, onMarketDay, dayCheck, inspectorDue, inspectorFine, settleInspector, html, bind, get CLAMP_FINE() { return CLAMPf(); }, MO_CLAMP };
+  return { chased, towFee, tow, homeDents, addWear, repair, repairCost, insured, ensure, stats, has, buyVan, buyMod, afterMission, unclamp, addTicket, payTickets, ticketSum, parkingDone, get TICKET() { return TICKETf(); }, onMarketDay, dayCheck, inspectorDue, inspectorFine, settleInspector, html, bind, get CLAMP_FINE() { return CLAMPf(); }, MO_CLAMP };
 }
