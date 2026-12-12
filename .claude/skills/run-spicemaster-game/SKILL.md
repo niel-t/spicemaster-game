@@ -25,34 +25,43 @@ writes `/tmp/sme-shots/home.png`. Boot is about 25 s; a recipe below takes 1-4 m
 
 Options: `--tablet` (OnePlus Pad 3, 1203x860, touch: the main platform) · `--phone` · `--hd` (deviceScaleFactor 2,
 for screenshots a person will look at) · `--save <file>` · `--save fresh` (new game past Chapter 0 and the tutorial: W 0,
-no table, no joints) · `--save none` (stays on the title screen) · `--out <dir>` · `--port <n>` · `--q <0-5>` (lock the
+no table, no joints) · `--save tutorial` (a new game that stops at Chapter 0's first line, Shooki's tutorial on: `talk`
+clicks through dialogue) · `--save none` (stays on the title screen) · `--out <dir>` · `--port <n>` · `--q <0-5>` (lock the
 auto-quality step, see Gotchas; use `--q 0` for perf numbers and screenshots).
 
 | Step | Does |
 |---|---|
 | `state` | `{step, day, money, rep, rank, raids, owned, naknik, raid:{alive}}` |
+| `story` | the chapter (`S.verhaal.now()`: id, name, next step), act flags (`district1` `act1-3` `finale` `ngp`), and the rank gate: `rank.name` is `S.econ.rank()` (what the game uses), `rank.raw` what the rep alone gives, `rank.wait` the act it waits on; `card` = a story card is open |
+| `talk` | click through open dialogue (a choice stays open: `key:Digit1`) |
 | `shot:NAME` | `<out>/NAME.png` |
 | `wait:MS` · `key:CODE[:HOLDMS]` | e.g. `key:KeyW:1500` walks forward 1.5 s (wall time) |
 | `gwait:SEC` | wait SEC **game** seconds (`window.__gt`, see Gotchas: SwiftShader runs the game at 0.1-0.3x) |
 | `eval:JS` | expression with `S = window.__sme`; prints the JSON result |
 | `ready` | tutorial off and a mixing table (free if W is short): both hide PC icons. The dev save sits at tutorial 1/19 |
 | `day[:N]` | `S.econ.endDay()` N times (night mix, deliveries, report), then `S.econ.receive()` (the truck the clock unloads at 09:00) |
-| `pc[:TAB]` · `closepc` | Kaasdows PC (skips the boot splash). TAB ids: `sell` (Kaasplaats) `shop` (Equipment) `hire` `inkoop` `beurs` `meng` `rapport` `loods` `jobs` (Klusbord) `ideas` `werk` `garage` `plan` (Plannenbord) `map` `buurt` `krant` `woning` `potjes` `tender` (Aanbestedingen) `bank` (My Wilders) `rep` `bills` (Rekeningen) `media` `wijzer`. Anything else (`report`, `tenders`) prints a `WARN` and opens an empty window |
-| `cards[:go]` | close the "Nieuw op je pc" cards (they queue; only their buttons close them, a tap beside does nothing): `Later` on each, or `Laat zien` on the first. Prints the names |
+| `pc[:TAB[,desk]]` · `closepc` | Kaasdows PC (skips the boot splash). `openPC` opens it wherever Eddy stands (on the street, in a district); `,desk` first puts him at the desk's E spot (-8.8, -18.6; home only). TAB ids: `sell` (Kaasplaats) `shop` (Equipment) `hire` `inkoop` `beurs` `meng` `rapport` `loods` `jobs` (Klusbord) `ideas` `werk` `garage` `plan` (Plannenbord) `map` `buurt` `krant` `woning` `potjes` `tender` (Aanbestedingen) `bank` (My Wilders) `rep` `bills` (Rekeningen) `media` `wijzer`. Anything else (`report`, `tenders`) prints a `WARN` and opens an empty window |
+| `cards[:go]` | close the queued cards and print them: "Nieuw op je pc" (only their buttons close them: `Later` on each, or `Laat zien` on the first), chapter cards (`chapter: Hoofdstuk 1 · De Lampas`, then its opening scene is clicked through) and the ending card (its GO ON button only: `ending: ...`) |
 | `raid:LEVEL` | `S.startLevel(LEVEL)`, skips the intro/drive-in (Escape, only while it runs); default `kroketkade` |
-| `heist:ID[,KIND]` | a Nachtklus straight in (no Plannenbord, no drive): cased, night vision, bag of 3. KIND `kratten` (default) `recept` `bug` `stroom` `spook` `kas` `ruim`; `heist:blokaashal` is the Blokaas hall (paperwork) |
+| `heist:ID[,KIND][,real]` | a Nachtklus straight in (no Plannenbord, no drive): cased, night vision, bag of 3. KIND `kratten` (default) `recept` `bug` `stroom` `spook` `kas` `ruim`; `heist:blokaashal` is the Blokaas hall (paperwork). Faction: today's target's, else the level's. `,real` goes through the game's `S.heists.go` (its own opts and `onEnd`: payout, hot crates, suspicion, the day ends; the drive and the wait for dark are skipped): leave with `exit:van` |
 | `siege[:FACTION[,BAR[,TRAP]]]` | the warehouse defence: `abdavissies` (default) `lampas` `noshgey`; BAR/TRAP `front` `bay` `side`. Raises `naknik` to 3 if lower; the result goes to `raidstate.end`, not `siegeOver` (no real losses) |
 | `remix:ID[,MOD]` | an owned joint's remix (`MOD`: `normaal` `stroom` `spits` `kassa` `rustig` `nacht`, default tonight's roll). An unowned ID is `S.own()`ed first |
-| `raidstate` | `{active, hp, alive, chasing, remix, end}`; `end` = a heist/siege `onEnd` result |
+| `raidstate` | `{active, hp, alive, chasing, remix, heist, dead, end}`: `remix` = the mod (not shown in heists, which run on a `nacht` remix inside), `heist` = `{faction, kind, bag, banked, alarm, loud}`, `end` = a heist/siege `onEnd` result |
 | `arm:ID` | `debugGive(ID)`, selects its slot, adds 3 mags to `S.state.pool[cal]` (debugGive alone does neither) |
 | `stick:L\|R,DX,DY[,MS]` | touch drag on the move (`L`) or aim/fire (`R`) stick, held MS; `L,0,-80` walks up. Prints Eddy's x,z |
-| `exit` | `S.mission.testExit()`: leave the raid (after the results too). A raid only ends its day once it is left |
+| `exit[:van]` | `S.mission.testExit()`: leave the raid (after the results too). A raid only ends its day once it is left, and only with results: after a **death** `exit` leaves the day open (prints `died`, `dayEnded:false` and a WARN; `day` ends it). `exit:van` leaves like a player: Eddy to the Oofmobiel and E (a heist stashes the bag, then drives home: the heist's `onEnd` runs; `testExit` skips it) |
 | `tap:X,Y` | a real touch (CDP), not a mouse click |
-| `drive:gas\|rev,MS[,STEER]` · `steer:K,MS` | hold the #fts pedals / steering bar with real touches (PC: W/S/A/D). K -1..1, + = right. Prints `{x,z,v,gt}` before and after. Mount first: `eval:S.fiets.mount()` (own bike), `eval:S.driveOof()` (the van) |
-| `goto:X,Z[,VMAX[,SEC]]` | autopilot (pedals on touch, keys on PC) to within 3 m and stop. VMAX m/s (8), gives up after SEC **game** s (90). Stuck = under 0.5 m in 4 game s: reverses 1.5 game s. Prints `why` (`arrived` `timeout` `not riding`) and a stuck log. Chain gotos for a route |
-| `perf[:SEC]` | over SEC game s (5): fps, game speed, and per frame `calls`/`triangles` (every render pass: shadow and post too), plus `geometries` `textures` `programs`, pixel ratio, quality step |
+| `drive:gas\|rev,MS\|SECg[,STEER]` · `steer:K,MS\|SECg` | hold the #fts pedals / steering bar with real touches (PC: W/S/A/D). K -1..1, + = right. Prints `{x,z,v,h,gt}` before and after. Hold MS wall ms, or SEC **game** s with a `g` (`drive:gas,2g,1`): at SwiftShader speed a 3000 ms hold is under 1 game s, which is why `drive:gas,3000,1` seemed to barely steer (`2g` turns ~1.8 rad). Mount first: `eval:S.fiets.mount()` (own bike), `eval:S.driveOof()` (the van) |
+| `goto:X,Z[,VMAX[,SEC[,R]]]` | autopilot (pedals on touch, keys on PC) to within R m (3; `1` parks on a patch or bay) and stop. VMAX m/s (8), gives up after SEC **game** s (90). Stuck = under 0.5 m in 4 game s: reverses 1.5 game s. Prints `why` (`arrived` `timeout` `not riding`) and a stuck log. Chain gotos for a route |
+| `nav[:SEC[,VMAX]]` | the autopilot along the sat-nav: on the ring road the route guide's path 14 m ahead (`ringweg.path`, the ground arrows), else the street beacon (`S.buurt.route`). Ends `trip over` (arrived or lost), `route done`, `no route`, `timeout` (SEC game s, 120; VMAX 12) |
+| `tp:X,Z[,H]` | teleport the ridden bike/van, or Eddy on foot; H heading in rad |
+| `road:KEY[,S[,D]]` | during a trip, onto a ring road: KEY a gate (`nosh docks lampas pijp home sand`), S m along it (middle, max 300), D m off centre (2.5). `goto:` from the oprit sticks at x≈324: start the trip with `eval:(S.player.position.set(0,0,-4), S.driveOof(), S.driveNow(null,"pijp"), 1)` (`startDrive` alone only plans it) |
+| `giveup` | `S.oofDrive.giveUp()` and answer its question (Omkeren, `Digit1`): without the answer the trip silently stays on |
+| `perf[:SEC]` | over SEC game s (5): fps, game speed, and per frame `calls`/`triangles` (every render pass), split into `main` (scene + post) and `shadow` (what `renderer.shadowMap.render` added; `perUpdate` = one shadow update, `framesWithShadow` how many frames redrew it), `passes` (renderer.render calls a frame), plus `geometries` `textures` `programs`, pixel ratio, quality step. Lock the weather first (`weather:`) |
+| `heap` | V8 heap after a forced GC (CDP `HeapProfiler.collectGarbage` + `Runtime.getHeapUsage`; `performance.memory` is quantised), DOM nodes and listeners, GPU geometries/textures/programs |
+| `weather:ID` | `S.world.debugSet(ID)`: today's weather (`zon` `bewolkt` `motregen` `buien` `storm` `mist` `vorst` `sneeuw` `hitte`); rain and shadows change the frame cost, tomorrow rolls again |
 | `quality:N\|auto` | `S.autoQ.lock(N)` / free it |
-| `snapshot:FILE` | `writeSave()` + `S.save.export()` to `<out>/FILE` (or an absolute path): a later `--save FILE`. In a raid the write is refused and you get the last save (`fresh:false`) |
+| `snapshot:FILE` | `writeSave()` + `S.save.export()` to `<out>/FILE` (or an absolute path): a later `--save FILE`. In a raid the write is refused and you get the last save (`fresh:false`). A save taken in a district (De Peperpijp...) loads at home: drive there again |
 | `repl` | more steps from stdin, one per line, `quit` ends; each line ends with an `ok` line (wait for it) |
 
 ### Gameplay recipes (all run as shown)
@@ -94,7 +103,15 @@ node .claude/skills/run-spicemaster-game/driver.mjs --tablet --q 0 --out /tmp/sm
 ```
 Ride: mount the bike, hold the pedals, then the autopilot (coordinates are the home street's):
 ```bash
-node .claude/skills/run-spicemaster-game/driver.mjs --tablet --out /tmp/sme-shots 'eval:(S.fiets.mount(), S.fiets.riding())' drive:gas,3000 steer:1,1500 goto:8,-6.5,4,30 shot:ride
+node .claude/skills/run-spicemaster-game/driver.mjs --tablet --out /tmp/sme-shots 'eval:(S.fiets.mount(), S.fiets.riding())' drive:gas,3000 drive:gas,2g,1 goto:8,-6.5,4,30,1 shot:ride
+```
+A trip: the van onto the snelweg, perf there, then the sat-nav to De Peperpijp (about 3 min; `giveup` instead turns back):
+```bash
+node .claude/skills/run-spicemaster-game/driver.mjs --tablet --q 0 --out /tmp/sme-shots 'eval:(S.player.position.set(0,0,-4), S.driveOof(), S.driveNow(null,"pijp"), 1)' gwait:3 road:pijp weather:bewolkt perf:2 heap nav:60 shot:pijp
+```
+A real heist (the game's payout), then the story and rank gate:
+```bash
+node .claude/skills/run-spicemaster-game/driver.mjs --tablet --out /tmp/sme-shots heist:komijnkade,real raidstate exit:van raidstate story
 ```
 Long runs: start them with `setsid` (`setsid node ... repl < fifo > log 2>&1 &`); a plain background job or a tool's
 shell dies at 30 min. A container restart wipes the browser profile and scratch saves alike: `snapshot:` to a durable
@@ -117,7 +134,8 @@ Where the tuning lives (one named table each; change it, rerun the driver):
 ## Gotchas
 - **Controls follow the last device used** (`input.js` `setMode`): a key press flips a touch view to keyboard (desktop HUD,
   "Mouse aims" tips). The driver taps the left edge after its own key presses in `--tablet`/`--phone`; if you send `key:`
-  steps on the tablet, add `tap:40,430` before a screenshot.
+  steps on the tablet, add `tap:40,430` before a screenshot. That tap also **closes an open chapter card** (any click does; the ending card
+  needs its GO ON): run `cards` first, or `story` to see if one is open.
 - **Owned levels are empty**: in the dev save Spekbuurt is already taken, so `raid:spekbuurt` has 16 foes all `alive:false`.
   Use an unowned level (`kroketkade`) for combat. `S.mission` does not expose the level id.
 - **Choices** (numbered answers) set `S.state.inPC`, not `inDialogue`, so the driver leaves them open: `key:Digit1`, `key:Digit2`
@@ -136,6 +154,12 @@ Where the tuning lives (one named table each; change it, rerun the driver):
 - **Quality**: the auto ladder (`js/mobile.js` `createAutoQuality`) steps down every 2 s under 40 fps and at the bottom
   switches post to `simple`; `S.autoQ.force(0)` only skips one window, so at 5-40 fps it is back at step 5 in ~12 s.
   `--q N` / `quality:N` call `S.autoQ.lock(N)`, which stops the ladder (and the post drop) until `quality:auto`.
+- **Raid hooks** (on `S.mission`): `lootCrates` (`[{c, glow, taken}]`: `c.getWorldPosition(v)` to walk there), `van` (the
+  Oofmobiel, a three.js object; `debugVan()` its x,z), `debugTasks()` (`[{label, done, optional, x, z}]`: a level's jobs, `_doTask(i)` does one),
+  `debugPath(a, b)` (the foes' grid path between two Vector3s, null off the grid), `debugClear()` (results), `debugKill(i)`, `debugAlarm(n)`
+  (a Nachtklus alarm of n), `debugHurt()`, `debugFoes()`, `debugWave()`, `heist` (`{...opts, bag, banked, alarm, loud}`), `remix`.
+- **Old policies hardcode ranks**: the rank thresholds (`RANKS`) and the story gate (`RANK_ACT`, T1 A3) changed in December; scratch
+  policies (P7's `policy.js`) may still use the old rep numbers. Read the rank with `story` (`S.econ.rank()`), not from rep.
 - **God mode in a raid**: `eval:(S.mission.debugP().invT = 1e9)` (`P.invT`) is the one that holds.
 - **Project rule:** never screenshot The Russian (the pawnshop owner, `talkRussian`/`openShop`) outside scratch; his photo stays only in the Google doc.
 
