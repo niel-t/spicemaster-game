@@ -94,7 +94,12 @@ export const ROUTES = {
 //       solid(), setBounds(b), snapCam(), buurt(), toast, beep, choice, RC, exit: { x, z }, roadMat, day(), blockedStart()
 export function createRit(deps) {
   const { THREE, scene, player, state } = deps;
-  let hpCarry = 100; // the van's dents carry from the drive out to the drive back: it read 55% on arrival and 99% on the way home (playtest 2026-12-11 D7); home, or a wreck, starts fresh
+  // the van's dents carry from the drive out to the drive back: it read 55% on arrival and 99% on the way home (playtest 2026-12-11 D7).
+  // Kept in the save (state.van.hp) so a reload doesn't fix it; home turns what is left into wear at Garage Mo (playtest 2026-12-12 D4)
+  const carry = { get v() { const h = state.van && +state.van.hp; return h > 0 && h < 100 ? h : 100; }, set v(h) { if (state.van) { if (h > 0 && h < 99.5) state.van.hp = Math.round(h); else delete state.van.hp; } } };
+  // Omkeren or a wreck: Garage Mo's tow truck brings the van home, from the district end of the trip (D4). Free while still in the home street
+  const towFee = () => (R.phase === 'street' && !R.opts.skipStreet ? 0 : deps.towFee ? deps.towFee(R.awayKey || 'lampas') : 0);
+  const atHome = (hp) => { if (hp < 100 && deps.homeDents) deps.homeDents(100 - Math.max(0, hp)); carry.v = 100; }; // Mo hammers out what the trip left
   const R = { active: false, phase: null, opts: null, t: 0, hp: 100, bumped: 0, wrecked: 0, smart: 0, ambush: 0, over: false, route: ROUTES.lampas, flashed: false };
   let van = null, veh = null, strip = null, scenery = null, ring = null, flash = null;
   const cars = [], works = [], gang = [], sols = [], far = [], spinners = []; let lampPool = null, headPool = null; let johanCue = null, vBase = 19, crashT = 0;
@@ -650,13 +655,14 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     { // the ring (js/kaasgeo.js ringTrip): which exit, which way round, how far, and the exits passed on the way. Far trips use the
       // whole strip, near ones join it closer to their afrit; par follows the distance driven.
       const key = o.airport ? 'air' : /kipkruiden/i.test(String(o.to)) ? 'home' : ROUTES[o.theme] ? o.theme : 'lampas', fromKey = o.fromKey || (o.skipStreet ? Object.keys(WIJKEN).find((k) => WIJKEN[k].name === o.from) : null);
+      R.awayKey = key === 'home' ? fromKey || null : key; // the district end, for the tow fee (D4)
       R.trip = o.free ? null : ringTrip(key, fromKey && fromKey !== key ? fromKey : key === 'home' ? 'lampas' : 'home'); // (2026-12-09) o.free: just driving, no destination (js/naad.js)
       if (!R.trip) { R.off = EXIT0 - 200; R.ringM = R.roadM = 0; R.par = 0; } else {
       R.off = Math.round(360 * (1 - Math.max(0, Math.min(1, (R.trip.km - 0.5) / 5))));
       R.ringM = R.trip.units * RING_SC; R.off = EXIT0 - 200; // the ring is driven for real now (js/ringweg.js); the strip is only the last stretch to the afrit
       R.roadM = R.trip.roadUnits * RING_SC; R.par = Math.round(22 + R.ringM / 30 + R.roadM / 19 + (key === 'air' || key === 'almere' ? 22 : 0)); }
     }
-    Object.assign(R, { active: true, phase: 'street', t: 0, hp: hpCarry, hp0: hpCarry, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
+    Object.assign(R, { active: true, phase: 'street', t: 0, hp: carry.v, hp0: carry.v, tow: 0, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
     vBase = Math.max(15, ((o.van && o.van.maxV) || 26) * 0.72); Object.assign(veh.k, { vmax: vBase, acc: 7, curve: 0, turn: 1.5, grip: 4.5 }); veh.cruise.on = false; R.bananas = 3; veh.gripMul = Math.max(0.35, o.grip || 1);
     johanCue = o.johan || null;
     // (2026-12-07) Snelreis (js/snelreis.js): Mo's chauffeur drives, Eddy skips the ring. A district or home arrives at once, through
@@ -726,7 +732,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   }
   // the motorway top speed: the van's own, up to the begrenzer at 155; Mo's turbo takes it out and adds a lot (js/garage.js)
   function hwTop() { const o = R.opts, own = vBase * 2.2; return o.van && o.van.turbo ? Math.min(TURBO_MAX, Math.max(TURBO_MIN, own + 10)) : Math.min(BEGRENZER, own); } // (2026-11-30) ~150 km/u in Dad's van: 120 comes far too easily
-  function damage(n) { if (R.over) return; if (n > 2) cruiseOff('crash'); n *= (R.opts.van && R.opts.van.dmg) || 1; R.hp = Math.max(0, R.hp - n); if (R.hp <= 0) finish(false, 'OOFMOBIEL KAPOT', 'The van gave up. Freddy Sr. would have had words. Ahaval was one of them.'); }
+  function damage(n) { if (R.over) return; if (n > 2) cruiseOff('crash'); n *= (R.opts.van && R.opts.van.dmg) || 1; R.hp = Math.max(0, R.hp - n); if (R.hp <= 0) { R.tow = towFee(); finish(false, 'OOFMOBIEL KAPOT', `The van gave up. Freddy Sr. would have had words. Ahaval was one of them.${R.tow ? ` Garage Mo tows it home: −W ${R.tow.toLocaleString('nl-NL')}.` : ''}`); } }
   function crash(speed) { if (!R.active || R.over || R.t - crashT < 0.7) return; crashT = R.t; if (speed > 4) cruiseOff('crash'); if (speed > 9) ev('crash'); damage(Math.max(0, speed - 5) * (R.phase === 'ring' ? 0.9 : 1.3)); } // a scrape costs little, a wall at speed a lot
   function honked() { // Eddy's claxon: at a flitser within earshot it is worth something
     if (!R.active || R.over || R.phase !== 'ring' || !veh) return; const B = veh.B;
@@ -734,7 +740,8 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       // (2026-12-09) a claxon is not an offence: the agents in the flitsbus only glare now, nobody comes after Eddy for it
       return; }
   }
-  function giveUp() { if (!R.active || R.over) return; deps.choice('Eddy Jr.', 'Turn the Oofmobiel round and go home? The trip is lost.', ['Omkeren', 'Keep driving'], (i) => { if (i === 0) finish(false, 'OMGEKEERD', 'Back to the warehouse.'); }); }
+  function giveUp() { if (!R.active || R.over) return; const fee = towFee(), w = fee ? `W ${fee.toLocaleString('nl-NL')}` : ''; // the price up front (D4)
+    deps.choice('Eddy Jr.', `Turn the Oofmobiel round and go home? The trip is lost.${fee ? ` Garage Mo's tow truck brings the van home for <b>${w}</b>${deps.insured && deps.insured() ? ' (half paid by the insurance)' : ''}.` : ''}`, [fee ? `Omkeren · tow ${w}` : 'Omkeren', 'Keep driving'], (i) => { if (i === 0 && !R.over) { R.tow = towFee(); finish(false, 'OMGEKEERD', R.tow ? `Garage Mo towed the van back to the warehouse: −W ${R.tow.toLocaleString('nl-NL')}.` : 'Back to the warehouse.'); } }); }
   // (2026-12-09, js/naad.js) through the gate into a quarter stitched onto it: the trip ends on the spot, no card. A planned trip
   // arrives if this is where it was going; any other open quarter (home included) ends it unarrived, and Eddy is simply there
   function seamOut(e, key) { const t = R.trip, B = veh.B, arrived = !t || (e === t.exit);
@@ -754,14 +761,14 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
         deps.toast('AANGEKOMEN!', `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}`, 4.5); }
       else if (!arrived) { ev('fail', { title }); deps.toast('ANDERE AFSLAG', sub, 3.6); }
       const res = { speed: Math.abs(sm.v || 0), arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: false, job: R.job, why: arrived ? '' : title, seam: sm, place: sm.key, cancelled: !arrived, free, target: R.opts && R.opts.raidId || null };
-      hpCarry = sm.key === 'home' || R.hp <= 0 ? 100 : R.hp; stopSeam(); if (deps.seamArrive) deps.seamArrive(res); if (o.onDone) o.onDone(res); return; }
+      if (sm.key === 'home') atHome(R.hp); else carry.v = R.hp; stopSeam(); if (deps.seamArrive) deps.seamArrive(res); if (o.onDone) o.onDone(res); return; }
     const o = R.opts, pay = !arrived ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M))) + (R.bonus | 0); // the flitsboetes went to the CJIB on the spot (deps.onFine)
     if (arrived) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(R.hp0 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160); }
-    else { ev('fail', { title }); deps.beep(160, 0.3, 'sawtooth', 0.06); }
+    else { ev('fail', { title }); deps.beep(160, 0.3, 'sawtooth', 0.06); if (R.tow && deps.tow) deps.tow(R.tow, title === 'OMGEKEERD' ? 'Omkeren' : 'a wreck'); }
     if (arrived && R.jump && !(sch && sch.on)) deps.toast('SNELREIS', `${o.to}. Mo's chauffeur hands Eddy the keys and takes the tram back.${o.arrived ? ' ' + o.arrived : ''}`, 3.4); else
     deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
     const J = R.job, res = { speed: veh ? Math.abs(veh.B.v) : 0, arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title };
-    const wk = WIJKEN[o.theme], home = !arrived || res.air || /kipkruiden/i.test(o.to); hpCarry = home || R.hp <= 0 ? 100 : R.hp;
+    const wk = WIJKEN[o.theme], home = !arrived || res.air || /kipkruiden/i.test(o.to); if (home) atHome(R.hp); else carry.v = R.hp;
     const card = home ? { kicker: arrived ? `${R.route.a} · afslag naar huis` : 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }
       : { kicker: `Afrit ${R.route.afrit} · welkom in`, title: o.to, sub: wk ? [wk.real, wk.gang && !wk.market && !wk.custom ? `${wk.gang} turf` : ''].filter(Boolean).join(' · ') : '', theme: o.airport ? 'air' : o.theme || 'lampas', art: o.to, tips: o.airport || o.theme === 'air' ? 'air' : 'wijk' };
     setTimeout(() => fadeTo(() => { stop(); if (o.onDone) o.onDone(res);
