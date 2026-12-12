@@ -295,6 +295,18 @@ export function initMission(ctx) {
     for (const x of free) x.dispose();
     return free.size;
   }
+  // GPU memory after a raid (playtest 2026-12-11 F3, as wijk.js freeGPU does for a town): the left level stays built but hidden, so
+  // going back in builds nothing; its geometries, instance buffers, bone textures and textures were kept on the GPU all session
+  // (~100-150 geometries and ~30 textures a level, merged; the rest of the jump after a raid was the camera, see exit). Freed a moment after the fade; three uploads them again the first frame they are drawn.
+  // Kept: anything the rest of the scene draws with (Eddy, his guns, the street's shared kits and textures) and the pooled effects. Materials stay: shared programs.
+  function freeLevel(r) {
+    if (M.active || !r || r !== root || r.visible) return 0;
+    const keep = new Set([partGeo, decalGeo, ...tracerG, glintM.map, scene.environment, scene.background]), free = new Set();
+    for (const o of scene.children) if (o !== r) o.traverse((c) => { if (c.geometry) keep.add(c.geometry); if (c.isSkinnedMesh && c.skeleton) keep.add(c.skeleton); for (const m of mats(c)) texOf(m, (t) => keep.add(t)); });
+    r.traverse((c) => { if (c.geometry && !keep.has(c.geometry)) free.add(c.geometry); if (c.isInstancedMesh) free.add(c); if (c.isSkinnedMesh && c.skeleton && !keep.has(c.skeleton)) free.add(c.skeleton); for (const m of mats(c)) texOf(m, (t) => { if (!keep.has(t) && !t.isRenderTargetTexture) free.add(t); }); });
+    for (const x of free) x.dispose();
+    return free.size;
+  }
   function teardown() {
     if (!root) return;
     scene.remove(root); clearDecals();
@@ -1963,6 +1975,7 @@ export function initMission(ctx) {
   Object.defineProperty(M, 'crowd', { get: () => CROWD && { k: CROWD.k, off: CROWD.off.size }, enumerable: true });
   M.prebuild = (id) => { if (!M.active && LEVELS[id] && (!LV || LV.id !== id || LV.looksKey)) buildLevel(LEVELS[id]); }; // at the joint's door: build while Eddy makes up his mind, so kicking it in has no wait
   M.REMIX_MODS = REMIX_MODS; M.remixFor = remixFor;
+  M.freeLevel = () => freeLevel(root); /* test hook: frees the hidden level's GPU copies now */
   M.testExit = () => exit(); /* test hook (perf checks): leave the raid without walking back to the van */
   M.testKill = (e, type = 'shot', dir = [0, 1]) => killEnemy(e, type, dir); // test hook (perf checks): a kill without aiming
   Object.defineProperty(M, 'remix', { get: () => REMIX, enumerable: true });
@@ -2119,11 +2132,12 @@ export function initMission(ctx) {
       commitKit(); // guns, rounds and the vest you walk out with come home with you
       holster(); syncHeld(); equip(false); // back on the street: Eddy puts the Maboota away (js/maboota.js)
       const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
-      player.position.set(5.3, 0, -5.8); player.rotation.y = Math.PI;
+      player.position.set(5.3, 0, -5.8); player.rotation.y = Math.PI; if (ctx.snapCam) ctx.snapCam(); // the camera starts at home, not gliding in from the level: transit's wide warm-up draw from out there uploaded half the town (boats, the far kade) for nothing
       setArea('KAASLAND · KIPKRUIDENKWARTIER'); hideScreen(); for (const p of pops) p.el.remove(); pops.length = 0;
       vigEl.style.opacity = flashEl.style.opacity = 0; flashEl._o = vigEl._b = null; bannerEl.style.opacity = 0; threatEl.style.display = bossEl.style.display = pulseEl.style.display = 'none'; bossKey = ''; threatK = -1; hud();
       updateObjective(); if (ctx.save) ctx.save();
       VISIT = null; if (vis && vis.onOut) vis.onOut();
+      { const r = root; setTimeout(() => freeLevel(r), 1500); } // the left level's GPU copies (see freeLevel)
     }, vis ? { label: vis.label || 'Naar buiten', theme: 'room' } : { label: 'Kipkruidenkwartier', theme: 'home' });
   }
   // the weapon at your feet: the [E] label / ACTIE chip names it, its class and its rounds
