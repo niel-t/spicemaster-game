@@ -4,14 +4,15 @@
 // The old fades (one copy per module) went black, built the new place, and faded back 60-120 ms later, so the first
 // frames of the new place (shaders compiling, textures uploading, shadow maps) played out as a frozen picture or a stutter
 // in full view. Here the cover stays up until the new place is warm: the game keeps drawing behind it (that is where the
-// shaders compile and the textures upload) until two frames in a row come quickly. Only then does it lift. (Not
-// renderer.compileAsync: it walks hidden objects too, so every mission level would compile against street lights.)
+// shaders compile and the textures upload) until two frames in a row come at the device's own pace with nothing new
+// uploaded (smoothFrames). Only then does it lift. (Not renderer.compileAsync: it walks hidden objects too, so every
+// mission level would compile against street lights.)
 //
 // Big jumps (a district, the snelweg, a raid, the airport) get a loading card: where you are going, a little painted
 // Kaasland vignette, a spinner and a tip. A card stays up at least long enough to read the name. Small hops (a door into
 // a shop) are a plain fade; if one turns out slow anyway, the card appears with whatever label it was given.
 //
-//   transit.setup({ warm: () => Promise, wide: () => void })    optional warm-up steps (wide: one wide-angle draw)
+//   transit.setup({ warm: () => Promise, wide: () => void, info: () => renderer.info })    optional warm-up steps (wide: one wide-angle draw; info: upload counts for the lift)
 //   transit.go(fn, opts) -> Promise                              cover, run fn (may return a promise), warm, lift
 //     opts.card  { kicker, title, sub, theme, tip, min }          show the loading card from the start
 //     opts.label 'Pandjeshuis Spasibo'                            title for the card if a small hop turns out slow
@@ -26,7 +27,8 @@ import { IS_PHONE } from './mobile.js';
 const FADE_MS = 330;
 const CARD_MIN = IS_PHONE ? 1500 : 1250; // ms the card stays up at the least, so the name can be read
 const AUTO_CARD = 420; // a small hop still covering after this long gets the card
-const SMOOTH = IS_PHONE ? 70 : 48; // a frame faster than this (ms) counts as smooth (a phone's steady state is slower)
+const SMOOTH = IS_PHONE ? 70 : 48; // a frame faster than this (ms) counts as smooth whatever the device's pace
+const STEADY = 1.5; // ...and so does one under 1.5x the quickest covered frame: the device's own pace, not a fixed 48 ms that SwiftShader never met and a fast tablet met too early (playtest 2026-12-12 R6)
 const FRAME_CAP = IS_PHONE ? 4000 : 2500; // never wait longer than this for smooth frames
 
 let deps = { warm: null };
@@ -166,11 +168,23 @@ function showCard(c) {
   el.classList.add('card');
 }
 
-const frame = () => new Promise((r) => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 250); }); // a hidden tab has no frames
+const frame = () => new Promise((r) => { let done = false; const f = (raf) => { if (!done) { done = true; r(raf); } }; requestAnimationFrame(() => f(true)); setTimeout(() => f(false), 250); }); // a hidden tab has no frames (resolves false on the timeout)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function smoothFrames(cap) { // let the game draw behind the cover until two frames in a row come quickly
-  let good = 0, last = performance.now(); const end = last + cap;
-  while (good < 2 && performance.now() < end) { await frame(); const n = performance.now(); good = n - last < SMOOTH ? good + 1 : 0; last = n; }
+// let the game draw behind the cover until it runs at its own pace: two frames in a row under the smooth mark (48 ms, or 1.5x
+// the quickest frame so far: not a median, which the 2-3 s first draws drag up) with nothing new uploaded in them
+// (geometries, textures, programs unchanged), so the heavy first real draw and its uploads stay under the cover. Each lift
+// goes to window.__coverLog (why: smooth = the fixed mark, steady = the device's pace, cap; the frames; ms spent building,
+// warming and covered) for a check on a real tablet (playtest 2026-12-12 R6)
+async function smoothFrames(cap) {
+  const t0 = performance.now(), gaps = [], up = () => { const i = deps.info && deps.info(); return i ? [i.memory.geometries, i.memory.textures, (i.programs || []).length] : [0, 0, 0]; };
+  let calm = 0, last = t0, m0 = up(), why = 'cap', mark = SMOOTH, fast = Infinity, end = t0 + cap;
+  while (performance.now() < end) {
+    const raf = await frame(), n = performance.now(); if (!raf) continue; // a timeout (a hidden tab, or a frame over 250 ms): no gap yet, the next frame's gap spans it (else a slow frame split into 250 + 20 ms and the 20 set the pace)
+    const g = n - last, m = up(); last = n; gaps.push(g); if (gaps.length === 1) end = n + cap; // the cap runs from the end of the first real draw: a 3 s first draw (SwiftShader) used up the whole cap and the cover lifted on the very next frame
+    fast = Math.min(fast, g); mark = Math.max(SMOOTH, fast * STEADY); calm = m[2] === m0[2] && m[1] === m0[1] && m[0] - m0[0] < 10 ? calm + 1 : 0; m0 = m; // no shader compiled, no texture, at most a few meshes: on the snelweg the van drives under the card and keeps streaming a few
+    const k = gaps.length; if (k >= 3 && calm >= 2 && gaps[k - 1] < mark && gaps[k - 2] < mark) { why = gaps[k - 1] < SMOOTH && gaps[k - 2] < SMOOTH ? 'smooth' : 'steady'; break; } // (3: the first real draw is never its own yardstick)
+  }
+  const L = window.__coverLog || (window.__coverLog = []), e = { why, ms: Math.round(performance.now() - t0), frames: gaps.map(Math.round), mark: Math.round(mark), up: m0.join('/') }; L.push(e); if (L.length > 30) L.shift(); return e;
 }
 
 async function run(fn, o) {
@@ -184,12 +198,14 @@ async function run(fn, o) {
   let tc = performance.now(), cardShown = !!o.card, cardAt = o.card ? t0 : 0;
   const auto = setInterval(() => { if (!cardShown && performance.now() - tc > AUTO_CARD) { cardShown = true; cardAt = performance.now(); showCard({ kicker: 'Even geduld', title: o.label || 'Kaasland', theme: o.theme || 'home', tip: undefined }); } }, 100);
   try { await fn(); } catch (e) { console.error('transition', e); }
+  const tb = performance.now();
   try { if (deps.warm) await Promise.race([deps.warm(), wait(IS_PHONE ? 9000 : 6000)]); } catch (e) { /* warm-up is an optimisation */ }
   if (deps.wide) { await frame(); try { deps.wide(); } catch (e) { /* optional */ } } // one draw with a wide lens: what is just off screen compiles and uploads now, not a second after the cover lifts
-  await smoothFrames(FRAME_CAP);
+  const tw = performance.now(), log = await smoothFrames(FRAME_CAP);
   clearInterval(auto);
   if (cardShown) { const min = (o.card && o.card.min) || CARD_MIN, left = Math.max(min - (performance.now() - t0), cardAt + 700 - performance.now()); if (left > 0) await wait(left); } // a card that popped up late still stays long enough to read
   if (o.hold) await wait(o.hold);
+  Object.assign(log, { to: (o.card && o.card.title) || o.label || '', build: Math.round(tb - tc), warm: Math.round(tw - tb), covered: Math.round(performance.now() - t0) }); // ms: the new place built, warmed up, and the cover in all
   phase = 'out'; el.classList.remove('on');
   await wait(FADE_MS);
   if (phase === 'out') { phase = 'idle'; el.classList.remove('card'); }
