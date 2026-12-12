@@ -68,15 +68,15 @@ export function createCrew(deps) {
         m.mood = Math.min(100, m.mood + 3);
       } else if (!m.away) m.mood = Math.max(0, m.mood - Math.max(1, 6 - (m.ethic || 3) + Math.floor(Math.random() * 3))); // mixing all day wears them down: Werkethiek 5 loses 1-3 a day, 1 loses 5-7
     }
-    const R = rota(); R.last = null; R.lastDay = d; // the rest rota (playtest 2026-12-11 T8): the P7 player gave 1-3 days off by hand every day; now the lowest moods under ROTA_BELOW take tonight off, at most 1 in 6 so the mix holds
-    if (R.on) { const c = ensure(), cand = c.map((m, i) => [m, i]).filter(([m]) => !m.away && !m.temp && m.mood < ROTA_BELOW).sort((a, b) => a[0].mood - b[0].mood).slice(0, Math.max(1, Math.floor(c.filter((m) => !m.temp).length / 6))); for (const [, i] of cand) dayOff(i, true); if (cand.length) { R.last = cand.map(([m]) => m.name); out.push(`Rest rota: ${R.last.join(' and ')} take${cand.length > 1 ? '' : 's'} tonight off.`); } }
+    const R = rota(); R.last = null; R.lastDay = d; // the rest rota (playtest 2026-12-11 T8): the P7 player gave 1-3 days off by hand every day; now the lowest moods under ROTA_BELOW take tonight off, at most 1 in ROTA_PER so the mix holds; a napper (under 25) always goes, he mixes half anyway (playtest 2026-12-12 P2: 1 in 6 fell behind from ~10 Naknikim)
+    if (R.on) { const c = ensure(), cand = c.map((m, i) => [m, i]).filter(([m]) => !m.away && !m.temp && m.mood < ROTA_BELOW).sort((a, b) => a[0].mood - b[0].mood); cand.length = Math.min(cand.length, Math.max(1, Math.floor(c.filter((m) => !m.temp).length / ROTA_PER), cand.filter(([m]) => m.mood < 25).length)); for (const [, i] of cand) dayOff(i, true); if (cand.length) { R.last = cand.map(([m]) => m.name); out.push(`Rest rota: ${R.last.join(' and ')} take${cand.length > 1 ? '' : 's'} tonight off.`); } }
     if (out.length && deps.toast) deps.toast('NAKNIKIM', out.join('<br>'), 5.5);
     if (deps.save) deps.save();
   }
   // under 25 a Naknik naps and mixes half; mood above that changes nothing at the table, so the rota waits until just above it: the fewest nights lost (T8)
-  const ROTA_BELOW = 30;
+  const ROTA_BELOW = 30, ROTA_PER = 4;
   function rota() { // on for new saves; an older save gets it on too, with a one-time note (its player was doing this by hand)
-    if (!state.crewRota || typeof state.crewRota !== 'object') { state.crewRota = { on: true }; if (state.crewDay !== undefined && ensure().length) { state.crewRota.newUntil = day() + 3; if (deps.toast) deps.toast('NEW: REST ROTA', `Each night the Naknikim under ${ROTA_BELOW} mood (lowest first, at most 1 in 6) take a day off by themselves. The Dagrapport says who. Switch it off in the Mengkamer's crew mood block.`, 7); } }
+    if (!state.crewRota || typeof state.crewRota !== 'object') { state.crewRota = { on: true }; if (state.crewDay !== undefined && ensure().length) { state.crewRota.newUntil = day() + 3; if (deps.toast) deps.toast('NEW: REST ROTA', `Each night the Naknikim under ${ROTA_BELOW} mood (lowest first, at most 1 in ${ROTA_PER}, and anyone napping under 25) take a day off by themselves. The Dagrapport says who. Switch it off in the Mengkamer's crew mood block.`, 7); } }
     return state.crewRota;
   }
   function rotaHTML() { // the Dagrapport line (js/economy.js reportHTML via reportExtra)
@@ -107,7 +107,7 @@ export function createCrew(deps) {
     const home = c.filter((m) => !m.away), avg = home.length ? Math.round(home.reduce((a, m) => a + m.mood, 0) / home.length) : 0, naps = home.filter((m) => m.mood < 25).length, grumpy = home.filter((m) => m.mood < GRUMPY).length;
     const col = (v) => (v >= 50 ? '#070' : v >= 25 ? '#a60' : '#a00');
     const chip = (m, i) => `<span style="display:inline-block;margin:2px 8px 2px 0;white-space:nowrap">${m.name}${m.temp ? ` <small style="color:#c06000">temp, until day ${m.temp.until}</small>` : ''} <b style="color:${col(m.mood)}">${m.mood}</b> <small>${m.away ? (m.away.kind === 'off' ? 'day off' : 'on an errand') : moodWord(m.mood)}</small>${m.away ? '' : ` <button class="b95" data-dayoff="${i}" title="No mixing tonight, back tomorrow with +35 mood">Day off</button>`}</span>`;
-    const R = rota(), rb = `<button class="b95" data-rota="1" title="Each night the lowest moods under ${ROTA_BELOW} take a day off by themselves, at most 1 in 6">Rest rota: <b>${R.on ? 'on' : 'off'}</b></button>`;
+    const R = rota(), rb = `<button class="b95" data-rota="1" title="Each night the lowest moods under ${ROTA_BELOW} take a day off by themselves, at most 1 in ${ROTA_PER} (anyone napping under 25 always)">Rest rota: <b>${R.on ? 'on' : 'off'}</b></button>`;
     return `<div class="well" style="margin-bottom:8px"><b>Crew mood</b> ${rb} · average <b style="color:${col(avg)}">${avg}</b>${naps ? ` · <b style="color:#a00">${naps} asleep on the sacks: they mix half</b>` : ''}${grumpy ? ` <button class="b95" data-dayoff="grumpy" title="Everyone under ${GRUMPY} skips tonight's mix and comes back tomorrow with +35 mood">Day off for the ${grumpy} under ${GRUMPY}</button>` : ''}<br>${c.map(chip).join('')}<br><small>Mixing every night wears them down (Werkethiek sets how fast). Under 25 a Naknik naps and mixes half. A day off: no mixing tonight, +35 mood tomorrow.${R.on ? ` The rest rota does this each night for whoever drops under ${ROTA_BELOW}.` : ''}</small></div>`;
   }
   function moodBind(body, rerender) {

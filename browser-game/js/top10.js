@@ -144,7 +144,9 @@ export function createTop10(deps) {
       if (!why) { const was = prevS[r.id], dir = was == null ? 'same' : x.s > was * 1.04 ? 'up' : x.s < was * 0.96 ? 'down' : 'same'; why = r[dir][Math.floor(x.R() * r[dir].length)]; }
       return { id: r.id, s: x.s, why };
     });
-    const E = eddyScore(s.kg ? s.kg.n : 0); rows.push({ id: 'eddy', s: E.s, why: E.why.join(' · ') });
+    const E = eddyScore(s.kg ? s.kg.n : 0), nm = state.naam || {}, dam = (nm.done && nm.done.dam) || (nm.job && nm.job.id === 'dam' ? nm.job.done : 0); // naam.onDay finishes the bronze after this runs
+    if (dam && dam <= d && weekOf(dam) >= wk) { E.s = Math.max(E.s, Math.round(Math.max(...rows.map((x) => x.s)) * 1.05)); E.why = ['a bronze on the Dam: every kitchen in Kaasland knows the name']; } // the week he becomes Spice Master of Kaasland the paper doesn't print "slips to number 4" (playtest 2026-12-12 P4)
+    rows.push({ id: 'eddy', s: E.s, why: E.why.join(' · ') });
     const had = s.table.length > 0;
     rows.sort((a, b) => b.s - a.s); rows.forEach((x, i) => { x.pos = i + 1; x.prev = prevPos[x.id] || null; x.nw = !x.prev && (had || x.id === 'eddy'); });
     const me = rows.find((x) => x.id === 'eddy'), was = s.pos || null;
