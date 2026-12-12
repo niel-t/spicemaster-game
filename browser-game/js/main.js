@@ -280,7 +280,7 @@ sun.shadow.bias = -0.0008;
 autoQ.attachSun(sun); // auto-quality steps the map size and how often it is redrawn (js/mobile.js)
 sun.shadow.autoUpdate = false; // the shadow map is redrawn every other frame (the tick sets needsUpdate): half the shadow draw calls. Phones did this first; desktop redrew ~1,600 casters every frame (perf audit A2)
 let shadowTick = 0, incomeLblT = 0, clockTxt = "";
-const rootCull = createRootCull(scene, camera, sun);
+const rootCull = createRootCull(scene, camera, sun, renderer); // + the per-caster shadow cull (playtest 2026-12-12 F2)
 scene.add(sun, sun.target);
 
 // ------------------------------------------------------------------ helpers
