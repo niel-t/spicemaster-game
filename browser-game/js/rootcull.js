@@ -7,7 +7,7 @@
 // Roots holding lights, unculled meshes (sky, water, instanced decals) or spanning more than 70 m are never hidden.
 import * as THREE from '../vendor/three.module.min.js';
 
-export function createRootCull(scene, camera, sun) {
+export function createRootCull(scene, camera, sun, renderer) {
   const info = new WeakMap(), hidden = [], box = new THREE.Box3(), inv = new THREE.Matrix4(), pv = new THREE.Matrix4();
   const camF = new THREE.Frustum(), ball = new THREE.Sphere(), v = new THREE.Vector3();
   let frame = 0, on = true;
@@ -55,5 +55,35 @@ export function createRootCull(scene, camera, sun) {
     stats.hidden = hidden.length;
   }
   function end() { for (let i = 0; i < hidden.length; i++) { hidden[i].visible = true; hidden[i].matrixWorldAutoUpdate = true; } hidden.length = 0; }
-  return { begin, end, stats, get on() { return on; }, set on(b) { on = !!b; } };
+  // (playtest 2026-12-12 F2) the same idea per caster, inside the sun's shadow pass only: a mesh whose shadow cannot land in view
+  // is not drawn into the shadow map. A shadow falls from a caster along the light, so every point it shades lies in the caster's
+  // box swept along the light down to below the ground (the hull of the box and its moved copy); if that hull is outside one plane
+  // of the camera's view, nothing it shades can be seen. fitShadowBox (js/main.js) is a light-space rectangle and three tests
+  // loose bounding spheres, so at home about half the shadow pass was such casters: merged blocks behind the camera, cars, people.
+  // castShadow is off for that pass only (the main pass ignores it) and put back straight after. The map is reused for 2-4 frames,
+  // so the margin is the camera's own travel (and turn, at 25 m) since the last redraw, x1.5, on top of 0.5 m for the soft edge.
+  const plF = new THREE.Frustum(), lc = new THREE.Vector3(), le = new THREE.Vector3(), sv = new THREE.Vector3(), off = [], casters = [];
+  const cp0 = new THREE.Vector3(), cf0 = new THREE.Vector3(), cf = new THREE.Vector3(); let castN = -1, castT = 0, shOn = true;
+  const SH_Y0 = -1.5; // below the lowest ground that takes a shadow (the canal water is at -1.1)
+  function shadowCull(cam) {
+    if (!on || !shOn || cam !== camera || !sun.castShadow) return;
+    if (++castT > 90 || castN !== scene.children.length) { castT = 0; castN = scene.children.length; casters.length = 0; scene.traverse((o) => { if (o.isMesh && o.castShadow && o.frustumCulled !== false) casters.push(o); }); }
+    cf.set(0, 0, -1).transformDirection(cam.matrixWorld); v.setFromMatrixPosition(cam.matrixWorld);
+    const mg = 0.5 + Math.min(6, 1.5 * (v.distanceTo(cp0) + 25 * cf.distanceTo(cf0))); cp0.copy(v); cf0.copy(cf); stats.shMargin = +mg.toFixed(2);
+    pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); plF.setFromProjectionMatrix(pv); const P = plF.planes;
+    sv.copy(sun.target.position).sub(sun.position).normalize(); if (sv.y > -0.2) return; // (world positions: both are scene children)
+    for (let i = 0; i < casters.length; i++) {
+      const o = casters[i]; if (!o.castShadow || !o.visible) continue;
+      let ex, ey, ez; if (o.boundingSphere !== undefined) { if (o.boundingSphere === null) o.computeBoundingSphere(); lc.copy(o.boundingSphere.center); ex = ey = ez = o.boundingSphere.radius; } // skinned and instanced: three's own culling sphere
+      else { const g = o.geometry; if (!g) continue; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; if (b.isEmpty()) continue; b.getCenter(lc); ex = (b.max.x - b.min.x) / 2; ey = (b.max.y - b.min.y) / 2; ez = (b.max.z - b.min.z) / 2; }
+      const m = o.matrixWorld.elements; lc.applyMatrix4(o.matrixWorld);
+      le.set(Math.abs(m[0]) * ex + Math.abs(m[4]) * ey + Math.abs(m[8]) * ez, Math.abs(m[1]) * ex + Math.abs(m[5]) * ey + Math.abs(m[9]) * ez, Math.abs(m[2]) * ex + Math.abs(m[6]) * ey + Math.abs(m[10]) * ez); // the world box around it
+      if (!(le.x < 1e4 && le.y < 1e4 && le.z < 1e4)) continue; const t = Math.max(0, lc.y + le.y - SH_Y0) / -sv.y; let out = false;
+      for (let k = 0; k < 6 && !out; k++) { const n = P[k].normal, r = Math.abs(n.x) * le.x + Math.abs(n.y) * le.y + Math.abs(n.z) * le.z + mg, s0 = n.dot(lc) + P[k].constant; if (Math.max(s0, s0 + t * n.dot(sv)) + r < 0) out = true; }
+      if (out) { o.castShadow = false; off.push(o); }
+    }
+    stats.shCulled = off.length;
+  }
+  if (renderer) { const SM = renderer.shadowMap, draw = SM.render.bind(SM); SM.render = (lights, sc, cam) => { if (SM.enabled && (SM.autoUpdate || SM.needsUpdate) && lights.length === 1 && lights[0] === sun) shadowCull(cam); /* the sun's map only: a lamp's shadow would fall another way */ try { draw(lights, sc, cam); } finally { for (let i = 0; i < off.length; i++) off[i].castShadow = true; off.length = 0; } }; }
+  return { begin, end, stats, get on() { return on; }, set on(b) { on = !!b; }, get shadowCull() { return shOn; }, set shadowCull(b) { shOn = !!b; } }; // shadowCull: test hook (S.rootCull.shadowCull = false)
 }
