@@ -271,12 +271,16 @@ let LO = false, REC = null, RI = 0;
 const lo = () => IS_PHONE || LO;
 const share = (f) => { if (!REC) return f(); if (!LO) { const m = f(); REC.push(m); return m; } return REC[RI++] || f(); }; // the twin gets the full build's materials, in creation order
 export const VAN_LOD_M = 17; // camera distance (m) past which the coarse twin is drawn: on foot by the van ~15 m, the chase cam 18-20 m
+export const VAN_LOD_CHASE_M = 11; // at the wheel the chase cam sits 14.7-15.9 m off, under VAN_LOD_M, so the 48k model was always drawn (63% of a snelweg frame): there the switch comes nearer (playtest 2026-12-12 F1)
+let lodM = VAN_LOD_M, lodHook = false;
+export function vanLodChase(on) { lodM = on ? VAN_LOD_CHASE_M : VAN_LOD_M; }
 function vanLOD(THREE, build) {
   if (IS_PHONE) return build();
   let hi, low; REC = []; RI = 0;
   try { hi = build(); LO = true; low = build(); } finally { LO = false; REC = null; }
   const L = new THREE.LOD(); L.addLevel(hi, 0); L.addLevel(low, VAN_LOD_M, 0.06);
-  L.userData = hi.userData; hi.userData = {}; low.userData = {}; // paint, livery, size, engine: on the root only (setLivery walks every userData.livery)
+  L.userData = hi.userData; hi.userData = {}; low.userData = { vanLow: true }; // paint, livery, size, engine: on the root only (setLivery walks every userData.livery)
+  if (!lodHook) { lodHook = true; const up = THREE.LOD.prototype.update; THREE.LOD.prototype.update = function (cam) { const l = this.levels[1]; if (l && l.object.userData.vanLow) l.distance = lodM; return up.call(this, cam); }; } // vanLodChase() moves the switch for every van, the district's oof.clone(true) too (a per-instance update would not survive clone)
   return L;
 }
 // helpers bound to one van group
