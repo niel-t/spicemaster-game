@@ -29,7 +29,7 @@ import { makeSloep, makeTourBoat, makeArk, makeBarge, rockBoat, PAL } from './bo
 import { signFace } from './livery.js'; // the warehouse sign follows the van's brand // shared van and street cars
 import { createNaad } from './naad.js'; // (2026-12-09) the seam: the snelweg network stitched onto the towns and the home kade, no loading card
 import { createRit } from './rit.js'; // every drive in the Oofmobiel, in 3D: the home street, then the ring road to the district
-import { createEconomy, rankOf, CLIENTS, BLENDS, NAK_BY_RANK } from './economy.js';
+import { createEconomy, rankGated, CLIENTS, BLENDS, NAK_BY_RANK } from './economy.js';
 import { createHeists } from './heist.js'; // Nachtklussen: the Plannenbord, tools and the fence
 import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, errands
 import { setPlaces as setMapPlaces } from './kaasgeo.js';
@@ -2178,7 +2178,7 @@ const RAID_TIPS = ['mission', 'shield', 'remix', 'heist', 'siege', 'nv', 'nade',
 const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(ffocus && ffocus.on && k !== 'mission' && k !== 'shield') || /* the first raid's controls come before the fight, not after it (gameplay audit G4) */ !!(mission.active && !RAID_TIPS.includes(k)) || !!(oofDrive.active && oofDrive.pol.on); } catch (e) { return false; } }, away: () => { try { return !!(state.inDialogue || choiceOpen || (mission.invOpen && mission.invOpen()) || (hub && hub.isOpen())); } catch (e) { return false; } } }); // a dialogue or choice is up, or the Inventory / Overzicht (the tip opened over them: playtest U5): the tip card waits (choiceOpen is declared further down)
 const tutorial = createTutorial({ state, econ, toast, beep, save: () => writeSave(), dialogue, choice, objective: () => updateObjective(), guided: () => !!(guide && guide.on()), refresh: () => { if (state.inPC && pcMode === 'pc' && $('pc').style.display === 'block') renderPC(); } });
 const stall = createSpiceStall({ state, econ, haggle, addMoney, toast, save: () => writeSave() });
-const rankNow = () => rankOf(econ.ensure().rep).i;
+const rankNow = () => econ.rank().i; // the story-gated rank (T1 A3): every rank gate reads this one
 // the slow hustle: the new PC tabs open along the way, not all at the start
 const UNLOCK = {
   werk: { ok: () => (econ.feat('werk') && econ.has('opknappen')) || !!(state.ws && (state.ws.built || state.ws.repaired)), why: 'De Werkplaats comes in Act 3: finish the Noshgey Kariot, then go and see Monteur Mo under the railway.' }, // 2026-11-29: Henk's repair table comes first, in Act 2
@@ -2241,7 +2241,7 @@ const kd = createKaasdows({ $, beep, programs: pcPrograms, afterIcons: (el, prog
   help: (tab) => { if (!(tab && tips.again('tab:' + tab))) kd.msg('Kaasdows Help', 'Click (or tap) an icon on the desktop, or pick a program from the green <b>start</b> button. The <b>×</b> closes a window, <b>_</b> tucks it away on the taskbar. Log off with the red button bottom-right, or <b>Esc</b>.'); } });
 pcHelp = createPcHelp({ potjes: () => potjes, naam: () => naam, tender: () => (contracten ? contracten.todo() : null), state, econ, willem: () => { if (!stations || !econ.feat('inkoop') || !(loods && loods.has('hal'))) return null; const k = stations.ensure().inkoop; return k.willem ? null : { pc: !!k.pc, cost: (k.pc ? 0 : INKOOP_PC_COST) + WILLEM_COST }; }, // Willem de Inkoper not hired yet, once he can be (playtest 2026-12-10 T5)
    open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
-  bills: () => bills, garage: () => garage, loods: () => loods, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = rankOf(econ.ensure().rep); return { name: r.name, next: r.next ? r.next[1] : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
+  bills: () => bills, garage: () => garage, loods: () => loods, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = econ.rank(); return { name: r.name, next: r.next ? r.next[1] : null, wait: r.wait ? r.wait.act : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
 $('pcmedia').innerHTML = KD_ICONS.media; $('pcmedia').onclick = (e) => { e.stopPropagation(); kd.open('media'); }; // the tray note while music plays
 function openPC(tab = 'sell', mode = 'pc') { if (mission && mission.active) { toast(tab === 'map' ? 'NO MAP IN A RAID' : 'NOT DURING A RAID', 'Kaasdows waits at home. Finish the job or leave in the van.', 1.8); return; } // the PC opened under the raid HUD and closing it put the street objective back (playtest B2)
   if (verhaal) verhaal.defer(); if (top10) top10.defer(); // a chapter or Top 10 card waits until the PC is shut instead of sitting on top of it (playtest 2026-12-10 U4)
@@ -2436,7 +2436,7 @@ function checkPara() { // Kasbah al Gara has fallen: the Paravim are settled (no
 const ACT3_BONUS = 20000 * M;
 function checkAct3() { // Kardemomdok has fallen: the Abdavissies are finished; De Abdavis's files point to De Gouden Molen
   if (state.act3 || !owns('kardemomdok') || (mission && mission.active)) return false;
-  state.act3 = true; addMoney(ACT3_BONUS); if (verhaal) verhaal.closing('abd');
+  state.act3 = true; addMoney(ACT3_BONUS); if (verhaal) verhaal.closing('abd'); econ.rankCheck(true); // banked rep: Spice Master lands today (T1 A3)
   toast('THE ABDAVISSIES ARE FINISHED', `De Duistere Dokken are yours. Bonus: W ${ACT3_BONUS.toLocaleString('nl-NL')}. De Abdavis's files: he bought Dad's empire through the Lampas and the Noshgey, and the recipe was never his. It's in a windmill on an island in the river. Next: De Gouden Molen.`, 11);
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
@@ -2444,7 +2444,7 @@ function checkAct3() { // Kardemomdok has fallen: the Abdavissies are finished; 
 const ACT2_BONUS = 15000 * M;
 function checkAct2() { // the Commune has fallen: the Noshgey Kariot are finished, and Eddy holds his dad's first notebook page
   if (state.act2 || !owns('speltpolder') || (mission && mission.active)) return false;
-  state.act2 = true; addMoney(ACT2_BONUS); if (verhaal) verhaal.closing('nosh');
+  state.act2 = true; addMoney(ACT2_BONUS); if (verhaal) verhaal.closing('nosh'); econ.rankCheck(true); // banked rep: Kruidenbaron lands today (T1 A3)
   if (!state.rasCall && phone) { state.rasCall = 1; phone.callRas(); } // the Paravim want their money: De Zandwijk opens
   toast('THE NOSHGEY KARIOT ARE FINISHED', `Hipsterheuvel is yours. Bonus: W ${ACT2_BONUS.toLocaleString('nl-NL')}. In the chest: a page from Dad's notebook. "De Gouden Mix begint waar de schepen aanleggen." Next: the Abdavissies in De Duistere Dokken.`, 10);
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
@@ -3013,7 +3013,7 @@ function applySave(d) {
 let savedGame = readSave();
 // ---- start menu: Continue / New Game / Controls / Music / Credits (mouse, keyboard, controller and touch)
 let titleView = 'main', titleSel = 0;
-const districtSummary = (st) => (st.econ && st.econ.rep ? ` · ${rankOf(st.econ.rep).name}` : '') + (st.district1 ? ' · Kipkruidenkwartier is yours' : ((n) => (n ? ` · ${n}/3 of Kipkruidenkwartier` : ''))(['spekbuurt', 'kroketkade', 'uitjesbuurt'].filter((id) => (st.owned && st.owned[id]) || (id === 'spekbuurt' && st.spekbuurt)).length));
+const districtSummary = (st) => (st.econ && st.econ.rep ? ` · ${rankGated(st.econ.rep, st, st.econ.rankFloor ?? 4).name}` : '') + (st.district1 ? ' · Kipkruidenkwartier is yours' : ((n) => (n ? ` · ${n}/3 of Kipkruidenkwartier` : ''))(['spekbuurt', 'kroketkade', 'uitjesbuurt'].filter((id) => (st.owned && st.owned[id]) || (id === 'spekbuurt' && st.spekbuurt)).length));
 const titleItems = () => titleView === 'confirm' ? [['no', 'Nee, terug'], ['yes', 'Ja, opnieuw beginnen']]
   : titleView === 'controls' || titleView === 'credits' ? [['back', 'Terug']]
   : [...(savedGame ? [['cont', 'Continue']] : []), ['new', 'New Game'], ['controls', 'Controls'], ['music', 'Music'], ['fonts', 'Lettertype'], ['credits', 'Credits']];
@@ -4555,7 +4555,7 @@ function afterDrive(res, id = null, k = 'lampas') {
   writeSave(); updateObjective();
 }
 deviceHints();
-npcs = initNpcs({ tutorial, THREE, scene, makePerson: (o) => makePS2Person(lookFromPerson(o, HEADS), { scale: o.scale, scene }), addInteract, dialogue, choice, toast, state, econ, player, addMoney, animate, solid, owns, mission, sit, rankOf, save: () => writeSave(), debrief: (w) => !!(activists && activists.debrief(w)) || !!(blokaas && blokaas.debrief(w)) });
+npcs = initNpcs({ tutorial, THREE, scene, makePerson: (o) => makePS2Person(lookFromPerson(o, HEADS), { scale: o.scale, scene }), addInteract, dialogue, choice, toast, state, econ, player, addMoney, animate, solid, owns, mission, sit, save: () => writeSave(), debrief: (w) => !!(activists && activists.debrief(w)) || !!(blokaas && blokaas.debrief(w)) });
 // the kantoor's koffieautomaat (2026-12-06): E for a cup. No crew mood (that is the koffiehoek's, after De Hal); Shooki has an opinion
 { const SHOOKI_COFFEE = ['Bro, the yellow mug is mine. Since 2019.', 'Douwe Kaasberts. Real coffee for real businessmen.', 'Two sugars, bro. Life is bitter enough with the Lampas.', 'Take the blue one, the red one has a crack. I sold the good ones.', 'You make one for me too? Respect. Family.'];
   let cd = 0;
@@ -4625,7 +4625,7 @@ addInteract({ pos: () => (inricht.active() ? new THREE.Vector3(0, -99, 0) : lood
 HOME_DOORS[1] = { x: -38.5, z: -60.42, facade: true, stand: { x: -38.5, z: -59.7 }, face: 0 };
 HOME_DOORS[2] = { x: -262, z: -6.42, facade: true, stand: { x: -262, z: -5.7 }, face: 0 };
 woning = createWoning({ paper: { ok: () => UNLOCK.krant.ok(), unread: () => world.unread(), open: () => openPC('krant') }, placeKluis: (x, z) => mission.placeKluis(x, z), endDay: () => endDay(), hokDoor: (open) => { hokDoorSolid.off = open; hokDoor.leaf.visible = !open; hokDoor.pl.material.map = open ? hokDoor.plOpen : hokDoor.plShut; hokDoor.pl.material.needsUpdate = true; },
-  vanStand: () => ({ x: oof.position.x, z: oof.position.z + 1.9 }), THREE, scene, box, cyl, lam, canvasTex, signTex, solid, solids, addInteract, player, state, econ, rankOf, addMoney, toast, dialogue, choice, beep, music, repaint,
+  vanStand: () => ({ x: oof.position.x, z: oof.position.z + 1.9 }), THREE, scene, box, cyl, lam, canvasTex, signTex, solid, solids, addInteract, player, state, econ, addMoney, toast, dialogue, choice, beep, music, repaint,
   save: () => writeSave(), setBounds: (b) => { BOUNDS.cur = b; }, openPC: (tab) => openPC(tab), doors: HOME_DOORS,
   snapCam: () => { const inH = roomCam(), k = inH ? [inH.camHeight(), inH.camHeight() * 0.43] : [CAM_H[0], CAM_H[1]], f = inH ? inH.camFocus(player.position) : player.position.clone(); camPos.copy(f).add(new THREE.Vector3(0, k[0] * zoom, k[1] * zoom)); camLook.copy(f).setY(0.8); }, inWarehouse: () => isInside(player.position), blocked: () => mission.active,
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen),
@@ -4698,7 +4698,7 @@ blokaas = createBlokaas({ letter: (n, l) => cjibPost && cjibPost.issue('blokaas'
 const startLevel = (id) => { if (!['russian', 'free'].includes(state.step)) state.step = 'free'; if (!state.kit.includes('maboota')) giveMaboota(); closePC(); mission.enter(id); };
 const ownTerritories = (...ids) => { for (const id of ids) mission.setOwned(id); updateObjective(); writeSave(); };
 vandaag = createVandaag({ potjes: () => potjes, state, econ, rank: () => rankNow(), tutorial: () => tutorial.active(), unlocked: (t) => (UNLOCK[t] ? UNLOCK[t].ok() : true) && onDesk(t), klusOpen: () => !!winkels && Object.keys(winkels.JOBS).some((b) => !((state.winkels || {}).jobs || {})[b]),
-  rep: (id) => brep.get(id), wear: () => garage.ensure().wear, owing: () => bills.owing(), addMoney, addRep: (n) => { econ.ensure().rep += n; if (n === 5 && stats) stats.add('goals'); }, toast, beep, save: () => writeSave(),
+  rep: (id) => brep.get(id), wear: () => garage.ensure().wear, owing: () => bills.owing(), addMoney, addRep: (n) => { econ.addRep(n); /* through addRep: the rank-up toast and the story gate (T1 A3; it wrote e.rep directly) */ if (n === 5 && stats) stats.add('goals'); }, toast, beep, save: () => writeSave(),
   isTouch: () => document.body.classList.contains('touch'), extra: () => (verhaal ? `<div class="vd-story">${verhaal.line(true)}</div>` : '') + (top10 ? top10.vandaagHTML() : ''),
   hidden: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || (buurt && buurt.isOpen()) });
 const TAB_NEW = { potjes: "Eddy's Potjes: put your blends in jars and get them onto the shelves of Kaasland's supermarkets. Build the Potjeslijn in De Overkapping first.", wijzer: 'The Wegwijzer: how the whole trade fits together, with your own numbers, and what to do next.', garage: 'Garage Mo: trade up the Oofmobiel, fit add-ons, and get the wear fixed.', werk: 'The Werkplaats: buy broken machines, fix them up and sell them on.', krant: 'Krant voor het Kaasvolk: the weather, the market and the street, every morning.',
@@ -4794,10 +4794,10 @@ hub = createHub({ verhaal: () => verhaal, THREE, state, econ, world: () => world
   inPCTab: () => (state.inPC && pcTab ? (icons.find(([id]) => id === pcTab) || [, , ''])[2] : '') });
 ui.money.addEventListener('click', (e) => { e.stopPropagation(); if (hub.show('geld')) beep(700, 0.03, 'triangle', 0.02); });
 stats = createStats({ state, econ, addMoney, toast, beep, save: () => writeSave(), jobsDone: () => Object.values((state.winkels || {}).jobs || {}).filter((j) => j && j.done).length, maxHearts: () => (stam ? stam.maxHearts() : 0), maxRep: () => (brep ? Math.max(...brep.BUURTEN.map((b) => brep.get(b.id))) : 0) });
-top10 = createTop10({ state, econ, stats: () => stats, world: () => world, rank: () => rankNow(), rankName: () => rankOf(econ.ensure().rep).name, owns, blokaas: () => state.blokaas, owing: () => (bills ? bills.owing() : 0),
+top10 = createTop10({ state, econ, stats: () => stats, world: () => world, rank: () => rankNow(), rankName: () => econ.rank().name, owns, blokaas: () => state.blokaas, owing: () => (bills ? bills.owing() : 0),
   held: (g) => (g === 'lampas' ? [...D1, ...LAMPAS] : g === 'noshgey' ? NOSH : g === 'abdavissies' ? ABD : g === 'paravim' ? PARA : []).filter(([, id]) => owns(id)).length,
   brepAvg: () => { const L = brep.BUURTEN.filter((b) => !b.show || b.show(state)); return L.reduce((a, b) => a + brep.get(b.id), 0) / Math.max(1, L.length); },
-  addMoney, addRep: (n) => { econ.ensure().rep += n; }, toast, beep, save: () => writeSave(), eligible: () => !!state.table && state.step === 'free' && !tutorial.active(),
+  addMoney, addRep: (n) => econ.addRep(n), toast, beep, save: () => writeSave(), eligible: () => !!state.table && state.step === 'free' && !tutorial.active(),
   busy: () => state.inDialogue || choiceOpen || state.inPC || pcShown() || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()), openKrant: () => openPC('krant') });
 stam = createStamklanten({ state, econ, addMoney, toast, save: () => writeSave(), onServed: (n) => stats.add('stam', n), onHappy: () => brep.add('kade', 0.3) });
 klok = createKlok({ state, toast, save: () => writeSave(), running: () => !mission.active && !tripOn() && !state.inPC && !state.inDialogue && !choiceOpen && !isPaused(), onTime: (t) => { if (world) world.setTime(t); } });

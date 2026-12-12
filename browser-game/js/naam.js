@@ -6,7 +6,7 @@
 // all 14 projects done). Five dear legacy projects, in order, open on Act 3 (not a rank); their rep toward Spice Master is 4.000
 // in all (RANKS pays for it), after Spice Master each gives a legacy star instead, and the last ends on the closing card.
 // deps: state, econ, rank() index, addMoney(n, el), toast(t, txt, s), save(), beep?, endCard(card)
-import { RANKS, NAK_BY_RANK } from './economy.js';
+import { RANKS, NAK_BY_RANK, RANK_ACT } from './economy.js';
 import { M } from './schaal.js';
 // THE TABLE (retune here). cost in W / M (x M below, like the Loods), rep paid on completion, days to build.
 // Tier rep in all 1.600 / 3.400 / 5.000 / 4.000: under half the gap with the T1 A2 RANKS 7.000 / 24.000 / 48.000 (gaps 6.500 / 17.000 / 24.000).
@@ -104,7 +104,7 @@ export function createNaam(deps) {
       }
       h += '</table>';
     }
-    if (RANKS[r + 1] && r + 1 <= 3) { const nx = PROJECTS.filter((p) => p.tier === r + 1); h += `<div class="well" style="margin-top:6px"><small>${nx.length} more projects open at ${RANKS[r + 1][1]} (+${nx.reduce((a, p) => a + p.rep, 0).toLocaleString('nl-NL')} rep in all).</small></div>`; }
+    if (RANKS[r + 1] && r + 1 <= 3) { const nx = PROJECTS.filter((p) => p.tier === r + 1); h += `<div class="well" style="margin-top:6px"><small>${nx.length} more projects open at ${RANKS[r + 1][1]}${RANK_ACT[r + 1] && !state[RANK_ACT[r + 1].k] && !(state.ngp | 0) ? ` (and ${RANK_ACT[r + 1].act} done)` : ''} (+${nx.reduce((a, p) => a + p.rep, 0).toLocaleString('nl-NL')} rep in all).</small></div>`; }
     if (r >= 3 && !act3()) h += `<div class="well" style="margin-top:6px"><small>${T4.length} Nalatenschap (legacy) projects open after Act 3, the Abdavissies: the big money goals of Kaasland.</small></div>`;
     return h;
   }

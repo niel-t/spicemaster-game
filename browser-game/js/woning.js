@@ -77,7 +77,7 @@ const P = { saff: 0xe8a33d, turm: 0xd9a21b, papr: 0xb83a1e, cumin: 0x6a4a2a, car
 const ROOM_Z = -72, ROOM_X = [-40, 0, 40];
 const HOK = { x: 4.15, z: -18.5 }, HOK_DOOR = 1.9; // Het Hok on the street map (6 x 5 m behind the parking); the door from the shed at local z 1.9 (world z -16.6)
 
-// deps: THREE, scene, box, cyl, lam, canvasTex, signTex, solid, solids, addInteract, player, state, econ, rankOf, addMoney, toast,
+// deps: THREE, scene, box, cyl, lam, canvasTex, signTex, solid, solids, addInteract, player, state, econ, addMoney, toast,
 // dialogue, choice, beep, save, repaint(player, look), music, setBounds(b), busy(), openPC(tab), doors: [{x,z,face,stand}] per home
 export function createWoning(deps) {
   const { THREE, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, econ } = deps;
@@ -96,7 +96,7 @@ export function createWoning(deps) {
     if (!state.tins || typeof state.tins !== 'object') state.tins = {};
     return e;
   }
-  const rank = () => deps.rankOf(econ.ensure().rep).i;
+  const rank = () => econ.rank().i; // story-gated (T1 A3)
   const owned = (k, tier = ensure().home) => { const it = FURN.find((f) => f.k === k); return it && it.global ? !!ensure().glob[k] : !!ensure().furn[tier][k]; };
   const itemFor = (it, tier) => (it.global ? it.t[0] : it.t[tier]);
   const outfitOK = (k) => { const o = OUTFITS[k]; return !!o && (o.shop ? !!(state.kaaskorf && state.kaaskorf.owned && state.kaaskorf.owned[k.replace(/^kk_/, '')]) : o.act ? !!state[o.act] : rank() >= (o.rank || 0)); }; // (shop: bought at De Kaaskorf, js/kaaskorf.js)

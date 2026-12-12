@@ -5,8 +5,8 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 // built on the same character engine as the rest of the cast (makePerson in main.js).
 
 export function initNpcs(d) {
-  const { tutorial, THREE, scene, makePerson, addInteract, dialogue, choice, toast, state, econ, player, addMoney, animate, solid, owns, mission, sit, rankOf } = d;
-  const rank = () => rankOf(econ.ensure().rep).i;
+  const { tutorial, THREE, scene, makePerson, addInteract, dialogue, choice, toast, state, econ, player, addMoney, animate, solid, owns, mission, sit } = d;
+  const rank = () => econ.rank().i; // story-gated (T1 A3)
   const met = (id) => !!(state.npcs && state.npcs[id]);
   const meet = (id) => { state.npcs = state.npcs && typeof state.npcs === 'object' ? state.npcs : {}; state.npcs[id] = true; };
   const rnd = (a) => a[Math.floor(Math.random() * a.length)];

@@ -118,7 +118,7 @@ async function dialogue(p) { // click through talk; a chapter card or night talk
 
 const summary = (p) => p.evaluate(async () => {
   const S = window.__sme, st = S.state, e = st.econ || {}, m = S.mission;
-  let rank = null; try { rank = (await import('/js/economy.js')).rankOf(e.rep).name; } catch (x) { /* rankOf is a module export, not on S.econ */ }
+  let rank = null; try { rank = S.econ.rank ? S.econ.rank().name : (await import('/js/economy.js')).rankOf(e.rep).name; } catch (x) { /* econ.rank() is the story-gated rank (T1 A3); older trees only have the rankOf export */ }
   return { step: st.step, day: e.day, money: st.money, rep: Math.round(e.rep || 0), rank, raids: st.raids, owned: Object.keys(st.owned || {}).length, naknik: st.naknik, inDialogue: !!st.inDialogue, raid: m && m.active ? { alive: (m.enemies || []).filter((e) => e.userData.foe && e.userData.foe.alive).length } : null };
 });
 
