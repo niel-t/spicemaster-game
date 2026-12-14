@@ -1327,7 +1327,7 @@ export function initMission(ctx) {
   screenEl.addEventListener('click', (e) => {
     const btn = e.target.closest('.btn[data-act]'); if (!btn || !M.active) return;
     e.stopPropagation();
-    if (btn.dataset.act === 'retry') { if (DEF ? P.dead : !ownsLevel(LV.id)) resetFloor(); } else if (btn.dataset.act === 'giveup') { if (DEF && P.dead) defendEnd(false); } else grab();
+    if (btn.dataset.act === 'retry') { if (retryOk()) resetFloor(); } else if (btn.dataset.act === 'home') deadHome(); else if (btn.dataset.act === 'giveup') { if (DEF && P.dead) defendEnd(false); } else grab();
   });
 
   // ================================================================== INVENTORY (I)
@@ -1508,7 +1508,7 @@ export function initMission(ctx) {
     for (const c of HS.cones) root.remove(c); HS.cones.length = 0;
     if (HS.safe) root.remove(HS.safe.g); if (HS.special) root.remove(HS.special.g); for (const dc of HS.docs || []) root.remove(dc.g);
     stealthClear();
-    Object.assign(HS, { bag: [], banked: [], cash: 0, alarm: 0, loud: false, safe: null, special: null, pick: 0, quietShots: 0, kos: 0, lit: 1, fixT: 0, failed: false });
+    Object.assign(HS, { bag: [], banked: [], cash: 0, alarm: 0, loud: false, safe: null, special: null, pick: 0, quietShots: 0, kos: 0, lit: 1, fixT: 0, failed: false, died: false });
     nightVision(false); spySuit(!!HEIST); storey = -1;
     if (!HEIST) { if (NIGHT()) nightSetup(); return; }
     stealthSetup();
@@ -1669,7 +1669,7 @@ export function initMission(ctx) {
   function heistVan() { // at the Oofmobiel: stash the bag, or drive home with the haul
     const inBag = HS.bag.filter((x) => x !== '-');
     if (inBag.length) { HS.banked.push(...inBag); HS.bag.length = 0; toast('IN THE VAN', `Stashed. ${HS.banked.length} item(s) in the Oofmobiel. Go back for more, or drive home.`, 2.5); sfx('pick'); heistHud(); return; }
-    const res = { docs: HS.banked.filter((x) => String(x).startsWith('doc:')).map((x) => x.slice(4)), crates: HS.banked.filter((x) => x === 'crate').length, grill: HS.banked.includes('grill'), book: HS.banked.includes('book'), seeds: HS.banked.filter((x) => x === 'seeds').length, seedsOf: (HS.seeds || []).length, smokkel: HS.banked.filter((x) => x === 'smokkel').length, bugs: HS.bugs.filter((b) => b.done).length, bugsOf: HS.bugs.length, kos: HS.kos, dark: HS.dark, cash: HS.cash, loud: HS.loud, alarm: Math.round(HS.alarm), kills: R.kills, ghost: !HS.loud && R.kills === 0 && HS.alarm < 35, level: LV.id, title: HEIST.title, kind: HEIST.kind || 'kratten', failed: HS.failed };
+    const res = { docs: HS.banked.filter((x) => String(x).startsWith('doc:')).map((x) => x.slice(4)), crates: HS.banked.filter((x) => x === 'crate').length, grill: HS.banked.includes('grill'), book: HS.banked.includes('book'), seeds: HS.banked.filter((x) => x === 'seeds').length, seedsOf: (HS.seeds || []).length, smokkel: HS.banked.filter((x) => x === 'smokkel').length, bugs: HS.bugs.filter((b) => b.done).length, bugsOf: HS.bugs.length, kos: HS.kos, dark: HS.dark, cash: HS.cash, loud: HS.loud, alarm: Math.round(HS.alarm), kills: R.kills, ghost: !HS.loud && !HS.died && R.kills === 0 && HS.alarm < 35, died: !!HS.died, level: LV.id, title: HEIST.title, kind: HEIST.kind || 'kratten', failed: HS.failed };
     const done = HEIST.onEnd; exit(); if (done) setTimeout(() => done(res), 600);
   }
 
@@ -1997,6 +1997,16 @@ export function initMission(ctx) {
   Object.defineProperty(M, 'remix', { get: () => REMIX, enumerable: true });
   const R = { score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, hitShots: 0, unseen: 0, taken: 0, time: 0, cleared: false, results: false, ammoAtStart: {}, poolAtStart: {}, lootAtStart: 0, lastOneShown: false };
   const saved = {};
+  // the death screen (playtest 2026-12-14): on a joint you own (a remix, a revisit) or in a heist RETRY did nothing, and the
+  // screen hides the touch pause button, so the tablet was stuck. Now a remix retries (resetFloor re-places it), a heist never
+  // retries (resetFloor keeps the bag and the alarm), and every raid but a siege can drive home from here.
+  const retryOk = () => (DEF ? P.dead : !HEIST && (!!REMIX || !ownsLevel(LV.id)));
+  const homeOk = () => !DEF && (!!HEIST || !!REMIX || ownsLevel(LV.id));
+  function deadHome() {
+    if (!P.dead || !M.active || DEF || !homeOk()) return;
+    P.dead = false; P.hp = Math.max(1, P.maxhp); // Eddy comes round in the van: the street never sees a dead player
+    if (HEIST) { HS.bag.length = 0; HS.died = true; heistVan(); } /* no ghost bonus for a run that ended on the floor */ else exit(); // the heist: what is in the van still counts, the bag stays behind
+  }
   function resetFloor() {
     cancelArrive(); // a restart never replays the drive in
     const done = ownsLevel(LV.id) && !REMIX;
@@ -2497,7 +2507,7 @@ export function initMission(ctx) {
     bloodBurst(player.position, dir, 60, 5); floorDecal(player.position.x + dir[0] * 0.3, player.position.z + dir[1] * 0.3, 1.4, Math.random() * 6);
     sfx('splat'); sfx('die'); FX.flash = 0.5; FX.flashC = '204,0,13'; shake(0.6); hud();
     const by = { bat: 'Beaten with a honkbalknuppel.', makarov: 'Shot with a Makarov.', shotgun: 'Blown away by a sawn-off.', pump: 'Blown away by a pump shotgun.', smg: 'Sprayed by an Uzi.', m16: 'Cut down by an M16.', revolver: 'Shot with a .357.', dual: 'Shot by dual 9mms.', goldak: 'Golden AK. Very shiny, very dead.', fists: `Punched out by a ${(LV && LV.factionName) || 'Lampas'}.`, boom: P.boomBy || 'Too close to a red barrel.', hazard: (LV && LV.hazard && LV.hazard.death) || 'Burnt.' , machete: 'Cut down with a machete.', scimitar: "Ras al Gara's scimitar. Quick, at least." }[cause] || `Killed by the ${(LV && LV.factionName) || 'Lampas'}.`;
-    setTimeout(() => { if (P.dead && M.active) showScreen(`<div class="big red">JE BENT DOOD</div><div class="hint" style="color:#ffb3bd">${by}</div>${DEF ? `<div class="hint">The ${DEF.faction || 'Lampas'} still want the warehouse. Hold it from wave 1 again, every Naknik back under his table, or let them have it.</div><div class="btn" data-act="retry">RETRY THE SIEGE · ${glyph('Backspace')}</div><div class="btn" data-act="giveup">GIVE UP THE WAREHOUSE · ${glyph('Esc')}</div>` : `<div class="hint">${facTip(((tl) => tl[Math.floor(Math.random() * tl.length)])([...TIPS, ...(LV.text.tips || [])]), LV.factionName)}</div><div class="btn" data-act="retry">RETRY · ${glyph('Backspace')}</div>`}`); }, 900); // a siege is retried too (B4); giving up keeps the old loss
+    setTimeout(() => { if (P.dead && M.active) showScreen(`<div class="big red">JE BENT DOOD</div><div class="hint" style="color:#ffb3bd">${by}</div>${DEF ? `<div class="hint">The ${DEF.faction || 'Lampas'} still want the warehouse. Hold it from wave 1 again, every Naknik back under his table, or let them have it.</div><div class="btn" data-act="retry">RETRY THE SIEGE · ${glyph('Backspace')}</div><div class="btn" data-act="giveup">GIVE UP THE WAREHOUSE · ${glyph('Esc')}</div>` : `<div class="hint">${facTip(((tl) => tl[Math.floor(Math.random() * tl.length)])([...TIPS, ...(LV.text.tips || [])]), LV.factionName)}</div>${retryOk() ? `<div class="btn" data-act="retry">${REMIX ? 'RETRY THE REMIX' : 'RETRY'} · ${glyph('Backspace')}</div>` : ''}${homeOk() ? `<div class="btn" data-act="home">${HEIST ? (HS.banked.length ? 'DRIVE HOME · lose the bag, keep the van' : 'DRIVE HOME · empty-handed') : 'DRIVE HOME'}${inputMode() === 'touch' ? '' : ' · ' + glyph('Escape')}</div>` : ''}`}`); }, 900); // a siege is retried too (B4); giving up keeps the old loss
   }
 
   // ================================================================== RESULTS (Neon Vice grade: score vs. 700 per enemy)
@@ -2610,8 +2620,8 @@ export function initMission(ctx) {
       return;
     }
     if (ARR) { stop(); if (['KeyE', 'Space', 'Enter', 'Escape', 'Backspace'].includes(e.code) && performance.now() - ARR.t0 > 450) endArrive(); return; }
-    if (e.code === 'Backspace') { stop(); if (DEF ? P.dead : !ownsLevel(LV.id)) resetFloor(); return; } // a siege restarts only from its death screen (canRestart hides OPNIEUW in one)
-    if (P.dead) { stop(); if (DEF && e.code === 'Escape' && !e.repeat) defendEnd(false); return; }
+    if (e.code === 'Backspace') { stop(); if (retryOk()) resetFloor(); return; } // a siege restarts only from its death screen (canRestart hides OPNIEUW in one)
+    if (P.dead) { stop(); if (e.code === 'Escape' && !e.repeat) { if (DEF) defendEnd(false); else deadHome(); } return; }
     if (e.code === 'KeyR') { stop(); if (!e.repeat) reloadInput(); return; }
     if (e.code === 'KeyG') { stop(); if (!e.repeat) { if (NADE_ORDER.some((k) => state.nades[k] > 0)) held.nade = true; else popup(player.position, 'NO GRENADES', '#e46a4c'); } return; }
     if (e.code === 'KeyQ') { stop(); if (!e.repeat) { const have = NADE_ORDER.filter((k) => state.nades[k] > 0); if (have.length) { state.nadeSel = have[(have.indexOf(nadeSel()) + 1) % have.length]; popup(player.position, NADES[state.nadeSel].name, '#e9d8b8'); hud(); } } return; }
@@ -3391,9 +3401,9 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
     return { nades: have.reduce((n, k) => n + state.nades[k], 0), nade: have.length ? NADES[nadeSel()].name : '', types: have.length, plate: P.armourT === 'carrier' && state.spares > 0 && P.armor < ARMOUR.carrier.plates && !(P.plateT > 0) };
   }, enumerable: true });
   Object.defineProperty(M, 'nvOK', { get: () => !!(M.active && ((HEIST && HEIST.nv) || state.gear.nvg)), enumerable: true });
-  Object.assign(M, { enter, exit, update, street, melee, meleeAim, threat: () => Math.max(0, threatK), cameraFor, hitstop, onBuy, frozen: () => P.dead || R.results || !!ARR, siegeDown: () => !!DEF && P.dead && !DS.over, arriving: () => !!ARR, aiming: () => M.active, invOpen: () => invOpen, openInv, closeInv,
+  Object.assign(M, { enter, exit, update, street, melee, meleeAim, threat: () => Math.max(0, threatK), cameraFor, hitstop, onBuy, frozen: () => P.dead || R.results || !!ARR, siegeDown: () => M.active && P.dead && (DEF ? !DS.over : homeOk()), /* any death screen with a way out owns Esc (input.js), not only a siege's */ arriving: () => !!ARR, aiming: () => M.active, invOpen: () => invOpen, openInv, closeInv,
     enemies, items, doors, glass, barrels, P, R, lootCrates, OX, L, G, resetFloor, hud, validate, LEVELS, buildLevel, ownsLevel, setOwned, migrateLevels,
-    canRestart: () => M.active && !!LV && !ownsLevel(LV.id) && !DEF, levelName: () => (LV ? LV.name : ''),
+    canRestart: () => M.active && !!LV && !DEF && !HEIST && (!!REMIX || !ownsLevel(LV.id)), levelName: () => (LV ? LV.name : ''),
     _hit: (e) => killEnemy(e, 'maboota', [0, 1]), _hurt: (c) => hurtPlayer([0, 1], c || 'makarov'), _knock: (e) => knockdown(e, [0, 1]), _attack: attack, _grab: grab, _select: selectSlot, FOE_TYPES, _wristLock: wristLock, _tryDodge: tryDodge, endArrive, arriving: () => !!ARR, openStash, equipFromBag, unequip, slotOf, openInv, migrateKit, owns, canBuy, kitSummary, commitKit, _cycle: cycleSlot, _putInHand: putInHand, _explode: explode, _breakGlass: breakGlass, _fire: (a, id) => fireGun(player.position, a, id || 'makarov', true, false), _reload: reloadInput, _strip: stripAmmo, shift, WD, _P: () => P, NV, setNV, receive, sellables, sellKey, armour, setArmour, swapGuns, ownCals, setMod, hasMod, capOf, armourOf, STASH_CAP });
   Object.defineProperty(M, 'van', { get: () => van, enumerable: true });
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
@@ -3408,6 +3418,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   M.shieldFoes = () => enemies.filter((e) => { const f = e.userData.foe; return f.shieldK && !f.paraSkip && (f.alive || f.pend || f.res); }).length; /* only trays that are in: not the crew roll's men at home (B2) */ M.SHIELD = SHIELD; // Shooki's tray-shield tip (R10, js/main.js)
   M.BOSS_HP = BOSS_HP; // for the TTK probe (R5)
   M.debugReinforce = (n = 3) => reinforce(n, player.position.x + 4, player.position.z); // test hook: a level's reserves arrive now (Couscouskade's boat)
+  M.debugDie = () => { P.invT = 0; P.hp = 1; hurtPlayer(new THREE.Vector3(1, 0, 0), 'boom'); return P.dead; }; // the run skill's death-screen check
   M.debugClear = () => { for (const e of enemies) e.userData.foe.alive = false; R.score = R.score || 9000; results(); };
   buildLevel(spekbuurt); // Mission 1 is built up front (as before); other levels replace it when they're launched
   hud();
