@@ -17,7 +17,8 @@ export const INTROS = {
   spekbuurt: { crew: 'lampas', area: 'Kipkruidenkwartier', boss: 'Manager Kees', role: 'Jan van Kaas\'s shift manager. Clipboard, gold chain, no sense of humour.',
     inside: 'A butcher\'s and shoarma grill in front, a prep room that links every room behind it. The doner is half spice, half sawdust.',
     stake: 'Your first corner. Take it and the Lampas know your name.',
-    call: [[S, 'Eddy, the butcher\'s on the corner. Kees runs it for Jan van Kaas. Front door or the alley, your choice.'], [E, 'And if I just knock?'], [S, 'Then you are a very polite dead man. Go round the side.']] },
+    call: [[S, 'Eddy, the butcher\'s on the corner. Kees runs it for Jan van Kaas. Front door or the alley, your choice.'], [E, 'And if I just knock?'], [S, 'Then you are a very polite dead man. Go round the side.']],
+    callIn: [[S, 'Eddy, you just kicked in the front door? Kees runs it for Jan van Kaas.'], [E, 'Knocking felt too polite.'], [S, 'Then keep moving, bro. Stay out of their yellow cones and take them one by one.']] }, // callIn: Eddy came in on foot through the front door, so no "go round the side" (playtest 2026-12-14 s1 #9)
   kroketkade: { crew: 'lampas', area: 'Kipkruidenkwartier', boss: 'De Frituurbaas', role: 'Hasn\'t changed the fryer oil since the euro came in.',
     inside: 'A snackbar on the quay: the shop, a greasy kitchen, back rooms and a garage with a roller shutter round the corner.',
     stake: 'The quay, the boats that tie up there, and every kroket sold on it.',

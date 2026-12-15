@@ -2544,11 +2544,12 @@ function dailyChallenge() {
 }
 // an owned joint: the Lampas move back in every market day, so it can be raided again (a remix: js/mission.js)
 function remixInfo(n, id) {
-  const rx = mission.remixFor(id, econ.ensure().day), m = mission.REMIX_MODS[rx.mod], b = state.best && state.best[id];
+  const rx = mission.remixFor(id, econ.ensure().day), m0 = mission.REMIX_MODS[rx.mod], b = state.best && state.best[id];
+  const fac = (mission.LEVELS[id] && mission.LEVELS[id].factionName) || 'Lampas', m = { ...m0, line: m0.line.replace(/\bLampas\b/g, fac) }; // the joint's own crew: "Fewer Lampas" on Komijnkade (playtest 2026-12-14 s2 #5)
   const job = econ.jobFor(id);
   if (econ.isRetaken(id)) return `<b style="color:#a00">${n}: the Lampas took it back!</b> No orders until you retake it. <b>Tonight: ${m.name}</b> (${m.line}) Winning it back drops Lampas heat by 30.`;
   const dc = dailyChallenge(), st = b && b.stars ? b.stars : {}, stars = ['S', 'melee', 'par', 'clean'].map((k) => (st[k] ? '★' : '☆')).join('') + (state.tins && state.tins[id] ? '◆' : '◇');
-  return (job ? `<b style="color:#a00">JOB: ${job.title} (+W ${job.reward.toLocaleString('nl-NL')})</b><br>` : '') + (dc && dc.id === id ? `<b style="color:#000080">DAILY CHALLENGE today: ${mission.REMIX_MODS[dc.remix.mod].name}</b> <button class="b95" id="goDaily">Wijs de weg · daily challenge</button><br>` : '') + `Challenges: <b>${stars}</b> (S grade, no guns, under par, no hits)<br>` + `<b>${n}</b>: yours, and a client of Eddy & Zn. But the Lampas sneak back in every night. <b>Tonight's remix: ${m.name}</b> (${m.line})${b ? ` Your best: <b>${b.grade}</b> · W ${b.score.toLocaleString('nl-NL')} · ${b.runs || 1} run(s).` : ''}`;
+  return (job ? `<b style="color:#a00">JOB: ${job.title} (+W ${job.reward.toLocaleString('nl-NL')})</b><br>` : '') + (dc && dc.id === id ? `<b style="color:#000080">DAILY CHALLENGE today: ${mission.REMIX_MODS[dc.remix.mod].name}</b> <button class="b95" id="goDaily">Wijs de weg · daily challenge</button><br>` : '') + `Challenges: <b>${stars}</b> (S grade, no guns, under par, no hits)<br>` + `<b>${n}</b>: yours, and a client of Eddy & Zn. But the ${fac} crew sneaks back in every night. <b>Tonight's remix: ${m.name}</b> (${m.line})${b ? ` Your best: <b>${b.grade}</b> · W ${b.score.toLocaleString('nl-NL')} · ${b.runs || 1} run(s).` : ''}`;
 }
 function bindMap() {
   document.querySelectorAll('[data-pin]').forEach((p) => p.onclick = () => {
