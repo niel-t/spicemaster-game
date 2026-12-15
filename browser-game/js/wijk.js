@@ -192,6 +192,10 @@ export function createWijk(deps) {
     }
   }
 
+  // a one-off building on the plein (a landmark, De Kaaskorf) fades like a house: the low chase cam backed under their roofs on the first street (playtest 2026-12-14 C1).
+  // Their parts are built in world coordinates on a group at the origin: the group moves to the building, so the cutaway finds it near Eddy; glass keeps its own opacity as baseOp
+  function fadeLike(g, x, z) { for (const c of g.children) { c.position.x -= x; c.position.z -= z; } g.position.x += x; g.position.z += z;
+    g.traverse((c) => { if (c.isMesh) { const m = c.material = c.material.clone(); if (m.transparent && m.opacity < 1 && m.userData.baseOp === undefined) m.userData.baseOp = m.opacity; m.transparent = true; } }); g.userData.fade = 1; deps.fadeables.push(g); }
   function build(key) {
     const W = WIJKEN[key], O = origin(W), low = deps.low, ST = deps.ST, t = { key, W, O, objs: [], sols: [], houses: [], doors: [], vis: true };
     const n0 = scene.children.length, s0 = deps.solids.length, f0 = deps.fadeables.length;
@@ -343,7 +347,7 @@ export function createWijk(deps) {
       if (left > 0) for (const w of left < 9 ? [left] : deps.spanWidths(left, seed)) put(w, null);
       addJoint(put(wm, j.name.toUpperCase()), j);
       for (const w of deps.spanWidths(r0 + S.W - x, seed + 1)) put(w, null); };
-    segs(X0, X1, GAP).forEach(([a, b], i) => { if (isStore(a)) { deps.storeBuild(t, { x0: O.x + a, x1: O.x + b, zf: O.z + SA - RW - PV }); return; } row(a, b, SA - HZ, 0, W.seed + i * 13, true); deps.solid(O.x + a, O.x + b, O.z + SA - HZ - 4.5, O.z + SA - RW - PV); }); // north of the first street, open where a rotonde is
+    segs(X0, X1, GAP).forEach(([a, b], i) => { if (isStore(a)) { const f = deps.storeBuild(t, { x0: O.x + a, x1: O.x + b, zf: O.z + SA - RW - PV }); if (f && f.g) fadeLike(f.g, O.x + (a + b) / 2, O.z + SA - RW - PV); return; } /* (De Kaaskorf by the plein: the chase cam went under it too, C1) */ row(a, b, SA - HZ, 0, W.seed + i * 13, true); deps.solid(O.x + a, O.x + b, O.z + SA - HZ - 4.5, O.z + SA - RW - PV); }); // north of the first street, open where a rotonde is
     const trimA = (bi) => (ROT.includes(XS[bi]) ? 3 : 0), trimB = (bi) => (ROT.includes(XS[bi + 1]) ? 3 : 0);
     for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { if (isPlein(si, bi)) return; row(a + (si === 0 ? trimA(bi) : 0), b - (si === 0 ? trimB(bi) : 0), SZ[si] + HZ, Math.PI, W.seed + a + si * 5, false); row(a, b, SZ[si + 1] - HZ, 0, W.seed + a + 3 + si * 5, true); });
     row(X0, X1, ZN + HZ, Math.PI, W.seed + 9, false); // south of the last street
@@ -378,7 +382,7 @@ export function createWijk(deps) {
         else deps.solid(O.x + a, O.x + b, O.z + za + RW + PV, O.z + zb - RW - PV); });
       const km = K3.build(), tm = T3.build(); if (km) { km.castShadow = !low; scene.add(km); } if (tm) { tm.castShadow = !low; scene.add(tm); } }
     // the ends of the district: a wall of houses, the afrit in the west and the oprit in the east
-    for (const [x, f] of [[X0 - 4.5, Math.PI / 2], [X1 + 4.5, -Math.PI / 2]]) { let z = SA - HZ - 4.5, k = 0; for (const w of deps.spanWidths(ZN - SA + 2 * HZ + 9, W.seed + 2)) { if (!(x < 0 && z < SA + RW + PV + 2 && z + w > SA - RW - PV - 2)) deps.house(O.x + x, O.z + z + w / 2, w, 9, 9.5 + (k % 3), f, k + W.seed, null, { ...opt(k), simple: true }); z += w; k++; } } // (the west end stays open where the first street runs out to the stadsroute)
+    for (const [x, f] of [[X0 - 4.5, Math.PI / 2], [X1 + 4.5, -Math.PI / 2]]) { let z = SA - HZ - 4.5, k = 0; for (const w of deps.spanWidths(ZN - SA + 2 * HZ + 9, W.seed + 2)) { if (!(x < 0 && z < SA + RW + PV + 2 && z + w > SA - RW - PV - 2)) deps.house(O.x + x, O.z + z + w / 2, w, 9, 9.5 + (k % 3), f, k + W.seed, null, { ...opt(k), simple: true, fade: true }); /* fade: the chase cam goes into these at the ends of the streets (playtest 2026-12-14 C2) */ z += w; k++; } } // (the west end stays open where the first street runs out to the stadsroute)
     { const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.3), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  Kipkruidenkwartier`, size: 34 }, { t: 'stap in de Oofmobiel', size: 22 }], '#14499a', '#ffffff', 512, 196) })); sg.position.set(O.x + XS[0] + 7.5, 3.2, O.z + SA + RW + 1.2); scene.add(sg);
       const pole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), deps.lam({ color: 0x8a8e94 })); pole.position.set(O.x + XS[0] + 7.5, 1.3, O.z + SA + RW + 1.14); scene.add(pole);
       const s2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  oprit`, size: 44 }, { t: 'alle richtingen · rij hier de wijk uit', size: 20 }], '#14499a', '#ffffff', 512, 184) })); s2.position.set(O.x + XS[0] + 1.5, 3.4, O.z + SA - RW - 1.6); scene.add(s2);
@@ -399,8 +403,10 @@ export function createWijk(deps) {
         const pm = KP.build(), tm = TP.build(); if (pm) RG.add(pm); if (tm) { tm.castShadow = !low; RG.add(tm); }
         if (!LM) return;
         if (!t.lm) t.lm = { name: LM.name, x: O.x + X, z: O.z + SA - RW - 1.9 }; // the tourist asks the way here (js/wijkleven.js)
-        buildLandmark(kind, { THREE, kit: deps.kit, x: O.x + X, z: O.z + SA + zf, low, add: (m) => RG.add(m), spin: (m, v) => t.spins.push([m, v]), water: (x0, x1, z0, z1, y) => RG.add(waterPlane(x0, x1, z0, z1, y)),
-          sign: (lines, w, hh, x, y, z, bg, fg, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), deps.lam({ map: deps.signTex(lines.map(([tx, size]) => ({ t: tx, size })), bg, fg, 512, Math.max(64, Math.round(512 * hh / w))) })); m.position.set(x, y, z); m.rotation.y = ry || 0; RG.add(m); return m; } });
+        const LG = new THREE.Group(); RG.add(LG); // (its own group, to fade: fadeLike)
+        buildLandmark(kind, { THREE, kit: deps.kit, x: O.x + X, z: O.z + SA + zf, low, add: (m) => LG.add(m), spin: (m, v) => t.spins.push([m, v]), water: (x0, x1, z0, z1, y) => LG.add(waterPlane(x0, x1, z0, z1, y)),
+          sign: (lines, w, hh, x, y, z, bg, fg, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), deps.lam({ map: deps.signTex(lines.map(([tx, size]) => ({ t: tx, size })), bg, fg, 512, Math.max(64, Math.round(512 * hh / w))) })); m.position.set(x, y, z); m.rotation.y = ry || 0; LG.add(m); return m; } });
+        { if (!W.custom) for (const m of LG.children.slice()) if (m.isMesh && !t.spins.some((q) => q[0] === m)) tileMesh(THREE, m, 32); /* (in tiles as before: track() only tiles the town's top groups) */ fadeLike(LG, O.x + X, O.z + SA + zf); }
         deps.solid(O.x + X - GAP + 0.5, O.x + X + GAP - 0.5, O.z + SA + zf - 30, O.z + SA + zf);
         deps.addInteract({ pos: () => new THREE.Vector3(O.x + X, 0, O.z + SA - RW - 1.9), r: 2.4, enabled: () => T === t && !deps.busy() && !deps.riding(), label: () => `${LM.name} · read the plaque`,
           act: () => deps.toast(LM.name.toUpperCase(), `${LM.blurb} <small>Kaasland's ${LM.real}, in ${W.name} (= ${W.real}).</small>`, 7) });
