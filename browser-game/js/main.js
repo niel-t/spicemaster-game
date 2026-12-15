@@ -256,7 +256,7 @@ sun.shadow.mapSize.set(shadowSize(), shadowSize());
 // the visible ground and walls (0 to 12 m up) is enough, and every caster outside that box is skipped by three's shadow-frustum test. The
 // usual top-down view needs about a quarter of the old 80 x 80 m square, so the shadow pass draws fewer casters and its texels are smaller
 // (sharper shadows). Bounds snap outward to a 2 m grid and only shrink past a 4 m margin, so the projection changes rarely; a camera that
-// sees the horizon (the low chase cam) gets the full box.
+// sees the horizon (the low chase cam, Almere) gets the box out to R ahead of Eddy, but only as wide as the view (gameplay audit F2).
 const SHADOW_R = IS_PHONE ? 24 : 40;
 const fitShadowBox = (() => {
   const Z = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), q = new THREE.Vector3(), B = [0, 0, 0, 0];
@@ -268,8 +268,10 @@ const fitShadowBox = (() => {
     for (let k = 0; k < 4 && ok; k++) {
       d.set(k & 1 ? 1 : -1, k & 2 ? 1 : -1, 0.5).unproject(camera).sub(cp).normalize();
       for (const h of [0, Math.min(12, cp.y - 0.5)]) {
-        const t = (h - cp.y) / d.y; if (!(d.y < -0.05) || t > 120) { ok = false; break; } // looking at (or near) the horizon: keep the full box
-        q.copy(d).multiplyScalar(t).add(cp).sub(focus); const lx = q.dot(X), ly = q.dot(Y);
+        const t = (h - cp.y) / d.y, dh = Math.hypot(d.x, d.z);
+        if (!(d.y < -0.05) || t * dh > 2 * SHADOW_R) { if (dh < 0.1) { ok = false; break; } const tc = 2 * SHADOW_R / dh; q.set(cp.x + d.x * tc, h, cp.z + d.z * tc).sub(focus); } // a ray to (or near) the horizon: its ground point 2R out, past the box's far edge, so the box still reaches R ahead but no longer R behind and to the sides (the Almere and low chase cams drew 80 x 80 m, gameplay audit F2)
+        else q.copy(d).multiplyScalar(t).add(cp).sub(focus);
+        const lx = q.dot(X), ly = q.dot(Y);
         x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly);
       }
     }
