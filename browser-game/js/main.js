@@ -4491,7 +4491,7 @@ mission = initMission({ tod: () => (klok ? klok.tod() : null), onEvent: (t, x) =
   tip: (k) => tips.show(k), dialogue: (lines, done) => dialogue(lines, done), choiceOpen: () => choiceOpen, interacting: () => current, // the [E] prompt on screen (the van, a task): E acts on it instead of throwing the weapon // Shooki's tips; the clamp choice must not lose its keys to the mission
   parkTicket: () => garage.addTicket(mission.levelName()), clampVan: () => writeSave(), parkDone: () => garage.parkingDone(), // paid bays (js/garage.js)
   clampChoice: (cb) => { tips.show('clamp'); const tix = garage.ticketSum(); choice('Oofmobiel', `The handhaver left a <b>wheel clamp</b> on the front wheel. Pay at the parking office (W ${garage.CLAMP_FINE + tix}${tix ? ', with your open tickets' : ''}) or get Monteur Mo to cut it off (W ${garage.MO_CLAMP})?`, ['Pay the fine', 'Call Mo', 'Leave it'], (i) => cb(i < 2 && garage.unclamp(i ? 'mo' : 'pay'))); },
-  arrived: (i) => razimArrived(i), left: () => razimLeft(), // Razim sometimes waits by the van (above)
+  arrived: (i) => razimArrived(i), left: () => { razimLeft(); raidLeft(); }, // Razim sometimes waits by the van (above)
   makeVan: () => oof.clone(true), brand: () => liveryNow(), save: () => writeSave(), kitChanged: () => kitText(), shop: SHOP, streetTargets, streetHit: hitStreetPerson, setBounds: (b) => { BOUNDS.cur = b; }, updateObjective, setArea: (t) => { $('area').textContent = t; }, snapCam: () => window.__sme.snapCam() });
 initInput({ state, getMission: () => mission, canvas, beep, toast, gfx: post, fonts });
 initMobileUI({ state });
@@ -4540,8 +4540,11 @@ function endDay() {
 }
 { const enter1 = mission.enter; mission.enter = (id, o) => { // every raid but the warehouse defence claims the day
   if (!(o && o.defend)) { if (!econ.canRaid()) { raidRefused(); return null; } econ.startRaid(!!(o && o.remix && !o.heist)); } // a heist keeps the courier cut
-  return enter1(id, o);
+  const r = enter1(id, o); raidIn = r !== null && !(o && (o.defend || o.heist || o.visit)) ? state.raids || 0 : null; return r; // a heist and a siege end their own day
 }; }
+// a raid or remix left with no results (back to the van, DRIVE HOME from the death screen) still took the day, as a cleared one does: a heist could follow it (pt14 s2)
+let raidIn = null;
+function raidLeft() { if (raidIn !== null && (state.raids || 0) === raidIn) econ.raidLeft(); raidIn = null; }
 // (2026-11-30, open world) a trip is a plan, not a teleport: this sets the destination and the route, Eddy gets in the Oofmobiel
 // in the street and drives it onto the A10 himself (OPEN DRIVE below). A joint in Kipkruidenkwartier gets the route to its door.
 function startDrive(id = null, wk = null, noRun = false) {
