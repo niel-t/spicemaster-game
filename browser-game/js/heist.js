@@ -156,8 +156,9 @@ export function createHeists(deps) {
     }
     if (got && t.kind !== 'bug') h.susp[t.faction] = (h.susp[t.faction] || 0) + 1;
     if (!lines.length) lines.push('You drove home with nothing. Tomorrow is another night.');
-    if (deps.toast) deps.toast(res.loud ? 'NACHTKLUS · LOUD' : 'NACHTKLUS · CLEAN', lines.join('<br>'), 7);
-    setTimeout(() => { econ.advance('on a Nachtklus'); coolDown(); if (deps.save) deps.save(); }, 4500); // a heist is a raid: it takes the whole day
+    const td = econ.today && econ.today(); if (td) td.heist = `Nachtklus ${t.title || ''}: ${res.loud ? 'loud' : 'clean'}${crates ? `, ${crates} hot crate(s) in the warehouse` : ''}${res.cash ? `, safe ${fmt(res.cash)}` : ''}${!res.loud && got && res.ghost ? ', ghost bonus' : ''}${got ? '' : ', nothing taken'}`; // the Dagrapport line (pt14 s2 #3)
+    const show = () => { if (deps.covered && deps.covered()) { setTimeout(show, 150); return; } if (deps.toast) deps.toast(res.loud ? 'NACHTKLUS · LOUD' : 'NACHTKLUS · CLEAN', lines.join('<br>'), 7); setTimeout(() => { econ.advance('on a Nachtklus'); coolDown(); if (deps.save) deps.save(); }, 7000); }; // a heist is a raid: it takes the whole day. It fired under the loading cover and the day-end toasts replaced it 1.9 s after the lift: wait for the lift, then hold it its 7 s (pt14 s2 #3)
+    show();
     if (deps.save) deps.save();
   }
 

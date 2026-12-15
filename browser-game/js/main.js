@@ -2224,7 +2224,7 @@ const crew = createCrew({ can: canDo, state, econ, ws, addMoney, toast, save: ()
 bills = createBills({ naam: () => naam, state, econ, garage, crew, loods: () => loods, woning: () => woning, rank: () => rankNow(), addMoney, toast, tip: (k) => tips.show(k), save: () => writeSave(),
   eligible: () => !!state.table && state.step === 'free' && !tutorial.active(), dayName: (d) => (world ? world.cal(d).wdName : '') });
 naam = createNaam({ state, econ, rank: () => rankNow(), addMoney, toast, beep, save: () => writeSave(), endCard: (c) => verhaal && verhaal.chapterCard(null, null, c), fact: (k, d) => world && world.note(k, d) }); // endCard: the Nalatenschap ending (T1 B1); fact: the Kaasland fonds in the Krant (P5)
-const heists = createHeists({ nightsOpen: (f) => actNights(f), extraTarget: () => (blokaas ? blokaas.heistTarget() : null), rank: rankNow, state, econ, garage, addMoney, toast, save: () => writeSave(), closePC: () => closePC(),
+const heists = createHeists({ covered: () => transit.busy, nightsOpen: (f) => actNights(f), extraTarget: () => (blokaas ? blokaas.heistTarget() : null), rank: rankNow, state, econ, garage, addMoney, toast, save: () => writeSave(), closePC: () => closePC(),
   levels: () => JOINTS.map(([name, id, , ok]) => ({ id, name, faction: NOSH.some((j) => j[1] === id) ? 'noshgey' : ABD.some((j) => j[1] === id) ? 'abdavissies' : PARA.some((j) => j[1] === id) ? 'paravim' : 'lampas', owned: owns(id), unlocked: typeof ok === 'function' ? !!ok() : id === 'spekbuurt' || owns('spekbuurt') })),
   go: function heistGo(id, h) { // drive there first, park round the corner, then the night begins
     if (mission.active || tripOn()) return; if (!econ.canRaid()) { raidRefused(); return; }
@@ -4533,7 +4533,7 @@ function endDay() {
   econ.endDay(econ.today().plan === 'raid' ? 'recovering' : econ.today().plan ? 'asleep' : 'taking a day off'); writeSave(); updateObjective(); if (state.inPC) renderPC(); return true;
 }
 { const enter1 = mission.enter; mission.enter = (id, o) => { // every raid but the warehouse defence claims the day
-  if (!(o && o.defend)) { if (!econ.canRaid()) { raidRefused(); return null; } econ.startRaid(); }
+  if (!(o && o.defend)) { if (!econ.canRaid()) { raidRefused(); return null; } econ.startRaid(!!(o && o.remix && !o.heist)); } // a heist keeps the courier cut
   return enter1(id, o);
 }; }
 // (2026-11-30, open world) a trip is a plan, not a teleport: this sets the destination and the route, Eddy gets in the Oofmobiel
