@@ -3696,7 +3696,7 @@ function updateSiege() {
       const bar = ['front', 'bay', 'side'][b];
       setTimeout(() => choice('Eddy Jr.', 'And one red oil drum by a door, to shoot when they come through?', ['By the front shutter', 'By the loading bay', 'By the side door'], (t) => {
         const names = (state.crew || []).map((c) => c && c.name).filter(Boolean);
-        mission.enter('warehouse', { defend: { faction: fname, looks: sg.faction, barricade: bar, trap: ['front', 'bay', 'side'][t], naknik: state.naknik || 0, names, onEnd: siegeOver } });
+        mission.enter('warehouse', { defend: { faction: fname, looks: sg.faction, barricade: bar, trap: ['front', 'bay', 'side'][t], naknik: state.naknik || 0, rank: econ.rank().i, names, onEnd: siegeOver } });
       }, null), 60);
     }, null), 60);
   }, null); // no Escape out of a siege: fight or let them in

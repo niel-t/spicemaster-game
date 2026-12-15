@@ -52,7 +52,10 @@ export default {
     [7, 18, 'bat', Math.PI, 'front'], [9, 19, 'makarov', Math.PI, 'front'], [11, 18, 'bat', Math.PI, 'front'], [13, 19, 'makarov', Math.PI, 'front'], [8, 20, 'shotgun', Math.PI, 'front'],
     [24, 18, 'bat', Math.PI, 'bay'], [26, 19, 'makarov', Math.PI, 'bay'], [22, 18, 'bat', Math.PI, 'bay'], [27, 20, 'shotgun', Math.PI, 'bay'],
     [30.5, 6, 'bat', -Math.PI / 2, 'side'], [31, 9, 'makarov', -Math.PI / 2, 'side'], [30.5, 3, 'bat', -Math.PI / 2, 'side'],
+    // reinforcements (siegeCrew on): a 4th wave once the rank and the crew make Eddy worth it (mission.js defendSetup, pt14 s2 #4)
+    [10, 20, 'makarov', Math.PI, 'front'], [12, 18, 'bat', Math.PI, 'front'], [23, 20, 'makarov', Math.PI, 'bay'], [25, 18, 'bat', Math.PI, 'bay'], [31, 4.5, 'makarov', -Math.PI / 2, 'side'], [30.5, 7.5, 'bat', -Math.PI / 2, 'side'],
   ],
+  siegeCrew: 12,
   loot: [],
   text: {
     area: 'KAASLAND · THE WAREHOUSE',

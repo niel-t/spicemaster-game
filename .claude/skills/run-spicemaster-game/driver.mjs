@@ -190,8 +190,8 @@ async function run(p, step) {
       const [fac = 'abdavissies', bar = 'front', trap = 'bay'] = arg ? arg.split(',') : [], r = await p.evaluate(([fac, bar, trap]) => {
         const S = window.__sme, st = S.state, FN = { lampas: 'Lampas', noshgey: 'Noshgey Kariot', abdavissies: 'Abdavissies' }; if (!FN[fac]) return { error: 'faction: lampas | noshgey | abdavissies' };
         if (!['russian', 'free'].includes(st.step)) st.step = 'free'; if (!st.kit.includes('maboota')) S.giveMaboota(); S.closePC(); st.naknik = Math.max(st.naknik | 0, 3); // known to work with 3 Naknikim (they fight beside Eddy)
-        window.__raidEnd = null; S.mission.enter('warehouse', { defend: { faction: FN[fac], looks: fac, barricade: bar, trap, naknik: st.naknik, names: (st.crew || []).map((c) => c && c.name).filter(Boolean), onEnd: (res) => { window.__raidEnd = res; } } });
-        return { faction: fac, barricade: bar, trap, naknik: st.naknik };
+        window.__raidEnd = null; S.mission.enter('warehouse', { defend: { faction: FN[fac], looks: fac, barricade: bar, trap, naknik: st.naknik, rank: S.econ.rank().i, names: (st.crew || []).map((c) => c && c.name).filter(Boolean), onEnd: (res) => { window.__raidEnd = res; } } });
+        return { faction: fac, barricade: bar, trap, naknik: st.naknik, rank: S.econ.rank().i };
       }, [fac, bar, trap]);
       if (r.error) throw new Error(r.error); await skipIntro(p); log('siege', JSON.stringify({ ...r, ...(await summary(p)) })); break;
     }
