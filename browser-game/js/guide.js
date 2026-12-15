@@ -247,7 +247,7 @@ export function lessons(c) {
       { pc: true, at: () => c.icon('Kruidenbeurs'), wait: () => c.tab('beurs'), doing: 'Open it', say: 'There. The new icon with the chart arrow. Open the <b>Kruidenbeurs</b>. Three spices for now: what <b>Kip Shoarma</b> needs.' }, // the spice-row card went (gameplay audit G9)
       { pc: true, at: () => c.q('#winbody [data-buy]', 1), avoid: '#winbody [data-recipe]', say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Order before the shelves run empty.' },
       { pc: true, at: () => c.q('#winbody [data-endday]', 1), say: 'Your <b>day</b>. One plan a day: a <b>raid</b> takes the whole day, or <b>work and deliveries</b> together. Then you sleep. Lying in bed all day? Once in three days, bro. The rest you hustle.' },
-      { pc: true, at: () => c.stockCell(), say: 'Three hundred kilo already in stock: my sack. Enough for three nights of Kip Shoarma. Buy nothing yet.', end: () => tut.next() },
+      { pc: true, at: () => c.stockCell(), say: 'Three hundred kilo already in stock: my sack. Enough for three nights of Kip Shoarma with one Naknik. Hire more and it goes faster: then order before it runs out.', end: () => tut.next() },
     ],
     'tour:meng': [
       { pc: true, at: () => c.icon('Mengkamer'), wait: () => c.tab('meng'), doing: 'Open it', say: 'Now the <b>Mengkamer</b>: what your Naknik mixes tonight.' },
