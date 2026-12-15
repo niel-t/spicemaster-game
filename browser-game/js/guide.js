@@ -178,6 +178,7 @@ body.touch #guide button{min-height:44px}body.touch #guide .g-skip{min-height:44
       y += 29 * Math.cos(rot * Math.PI / 180); x -= 29 * Math.sin(rot * Math.PI / 180) * -1;
       // keep it off the HUD (location bar, clock, objective card, money): it slid under the clock in the playtest (2026-12-06)
       for (const sel of HUD_SPOTS) { const e = document.querySelector(sel); if (!e || getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden') continue; const b = e.getBoundingClientRect(); if (b.width && b.height && x > b.left - 24 && x < b.right + 24 && y > b.top - 24 && y < b.bottom + 24) y = b.bottom + 34; }
+      { const h = document.getElementById('help'); if (h && h.getClientRects().length && getComputedStyle(h).display !== 'none') { const t = h.getBoundingClientRect().top; if (y > t - 44) y = t - 44; } } // and off the key-hint bar along the bottom (playtest 2026-12-14 s1 #11)
     } else y -= 34; // hang above the head
     Object.assign(arrow.style, { display: 'block', left: x + 'px', top: y + 'px', transform: `rotate(${on ? 0 : rot}deg)` });
   }
@@ -226,7 +227,7 @@ export function lessons(c) {
       { pc: true, at: () => c.icon('mixing table'), wait: () => state.table || c.tab('shop'), doing: 'Open it', say: 'First a <b>mixing table</b>. No table, no spice. Click <b>Buy mixing table</b> on the desktop.' },
       { pc: true, at: '#tableBtn', wait: () => state.table, doing: 'Buy the table', say: 'Steel table, bowls, sacks. W 6.000. Buy it.' },
       { pc: true, at: () => c.icon('Naknik'), wait: () => state.naknik > 0 || c.tab('hire'), doing: 'Open it', say: 'Now somebody to mix. Open the <b>Naknik Uitzendbureau</b>.' },
-      { pc: true, at: '#hireBtn', wait: () => state.naknik > 0, doing: 'Hire one', say: 'Pick one, bro. Every <b>Naknik</b> who climbed the stairs today has a face of their own, and their own <b>Mengen</b>, <b>Tempo</b> and <b>Werkethiek</b>. They tip vaten into the mixer and fills blue bags: about 100 kg of blend a night. You can lend a hand yourself. More Naknikim come when you have a bigger name.' },
+      { pc: true, at: '#hireBtn', wait: () => state.naknik > 0, doing: 'Hire one', say: 'Pick one, bro. Every <b>Naknik</b> who climbed the stairs today has a face of their own, and their own <b>Mengen</b>, <b>Tempo</b> and <b>Werkethiek</b>. They tip vaten into the mixer and fill blue bags: about 100 kg of blend a night. You can lend a hand yourself. More Naknikim come when you have a bigger name.' },
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'That\'s the PC for now. Log off with the red button bottom right, or press <b>Esc</b>.' },
       // the first sale (playtest 2026-12-06): see spice turn into Wilders before the long walk; saves already past it skip these
       { world: () => c.pos.naknik() || c.pos.desk(), skip: () => !state.firstSale, wait: () => state.firstSale.mixed, doing: 'Talk to your Naknik', say: 'Your Naknik is at the table, and the table came with three sacks. Talk to him (<b>E</b>): first batch, bro.' },
@@ -245,9 +246,9 @@ export function lessons(c) {
     'tour:beurs': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'My sack is on your shelves. Back to the PC, I show you the <b>Kruidenbeurs</b>: the spice market.' },
       { pc: true, at: () => c.icon('Kruidenbeurs'), wait: () => c.tab('beurs'), doing: 'Open it', say: 'There. The new icon with the chart arrow. Open the <b>Kruidenbeurs</b>. Three spices for now: what <b>Kip Shoarma</b> needs.' }, // the spice-row card went (gameplay audit G9)
-      { pc: true, at: () => c.q('#winbody [data-buy]', 1), avoid: '#winbody [data-recipe]', say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Order before the shelves run empty.' },
+      { pc: true, at: () => c.q('#winbody [data-buy]'), pad: 2, avoid: '#winbody [data-recipe]', say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Order before the shelves run empty.' }, // the Buy button, not its cell: the cell's ring covered the "1" of "120 kg" next door (playtest 2026-12-14 s1 #11)
       { pc: true, at: () => c.q('#winbody [data-endday]', 1), say: 'Your <b>day</b>. One plan a day: a <b>raid</b> takes the whole day, or <b>work and deliveries</b> together. Then you sleep. Lying in bed all day? Once in three days, bro. The rest you hustle.' },
-      { pc: true, at: () => c.stockCell(), say: 'Three hundred kilo already in stock: my sack. Enough for three nights of Kip Shoarma. Buy nothing yet.', end: () => tut.next() },
+      { pc: true, at: () => c.stockCell(), say: 'Three hundred kilo already in stock: my sack. Enough for three nights of Kip Shoarma with one Naknik. Hire more and it goes faster: then order before it runs out.', end: () => tut.next() },
     ],
     'tour:meng': [
       { pc: true, at: () => c.icon('Mengkamer'), wait: () => c.tab('meng'), doing: 'Open it', say: 'Now the <b>Mengkamer</b>: what your Naknik mixes tonight.' },
@@ -261,7 +262,7 @@ export function lessons(c) {
     'tour:rapport': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'Spekbuurt is yours! Respect. A market day went by while you were out. To the PC: see who paid.' },
       { pc: true, at: () => c.icon('Dagrapport'), wait: () => c.tab('rapport'), doing: 'Open it', say: 'The <b>Dagrapport</b>. Open it.' },
-      { pc: true, at: () => c.table('Delivered') || c.q('#winbody table.list', 0), say: 'Every client, every day. Schmatzel paid for your Kip Shoarma, and now Spekbuurt orders too. Miss an order and they trust you less.' },
+      { pc: true, at: () => { const f = c.q('#winbody details[data-fold="rows"]'); if (f && !f.open) f.open = true; return f || c.table('Delivered'); }, pad: 2, say: 'Every client, every day. Schmatzel paid for your Kip Shoarma, and now Spekbuurt orders too. Miss an order and they trust you less.' }, // "Who paid, client by client" opened and ringed: folded, the ring fell on the rest rota (playtest 2026-12-14 s1 #3)
       { pc: true, say: 'Watch the <b>heat</b> bars on this page. Angry gangs start price wars, lean on clients, and take joints back. Every Wilder clients pay makes your name: that\'s your <b>rank</b>.', end: () => tut.next() },
     ],
     'tour:jobs': [

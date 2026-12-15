@@ -108,7 +108,7 @@ html.hux body:not(.in-mission) #objective :is(.hx-tabs button,.hx-li,[data-vh],.
     const n = e.target.closest('[data-hxn]'); if (n) { e.stopPropagation(); if (deps.toPC) deps.toPC(n.dataset.hxn); return; }
     if (!obj.querySelector('.ob-main')) return; e.stopPropagation(); obj.classList.toggle('ob-open');
   });
-  const more = () => `<div class="ob-more">${document.body.classList.contains('touch') ? 'tik' : 'klik'} voor alles</div>`;
+  const more = () => `<div class="ob-more">${document.body.classList.contains('touch') ? 'tap' : 'click'} for all</div>`; // English like the lines above it (playtest 2026-12-14 s1 #11)
   // setObjective goes through here: the story text is kept, the card is drawn from the chosen tab
   function objective(html) {
     const i = html.indexOf('<div id="dayplan">'), main = i >= 0 ? html.slice(0, i) : html, rest = i >= 0 ? html.slice(i) : '';

@@ -720,6 +720,8 @@ function shopfront(g, K, w, F, mi, shopSign, col) {
       for (const [lx, lz] of [[px - 0.12, F], [px + 0.12, F], [px - 0.12, F + 0.8], [px + 0.12, F + 0.8]]) { v.set(lx, 0, lz).applyMatrix4(g.matrixWorld); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); }
       solid(x0, x1, z0, z1).props = b.id; } }
 }
+// a back-row filler house: silhouette only, and off the fade list unless opt.fade (the ends of a district, where the chase cam goes into them: playtest 2026-12-14 C2); off it, it drops its fade mark too (it read as a house that fades)
+function simpleEnd(g, opt) { mergeStatic(g); if (opt.fade) g.traverse((c) => { if (c.isMesh) { c.material = c.material.clone(); c.material.transparent = true; } }); else { fadeables.splice(fadeables.lastIndexOf(g), 1); delete g.userData.fade; } return g; }
 const PROPS_OUT = { avond: 1.22, fiets: 1.25, bloem: 1.25, bitterbal: 0.9, kapsalon: 0.75 }; // metres the props reach past the wall (see SHOPLOOK)
 function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = facing; scene.add(g);
@@ -742,7 +744,7 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   const rm = new THREE.Mesh(new THREE.ExtrudeGeometry(rs, { depth: d - 0.6, bevelEnabled: false }), mi % 3 === 0 ? roofDark : roofMat);
   rm.position.set(0, h, -F); rm.castShadow = true; g.add(rm);
   roofDetail(K, w, d, h, R, F, mi, !opt.simple);
-  if (opt.simple) { fadeables.pop(); { const km = K.build(); if (km) g.add(km); } mergeStatic(g); return g; } // back-row filler: silhouette only
+  if (opt.simple) { { const km = K.build(); if (km) g.add(km); } return simpleEnd(g, opt); } // back-row filler: silhouette only
   if (!opt.simple) { const P = gs.getPoints(5); for (let i = 0; i < P.length - 1; i++) if (P[i].y > 0.01 || P[i + 1].y > 0.01) edge(g, P[i].x, h + P[i].y, P[i + 1].x, h + P[i + 1].y, F + 0.02, stoneMat, 0.13); }
   box(w + 0.06, 0.14, 0.12, stoneMat, 0, h, F + 0.03, g, false); // a stone band where the gable starts
   // hoist beam with its hook, and under it a loft hatch (warehouse gables) or a round window
@@ -847,7 +849,7 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   const shoarma = shoarmaOf(shopSign); // De Zandwijk (js/shoarma.js)
   box(w, h, d, wall, 0, h / 2, 0, g);
   if (FL) flatFacade(K, g, w, d, h, F, mi, blk, !!shopSign, !!opt.simple);
-  if (FL && opt.simple) { fadeables.pop(); { const km = K.build(); if (km) g.add(km); } mergeStatic(g); return g; }
+  if (FL && opt.simple) { { const km = K.build(); if (km) g.add(km); } return simpleEnd(g, opt); }
   // white corner boards and cornice
   if (!FL) { for (const sx of [-1, 1]) box(0.18, h, 0.18, frameMat, sx * (w / 2 - 0.02), h / 2, F - 0.02, g, false);
   box(w + 0.12, 0.22, 0.3, frameMat, 0, h, F - 0.05, g, false); }
@@ -869,7 +871,7 @@ function house(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   const rm = new THREE.Mesh(new THREE.ExtrudeGeometry(rs, { depth: d - 0.6, bevelEnabled: false }), roofMat);
   rm.position.set(0, h, -F); rm.castShadow = true; g.add(rm);
   roofDetail(K, w, d, h, kind === 'point' ? apex : 2.3, F, mi, !opt.simple); }
-  if (opt.simple) { fadeables.pop(); { const km = K.build(); if (km) g.add(km); } mergeStatic(g); return g; } // back-row filler: silhouette only
+  if (opt.simple) { { const km = K.build(); if (km) g.add(km); } return simpleEnd(g, opt); } // back-row filler: silhouette only
   // white bargeboards along the gable, neon tube on some houses
   const neon = opt.neon ?? null; // neon only where a house asks for it (the hotel sign): the spice-trader street is painted, not lit up
   if (FL) { /* no gable */ } else if (kind === 'point') {
@@ -2224,7 +2226,7 @@ const crew = createCrew({ can: canDo, state, econ, ws, addMoney, toast, save: ()
 bills = createBills({ naam: () => naam, state, econ, garage, crew, loods: () => loods, woning: () => woning, rank: () => rankNow(), addMoney, toast, tip: (k) => tips.show(k), save: () => writeSave(),
   eligible: () => !!state.table && state.step === 'free' && !tutorial.active(), dayName: (d) => (world ? world.cal(d).wdName : '') });
 naam = createNaam({ state, econ, rank: () => rankNow(), addMoney, toast, beep, save: () => writeSave(), endCard: (c) => verhaal && verhaal.chapterCard(null, null, c), fact: (k, d) => world && world.note(k, d) }); // endCard: the Nalatenschap ending (T1 B1); fact: the Kaasland fonds in the Krant (P5)
-const heists = createHeists({ nightsOpen: (f) => actNights(f), extraTarget: () => (blokaas ? blokaas.heistTarget() : null), rank: rankNow, state, econ, garage, addMoney, toast, save: () => writeSave(), closePC: () => closePC(),
+const heists = createHeists({ covered: () => transit.busy, nightsOpen: (f) => actNights(f), extraTarget: () => (blokaas ? blokaas.heistTarget() : null), rank: rankNow, state, econ, garage, addMoney, toast, save: () => writeSave(), closePC: () => closePC(),
   levels: () => JOINTS.map(([name, id, , ok]) => ({ id, name, faction: NOSH.some((j) => j[1] === id) ? 'noshgey' : ABD.some((j) => j[1] === id) ? 'abdavissies' : PARA.some((j) => j[1] === id) ? 'paravim' : 'lampas', owned: owns(id), unlocked: typeof ok === 'function' ? !!ok() : id === 'spekbuurt' || owns('spekbuurt') })),
   go: function heistGo(id, h) { // drive there first, park round the corner, then the night begins
     if (mission.active || tripOn()) return; if (!econ.canRaid()) { raidRefused(); return; }
@@ -2544,11 +2546,12 @@ function dailyChallenge() {
 }
 // an owned joint: the Lampas move back in every market day, so it can be raided again (a remix: js/mission.js)
 function remixInfo(n, id) {
-  const rx = mission.remixFor(id, econ.ensure().day), m = mission.REMIX_MODS[rx.mod], b = state.best && state.best[id];
+  const rx = mission.remixFor(id, econ.ensure().day), m0 = mission.REMIX_MODS[rx.mod], b = state.best && state.best[id];
+  const fac = (mission.LEVELS[id] && mission.LEVELS[id].factionName) || 'Lampas', m = { ...m0, line: m0.line.replace(/\bLampas\b/g, fac) }; // the joint's own crew: "Fewer Lampas" on Komijnkade (playtest 2026-12-14 s2 #5)
   const job = econ.jobFor(id);
   if (econ.isRetaken(id)) return `<b style="color:#a00">${n}: the Lampas took it back!</b> No orders until you retake it. <b>Tonight: ${m.name}</b> (${m.line}) Winning it back drops Lampas heat by 30.`;
   const dc = dailyChallenge(), st = b && b.stars ? b.stars : {}, stars = ['S', 'melee', 'par', 'clean'].map((k) => (st[k] ? '★' : '☆')).join('') + (state.tins && state.tins[id] ? '◆' : '◇');
-  return (job ? `<b style="color:#a00">JOB: ${job.title} (+W ${job.reward.toLocaleString('nl-NL')})</b><br>` : '') + (dc && dc.id === id ? `<b style="color:#000080">DAILY CHALLENGE today: ${mission.REMIX_MODS[dc.remix.mod].name}</b> <button class="b95" id="goDaily">Wijs de weg · daily challenge</button><br>` : '') + `Challenges: <b>${stars}</b> (S grade, no guns, under par, no hits)<br>` + `<b>${n}</b>: yours, and a client of Eddy & Zn. But the Lampas sneak back in every night. <b>Tonight's remix: ${m.name}</b> (${m.line})${b ? ` Your best: <b>${b.grade}</b> · W ${b.score.toLocaleString('nl-NL')} · ${b.runs || 1} run(s).` : ''}`;
+  return (job ? `<b style="color:#a00">JOB: ${job.title} (+W ${job.reward.toLocaleString('nl-NL')})</b><br>` : '') + (dc && dc.id === id ? `<b style="color:#000080">DAILY CHALLENGE today: ${mission.REMIX_MODS[dc.remix.mod].name}</b> <button class="b95" id="goDaily">Wijs de weg · daily challenge</button><br>` : '') + `Challenges: <b>${stars}</b> (S grade, no guns, under par, no hits)<br>` + `<b>${n}</b>: yours, and a client of Eddy & Zn. But the ${fac} crew sneaks back in every night. <b>Tonight's remix: ${m.name}</b> (${m.line})${b ? ` Your best: <b>${b.grade}</b> · W ${b.score.toLocaleString('nl-NL')} · ${b.runs || 1} run(s).` : ''}`;
 }
 function bindMap() {
   document.querySelectorAll('[data-pin]').forEach((p) => p.onclick = () => {
@@ -4460,12 +4463,12 @@ function tick(ts) {
   occl.set(camera.position, player.position.clone().add(new THREE.Vector3(0, 1, 0)).sub(camera.position).normalize());
   occl.far = camera.position.distanceTo(player.position);
   occlNear.length = 0; for (const g of fadeables) { const e = g.matrixWorld.elements; if (Math.abs(e[12] - player.position.x) < 45 && Math.abs(e[14] - player.position.z) < 45) occlNear.push(g); } // only the houses near Eddy can stand between him and the camera
-  const hits = new Set(); for (const h of occl.intersectObjects(occlNear, true)) { let o = h.object; while (o && !o.userData.fade) o = o.parent; if (o) hits.add(o); }
+  const hits = new Set(), camIn = new Set(); for (const h of occl.intersectObjects(occlNear, true)) { let o = h.object; while (o && !o.userData.fade) o = o.parent; if (o) hits.add(o); }
   { const want = !inside && fiets && fiets.riding() && occl.ray.intersectBox(WH_ROOF_BOX, WH_ROOF_HIT) && occl.ray.origin.distanceTo(WH_ROOF_HIT) < occl.far ? 0.14 : 1; // at the wheel by the shed, the chase cam looked down through the warehouse roof and its east wall at the van: the shed fades like a house (playtest 2026-12-11 D6)
     if (Math.abs(whRoofK - want) > 0.01 || (want === 1 && whRoofK !== 1)) { whRoofK = Math.abs(whRoofK - want) < 0.02 ? want : whRoofK + (want - whRoofK) * Math.min(1, dt * 8); const ms = [corr]; roof.traverse((c) => { if (c.isMesh) ms.push(c.material); }); for (const m of ms) { if (m.transparent !== whRoofK < 1) { m.transparent = whRoofK < 1; m.needsUpdate = true; } m.opacity = whRoofK; m.depthWrite = whRoofK === 1; } } } // (transparent is part of the shader: needsUpdate, or the faded roof still drew opaque)
-  for (const g of occlNear) { const e = g.matrixWorld.elements, u = g.userData; if (!u.bb || u.bbx !== e[12] || u.bbz !== e[14]) { u.bb = (u.bb || new THREE.Box3()).setFromObject(g).expandByScalar(0.4); u.bbx = e[12]; u.bbz = e[14]; } if (u.bb.containsPoint(camera.position)) hits.add(g); } // the camera inside a house (the chase cam backed under a roof at the van's bay): the ray from in there meets only back faces, so the house never faded (playtest 2026-12-11 D6)
+  for (const g of occlNear) { const e = g.matrixWorld.elements, u = g.userData; if (!u.bb || u.bbx !== e[12] || u.bbz !== e[14]) { u.bb = (u.bb || new THREE.Box3()).setFromObject(g).expandByScalar(0.4); u.bbx = e[12]; u.bbz = e[14]; } if (u.bb.containsPoint(camera.position)) { hits.add(g); camIn.add(g); } } // the camera inside a house (the chase cam backed under a roof at the van's bay): the ray from in there meets only back faces, so the house never faded (playtest 2026-12-11 D6)
   for (const g of fadeables) {
-    const tgt = g.userData.cut && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30 ? 0 : hits.has(g) || (false && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30) ? 0.14 : 1; // cut: a row with its back to the camera (js/wijk.js) opens up along the whole stretch Eddy is on; 2026-12-06 it goes fully clear (its shadow stays): a 10% ghost of a whole row read as a smear over the street
+    const tgt = g.userData.cut && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30 ? 0 : camIn.has(g) ? 0 : hits.has(g) || (false && g.position.z > player.position.z && g.position.z - player.position.z < 22 && Math.abs(g.position.x - player.position.x) < 30) ? 0.14 : 1; // cut: a row with its back to the camera (js/wijk.js) opens up along the whole stretch Eddy is on; 2026-12-06 it goes fully clear (its shadow stays): a 10% ghost of a whole row read as a smear over the street; a house the camera is inside goes fully clear too: its 14% ghost filled the screen (De Zandwijk's flats, playtest 2026-12-14 C3)
     if (Math.abs(g.userData.fade - tgt) > 0.01) {
       g.userData.fade += (tgt - g.userData.fade) * Math.min(1, dt * 8);
       g.traverse((c) => { if (c.isMesh) { c.material.opacity = g.userData.fade * (c.material.userData.baseOp ?? 1); c.material.depthWrite = g.userData.fade > 0.95 && c.material.userData.baseOp === undefined; } });
@@ -4533,7 +4536,7 @@ function endDay() {
   econ.endDay(econ.today().plan === 'raid' ? 'recovering' : econ.today().plan ? 'asleep' : 'taking a day off'); writeSave(); updateObjective(); if (state.inPC) renderPC(); return true;
 }
 { const enter1 = mission.enter; mission.enter = (id, o) => { // every raid but the warehouse defence claims the day
-  if (!(o && o.defend)) { if (!econ.canRaid()) { raidRefused(); return null; } econ.startRaid(); }
+  if (!(o && o.defend)) { if (!econ.canRaid()) { raidRefused(); return null; } econ.startRaid(!!(o && o.remix && !o.heist)); } // a heist keeps the courier cut
   return enter1(id, o);
 }; }
 // (2026-11-30, open world) a trip is a plan, not a teleport: this sets the destination and the route, Eddy gets in the Oofmobiel
@@ -5334,7 +5337,7 @@ function openDriveTick(dt) {
   if (east && !haal && B.x >= opritX() - 3 && B.x < HOME_NECK.x - 20 && Math.abs(B.z - RC) < 6 && oofT > 1 && (!HOME_NECK.on || !naad || Math.abs(B.v) < 1.5)) oprit(); // (2026-12-09) with the neck open: stop on it for the menu, or just drive on out
 }
 // ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet
-dents = createDents({ THREE, scene, beep }); setTimeout(() => dents.prime(oof), 12000); // the Oofmobiel's first dent, prepared in idle time (playtest 2026-11-30)
+dents = createDents({ THREE, scene, beep }); // (a dent splits only the panel it hits now: nothing to prepare ahead, gameplay audit F1)
 ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep, animate,
   bubble: (p, t, c) => personBubble(p, t, c, p.userData.walk && p.userData.walk.police ? 'Politie' : ''), thump: (k) => { camPos.y += k; }, honk: () => honk(),
   carShout: (o, t) => { if (o.userData && o.userData.bubble) say(o.userData.bubble, t); },

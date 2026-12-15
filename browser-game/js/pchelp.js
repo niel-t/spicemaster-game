@@ -94,6 +94,21 @@ export function createPcHelp(deps) {
   // ------------------------------------------------------------------ Wat nu? (the three most useful next steps)
   const stuckTill = () => { const d = econ.ensure().day; if (!econ.truckLate || !(econ.truckLate(d) || econ.truckLate(d + 1))) return 0; let k = d + 1; while (econ.truckLate(k) && k < d + 10) k++; return k; }; // storm or snow: the first morning a truck gets through
   const NEW_DAYS = 3, fresh = (t) => { const h = H(), d = econ.ensure().day; h.newDay = h.newDay || {}; if (h.newDay[t] == null) h.newDay[t] = d; return d - h.newDay[t] < NEW_DAYS; };
+  // the look ahead (playtest 2026-12-14 s1 #1): "Wat nu?" warned only once tonight's mix fell short, and an order takes ORDER_DAYS
+  // mornings. A new player hired a second Naknik on day 2 (the 300 kg from Shooki's sack then lasts half as long) and nights 3 and 4
+  // mixed nothing. Walk tonight's blend night by night, the shelves plus each truck on its morning, up to the night an order placed
+  // now lands; name the first spice that runs out.
+  function runOut(m) {
+    const e = econ.ensure(), d0 = e.day, lead = econ.ORDER_DAYS, have = (id) => econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0), dock = econ.dockIn ? econ.dockIn() : [];
+    let first = null;
+    for (const [id, w] of Object.entries(m.b.mix)) {
+      const use = m.day * w / 10; let st = have(id) + dock.filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0);
+      for (let k = 0; k < lead; k++) { if (k) st += e.inbound.filter((o) => o.id === id && o.day === d0 + k).reduce((a, o) => a + o.kg, 0); if (st + 0.5 < use) { if (!first || k < first.k) first = { id, k }; break; } st -= use; }
+    }
+    if (!first) return '';
+    const nm = (econ.INGREDIENTS.find((g) => g.id === first.id) || { name: first.id }).name, night = first.k === 0 ? 'tonight' : first.k === 1 ? 'tomorrow night' : `on day ${d0 + first.k}`;
+    return `Order ${nm} today: at ${m.day} kg a night it runs out ${night}, and an order takes ${lead} days to arrive (day ${d0 + lead}).`;
+  }
   function todo() {
     const out = [], nk = state.naknik || 0, has = (t) => !deps.has || deps.has(t);
     try {
@@ -103,7 +118,9 @@ export function createPcHelp(deps) {
         const st = stuckTill(), d0 = econ.ensure().day, ib = Math.round(econ.ensure().inbound.filter((o) => (m.ing ? o.id === m.short : true)).reduce((a, o) => a + o.kg, 0));
         if (kg > 0) out.push(['beurs', `${kg} kg ${m.ing || 'spice'} is on the truck at the door: unload it (E at the truck; the Naknikim do it from 08:00), don't order more.`]);
         else if (st) out.push(['beurs', `${econ.weatherName()}: the trucks are stuck on the A-Kaas until day ${st}${ib ? ` with ${ib} kg ${m.ing || 'spice'} on board` : ''}. Tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg; ${ib ? 'ordering more won\'t bring it sooner' : `an order now lands on day ${Math.max(d0 + 2, st)}`}.`]); // not "Order Paprika" through a 4-day snow spell (playtest 2026-12-11 T6)
-        else out.push(['beurs', m.ing ? `Order ${m.ing}: tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg.` : `Order spice: tonight only ${m.can} of ${m.day} kg gets mixed.`]); } }
+        else if (ib > 0 && m.ing) { const land = Math.min(...econ.ensure().inbound.filter((o) => o.id === m.short).map((o) => o.day)); out.push(['beurs', `Tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg: the ${ib} kg ${m.ing} you ordered lands on day ${land}.`]); } // ordered already: not "Order Paprika" a second time (playtest 2026-12-14 s1 #2)
+        else out.push(['beurs', m.ing ? `Order ${m.ing}: tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg.` : `Order spice: tonight only ${m.can} of ${m.day} kg gets mixed.`]); }
+        else { const r = runOut(m); if (r) out.push(['beurs', r]); } } // tonight is fine, but the shelves run dry before an order placed today could land
       const D = nk ? demand() : []; // no Naknik yet: the table or the hire above already says it
       const tiny = econ.dayKg() * 0.1; for (const d of D) if (d.have < d.kg && (d.on || d.kg - d.have >= tiny)) { // not the whole crew onto a 6 kg order (playtest 2026-12-11 T6) // more than tonight's mix covers: name the real limit, not "mix it" (gameplay audit G2, playtest 2026-12-09 B4)
         const room = deps.nakRoom ? deps.nakRoom() : null, r = deps.rank && deps.rank(), m = blendNow(), mk = m.day, lead = `Clients want ${d.kg} kg ${d.name} tomorrow, you will have ${d.have} kg.`, crew = `${nk + econ.whNaknik()} Naknik${nk + econ.whNaknik() === 1 ? ' mixes' : 'im mix'}${econ.whNaknik() ? ` (${econ.whNaknik()} at the Panden)` : ''} about ${mk} kg a night`; // the Panden count, as in the rank cap next to it (playtest 2026-12-10 T6)
@@ -113,7 +130,7 @@ export function createPcHelp(deps) {
           const more = d.can < d.kg - d.shelf ? ` with the ${spiceShort(d.b, d.kg - d.shelf)} on the shelves: order more` : ', spare keeps on the shelves', thin = crewShort(D) && hireMsg ? ` For every blend every day they're too few: ${hireMsg}.` : '';
           if (two && econ.mixPlan(mk).length < 2) out.push(['meng', `${lead} Tonight the Naknikim mix only ${m.b.name}: add ${d.name} as the second blend in the Mengkamer (they can mix ${d.can} kg of it${more}).${thin}`]);
           else out.push(['meng', `${lead} The Naknikim mix ${two ? 'two blends' : 'one blend'} a night and ${d.name} isn't ${two ? 'one of them' : 'it'}: switch tonight's blend to ${d.name} in the Mengkamer (they can mix ${d.can} kg${more}).${two ? '' : ` From ${mix2} they mix two a night.`}${thin}`]);
-        } else if (crewShort(D) && room) out.push([hireTab, `${lead} ${crew}${hireTab === 'hire' ? ': ' : hireTab === 'bank' ? ', and ' : ' and '}${hireMsg}.`]); // the crew is the limit
+        } else if (crewShort(D) && room) { const ro = hireMsg === 'hire another' && !out.some((x) => x[0] === 'beurs') ? runOut({ ...m, day: m.day + econ.perNaknik() }) : ''; out.push([hireTab, `${lead} ${crew}${hireTab === 'hire' ? ': ' : hireTab === 'bank' ? ', and ' : ' and '}${hireMsg}.${ro ? ` Then ${ro.charAt(0).toLowerCase() + ro.slice(1)}` : ''}`]); } // the crew is the limit
         else if (d.can < d.kg - d.shelf) { if (!out.some((x) => x[0] === 'beurs')) out.push(['beurs', `${lead} The spice runs out first: order ${spiceShort(d.b, d.kg - d.shelf) || 'spice'} on the Kruidenbeurs.`]); } // in tonight's mix and the spice stops it (often already said above)
         else out.push(['meng', `${lead} Give ${d.name} a bigger share of the crew (the crew split in the Mengkamer).`]); // two blends and its share is too small
         break; }
@@ -125,6 +142,7 @@ export function createPcHelp(deps) {
       { const T = deps.tender && deps.tender(); if (T && has('tender')) out.push(['tender', T]); } // an open tender offer, or a signed one falling behind (js/contracten.js, T3 option L)
       { const N = deps.naam && deps.naam(), p = N && N.gate() && N.suggest(); if (p && has('bank') && (state.money || 0) >= WELL * p.cost) out.push(['bank', `Turn your ${fmt(state.money || 0)} into reputation: start ${p.name} under Naam maken on the Bank tab (${fmt(p.cost)}, +${p.rep.toLocaleString('nl-NL')} rep in ${p.days} days).`, 'naam']); } // money into rank while a gate waits; the rep-sources line below says which rank (playtest 2026-12-10 T3)
       { const N = deps.naam && deps.naam(), p = N && N.nextLegacy && !N.ensure().job && N.nextLegacy(); if (p && has('bank') && !out.some((x) => x[2] === 'naam')) out.push(['bank', `${(state.money || 0) >= p.cost ? 'Build' : 'Save up for'} ${p.name} under Naam maken, ${p.id === 'fonds' ? 'after the ending' : 'Nalatenschap'} (${fmt(p.cost)}${(state.money || 0) < p.cost ? `, you have ${fmt(state.money || 0)}` : ''}): ${N.repOf(p) ? `+${N.repOf(p).toLocaleString('nl-NL')} rep toward Spice Master` : 'a legacy star'}.`, 'naam']); } // after Act 3 the money's goal: the legacy projects (T1 B1)
+      { const N = deps.naam && deps.naam(); if (state.finale && N && N.ensure().done.dam && has('map')) out.splice(Math.min(out.length, 3), 0, ['map', 'The story is told. New Game+ waits at De Gouden Molen on the Map of Kaasland: tap its pin. It keeps your Wilders, rank, kit, stock and legacy stars; the joints go back to their factions.']); } // after the ending the list only said "save up for the fonds" (playtest 2026-12-14 s3 E2)
       const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) out.push(['bills', `Pay the open bills (${fmt(B.owing())}) before Van der Belasting adds interest.`]);
       const LJ = deps.loods && deps.loods(); if (LJ && LJ.why && has('loods') && has('sell') && LJ.UPGRADES.some((u) => /Dad's junk/.test(LJ.why(u) || ''))) out.push(['sell', "Sell the rest of Dad's junk (E on each old machine, then Kaasplaats): the Loods builders start nothing in a full shed."]); // the Loods says "sell all of Dad's junk first", so this list must too (playtest 2026-12-09, section 4)
       const G = deps.garage && deps.garage(); if (G) { const g = G.ensure(); if (g.clamp) out.push(['garage', 'The van has a wheel clamp: pay at Garage Mo.']); else if ((g.wear || 0) >= 60) out.push(['garage', `The van is at ${Math.round(g.wear)}% wear: Mo can fix it.`]); }

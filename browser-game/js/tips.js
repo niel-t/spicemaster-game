@@ -4,6 +4,7 @@
 // itself after a while, and "no more tips" turns them off. Each tip shows once (state.tips.told), saved with the game.
 
 import { cardBottom, touchWords, isTouchUI } from './mobile.js';
+import { onInputMode } from './input.js';
 import { NAK_BY_RANK, PER_NAKNIK } from './economy.js'; // the rank caps, so the tip can't drift from the balance (it said a Mengmeester gets three)
 export const TIPS = {
   start: ['Welcome home, cuz', "Bro! Cousin Shooki here. I text you when something's new. <b>WASD</b> walk, <b>Shift</b> run, <b>E</b> talk or use, <b>mouse wheel</b> zoom. Your dad is waiting inside. Go."],
@@ -28,7 +29,7 @@ export const TIPS = {
   'tab:map': ['Map of Kaasland', 'Every district, who holds what, what\'s next. You drive there from the <b>Oofmobiel</b> out front.'],
   'tab:woning': ['Woning', 'Your own place upstairs. Furniture is not just pretty, bro: every piece gives a little perk.'],
   'tab:bank': ['My Wilders', 'Your money, your <b>rank</b> and your property. Rank comes from reputation: clients paying, raids, Klusbord jobs, and at half rate the Groothandel and Potjes. Higher rank, better gear and better parts.'],
-  mission: ['First raid', '<b>Mouse</b> aims, <b>click</b> or <b>F</b> attacks. <b>1 2 3</b> weapons, <b>R</b> reload, <b>E</b> grab and throw. Three hits and you\'re down: <b>Backspace</b> tries again. Clear the floor and the joint is yours.'],
+  mission: ['First raid', '<b>Mouse</b> aims, <b>click</b> or <b>F</b> attacks. <b>1 2 3</b> weapons, <b>R</b> reload, <b>E</b> grab and throw, or from behind an unaware one a quiet takedown. Three hits and you\'re down: <b>Backspace</b> tries again. Clear the floor and the joint is yours.'], // the takedown too: the tour teaches E for it (playtest 2026-12-14 s1 #5)
   shield: ['Tray shields', 'Bro, see the guy with the <b>copper tray</b>? It stops bullets from the front, until it buckles. He turns slow: <b>walk round him</b> and shoot his side or back. Or a <b>grenade</b>, or the Maboota: one hit and he reels, two and the tray goes flying.'], // gameplay audit R10
   remix: ['Remix raid', 'A joint you already own, but tonight it\'s different: other rules, other score. Stash jobs on the Klusbord pay for these.'],
   heist: ['Nachtklus', 'Stay out of the light and the sight cones. Walking is quiet, <b>Shift</b> is loud, shots are very loud. <b>N</b> for night vision if you have it. Full bag? Back to the van.'],
@@ -61,7 +62,7 @@ const STEP_KEYS = ['start', 'step:list', 'step:sell', 'step:hire', 'step:russian
 
 // the same tips with the touch buttons (touchWords handles the simple key names; these say it differently)
 const TOUCH_TIPS = {
-  mission: "Your <b>right thumb</b> aims, push it past the ring to shoot. <b>WISSEL</b> weapons, <b>RELOAD</b>, <b>ACTIE</b> grab and throw, <b>GRANAAT</b> held down (drag off it to aim) and let go. Three hits and you're down: <b>OPNIEUW</b> tries again. Clear the floor and the joint is yours.",
+  mission: "Your <b>right thumb</b> aims, push it past the ring to shoot. <b>WISSEL</b> weapons, <b>RELOAD</b>, <b>ACTIE</b> grab and throw (from behind an unaware one: a quiet takedown), <b>GRANAAT</b> held down (drag off it to aim) and let go. Three hits and you're down: <b>OPNIEUW</b> tries again. Clear the floor and the joint is yours.",
   heist: 'Stay out of the light and the sight cones. Walking is quiet, <b>SPRINT</b> is loud, shots are very loud. <b>NACHTZICHT</b> for night vision if you have it. Full bag? Back to the van.',
   drive: 'You drive it yourself now, bro. <b>GAS</b> drives, <b>REM</b> brakes and backs up, slide your thumb on the bar to steer, <b>CLAXON</b> honks. The roads are the ones on the map: an 80 road from the end of the kade up to the <b>A10</b>, the ring round the city both ways, and an 80 road from every afrit into its district. Follow the yellow light and the blue signs. A wrong afrit is no drama: over the viaduct and back on.',
   phone: "Your phone is ringing, bro. <b>Tap the phone</b> to answer. Hakan wants kipkraud: say yes and I bring it tomorrow, if there's Kip Shoarma in stock.",
@@ -99,10 +100,12 @@ body.touch #shookitip .st-ok,body.touch #shookitip .st-off{min-height:44px} /* 4
     if (!el) build();
     cur = k; life = 9 + t[1].replace(/<[^>]+>/g, '').length / 14; // reading time
     el.classList.toggle('st-fight', k === 'mission' || k === 'shield'); // the raid's controls stay up through fight focus (gameplay audit G4; js/fightfocus.js)
-    el.querySelector('.st-title').textContent = t[0]; el.querySelector('.st-text').innerHTML = touchWords((isTouchUI() && TOUCH_TIPS[k]) || t[1]);
+    el.querySelector('.st-title').textContent = t[0]; words();
     { const k2 = el.querySelector('.st-ok small'); if (k2) k2.textContent = document.body.classList.contains('riding') ? '' : document.body.classList.contains('pad') ? '[Y]' : '[H]'; } el.style.bottom = bottomNow() + 'px'; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     if (beep) { beep(1180, 0.05, 'square', 0.03); setTimeout(() => beep(1480, 0.06, 'square', 0.03), 90); }
   }
+  const words = () => { if (el && cur && TIPS[cur]) el.querySelector('.st-text').innerHTML = touchWords((isTouchUI() && TOUCH_TIPS[cur]) || TIPS[cur][1]); };
+  onInputMode(words); // a tip drawn while a key was the last input kept "Shift is loud ... N" after the next tap (playtest 2026-12-14 s2 #6)
   // on a PC in a raid the hearts / weapons box sits bottom left, where the card goes: the card stands on top of it (T3 via the lead)
   function bottomNow() { const b = cardBottom(), h = document.getElementById('nvHud'); if (document.body.classList.contains('touch') || !h || !h.getClientRects().length) return b; const r = h.getBoundingClientRect(); return r.width && r.left < 16 + el.offsetWidth && r.top > innerHeight / 2 ? Math.max(b, Math.round(innerHeight - r.top + 8)) : b; }
   const stale = (k) => k.startsWith('step:') && state.step !== k.slice(5);

@@ -3,19 +3,19 @@
 // should get hit, break and dent").
 //
 //  hit(obj, point, dir, power): obj is a car's group; point the contact in world space; dir the way the blow goes (world,
-//  into the car); power ~ the closing speed in m/s. The body panels near the point are pushed in (the mesh is split into
-//  small triangles on its first dent so the dent has vertices to bend), glass near a hard hit cracks white, a few bits of
+//  into the car); power ~ the closing speed in m/s. The body panels near the point are pushed in (the panel around the
+//  blow is split into small triangles so the dent has vertices to bend), glass near a hard hit cracks white, a few bits of
 //  trim and glass fly off, and a car that has taken enough starts to smoke from under the bonnet.
-//  A car's geometry is copied before its first dent, so clones that share geometry (the district vans) stay whole.
-import { tessellate } from './vehicles.js';
+//  A car's geometry is copied before its first dent, so clones that share geometry (the district vans) stay whole; only the
+//  triangles near each blow are split (gameplay audit F1), so a dented car costs about what a clean one does.
 import { IS_PHONE } from './mobile.js';
 const SPLIT = IS_PHONE ? 0.4 : 0.3; // (2026-11-30) dent mesh spacing: finer cost a 0.3-0.4 s freeze on a car's first knock
+const SPLIT_LO = 0.6; // on a van's coarse twin (vehicles.js vanLOD, drawn 11+ m off): at 0.3 five knocks took it from 15k to 29k triangles (gameplay audit F1)
 
 const BENDABLE = new Set(['ExtrudeGeometry', 'BoxGeometry', 'ShapeGeometry', 'BufferGeometry']);
 const MAX_DENT = 0.42; // no vertex goes further in than this, however often it is hit
 
 export function createDents({ THREE, scene, beep }) {
-  const TESS = new WeakMap();
   const bits = [], puffs = [], smokers = new Set();
   let crackMat = null;
   const bitGeo = new THREE.BoxGeometry(0.14, 0.05, 0.1), shardGeo = new THREE.TetrahedronGeometry(0.06);
@@ -34,31 +34,62 @@ export function createDents({ THREE, scene, beep }) {
   // glass: mirror-smooth and dark or see-through (the paint is clearcoated too, but rougher)
   const isGlass = (m) => !!(m && !Array.isArray(m) && m.roughness !== undefined && m.roughness <= 0.06 && (m.transparent || (m.color && m.color.r + m.color.g + m.color.b < 0.35)));
 
-  // the split-up template of a shared geometry: own() copies it for each mesh it bends. Boxes stay boxes (a bumper bends as a
-  // whole) and big meshes stay as they are; those use the geometry itself as the template (it is only ever read and copied),
-  // instead of keeping a second full copy (perf audit 2026-12-07: the van body's was 183k vertices)
-  function splitCopy(g) {
-    if (g.type === 'BoxGeometry' || g.attributes.position.count >= 20000) return g;
-    let t = g.clone(); t.clearGroups && t.clearGroups();
-    t = tessellate(THREE, t, SPLIT, [0, 1]); return tessellate(THREE, t, SPLIT, [1, 2]);
-  }
-  // make a mesh's geometry its own and fine enough to bend
+  // (gameplay audit F1, playtest 2026-12-14) a mesh is no longer split all over on its first dent: only the triangles a blow can
+  // reach are split (refine, per hit). The whole split took the van's coarse twin from 15k to 27.5k triangles (6.7k to 17.3k in the
+  // shadow pass) and kept every dented traffic car at 15-21k, for the rest of the game. Boxes stay boxes (a bumper bends as a
+  // whole) and big meshes (20k+ vertices, already fine) stay as they are. OWN: geometry -> the mesh it belongs to, so a clone of a
+  // dented car (oof.clone(true) shares geometry and copies userData) gets its own copy on its first dent instead of bending both.
+  const OWN = new WeakMap(), FINE = new WeakSet();
   function own(mesh) {
-    const u = mesh.userData; if (u.dentOwn) return true;
-    const g = mesh.geometry; if (!g || !BENDABLE.has(g.type) || Array.isArray(mesh.material) || !g.attributes.position) return false;
-    let tpl = TESS.get(g); // (2026-11-30) the split-up copy is made once per shared geometry (the van and its trip/district clones), then copied
-    if (!tpl) { tpl = splitCopy(g); TESS.set(g, tpl); }
-    let geo = tpl.clone();
-    // the rest shape and smooth normals are only read, so they can be the template's own arrays (it is never bent itself) instead of
-    // copies: two fewer full copies of a big body in the crash frame (perf audit C9); copied only if the template is a dented body
-    const tp = tpl.attributes.position, tn = tpl.attributes.normal, live = !!tpl.userData.rest, f32 = (a) => a.array instanceof Float32Array;
-    geo.userData = { rest: live || !f32(tp) ? Float32Array.from(tp.array) : tp.array, n0: tn ? (live || !f32(tn) ? Float32Array.from(tn.array) : tn.array) : null };
-    mesh.geometry = geo; u.dentOwn = true; return true;
+    const g = mesh.geometry; if (g && OWN.get(g) === mesh) return true;
+    if (!g || !BENDABLE.has(g.type) || Array.isArray(mesh.material) || !g.attributes.position) return false;
+    const split = g.type !== 'BoxGeometry' && g.attributes.position.count < 20000, ud = g.userData || {};
+    const geo = split && g.index ? g.toNonIndexed() : g.clone(); if (!geo.attributes.normal) geo.computeVertexNormals(); split && geo.clearGroups();
+    // the rest shape and smooth normals are only read: a pristine shared geometry's own arrays serve (it is never bent: own() always
+    // copies), as before (perf audit C9); a dented one's (another mesh's, via a clone) or a de-indexed copy's are copied
+    const same = !(split && g.index), base = (k) => (same && g.attributes[k] && g.attributes[k].array instanceof Float32Array ? g.attributes[k].array : Float32Array.from(geo.attributes[k].array));
+    geo.userData = { rest: ud.rest ? Float32Array.from(ud.rest) : base('position'), n0: ud.n0 ? Float32Array.from(ud.n0) : base('normal') };
+    if (ud.facet) Object.assign(geo.userData, { facet: ud.facet.slice(), flo: ud.flo, fhi: ud.fhi });
+    mesh.geometry = geo; OWN.set(geo, mesh); if (split) FINE.add(geo); return true;
+  }
+  // refine(geo, lp, Rl): a copy of geo with every triangle that comes within Rl of lp (local space) split, down to the pieces that do, until no edge is over
+  // L (longest-edge bisection, as tessellate()), or null if none needs it. Every attribute plus the rest shape, the smooth
+  // normals and the faceted flags are carried along. No vertex beyond Rl moves, so the new points a split piece puts on an edge it
+  // shares with an unsplit one (a piece or a triangle beyond Rl) stay on that straight edge: no cracks.
+  function refine(geo, lp, Rl, L) {
+    const at = geo.attributes, A = at.position.array, n = at.position.count, T = n / 3 | 0, L2 = L * L, lx = lp.x, ly = lp.y, lz = lp.z, ud = geo.userData;
+    if (geo.index || n % 3 || Object.keys(geo.morphAttributes).length) return null;
+    const sel = new Uint8Array(T); let ns = 0;
+    for (let t = 0, j = 0; t < T; t++, j += 9) {
+      const e2 = (p, q) => (A[p] - A[q]) ** 2 + (A[p + 1] - A[q + 1]) ** 2 + (A[p + 2] - A[q + 2]) ** 2; if (Math.max(e2(j, j + 3), e2(j + 3, j + 6), e2(j + 6, j)) <= L2) continue;
+      const cx = (A[j] + A[j + 3] + A[j + 6]) / 3, cy = (A[j + 1] + A[j + 4] + A[j + 7]) / 3, cz = (A[j + 2] + A[j + 5] + A[j + 8]) / 3; let r = 0;
+      for (let v = j; v < j + 9; v += 3) r = Math.max(r, Math.hypot(A[v] - cx, A[v + 1] - cy, A[v + 2] - cz));
+      if (Math.hypot(cx - lx, cy - ly, cz - lz) - r <= Rl + 1e-4) { sel[t] = 1; ns++; }
+    }
+    if (!ns) return null;
+    const ch = []; for (const k in at) { const a = at[k]; if (a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || a.normalized) return null; ch.push({ k, s: a.itemSize, a: a.array, u: k === 'normal' }); }
+    ch.push({ k: 'rest', s: 3, a: ud.rest }); if (ud.n0) ch.push({ k: 'n0', s: 3, a: ud.n0, u: true });
+    const fac = ud.facet, NC = ch.length; let cap = n + ns * 24, m = 0; // m: vertices out
+    for (const c of ch) { c.w = new Float32Array(21 * c.s); c.o = new Float32Array(cap * c.s); }
+    let fo = new Uint8Array(cap / 3 | 0);
+    const grow = (need) => { if (m + need <= cap) return; while (m + need > cap) cap *= 2; for (const c of ch) { const g = new Float32Array(cap * c.s); g.set(c.o); c.o = g; } const f = new Uint8Array(cap / 3 | 0); f.set(fo); fo = f; };
+    const P = ch[ch.findIndex((c) => c.k === 'position')].w, d2 = (p, q) => (P[p * 3] - P[q * 3]) ** 2 + (P[p * 3 + 1] - P[q * 3 + 1]) ** 2 + (P[p * 3 + 2] - P[q * 3 + 2]) ** 2;
+    const far = (a, b, c) => { const cx = (P[a * 3] + P[b * 3] + P[c * 3]) / 3, cy = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3, cz = (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3; let r = 0; // the piece stays whole if the blow cannot reach it (a car's side is a few long triangles)
+      for (const v of [a, b, c]) r = Math.max(r, Math.hypot(P[v * 3] - cx, P[v * 3 + 1] - cy, P[v * 3 + 2] - cz)); return Math.hypot(cx - lx, cy - ly, cz - lz) - r > Rl + 1e-4; };
+    const mid = (d, a, b) => { for (let i = 0; i < NC; i++) { const { s, w, u } = ch[i], o = d * s; for (let c = 0; c < s; c++) w[o + c] = (w[a * s + c] + w[b * s + c]) / 2; if (u) { const l = Math.hypot(w[o], w[o + 1], w[o + 2]) || 1; w[o] /= l; w[o + 1] /= l; w[o + 2] /= l; } } };
+    let pf = 0; const emit = (a, b, c) => { grow(3); for (let i = 0; i < NC; i++) { const { s, w, o } = ch[i]; let k = m * s; for (const v of [a, b, c]) for (let q = 0; q < s; q++) o[k++] = w[v * s + q]; } fo[m / 3] = pf; m += 3; };
+    const rec = (a, b, c, depth) => { const ab = d2(a, b), bc = d2(b, c), ca = d2(c, a); if (depth >= 18 || Math.max(ab, bc, ca) <= L2 || far(a, b, c)) { emit(a, b, c); return; } const q = 3 + depth;
+      if (ab >= bc && ab >= ca) { mid(q, a, b); rec(a, q, c, depth + 1); rec(q, b, c, depth + 1); } else if (bc >= ca) { mid(q, b, c); rec(a, b, q, depth + 1); rec(a, q, c, depth + 1); } else { mid(q, c, a); rec(a, b, q, depth + 1); rec(q, b, c, depth + 1); } };
+    let run = 0; const flush = (t) => { if (t <= run) return; const nv = (t - run) * 3; grow(nv); for (const c of ch) c.o.set(c.a.subarray(run * 3 * c.s, t * 3 * c.s), m * c.s); if (fac) fo.set(fac.subarray(run, t), m / 3); m += nv; };
+    for (let t = 0; t < T; t++) { if (!sel[t]) continue; flush(t); run = t + 1; for (const c of ch) c.w.set(c.a.subarray(t * 3 * c.s, (t + 1) * 3 * c.s)); pf = fac ? fac[t] : 0; rec(0, 1, 2, 0); }
+    flush(T);
+    const g = new THREE.BufferGeometry(); let rest = null, n0 = null;
+    for (const c of ch) { const a = c.o.slice(0, m * c.s); if (c.k === 'rest') rest = a; else if (c.k === 'n0') n0 = a; else g.setAttribute(c.k, new THREE.BufferAttribute(a, c.s)); }
+    g.userData = { rest, n0 };
+    if (fac) { const f = fo.slice(0, m / 3); let lo = -1, hi = -1; for (let t = 0; t < f.length; t++) if (f[t]) { if (lo < 0) lo = t; hi = t; } Object.assign(g.userData, { facet: f, flo: lo < 0 ? m : lo * 3, fhi: lo < 0 ? -1 : hi * 3 + 2 }); }
+    g.computeBoundingSphere(); return g;
   }
 
-  // prime(obj): make the split-up copies ahead of the first crash, one mesh per idle moment, so the first dent costs nothing
-  function prime(obj) { const ms = []; obj.traverse((m) => { if (m.isMesh && m.geometry && BENDABLE.has(m.geometry.type) && !Array.isArray(m.material) && !isGlass(m.material)) ms.push(m.geometry); });
-    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200)); const step = () => { const g = ms.shift(); if (!g) return; if (!TESS.has(g) && g.attributes.position) TESS.set(g, splitCopy(g)); idle(step, { timeout: 3000 }); }; idle(step, { timeout: 3000 }); }
   // bendFast (perf audit C9): the dent on a plain non-indexed body mesh (nearly all of them), the same result as the general path
   // below it in hit(), bit for bit, at a fraction of the cost. Positions are read from the array instead of getX(); a squared
   // distance with a small margin rejects the far vertices before the exact Math.hypot test, so the same vertices move and
@@ -124,6 +155,7 @@ export function createDents({ THREE, scene, beep }) {
       if (!own(m)) return;
       const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), lp = point.clone().applyMatrix4(inv);
       const ld = D.clone().transformDirection(inv).normalize(), sc = m.getWorldScale(new THREE.Vector3()).x || 1, Rl = R / sc, dl = depth / sc;
+      if (FINE.has(m.geometry)) { let low = false; for (let o = m; o && o !== obj; o = o.parent) if (o.userData.vanLow) low = true; const g2 = refine(m.geometry, lp, Rl, low ? SPLIT_LO : SPLIT); if (g2) { const g0 = m.geometry; m.geometry = g2; OWN.set(g2, m); FINE.add(g2); OWN.delete(g0); g0.dispose(); } }
       const geo = m.geometry, P = geo.attributes.position, rest = geo.userData.rest, n0 = geo.userData.n0, Nm = geo.attributes.normal;
       const fast = P.count % 3 === 0 && P.array instanceof Float32Array && Nm && Nm.array instanceof Float32Array && !P.isInterleavedBufferAttribute && P.itemSize === 3 && !P.normalized && !geo.index && !geo.morphAttributes.position && n0 && !Nm.isInterleavedBufferAttribute && Nm.itemSize === 3 && !Nm.normalized;
       if (fast) { bendFast(geo, P, Nm, rest, n0, lp, ld, Rl, dl, sc); return; }
@@ -187,5 +219,5 @@ export function createDents({ THREE, scene, beep }) {
     }
   }
   const damage = (obj) => (obj && obj.userData.dmg) || 0;
-  return { hit, update, damage, prime };
+  return { hit, update, damage };
 }
