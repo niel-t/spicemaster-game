@@ -36,6 +36,9 @@ export function createPcHelp(deps) {
     rep: ['What each neighbourhood thinks of you, and what that changes in prices and orders.', 'Deliver on time, deal fair, keep the Maboota holstered.', [['rapport', 'missed orders cost standing']]],
     media: ['Music for the warehouse.', 'Nothing.', []],
   };
+  // Dad's junk all sold: Kaasplaats no longer says "List Dad's junk" (playtest 2026-12-14 s1 #11)
+  const SOLD = ['Buy grills, ovens and fryers and sell them to your joints: a joint with your machine orders more spice. Dad\'s junk is all sold.', 'Wilders to buy machines.', APP.sell[2]];
+  const app = (t) => (t === 'sell' && deps.junkLeft && !deps.junkLeft() ? SOLD : APP[t]);
   const name = (id) => (deps.label ? deps.label(id) : id);
   // ------------------------------------------------------------------ live numbers
   const canOf = (b, day) => { let can = day; for (const [id, w] of Object.entries(b.mix)) can = Math.min(can, Math.floor(econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0) * 10 / w)); return Math.max(0, can); }; // kg of b the whole crew could mix tonight from the shelves
@@ -150,7 +153,7 @@ export function createPcHelp(deps) {
       if (pot && pg.cost <= (state.money || 0)) out.push(pot); // the bank covers it: the goal goes before a small buy (playtest 2026-12-09 G3)
       if (buy && !out.some((x) => x[0] === buy[0])) out.push(buy); else if (pot && !buy && !out.includes(pot)) out.push(pot);
       if (jobsOpen() && has('jobs')) out.push(['jobs', `${jobsOpen()} job${jobsOpen() > 1 ? 's' : ''} on the Klusbord: extra Wilders and reputation.`]);
-      const nw = (deps.newTabs ? deps.newTabs() : []).filter((t) => APP[t] && fresh(t))[0]; if (nw) out.push([nw, `New on your pc: ${name(nw)}. ${APP[nw][0]}`]); // 3 days, not until it is opened: P7 never opened the Plannenbord and the card sat there from day 7 to 216 (playtest 2026-12-11 T9)
+      const nw = (deps.newTabs ? deps.newTabs() : []).filter((t) => APP[t] && fresh(t))[0]; if (nw) out.push([nw, `New on your pc: ${name(nw)}. ${app(nw)[0]}`]); // 3 days, not until it is opened: P7 never opened the Plannenbord and the card sat there from day 7 to 216 (playtest 2026-12-11 T9)
       if (out.length < 2 && has('map')) out.push(['map', 'Take the next joint (Map of Kaasland): more clients, cheaper spice.']);
       { const ri = econ.rank().i, nx = RANKS[ri + 1], rc = NAK_BY_RANK[ri], story = (state.act1 && !state.act2 && ri < 2) || (state.act2 && !state.act3 && ri < 3), cap = rc !== undefined && nk + econ.whNaknik() >= rc && nk && crewShort(D), n = jobsOpen(); if (nx && (story || cap) && !econ.rank().wait) { const j = out.findIndex((x) => x[0] === 'jobs'); if (j >= 0) out.splice(j, 1); const at = Math.min(out.length, 2); out.splice(at, 0, [n && has('jobs') ? 'jobs' : 'bank', `${story ? 'The next chapter waits' : 'The agency hires no more Naknikim'} for ${nx[1]} rank: ${Math.max(0, nx[0] - Math.round(econ.ensure().rep)).toLocaleString('nl-NL')} reputation to go. It comes from Klusbord jobs (60 each${n ? `, ${n} on the board today` : ''}), remix raids on joints you hold (100, an S grade 250), client sales${has('tender') ? ' and tenders' : ''} (1 a ${fmt(20 * M * econ.salesDim())} at your rank), the Groothandel in the Mengkamer (1 a ${fmt(REP_TRADE * econ.salesDim())})${deps.naam && ri >= 1 && has('bank') ? ' and Naam maken projects (Bank tab)' : ''}.`]); const pj = out.findIndex((x) => x[2] === 'naam'); if (pj > at + 1) out.splice(at + 1, 0, ...out.splice(pj, 1)); } } // the project the bank can pay goes right under it, inside the 4-line cut (T3 combined) // a rank gate holds and money can't buy it: name the rep sources, the jobs first (T3 S; P4 and the sim never took a Klusbord job)
       { const r = econ.rank(), w = r.wait; if (w && w.joints) { const n = w.joints.filter((id) => state.owned && state.owned[id]).length; out.splice(Math.min(out.length, 1), 0, [has('map') ? 'map' : 'bank', `<b>${r.next[1]} waits on ${w.act}</b>: the reputation is there and banked, the rank comes the day ${w.who} fall. Take their joints in ${w.where} (Map of Kaasland): ${n} of ${w.joints.length} taken, ${w.last} last.${r.i + 1 === MIX2_RANK ? ' With the rank come more Naknikim, two blends a night and Eddy\'s Potjes.' : ''}`]); } } // 24 days of W 1.1M and no word on the story gate (playtest 2026-12-12 P1)
@@ -200,7 +203,7 @@ export function createPcHelp(deps) {
     if (!body || !APP[tab] || tab === 'wijzer' || tab === 'media') return;
     if (body.firstElementChild && body.firstElementChild.classList.contains('pch') && body.firstElementChild.dataset.t === tab) { refreshBar(body.firstElementChild, tab); return; }
     const h = H(), quiet = deps.quiet && deps.quiet(), seen = quiet || keep != null ? (h.seen[tab] || 0) : (h.seen[tab] = (h.seen[tab] || 0) + 1), open = h.pulse === tab || (h.open[tab] !== undefined ? h.open[tab] : keep != null ? keep : !quiet && seen <= 3); // open for the first three visits (Shooki's tour does the talking while it runs)
-    const [doe, nodig, go] = APP[tab];
+    const [doe, nodig, go] = app(tab);
     const el = document.createElement('div'); el.className = 'pch' + (open ? ' open' : '') + (h.pulse === tab ? ' pulse' : ''); el.dataset.t = tab; if (h.pulse === tab) h.pulse = null;
     el.innerHTML = `<div class="pch-top"><span class="i">i</span><span class="d"><b>Wat kan ik hier?</b> ${doe.split(/(?<=\.)\s/)[0]}</span><span class="lv"></span><span class="tg">${open ? 'minder ▴' : 'meer ▾'}</span></div>
       <div class="pch-body"><div><h4>Hier doe je</h4><p>${doe}</p></div><div><h4>Je hebt nodig</h4><p>${nodig}</p></div><div><h4>En daarna</h4><div class="pch-go">${go.filter(([t]) => !deps.has || deps.has(t)).map(([t, why]) => `<button data-go="${t}"><b>${name(t)}</b>: ${why}</button>`).join('') || '<p>That\'s it.</p>'}</div></div></div>`;
@@ -210,7 +213,7 @@ export function createPcHelp(deps) {
   }
   function refreshBar(el, tab) { const l = live(tab), lv = el.querySelector('.lv'); if (!lv) return; lv.style.display = l ? '' : 'none'; if (l) { lv.textContent = l.t; lv.className = 'lv' + (l.warn ? ' w' : ''); } }
   // ------------------------------------------------------------------ desktop icons
-  function iconInfo(id) { const a = APP[id], l = live(id); return { tip: a ? a[0] : '', live: l ? l.t : '', warn: !!(l && l.warn), badge: (l && l.badge) || '' }; }
+  function iconInfo(id) { const a = app(id), l = live(id); return { tip: a ? a[0] : '', live: l ? l.t : '', warn: !!(l && l.warn), badge: (l && l.badge) || '' }; }
   let tipEl = null, tipArmed = true, tipFrom = null; // after a click, no hover tip until the mouse really moves (playtest 2026-12-06: the tip sat over the window that had just opened)
   addEventListener('mousemove', (e) => { if (!tipArmed && tipFrom && Math.hypot(e.clientX - tipFrom[0], e.clientY - tipFrom[1]) > 6) tipArmed = true; }, { passive: true });
   function hoverIcons(root, progs) { // a hover card on mouse, badges for everyone
@@ -249,7 +252,7 @@ export function createPcHelp(deps) {
   function bindWijzer(body) { body.querySelectorAll('[data-go]').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); deps.open(b.dataset.go); }); }
   // ------------------------------------------------------------------ the "Nieuw op je pc" card
   function unlockHTML(id, line) {
-    const a = APP[id]; if (!a) return line;
+    const a = app(id); if (!a) return line;
     if (id === 'wijzer') return `${line}<ul class="nc-l"><li>It opens with <b>Wat nu?</b>: the next useful things to do, from your own stock and bills.</li><li>Every program now has a <b>Wat kan ik hier?</b> bar on top, and the desktop icons explain themselves when you point at them.</li></ul>`;
     const go = a[2].filter(([t]) => !deps.has || deps.has(t)).slice(0, 2);
     return `${line}<ul class="nc-l"><li><b>Hier doe je:</b> ${a[0]}</li><li><b>Je hebt nodig:</b> ${a[1]}</li>${go.length ? `<li><b>En daarna:</b> ${go.map(([t, w]) => `${name(t)} (${w})`).join('; ')}</li>` : ''}</ul>`;

@@ -249,8 +249,8 @@ export function createKaasdows(deps) {
   const api = {
     get winOpen() { return winState === 'open'; },
     get booting() { return boot.style.display === 'flex'; },
-    login(mode) { // called by openPC
-      toggleStart(false); closeDrop(); winState = 'open'; off = [0, 0];
+    login(mode, desk) { // called by openPC; desk: log in to the desktop, no program open
+      toggleStart(false); closeDrop(); winState = desk ? 'closed' : 'open'; off = [0, 0];
       pc.classList.toggle('van', mode === 'van');
       if (mode === 'van') { endBoot(); deps.beep(330, 0.15, 'sine', 0.06); }
       else { runBoot(!booted); booted = true; }

@@ -58,6 +58,7 @@ export const TIPS = {
   parking: ['Paid parking', 'Bro, that bay is <b>betaald parkeren</b>. The meter is cheap but it\'s right in front of their window. The app (<b>B</b>) costs a bit more. Skip it and the scan car writes you a ticket. Two open tickets and they clamp the van.'],
   inspector: ['Tax inspector', 'Van der Belasting. Pay, bribe, or offer him garlic sauce. A hidden compartment in the van keeps cash out of his sight.'],
 };
+const NOW = ['drive']; // about what Eddy is doing this minute: it goes before a tip already on screen
 const STEP_KEYS = ['start', 'step:list', 'step:sell', 'step:hire', 'step:russian', 'step:free'];
 
 // the same tips with the touch buttons (touchWords handles the simple key names; these say it differently)
@@ -104,7 +105,7 @@ body.touch #shookitip .st-ok,body.touch #shookitip .st-off{min-height:44px} /* 4
     { const k2 = el.querySelector('.st-ok small'); if (k2) k2.textContent = document.body.classList.contains('riding') ? '' : document.body.classList.contains('pad') ? '[Y]' : '[H]'; } el.style.bottom = bottomNow() + 'px'; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     if (beep) { beep(1180, 0.05, 'square', 0.03); setTimeout(() => beep(1480, 0.06, 'square', 0.03), 90); }
   }
-  const words = () => { if (el && cur && TIPS[cur]) el.querySelector('.st-text').innerHTML = touchWords((isTouchUI() && TOUCH_TIPS[cur]) || TIPS[cur][1]); };
+  const words = () => { if (!el || !cur || !TIPS[cur]) return; let s = (isTouchUI() && TOUCH_TIPS[cur]) || TIPS[cur][1]; if (d.noKrant && d.noKrant()) s = s.replace(/ The forecast is in <b>Krant[^.]*\./, ''); el.querySelector('.st-text').innerHTML = touchWords(s); }; // no pointer to a Krant the Wegwijzer calls "not open yet" (playtest 2026-12-14 s1 #8)
   onInputMode(words); // a tip drawn while a key was the last input kept "Shift is loud ... N" after the next tap (playtest 2026-12-14 s2 #6)
   // on a PC in a raid the hearts / weapons box sits bottom left, where the card goes: the card stands on top of it (T3 via the lead)
   function bottomNow() { const b = cardBottom(), h = document.getElementById('nvHud'); if (document.body.classList.contains('touch') || !h || !h.getClientRects().length) return b; const r = h.getBoundingClientRect(); return r.width && r.left < 16 + el.offsetWidth && r.top > innerHeight / 2 ? Math.max(b, Math.round(innerHeight - r.top + 8)) : b; }
@@ -116,6 +117,7 @@ body.touch #shookitip .st-ok,body.touch #shookitip .st-off{min-height:44px} /* 4
     if (d.held && d.held(k)) { t.told[k] = true; return false; } // Shooki's guide card is explaining this right now
     t.told[k] = true; if (d.save) d.save();
     queue.unshift(k); // what's on screen now goes first
+    if (cur && !stale(cur) && NOW.includes(k) && !NOW.includes(cur)) { queue.splice(1, 0, cur); close(); return true; } // the drive is on now: the Weather tip held its slot for the whole first trip and Driving came on arrival (playtest 2026-12-14 s4 D1); the pushed one comes back after
     if (cur && stale(cur)) close(); else next();
     return true;
   }

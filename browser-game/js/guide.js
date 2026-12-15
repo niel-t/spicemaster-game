@@ -241,7 +241,7 @@ export function lessons(c) {
       { at: '#shop .shopbox', dim: false, wait: () => state.step === 'free', doing: 'Esc to leave', say: 'His shop. Guns only work on <b>missions</b>; in the street you have the stick. Buy something if you want, or keep your Wilders. <b>Esc</b> to leave.' },
     ],
     'tour:shooki': [
-      { world: c.pos.shooki, wait: () => !tut.at('shooki'), doing: 'Talk to Shooki', say: 'Chapter 0 done, bro! Now the real trade. I\'m outside the warehouse, come talk to me. I brought you something.' },
+      { world: c.pos.shooki, wait: () => !tut.at('shooki'), doing: 'Talk to Shooki', say: 'You\'re armed, bro! Now the real trade. I\'m outside the warehouse, come talk to me. I brought you something.' },
     ],
     'tour:beurs': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'My sack is on your shelves. Back to the PC, I show you the <b>Kruidenbeurs</b>: the spice market.' },
@@ -274,7 +274,7 @@ export function lessons(c) {
       { world: c.pos.joop, wait: () => !tut.at('joop'), doing: 'Visit Ome Joop', say: 'One more. <b>Ome Joop</b> sits on the bench by the canal, south of the street. He ground spice for your dad for forty years. He explains rank. Then you\'re on your own, bro.' },
     ],
   };
-  const NAMES = { c0: 'Chapter 0', tour: 'Spice trade' };
+  const NAMES = { c0: 'Proloog', tour: 'Spice trade' }; // the story's name for it (js/verhaal.js), not "Chapter 0" (playtest 2026-12-14 s1 #7)
   function current() {
     const st = state.step; if (!st || st === 'title') return null;
     const id = st === 'talk' ? 'c0:talk' : st === 'list' ? 'c0:list' : st === 'sell' ? 'c0:sell' : st === 'hire' || st === 'batch' || st === 'dad2' ? 'c0:hire' : st === 'russian' ? 'c0:russian'
