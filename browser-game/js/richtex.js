@@ -265,6 +265,11 @@ export function normalOf(t) { const n = t && NORMALS.get(t.source); if (!n) retu
 // the same numbers as toNonIndexed() + applyMatrix4() + a copy (positions: the full matrix with the w divide; normals: the
 // normal matrix, then normalised), without the two throwaway geometries per part that made a house cost ~11 ms to merge.
 const NM = new THREE.Matrix3(), BV = new THREE.Vector3();
+// (gameplay audit F2/F3) a kit mesh with coarse parts (a part's geometry carries userData.shadow, the tree crowns) gets a position-only
+// copy built from those: js/rootcull.js draws it into the sun's shadow map in its place. A linden's crown is 3.2k triangles of
+// detail-2 blobs; its shadow from detail-1 blobs looks the same at the map's 2-4 cm texels and costs a quarter. Kept here, not in
+// userData, so a clone() never carries it (and never draws a stale copy)
+export const SHADOW_GEO = new WeakMap();
 function bake(arr, off, size, name, g, mx) {
   const a = g.attributes[name], idx = g.index, n = idx ? idx.count : a.count, ia = idx ? idx.array : null, flat = !a.isInterleavedBufferAttribute && !a.normalized;
   const src = a.array, isz = a.itemSize, pos = name === 'position', nor = name === 'normal';
@@ -347,17 +352,19 @@ export function kit() {
       let st = null, m = null; const steps = [];
       for (let s = 0; s < k; s++) steps.push(() => {
         if (!st) { const cnt = parts.map((p) => (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count)), at = []; let total = 0; for (const n of cnt) { at.push(total); total += n; }
-          st = { n: parts.length, cnt, at, pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), uv: new Float32Array(total * 2), c: new Float32Array(total * 3) }; }
+          st = { n: parts.length, cnt, at, pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), uv: new Float32Array(total * 2), c: new Float32Array(total * 3) };
+          if (parts.some((p) => p.geo.userData.shadow)) { const sat = []; let sn = 0; for (const p of parts) { const g = p.geo.userData.shadow || p.geo; sat.push(sn); sn += g.index ? g.index.count : g.attributes.position.count; } st.sat = sat; st.sp = new Float32Array(sn * 3); } } // the coarse shadow copy (SHADOW_GEO)
         if (!st.n) return;
         const { pos, nor, uv, c, cnt, at } = st;
         for (let q = Math.floor((st.n * s) / k), q1 = Math.floor((st.n * (s + 1)) / k); q < q1; q++) { const p = parts[q], off = at[q];
           bake(pos, off, 3, 'position', p.geo, p.mx); bake(nor, off, 3, 'normal', p.geo, p.mx); if (p.geo.attributes.uv) bake(uv, off, 2, 'uv', p.geo, p.mx); // no uv: zeros, as before
-          paint(c, pos, nor, off, cnt[q], p); }
+          paint(c, pos, nor, off, cnt[q], p); if (st.sp) bake(st.sp, st.sat[q], 3, 'position', p.geo.userData.shadow || p.geo, p.mx); }
         if (s < k - 1) return;
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
         parts.length = 0; shapes.clear(); geo.computeBoundingSphere();
         m = new THREE.Mesh(geo, mat || kitMat()); m.castShadow = true; m.receiveShadow = true;
+        if (st.sp) { const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(st.sp, 3)); sg.computeBoundingSphere(); SHADOW_GEO.set(m, sg); }
       });
       return { steps, mesh: () => m };
     },
@@ -377,7 +384,7 @@ export function blobGeo(seed = 1, detail = 1) {
     }
     const nr = g.attributes.normal; // soft shading: normals from the sphere direction, not the facets
     for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3(p.getX(i), p.getY(i) / 0.9, p.getZ(i)).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
-    g.userData.jitter = 1; g.userData.canopy = true; return g;
+    g.userData.jitter = 1; g.userData.canopy = true; if (detail > 1) g.userData.shadow = blobGeo(seed, 1); return g; // shadow: the kit's coarse caster (SHADOW_GEO)
   });
 }
 

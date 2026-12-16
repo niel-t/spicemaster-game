@@ -71,6 +71,9 @@ export function createGarage(deps) {
   const note = (t, bad) => { const r = econ.ensure().report; if (r) (r.bills = r.bills || []).push({ t, bad: !!bad }); };
   const towFee = (key) => { const f = quote(key || 'lampas', 'home').w * TOW_MUL[Math.max(0, Math.min(4, rk() | 0))]; return Math.max(5, Math.round(f * (insured() ? 0.5 : 1) / 5) * 5); };
   function tow(amt, why) { const paid = Math.min(amt, Math.max(0, state.money | 0)); if (paid) deps.addMoney(-paid); note(`Garage Mo towed the Oofmobiel home after ${why}: −${fmt(paid)}${paid < amt ? ` (all you had; Mo let the rest go)` : ''}${insured() ? ', half paid by the insurance' : ''}.`, true); if (deps.save) deps.save(); return paid; }
+  // a lost trip the van drives home itself wears it FAIL_WEAR; Mo's tow spares that, so the Omkeren choice prices both in Wilders (s3 E4/E5)
+  const FAIL_WEAR = 12, wearW = (n) => { const v = ensure(), dw = Math.min(100 - v.wear, n * (WEAR_RATE[v.tier] || 1)); return Math.round(Math.max(0, dw) * (WEAR_COST[v.tier] || 6) * (insured() ? 0.5 : 1) / 5) * 5; };
+  function failWear() { const v = ensure(), w0 = v.wear; addWear(FAIL_WEAR); const dw = v.wear - w0; if (dw >= 0.5) note(`Eddy drove the Oofmobiel home from a lost trip: ${Math.round(dw)}% wear (repair at Garage Mo now ${fmt(repairCost())}).`, true); }
   function homeDents(n) { if (n < 1) return; const v = ensure(), w0 = v.wear; addWear(n * DENT_WEAR); const dw = v.wear - w0; if (dw >= 0.5) note(`The Oofmobiel came home at ${Math.round(100 - n)}%: the dents add ${Math.round(dw)}% wear (repair at Garage Mo now ${fmt(repairCost())}).`, n >= 50); if (deps.save) deps.save(); }
   function repair(el) {
     const v = ensure(), cost = repairCost(); if (v.wear < 1) return 'Mo: "Nothing to fix. Go and earn some money."';
@@ -198,5 +201,5 @@ export function createGarage(deps) {
   }
   // the snelweg politie had a go (js/snelpolitie.js via main): Mo hears about it and gets the turbo in
   function chased() { const v = ensure(), first = !v.chased; v.chased = (v.chased | 0) + 1; if (deps.save) deps.save(); return first; }
-  return { chased, towFee, tow, homeDents, addWear, repair, repairCost, insured, ensure, stats, has, buyVan, buyMod, afterMission, unclamp, addTicket, payTickets, ticketSum, parkingDone, get TICKET() { return TICKETf(); }, onMarketDay, dayCheck, inspectorDue, inspectorFine, settleInspector, html, bind, get CLAMP_FINE() { return CLAMPf(); }, MO_CLAMP };
+  return { chased, towFee, tow, homeDents, failWear, wearW, FAIL_WEAR, DENT_WEAR, addWear, repair, repairCost, insured, ensure, stats, has, buyVan, buyMod, afterMission, unclamp, addTicket, payTickets, ticketSum, parkingDone, get TICKET() { return TICKETf(); }, onMarketDay, dayCheck, inspectorDue, inspectorFine, settleInspector, html, bind, get CLAMP_FINE() { return CLAMPf(); }, MO_CLAMP };
 }

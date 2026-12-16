@@ -430,5 +430,5 @@ export function createWijkLeven(deps) {
   function marks(key) { const t = towns.get(key); if (!t) return []; return [...t.venues.map((v) => ({ x: v.x, z: v.z, kind: v.kind, done: used(v.id), name: v.name, note: VERB[v.kind] })), ...t.locals.map((r) => ({ x: r.g.position.x, z: r.g.position.z, kind: 'npc', done: used(r.id), name: r.name, note: ACT_NAMES[r.act] }))]; }
   // (2026-12-07) for the rooms behind the shop doors (js/binnen.js): the shared once-a-day book, buurt rep and the district's voice
   const api = { used, use, pay, rep, rumour, spotSale, gok, line: (key) => pick(SHOPKEEP[key] || SHOPKEEP.lampas), snack: (key) => pick(SNACK[key] || SNACK.lampas) };
-  return { encNow: () => { encT = 0; }, get enc() { return enc; }, venue, locals, update, marks, kindOf, open: (v) => open(v.kind, deps.hour()), api, get errand() { return errand; } };
+  return { forget: (key) => towns.delete(key), /* a dropped district town (js/wijk.js drop): built again, it signs its venues and locals up afresh */ encNow: () => { encT = 0; }, get enc() { return enc; }, venue, locals, update, marks, kindOf, open: (v) => open(v.kind, deps.hour()), api, get errand() { return errand; } };
 }

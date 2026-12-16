@@ -12,6 +12,7 @@ import { buildRotondes, buildGiveWays, DIMS } from './rotonde.js';
 import { buildLights, phase as lightPhase } from './stoplicht.js';
 import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, letters } from './landmarks.js';
 import { tileMesh } from './tilesplit.js';
+import { SHADOW_GEO } from './richtex.js';
 import { makeBackdrop } from './wegzicht.js'; // (2026-12-09) the hazy skyline past the district's last houses
 import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
 
@@ -107,7 +108,7 @@ export function createWijk(deps) {
     K.box(0.6, 1.5, 0.45, 0xf2c31a, O.x + 12, 0.75, O.z + 5.3); K.box(0.4, 0.3, 0.04, 0x1a1a1a, O.x + 12, 1.15, O.z + 5.06);
     { const x1 = letters(K, O.x + 36, O.z + 6.2, 0.26, 0.6); deps.solid(O.x + 36, x1, O.z + 5.9, O.z + 6.5); const L = LANDMARKS.letters; // the letters, for the photo
       deps.addInteract({ pos: () => new THREE.Vector3((O.x + 36 + x1) / 2, 0, O.z + 5.3), r: 2.2, enabled: () => T === t && !deps.busy() && !deps.riding(), label: () => `${L.name} · read the plaque`, act: () => deps.toast(L.name, `${L.blurb} <small>Kaasland's version of ${L.real}.</small>`, 6) }); }
-    { const km = K.build(); if (km) { km.castShadow = !low; g.add(km); } }
+    { const km = K.build(); if (km) { km.castShadow = !low; g.add(km); tileMesh(THREE, km, 32); } } // in tiles, as Almere's (the terminal kit cast 25.7k, gameplay audit F3)
     { const pts = []; for (let x = 4; x < X1; x += 16) pts.push([O.x + x, O.z - 5.4]); deps.lampPool(pts, g); }
     scene.add(g);
     // Pa's luggage on the pavement at Aankomst (there while somebody waits to be fetched)
@@ -174,7 +175,7 @@ export function createWijk(deps) {
     board([['A6  oprit', 74], ['Amsterdam · Kipkruidenkwartier', 30]], 5, 1.9, POL.oprit.x - 2, 3.3, -7.2, '#14499a', '#ffffff'); K.cyl(0.07, 0.07, 3.3, 0x8a8e94, O.x + POL.oprit.x - 2, 1.65, O.z - 7.26, 6);
     { const ar = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.35, depthWrite: false })); ar.rotation.x = -Math.PI / 2; ar.position.set(O.x + POL.oprit.x, 0.05, O.z + POL.oprit.z); g.add(ar); }
     for (const [x, z, r] of [[60, -9, 0], [70, -9, 0], [194, -9, Math.PI], [30, -22, 0.4]]) deps.car(O.x + x, O.z + z, null, r, true);
-    { const km = K.build(); if (km) { km.castShadow = !low; g.add(km); } }
+    { const km = K.build(); if (km) { km.castShadow = !low; g.add(km); tileMesh(THREE, km, 32); } } // in 32 m tiles, as the towns: one 470 m kit was drawn whole into every shadow redraw (35k triangles, gameplay audit F2)
     scene.add(g);
     t.rect = POL.rect; t.vanAt = POL.van; t.oprit = POL.oprit; t.lines = [{ x0: -4, x1: 214, lanes: POL.lanes, walks: POL.walks }]; t.spins = [];
   }
@@ -198,8 +199,8 @@ export function createWijk(deps) {
     g.traverse((c) => { if (c.isMesh) { const m = c.material = c.material.clone(); if (m.transparent && m.opacity < 1 && m.userData.baseOp === undefined) m.userData.baseOp = m.opacity; m.transparent = true; } }); g.userData.fade = 1; deps.fadeables.push(g); }
   function build(key) {
     const W = WIJKEN[key], O = origin(W), low = deps.low, ST = deps.ST, t = { key, W, O, objs: [], sols: [], houses: [], doors: [], vis: true };
-    const n0 = scene.children.length, s0 = deps.solids.length, f0 = deps.fadeables.length;
-    const track = () => { if (!W.custom && !W.polder) for (const o of scene.children.slice(n0)) for (const m of o.isMesh ? [o] : o.isGroup ? o.children.slice() : []) if (m.isMesh) tileMesh(THREE, m, 32); // the town's street-long kits in 32 m tiles: only what is in view draws (playtest F1)
+    const n0 = scene.children.length, s0 = deps.solids.length, f0 = deps.fadeables.length, reg = deps.track ? deps.track() : null; // reg: what the town signs up for elsewhere (interacts, rides, lamp pools), undone by drop
+    const track = () => { if (reg) t.undo = reg(); if (!W.custom && !W.polder) for (const o of scene.children.slice(n0)) for (const m of o.isMesh ? [o] : o.isGroup ? o.children.slice() : []) if (m.isMesh) tileMesh(THREE, m, 32); // the town's street-long kits in 32 m tiles: only what is in view draws (playtest F1)
       for (let i = n0; i < scene.children.length; i++) t.objs.push(scene.children[i]); for (let i = s0; i < deps.solids.length; i++) t.sols.push(deps.solids[i]); for (let i = f0; i < deps.fadeables.length; i++) t.houses.push(deps.fadeables[i]); return (towns[key] = t); };
     if (W.polder) { buildPolder(t); return track(); }
     if (W.custom) { buildAir(t); return track(); }
@@ -432,7 +433,20 @@ export function createWijk(deps) {
     for (const s of t.sols) s.off = !on;
     const F = deps.fadeables;
     if (on) { for (const h of t.houses) if (!F.includes(h)) F.push(h); } else for (const h of t.houses) { const i = F.indexOf(h); if (i >= 0) F.splice(i, 1); }
-    if (!on) setTimeout(() => freeGPU(t), 20000); // (out of sight a while: the stadsroute's ghost goes on and off near its gate)
+    if (!on) { t.left = performance.now(); setTimeout(() => { freeGPU(t); trim(); }, 20000); } // (out of sight a while: the stadsroute's ghost goes on and off near its gate)
+  }
+  // JS memory (playtest 2026-12-14 M1, gameplay audit M1): a hidden town kept its JS side, ~13 MB of heap each (117 -> 160 MB over a
+  // tour). Only the last town left stays built (home and back, or the next district and back, build nothing); older ones are dropped
+  // and built again on the next visit, where the first visit builds them: under the PC menu of a planned trip, at the yellow patch, on the stadsroute
+  const KEEP = 1;
+  function trim() { const hid = Object.values(towns).filter((t) => !t.vis && t !== T).sort((a, b) => (b.left || 0) - (a.left || 0)); for (const t of hid.slice(KEEP)) drop(t); }
+  function drop(t) {
+    if (t.vis || T === t || towns[t.key] !== t || (lined && lined.t === t)) return false;
+    freeGPU(t); for (const o of t.objs) if (o.parent) o.parent.remove(o); if (t.fig && t.fig.parent) t.fig.parent.remove(t.fig);
+    const S = deps.solids; for (const s of t.sols) { const i = S.indexOf(s); if (i >= 0) S.splice(i, 1); }
+    if (t.undo) t.undo(); if (deps.forget) deps.forget(t);
+    delete towns[t.key]; if (lineKey === t) lineKey = lineOut = null;
+    return true;
   }
   // GPU memory (playtest 2026-12-11 F3): a town out of sight keeps its objects (going back builds nothing, as before) but not their
   // GPU copies: its geometries, instance buffers and textures are freed, and three uploads them again the first frame they are drawn.
@@ -444,7 +458,7 @@ export function createWijk(deps) {
     if (t.vis || T === t || towns[t.key] !== t) return 0;
     const own = new Set(t.objs), keep = new Set([scene.environment, scene.background]), free = new Set();
     for (const o of scene.children) if (!own.has(o)) o.traverse((c) => { if (c.geometry) keep.add(c.geometry); for (const m of matsOf(c)) texOf(m, (x) => keep.add(x)); });
-    for (const o of t.objs) o.traverse((c) => { if (c.geometry && !keep.has(c.geometry)) free.add(c.geometry); if (c.isInstancedMesh) free.add(c); for (const m of matsOf(c)) texOf(m, (x) => { if (!keep.has(x) && !x.isRenderTargetTexture) free.add(x); }); });
+    for (const o of t.objs) o.traverse((c) => { if (c.geometry && !keep.has(c.geometry)) free.add(c.geometry); if (SHADOW_GEO.has(c)) free.add(SHADOW_GEO.get(c)); /* (the coarse shadow copy: js/richtex.js) */ if (c.isInstancedMesh) free.add(c); for (const m of matsOf(c)) texOf(m, (x) => { if (!keep.has(x) && !x.isRenderTargetTexture) free.add(x); }); });
     for (const x of free) x.dispose();
     return free.size;
   }
@@ -564,5 +578,5 @@ export function createWijk(deps) {
   let lineKey = null, lineOut = null;
   const streets = () => { if (!T) return null; if (lineKey !== T) { lineKey = T; lineOut = T.lines.map((l) => ({ x0: T.O.x + l.x0, x1: T.O.x + l.x1, lanes: l.lanes.map((z) => T.O.z + z), walks: l.walks.map((z) => T.O.z + z), rings: l.rings && l.rings.map((r) => ({ x: T.O.x + r.x, z: T.O.z + r.z })), ring: RING_WIJK, lights: l.lights && { ...l.lights, list: l.lights.list.map((q) => ({ x: T.O.x + q.x, z: T.O.z + q.z })) } })); lineOut.quarter = T.key; } return lineOut; }; // (quarter: js/straatleven.js dresses the walkers for it)
   const debugRaid = (i = 0) => { const door = T && T.doors[i]; if (!door) return false; back = { x: door.x, z: door.z + 1.0 }; deps.dismount(); deps.raid(door.j.id, { apply: (R) => lineUp(T, door, R) }); return door.j.id; }; // tests: kick door i in without the choice box
-  return { ghost, seamOf, leaveSeam, XG, debugRaid, freeGPU, enter, leave, travel, snelweg, streets, update, AIR, WIJKEN, get XS() { return T && T.XS ? T.XS : XS; }, SZ, vehicle: () => veh, get active() { return !!T; }, get town() { return T; }, towns, rect: RECT, origin: (key) => origin(WIJKEN[key]) };
+  return { ghost, seamOf, leaveSeam, XG, debugRaid, freeGPU, drop, trim, enter, leave, travel, snelweg, streets, update, AIR, WIJKEN, get XS() { return T && T.XS ? T.XS : XS; }, SZ, vehicle: () => veh, get active() { return !!T; }, get town() { return T; }, towns, rect: RECT, origin: (key) => origin(WIJKEN[key]) };
 }

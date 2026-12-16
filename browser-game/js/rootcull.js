@@ -6,6 +6,7 @@
 // Their subtrees also skip the scene-graph matrix walk that frame (js/fastmatrix.js picks up anything that moved meanwhile).
 // Roots holding lights, unculled meshes (sky, water, instanced decals) or spanning more than 70 m are never hidden.
 import * as THREE from '../vendor/three.module.min.js';
+import { SHADOW_GEO } from './richtex.js';
 
 export function createRootCull(scene, camera, sun, renderer) {
   const info = new WeakMap(), hidden = [], box = new THREE.Box3(), inv = new THREE.Matrix4(), pv = new THREE.Matrix4();
@@ -62,12 +63,12 @@ export function createRootCull(scene, camera, sun, renderer) {
   // loose bounding spheres, so at home about half the shadow pass was such casters: merged blocks behind the camera, cars, people.
   // castShadow is off for that pass only (the main pass ignores it) and put back straight after. The map is reused for 2-4 frames,
   // so the margin is the camera's own travel (and turn, at 25 m) since the last redraw, x1.5, on top of 0.5 m for the soft edge.
-  const plF = new THREE.Frustum(), lc = new THREE.Vector3(), le = new THREE.Vector3(), sv = new THREE.Vector3(), off = [], casters = [];
+  const plF = new THREE.Frustum(), lc = new THREE.Vector3(), le = new THREE.Vector3(), sv = new THREE.Vector3(), off = [], casters = [], prox = [], swap = [];
   const cp0 = new THREE.Vector3(), cf0 = new THREE.Vector3(), cf = new THREE.Vector3(); let castN = -1, castT = 0, shOn = true;
   const SH_Y0 = -1.5; // below the lowest ground that takes a shadow (the canal water is at -1.1)
   function shadowCull(cam) {
     if (!on || !shOn || cam !== camera || !sun.castShadow) return;
-    if (++castT > 90 || castN !== scene.children.length) { castT = 0; castN = scene.children.length; casters.length = 0; scene.traverse((o) => { if (o.isMesh && o.castShadow && o.frustumCulled !== false) casters.push(o); }); }
+    if (++castT > 90 || castN !== scene.children.length) { castT = 0; castN = scene.children.length; casters.length = 0; prox.length = 0; scene.traverse((o) => { if (!o.isMesh) return; if (o.castShadow && o.frustumCulled !== false) casters.push(o); if (SHADOW_GEO.has(o)) prox.push(o); }); }
     cf.set(0, 0, -1).transformDirection(cam.matrixWorld); v.setFromMatrixPosition(cam.matrixWorld);
     const mg = 0.5 + Math.min(6, 1.5 * (v.distanceTo(cp0) + 25 * cf.distanceTo(cf0))); cp0.copy(v); cf0.copy(cf); stats.shMargin = +mg.toFixed(2);
     pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); plF.setFromProjectionMatrix(pv); const P = plF.planes;
@@ -83,7 +84,8 @@ export function createRootCull(scene, camera, sun, renderer) {
       if (out) { o.castShadow = false; off.push(o); }
     }
     stats.shCulled = off.length;
+    for (let i = 0; i < prox.length; i++) { const o = prox[i]; if (!o.castShadow) continue; swap.push(o, o.geometry); o.geometry = SHADOW_GEO.get(o); } // kits with tree crowns cast from their coarse copy (js/richtex.js SHADOW_GEO, gameplay audit F2/F3)
   }
-  if (renderer) { const SM = renderer.shadowMap, draw = SM.render.bind(SM); SM.render = (lights, sc, cam) => { if (SM.enabled && (SM.autoUpdate || SM.needsUpdate) && lights.length === 1 && lights[0] === sun) shadowCull(cam); /* the sun's map only: a lamp's shadow would fall another way */ try { draw(lights, sc, cam); } finally { for (let i = 0; i < off.length; i++) off[i].castShadow = true; off.length = 0; } }; }
+  if (renderer) { const SM = renderer.shadowMap, draw = SM.render.bind(SM); SM.render = (lights, sc, cam) => { if (SM.enabled && (SM.autoUpdate || SM.needsUpdate) && lights.length === 1 && lights[0] === sun) shadowCull(cam); /* the sun's map only: a lamp's shadow would fall another way */ try { draw(lights, sc, cam); } finally { for (let i = 0; i < off.length; i++) off[i].castShadow = true; off.length = 0; for (let i = 0; i < swap.length; i += 2) swap[i].geometry = swap[i + 1]; swap.length = 0; } }; }
   return { begin, end, stats, get on() { return on; }, set on(b) { on = !!b; }, get shadowCull() { return shOn; }, set shadowCull(b) { shOn = !!b; } }; // shadowCull: test hook (S.rootCull.shadowCull = false)
 }

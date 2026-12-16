@@ -33,7 +33,7 @@ export const TIPS = {
   shield: ['Tray shields', 'Bro, see the guy with the <b>copper tray</b>? It stops bullets from the front, until it buckles. He turns slow: <b>walk round him</b> and shoot his side or back. Or a <b>grenade</b>, or the Maboota: one hit and he reels, two and the tray goes flying.'], // gameplay audit R10
   remix: ['Remix raid', 'A joint you already own, but tonight it\'s different: other rules, other score. Stash jobs on the Klusbord pay for these.'],
   heist: ['Nachtklus', 'Stay out of the light and the sight cones. Walking is quiet, <b>Shift</b> is loud, shots are very loud. <b>N</b> for night vision if you have it. Full bag? Back to the van.'],
-  siege: ['Spice war', 'They\'re coming for the warehouse. Three waves through the doors. Keep them away from the Naknikim under the tables. A barricade and an oil drum help.'],
+  siege: ['Spice war', 'They\'re coming for the warehouse. Wave after wave through the doors: the bigger your name and crew, the more come. Keep them away from the Naknikim under the tables. A barricade and an oil drum help.'],
   drive: ['Driving', 'You drive it yourself now, bro. <b>W</b> gas, <b>S</b> brake and reverse, <b>A D</b> steer, <b>H</b> horn. The roads are the ones on the map: from the end of the kade an 80 road takes you up to the <b>A10</b>, the ring goes round the whole city both ways, and every afrit has its own 80 road into its district. Follow the yellow light, read the blue signs, mind the traffic. A wrong afrit is no drama: over the viaduct and back on. The bar top left is the van.'],
   day: ['Plan your day', 'One day, one plan, bro. A <b>raid</b> takes the whole day, and only if you have not worked yet; the van is out, so my courier does the round that night and keeps his cut. <b>Racking pallets</b> and <b>deliveries</b> (one van run, Klusbord orders) fit together in one day, and the van run gets you a sales visit: one buyer pays more. Done? <b>Sleep</b> in your bed or hit <b>Dag afsluiten</b> on the PC. A day with nothing done is a <b>rest day</b>: one every three days. The plan for today is under your objective.'],
   'tab:krant': ['Krant voor het Kaasvolk', 'The paper, bro. Every morning: what you did yesterday (yes, they write about you), the <b>weather</b> and the forecast, and the <b>Snackbarbarometer</b>: Friday, Saturday, sun and holidays mean bigger orders, Monday and rain mean smaller. Storm or snow? The truck comes a day late, so order early.'],
@@ -58,6 +58,7 @@ export const TIPS = {
   parking: ['Paid parking', 'Bro, that bay is <b>betaald parkeren</b>. The meter is cheap but it\'s right in front of their window. The app (<b>B</b>) costs a bit more. Skip it and the scan car writes you a ticket. Two open tickets and they clamp the van.'],
   inspector: ['Tax inspector', 'Van der Belasting. Pay, bribe, or offer him garlic sauce. A hidden compartment in the van keeps cash out of his sight.'],
 };
+const NOW = ['drive']; // about what Eddy is doing this minute: it goes before a tip already on screen
 const STEP_KEYS = ['start', 'step:list', 'step:sell', 'step:hire', 'step:russian', 'step:free'];
 
 // the same tips with the touch buttons (touchWords handles the simple key names; these say it differently)
@@ -104,7 +105,7 @@ body.touch #shookitip .st-ok,body.touch #shookitip .st-off{min-height:44px} /* 4
     { const k2 = el.querySelector('.st-ok small'); if (k2) k2.textContent = document.body.classList.contains('riding') ? '' : document.body.classList.contains('pad') ? '[Y]' : '[H]'; } el.style.bottom = bottomNow() + 'px'; el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     if (beep) { beep(1180, 0.05, 'square', 0.03); setTimeout(() => beep(1480, 0.06, 'square', 0.03), 90); }
   }
-  const words = () => { if (el && cur && TIPS[cur]) el.querySelector('.st-text').innerHTML = touchWords((isTouchUI() && TOUCH_TIPS[cur]) || TIPS[cur][1]); };
+  const words = () => { if (!el || !cur || !TIPS[cur]) return; let s = (isTouchUI() && TOUCH_TIPS[cur]) || TIPS[cur][1]; if (d.noKrant && d.noKrant()) s = s.replace(/ The forecast is in <b>Krant[^.]*\./, ''); el.querySelector('.st-text').innerHTML = touchWords(s); }; // no pointer to a Krant the Wegwijzer calls "not open yet" (playtest 2026-12-14 s1 #8)
   onInputMode(words); // a tip drawn while a key was the last input kept "Shift is loud ... N" after the next tap (playtest 2026-12-14 s2 #6)
   // on a PC in a raid the hearts / weapons box sits bottom left, where the card goes: the card stands on top of it (T3 via the lead)
   function bottomNow() { const b = cardBottom(), h = document.getElementById('nvHud'); if (document.body.classList.contains('touch') || !h || !h.getClientRects().length) return b; const r = h.getBoundingClientRect(); return r.width && r.left < 16 + el.offsetWidth && r.top > innerHeight / 2 ? Math.max(b, Math.round(innerHeight - r.top + 8)) : b; }
@@ -116,6 +117,7 @@ body.touch #shookitip .st-ok,body.touch #shookitip .st-off{min-height:44px} /* 4
     if (d.held && d.held(k)) { t.told[k] = true; return false; } // Shooki's guide card is explaining this right now
     t.told[k] = true; if (d.save) d.save();
     queue.unshift(k); // what's on screen now goes first
+    if (cur && !stale(cur) && NOW.includes(k) && !NOW.includes(cur)) { queue.splice(1, 0, cur); close(); return true; } // the drive is on now: the Weather tip held its slot for the whole first trip and Driving came on arrival (playtest 2026-12-14 s4 D1); the pushed one comes back after
     if (cur && stale(cur)) close(); else next();
     return true;
   }

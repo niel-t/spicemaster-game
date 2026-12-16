@@ -1409,13 +1409,18 @@ export function initMission(ctx) {
       }
     }
     // three waves: each entrance sends part of its crew every wave; the barricaded entrance's crew walks round, late
-    const by = { front: [], bay: [], side: [] };
-    enemies.forEach((e, i) => { const r = e.userData.foe.room; if (by[r]) by[r].push(i); }); // foe.spawn is [x, z, rot, weapon]: the entrance lives in foe.room (fix 2026-12-05: the waves were empty)
+    // pressure by rank and crew (pt14 s2 #4: a rank-3 siege with 11 Naknikim was 10 foes, never 4 at once): 0-1 as before; 2 the barricaded crew all come and the last wave takes 2 hits;
+    // 3 a 4th wave (LV.siegeCrew on: the reinforcements), the last two take 2 hits and the next wave walks in while one is still standing; 4 while two are, 2 hits from wave 2
+    const pr = DS.pr = Math.min(4, (DEF.rank | 0) + Math.floor((DEF.naknik | 0) / 8)), crew = LV.siegeCrew || enemies.length, by = { front: [], bay: [], side: [] }, xtra = [];
+    enemies.forEach((e, i) => { const r = e.userData.foe.room; if (i >= crew) xtra.push(i); else if (by[r]) by[r].push(i); }); // foe.spawn is [x, z, rot, weapon]: the entrance lives in foe.room (fix 2026-12-05: the waves were empty)
     for (let w = 0; w < 3; w++) {
       const now = [], late = [];
       for (const [name, list] of Object.entries(by)) list.forEach((i, k) => { if (k % 3 === w) (DEF.barricade === name ? late : now).push(i); });
-      DS.waves.push({ now, late: late.filter((i, k) => k % 2 === 0) }); // half of the barricaded crew gives up
+      DS.waves.push({ now, late: pr >= 2 ? late : late.filter((i, k) => k % 2 === 0) }); // half of the barricaded crew gives up
     }
+    if (pr >= 3 && xtra.length) { const now = [], late = []; for (const i of xtra) (DEF.barricade === enemies[i].userData.foe.room ? late : now).push(i); DS.waves.push({ now, late }); }
+    const abd0 = (DEF.faction || '').toLowerCase().startsWith('abd'), nW = DS.waves.length;
+    DS.tough = pr >= 4 ? 1 : pr >= 3 ? nW - 2 : pr >= 2 || abd0 ? nW - 1 : 99; // the first wave whose crew takes 2 hits
     const nakLook = LOOKS.naknik, spots = [[5, 6.9], [10, 6.9], [15, 10.9]], names = DEF.names || [];
     for (let k = 0; k < Math.min(3, DEF.naknik || 0); k++) {
       const p = makePerson({ ps2: nakLook, scale: 0.68 }); p.position.set(OX + spots[k][0], 0, Z0 + spots[k][1]); p.rotation.y = Math.PI; root.add(p);
@@ -1438,7 +1443,7 @@ export function initMission(ctx) {
     const fac = (DEF.faction || '').toLowerCase(), abd = fac.startsWith('abd'), nosh = fac.startsWith('nosh');
     const w0 = sp[3]; setFoeWeapon(e, abd ? ({ bat: 'makarov', makarov: 'cz' })[w0] || w0 : w0);
     if (nosh) { f.hp = Math.max(f.hp, 2); f.spdX = 1.45; if (!e.userData.defBox) { const bx = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.3), lam({ color: 0xe8862c })); bx.position.set(0, 1.2, -0.26); e.add(bx); e.userData.defBox = bx; DS.boxes.push(e); } }
-    if (abd && DS.wave >= DS.waves.length - 1) f.hp = Math.max(f.hp, 2);
+    if (DS.wave >= DS.tough) f.hp = Math.max(f.hp, 2);
     if (DEF.barricade && f.room === DEF.barricade) { const alt = ENTRANCES.front.cells === ENTRANCES[DEF.barricade].cells ? 'bay' : 'front'; const c = ENTRANCES[alt].cells; e.position.set(OX + c[0] + 1, 0, Z0 + c[1] + 3); }
     f.state = 'search'; f.sx = OX + 10; f.sz = Z0 + 8; f.searchT = -20; f.path = null; f.wary = true;
     f.defT = 6; defendMark(doorOf(f)); hud(); // an edge arrow for each new arrival while he walks in (dirTick), and the HUD's LEFT count right away: it read 0 with three inside (B4)
@@ -1446,7 +1451,7 @@ export function initMission(ctx) {
   function defendTick(dt) {
     if (!DEF || DS.over) return;
     if (P.dead) { DS.deadT += dt; return; } // the death screen asks: try the siege again from wave 1, or give up the warehouse (playtest 2026-12-10 B4: it was lost on the first death)
-    if (DS.nextT > 0) { DS.nextT -= dt; if (DS.nextT <= 0) { DS.wave++; const w = DS.waves[DS.wave]; { const fc = (DEF.faction || '').toLowerCase(), first = fc.startsWith('nosh') ? 'Fietskoeriers! They ride fast and take two hits.' : fc.startsWith('abd') ? 'Smugglers with real guns. Stay behind cover.' : 'Here they come.'; const doors = [...new Set(w.now.map((i) => doorOf(enemies[i].userData.foe)))].map((d) => DOOR_NAME[d]).filter(Boolean); banner(`WAVE ${DS.wave + 1} OF ${DS.waves.length}`, (DS.wave === 0 ? first : DS.wave === DS.waves.length - 1 && fc.startsWith('abd') ? 'The heavies. Two hits each.' : 'More of them. Hold on.') + (doors.length ? ` In through ${doors.join(' and ')}.` : ''), 3); } const door0 = DS.wave === 0 && w.now.length ? doorOf(enemies[w.now[0]].userData.foe) : null; for (const i of w.now) { const d = doorOf(enemies[i].userData.foe); if (door0 && d !== door0) DS.pending.push({ i, t: 4 }); else defendActivate(i); } for (const i of w.late) DS.pending.push({ i, t: 8 }); } } // wave 1 comes one door at a time, the second 4 s later: three guns at once from two doors took Eddy 3 to 1 hp in 4 s on the tablet (B4)
+    if (DS.nextT > 0) { DS.nextT -= dt; if (DS.nextT <= 0) { DS.wave++; const w = DS.waves[DS.wave]; { const fc = (DEF.faction || '').toLowerCase(), first = fc.startsWith('nosh') ? 'Fietskoeriers! They ride fast and take two hits.' : fc.startsWith('abd') ? 'Smugglers with real guns. Stay behind cover.' : 'Here they come.'; const doors = [...new Set(w.now.map((i) => doorOf(enemies[i].userData.foe)))].map((d) => DOOR_NAME[d]).filter(Boolean); banner(`WAVE ${DS.wave + 1} OF ${DS.waves.length}`, (DS.wave === 0 ? first : DS.wave >= DS.tough ? (DS.wave === DS.waves.length - 1 ? 'The heavies. Two hits each.' : 'Two hits each now. Hold on.') : 'More of them. Hold on.') + (doors.length ? ` In through ${doors.join(' and ')}.` : ''), 3); } const door0 = (DS.wave === 0 || DS.wave >= 3) && w.now.length ? doorOf(enemies[w.now[0]].userData.foe) : null; for (const i of w.now) { const d = doorOf(enemies[i].userData.foe); if (door0 && d !== door0) DS.pending.push({ i, t: 4 }); else defendActivate(i); } for (const i of w.late) DS.pending.push({ i, t: 8 }); } } // wave 1 comes one door at a time, the second 4 s later: three guns at once from two doors took Eddy 3 to 1 hp in 4 s on the tablet (B4)
     for (const p of DS.pending) { p.t -= dt; if (p.t <= 0) { defendActivate(p.i); p.done = true; } }
     DS.pending = DS.pending.filter((p) => !p.done);
     for (const k of DS.marks) if (k.t > 0) { k.t -= dt; k.m.material.opacity = k.t > 0 ? 0.3 + 0.3 * Math.sin(R.time * 10) : 0; k.m.visible = k.t > 0; }
@@ -1456,7 +1461,7 @@ export function initMission(ctx) {
       for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.down > 0 || !e.visible) continue;
         if (Math.hypot(e.position.x - n.p.position.x, e.position.z - n.p.position.z) < 1.1) { n.lost = true; n.p.visible = false; DS.lost++; popup(n.p.position, `THEY GRABBED ${n.name.toUpperCase()}!`, '#ff2a3a', true); sfx('alert'); break; } }
     }
-    if (DS.wave >= 0 && DS.nextT <= 0 && !DS.pending.length && !enemies.some((e) => e.userData.foe.alive && e.visible)) {
+    if (DS.wave >= 0 && DS.nextT <= 0 && !DS.pending.length && enemies.filter((e) => e.userData.foe.alive && e.visible).length <= (DS.wave < DS.waves.length - 1 ? Math.max(0, DS.pr - 2) : 0)) {
       if (DS.wave < DS.waves.length - 1) DS.nextT = 4; else defendEnd(true);
     }
     const safe = DS.naks.filter((n) => !n.lost).length;

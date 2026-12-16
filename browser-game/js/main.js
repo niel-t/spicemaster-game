@@ -256,7 +256,7 @@ sun.shadow.mapSize.set(shadowSize(), shadowSize());
 // the visible ground and walls (0 to 12 m up) is enough, and every caster outside that box is skipped by three's shadow-frustum test. The
 // usual top-down view needs about a quarter of the old 80 x 80 m square, so the shadow pass draws fewer casters and its texels are smaller
 // (sharper shadows). Bounds snap outward to a 2 m grid and only shrink past a 4 m margin, so the projection changes rarely; a camera that
-// sees the horizon (the low chase cam) gets the full box.
+// sees the horizon (the low chase cam, Almere) gets the box out to R ahead of Eddy, but only as wide as the view (gameplay audit F2).
 const SHADOW_R = IS_PHONE ? 24 : 40;
 const fitShadowBox = (() => {
   const Z = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), q = new THREE.Vector3(), B = [0, 0, 0, 0];
@@ -268,8 +268,10 @@ const fitShadowBox = (() => {
     for (let k = 0; k < 4 && ok; k++) {
       d.set(k & 1 ? 1 : -1, k & 2 ? 1 : -1, 0.5).unproject(camera).sub(cp).normalize();
       for (const h of [0, Math.min(12, cp.y - 0.5)]) {
-        const t = (h - cp.y) / d.y; if (!(d.y < -0.05) || t > 120) { ok = false; break; } // looking at (or near) the horizon: keep the full box
-        q.copy(d).multiplyScalar(t).add(cp).sub(focus); const lx = q.dot(X), ly = q.dot(Y);
+        const t = (h - cp.y) / d.y, dh = Math.hypot(d.x, d.z);
+        if (!(d.y < -0.05) || t * dh > 2 * SHADOW_R) { if (dh < 0.1) { ok = false; break; } const tc = 2 * SHADOW_R / dh; q.set(cp.x + d.x * tc, h, cp.z + d.z * tc).sub(focus); } // a ray to (or near) the horizon: its ground point 2R out, past the box's far edge, so the box still reaches R ahead but no longer R behind and to the sides (the Almere and low chase cams drew 80 x 80 m, gameplay audit F2)
+        else q.copy(d).multiplyScalar(t).add(cp).sub(focus);
+        const lx = q.dot(X), ly = q.dot(Y);
         x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly);
       }
     }
@@ -1535,6 +1537,7 @@ const crand = () => { carSeed = (carSeed * 16807) % 2147483647; return (carSeed 
 const lampPools = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }), color: 0xffd9a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), LAMPS.length);
 { const m4 = new THREE.Matrix4(); LAMPS.forEach(([x, z], i) => { m4.makeTranslation(x, 0.06, z + (z < 0 ? 0.95 : -0.95)); lampPools.setMatrixAt(i, m4); }); lampPools.visible = false; lampPools.renderOrder = 3; scene.add(lampPools); }
 const morePools = []; // the same pools of lamp light on the streets built later (js/roam.js, js/wijk.js)
+function townRegs() { const L = [inter, fiets ? fiets.fleet : [], morePools, stoep ? stoep.benches : [], shoarmawijk ? shoarmawijk.shops : []], n = L.map((A) => A.length); return () => { const got = L.map((A, i) => A.slice(n[i])); return () => L.forEach((A, i) => { for (const x of got[i]) { const k = A.indexOf(x); if (k >= 0) A.splice(k, 1); } }); }; } // a district town's sign-ups, undone when it is dropped (js/wijk.js drop, gameplay audit M1)
 function lampPool(points, parent) { if (!points.length) return null; const q = new THREE.InstancedMesh(lampPools.geometry, lampPools.material, points.length), m4 = new THREE.Matrix4(); points.forEach(([x, z], i) => { m4.makeTranslation(x, 0.06, z); q.setMatrixAt(i, m4); }); q.visible = lampPools.visible; q.renderOrder = 3; parent.add(q); morePools.push(q); return q; }
 const lendQ = []; // parked cars and rack bikes wait here until the ride system exists
 function lendable(g, kind) { if (fiets) adoptRide(g, kind); else lendQ.push([g, kind]); }
@@ -2073,7 +2076,7 @@ const state = { step: 'title', money: 0, shown: 0, listed: new Set(), sold: new 
   raids: 0, loan: { amount: 1000 * M, out: false, at: 0 }, schaal: SAVE_SCALE, metNabil: false, metSchmatzel: false, armed: false };
 let hux = null; // js/hudlayout.js
 function setObjective(t) { if (mission && mission.active && ui.obj.querySelector('.rs')) return; ui.obj.innerHTML = hux ? hux.objective(t) : t; } // a raid's step list owns the card until mission.exit() calls updateObjective: a street refresh mid-raid (a save, a tip, the tutorial) put the story or SPICE TRADE line there (playtest 2026-12-09)
-let toastT = 0;
+let toastT = 0, tripArea = false;
 // a burst of long toasts (the morning: market day, Maandag bills, a strike) queues up instead of wiping each other out;
 // short ones still replace each other as before (playtest 2026-11-28: Pa's first-bills note was never seen)
 const toastQ = []; let toastAt = 0, toastLong = false;
@@ -2190,7 +2193,7 @@ const haggle = createHaggle({ onDeal: (who, how) => (how === 'deal' && stats && 
 let guide = null; // js/guide.js, set up once the street, the van and the NPCs exist
 ffocus = createFightFocus({ state });
 const RAID_TIPS = ['mission', 'shield', 'remix', 'heist', 'siege', 'nv', 'nade', 'plate', 'park', 'parking', 'clamp']; // tips that belong in a raid; the rest wait until Eddy is back on the street
-const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(ffocus && ffocus.on && k !== 'mission' && k !== 'shield') || /* the first raid's controls come before the fight, not after it (gameplay audit G4) */ !!(mission.active && !RAID_TIPS.includes(k)) || !!(oofDrive.active && oofDrive.pol.on); } catch (e) { return false; } }, away: () => { try { return !!(state.inDialogue || choiceOpen || (mission.invOpen && mission.invOpen()) || (hub && hub.isOpen())); } catch (e) { return false; } } }); // a dialogue or choice is up, or the Inventory / Overzicht (the tip opened over them: playtest U5): the tip card waits (choiceOpen is declared further down)
+const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(ffocus && ffocus.on && k !== 'mission' && k !== 'shield') || /* the first raid's controls come before the fight, not after it (gameplay audit G4) */ !!(mission.active && !RAID_TIPS.includes(k)) || !!(oofDrive.active && oofDrive.pol.on) || (k === 'drive' && !oofDrive.active); } catch (e) { return false; } }, noKrant: () => !UNLOCK.krant.ok(), away: () => { try { return !!(state.inDialogue || choiceOpen || (mission.invOpen && mission.invOpen()) || (hub && hub.isOpen())); } catch (e) { return false; } } }); // a dialogue or choice is up, or the Inventory / Overzicht (the tip opened over them: playtest U5): the tip card waits (choiceOpen is declared further down)
 const tutorial = createTutorial({ state, econ, toast, beep, save: () => writeSave(), dialogue, choice, objective: () => updateObjective(), guided: () => !!(guide && guide.on()), refresh: () => { if (state.inPC && pcMode === 'pc' && $('pc').style.display === 'block') renderPC(); } });
 const stall = createSpiceStall({ state, econ, haggle, addMoney, toast, save: () => writeSave() });
 const rankNow = () => econ.rank().i; // the story-gated rank (T1 A3): every rank gate reads this one
@@ -2254,17 +2257,17 @@ const kd = createKaasdows({ $, beep, programs: pcPrograms, afterIcons: (el, prog
   user: () => ({ name: 'Eddy Jr.', face: faces['Eddy Jr.'] }),
   onOpenTab: (id) => { pcTab = id; renderPC(); }, onLogoff: () => closePC(),
   help: (tab) => { if (!(tab && tips.again('tab:' + tab))) kd.msg('Kaasdows Help', 'Click (or tap) an icon on the desktop, or pick a program from the green <b>start</b> button. The <b>×</b> closes a window, <b>_</b> tucks it away on the taskbar. Log off with the red button bottom-right, or <b>Esc</b>.'); } });
-pcHelp = createPcHelp({ potjes: () => potjes, naam: () => naam, tender: () => (contracten ? contracten.todo() : null), state, econ, willem: () => { if (!stations || !econ.feat('inkoop') || !(loods && loods.has('hal'))) return null; const k = stations.ensure().inkoop; return k.willem ? null : { pc: !!k.pc, cost: (k.pc ? 0 : INKOOP_PC_COST) + WILLEM_COST }; }, // Willem de Inkoper not hired yet, once he can be (playtest 2026-12-10 T5)
+pcHelp = createPcHelp({ junkLeft: () => junkDefs.length - state.sold.size, potjes: () => potjes, naam: () => naam, tender: () => (contracten ? contracten.todo() : null), state, econ, willem: () => { if (!stations || !econ.feat('inkoop') || !(loods && loods.has('hal'))) return null; const k = stations.ensure().inkoop; return k.willem ? null : { pc: !!k.pc, cost: (k.pc ? 0 : INKOOP_PC_COST) + WILLEM_COST }; }, // Willem de Inkoper not hired yet, once he can be (playtest 2026-12-10 T5)
    open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
   bills: () => bills, garage: () => garage, loods: () => loods, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = econ.rank(); return { name: r.name, next: r.next ? r.next[1] : null, wait: r.wait ? r.wait.act : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
 $('pcmedia').innerHTML = KD_ICONS.media; $('pcmedia').onclick = (e) => { e.stopPropagation(); kd.open('media'); }; // the tray note while music plays
 function openPC(tab = 'sell', mode = 'pc') { if (mission && mission.active) { toast(tab === 'map' ? 'NO MAP IN A RAID' : 'NOT DURING A RAID', 'Kaasdows waits at home. Finish the job or leave in the van.', 1.8); return; } // the PC opened under the raid HUD and closing it put the street objective back (playtest B2)
   if (verhaal) verhaal.defer(); if (top10) top10.defer(); // a chapter or Top 10 card waits until the PC is shut instead of sitting on top of it (playtest 2026-12-10 U4)
   kmap.warm(); // paint the aerial map while the desktop is open, so the map tab is instant
-  pcTab = tab; pcMode = mode; state.inPC = true; $('pc').style.display = 'block'; document.body.classList.add('pcup'); kd.login(mode); renderPC(); $('winbody').scrollTop = 0; // not the last session's scroll (playtest 2026-12-10 U4)
+  pcTab = tab || pcTab; pcMode = mode; state.inPC = true; $('pc').style.display = 'block'; document.body.classList.add('pcup'); kd.login(mode, !tab); renderPC(); $('winbody').scrollTop = 0; // not the last session's scroll (playtest 2026-12-10 U4)
 }
 const pcShown = () => $('pc').style.display === 'block'; // the PC is up even when a choice opened from it cleared state.inPC: cards wait for this (U4)
-function closePC() { if (buurt && buurt.isOpen()) { buurt.close(); return; } media.stop(); document.body.classList.remove('pcup'); if (!state.inPC || $('pc').style.display !== 'block') { state.inPC = false; $('pc').style.display = 'none'; return; } kd.logoff(); state.inPC = false; $('pc').style.display = 'none'; afterPC(); }
+function closePC() { if (buurt && buurt.isOpen()) { buurt.close(); return; } media.stop(); document.body.classList.remove('pcup'); if (!state.inPC || $('pc').style.display !== 'block') { state.inPC = false; $('pc').style.display = 'none'; return; } kd.logoff(); state.inPC = false; $('pc').style.display = 'none'; document.body.classList.remove('ui-modal', 'pc-open'); afterPC(); } // now, not at js/mobileui.js's next 250 ms tick: a toast fired just after (NEW GAME+ from the map) was marked as from inside the window and sat over the PC when it opened again (playtest 2026-12-14 s3 E8)
 // the window's ×: shuts the program and shows the desktop (the Oofmobiel planner has no desktop, so it logs off)
 $('pcclose').onclick = (e) => { e.stopPropagation(); if (pcMode === 'van') closePC(); else kd.closeWindow(); };
 const PC_TITLE = { wijzer: 'Wegwijzer · how it all fits together', buurt: 'Buurtkaart', krant: 'Krant voor het Kaasvolk', sell: 'Kaasplaats', hire: 'Naknik Uitzendbureau', shop: 'Mixing table', inkoop: 'Inkoop · Willem de Inkoper', beurs: 'Kruidenbeurs', meng: 'Mengkamer', rapport: 'Dagrapport', jobs: 'Klusbord', ideas: 'Ideeënboek', werk: 'Werkplaats', garage: 'Garage Mo', plan: 'Plannenbord', map: 'Map of Kaasland', woning: 'Woning', loods: 'De Loods', potjes: "Eddy's Potjes", tender: 'Aanbestedingen', bank: 'My Wilders', media: 'Kaasdows Mediaspeler' };
@@ -2735,7 +2738,7 @@ junkDefs.forEach((d) => addInteract({
     updateObjective();
   },
 }));
-addInteract({ obj: desk, pos: () => new THREE.Vector3(-8.8, 0, -18.6), r: 1.8, enabled: () => state.step !== 'talk', label: () => 'Kaasdows XL · log in', act: () => openPC(state.step === 'hire' ? (state.table ? 'hire' : 'shop') : state.step === 'map' ? 'map' : 'sell') });
+addInteract({ obj: desk, pos: () => new THREE.Vector3(-8.8, 0, -18.6), r: 1.8, enabled: () => state.step !== 'talk', label: () => 'Kaasdows XL · log in', act: () => openPC(state.step === 'hire' ? (state.table ? 'hire' : 'shop') : state.step === 'map' ? 'map' : state.step !== 'free' || state.loot || state.sold.size < junkDefs.length ? 'sell' : null) }); // null: the desktop, not a Kaasplaats with nothing left of Dad's junk (playtest 2026-12-14 s1 #11)
 // the Oofmobiel (2026-11-30, open world): E gets Eddy behind the wheel, no menu. He drives it anywhere in Kipkruidenkwartier,
 // parks it where he likes, and takes it onto the A10 at the oprit at the east end of the kade (see OPEN DRIVE below)
 addInteract({ obj: oof, pos: () => oof.position, r: 4.2, enabled: () => oof.visible && !(fiets && fiets.riding()), label: () => (spoed && spoed.vanLabel()) || (tripPlan ? `Oofmobiel · drive to ${tripPlan.o.to}` : `Oofmobiel · get in${raidBlock() ? ' · no raid today' : ''}`), act: () => { if (!garage.ensure().clamp && spoed && spoed.vanAct()) { if (tripPlan) driveOof(); return; } if (garage.ensure().clamp) { tips.show('clamp'); } if (garage.ensure().clamp) return choice('Oofmobiel', `There's a <b>wheel clamp</b> on the front wheel. Pay the fine (W ${garage.CLAMP_FINE + garage.ticketSum()}${garage.ticketSum() ? ', with your open tickets' : ''}) or get Monteur Mo to cut it off (W ${garage.MO_CLAMP})?`, ['Pay the fine', 'Call Mo', 'Leave it'], (i) => { if (i < 2 && garage.unclamp(i ? 'mo' : 'pay')) driveOof(); }); driveOof(); }, far: true });
@@ -2757,7 +2760,7 @@ function shopUI() { return gunShop || (gunShop = createGunShop({ mission, state,
 function openShop() { shopUI().open(); tips.show('shop'); }
 function closeShop() { shopUI().close(); }
 function afterShop() {
-  if (state.step === 'russian' && state.kit.includes('maboota')) { state.step = 'free'; toast('END OF CHAPTER 0', 'You\'re armed. Next: take Spekbuurt from the Lampas.', 4); }
+  if (state.step === 'russian' && state.kit.includes('maboota')) { state.step = 'free'; toast('ARMED', 'The Maboota is yours. Next in the Proloog: take Spekbuurt from the Lampas.', 4); } // the story calls this part the Proloog ("De sleutels van Pa", js/verhaal.js), not Chapter 0: it said done twice and then the Proloog went on (playtest 2026-12-14 s1 #7)
   updateObjective();
 }
 function kitText() { if (mission && mission.kitSummary) { $('kit').textContent = mission.kitSummary(); return; } $('kit').textContent = state.kit.includes('maboota') ? 'Kit: Maboota' : ''; }
@@ -3694,7 +3697,7 @@ function updateSiege() {
       const bar = ['front', 'bay', 'side'][b];
       setTimeout(() => choice('Eddy Jr.', 'And one red oil drum by a door, to shoot when they come through?', ['By the front shutter', 'By the loading bay', 'By the side door'], (t) => {
         const names = (state.crew || []).map((c) => c && c.name).filter(Boolean);
-        mission.enter('warehouse', { defend: { faction: fname, looks: sg.faction, barricade: bar, trap: ['front', 'bay', 'side'][t], naknik: state.naknik || 0, names, onEnd: siegeOver } });
+        mission.enter('warehouse', { defend: { faction: fname, looks: sg.faction, barricade: bar, trap: ['front', 'bay', 'side'][t], naknik: state.naknik || 0, rank: econ.rank().i, names, onEnd: siegeOver } });
       }, null), 60);
     }, null), 60);
   }, null); // no Escape out of a siege: fight or let them in
@@ -4348,6 +4351,7 @@ function tick(ts) {
   if (mcwey) mcwey.update(dt);
   if (chats) chats.update(dt);
   tips.update(dt);
+  if (tripArea && !oofDrive.active) { tripArea = false; if (!(wijk && wijk.active) && !mission.active) $('area').textContent = `KAASLAND · ${(roam ? roam.regionAt(player.position.x) : 'Kipkruidenkwartier').toUpperCase()}`; } // the trip's label off again at home (a district or a raid writes its own); js/roam.js only writes on a change of region
   if (woning && !mOn) woning.update(dt);
   if (loods && !mOn) loods.update(dt);
   if (johan && !mOn) johan.update(dt);
@@ -4488,7 +4492,7 @@ mission = initMission({ tod: () => (klok ? klok.tod() : null), onEvent: (t, x) =
   tip: (k) => tips.show(k), dialogue: (lines, done) => dialogue(lines, done), choiceOpen: () => choiceOpen, interacting: () => current, // the [E] prompt on screen (the van, a task): E acts on it instead of throwing the weapon // Shooki's tips; the clamp choice must not lose its keys to the mission
   parkTicket: () => garage.addTicket(mission.levelName()), clampVan: () => writeSave(), parkDone: () => garage.parkingDone(), // paid bays (js/garage.js)
   clampChoice: (cb) => { tips.show('clamp'); const tix = garage.ticketSum(); choice('Oofmobiel', `The handhaver left a <b>wheel clamp</b> on the front wheel. Pay at the parking office (W ${garage.CLAMP_FINE + tix}${tix ? ', with your open tickets' : ''}) or get Monteur Mo to cut it off (W ${garage.MO_CLAMP})?`, ['Pay the fine', 'Call Mo', 'Leave it'], (i) => cb(i < 2 && garage.unclamp(i ? 'mo' : 'pay'))); },
-  arrived: (i) => razimArrived(i), left: () => razimLeft(), // Razim sometimes waits by the van (above)
+  arrived: (i) => razimArrived(i), left: () => { razimLeft(); raidLeft(); }, // Razim sometimes waits by the van (above)
   makeVan: () => oof.clone(true), brand: () => liveryNow(), save: () => writeSave(), kitChanged: () => kitText(), shop: SHOP, streetTargets, streetHit: hitStreetPerson, setBounds: (b) => { BOUNDS.cur = b; }, updateObjective, setArea: (t) => { $('area').textContent = t; }, snapCam: () => window.__sme.snapCam() });
 initInput({ state, getMission: () => mission, canvas, beep, toast, gfx: post, fonts });
 initMobileUI({ state });
@@ -4509,7 +4513,7 @@ function onFlitsboete(base, kind, F) {
   if (cjibPost) cjibPost.issue('flits', amt, `${F && F.over ? F.over + ' km/u te hard' : 'Te hard'} · ${kind === 'bus' ? 'flitsbus' : 'flitspaal'}, snelweg`); else { addMoney(-Math.min(state.money, amt)); if (stats) stats.add('fines', amt); } if (brep && amt >= 600) brep.add('kade', -1, 'a huge flitsboete'); writeSave(); // (2026-12-05) a letter, not the wallet (js/cjibpost.js)
   return { amt, paid, mul, n: v.n };
 }
-const oofDrive = createRit({ towFee: (k) => garage.towFee(k), tow: (n, why) => garage.tow(n, why), homeDents: (n) => garage.homeDents(n), insured: () => garage.insured(), fineMul: () => fineMul(rankNow()), makeHandhaver: () => makeHandhaver(), personSay: (q, t, c, n) => personBubble(q, t, c, n || 'BOA'), cjib: (amt, label) => { if (cjibPost) cjibPost.issue('parkeer', amt, label); else bills.parkFine(amt, label); }, onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
+const oofDrive = createRit({ towFee: (k) => garage.towFee(k), failW: () => garage.wearW(garage.FAIL_WEAR), dentW: (n) => garage.wearW(n * garage.DENT_WEAR), tow: (n, why) => garage.tow(n, why), homeDents: (n) => garage.homeDents(n), insured: () => garage.insured(), fineMul: () => fineMul(rankNow()), makeHandhaver: () => makeHandhaver(), personSay: (q, t, c, n) => personBubble(q, t, c, n || 'BOA'), cjib: (amt, label) => { if (cjibPost) cjibPost.issue('parkeer', amt, label); else bills.parkFine(amt, label); }, onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
   makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), makeVan: () => oof.clone(true), passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt),
   get fiets() { return fiets; }, oof, oofSolid, buurt: () => buurt, setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(),
   gateAt: (e, out) => (naad ? naad.gateAt(e, out) : 9), seamGate: (e) => (naad ? naad.seamGate(e) : null), seamArrive: (res) => { if (naad) { naad.arrive(res); syncVans(); } }, // (2026-12-09) js/naad.js
@@ -4537,8 +4541,11 @@ function endDay() {
 }
 { const enter1 = mission.enter; mission.enter = (id, o) => { // every raid but the warehouse defence claims the day
   if (!(o && o.defend)) { if (!econ.canRaid()) { raidRefused(); return null; } econ.startRaid(!!(o && o.remix && !o.heist)); } // a heist keeps the courier cut
-  return enter1(id, o);
+  const r = enter1(id, o); raidIn = r !== null && !(o && (o.defend || o.heist || o.visit)) ? state.raids || 0 : null; return r; // a heist and a siege end their own day
 }; }
+// a raid or remix left with no results (back to the van, DRIVE HOME from the death screen) still took the day, as a cleared one does: a heist could follow it (pt14 s2)
+let raidIn = null;
+function raidLeft() { if (raidIn !== null && (state.raids || 0) === raidIn) econ.raidLeft(); raidIn = null; }
 // (2026-11-30, open world) a trip is a plan, not a teleport: this sets the destination and the route, Eddy gets in the Oofmobiel
 // in the street and drives it onto the A10 himself (OPEN DRIVE below). A joint in Kipkruidenkwartier gets the route to its door.
 function startDrive(id = null, wk = null, noRun = false) {
@@ -4598,7 +4605,7 @@ stations = createStations({ THREE, scene, box, cyl, lam, solid, signTex, addInte
   return st({ ...o, onEvent: (t, x) => { if (ev0) ev0(t, x);
     if (t === 'start') bills.drove();
     else if (t === 'arrive') garage.addWear(2 + ((x && x.dents) || 0) * 0.12);
-    else if (t === 'fail') garage.addWear(12);
+    else if (t === 'fail') { if (!(x && x.towed)) garage.failWear(); } // towed home: no drive back to wear it (s3 E4)
     else if (t === 'canal') { garage.addWear(8); if (!garage.insured() && state.money >= 450) { addMoney(-450); toast('SLEEPDIENST', 'The tow truck wants W 450 for fishing the Oofmobiel out. Van insurance at Garage Mo covers that.', 3); } }
   } }); }; } // Johan may cut the Oofmobiel off, early game
 venues = createVenues({ renderer, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, dialogue, choice, toast, beep, addMoney, save: () => writeSave(),
@@ -4650,7 +4657,7 @@ woning = createWoning({ paper: { ok: () => UNLOCK.krant.ok(), unread: () => worl
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen),
   extraPerk: (k) => (kaaskorf ? kaaskorf.extraPerk(k) : 0), chain: () => !!(kaaskorf && kaaskorf.chain()), accMenu: () => kaaskorf && kaaskorf.accMenu(), hasAcc: () => !!(kaaskorf && kaaskorf.ITEMS.some((it) => it.slot !== 'pak' && kaaskorf.owns(it.id))) }); // (De Kaaskorf: glasses, watch, gold)
 woning.loaded();
-{ const start0 = oofDrive.start; oofDrive.start = (o) => { const ev0 = o.onEvent; o = { ...o, onEvent: (t, x) => { if (ev0) ev0(t, x); if (freddy) freddy.driveEvent(t, x); } }; const r = start0(o); /* Pa in the passenger seat */ setTimeout(() => tips.show('drive'), 1200); return r; }; }
+{ const start0 = oofDrive.start; oofDrive.start = (o) => { const ev0 = o.onEvent; o = { ...o, onEvent: (t, x) => { if (ev0) ev0(t, x); if (freddy) freddy.driveEvent(t, x); } }; const r = start0(o); /* Pa in the passenger seat */ setTimeout(() => tips.show('drive'), 1200); if (oofDrive.active) { $('area').textContent = `KAASLAND · ${o.free || !o.to ? 'ONDERWEG' : 'NAAR ' + String(o.to).toUpperCase()}`; tripArea = true; } return r; }; } // out of a town over its seam nothing renamed the label: "DE PEPERPIJP" on the S110 by home (playtest 2026-12-14 s4 D2)
 const wk = createWhatsKaas({ state, beep });
 phone = initPhone({ wk, chatItem: (id) => chats.wkItem(id), onRazimText: (k) => chats && chats.razimTopic(k), razWin: () => razWin(), razWeekend: () => razWeekend(), meet: { asked: () => (razmeet ? razmeet.asked() : null), answer: (k) => (razmeet ? razmeet.answer(k) : null), calm: () => !!(razmeet && razmeet.calm()) }, clock: () => (klok ? klok.label() : ''), henkContact: () => (henk ? henk.contact() : null), extraContacts: () => [...(chats ? chats.extraContacts() : []), ...(mcwey ? mcwey.extraContacts() : []), ...(blokaas ? blokaas.extraContacts() : []), ...(cjibPost ? cjibPost.extraContacts() : [])], extraScreens: (ctx) => ({ kaasmeister: () => cjibPost.phoneScreen(ctx), ...(henk ? henk.screens(ctx) : {}), blokaas: () => blokaas.phoneScreen(ctx), blokaasSms: () => blokaas.smsScreen(ctx), ...(mcwey ? mcwey.screens(ctx) : {}), ...(chats ? chats.screens(ctx) : {}) }), freddyCall: () => freddy && freddy.onCall(), freddyMissed: () => freddy && freddy.onMissed(), freddyBack: () => !!(freddy && freddy.back()), freddyChat: () => freddy && freddy.chat(), tip: (k) => tips.show(k), state, econ, dialogue, choice, toast, beep, addMoney, busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', met: (id) => npcs.met(id), inspectorFine: () => garage.inspectorFine(), hasLuik: () => garage.has('luik'), save: () => writeSave() });
 vbel = createVoorraadbel({ state, econ, crew, phone: () => phone, dialogue, choice, toast, faces, drawFace, openPC: (t) => openPC(t, 'pc'), busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', save: () => writeSave() });
@@ -4914,7 +4921,7 @@ imperium = createImperium({ THREE, scene, player, state, econ, addInteract, dial
   rep: (jid, d, why) => { const r = repOfJoint(jid); if (r && brep) brep.add(r, d, why); }, logo: () => logoImages().then((m) => m.eddy || null) });
 shoarmawijk = createShoarmaWijk({ THREE, scene, player, makePerson: (look) => makePerson({ ps2: look }), animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), addInteract, dialogue,
   hour: () => (klok ? klok.hour() : 12), here: () => (wijk && wijk.active && !mission.active && !(zaak && zaak.inside()) && !(binnen && binnen.inside()) && state.step === 'free' ? wijk.town : null), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), low: IS_PHONE, eddySay: (t) => personBubble(player, t, '#e8c46a') });
-wijk = createWijk({ extras: (t, spots) => kaassan && kaassan.townAbris(spots), storeBuild: (t, a) => kaaskorf && kaaskorf.buildFront(t, a), blobGeo, enterJoint: (j) => zaak && zaak.enter(j), venue: (t, sign, at) => { const v = wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, 1, 1.2); if (v && shoarmawijk) shoarmawijk.add(v, t); return v; }, locals: (t, spots) => wleven.locals(t, spots), jointSize: (id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }, prebuild: (id) => mission.prebuild(id), shiftCam: (dx, dz) => { camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz; }, onEnter: (t) => { if (spoed) spoed.onEnter(t); if (blokaas) blokaas.onEnter(t); }, shopBuild: (key, nm, h) => !!(blokaas && blokaas.shopBuild(key, nm, h)), makePa, animate: (p, v, dt) => animate(p, v, dt), beep, airJob: () => (freddy ? freddy.airJob() : null), lampPool, THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat, signTex, addInteract, toast, dialogue, choice,
+wijk = createWijk({ track: townRegs, forget: (t) => { if (parkKey === t) parkKey = parkDefs = null; if (wleven.forget) wleven.forget(t.key); if (kaaskorf && kaaskorf.forget) kaaskorf.forget(t); }, extras: (t, spots) => kaassan && kaassan.townAbris(spots), storeBuild: (t, a) => kaaskorf && kaaskorf.buildFront(t, a), blobGeo, enterJoint: (j) => zaak && zaak.enter(j), venue: (t, sign, at) => { const v = wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, 1, 1.2); if (v && shoarmawijk) shoarmawijk.add(v, t); return v; }, locals: (t, spots) => wleven.locals(t, spots), jointSize: (id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }, prebuild: (id) => mission.prebuild(id), shiftCam: (dx, dz) => { camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz; }, onEnter: (t) => { if (spoed) spoed.onEnter(t); if (blokaas) blokaas.onEnter(t); }, shopBuild: (key, nm, h) => !!(blokaas && blokaas.shopBuild(key, nm, h)), makePa, animate: (p, v, dt) => animate(p, v, dt), beep, airJob: () => (freddy ? freddy.airJob() : null), lampPool, THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat, signTex, addInteract, toast, dialogue, choice,
   setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), setArea: (t) => { $('area').textContent = t; }, makeVan: () => oof.clone(true), low: IS_PHONE,
   fadeTo: (fn, hold, card) => transit.go(fn, { hold, card }),
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },

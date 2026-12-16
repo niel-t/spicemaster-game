@@ -71,7 +71,10 @@ export function createAeroWorld(deps) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = src.colorSpace; t.anisotropy = src.anisotropy || 1; t.userData.aeroGloss = true;
     return t;
   }
+  const inScene = (o) => { while (o.parent) o = o.parent; return o === scene; };
+  function unglossOne(o, rec) { const m = o.material; if (m.map && m.map.userData.aeroGloss) m.map.dispose(); m.map = rec.map; if (rec.emissive) { m.emissive.copy(rec.emissive); m.emissiveMap = rec.emissiveMap; m.emissiveIntensity = rec.ei; } m.needsUpdate = true; }
   function glossSigns() {
+    for (const [o, rec] of glossed) if (!inScene(o)) { unglossOne(o, rec); glossed.delete(o); } // taken out of the scene (a dropped district town, js/wijk.js drop): let it go (gameplay audit M1); back in, it is glossed again
     scene.traverseVisible((o) => {
       if (!o.isMesh || glossed.has(o)) return; const m = o.material; if (!m || Array.isArray(m) || !m.map || !m.map.userData || !m.map.userData.sign || !m.map.image) return;
       const gt = glossTex(m.map), rec = { map: m.map, emissive: m.emissive ? m.emissive.clone() : null, emissiveMap: m.emissiveMap || null, ei: m.emissiveIntensity };
@@ -81,7 +84,7 @@ export function createAeroWorld(deps) {
     });
   }
   function unglossSigns() {
-    for (const [o, rec] of glossed) { const m = o.material; if (m.map && m.map.userData.aeroGloss) m.map.dispose(); m.map = rec.map; if (rec.emissive) { m.emissive.copy(rec.emissive); m.emissiveMap = rec.emissiveMap; m.emissiveIntensity = rec.ei; } m.needsUpdate = true; }
+    for (const [o, rec] of glossed) unglossOne(o, rec);
     glossed.clear();
   }
   function apply(a) {
