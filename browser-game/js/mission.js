@@ -1014,7 +1014,7 @@ export function initMission(ctx) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.46, 24), new THREE.MeshBasicMaterial({ color: CLASS_COL[classOf(id)], transparent: true, opacity: 0.6, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 2;
     root.add(g, ring); items.push({ id, g, ring, ammo: ammo ?? (WD[id].ammo || 0), spare: ammo === undefined && !own ? (WD[id].spare || 0) : 0, vx, vz, flying, own, age: 0 });
   }
-  const lootCrates = [];
+  const lootCrates = [], CRATE_R = 1.4; // pickup reach; it was 1.2 and ACTIE said nothing just past it (pt14 s2 #8)
   const crateM = lam({ map: canvasTex(64, 64, (g) => { g.fillStyle = '#8a6a3a'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#5a3a1a'; g.lineWidth = 4; g.strokeRect(3, 3, 58, 58); g.beginPath(); g.moveTo(3, 3); g.lineTo(61, 61); g.stroke(); g.fillStyle = '#ff7a1a'; g.font = '900 12px Arial'; g.textAlign = 'center'; g.fillText('LAMPAS', 32, 36); }) });
   function buildLoot(def) { for (const [x, z] of def.loot) {
     const c = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.55), crateM); c.position.set(OX + x, 0.23, Z0 + z); c.castShadow = true; root.add(c);
@@ -1316,7 +1316,7 @@ export function initMission(ctx) {
     if (!on) return;
     let hp = ''; for (let i = 0; i < P.maxhp; i++) hp += i < P.hp ? '♥' : '<i>♥</i>';
     hudEl.innerHTML = `<div class="hp">${hp}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span${P.slot === 1 ? ' class="on"' : ''} style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span${P.slot === 2 ? ' class="on"' : ''} style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span${P.slot === 3 ? ' class="on"' : ''} style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN() + (DEF ? DS.pending.length : 0)}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
-    scoreEl.innerHTML = VISIT ? `<div class="l">${LV.text.area}</div><div class="r">jouw zaak · op bezoek</div>` : `<span class="k">SCORE</span>W ${R.score.toLocaleString('nl-NL')}${R.combo > 1 ? `<div class="c">COMBO ${R.combo} · ×${comboX(R.combo)}</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
+    scoreEl.innerHTML = VISIT ? `<div class="l">${LV.text.area}</div><div class="r">jouw zaak · op bezoek</div>` : `${R.bonus ? `<span class="k">EARNED</span>W ${(R.pay || 0).toLocaleString('nl-NL')}` : `<span class="k">SCORE</span>W ${R.score.toLocaleString('nl-NL')}`}${R.combo > 1 ? `<div class="c">COMBO ${R.combo} · ×${comboX(R.combo)}</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
   }
   function showScreen(html) { screenEl.innerHTML = touchWords(html); screenEl.style.display = 'flex'; document.body.classList.add('nv-screen'); bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
   function hideScreen() { screenEl.style.display = 'none'; document.body.classList.remove('nv-screen'); }
@@ -1659,7 +1659,7 @@ export function initMission(ctx) {
     for (const dc of HS.docs || []) if (!dc.taken && near(dc.g, 1.3)) { // paperwork is light: it never fills the bag
       dc.taken = true; dc.g.visible = false; HS.bag.push('doc:' + dc.id); popup(player.position, dc.name.toUpperCase(), '#cbb8ec', true); sfx('pick'); alertNoise(player.position, 1); return true;
     }
-    for (const l of lootCrates) if (!l.taken && near(l.c)) {
+    for (const l of lootCrates) if (!l.taken && near(l.c, CRATE_R)) {
       if (HS.bag.filter((x) => !String(x).startsWith('doc:')).length >= cap) { toast('BAG FULL', 'Carry it out to the Oofmobiel, then come back for more.', 2.2); return true; }
       l.taken = true; l.c.visible = l.glow.visible = false; HS.bag.push('crate'); popup(player.position, '+1 CRATE (HOT)', '#ffd23a'); sfx('pick'); return true;
     }
@@ -2174,6 +2174,9 @@ export function initMission(ctx) {
   }
   // the weapon at your feet: the [E] label / ACTIE chip names it, its class and its rounds
   addInteract({ get obj() { const it = nearItem(); return it ? it.g : null; }, lift: 0.7, low: () => !!nearestDowned(), pos: () => (nearItem() || { g: player }).g.position, r: 1.3, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearItem(), label: () => { const it = nearItem(), W2 = WD[it.id]; const n = isGun(it.id) && !W2.toss ? ` · ${it.ammo} ${it.ammo === 1 ? 'kogel' : 'kogels'}` : ''; return `Pak: ${W2.name} (${CLASS_NL[classOf(it.id)]})${n}`; }, act: () => grab() });
+  // a spice crate: the [E] label / ACTIE chip names it, and says "step closer" a little past the reach, where E did nothing without a word (pt14 s2 #8)
+  const crateD = (l) => Math.hypot(l.c.position.x - player.position.x, l.c.position.z - player.position.z), nearCrate = () => { let b = null, bd = CRATE_R + 0.5; for (const l of lootCrates) if (!l.taken && l.c.visible) { const d = crateD(l); if (d < bd) { bd = d; b = l; } } return b; };
+  addInteract({ get obj() { const l = nearCrate(); return l ? l.c : null; }, pos: () => (nearCrate() || { c: player }).c.position, r: CRATE_R + 0.5, enabled: () => M.active && !P.dead && !R.results && !ARR && !VISIT && !!nearCrate(), label: () => (crateD(nearCrate()) < CRATE_R ? 'Pak: spice crate' : 'Spice crate · step closer'), act: () => { const l = nearCrate(); if (l && crateD(l) < CRATE_R) grab(); else popup(player.position, 'STEP CLOSER', '#c9ae86'); } });
   // a floored Lampas: ACTIE finishes him (the [E] label / the ACTIE chip says so)
   addInteract({ get obj() { return nearestDowned(); }, lift: 0.9, pos: () => (nearestDowned() || player).position, r: 1.2, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearestDowned(), label: () => 'Afmaken · executie', act: () => { const d = nearestDowned(); if (d) execute(d); } });
   addInteract({ get obj() { const t = nearTask(); return t ? t.obj : van; }, pos: () => (nearTask() || { pos: van.position }).pos, r: 2.5, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearTask(), label: () => nearTask().label, act: () => doTask(nearTask()) });
@@ -2547,7 +2550,7 @@ export function initMission(ctx) {
     const chLine = CH.map(([k, t]) => `<span style="color:${ch[k] ? '#ffd36b' : bs.stars[k] ? '#9a8a60' : '#555'}">${ch[k] || bs.stars[k] ? '★' : '☆'} ${t}</span>`).join(' &nbsp; ') + ` &nbsp; <span style="color:${R.tin ? '#e8a33d' : state.tins && state.tins[LV.id] ? '#9a8a60' : '#555'}">${state.tins && state.tins[LV.id] ? '◆' : '◇'} ${state.tins && state.tins[LV.id] ? 'KRUIDENBLIK' : 'HIDDEN TIN'}</span>`;
     const t = Math.floor(R.time), acc = R.shots ? Math.round(accF * 100) + '%' : '—'; // shots that hit someone (a shotgun shell counts once)
     showScreen(`<div class="logo2">${REMIX ? (REMIX.daily ? 'DAILY CHALLENGE DONE' : REMIX.retake ? `${LV.text.area.split('·').pop().trim()} IS YOURS AGAIN` : 'REMIX CLEARED') : LV.text.resultsTitle}</div><div class="cols"><div class="stats">KILLS<b>${R.kills}</b><br>EXECUTIONS<b>${R.execs}</b><br>HEADSHOTS<b>${R.heads}</b><br>BEST COMBO<b>${R.maxCombo}×</b><br>ACCURACY<b>${acc}</b><br>WINDOWS BROKEN<b>${R.glass}</b><br>HITS TAKEN<b>${R.taken}</b><br>TIME<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div><div class="stats">KILLS &amp; COMBOS<b>W ${base.toLocaleString('nl-NL')}</b><br>${B.map(([k, v, w]) => `${k} <span style="color:#c9ae86">${v}</span><b style="color:${w ? '#b9d46e' : '#6a6a5a'}">+W ${w.toLocaleString('nl-NL')}</b>`).join('<br>')}<br>SCORE<b>W ${R.score.toLocaleString('nl-NL')}${isBest ? ' <span style="color:#f08a3c">NEW BEST</span>' : ''}</b><br>${REMIX ? `${REMIX.daily ? 'DAILY' : 'REMIX'}<b>${REMIX.m.name} · x${REMIX.m.pay}</b><br>` : ''}WILDERS EARNED<b style="color:#ffd36b">+W ${pay.toLocaleString('nl-NL')}</b></div></div><div class="grade">${gr}</div><div class="hint" style="font-size:16px;letter-spacing:1px">${chLine}${newStar ? ' &nbsp; <span style="color:#f08a3c">NEW STAR</span>' : ''}</div><div class="hint">${remixHint()}</div><div class="btn" data-act="continue">CONTINUE · ${glyph('E')}</div>`);
-    sfx('cash'); addMoney(pay); commitKit();
+    sfx('cash'); addMoney(pay); commitKit(); hud(); // the pill now reads what the results paid, not the kill score from before the bonuses (pt14 s2 #8)
     if (ctx.save) setTimeout(() => { const a = M.active; M.active = false; ctx.save(); M.active = a; }, 0); // mission end: autosave the win
   }
 
@@ -2592,7 +2595,7 @@ export function initMission(ctx) {
     if (R.results) { hideScreen(); R.results = false; fleeStart(); banner(ownedBan()[0], R.flee ? `Politie on its way: Oofmobiel within ${Math.round(R.flee.t)} s for +W ${R.flee.bonus}. Crates first, if you dare.` : ownedBan()[1], 3.5); return true; }
     { const dn = nearestDowned(); if (dn && !P.rl) { execute(dn); return true; } } // ACTIE on a floored Lampas: the execution (SLAAN does it too)
     if (HEIST && heistGrab()) return true;
-    for (const [i, l] of lootCrates.entries()) if (!l.taken && Math.hypot(l.c.position.x - player.position.x, l.c.position.z - player.position.z) < 1.2) {
+    for (const [i, l] of lootCrates.entries()) if (!l.taken && l.c.visible && Math.hypot(l.c.position.x - player.position.x, l.c.position.z - player.position.z) < CRATE_R) {
       l.taken = l.run = true; l.c.visible = l.glow.visible = false; state.loot = (state.loot || 0) + 1;
       if (ownsLevel(LV.id) && !REMIX) setLootTaken(LV.id, [...(state.lootTaken[LV.id] || []), i]);
       const got = crateAmmo(); popup(player.position, '+1 CRATE OF LAMPAS SPICE', '#ffd23a'); toast('+1 CRATE OF LAMPAS SPICE', 'Sell it on Kaasplaats (PC) for W 150. Check it with I.' + (got ? ' Inside: ' + got + '.' : ''), 1.8); sfx('pick'); hud(); return true;
@@ -2771,10 +2774,13 @@ export function initMission(ctx) {
     if (DEF) { const n = DS.waves.length || 3, w = Math.max(0, DS.wave);
       return { head: 'SPICE WAR · DE LOODS', S: [{ k: 'w', t: 'Hold the warehouse', n: `wave ${Math.min(n, w + 1)}/${n}`, st: DS.over ? 'done' : 'now', sub: DS.nextT > 0 ? `Next wave in ${Math.ceil(DS.nextT)} s` : 'Keep them off the Naknikim under the tables' },
         { k: 'n', t: 'Naknikim safe', n: DS.lost ? `${DS.lost} taken` : 'all', st: DS.lost ? 'next' : 'opt', hot: !!DS.lost }] }; }
-    if (HEIST) { const bag = HS.bag.filter((x) => x !== '-').length, bank = HS.banked.length;
+    if (HEIST) { const bag = HS.bag.filter((x) => x !== '-').length, bank = HS.banked.length, cap = HEIST.cap || 3, heavy = HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:'));
+      // to the van once the bag is full, holds what the job is for (grill, book, seeds, smokkel) or nothing is left to grab; it read "now" at bag 3/4 (pt14 s2 #8)
+      const left = lootCrates.filter((l) => !l.taken && l.c.visible).length + (HS.docs || []).filter((d) => !d.taken).length + (HS.seeds || []).filter((x) => !x.taken).length + (HS.special && !HS.special.taken ? 1 : 0) + (HS.box ? HS.box.left | 0 : 0);
+      const go = bag > 0 && (heavy.length >= cap || heavy.some((x) => x !== 'crate') || !left);
       return { head: `NACHTKLUS · ${HEIST.title || area}`, note: HS.loud ? 'ALARM' : '', S: [
-        { k: 'grab', t: bank && !bag ? 'Go back for more (E grabs)' : HS.loud ? 'Grab what you can (E)' : 'Grab the loot, stay unseen (E)', n: bag ? `bag ${bag}` : '', st: bag ? 'done' : bank ? 'opt' : 'now', sub: HS.loud ? 'They know you are here' : 'Walk, stay out of the light and the cones', hot: HS.loud },
-        { k: 'van', t: 'Carry it to the Oofmobiel', n: bank ? `${bank} in the van` : '', st: bag ? 'now' : bank ? 'done' : 'next' },
+        { k: 'grab', t: bank && !bag ? 'Go back for more (E grabs)' : HS.loud ? 'Grab what you can (E)' : 'Grab the loot, stay unseen (E)', n: bag ? `bag ${heavy.length}/${cap}` : '', st: go ? 'done' : bank && !bag ? 'opt' : 'now', sub: HS.loud ? 'They know you are here' : 'Walk, stay out of the light and the cones', hot: HS.loud },
+        { k: 'van', t: 'Carry it to the Oofmobiel', n: bank ? `${bank} in the van` : '', st: go ? 'now' : bank ? 'done' : 'next' },
         { k: 'home', t: 'Drive home with the haul', st: bank && !bag ? 'now' : 'next' }] }; }
     const S = [], total = R.foes || 1, left = alive().length + pendingN(), down = Math.max(0, total - left);
     const head = REMIX ? (REMIX.daily ? `DAILY · ${REMIX.m.name}` : REMIX.retake ? `TAKE IT BACK · ${area}` : `REMIX · ${REMIX.m.name}`) : R.revisit ? `${area} · YOURS` : `RAID · ${area}`;
@@ -2823,7 +2829,7 @@ export function initMission(ctx) {
   }
   function fleePay() {
     const fl = R.flee; if (!fl || fl.done) return; fl.done = true; sirenEl.style.display = 'none';
-    if (fl.t > 0) { addMoney(fl.bonus); R.score += fl.bonus; setTimeout(() => toast('SCHONE AFTOCHT', `Gone before the politie turned the corner. +W ${fl.bonus.toLocaleString('nl-NL')}`, 2.6), 700); }
+    if (fl.t > 0) { addMoney(fl.bonus); R.score += fl.bonus; R.pay = (R.pay || 0) + fl.bonus; hud(); setTimeout(() => toast('SCHONE AFTOCHT', `Gone before the politie turned the corner. +W ${fl.bonus.toLocaleString('nl-NL')}`, 2.6), 700); }
   }
   const sirenEl = mk('nvSiren');
   const barsEl = mk('nvBars'); barsEl.innerHTML = '<i></i><i></i>'; let barsT = 0;

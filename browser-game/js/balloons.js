@@ -54,6 +54,9 @@ export function createBalloons() {
     const now = performance.now(); if (now - topsAt < 500) return tops; topsAt = now; tops = [];
     for (const id of ['nvBanner', 'nvBoss']) { const e = document.getElementById(id); if (!e) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || +cs.opacity < 0.1) continue;
       const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.bottom < innerHeight / 2) tops.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8, 1]); } // 1: step below only
+    // the HUD corners (objective/steps, hearts and guns, the score pill): a foe balloon clamped to the screen edge sat on the left column (pt14 s2 #8)
+    for (const id of ['objective', 'nvHud', 'nvScore']) { const e = document.getElementById(id); if (!e) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.1) continue;
+      const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) tops.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8]); }
     return tops;
   }
 
