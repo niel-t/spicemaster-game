@@ -4497,7 +4497,7 @@ mission = initMission({ tod: () => (klok ? klok.tod() : null), onEvent: (t, x) =
 initInput({ state, getMission: () => mission, canvas, beep, toast, gfx: post, fonts });
 initMobileUI({ state });
 // the drive to the next district (js/rit.js): from the van map once Kipkruidenkwartier is yours
-{ const enter0 = mission.enter; mission.enter = (id, o) => { const r = enter0(id, o); if (r !== null && regulars) regulars.raidStart(); if (r !== null && freddy) freddy.onMission('enter', o || {}); const tip = () => { if (mission.arriving && mission.arriving()) { setTimeout(tip, 500); return; } tips.show(o && o.heist ? 'heist' : o && o.defend ? 'siege' : o && o.remix ? 'remix' : 'mission'); }; setTimeout(tip, 1600);
+{ const enter0 = mission.enter; mission.enter = (id, o) => { const r = enter0(id, o), vis = !!(o && o.visit); if (r !== null && regulars && !vis) regulars.raidStart(); if (r !== null && freddy && !vis) freddy.onMission('enter', o || {}); /* a visit keeps the haring for the next raid, and Pa doesn't cheer it on */ const tip = () => { if (mission.arriving && mission.arriving()) { setTimeout(tip, 500); return; } tips.show(o && o.heist ? 'heist' : o && o.defend ? 'siege' : o && o.remix ? 'remix' : 'mission'); }; if (!vis) setTimeout(tip, 1600);
   const sTip = (n) => { if (n > 30) return; if (!mission.active || mission.arriving() || !mission.shieldFoes()) { setTimeout(() => sTip(n + 1), 500); return; } tips.show('shield'); }; if (r !== null) setTimeout(() => sTip(0), 1600); /* the first tray-shield level (gameplay audit R10): waits for the floor to be built */ return r; }; } // Shooki's first-time tips (after the joint intro and the van arrival)
 // the snelweg politie (js/snelpolitie.js): stats, the fine, and Garage Mo hearing about it (the turbo unlocks in js/garage.js)
 function onSnelPolitie(kind, data) {
@@ -4540,7 +4540,7 @@ function endDay() {
   econ.endDay(econ.today().plan === 'raid' ? 'recovering' : econ.today().plan ? 'asleep' : 'taking a day off'); writeSave(); updateObjective(); if (state.inPC) renderPC(); return true;
 }
 { const enter1 = mission.enter; mission.enter = (id, o) => { // every raid but the warehouse defence claims the day
-  if (!(o && o.defend)) { if (!econ.canRaid()) { raidRefused(); return null; } econ.startRaid(!!(o && o.remix && !o.heist)); } // a heist keeps the courier cut
+  if (!(o && (o.defend || o.visit))) { if (!econ.canRaid()) { raidRefused(); return null; } econ.startRaid(!!(o && o.remix && !o.heist)); } // a heist keeps the courier cut; a visit to your own joint is no raid: any day, the day plan stays (pt14 d3)
   const r = enter1(id, o); raidIn = r !== null && !(o && (o.defend || o.heist || o.visit)) ? state.raids || 0 : null; return r; // a heist and a siege end their own day
 }; }
 // a raid or remix left with no results (back to the van, DRIVE HOME from the death screen) still took the day, as a cleared one does: a heist could follow it (pt14 s2)

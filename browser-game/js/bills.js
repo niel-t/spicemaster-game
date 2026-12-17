@@ -43,7 +43,7 @@ export function createBills(deps) {
     if (L && L.has && L.has('hal')) { erf += RENT.hal; notes.push('De Hal'); }
     if (L && L.has && L.has('tent')) { erf += RENT.tent; notes.push('De Overkapping'); }
     add('erfpacht', 'Erfpacht', erf * m, notes.join(', '));
-    const wh = econ.ensure().wh || {}, ret = econ.ensure().retaken || {}, panden = Object.keys(wh).filter((id) => wh[id] && !ret[id]);
+    const wh = econ.ensure().wh || {}, ret = econ.ensure().retaken || {}, shut = econ.whShut ? econ.whShut().map((w) => w.id) : [], panden = Object.keys(wh).filter((id) => wh[id] && !ret[id] && !shut.includes(id)); // a shut Pand costs nothing (pt14 s3 E8)
     add('panden', 'Panden', panden.length * RENT.pand * m, `${panden.length} extra warehouse${panden.length === 1 ? '' : 's'}`);
     const homes = W && W.ensure ? W.ensure().homes || [] : [];
     if (homes.includes(1)) add('boven', 'VvE Bovenwoning', RENT.boven * m, 'service costs');
