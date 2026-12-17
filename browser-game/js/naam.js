@@ -6,7 +6,7 @@
 // all 14 projects done). Five dear legacy projects, in order, open on Act 3 (not a rank); their rep toward Spice Master is 4.000
 // in all (RANKS pays for it), after Spice Master each gives a legacy star instead, and the last ends on the closing card.
 // deps: state, econ, rank() index, addMoney(n, el), toast(t, txt, s), save(), beep?, endCard(card), fact?(kind, data) (the Krant, js/kaasweer.js)
-import { RANKS, NAK_BY_RANK, RANK_ACT, afterAct } from './economy.js';
+import { RANKS, NAK_BY_RANK, RANK_ACT, afterAct, STAR_PAY, STAR_CAP } from './economy.js';
 import { M } from './schaal.js';
 // THE TABLE (retune here). cost in W / M (x M below, like the Loods), rep paid on completion, days to build.
 // Tier rep in all 1.600 / 3.400 / 5.000 / 4.000: under half the gap with the T1 A2 RANKS 7.000 / 24.000 / 48.000 (gaps 6.500 / 17.000 / 24.000).
@@ -39,9 +39,11 @@ export const STICHTING_TRUST = 3; // the Stichting: every client, every Maandag 
 export const LEGACY_FROM = 4; // rank index (Spice Master): from here a tier-4 project gives a legacy star, not rep
 export const KEUR_TRUST = 5; // the keurmerk, for picky clients: on completion and every Maandag
 // Het Kaasland fonds (playtest 2026-12-12 P5): after the bronze on the Dam money grew 0.4M → 6.3M in 54 days with nothing to buy.
-// One gift at a time, repeatable, each a legacy star and a Krant headline the next morning; the price climbs 30% a gift from
-// W 500.000 (about 5 days of late-game income), so the stars keep meaning something. The names go round.
-export const FONDS_BASE = 50000, FONDS_UP = 1.3, FONDS_DAYS = 3;
+// One gift at a time, repeatable, each a legacy star and a Krant headline the next morning; the price climbs 15% a gift from
+// W 500.000 (about 8 days of late-game income). Was 30%: on a flat W 55-75k a day the gap grew from 8 to 30 days by gift 6 (pt14 s3 E7). The names go round.
+export const FONDS_BASE = 50000, FONDS_UP = 1.15, FONDS_DAYS = 3;
+// what a star does: STAR_PAY in js/economy.js (pt14 s3 E7)
+const payLine = (n) => `clients pay <b>+${Math.round(STAR_PAY * Math.min(STAR_CAP, n) * 100)}%</b>${n >= STAR_CAP ? ' (the most stars can do)' : ''}`;
 export const FONDS = [
   { name: 'Het Freddy Sr. park', what: 'Grass, a playground and a bench with a brass plaque on the old kade.', head: 'Kade gets a park: "Freddy Sr. would have sat right there"', body: 'The Eddy & Zn fonds pays for a park on the kade. Pa tests the bench. Twice.' },
   { name: 'Schoolkeukens in Kaas-Noord', what: 'A real kitchen in six schools, spice rack included.', head: 'Six schools cook with real spice', body: 'The Kaasland fonds puts a kitchen in six schools. The first lesson: Kip Shoarma. The second: washing up.' },
@@ -83,7 +85,7 @@ export function createNaam(deps) {
   function finish() {
     const n = ensure(), j = n.job; if (!j) return; n.job = null;
     const p = proj(j.id); if (!p) return;
-    if (p.id === 'fonds') { n.fonds = (n.fonds | 0) + 1; n.stars++; const got = `a legacy star (${'★'.repeat(n.stars)})`; // the gift: a star, a Dagrapport line, tomorrow's Krant headline (js/kaasweer.js)
+    if (p.id === 'fonds') { n.fonds = (n.fonds | 0) + 1; n.stars++; const got = `a legacy star (${'★'.repeat(n.stars)}: ${payLine(n.stars).replace(/<\/?b>/g, '')})`; // the gift: a star, a Dagrapport line, tomorrow's Krant headline (js/kaasweer.js)
       const r = econ.ensure().report; if (r) (r.bills = r.bills || []).push({ t: `${p.name} is done, ${got}.` }); if (deps.fact) deps.fact('fonds', { head: p.f.head, body: p.f.body });
       if (deps.toast) deps.toast('KAASLAND FONDS', `${p.f.body} <b>${got[0].toUpperCase() + got.slice(1)}.</b> <small>The next gift: ${fmt(fonds().cost)}.</small>`, 6); if (deps.save) deps.save(); return; }
     const rp = repOf(p), got = rp ? `+${rp.toLocaleString('nl-NL')} reputation` : `a legacy star (${'★'.repeat(n.stars + 1)})`;
@@ -112,7 +114,7 @@ export function createNaam(deps) {
     const n = ensure(), r = rank(); if (r < 1) return '';
     const btn = 'class="b95" style="min-height:44px;min-width:96px;padding:6px 12px"';
     const j = n.job && proj(n.job.id);
-    let h = `<div class="well" style="margin-top:8px"><b>Naam maken</b> · make a name in Kaasland. Projects turn Wilders into reputation, one at a time.${j ? `<br>Building now: <b>${j.name}</b>, ready on day <b>${n.job.done}</b> (${repOf(j) ? `+${repOf(j).toLocaleString('nl-NL')} rep` : 'a legacy star'}).` : ''}${n.stars ? `<br>Legacy: <b style="color:#b07a10">${'★'.repeat(n.stars)}</b>` : ''}</div>`;
+    let h = `<div class="well" style="margin-top:8px"><b>Naam maken</b> · make a name in Kaasland. Projects turn Wilders into reputation, one at a time.${j ? `<br>Building now: <b>${j.name}</b>, ready on day <b>${n.job.done}</b> (${repOf(j) ? `+${repOf(j).toLocaleString('nl-NL')} rep` : 'a legacy star'}).` : ''}${n.stars ? `<br>Legacy: <b style="color:#b07a10">${'★'.repeat(n.stars)}</b>, ${payLine(n.stars)}` : ''}</div>`;
     const tiers = [1, 2, 3].filter((t) => t <= r).concat(act3() ? [4] : []);
     for (const t of tiers) {
       const list = PROJECTS.filter((p) => p.tier === t), left = list.filter((p) => !has(p.id));
@@ -125,7 +127,7 @@ export function createNaam(deps) {
       h += '</table>';
     }
     if (fondsOpen()) { const f = fonds(), busy = n.job && n.job.id === 'fonds'; // (P5) the repeatable gift after the ending, and where New Game+ is
-      h += `<table class="list" style="margin-top:6px"><tr><th>Kaasland fonds · gifts to the city, one at a time, again and again · ${n.fonds | 0} given</th><th style="text-align:right">Cost</th><th style="text-align:right">Rep</th><th></th></tr><tr><td><b>${f.name}</b><br><small>${f.what} <b>A legacy star and tomorrow's Krant headline. Each next gift costs 30% more.</b></small></td><td style="text-align:right;white-space:nowrap">${fmt(f.cost)}</td><td style="text-align:right">★</td><td>${busy ? `<small>ready day ${n.job.done}</small>` : `<button ${btn} data-naam="fonds"${n.job || (state.money || 0) < f.cost ? ' disabled' : ''}>Start · ${f.days} days</button>`}</td></tr></table>`;
+      h += `<table class="list" style="margin-top:6px"><tr><th>Kaasland fonds · gifts to the city, one at a time, again and again · ${n.fonds | 0} given</th><th style="text-align:right">Cost</th><th style="text-align:right">Rep</th><th></th></tr><tr><td><b>${f.name}</b><br><small>${f.what} <b>A legacy star${n.stars < STAR_CAP ? ` (every client pays ${Math.round(STAR_PAY * 100)}% more)` : ''} and tomorrow's Krant headline. Each next gift costs ${Math.round((FONDS_UP - 1) * 100)}% more.</b></small></td><td style="text-align:right;white-space:nowrap">${fmt(f.cost)}</td><td style="text-align:right">★</td><td>${busy ? `<small>ready day ${n.job.done}</small>` : `<button ${btn} data-naam="fonds"${n.job || (state.money || 0) < f.cost ? ' disabled' : ''}>Start · ${f.days} days</button>`}</td></tr></table>`;
       h += `<div class="well" style="margin-top:6px"><small><b>After the ending:</b> ${NGP_LINE(state)}</small></div>`; }
     if (RANKS[r + 1] && r + 1 <= 3) { const nx = PROJECTS.filter((p) => p.tier === r + 1); h += `<div class="well" style="margin-top:6px"><small>${nx.length} more projects open at ${RANKS[r + 1][1]}${RANK_ACT[r + 1] && !state[RANK_ACT[r + 1].k] && !(state.ngp | 0) ? ` (and ${RANK_ACT[r + 1].act} done)` : ''} (+${nx.reduce((a, p) => a + p.rep, 0).toLocaleString('nl-NL')} rep in all).</small></div>`; }
     if (r >= 3 && !act3()) h += `<div class="well" style="margin-top:6px"><small>${T4.length} Nalatenschap (legacy) projects open after Act 3, the Abdavissies: the big money goals of Kaasland.</small></div>`;

@@ -34,7 +34,7 @@ export function createCrew(deps) {
   }
   const away = () => ensure().filter((x) => x.away).length;
   const napping = (i) => { const m = ensure()[i]; return !!m && !m.away && m.mood < 25; };
-  const moodWord = (m) => (m >= 75 ? 'happy' : m >= 50 ? 'fine' : m >= 25 ? 'grumpy' : 'asleep on the sacks');
+  const moodWord = (m) => (m >= 75 ? 'happy' : m >= 30 ? 'fine' : m >= 25 ? 'tired' : 'asleep on the sacks'); // the words follow what mood does: under 25 naps, 25-29 is next on the rest rota (ROTA_BELOW), above that only errands notice (pt14 s3 E6)
   const stars = (n) => '★'.repeat(Math.min(5, n)) + '☆'.repeat(Math.max(0, 5 - n));
 
   function send(i, kind) {
@@ -101,14 +101,14 @@ export function createCrew(deps) {
   function add(m) { const c = Array.isArray(state.crew) ? state.crew : (state.crew = []); c.length = Math.min(c.length, Math.max(0, state.naknik || 0)); c.push(m); } // a hired candidate (js/sollicitanten.js), just before his figure spawns
   const errands = () => ERRANDS.filter((e) => !e.need || (deps.can ? deps.can(e.need) : true));
   // the crew's mood on the PC (Mengkamer, js/economy.js): it was only visible by talking to each Naknik in the warehouse (playtest 2026-12-10 T1)
-  const GRUMPY = 50;
+  const GRUMPY = ROTA_BELOW; // was 50: 'grumpy' half the crew while the table only cares under 25 (pt14 s3 E6)
   function moodHTML() {
     const c = ensure(); if (!c.length) return '';
     const home = c.filter((m) => !m.away), avg = home.length ? Math.round(home.reduce((a, m) => a + m.mood, 0) / home.length) : 0, naps = home.filter((m) => m.mood < 25).length, grumpy = home.filter((m) => m.mood < GRUMPY).length;
-    const col = (v) => (v >= 50 ? '#070' : v >= 25 ? '#a60' : '#a00');
+    const col = (v) => (v >= GRUMPY ? '#070' : v >= 25 ? '#a60' : '#a00');
     const chip = (m, i) => `<span style="display:inline-block;margin:2px 8px 2px 0;white-space:nowrap">${m.name}${m.temp ? ` <small style="color:#c06000">temp, until day ${m.temp.until}</small>` : ''} <b style="color:${col(m.mood)}">${m.mood}</b> <small>${m.away ? (m.away.kind === 'off' ? 'day off' : 'on an errand') : moodWord(m.mood)}</small>${m.away ? '' : ` <button class="b95" data-dayoff="${i}" title="No mixing tonight, back tomorrow with +35 mood">Day off</button>`}</span>`;
     const R = rota(), rb = `<button class="b95" data-rota="1" title="Each night the lowest moods under ${ROTA_BELOW} take a day off by themselves, at most 1 in ${ROTA_PER} (anyone napping under 25 always)">Rest rota: <b>${R.on ? 'on' : 'off'}</b></button>`;
-    return `<div class="well" style="margin-bottom:8px"><b>Crew mood</b> ${rb} · average <b style="color:${col(avg)}">${avg}</b>${naps ? ` · <b style="color:#a00">${naps} asleep on the sacks: they mix half</b>` : ''}${grumpy ? ` <button class="b95" data-dayoff="grumpy" title="Everyone under ${GRUMPY} skips tonight's mix and comes back tomorrow with +35 mood">Day off for the ${grumpy} under ${GRUMPY}</button>` : ''}<br>${c.map(chip).join('')}<br><small>Mixing every night wears them down (Werkethiek sets how fast). Under 25 a Naknik naps and mixes half. A day off: no mixing tonight, +35 mood tomorrow.${R.on ? ` The rest rota does this each night for whoever drops under ${ROTA_BELOW}.` : ''}</small></div>`;
+    return `<div class="well" style="margin-bottom:8px"><b>Crew mood</b> ${rb} · average <b style="color:${col(avg)}">${avg}</b>${naps ? ` · <b style="color:#a00">${naps} asleep on the sacks: they mix half</b>` : ''}${grumpy ? ` <button class="b95" data-dayoff="grumpy" title="Everyone under ${GRUMPY} skips tonight's mix and comes back tomorrow with +35 mood">Day off for the ${grumpy} under ${GRUMPY}</button>` : ''}<br>${c.map(chip).join('')}<br><small>Mixing every night wears them down (Werkethiek sets how fast). Under 25 a Naknik naps and mixes half; above that, mood only changes how errands go. A day off: no mixing tonight, +35 mood tomorrow.${R.on ? ` The rest rota does this each night for whoever drops under ${ROTA_BELOW}.` : ''}</small></div>`;
   }
   function moodBind(body, rerender) {
     body.querySelectorAll('[data-rota]').forEach((b) => b.onclick = () => { const R = rota(); R.on = !R.on; if (deps.save) deps.save(); rerender(); });

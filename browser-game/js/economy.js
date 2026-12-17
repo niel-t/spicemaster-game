@@ -268,6 +268,9 @@ const capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // deps: state (the game state), addMoney(n, el), toast(title, text, sec), discount() -> 0..0.3, save()
+// what a legacy star does (pt14 s3 E7, they were cosmetic): the name sells, every client pays 2% more a star, up to 15 stars (+30%). Stars: js/naam.js
+export const STAR_PAY = 0.02, STAR_CAP = 15;
+const starPay = (state) => 1 + STAR_PAY * Math.min(STAR_CAP, (state.naam && state.naam.stars) | 0);
 export function createEconomy(deps) {
   const { state } = deps;
   const boost = () => (deps.boost ? deps.boost() : null) || {}; // De Loods upgrades (js/loods.js): {cap, mix, care, q, sell, keep}
@@ -560,7 +563,7 @@ export function createEconomy(deps) {
   const ctlMult = (id) => (isAcct(id) ? 1 : NOT_TURF.includes(id) ? 1.1 : 0.5 + 0.7 * controlOf(id) / 100); // 0 control: half pay, 100: x1.2; a key account has no turf
   const kindOf = (cid) => (buyerOf(cid) || {}).kind || 'market';
   const biasOf = (cid) => { const a = KEY_ACCOUNTS.find((x) => x.id === cid); return a ? (deps.groupBias ? deps.groupBias(a.group) : 1) : deps.sellBias ? deps.sellBias(cid) : 1; }; // a key account: its buurt's mood
-  const clientPrice = (blendId, q, cid, kind) => { const b = BLENDS.find((x) => x.id === blendId), bomb = cid && ensure().bombed && ensure().bombed[cid] ? PRESSURE.bomb : 1; return Math.round(b.value * qualityPay(kind || kindOf(cid), q) * (cid ? ctlMult(cid) * biasOf(cid) : 1) * bomb * 10) / 10; };
+  const clientPrice = (blendId, q, cid, kind) => { const b = BLENDS.find((x) => x.id === blendId), bomb = cid && ensure().bombed && ensure().bombed[cid] ? PRESSURE.bomb : 1; return Math.round(b.value * qualityPay(kind || kindOf(cid), q) * (cid ? ctlMult(cid) * biasOf(cid) : 1) * bomb * starPay(state) * 10) / 10; }; // starPay: legacy stars, the name sells (js/naam.js, pt14 s3 E7)
   function deliver() {
     const e = ensure(), rows = []; let paid = 0, missed = 0, short = 0, shortKg = 0; // short: delivered, but less than they wanted (gameplay audit G5)
     const t = today(), cutF = t.plan === 'raid' && !t.remix ? 1 - COURIER_CUT : 1, v = t.visit && t.visit.id ? t.visit : null; let cut = 0, visit = null; // raid day: the courier's cut; work day: Eddy's sales visit (gameplay audit T7)
