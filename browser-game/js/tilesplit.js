@@ -35,13 +35,14 @@ function cut(THREE, g, ck) {
   const P = g.attributes.position, I = g.index ? g.index.array : null, nt = (I ? I.length : P.count) / 3, by = new Map(), v = (t, k) => (I ? I[t * 3 + k] : t * 3 + k);
   const pa = P.array; // (plain arrays only, checked above: a 100k-vertex kit splits in a few ms)
   for (let t = 0; t < nt; t++) { const a = v(t, 0) * 3, b = v(t, 1) * 3, c = v(t, 2) * 3, k = ck((pa[a] + pa[b] + pa[c]) / 3, (pa[a + 2] + pa[b + 2] + pa[c + 2]) / 3); let L = by.get(k); if (!L) by.set(k, (L = [])); L.push(t); }
-  const names = Object.keys(g.attributes), remap = new Int32Array(P.count), out = new Map(); if (by.size < 2) { for (const k of by.keys()) out.set(k, g); return out; } // one tile: the geometry as it is
+  const lod = g.userData.lod, names = Object.keys(g.attributes), remap = new Int32Array(P.count), out = new Map(); if (by.size < 2) { for (const k of by.keys()) out.set(k, g); return out; } // one tile: the geometry as it is
   for (const [key, L] of by) {
     remap.fill(-1); const used = [], idx = new Uint32Array(L.length * 3);
     L.forEach((t, j) => { for (let k = 0; k < 3; k++) { const o = v(t, k); if (remap[o] < 0) { remap[o] = used.length; used.push(o); } idx[j * 3 + k] = remap[o]; } });
     const ng = new THREE.BufferGeometry();
     for (const nm of names) { const A = g.attributes[nm], s = A.itemSize, src = A.array, dst = new src.constructor(used.length * s); for (let q = 0; q < used.length; q++) for (let k = 0; k < s; k++) dst[q * s + k] = src[used[q] * s + k]; ng.setAttribute(nm, new THREE.BufferAttribute(dst, s, A.normalized)); }
     if (I) ng.setIndex(new THREE.BufferAttribute(used.length > 65535 ? idx : new Uint16Array(idx), 1)); // (a non-indexed source keeps every corner in order: no index needed)
+    if (lod) { let a = 0, c = 0; for (const t of L) { if (t * 3 < lod[2]) a++; else if (t * 3 >= lod[1]) c++; } if (c) { const n = L.length * 3; ng.setDrawRange(0, n - c * 3); ng.userData.lod = [0, n - c * 3, a * 3, n - a * 3]; } } // a kit's far LOD (js/richtex.js): L runs in source order, so each tile keeps crowns / rest / coarse crowns
     ng.computeBoundingSphere(); ng.computeBoundingBox(); out.set(key, ng);
   }
   return out;

@@ -59,10 +59,14 @@ function roundShape(THREE, pts, r) {
   sh.closePath(); return sh;
 }
 // a wheel facing ±z (side = +1 or -1): rounded tyre, rim (steel, chrome or cream hubcap), six holes or a cap
+// (Almere frame pass) the four tyres were 2.2k of a street car's ~5.8k triangles. Each gets a coarse twin (5 x 14 instead of 10 x 28 segments,
+// a quarter), hidden: mergeStatic (js/richtex.js) bakes both into the car's trim mesh as two draw ranges, and js/rootcull.js draws the
+// coarse one past 30 m (a 0.6 m tyre is ~18 px there). A dent drops the twin (js/dents.js). Unmerged, the twin just stays hidden.
+function farTyre(THREE, w, tyre, key, R, t) { const g = K.tyre[key + 'f'] || (K.tyre[key + 'f'] = new THREE.TorusGeometry(R, t, 5, 14)), f = new THREE.Mesh(g, tyre.material); f.scale.copy(tyre.scale); f.castShadow = tyre.castShadow; f.visible = false; f.userData.lodFar = 1; tyre.userData.lodNear = 1; w.add(f); }
 function wheel(THREE, r, side, rimM, holes = true) {
   const w = new THREE.Group(), key = r.toFixed(2);
   const tg = K.tyre[key] || (K.tyre[key] = new THREE.TorusGeometry(r * 0.72, r * 0.28, 10, 28));
-  const tyre = new THREE.Mesh(tg, K.rubber); tyre.scale.set(1, 1, 1.15); tyre.castShadow = true; w.add(tyre);
+  const tyre = new THREE.Mesh(tg, K.rubber); tyre.scale.set(1, 1, 1.15); tyre.castShadow = true; w.add(tyre); farTyre(THREE, w, tyre, key, r * 0.72, r * 0.28);
   const rg = K.rim[key] || (K.rim[key] = new THREE.CylinderGeometry(r * 0.56, r * 0.56, r * 0.5, 22));
   const rim = new THREE.Mesh(rg, rimM); rim.rotation.x = Math.PI / 2; w.add(rim);
   const face = side * r * 0.26;
@@ -79,7 +83,7 @@ function wheel(THREE, r, side, rimM, holes = true) {
 function alloyWheel(THREE, r, side) {
   const w = new THREE.Group(), key = 'a' + r.toFixed(2), M3 = K.alloy || (K.alloy = { dark: new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.5, metalness: 0.3 }), spoke: new THREE.MeshStandardMaterial({ color: 0x9aa2ac, roughness: 0.2, metalness: 0.9 }), red: new THREE.MeshStandardMaterial({ color: 0xd8141c, roughness: 0.5 }) });
   const tg = K.tyre[key] || (K.tyre[key] = new THREE.TorusGeometry(r * 0.82, r * 0.19, 8, 28));
-  const tyre = new THREE.Mesh(tg, K.rubber); tyre.scale.set(1, 1, 1.5); tyre.castShadow = true; w.add(tyre);
+  const tyre = new THREE.Mesh(tg, K.rubber); tyre.scale.set(1, 1, 1.5); tyre.castShadow = true; w.add(tyre); farTyre(THREE, w, tyre, key, r * 0.82, r * 0.19);
   const rg = K.rim[key] || (K.rim[key] = new THREE.CylinderGeometry(r * 0.7, r * 0.7, r * 0.46, 22));
   const rim = new THREE.Mesh(rg, M3.dark); rim.rotation.x = Math.PI / 2; w.add(rim);
   const face = side * r * 0.24;

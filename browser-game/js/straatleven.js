@@ -40,6 +40,7 @@ export function createStraatLeven(deps) {
   const toot = (c, long, why = 'block') => { const E = deps.eddy(); return aiHorn(deps.beep, Math.hypot(c.g.position.x - E.x, c.g.position.z - E.z), long, c.hz, why); };
   function drop(e, isCar, anywhere) { // put it down on a street near Eddy, out of sight if it can be
     const px = player.position.x, pz = player.position.z;
+    if (streets.cap) { const L = isCar ? cars : folk, n = isCar ? streets.cap.cars : streets.cap.folk; let on = 0; for (const o of L) if (o !== e && o.on) on++; if (on >= n) { hide(e, isCar); return; } } // a town that wants fewer (js/wijk.js streets(): Almere)
     const near = streets.filter((s) => Math.abs((s.lanes[0] + s.lanes[1]) / 2 - pz) < 60), s = (near.length ? near : streets)[Math.floor(rnd() * (near.length || streets.length))];
     e.dir = rnd() < 0.5 ? 1 : -1;
     let x = anywhere ? px + (rnd() * 2 - 1) * 70 : px - e.dir * (46 + rnd() * 30); // ahead of the screen edge it will come in from

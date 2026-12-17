@@ -268,6 +268,9 @@ const capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // deps: state (the game state), addMoney(n, el), toast(title, text, sec), discount() -> 0..0.3, save()
+// what a legacy star does (pt14 s3 E7, they were cosmetic): the name sells, every client pays 2% more a star, up to 15 stars (+30%). Stars: js/naam.js
+export const STAR_PAY = 0.02, STAR_CAP = 15;
+const starPay = (state) => 1 + STAR_PAY * Math.min(STAR_CAP, (state.naam && state.naam.stars) | 0);
 export function createEconomy(deps) {
   const { state } = deps;
   const boost = () => (deps.boost ? deps.boost() : null) || {}; // De Loods upgrades (js/loods.js): {cap, mix, care, q, sell, keep}
@@ -389,9 +392,9 @@ export function createEconomy(deps) {
   const NEXT_DAY = 'Sleep in your bed at home, or press <b>Dag afsluiten</b> on the PC (Dagrapport), and raid tomorrow.';
   function planLine() { // one line for the HUD
     const t = today();
-    if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day · ${t.remix ? 'a remix at your own joint: the van does the round on the way, no courier cut' : `the courier keeps ${pct(COURIER_CUT)} of tonight's deliveries`}`;
+    if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day · ${t.remix ? 'a remix at your own joint: the van does the round on the way, no courier cut' : `the van is out, so Shooki's courier does tonight's round and keeps ${pct(COURIER_CUT)}`}`;
     if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${[...Object.keys(t.did).map((k) => DID[k] + ' ✓'), ...(t.spoedOn ? ['Klusbord delivery under way'] : [])].join(', ')}${t.did.rit ? t.visit && !t.visit.id ? ' · <b>sales visit</b>: pick a buyer (Dagrapport)' : '' : ' · a delivery run still fits'} · <b>no raid today</b> · <i>sleep to end the day</i>`;
-    return `<b>Day ${t.day}</b> · Free: a raid (courier keeps ${pct(COURIER_CUT)}), or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
+    return `<b>Day ${t.day}</b> · Free: a raid (the van is out, so a courier delivers for ${pct(COURIER_CUT)}), or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
   }
   function planHTML() { // the "Vandaag" box on the Dagrapport and Kruidenbeurs
     const t = today(), arr = ensure().inbound.filter((o) => o.day === t.day + 1);
@@ -560,7 +563,7 @@ export function createEconomy(deps) {
   const ctlMult = (id) => (isAcct(id) ? 1 : NOT_TURF.includes(id) ? 1.1 : 0.5 + 0.7 * controlOf(id) / 100); // 0 control: half pay, 100: x1.2; a key account has no turf
   const kindOf = (cid) => (buyerOf(cid) || {}).kind || 'market';
   const biasOf = (cid) => { const a = KEY_ACCOUNTS.find((x) => x.id === cid); return a ? (deps.groupBias ? deps.groupBias(a.group) : 1) : deps.sellBias ? deps.sellBias(cid) : 1; }; // a key account: its buurt's mood
-  const clientPrice = (blendId, q, cid, kind) => { const b = BLENDS.find((x) => x.id === blendId), bomb = cid && ensure().bombed && ensure().bombed[cid] ? PRESSURE.bomb : 1; return Math.round(b.value * qualityPay(kind || kindOf(cid), q) * (cid ? ctlMult(cid) * biasOf(cid) : 1) * bomb * 10) / 10; };
+  const clientPrice = (blendId, q, cid, kind) => { const b = BLENDS.find((x) => x.id === blendId), bomb = cid && ensure().bombed && ensure().bombed[cid] ? PRESSURE.bomb : 1; return Math.round(b.value * qualityPay(kind || kindOf(cid), q) * (cid ? ctlMult(cid) * biasOf(cid) : 1) * bomb * starPay(state) * 10) / 10; }; // starPay: legacy stars, the name sells (js/naam.js, pt14 s3 E7)
   function deliver() {
     const e = ensure(), rows = []; let paid = 0, missed = 0, short = 0, shortKg = 0; // short: delivered, but less than they wanted (gameplay audit G5)
     const t = today(), cutF = t.plan === 'raid' && !t.remix ? 1 - COURIER_CUT : 1, v = t.visit && t.visit.id ? t.visit : null; let cut = 0, visit = null; // raid day: the courier's cut; work day: Eddy's sales visit (gameplay audit T7)
@@ -1044,6 +1047,7 @@ export function createEconomy(deps) {
   function reportHTML() {
     const e = ensure(), cl = activeClients();
     let h = `<div class="well" style="margin-bottom:8px"><b>Dagrapport</b> · Market day <b>${e.day}</b> · Balance <b data-bal>${fmt(state.money)}</b><br><small>Every night the Naknikim mix, then each client takes its order from your blend stock and pays. Good quality and full orders build trust; missed orders send them back to the Lampas.</small></div>`;
+    if (e.cards.length && deps.tip) deps.tip('dispute'); // three buttons and "59% they pay" with nothing saying what they do (playtest 2026-12-14 s1 #4)
     for (let i = 0; i < e.cards.length; i++) {
       const c = e.cards[i];
       h += `<div class="well" style="margin-bottom:8px;background:#fff0f0"><b>${c.who}, ${c.name}:</b><br><i>"${c.text}"</i><br>They owe you <b>${fmt(c.amount)}</b>.<br>
@@ -1095,8 +1099,12 @@ export function createEconomy(deps) {
     deps.addMoney(pay, el); earned('sales', pay); addRep(pay / REP_TRADE / salesDim()); if (deps.save) deps.save(); // the Groothandel gives rep too, at half the client rate (T3 S: spare kilos in stretch 2 had no buyer that counted)
     return { ok: true, kg, pay };
   }
-  // ---- warehouses (home + bought ones). A warehouse in a joint the Lampas retook is shut until you win it back.
-  const whOpen = () => WAREHOUSES.filter((w) => ensure().wh[w.id] && !ensure().retaken[w.id]);
+  // ---- warehouses (home + bought ones). A Pand in a territory Eddy doesn't hold (the Lampas retook it, or New Game+ gave it back
+  // to its faction) is shut until he wins it back: no mixing, shelves or machine slot, and no rent or wages (js/bills.js). Paused, not
+  // shared with the rival: the same rule as a retaken joint, and the Pand's Naknikim keep their places for the day he returns (pt14 s3 E8)
+  const whHeld = (id) => ownedClients().some((c) => c.id === id) && !ensure().retaken[id];
+  const whOpen = () => WAREHOUSES.filter((w) => ensure().wh[w.id] && whHeld(w.id));
+  const whShut = () => WAREHOUSES.filter((w) => ensure().wh[w.id] && !whHeld(w.id));
   const cap = () => STOCK_CAP + (boost().cap || 0) + whOpen().reduce((a, w) => a + w.kg, 0);
   const mcap = () => MACHINE_CAP + whOpen().length;
   const mixers = () => Math.max(0, (state.naknik || 0) - (deps.away ? deps.away() : 0)) + whOpen().reduce((a, w) => a + ensure().wh[w.id].naknik - (ensure().wh[w.id].guard ? 1 : 0), 0);
@@ -1127,13 +1135,13 @@ export function createEconomy(deps) {
   function propertyHTML() {
     const e = ensure();
     // the kilos are dayKg(), as in the Mengkamer: Tempo, nappers and the Reuzenmenger, not a flat PER_NAKNIK each (playtest 2026-12-10 T6)
-    let h = `<div class="well" style="margin-top:8px"><b>Panden · ${state.district1 ? "Eddy's" : "Eddy & Zn"} property</b><br>Home warehouse: <b>${STOCK_CAP + (boost().cap || 0)} kg</b>, ${MACHINE_CAP} machines, ${state.naknik || 0} Naknik(im). Total now: <b>${cap()} kg</b>, ${mcap()} machines, <b>${mixers()}</b> Naknikim mixing (${dayKg()} kg a night).<br><small>Buy a warehouse in a territory you hold for more space, a machine slot and two more Naknikim. A Naknik on guard duty stops mixing but cuts what a Lampas warehouse raid steals from 30% to 10%. If the Lampas retake that territory, its warehouse shuts until you win it back.</small></div>`;
+    let h = `<div class="well" style="margin-top:8px"><b>Panden · ${state.district1 ? "Eddy's" : "Eddy & Zn"} property</b><br>Home warehouse: <b>${STOCK_CAP + (boost().cap || 0)} kg</b>, ${MACHINE_CAP} machines, ${state.naknik || 0} Naknik(im). Total now: <b>${cap()} kg</b>, ${mcap()} machines, <b>${mixers()}</b> Naknikim mixing (${dayKg()} kg a night).<br><small>Buy a warehouse in a territory you hold for more space, a machine slot and two more Naknikim. A Naknik on guard duty stops mixing but cuts what a Lampas warehouse raid steals from 30% to 10%. If you lose that territory (a Lampas retake, or New Game+), its warehouse shuts until you win it back.</small></div>`;
     h += '<table class="list" style="margin-top:6px"><tr><th>Warehouse</th><th>Adds</th><th>Naknikim</th><th></th></tr>';
     for (const w of WAREHOUSES) {
-      const own = e.wh[w.id], held = ownedClients().some((c) => c.id === w.id) && !e.retaken[w.id];
+      const own = e.wh[w.id], held = whHeld(w.id);
       h += `<tr><td><b>${w.name}</b><br><small>${w.desc}</small></td><td>+${w.kg} kg, +1 machine, ${w.slots} Naknik places</td>`;
       if (!own) h += `<td>-</td><td>${held ? `<button class="b95" data-wh="buy:${w.id}">Buy (${fmt(w.cost)})</button>` : `<small>${e.retaken[w.id] ? 'Retake the territory first' : 'Take the territory first'}</small>`}</td></tr>`;
-      else h += `<td>${own.naknik} / ${w.slots}${own.guard ? ' (1 on guard)' : ''}${e.retaken[w.id] ? '<br><b style="color:#a00">Shut: Lampas territory</b>' : ''}</td><td>${own.naknik < w.slots ? `<button class="b95" data-wh="hire:${w.id}">Hire (${fmt(WH_NAKNIK_COST)})</button> ` : ''}${own.naknik ? `<button class="b95" data-wh="guard:${w.id}">${own.guard ? 'Back to mixing' : 'Put one on guard'}</button>` : ''}</td></tr>`;
+      else h += `<td>${own.naknik} / ${w.slots}${own.guard ? ' (1 on guard)' : ''}${held ? '' : `<br><b style="color:#a00">Shut: Lampas territory.</b> <small>No mixing, rent or wages until you ${e.retaken[w.id] ? 'retake' : 'take'} it${own.naknik ? `; the ${own.naknik} wait` : ''}</small>`}</td><td>${own.naknik < w.slots ? `<button class="b95" data-wh="hire:${w.id}">Hire (${fmt(WH_NAKNIK_COST)})</button> ` : ''}${own.naknik ? `<button class="b95" data-wh="guard:${w.id}">${own.guard ? 'Back to mixing' : 'Put one on guard'}</button>` : ''}</td></tr>`;
     }
     return h + '</table>';
   }
@@ -1292,10 +1300,12 @@ export function createEconomy(deps) {
     h += '</table>';
     if (BLENDS.some((b) => !blendOpen(b))) h += '<p style="margin:4px 0"><small>New recipes unlock as you take Kaasland. Their spices appear on the Kruidenbeurs with them.</small></p>';
     if (deps.inkoopLine) { const l = deps.inkoopLine(); if (l) h += `<div class="well" style="margin-top:6px">${l}</div>`; }
-    const stocked = BLENDS.filter((b) => blendOf(b.id).kg > 0);
+    const stocked = BLENDS.filter((b) => blendOf(b.id).kg > 0), plan = mixers() || helpKg() ? mixPlan(dayKg()) : [], planKg = plan.reduce((a, [, kg]) => a + kg, 0), shelfKg = Math.round(Object.values(e.stock).reduce((a, b) => a + b, 0));
+    // "Nothing yet. Order spices" with 300 kg of spice on the shelves and Shooki saying buy nothing (playtest 2026-12-14 s1 #10): say what mixes tonight
+    const none = planKg ? `None mixed yet. Tonight the Naknikim mix <b>${plan.map(([x, kg]) => `${kg} kg ${x.name}`).join(' and ')}</b> from the spice on your shelves; it lands here in the morning.` : shelfKg ? `None mixed yet. You have ${shelfKg} kg of spice on the shelves: hire a Naknik and pick a blend, and they mix it overnight.` : 'Nothing yet. Order spices at the Kruidenbeurs; once they arrive, the Naknikim mix overnight.';
     h += `<div class="well" style="margin-top:8px"><b>Blends in stock</b> · Groothandel Van Kruidenburg buys <b>${e.wholesaleLeft} kg</b> more today <small>(1 reputation a W ${(REP_TRADE * salesDim()).toLocaleString('nl-NL')} sold)</small><br>`;
     // stock kg rounded: mixing leaves float crumbs ("0.30000000000001137 kg", playtest 2026-12-10 U4)
-    h += stocked.length ? '<table class="list" style="margin-top:4px"><tr><th>Blend</th><th>Stock</th><th>Quality</th><th>Groothandel pays</th><th></th></tr>' + stocked.map((b) => `<tr><td>${b.name}</td><td>${+blendOf(b.id).kg.toFixed(1)} kg</td><td>${stars(Math.round(blendOf(b.id).q))}</td><td>${fmt(wholesalePrice(b.id))}/kg</td><td><button class="b95" data-sellbl="${b.id}:100">Sell 100 kg</button> <button class="b95" data-sellbl="${b.id}:999">Sell max</button></td></tr>`).join('') + '</table>' : 'Nothing yet. Order spices at the Kruidenbeurs; once they arrive, the Naknikim mix overnight.';
+    h += stocked.length ? '<table class="list" style="margin-top:4px"><tr><th>Blend</th><th>Stock</th><th>Quality</th><th>Groothandel pays</th><th></th></tr>' + stocked.map((b) => `<tr><td>${b.name}</td><td>${+blendOf(b.id).kg.toFixed(1)} kg</td><td>${stars(Math.round(blendOf(b.id).q))}</td><td>${fmt(wholesalePrice(b.id))}/kg</td><td><button class="b95" data-sellbl="${b.id}:100">Sell 100 kg</button> <button class="b95" data-sellbl="${b.id}:999">Sell max</button></td></tr>`).join('') + '</table>' : none;
     h += '<br><small>Your own joints pay better than the Groothandel: keep enough stock for their orders (Dagrapport).</small></div>';
     return h;
   }
@@ -1311,5 +1321,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
+  return { raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, whShut, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
 }

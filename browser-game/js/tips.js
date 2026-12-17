@@ -21,6 +21,7 @@ export const TIPS = {
   'tab:beurs': ['Kruidenbeurs', 'The spice market. Prices move every market day: buy low, bro. Orders come <b>two days</b> later. You only see the spices your recipes use: every new recipe brings its own. Cheap <b>Lampas</b> grade and <b>express</b> delivery come after the first three raids, five-star <b>Bio</b> after Act 1. 500 kg orders open at <b>Mengmeester</b>.'],
   'tab:meng': ['Mengkamer', 'Pick <b>one blend</b> a day for the Naknikim. Quality is the average stars of what goes in. "Cheapest first" saves money, "best first" makes clients happy.'],
   'tab:rapport': ['Dagrapport', 'Who paid, who didn\'t. A missed order costs trust and control of that joint. Watch the <b>heat</b> bars too: angry gangs start price wars, lean on clients and take joints back.'],
+  dispute: ['Haggling client', "Bro, some clients haggle over the bill, and they pay nothing until you pick on their card. <b>20% off</b>: they pay the rest now and like you more. <b>Insist</b>: the % is the chance they pay it all; if not, no money and a lot less trust. <b>Cut off</b>: no money, less trust, and they buy Lampas junk for two days. When in doubt, take the 20%."], // the first Dagrapport opened on Manager Kees with no word on the buttons (playtest 2026-12-14 s1 #4)
   'tab:jobs': ['Klusbord', 'New jobs every market day. <b>Spoed</b> orders pay extra for blend you have: load the van at the door and drive it to De Peperpijp yourself, or let Shooki do it for a cut, <b>deals</b> are cheap spice, <b>stash</b> jobs pay for a remix raid. Jobs give reputation too.'],
   'tab:ideas': ['Ideeënboek', 'People in the street have ideas. Someone with a <b>(!)</b> over their head has something new to say. Every idea opens or improves something.'],
   'tab:werk': ['De Werkplaats', 'Build shoarma machines from parts to the specs on the board, run the draaitest, deliver. Repair broken ones. And upgrade the Kaasdows itself: more jobs, free rumours.'],
@@ -58,7 +59,7 @@ export const TIPS = {
   parking: ['Paid parking', 'Bro, that bay is <b>betaald parkeren</b>. The meter is cheap but it\'s right in front of their window. The app (<b>B</b>) costs a bit more. Skip it and the scan car writes you a ticket. Two open tickets and they clamp the van.'],
   inspector: ['Tax inspector', 'Van der Belasting. Pay, bribe, or offer him garlic sauce. A hidden compartment in the van keeps cash out of his sight.'],
 };
-const NOW = ['drive']; // about what Eddy is doing this minute: it goes before a tip already on screen
+const NOW = ['drive', 'dispute']; // about what Eddy is doing this minute: it goes before a tip already on screen (the dispute card is on the Dagrapport now, the Weather tip can wait)
 const STEP_KEYS = ['start', 'step:list', 'step:sell', 'step:hire', 'step:russian', 'step:free'];
 
 // the same tips with the touch buttons (touchWords handles the simple key names; these say it differently)
