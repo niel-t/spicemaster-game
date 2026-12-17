@@ -392,9 +392,9 @@ export function createEconomy(deps) {
   const NEXT_DAY = 'Sleep in your bed at home, or press <b>Dag afsluiten</b> on the PC (Dagrapport), and raid tomorrow.';
   function planLine() { // one line for the HUD
     const t = today();
-    if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day · ${t.remix ? 'a remix at your own joint: the van does the round on the way, no courier cut' : `the courier keeps ${pct(COURIER_CUT)} of tonight's deliveries`}`;
+    if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day · ${t.remix ? 'a remix at your own joint: the van does the round on the way, no courier cut' : `the van is out, so Shooki's courier does tonight's round and keeps ${pct(COURIER_CUT)}`}`;
     if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${[...Object.keys(t.did).map((k) => DID[k] + ' ✓'), ...(t.spoedOn ? ['Klusbord delivery under way'] : [])].join(', ')}${t.did.rit ? t.visit && !t.visit.id ? ' · <b>sales visit</b>: pick a buyer (Dagrapport)' : '' : ' · a delivery run still fits'} · <b>no raid today</b> · <i>sleep to end the day</i>`;
-    return `<b>Day ${t.day}</b> · Free: a raid (courier keeps ${pct(COURIER_CUT)}), or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
+    return `<b>Day ${t.day}</b> · Free: a raid (the van is out, so a courier delivers for ${pct(COURIER_CUT)}), or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
   }
   function planHTML() { // the "Vandaag" box on the Dagrapport and Kruidenbeurs
     const t = today(), arr = ensure().inbound.filter((o) => o.day === t.day + 1);
@@ -1047,6 +1047,7 @@ export function createEconomy(deps) {
   function reportHTML() {
     const e = ensure(), cl = activeClients();
     let h = `<div class="well" style="margin-bottom:8px"><b>Dagrapport</b> · Market day <b>${e.day}</b> · Balance <b data-bal>${fmt(state.money)}</b><br><small>Every night the Naknikim mix, then each client takes its order from your blend stock and pays. Good quality and full orders build trust; missed orders send them back to the Lampas.</small></div>`;
+    if (e.cards.length && deps.tip) deps.tip('dispute'); // three buttons and "59% they pay" with nothing saying what they do (playtest 2026-12-14 s1 #4)
     for (let i = 0; i < e.cards.length; i++) {
       const c = e.cards[i];
       h += `<div class="well" style="margin-bottom:8px;background:#fff0f0"><b>${c.who}, ${c.name}:</b><br><i>"${c.text}"</i><br>They owe you <b>${fmt(c.amount)}</b>.<br>
@@ -1295,10 +1296,12 @@ export function createEconomy(deps) {
     h += '</table>';
     if (BLENDS.some((b) => !blendOpen(b))) h += '<p style="margin:4px 0"><small>New recipes unlock as you take Kaasland. Their spices appear on the Kruidenbeurs with them.</small></p>';
     if (deps.inkoopLine) { const l = deps.inkoopLine(); if (l) h += `<div class="well" style="margin-top:6px">${l}</div>`; }
-    const stocked = BLENDS.filter((b) => blendOf(b.id).kg > 0);
+    const stocked = BLENDS.filter((b) => blendOf(b.id).kg > 0), plan = mixers() || helpKg() ? mixPlan(dayKg()) : [], planKg = plan.reduce((a, [, kg]) => a + kg, 0), shelfKg = Math.round(Object.values(e.stock).reduce((a, b) => a + b, 0));
+    // "Nothing yet. Order spices" with 300 kg of spice on the shelves and Shooki saying buy nothing (playtest 2026-12-14 s1 #10): say what mixes tonight
+    const none = planKg ? `None mixed yet. Tonight the Naknikim mix <b>${plan.map(([x, kg]) => `${kg} kg ${x.name}`).join(' and ')}</b> from the spice on your shelves; it lands here in the morning.` : shelfKg ? `None mixed yet. You have ${shelfKg} kg of spice on the shelves: hire a Naknik and pick a blend, and they mix it overnight.` : 'Nothing yet. Order spices at the Kruidenbeurs; once they arrive, the Naknikim mix overnight.';
     h += `<div class="well" style="margin-top:8px"><b>Blends in stock</b> · Groothandel Van Kruidenburg buys <b>${e.wholesaleLeft} kg</b> more today <small>(1 reputation a W ${(REP_TRADE * salesDim()).toLocaleString('nl-NL')} sold)</small><br>`;
     // stock kg rounded: mixing leaves float crumbs ("0.30000000000001137 kg", playtest 2026-12-10 U4)
-    h += stocked.length ? '<table class="list" style="margin-top:4px"><tr><th>Blend</th><th>Stock</th><th>Quality</th><th>Groothandel pays</th><th></th></tr>' + stocked.map((b) => `<tr><td>${b.name}</td><td>${+blendOf(b.id).kg.toFixed(1)} kg</td><td>${stars(Math.round(blendOf(b.id).q))}</td><td>${fmt(wholesalePrice(b.id))}/kg</td><td><button class="b95" data-sellbl="${b.id}:100">Sell 100 kg</button> <button class="b95" data-sellbl="${b.id}:999">Sell max</button></td></tr>`).join('') + '</table>' : 'Nothing yet. Order spices at the Kruidenbeurs; once they arrive, the Naknikim mix overnight.';
+    h += stocked.length ? '<table class="list" style="margin-top:4px"><tr><th>Blend</th><th>Stock</th><th>Quality</th><th>Groothandel pays</th><th></th></tr>' + stocked.map((b) => `<tr><td>${b.name}</td><td>${+blendOf(b.id).kg.toFixed(1)} kg</td><td>${stars(Math.round(blendOf(b.id).q))}</td><td>${fmt(wholesalePrice(b.id))}/kg</td><td><button class="b95" data-sellbl="${b.id}:100">Sell 100 kg</button> <button class="b95" data-sellbl="${b.id}:999">Sell max</button></td></tr>`).join('') + '</table>' : none;
     h += '<br><small>Your own joints pay better than the Groothandel: keep enough stock for their orders (Dagrapport).</small></div>';
     return h;
   }
