@@ -40,9 +40,11 @@ export function createDents({ THREE, scene, beep }) {
   // whole) and big meshes (20k+ vertices, already fine) stay as they are. OWN: geometry -> the mesh it belongs to, so a clone of a
   // dented car (oof.clone(true) shares geometry and copies userData) gets its own copy on its first dent instead of bending both.
   const OWN = new WeakMap(), FINE = new WeakSet();
+  const nearOnly = (g) => { const n = g.userData.lod[1], c = new THREE.BufferGeometry(); if (g.index) { c.setIndex(new THREE.BufferAttribute(g.index.array.slice(0, n), 1)); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); } else for (const k in g.attributes) { const A = g.attributes[k]; c.setAttribute(k, new THREE.BufferAttribute(A.array.slice(0, n * A.itemSize), A.itemSize, A.normalized)); } c.userData = Object.assign({}, g.userData); delete c.userData.lod; return c; }; // (the near range starts at 0)
   function own(mesh) {
-    const g = mesh.geometry; if (g && OWN.get(g) === mesh) return true;
-    if (!g || !BENDABLE.has(g.type) || Array.isArray(mesh.material) || !g.attributes.position) return false;
+    const g0 = mesh.geometry; if (g0 && OWN.get(g0) === mesh) return true;
+    if (!g0 || !BENDABLE.has(g0.type) || Array.isArray(mesh.material) || !g0.attributes.position) return false;
+    const g = g0.userData && g0.userData.lod ? nearOnly(g0) : g0; // a car's trim with its far tyres (js/vehicles.js farTyre): the dent keeps the fine ones only, one range
     const split = g.type !== 'BoxGeometry' && g.attributes.position.count < 20000, ud = g.userData || {};
     const geo = split && g.index ? g.toNonIndexed() : g.clone(); if (!geo.attributes.normal) geo.computeVertexNormals(); split && geo.clearGroups();
     // the rest shape and smooth normals are only read: a pristine shared geometry's own arrays serve (it is never bent: own() always

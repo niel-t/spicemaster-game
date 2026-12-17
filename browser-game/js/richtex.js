@@ -294,16 +294,17 @@ export function mergeStatic(group, keep = () => false) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), buckets = new Map(), drop = [];
   group.traverse((o) => {
-    if (!o.isMesh || o === group || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || keep(o)) return;
+    if (!o.isMesh || o === group || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.geometry.userData.lod || keep(o)) return; // (a kit with a far LOD draws a range of its arrays: bake() would take both crowns)
     const m = o.material; if (m.blending !== THREE.NormalBlending || (m.map && m.map.userData && m.map.userData.sign) || m.userData.baseOp !== undefined) return;
-    let p = o.parent, ok = true; while (p && p !== group) { if (!p.visible) ok = false; p = p.parent; } if (!ok || !o.visible) return;
+    let p = o.parent, ok = true; while (p && p !== group) { if (!p.visible) ok = false; p = p.parent; } if (!ok || (!o.visible && !o.userData.lodFar)) return; // lodFar: a hidden coarse twin (js/vehicles.js farTyre), merged as the far draw range
     const key = [m.type, m.color ? m.color.getHex() : 0, m.map ? m.map.uuid : '', m.normalMap ? m.normalMap.uuid : '', m.bumpMap ? m.bumpMap.uuid : '', m.emissive ? m.emissive.getHex() : '', m.transparent, m.side, m.flatShading, m.vertexColors, o.castShadow, m.userData.mergeKey || ''].join('|');
     if (!buckets.has(key)) buckets.set(key, { m, cast: o.castShadow, recv: o.receiveShadow, parts: [], objs: [] });
     const mx = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
-    buckets.get(key).parts.push({ g: o.geometry, mx }); buckets.get(key).objs.push(o);
+    buckets.get(key).parts.push({ g: o.geometry, mx, kd: o.userData.lodNear ? 1 : o.userData.lodFar ? 2 : 0 }); buckets.get(key).objs.push(o);
   });
   for (const b of buckets.values()) {
     if (b.parts.length < 2) continue;
+    const lod = b.parts.some((p) => p.kd === 2); if (lod) b.parts.sort((x, y) => [0, -1, 1][x.kd] - [0, -1, 1][y.kd]); // fine twins first, then the rest, then the coarse twins: a near and a far draw range (js/rootcull.js)
     drop.push(...b.objs);
     const names = ['position', 'normal', 'uv', 'color'].filter((n) => b.parts.every((p) => p.g.attributes[n]));
     let total = 0; for (const p of b.parts) total += p.g.index ? p.g.index.count : p.g.attributes.position.count;
@@ -314,6 +315,7 @@ export function mergeStatic(group, keep = () => false) {
       geo.setAttribute(n, new THREE.BufferAttribute(arr, size));
     }
     geo.computeBoundingSphere();
+    if (lod) { const n = (p) => (p.g.index ? p.g.index.count : p.g.attributes.position.count); let nA = 0, nC = 0; for (const p of b.parts) { if (p.kd === 1) nA += n(p); if (p.kd === 2) nC += n(p); } geo.setDrawRange(0, total - nC); geo.userData.lod = [0, total - nC, nA, total - nA, 1]; } // [.., 1]: it moves (a car): distance from its sphere each frame
     const mesh = new THREE.Mesh(geo, b.m); mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.userData.merged = true; group.add(mesh);
   }
   for (const o of drop) o.parent.remove(o);
@@ -351,17 +353,19 @@ export function kit() {
     buildSteps(k = 1, mat) {
       let st = null, m = null; const steps = [];
       for (let s = 0; s < k; s++) steps.push(() => {
-        if (!st) { const cnt = parts.map((p) => (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count)), at = []; let total = 0; for (const n of cnt) { at.push(total); total += n; }
-          st = { n: parts.length, cnt, at, pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), uv: new Float32Array(total * 2), c: new Float32Array(total * 3) };
-          if (parts.some((p) => p.geo.userData.shadow)) { const sat = []; let sn = 0; for (const p of parts) { const g = p.geo.userData.shadow || p.geo; sat.push(sn); sn += g.index ? g.index.count : g.attributes.position.count; } st.sat = sat; st.sp = new Float32Array(sn * 3); } } // the coarse shadow copy (SHADOW_GEO)
+        if (!st) { const fine = parts.filter((p) => p.geo.userData.shadow), ord = fine.length ? [...fine.map((p) => [p, p.geo, 1]), ...parts.filter((p) => !p.geo.userData.shadow).map((p) => [p, p.geo, 0]), ...fine.map((p) => [p, p.geo.userData.shadow, 2])] : parts.map((p) => [p, p.geo, 0]); // crowns first, then the rest, then the crowns again coarse: the far LOD is a draw range of the same arrays (js/rootcull.js, Almere frame pass)
+          const cnt = ord.map(([, g]) => (g.index ? g.index.count : g.attributes.position.count)), at = []; let total = 0, nA = 0, nC = 0; ord.forEach(([, , kd], i) => { at.push(total); total += cnt[i]; if (kd === 1) nA += cnt[i]; if (kd === 2) nC += cnt[i]; });
+          st = { n: ord.length, ord, cnt, at, total, nA, nC, pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), uv: new Float32Array(total * 2), c: new Float32Array(total * 3) };
+          if (fine.length) { const sat = []; let sn = 0; for (const [p, g, kd] of ord) { if (kd === 2) continue; const sg = kd ? p.geo.userData.shadow : g; sat.push(sn); sn += sg.index ? sg.index.count : sg.attributes.position.count; } st.sat = sat; st.sp = new Float32Array(sn * 3); } } // the coarse shadow copy (SHADOW_GEO)
         if (!st.n) return;
-        const { pos, nor, uv, c, cnt, at } = st;
-        for (let q = Math.floor((st.n * s) / k), q1 = Math.floor((st.n * (s + 1)) / k); q < q1; q++) { const p = parts[q], off = at[q];
-          bake(pos, off, 3, 'position', p.geo, p.mx); bake(nor, off, 3, 'normal', p.geo, p.mx); if (p.geo.attributes.uv) bake(uv, off, 2, 'uv', p.geo, p.mx); // no uv: zeros, as before
-          paint(c, pos, nor, off, cnt[q], p); if (st.sp) bake(st.sp, st.sat[q], 3, 'position', p.geo.userData.shadow || p.geo, p.mx); }
+        const { pos, nor, uv, c, cnt, at, ord } = st;
+        for (let q = Math.floor((st.n * s) / k), q1 = Math.floor((st.n * (s + 1)) / k); q < q1; q++) { const [p, g, kd] = ord[q], off = at[q];
+          bake(pos, off, 3, 'position', g, p.mx); bake(nor, off, 3, 'normal', g, p.mx); if (g.attributes.uv) bake(uv, off, 2, 'uv', g, p.mx); // no uv: zeros, as before
+          paint(c, pos, nor, off, cnt[q], p); if (st.sp && kd !== 2) bake(st.sp, st.sat[q], 3, 'position', kd ? p.geo.userData.shadow : g, p.mx); }
         if (s < k - 1) return;
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+        if (st.nC) { geo.setDrawRange(0, st.total - st.nC); geo.userData.lod = [0, st.total - st.nC, st.nA, st.total - st.nA]; } // [near start, count, far start, count] (vertices): js/rootcull.js picks one by the camera's distance
         parts.length = 0; shapes.clear(); geo.computeBoundingSphere();
         m = new THREE.Mesh(geo, mat || kitMat()); m.castShadow = true; m.receiveShadow = true;
         if (st.sp) { const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(st.sp, 3)); sg.computeBoundingSphere(); SHADOW_GEO.set(m, sg); }

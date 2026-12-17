@@ -34,9 +34,25 @@ export function createRootCull(scene, camera, sun, renderer) {
     for (let k = 1; k <= 4; k++) { probe.center.copy(ball.center).addScaledVector(ld, drop * k / 4); if (camF.intersectsSphere(probe)) return true; }
     return false;
   }
+  // (Almere frame pass) a kit with tree crowns (js/richtex.js) holds them twice, detail-2 blobs and detail-1 (a quarter of the
+  // triangles), as two draw ranges of one geometry. Past FAR_M from the camera (the nearest point of the tile's box) it draws the
+  // coarse crowns: a 0.5-1 m blob at 30 m is ~30 px, and with the soft sphere normals and painted shading the two read the same.
+  // Almere's 200 m straight road kept every roadside tree in view at full detail (a sixth of its main pass, playtest 2026-12-14 F2).
+  // Street cars' tyres use the same two ranges (js/vehicles.js farTyre).
+  const FAR_M = 30, lods = [], lodBox = new WeakMap(); let lodN = -1, lodT = 0, lodOn = true;
+  function lodPick() {
+    if (++lodT > 120 || lodN !== scene.children.length) { lodT = 0; lodN = scene.children.length; lods.length = 0; scene.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.userData.lod) lods.push(o); }); }
+    v.setFromMatrixPosition(camera.matrixWorld);
+    for (let i = 0; i < lods.length; i++) {
+      const o = lods[i], g = o.geometry, L = g.userData.lod; if (!L) continue;
+      let b = lodBox.get(o); if (!b || b.g !== g) { if (!g.boundingBox) g.computeBoundingBox(); o.updateWorldMatrix(true, false); b = g.boundingBox.clone().applyMatrix4(o.matrixWorld); b.g = g; lodBox.set(o, b); } // kits are static
+      let d = 0; if (lodOn) { if (L[4]) { if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); d = ball.center.distanceTo(v) - ball.radius; } else d = b.distanceToPoint(v); } // L[4]: a car's trim (js/vehicles.js farTyre), it moves
+      if (!b.far && d > FAR_M) { b.far = true; g.setDrawRange(L[2], L[3]); } else if (b.far && d < FAR_M - 3) { b.far = false; g.setDrawRange(L[0], L[1]); } // 3 m of hysteresis: no flicker at the line
+    }
+  }
   // call right before renderer.render(scene, camera); `end` right after
   function begin() {
-    frame++; hidden.length = 0; if (!on) return;
+    frame++; hidden.length = 0; lodPick(); if (!on) return;
     camera.updateMatrixWorld(); pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); camF.setFromProjectionMatrix(pv);
     const shadow = sun && sun.castShadow && sun.visible && (sun.shadow.autoUpdate || sun.shadow.needsUpdate);
     let shF = null; if (shadow) { sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sun.shadow.updateMatrices(sun); shF = sun.shadow.getFrustum();
@@ -87,5 +103,5 @@ export function createRootCull(scene, camera, sun, renderer) {
     for (let i = 0; i < prox.length; i++) { const o = prox[i]; if (!o.castShadow) continue; swap.push(o, o.geometry); o.geometry = SHADOW_GEO.get(o); } // kits with tree crowns cast from their coarse copy (js/richtex.js SHADOW_GEO, gameplay audit F2/F3)
   }
   if (renderer) { const SM = renderer.shadowMap, draw = SM.render.bind(SM); SM.render = (lights, sc, cam) => { if (SM.enabled && (SM.autoUpdate || SM.needsUpdate) && lights.length === 1 && lights[0] === sun) shadowCull(cam); /* the sun's map only: a lamp's shadow would fall another way */ try { draw(lights, sc, cam); } finally { for (let i = 0; i < off.length; i++) off[i].castShadow = true; off.length = 0; for (let i = 0; i < swap.length; i += 2) swap[i].geometry = swap[i + 1]; swap.length = 0; } }; }
-  return { begin, end, stats, get on() { return on; }, set on(b) { on = !!b; }, get shadowCull() { return shOn; }, set shadowCull(b) { shOn = !!b; } }; // shadowCull: test hook (S.rootCull.shadowCull = false)
+  return { begin, end, stats, get on() { return on; }, set on(b) { on = !!b; }, get shadowCull() { return shOn; }, set shadowCull(b) { shOn = !!b; }, get lod() { return lodOn; }, set lod(b) { lodOn = !!b; }, get lodN() { return lods.length; } }; // shadowCull, lod: test hooks (S.rootCull.shadowCull = false)
 }
