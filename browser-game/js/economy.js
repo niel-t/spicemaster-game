@@ -675,9 +675,10 @@ export function createEconomy(deps) {
   const districtJoints = () => (deps.joints ? deps.joints() : []).filter((id) => DISTRICTS.some((g) => g.ids.includes(id)));
   const raidThere = (gn) => { const g = DISTRICTS.find((x) => x.name === gn), mine = districtJoints(); return g && g.ids.every((id) => mine.includes(id)) ? 'Raid any joint there (all yours: a remix raid counts)' : 'Raid any joint there'; }; // "raid any joint" read as impossible once every joint there was Eddy's (playtest 2026-12-09, section 4)
   function pressOn(a) { // what the campaigns do to one key account today: poached (buys nothing), or the pay factor (undercut; a review-bomb is in clientPrice)
-    const e = ensure(), po = e.press.find((p) => p.kind === 'poach' && p.ids.includes(a.id)), cut = e.press.find((p) => p.kind === 'undercut' && p.group === a.group), bomb = e.bombed && e.bombed[a.id];
+    const e = ensure(), po = e.press.find((p) => p.kind === 'poach' && p.ids.includes(a.id)), cut = e.press.find((p) => p.kind === 'undercut' && (p.ids ? p.ids.includes(a.id) : p.group === a.group)), bomb = e.bombed && e.bombed[a.id];
     if (po) return { poached: true, f: 0, note: `POACHED: buys smuggled spice from the ${fName(po.f)} (${po.days} day${po.days > 1 ? 's' : ''}). Raid a joint in ${DISTRICT_NAME[a.group]}` };
-    return { f: cut ? PRESSURE.undercut.pay : 1, note: [bomb ? `review-bombed: ${Math.round((1 - PRESSURE.bomb) * 100)}% less` : '', cut ? `undercut by the ${fName(cut.f)}: ${Math.round((1 - PRESSURE.undercut.pay) * 100)}% less` : ''].filter(Boolean).join(', ') };
+    const cp = cut ? cut.pay || PRESSURE.undercut.pay : 1; // a Tegenzet entry carries its own pay (js/tegenzet.js), a deal is Eddy's own discount
+    return { f: cp, note: [bomb ? `review-bombed: ${Math.round((1 - PRESSURE.bomb) * 100)}% less` : '', cut ? `${cut.deal ? `your deal with the ${fName(cut.f)}` : `undercut by the ${fName(cut.f)}`}: ${Math.round((1 - cp) * 100)}% less` : ''].filter(Boolean).join(', ') };
   }
   const harbourFee = () => { const r = ensure().report || {}; return Math.max(100 * M, Math.round(((r.paid || 0) + (r.sales || 0)) * PRESSURE.block.fee / 10) * 10); };
   function payFee(el) {
@@ -686,10 +687,10 @@ export function createEconomy(deps) {
   }
   function pressLines(btn) { // the campaigns running now, each with its answer
     const e = ensure(), P = PRESSURE;
-    return e.press.map((p) => p.kind === 'undercut' ? `Undercut: the key accounts in ${DISTRICT_NAME[p.group]} pay ${Math.round((1 - P.undercut.pay) * 100)}% less (${p.days} day${p.days > 1 ? 's' : ''}). ${raidThere(p.group)}.` : p.kind === 'poach' ? `Poached: ${p.ids.map(jointName).join(', ')} buy${p.ids.length > 1 ? '' : 's'} from the ${fName(p.f)} (${p.days} day${p.days > 1 ? 's' : ''}). Raid a joint in ${[...new Set(p.ids.map((id) => DISTRICT_NAME[(buyerOf(id) || {}).group]))].join(' or ')}.` : `Harbour blocked: spice +${Math.round((P.block.cost - 1) * 100)}% (${p.days} day${p.days > 1 ? 's' : ''}). Raid a joint in De Duistere Dokken${btn ? `, or <button class="b95" data-fee="1">Pay the harbour fee (${fmt(harbourFee())})</button>` : ', or pay the harbour fee (Dagrapport)'}.`);
+    return e.press.map((p) => p.kind === 'undercut' ? `${p.deal ? 'Your deal' : 'Undercut'}: ${p.ids ? p.ids.map(jointName).join(', ') : `the key accounts in ${DISTRICT_NAME[p.group]}`} pay${p.ids && p.ids.length === 1 ? 's' : ''} ${Math.round((1 - (p.pay || P.undercut.pay)) * 100)}% less (${p.days} day${p.days > 1 ? 's' : ''}).${p.deal ? '' : ` ${raidThere(p.group)}.`}` : p.kind === 'poach' ? `Poached: ${p.ids.map(jointName).join(', ')} buy${p.ids.length > 1 ? '' : 's'} from the ${fName(p.f)} (${p.days} day${p.days > 1 ? 's' : ''}). Raid a joint in ${[...new Set(p.ids.map((id) => DISTRICT_NAME[(buyerOf(id) || {}).group]))].join(' or ')}.` : `Harbour blocked: spice +${Math.round((P.block.cost - 1) * 100)}% (${p.days} day${p.days > 1 ? 's' : ''}). Raid a joint in De Duistere Dokken${btn ? `, or <button class="b95" data-fee="1">Pay the harbour fee (${fmt(harbourFee())})</button>` : ', or pay the harbour fee (Dagrapport)'}.`);
   }
   function answerRaid(id) { // a raid there ends a campaign (any raid: taking a joint or tonight's remix)
-    const e = ensure(), g = DISTRICTS.find((x) => x.ids.includes(id)), inG = (aid) => !!g && (buyerOf(aid) || {}).group === g.name, end = e.press.filter((p) => (p.kind === 'undercut' && g && p.group === g.name) || (p.kind === 'poach' && p.ids.some(inG)) || (p.kind === 'block' && ABD_JOINTS.includes(id)));
+    const e = ensure(), g = DISTRICTS.find((x) => x.ids.includes(id)), inG = (aid) => !!g && (buyerOf(aid) || {}).group === g.name, end = e.press.filter((p) => !p.deal && ((p.kind === 'undercut' && g && p.group === g.name) || (p.kind === 'poach' && p.ids.some(inG)) || (p.kind === 'block' && ABD_JOINTS.includes(id))));
     const fixed = Object.keys(e.bombed || {}).filter((aid) => isAcct(aid) && inG(aid)); for (const aid of fixed) delete e.bombed[aid]; // a raid in the district fixes its key accounts' reviews
     if (fixed.length && !end.length) { if (deps.toast) deps.toast('REVIEWS FIXED', `After tonight, ${fixed.map(jointName).join(', ')} pay${fixed.length > 1 ? '' : 's'} full price again.`, 3.5); return null; }
     if (!end.length) return null; e.press = e.press.filter((p) => !end.includes(p));
@@ -700,11 +701,11 @@ export function createEconomy(deps) {
   function rivals(trade = 0) {
     const e = ensure(), out = [], L = e.heat, P = PRESSURE;
     if ((state.ngp || 0) !== (e.ngpSeen || 0)) { // New Game+: every faction starts fresh
-      e.ngpSeen = state.ngp || 0; for (const k of Object.keys(L)) L[k] = 0; e.retaken = {}; e.known = null; e.knownOV = []; e.rivalKnown = {}; e.bombed = {};
+      e.ngpSeen = state.ngp || 0; for (const k of Object.keys(L)) L[k] = 0; e.retaken = {}; e.press = e.press.filter((p) => !p.late); e.known = null; e.knownOV = []; e.rivalKnown = {}; e.bombed = {};
     }
     e.rivalKnown = e.rivalKnown || {}; e.bombed = e.bombed || {};
     for (const id of Object.keys(e.bombed)) { e.bombed[id]--; if (e.bombed[id] <= 0) delete e.bombed[id]; }
-    for (const p of e.press) p.days--; e.press = e.press.filter((p) => p.days > 0 && !state[(RIVALS.find((r) => r.id === p.f) || {}).done]);
+    for (const p of e.press) p.days--; e.press = e.press.filter((p) => p.days > 0 && (p.late || !state[(RIVALS.find((r) => r.id === p.f) || {}).done])); // late: a Tegenzet move after the finale (js/tegenzet.js), its faction long done
     const name = (id) => (CLIENTS.find((c) => c.id === id) || { name: id }).name;
     for (const f of RIVALS) {
       if (state[f.done]) { L[f.id] = 0; continue; }
@@ -750,7 +751,7 @@ export function createEconomy(deps) {
   }
   function turf(rep) {
     const e = ensure(), out = rivals(rep ? (rep.paid || 0) + (rep.sales || 0) : 0), L = e.heat;
-    if (state.act1) { L.lampas = 0; e.retaken = {}; e.turfNews = out; return out; } // Fort Pindasaus fell (js/levels/pindasausplein.js): the Lampas are finished
+    if (state.act1) { L.lampas = 0; e.retaken = Object.fromEntries(Object.entries(e.retaken).filter(([, v]) => v && v.late)); e.turfNews = out; return out; } // Fort Pindasaus fell (js/levels/pindasausplein.js): the Lampas are finished
     const owned = ownedClients().map((c) => c.id).filter((id) => !NOT_TURF.includes(id));
     if (!e.known) { e.known = owned.slice(); L.lampas = clamp(L.lampas + 15 * owned.length, 0, 100); } // first look at an older save
     for (const id of owned) if (!e.known.includes(id)) { e.known.push(id); e.control[id] = 60; L.lampas += 25; }
@@ -929,7 +930,7 @@ export function createEconomy(deps) {
     if (raid.remix) { const rf = NOSH_JOINTS.includes(raid.id) ? 'noshgey' : ABD_JOINTS.includes(raid.id) ? 'abdavissies' : PARA_JOINTS.includes(raid.id) ? 'paravim' : 'lampas'; e.heat[rf] = clamp((e.heat[rf] || 0) + (rf === 'lampas' ? 5 : -15), 0, 100); } // a show of force cools a rival
     answerRaid(raid.id);
     if (e.bombed && e.bombed[raid.id]) { delete e.bombed[raid.id]; if (deps.toast) deps.toast('REVIEWS FIXED', `After tonight, ${jointName(raid.id)} trends for the right reasons again: full pay.`, 3.5); }
-    if (e.retaken[raid.id]) { delete e.retaken[raid.id]; e.control[raid.id] = 60; e.heat.lampas = clamp(e.heat.lampas - 30, 0, 100); if (deps.toast) deps.toast('TAKEN BACK', `${CLIENTS.find((c) => c.id === raid.id).name} is yours again. Lampas heat -30.`, 4); addRep(150); }
+    if (e.retaken[raid.id]) { const late = e.retaken[raid.id].late; delete e.retaken[raid.id]; e.control[raid.id] = 60; e.heat.lampas = clamp(e.heat.lampas - 30, 0, 100); if (deps.toast) deps.toast('TAKEN BACK', `${CLIENTS.find((c) => c.id === raid.id).name} is yours again.${late ? ' The Pand opens again.' : ' Lampas heat -30.'}`, 4); addRep(150); } // late: a Pand bezet after the finale (js/tegenzet.js)
     for (const j of e.jobs || []) if (!j.done && (j.kind === 'stash' || j.kind === 'debt') && j.level === raid.id && raid.remix) finishJob(j); }
   function driveDone(arrived) {
     const e = ensure();
@@ -1047,6 +1048,7 @@ export function createEconomy(deps) {
   function reportHTML() {
     const e = ensure(), cl = activeClients();
     let h = `<div class="well" style="margin-bottom:8px"><b>Dagrapport</b> · Market day <b>${e.day}</b> · Balance <b data-bal>${fmt(state.money)}</b><br><small>Every night the Naknikim mix, then each client takes its order from your blend stock and pays. Good quality and full orders build trust; missed orders send them back to the Lampas.</small></div>`;
+    h += deps.reportTop ? deps.reportTop() : ''; // a Tegenzet move to answer (js/tegenzet.js): on top, like the dispute cards
     if (e.cards.length && deps.tip) deps.tip('dispute'); // three buttons and "59% they pay" with nothing saying what they do (playtest 2026-12-14 s1 #4)
     for (let i = 0; i < e.cards.length; i++) {
       const c = e.cards[i];
@@ -1088,6 +1090,7 @@ export function createEconomy(deps) {
     body.querySelectorAll('[data-fee]').forEach((b) => b.onclick = () => { const m = payFee(b); if (deps.toast) deps.toast('HARBOUR FEE', m || 'Paid. The Abdavissies wave your trucks through again.', 3); if (rerender) rerender(); });
     body.querySelectorAll('[data-terms]').forEach((b) => b.onclick = () => { const e = ensure(), id = b.dataset.terms; if (e.terms[id] === 'cash') delete e.terms[id]; else e.terms[id] = 'cash'; if (deps.save) deps.save(); if (rerender) rerender(); });
     body.querySelectorAll('[data-card]').forEach((b) => b.onclick = () => { const [i, ch] = b.dataset.card.split(':'); const m = settle(+i, ch, b); if (m && deps.toast) deps.toast('DEAL', m, 3); rerender(); });
+    if (deps.reportTopBind) deps.reportTopBind(body, rerender);
   }
   const wholesalePrice = (id) => { const b = BLENDS.find((x) => x.id === id); return Math.round(b.value * (0.3 + 0.08 * blendOf(id).q) * 10) / 10; };
   function sellBlend(id, kg, el) {
@@ -1321,5 +1324,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, whShut, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
+  return { raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, addTrust, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, whShut, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
 }
