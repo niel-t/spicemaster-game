@@ -437,9 +437,9 @@ export function createRingweg(deps) {
   let tseed = 4242, nFancy = 0; const trnd = () => { tseed = (tseed * 16807) % 2147483647; return (tseed - 1) / 2147483646; };
   const mkCar = (where) => { const g = deps.makeCar ? trafficCar(deps.makeCar, trnd, where, { noFancy: nFancy >= 2 }) : new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, 1.8), lam({ color: 0x8899aa })); if (g.userData && g.userData.mix === 'fancy') nFancy++; root.add(g); return { g, half: (g.userData && g.userData.half) || 2.2 }; };
   const HEAVY = [['box', 0], ['tank', 1], ['cont', 2], ['coach'], ['box', 3], ['caravan']], mkHeavy = (i) => { const [k, n] = HEAVY[i], h = deps.heavy && deps.heavy(k, n); if (!h) return null; root.add(h.g); return h; };
-  for (let i = 0; i < 22; i++) { const h = i < HEAVY.length ? mkHeavy(i) : null, { g, half } = h || mkCar('snelweg'); cars.push({ g, half, heavy: !!h, ring: true, r: CWAY[i % 2 ? 1 : -1], way: 1, lane: h ? 2 : i % 3, s: 0, v: h ? 22 + (i % 3) : 24 + (i % 4) * 3, vv: 0 }); }
+  for (let i = 0; i < 22; i++) { const h = i < HEAVY.length ? mkHeavy(i) : null, { g, half } = h || mkCar('snelweg'); cars.push({ g, half, heavy: !!h, kind: h ? HEAVY[i][0] : null, ring: true, r: CWAY[i % 2 ? 1 : -1], way: 1, lane: h ? 2 : i % 3, s: 0, v: h ? 22 + (i % 3) : 24 + (i % 4) * 3, vv: 0 }); }
   for (let i = 0; i < 14; i++) { const h = i === 0 ? mkHeavy(4) : null, { g, half } = h || mkCar('stad'); cars.push({ g, half, heavy: !!h, ring: false, r: null, way: i % 2 ? 1 : -1, lane: h ? 1 : (i >> 1) % 2, s: 0, v: h ? 15 : 17 + (i % 4) * 1.6, vv: 0 }); }
-  const laneD = (c) => (c.ring ? -CHW + 0.7 + LANE / 2 + c.lane * LANE : c.way * (KLANE / 2 + 0.25 + c.lane * KLANE));
+  const laneD = (c) => (c.tgt ? c.tgt.d : c.ring ? -CHW + 0.7 + LANE / 2 + c.lane * LANE : c.way * (KLANE / 2 + 0.25 + c.lane * KLANE));
   function setCar(c) { const a = at(c.r, c.s), d = laneD(c); c.g.position.set(a.x - a.tz * d, a.y, a.z + a.tx * d); c.g.rotation.y = Math.atan2(-a.tz * c.way, a.tx * c.way);
     if (!c.ring) { const k = Math.max(0.02, Math.min(1, (c.s - c.r.run[0]) / 10, (c.r.run[1] - c.s) / 10)); c.g.scale.setScalar(k); c.g.visible = c.r.run[1] - c.r.run[0] > 60; } } // (grows in and out at the ends of its run)
   const ahead = (r, from, to) => (r.closed ? ((to - from + r.L * 1.5) % r.L) - r.L / 2 : to - from); // signed distance along r from 'from' to 'to'
@@ -452,7 +452,7 @@ export function createRingweg(deps) {
     const X = EXITS.find((q) => q.e === o.from) || EXITS[0], K = X.K, inner = X.e.kind !== 'K', way = inner ? -1 : 1; let s = inner ? K.L - 30 : 30, d0 = 0;
     if (o.at) { const [lx, lz] = lOf(o.at.x, o.at.z), q = near(K, lx, lz, null); s = q.s; d0 = q.d; } // (2026-12-09, js/naad.js) rolling on from where the van already is: out of its quarter, past the gate
     const p = o.at ? pos(K, s, d0) : lanePos(K, s, way), a = at(K, s);
-    R.on = true; R.cur = K; R.s = s; R.d = d0; R.y = p[2]; R.i = null; R.prevS = null; R.prevRoad = null; R.trip = o.trip || null; root.visible = true;
+    R.on = true; R.cur = K; R.s = s; R.d = d0; R.y = p[2]; R.i = null; R.prevS = null; R.prevRoad = null; R.trip = o.trip || null; R.aimCar = R.aimT = null; root.visible = true;
     traffic(X, o.trip, !!o.at);
     const [wx, wz] = wOf(p[0], p[1]); return { x: wx, z: wz, y: p[2], h: Math.atan2(a.tx * way, a.tz * way) + A.d, box: boxW() };
   }
@@ -500,6 +500,7 @@ export function createRingweg(deps) {
     // traffic
     const vr = R.cur, va = at(vr, R.s), cosv = Math.sin(B.h) * va.tx + Math.cos(B.h) * va.tz, vway = vr.kind === 'cross' ? (cosv >= 0 ? 1 : -1) : 1, vAlong = B.v * cosv, across = Math.abs(cosv) < 0.8; // the van along its road: which way, how fast, or turning across it
     for (const c of cars) {
+      if (c.tgt) continue; // (js/kaping.js drives the kaping truck: speed, lane, touches)
       let want = c.v; const r = c.r;
       if (r === vr && Math.abs(R.d - laneD(c)) < (across ? 6.5 : 2.6)) { const gap = c.way * ahead(r, c.s, R.s); if (gap > 0 && gap < c.half + 2.6 + 12 + c.vv * 1.4) want = Math.min(want, c.way === vway && !across ? Math.max(0, Math.abs(B.v) - 1) : 0); } // the van is in front (or turning across): brake
       for (const o of cars) if (o !== c && o.r === r && o.way === c.way && o.lane === c.lane) { const gap = c.way * ahead(r, c.s, o.s); if (gap > 0 && gap < c.half + o.half + 8 + c.vv) want = Math.min(want, o.vv - 1); }
@@ -513,8 +514,8 @@ export function createRingweg(deps) {
       setCar(c);
       if (r === vr && Math.abs(R.d - laneD(c)) < 2.0) { const gap = ahead(r, R.s, c.s); if (Math.abs(gap) < c.half + 2.4) { // a touch
         const head = c.way !== vway && !across, front = gap * vway > 0; // head-on; or the car is in front of the van
-        if (head) { if (!(c.hit > 0)) { if (hooks.bump) hooks.bump(Math.abs(vAlong - c.way * c.vv)); B.v *= 0.4; c.hit = 1.5; } c.vv = 0; }
-        else if (front && !across) { const rel = Math.abs(B.v) - c.vv; if (rel > 0 && hooks.bump) hooks.bump(rel); B.v = Math.sign(B.v || 1) * Math.min(Math.abs(B.v), Math.max(0, c.vv - 1)); } // the van ran into its back
+        if (head) { if (!(c.hit > 0)) { if (hooks.bump) hooks.bump(Math.abs(vAlong - c.way * c.vv), c); B.v *= 0.4; c.hit = 1.5; } c.vv = 0; }
+        else if (front && !across) { const rel = Math.abs(B.v) - c.vv; if (rel > 0 && hooks.bump) hooks.bump(rel, c); B.v = Math.sign(B.v || 1) * Math.min(Math.abs(B.v), Math.max(0, c.vv - 1)); } // the van ran into its back
         else c.vv = Math.min(c.vv, Math.max(0, Math.abs(vAlong) - 1)); } } // it ran into the van (from behind, or while the van was turning): it brakes, no harm done
     }
     // through a red light?
@@ -528,7 +529,8 @@ export function createRingweg(deps) {
   // ---- where to next (the yellow light, the HUD, and the test autopilot): the end of the stretch the van is on
   function guide() { const g = guide0(); if (!g || !A.on) return g; const o = { ...g }; [o.x, o.z] = wOf(g.x, g.z); if (g.next) { o.next = { ...g.next }; [o.next.x, o.next.z] = wOf(g.next.x, g.next.z); } return o; }
   function guide0() {
-    if (!R.cur || !R.trip) return null; const r = R.cur, T = R.trip, XT = EXITS.find((q) => q.e === T.exit), goalEnd = (K) => (K.X.e.kind === 'K' ? 12 : K.L - (deps.gateAt ? deps.gateAt(K.X.e) : 9)), RING_IN = 2.5; // the HUD counts to where the gate triggers (update0), the yellow ring stands RING_IN past it: stopped on the ring is arrived (playtest 2026-12-10 B1)
+    if (R.aimCar && R.cur === R.aimCar.r) { const c = R.aimCar, d = laneD(c), p = pos(c.r, c.s - c.half - 4, d), q = pos(c.r, c.s + c.half, d); return { road: c.r, s: c.s, way: 1, dist: ahead(c.r, R.s, c.s), x: p[0], z: p[1], next: { x: q[0], z: q[1] }, label: 'Lampas truck', lane: d }; } // (js/kaping.js) the sat-nav on the truck
+    const T = R.aimT || R.trip; if (!R.cur || !T) return null; const r = R.cur, XT = EXITS.find((q) => q.e === T.exit), goalEnd = (K) => (K.X.e.kind === 'K' ? 12 : K.L - (deps.gateAt ? deps.gateAt(K.X.e) : 9)), RING_IN = 2.5; // the HUD counts to where the gate triggers (update0), the yellow ring stands RING_IN past it: stopped on the ring is arrived (playtest 2026-12-10 B1)
     const P = (road, s, d = 0) => { const p = pos(road, s, d); return { x: p[0], z: p[1] }; };
     if (r.kind === 'ring') { const ramp = XT.ramps['afrit' + r.dir], p0 = at(ramp, 0), sg = near(r, p0.x, p0.z, null).s, d = ahead(r, R.s, sg);
       if (d < 0 && d > -(PAR + 70)) return { road: r, s: R.s, way: 1, dist: 0, ...P(ramp, -d + 25), next: P(ramp, -d + 45), label: `afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: CHW - 2.5 - LANE / 2 }; // alongside the uitvoegstrook: keep pointing into it
@@ -562,7 +564,7 @@ export function createRingweg(deps) {
   // what the HUD says
   function hud() {
     if (!R.cur) return ''; const r = R.cur, fmt = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${d < 9.5 ? Math.max(0, Math.ceil(d)) : Math.round(d / 10) * 10} m`), tag = (e) => (e.kind === 'K' ? `<span class="an">${e.hw}</span>` : `<span class="an" style="background:#14499a">${e.id}</span>`), g = guide();
-    if (r.kind === 'ring') { const sR = ringS(r, R.s), nx = nextOn(r.dir, sR, 3), mine = R.trip && nx.find((q) => q.X.e === R.trip.exit); return `<span class="an">A10</span> ${nx.map((q) => `${tag(q.X.e)} ${fmt(q.d - RAMP)}`).join(' · ')}${R.trip && !mine ? ` · <small>jouw afrit: ${exLabel(R.trip.exit)} ${exName(R.trip.exit)}</small>` : ''}`; }
+    if (r.kind === 'ring') { const sR = ringS(r, R.s), nx = nextOn(r.dir, sR, 3), T = R.aimCar ? null : R.aimT || R.trip, mine = T && nx.find((q) => q.X.e === T.exit); return `<span class="an">A10</span> ${nx.map((q) => `${tag(q.X.e)} ${fmt(q.d - RAMP)}`).join(' · ')}${T && !mine ? ` · <small>jouw afrit: ${exLabel(T.exit)} ${exName(T.exit)}</small>` : ''}`; } // (js/kaping.js: none while the sat-nav is on the truck)
     if (r.kind === 'cross') return `${r.X.e.kind === 'K' ? `<span class="an">${r.X.e.hw}</span>` : `${tag(r.X.e)} ${r.X.e.street} · <b>80</b>`} · ${g ? `${g.label} ${fmt(g.dist)}` : ''}`;
     return `${r.name} · ${g ? g.label : ''}`;
   }
@@ -576,5 +578,6 @@ export function createRingweg(deps) {
   const anchorFor = (g, px, pz, ph) => { const d = ph - g.h, c = Math.cos(d), s = Math.sin(d); return { x: px - (c * g.x + s * g.z), z: pz - (-s * g.x + c * g.z), d }; }; // gate g lands on world point (px, pz), heading ph
   function boxW() { const b = root.userData.box; if (!A.on) return b; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]) { const [wx, wz] = wOf(x, z); x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); } return { x0, x1, z0, z1 }; }
   const gateOf = (e) => GATES.find((g) => g.e === e || g.key === e) || null;
-  return { setAnchor, anchorFor, wOf, lOf, boxW, GATES, gateOf, preview, get anchor() { return A.on ? A : null; }, sights: SIGHT_AT, start, stop, update, guide, path, hud, groundAt, tripM, light: () => lightOf(R.clock || 0), get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
+  const afritS = (r, X) => { const ramp = X.ramps['afrit' + r.dir]; if (!ramp) return null; const p0 = at(ramp, 0); return near(r, p0.x, p0.z, null).s; }; // where an exit's afrit leaves this carriageway (js/kaping.js)
+  return { cars, ahead, ringS, nextOn, afritS, place: setCar, setAnchor, anchorFor, wOf, lOf, boxW, GATES, gateOf, preview, get anchor() { return A.on ? A : null; }, sights: SIGHT_AT, start, stop, update, guide, path, hud, groundAt, tripM, light: () => lightOf(R.clock || 0), get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
 }

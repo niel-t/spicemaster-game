@@ -25,6 +25,7 @@ import { transit } from './transit.js';
 import { WIJKEN } from './wijk.js';
 import { createSchiptagat } from './schiptagat.js';
 import { ringTrip, exitFor } from './kaasgeo.js';
+import { createKapingRun } from './kaping.js'; // (design 2) the kaping op de A10: a Lampas truck to ram, stop and unload
 import { createRingweg, SC as RING_SC } from './ringweg.js'; // (2026-12-07) the whole A10, drivable, as on the map // (2026-12-06) the A10 ring on the map decides where you leave it and how far that is
 import { trafficCar } from './carmix.js';
 import { makeBackdrop } from './wegzicht.js'; // (2026-12-09) the hazy skyline round the horizon // (2026-12-09) the strip's cars: the same mix of models and colours as the ring
@@ -114,9 +115,12 @@ html.aero #rit{background:linear-gradient(180deg,rgba(120,80,48,.62),rgba(70,42,
 #rit .bar{height:9px;margin:5px 0 3px;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden;border:1px solid rgba(255,240,210,.5)}#rit .bar i{display:block;height:100%;background:#6ed36e;transition:width .2s}
 #rit small{font-weight:400;color:#f3e6c8}#rit .pol{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:9px;font-weight:800;letter-spacing:.06em;color:#fff;animation:ritpol .7s steps(2) infinite}#rit .pol i{font-style:normal;opacity:.3}@keyframes ritpol{0%{background:#1f4fd8}100%{background:#c8102e}}#rit button{margin-top:5px;pointer-events:auto;font:600 11px Rubik,Arial;color:#fff;background:rgba(0,0,0,.35);border:1px solid rgba(255,226,170,.5);border-radius:8px;padding:2px 8px;cursor:pointer}
 body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #fts .spd,body.ritting #kit,body.ritting #weapon,body.ritting #income{display:none!important}
+#rit .kp{margin-top:6px;padding-top:5px;border-top:1px solid rgba(255,226,170,.35)}#rit .kp b{color:#f2c14e}#rit .kpc{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:9px;font-weight:800;color:#fff;background:#c8102e}#rit .kpt{color:#ffb14a;font-weight:800}
+#kpLaden{position:fixed;left:50%;top:38%;z-index:9;display:none;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;pointer-events:none;font:800 15px/120px Rubik,Arial,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 3px #000}#kpLaden::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#ffd23a var(--p),rgba(0,0,0,.45) 0);-webkit-mask:radial-gradient(circle,transparent 46px,#000 47px);mask:radial-gradient(circle,transparent 46px,#000 47px)}#kpLaden span{position:relative}
 @media (max-width:820px),(max-height:500px){#rit{left:8px;top:8px;min-width:0;font-size:11.5px;padding:6px 9px}}`;
   document.head.appendChild(css);
   const hudEl = document.createElement('div'); hudEl.id = 'rit'; document.body.appendChild(hudEl);
+  const ladenEl = document.createElement('div'); ladenEl.id = 'kpLaden'; document.body.appendChild(ladenEl); // the LADEN ring (js/kaping.js)
   hudEl.addEventListener('click', (e) => { if (e.target.closest('button')) { e.stopPropagation(); giveUp(); } });
   let hudKey = '';
   function hud() {
@@ -128,8 +132,9 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
       : veh.B.z > ZJ + 6 && Math.abs(veh.B.x - XC) < 12 ? `down to <b>${o.to}</b> · ${Math.max(0, Math.round(PARK.z - veh.B.z))} m`
       : R.up || veh.B.z > SEDGE + 1 ? `afrit ${rt.afrit}: at the top <b>right</b> ${o.to} · <b>left</b> over the snelweg, back the other way`
       : veh.B.x < X0 + (R.off || 0) + 170 && rt.a !== 'A10' ? `<span class="an">A10</span> ring → <span class="an">${rt.a}</span>` : `<span class="an">${rt.a}</span> afrit ${rt.afrit} ${o.to} ${Math.max(0, Math.round(X0 + EXIT0 - veh.B.x))} m`;
-    const h = `<b>${o.from} → ${o.to}</b><br>${fmtT(R.t)} <small>(par ${fmtT(R.par || PAR)})</small> · <b>${kmh} km/u</b> · ${where}<div class="bar"><i style="width:${R.hp}%;background:${R.hp > 60 ? '#6ed36e' : R.hp > 30 ? '#ffd36b' : '#ff4a4a'}"></i></div><small>Oofmobiel ${Math.round(R.hp)}%${R.smart ? ` · CJIB −W ${R.smart}` : ''}${veh.cruise && veh.cruise.on ? ` · <b>CRUISE ${Math.round(veh.cruise.v * 3.6)}</b>` : ''}${R.phase === 'ring' ? ` · 🍌×${R.bananas | 0}` : ''}${R.bonus ? ` · claxon +W ${R.bonus}` : ''}${R.wrecked ? ` · ${R.wrecked} wrecked` : ''}</small>${pol.stars ? `<br><span class="pol">POLITIE ${'★'.repeat(pol.stars)}<i>${'★'.repeat(3 - pol.stars)}</i></span>` : ''}<br><button>Omkeren (give up)</button>`;
+    const h = `<b>${o.from} → ${o.to}</b><br>${fmtT(R.t)} <small>(par ${fmtT(R.par || PAR)})</small> · <b>${kmh} km/u</b> · ${where}<div class="bar"><i style="width:${R.hp}%;background:${R.hp > 60 ? '#6ed36e' : R.hp > 30 ? '#ffd36b' : '#ff4a4a'}"></i></div><small>Oofmobiel ${Math.round(R.hp)}%${R.smart ? ` · CJIB −W ${R.smart}` : ''}${veh.cruise && veh.cruise.on ? ` · <b>CRUISE ${Math.round(veh.cruise.v * 3.6)}</b>` : ''}${R.phase === 'ring' ? ` · 🍌×${R.bananas | 0}` : ''}${R.bonus ? ` · claxon +W ${R.bonus}` : ''}${R.wrecked ? ` · ${R.wrecked} wrecked` : ''}</small>${R.kp ? R.kp.hud() : ''}${pol.stars ? `<br><span class="pol">POLITIE ${'★'.repeat(pol.stars)}<i>${'★'.repeat(3 - pol.stars)}</i></span>` : ''}<br><button>Omkeren (give up)</button>`;
     if (h !== hudKey) { hudEl.innerHTML = h; hudKey = h; }
+    { const l = R.kp && !R.over ? R.kp.loading() : null, k = l == null ? '' : `${Math.round(l * 100)}`; if (k !== ladenEl.dataset.k) { ladenEl.dataset.k = k; ladenEl.style.display = k ? 'block' : 'none'; if (k) { ladenEl.style.setProperty('--p', `${k}%`); ladenEl.innerHTML = `<span>LADEN ${R.kp.core.T.crates}/${R.kp.core.T.n}</span>`; } } }
   }
   const ev = (type, data) => { const o = R.opts; if (o && o.onEvent) try { o.onEvent(type, data); } catch (e) { console.error(e); } };
   const box2 = (s, x, z, hx, hz) => Object.assign(s, { minx: x - hx, maxx: x + hx, minz: z - hz, maxz: z + hz });
@@ -137,8 +142,8 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
   // ---- the other traffic (2026-11-26: real vehicles instead of boxes). Everything faces +x; one kit mesh per vehicle,
   // a livery plane on each side, and unlit red tail lights that read at any hour.
   const GL = 0x1c2630, TYRE = 0x16161a, HUB = 0xb8bcc2, CHROME = 0xc8ccd2;
-  const tail = (g, x, y, zs, w = 0.34, h = 0.16) => { const m = new THREE.MeshBasicMaterial({ color: 0xff2a1a }); for (const z of zs) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, w), m); q.position.set(x, y, z); g.add(q); } };
-  const livery = (g, text, sub, bg, fg, w, h, x, y, zHalf) => { const t = deps.signTex([{ t: text, size: 62 }, ...(sub ? [{ t: sub, size: 26, color: fg }] : [])], bg, fg, 512, Math.round(512 * h / w)); for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), deps.lam({ map: t })); p.position.set(x, y, s * zHalf); p.rotation.y = s > 0 ? 0 : Math.PI; g.add(p); } };
+  const tail = (g, x, y, zs, w = 0.34, h = 0.16) => { const m = new THREE.MeshBasicMaterial({ color: 0xff2a1a }); for (const z of zs) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, w), m); q.position.set(x, y, z); g.add(q); (g.userData.tail || (g.userData.tail = [])).push(q); } }; // (tagged: js/kaping.js flashes the kaping truck's)
+  const livery = (g, text, sub, bg, fg, w, h, x, y, zHalf) => { const t = deps.signTex([{ t: text, size: 62 }, ...(sub ? [{ t: sub, size: 26, color: fg }] : [])], bg, fg, 512, Math.round(512 * h / w)); for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), deps.lam({ map: t })); p.position.set(x, y, s * zHalf); p.rotation.y = s > 0 ? 0 : Math.PI; g.add(p); (g.userData.liv || (g.userData.liv = [])).push(p); } };
   const wheelSet = (K, xs, zHalf, r = 0.52) => { for (const x of xs) for (const s of [1, -1]) { K.cyl(r, r, 0.34, TYRE, x, r, s * zHalf, 14, Math.PI / 2); K.cyl(r * 0.5, r * 0.5, 0.36, HUB, x, r, s * zHalf, 10, Math.PI / 2); } };
   // a DAF-like cab-over tractor: the cab ends at x = nose, the fifth wheel sits behind it
   function tractor(K, nose, col) {
@@ -662,6 +667,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       R.ringM = R.trip.units * RING_SC; R.off = EXIT0 - 200; // the ring is driven for real now (js/ringweg.js); the strip is only the last stretch to the afrit
       R.roadM = R.trip.roadUnits * RING_SC; R.par = Math.round(22 + R.ringM / 30 + R.roadM / 19 + (key === 'air' || key === 'almere' ? 22 : 0)); }
     }
+    if (R.kp) R.kp.end(); R.kp = null; R.kpo = o.kaping && !o.jump ? o.kaping : null; // (design 2) made on the A10, where js/ringweg.js is
     Object.assign(R, { active: true, phase: 'street', t: 0, hp: carry.v, hp0: carry.v, tow: 0, towed: false, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
     vBase = Math.max(15, ((o.van && o.van.maxV) || 26) * 0.72); Object.assign(veh.k, { vmax: vBase, acc: 7, curve: 0, turn: 1.5, grip: 4.5 }); veh.cruise.on = false; R.bananas = 3; veh.gripMul = Math.max(0.35, o.grip || 1);
     johanCue = o.johan || null;
@@ -732,6 +738,14 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   }
   // the motorway top speed: the van's own, up to the begrenzer at 155; Mo's turbo takes it out and adds a lot (js/garage.js)
   function hwTop() { const o = R.opts, own = vBase * 2.2; return o.van && o.van.turbo ? Math.min(TURBO_MAX, Math.max(TURBO_MIN, own + 10)) : Math.min(BEGRENZER, own); } // (2026-11-30) ~150 km/u in Dad's van: 120 comes far too easily
+  // ---- the kaping (js/kaping.js): the run lives on the ring; the police clock and the afrit end the trip here
+  const kpRun = () => R.kp || (R.kp = createKapingRun({ rw: ringweg(), van: R.opts.van, spec: (R.kpo && R.kpo.spec) || 'lampas', signTex: deps.signTex, THREE, B: () => veh && veh.B }));
+  const kpCtx = { get B() { return veh.B; }, get t() { return R.t; }, get hitT() { return crashT; }, set hitT(v) { crashT = v; }, get noAuto() { return !R.kpo; }, damage: (n) => damage(n), crash: (rel) => { if (rel > 8) ev('crash'); crashSound(rel); }, toast: (a, b, t) => deps.toast(a, b, t), beep: (...a) => deps.beep(...a),
+    police: () => { const r = R.kp.result(), hid = !!(R.opts.van && R.opts.van.hidden), fine = Math.max(5, Math.round(450 * (deps.fineMul ? deps.fineMul() : 1) / 5) * 5); R.kpSeized = !hid; // the snelpolitie's 1-star arrest (js/snelpolitie.js)
+      if (deps.onPolice) try { deps.onPolice('arrest', { fine, stars: 1 }); } catch (e) { console.error(e); }
+      finish(false, 'OPGEPAKT', `The 112 call caught up with you: the politie close the A10 round the van. Fine W ${fine}${r.crates ? hid ? `; the ${r.crates} crates sit in Mo's hidden compartment and stay yours` : `; the ${r.crates} crates are seized` : ''}. The trip is over.`); },
+    leave: () => { const r = R.kp.result(), w = (n) => `W ${(n | 0).toLocaleString('nl-NL')}`; R.kpOff = true;
+      finish(false, r.crates ? 'ONTSNAPT' : 'KAPING MISLUKT', r.crates ? `Off the A10${r.clock != null ? ` with ${Math.ceil(r.clock)} s on the clock` : ''}: ${r.crates} hot crates of ${r.name} in the back. The Russian pays ${w(75 * M)} each now, or wait 3 days.` : r.gone ? 'The truck got away. Home, empty.' : r.spawned ? 'Off the A10 without the crates. Home, empty.' : 'Off the A10 before the truck showed up.'); } };
   function damage(n) { if (R.over) return; if (n > 2) cruiseOff('crash'); n *= (R.opts.van && R.opts.van.dmg) || 1; R.hp = Math.max(0, R.hp - n); if (R.hp <= 0) { R.tow = towFee(); R.towed = true; finish(false, 'OOFMOBIEL KAPOT', `The van gave up. Freddy Sr. would have had words. Ahaval was one of them.${R.tow ? ` Garage Mo tows it home: −W ${R.tow.toLocaleString('nl-NL')}.` : ''}`); } }
   function crash(speed) { if (!R.active || R.over || R.t - crashT < 0.7) return; crashT = R.t; if (speed > 4) cruiseOff('crash'); if (speed > 9) ev('crash'); damage(Math.max(0, speed - 5) * (R.phase === 'ring' ? 0.9 : 1.3)); } // a scrape costs little, a wall at speed a lot
   function honked() { // Eddy's claxon: at a flitser within earshot it is worth something
@@ -753,7 +767,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   function stopSeam() { // like stop(), but the van carries on in the quarter: nothing is put back, the camera is not touched, the roads stay drawn behind
     if (!R.active) return;
     if (deps.fiets.current === veh) { veh.locked = () => false; deps.fiets.dismount(); veh.locked = () => R.active && !R.over; }
-    R.active = false; R.phase = null; hudEl.style.display = 'none'; document.body.classList.remove('ritting');
+    R.active = false; R.phase = null; hudEl.style.display = 'none'; ladenEl.style.display = 'none'; ladenEl.dataset.k = ''; document.body.classList.remove('ritting'); if (R.kp) { R.kp.end(); R.kp = null; } R.kpo = null;
     van.visible = false; rantEl.style.display = 'none'; airShow(false); R.job = null; if (headPool) headPool.visible = false; pol.reset(); cruiseOff(); for (const f of flying) strip.remove(f.g); flying.length = 0;
     if (strip) { strip.visible = false; solidsOff(true); } if (rw) rw.stop(true);
     deps.setBounds(null); const B = deps.buurt(); if (B) B.clearRoute(); deps.oof.visible = true; deps.oofSolid.off = false;
@@ -768,10 +782,11 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (sm.key === 'home') atHome(R.hp); else carry.v = R.hp; stopSeam(); if (deps.seamArrive) deps.seamArrive(res); if (o.onDone) o.onDone(res); return; }
     const o = R.opts, pay = !arrived ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M))) + (R.bonus | 0); // the flitsboetes went to the CJIB on the spot (deps.onFine)
     if (arrived) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(R.hp0 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160); }
-    else { ev('fail', { title, towed: R.towed }); deps.beep(160, 0.3, 'sawtooth', 0.06); if (R.tow && deps.tow) deps.tow(R.tow, title === 'OMGEKEERD' ? 'Omkeren' : 'a wreck'); }
+    else { ev('fail', { title, towed: R.towed, kaping: !!R.kpOff }); deps.beep(160, 0.3, 'sawtooth', 0.06); if (R.tow && deps.tow) deps.tow(R.tow, title === 'OMGEKEERD' ? 'Omkeren' : 'a wreck'); }
     if (arrived && R.jump && !(sch && sch.on)) deps.toast('SNELREIS', `${o.to}. Mo's chauffeur hands Eddy the keys and takes the tram back.${o.arrived ? ' ' + o.arrived : ''}`, 3.4); else
     deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
-    const J = R.job, res = { speed: veh ? Math.abs(veh.B.v) : 0, arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title };
+    const J = R.job, res = { speed: veh ? Math.abs(veh.B.v) : 0, arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title, kaping: R.kpo ? { ...(R.kp ? R.kp.result(title) : { crates: 0, spawned: false }), seized: !!R.kpSeized } : null };
+    if (R.kp) R.kp.end(); R.kpSeized = R.kpOff = false;
     const wk = WIJKEN[o.theme], home = !arrived || res.air || /kipkruiden/i.test(o.to); if (home) atHome(R.hp); else carry.v = R.hp;
     const card = home ? { kicker: arrived ? `${R.route.a} · afslag naar huis` : 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }
       : { kicker: `Afrit ${R.route.afrit} · welkom in`, title: o.to, sub: wk ? [wk.real, wk.gang && !wk.market && !wk.custom ? `${wk.gang} turf` : ''].filter(Boolean).join(' · ') : '', theme: o.airport ? 'air' : o.theme || 'lampas', art: o.to, tips: o.airport || o.theme === 'air' ? 'air' : 'wijk' };
@@ -781,7 +796,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   }
   function stop() { // everything back where it was: the van on its parking, Eddy next to it
     if (!R.active) return;
-    R.active = false; R.phase = null; hudEl.style.display = 'none'; document.body.classList.remove('ritting');
+    R.active = false; R.phase = null; hudEl.style.display = 'none'; ladenEl.style.display = 'none'; ladenEl.dataset.k = ''; document.body.classList.remove('ritting'); if (R.kp) { R.kp.end(); R.kp = null; } R.kpo = null;
     if (deps.fiets.current === veh) { veh.locked = () => false; deps.fiets.dismount(); veh.locked = () => R.active && !R.over; }
     van.visible = false; rantEl.style.display = 'none'; airShow(false); R.job = null; if (headPool) headPool.visible = false; pol.reset(); cruiseOff(); for (const f of flying) strip.remove(f.g); flying.length = 0;
     if (strip) { strip.visible = false; solidsOff(true); } if (rw) rw.stop();
@@ -805,8 +820,9 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     }
     if (R.phase === 'aring') { // on the A10 itself (js/ringweg.js)
       const res = rw.update(dt, B, { red: () => { if (R.t - (R.redT || -9) > 6) { R.redT = R.t; deps.toast('DOOR ROOD', 'That light was red. Nobody saw it. This time.', 2.4); deps.beep(300, 0.12, 'square', 0.04); } }, scrape: (s) => { if (R.t - crashT > 0.8) { crashT = R.t; damage(Math.max(0, s - 12) * 0.12); } },
-        bump: (rel) => { if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.1); crashSound(rel); } } });
+        bump: (rel, car) => { if (car && R.kp && R.kp.core && R.kp.core.civ(rel)) deps.toast('112', 'A hard hit on a civilian car: someone else called it in too. The police clock: −10 s.', 2.2); if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.1); crashSound(rel); } } });
       if (res) { reached(res); hud(); btnState(); return; }
+      if (R.kpo || R.kp) { kpRun().tick(dt, kpCtx); if (R.over) return; }
       if ((R.gt = (R.gt || 0) - dt) <= 0) { R.gt = 0.25; const g = rw.guide(), Bu = deps.buurt(); if (g && Bu && g.label + '|' + Math.round(g.x) !== R.gl) { R.gl = g.label + '|' + Math.round(g.x); Bu.setPoint(g.x, g.z, g.label, true, rw.groundAt(g.x, g.z)); } } // the sat-nav: the yellow light stands at the next turn
       hud(); btnState(); return;
     }
@@ -896,5 +912,5 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     hud(); btnState();
   }
   const prebuild = () => { if (!strip) buildStrip(); ringweg(); }; // (2026-12-09) build both snelwegen at a quiet moment, so no trip has to wait behind a card (js/naad.js)
-  return { reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
+  return { get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
 }
