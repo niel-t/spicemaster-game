@@ -9,7 +9,9 @@
 //   police   on a street that likes him people wait longer before calling the police about the Maboota (and quicker
 //            where they don't); Wijkagent Bakker lets a well-liked Eddy off with a warning once
 //   heat     the gangs' heat (economy.js) cools a little faster where the buurt is on Eddy's side, and climbs where it isn't
-// state.buurtrep = { v: { [id]: n }, log: [{ day, id, d, why }], tier: { [id]: t } }
+//   kruid    (2026-12-18, Gunsten) the raw-spice shops in a buurt that knows Eddy sell cheaper, and twice the crate higher up
+//            (perks(); the favours that earn it are js/wijkleven.js)
+// state.buurtrep = { v: { [id]: n }, log: [{ day, id, d, why }], tier: { [id]: t }, gunst: { [id]: favours done } }
 
 export const BUURTEN = [
   { id: 'kade', name: 'Kipkruidenkade', what: 'your own block, both sides of the canal', start: 10 },
@@ -24,13 +26,14 @@ export const BUURTEN = [
 const TIERS = [[-60, 'Gehaat', '#b0201a'], [-25, 'Gewantrouwd', '#d06a1a'], [10, 'Onbekend', '#8a8a8a'], [35, 'Bekend gezicht', '#5a9a3a'], [70, 'Gerespecteerd', '#2a8a5a'], [101, 'Een van ons', '#1a6aa8']];
 export const tierOf = (v) => { for (let i = 0; i < TIERS.length; i++) if (v < TIERS[i][0]) return { i, name: TIERS[i][1], col: TIERS[i][2] }; return { i: 5, name: TIERS[5][1], col: TIERS[5][2] }; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const KRUID = { kade: 1, spekbuurt: 1, kroketkade: 1, uitjesbuurt: 1, vettenburg: 1, hipster: 1, dokken: 1, zandwijk: 1 }; // the buurten with a town of their own (js/wijkleven.js REP_OF): favours and a kruid shop perk
 
 // deps: state, econ, toast(t, txt, s), save(), dayName?
 export function createBuurtRep(deps) {
   const { state } = deps;
   function S() {
     const s = state.buurtrep && typeof state.buurtrep === 'object' ? state.buurtrep : (state.buurtrep = {});
-    if (!s.v || typeof s.v !== 'object') s.v = {}; if (!Array.isArray(s.log)) s.log = []; if (!s.tier || typeof s.tier !== 'object') s.tier = {};
+    if (!s.v || typeof s.v !== 'object') s.v = {}; if (!Array.isArray(s.log)) s.log = []; if (!s.tier || typeof s.tier !== 'object') s.tier = {}; if (!s.gunst || typeof s.gunst !== 'object') s.gunst = {};
     for (const b of BUURTEN) if (typeof s.v[b.id] !== 'number') s.v[b.id] = b.start || 0;
     return s;
   }
@@ -48,7 +51,12 @@ export function createBuurtRep(deps) {
       deps.toast(byId[id].name.toUpperCase(), t1 > t0 ? `The ${byId[id].name} warms to you: <b>${T.name}</b>. ${perkLine(id, v1)}` : `The ${byId[id].name} goes cold on you: <b>${T.name}</b>. ${perkLine(id, v1)}`, 4.5);
     }
   }
-  const perkLine = (id, v) => { const b = byId[id], pc = Math.round((priceBias(id, v) - 1) * 100); return !(b.clients || b.group) ? (id === 'kade' ? 'It shows in who applies for work and who calls the police.' : '') : !pc ? 'Prices are normal there.' : `Their joints pay ${pc > 0 ? '+' : ''}${pc}% for your spice.`; };
+  const perkLine = (id, v) => { const b = byId[id], pc = Math.round((priceBias(id, v) - 1) * 100); return (!(b.clients || b.group) ? (id === 'kade' ? 'It shows in who applies for work and who calls the police.' : '') : !pc ? 'Prices are normal there.' : `Their joints pay ${pc > 0 ? '+' : ''}${pc}% for your spice.`) + (KRUID[id] ? ` ${kruidLine(v)}` : ''); };
+  // ---- perks (design 3-district-favours): the kruid shop of a buurt that knows Eddy sells under the beurs. Tiers: Bekend gezicht 0.80,
+  // Gerespecteerd 0.75 and twice the crate, Een van ons 0.70 (everyone else 0.85, the old price). kruidKg multiplies the crate.
+  const perks = (id, v = get(id)) => { const i = tierOf(v).i; return { tier: i, kruidMul: i >= 5 ? 0.70 : i >= 4 ? 0.75 : i >= 3 ? 0.80 : 0.85, kruidKg: i >= 4 ? 2 : 1 }; };
+  const kruidLine = (v) => { const p = perks(null, v); return p.tier < 3 ? 'Its kruid shops sell at the usual 15% under the beurs.' : `Its kruid shops now sell at ${Math.round((1 - p.kruidMul) * 100)}% under the beurs${p.kruidKg > 1 ? ', twice the crate' : ''}.`; };
+  const favour = (id) => { if (!byId[id]) return; const s = S(); s.gunst[id] = (s.gunst[id] || 0) + 1; };
   // ---- effects
   const priceBias = (id, v = get(id)) => 1 + clamp(v, -100, 100) / 100 * 0.12;
   const sellBias = (cid) => { const b = ofClient(cid); return b ? priceBias(b.id) : 1; };
@@ -72,19 +80,20 @@ export function createBuurtRep(deps) {
     const s = S(); for (const b of BUURTEN) { const v = s.v[b.id], base = b.start || 0; if (Math.abs(v - base) > 20) s.v[b.id] = Math.round((v - Math.sign(v - base) * 0.5) * 10) / 10; }
   }
   // ---- the PC tab
+  const perkCell = (id, v) => { if (!KRUID[id]) return '–'; const p = perks(id, v), n = S().gunst[id] || 0, j = Math.max(3, p.tier + 1); return `kruid shop ${Math.round((1 - p.kruidMul) * 100)}% off${p.kruidKg > 1 ? ', 2× crate' : ''}${j <= 5 ? `<br><span style="color:#888">${TIERS[j][1]} (${TIERS[j - 1][0]}): ${j === 3 ? '20% off' : j === 4 ? '25% off, 2× crate' : '30% off'}</span>` : ''}${n ? `<br>${n} favour${n > 1 ? 's' : ''} done` : ''}`; };
   function html() {
     const s = S(), rows = BUURTEN.filter((b) => !b.show || b.show(state));
-    let h = '<div class="well"><b>Buurten</b> · what each neighbourhood thinks of you. Deliver on time, deal fair, help the shopkeepers and keep the Maboota holstered. It slowly drifts back to neutral.</div><table class="list" style="margin-top:8px"><tr><th>Buurt</th><th>Standing</th><th>What it does</th></tr>';
+    let h = '<div class="well"><b>Buurten</b> · what each neighbourhood thinks of you. Deliver on time, deal fair, help the shopkeepers and keep the Maboota holstered. It slowly drifts back to neutral.</div><table class="list" style="margin-top:8px"><tr><th>Buurt</th><th>Standing</th><th>What it does</th><th>Perks</th></tr>';
     for (const b of rows) {
       const v = s.v[b.id], T = tierOf(v), pct = (v + 100) / 2, eff = [];
       if (b.clients || b.group) { const pc = Math.round((priceBias(b.id) - 1) * 100); if (pc) eff.push(`joints pay ${pc > 0 ? '+' : ''}${pc}%`); }
       if (b.id === 'kade') { const he = hireExtra(); if (he) eff.push(he > 0 ? 'an extra candidate at the Uitzendbureau' : 'one candidate fewer at the Uitzendbureau'); const c = callMult(); if (c !== 1) eff.push(c > 1 ? 'neighbours are slow to call the police' : 'neighbours call the police quickly'); if (v >= 50) eff.push('Bakker lets you off once'); }
       if (b.heat) { const hb = heatBias(b.heat); if (hb) eff.push(hb < 0 ? 'gang heat cools faster' : 'gang heat climbs faster'); }
-      h += `<tr><td><b>${b.name}</b><br><small>${b.what}</small></td><td style="white-space:nowrap"><span style="display:inline-block;width:110px;height:10px;border:1px solid #555;vertical-align:middle;background:linear-gradient(90deg,${T.col} ${pct}%,#eee ${pct}%)"></span> <b style="color:${T.col}">${T.name}</b> <small>(${Math.round(v)})</small></td><td><small>${eff.join(' · ') || 'nothing yet'}</small></td></tr>`;
+      h += `<tr><td><b>${b.name}</b><br><small>${b.what}</small></td><td style="white-space:nowrap"><span style="display:inline-block;width:110px;height:10px;border:1px solid #555;vertical-align:middle;background:linear-gradient(90deg,${T.col} ${pct}%,#eee ${pct}%)"></span> <b style="color:${T.col}">${T.name}</b> <small>(${Math.round(v)})</small></td><td><small>${eff.join(' · ') || 'nothing yet'}</small></td><td><small>${perkCell(b.id, v)}</small></td></tr>`;
     }
     h += '</table>';
     if (s.log.length) h += `<div class="well" style="margin-top:8px"><b>Lately</b><br><small>${s.log.slice(0, 8).map((l) => `Day ${l.day}: ${byId[l.id] ? byId[l.id].name : l.id} ${l.d > 0 ? '+' : ''}${l.d} (${l.why})`).join('<br>')}</small></div>`;
     return h;
   }
-  return { ensure: S, get, add, sale, group, raid, onDay, priceBias, sellBias, groupBias, hireExtra, callMult, pardon, heatBias, html, tierOf, BUURTEN };
+  return { ensure: S, get, add, perks, favour, sale, group, raid, onDay, priceBias, sellBias, groupBias, hireExtra, callMult, pardon, heatBias, html, tierOf, BUURTEN };
 }

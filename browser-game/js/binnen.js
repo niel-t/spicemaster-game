@@ -367,13 +367,13 @@ export function createBinnen(deps) {
       }
     }
   }
-  function spice(v, who) { // raw spice, a crate a day, and one go at afdingen
+  function spice(v, who) { // raw spice, a crate a day, and one go at afdingen (the price and crate follow the buurt's standing: js/buurtrep.js perks, design 3-district-favours)
     const gs = INGREDIENTS.filter((g) => ingOpen(g, state)); if (!gs.length) return deps.dialogue([[who, 'Come back when you have a warehouse to put it in.']]);
     if (done(v, 'spice')) return deps.dialogue([[who, 'That was all I had for today. Tomorrow a new crate.']]);
     const pref = /GROENTEBOER/.test(v.sign) ? gs.filter((g) => ['knoflook', 'uienpoeder'].includes(g.id)) : /DADELS|SOUK|BAZAAR/.test(v.sign) ? gs.filter((g) => ['raselhanout', 'harissa', 'kardemom', 'komijn'].includes(g.id)) : /SCHEEPS/.test(v.sign) ? gs.filter((g) => ['kaneel', 'kurkuma', 'peper'].includes(g.id)) : gs;
-    const pool = pref.length ? pref : gs, g = pool[(S().today.d + hash(v.id)) % pool.length], kg = 5 * K; let off = S().today.done[`${v.id}:afd`] === 2 ? 0.8 : 1;
-    const ask = () => { const price = Math.round(g.base * kg * 0.85 * off / 5) * 5, haggled = S().today.done[`${v.id}:afd`];
-      deps.choice(who, `<b>${kg} kg ${g.name}</b> for ${fmt(price)}. Cheaper than the Kruidenbeurs and it goes on your shelves today.${off < 1 ? ' <i>(Afgedongen: 20% off.)</i>' : ''}`, [`Buy (${fmt(price)})`, ...(haggled ? [] : ['Afdingen']), 'Not today'], (i) => {
+    const pk = wl.perks ? wl.perks(v.key) : { kruidMul: 0.85, kruidKg: 1 }, pool = pref.length ? pref : gs, g = pool[(S().today.d + hash(v.id)) % pool.length], kg = 5 * K * pk.kruidKg; let off = S().today.done[`${v.id}:afd`] === 2 ? 0.8 : 1;
+    const ask = () => { const price = Math.round(g.base * kg * pk.kruidMul * off / 5) * 5, haggled = S().today.done[`${v.id}:afd`];
+      deps.choice(who, `<b>${kg} kg ${g.name}</b> for ${fmt(price)}. Cheaper than the Kruidenbeurs and it goes on your shelves today.${pk.kruidMul < 0.85 ? ` <i>(The buurt knows you: ${Math.round((1 - pk.kruidMul) * 100)}% under the beurs${pk.kruidKg > 1 ? ', a double crate' : ''}.)</i>` : ''}${off < 1 ? ' <i>(Afgedongen: 20% off.)</i>' : ''}`, [`Buy (${fmt(price)})`, ...(haggled ? [] : ['Afdingen']), 'Not today'], (i) => {
         if (i === 1 && !haggled) { // haggle: better odds when the buurt likes Eddy
           const repv = deps.repOf ? deps.repOf(v.key) : 0, odds = 0.35 + Math.max(-0.2, Math.min(0.35, repv / 200));
           if (Math.random() < odds) { S().today.done[`${v.id}:afd`] = 2; off = 0.8; deps.save(); deps.dialogue([[who, pick(['Pff. For Freddy\'s son. Twenty percent. Do not tell anybody.', 'You haggle like your father. Fine. Fine!', 'My children will starve. Okay. Twenty off.'])]], ask); }

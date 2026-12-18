@@ -4355,7 +4355,8 @@ function tick(ts) {
   if (!mission.active && !state.inDialogue && econ.update()) garage.afterMission(); // a mission ended: maybe a wheel clamp
   if (stations) stations.update(dt);
   if (performance.now() >= progT) { progT = performance.now() + 1000; if (state.step === 'free' && !mission.active && !tripOn() && !state.inDialogue) { econ.checkUnlocks(); if (stations) { stations.apply(); const a = !toastQ.length && toastT <= 0 ? stations.announce() : null; if (a) toast(a.title, a.text, 7); } checkShookiWires(); } } // recipes, spices and stations open with the story
-  if (state.step === 'free' && !mission.active) { const dp = document.getElementById('dayplan'), l = econ.planLine(); if (dp && dp.dataset.l !== l) { dp.dataset.l = l; dp.innerHTML = l; } } // keep today's plan line current
+  if (state.step === 'free' && !mission.active) { const dp = document.getElementById('dayplan'), l = econ.planLine(); if (dp && dp.dataset.l !== l) { dp.dataset.l = l; dp.innerHTML = l; }
+    const gl = wleven ? wleven.hud() : ''; let ge = document.getElementById('gunstline'); if (gl && dp && !ge) { ge = document.createElement('div'); ge.id = 'gunstline'; ge.className = 'zk-line'; dp.after(ge); } if (ge && ge.dataset.l !== gl) { ge.dataset.l = gl; ge.innerHTML = gl; ge.style.display = gl ? '' : 'none'; } } // keep today's plan line current, and a running Gunst under it (js/wijkleven.js)
   if (!mission.active) { garage.dayCheck(); const oops = crew.dayCheck(); if (oops) { const here = naknikim.filter((x, k) => x.visible && !crew.napping(k)); const who = here[Math.floor(Math.random() * here.length)]; if (who) { personBubble(who, oops, '#f2c14e'); spiceCloud(who.position); } } }
   if (npcs) npcs.update(dt);
   if (phone) phone.update(dt);
@@ -4880,7 +4881,7 @@ function wlevenHere() {
 wleven = createWijkLeven({ enterRoom: (v) => { if (!binnen) return false; binnen.enter(v); return true; }, initTex: (tx) => { try { renderer.initTexture(tx); } catch (e) { /* uploads on first draw instead */ } }, THREE, scene, player, state, econ, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
   makePerson: (look, scale, lazy) => makePerson({ ps2: look, scale, lazy }), animate: (p, dt, v) => animate(p, v || 0, dt), day: () => econ.ensure().day, hour: () => (klok ? klok.hour() : 12),
   here: () => wlevenHere(), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), levels: () => mission.LEVELS,
-  rep: (id, d, why) => brep.add(id, d, why), landmark: (t) => t.lm || null, route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
+  rep: (id, d, why) => brep.add(id, d, why), repOf: (key) => (brep && REP_OF[key] ? brep.get(REP_OF[key]) : 0), perks: (id) => brep.perks(id), favour: (id) => brep.favour(id), landmark: (t) => t.lm || null, route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
   nextJointIn: (key) => { const rc = roam && roam.chunks.find((c) => c.id === key); if (rc) return owns(rc.joint) ? null : rc.joint; const j = ACT_JOINTS.find((q) => wijkOf(q[1]) === key && q[3]() && !owns(q[1])); return j ? j[1] : null; } });
 // (2026-12-07, Tristan: "enter ALL shops in the open world and interact inside") a room behind every shop door: the district and
 // buurt venues above, and the six shops on Eddy's own street that only had a keeper at the door (js/binnen.js)
