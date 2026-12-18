@@ -188,5 +188,6 @@ export function createHeists(deps) {
     const f = body.querySelector('[data-hfence]'); if (f) f.onclick = () => { fence(f); rerender(); };
     body.querySelectorAll('[data-htool]').forEach((b) => b.onclick = () => msg(buyTool(b.dataset.htool, b)));
   }
-  return { ensure, html, bind, go, fence, cap, hotCount, coolDown };
+  const addHot = (n, f = 'lampas') => { if (!(n > 0)) return; ensure().hot.push({ n, day: day(), f }); if (deps.save) deps.save(); }; // hot crates from elsewhere: a kaping on the A10 (js/kaping.js)
+  return { ensure, html, bind, go, fence, cap, hotCount, coolDown, addHot };
 }

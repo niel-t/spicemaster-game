@@ -256,6 +256,7 @@ export const IDEAS = [
   { id: 'spion', who: 'Monteur Mo', name: 'Spy module', text: 'Hide a little module in a machine you sell: it tells you about the next place you rob (a free floor plan).', hint: 'Mo knows tricks with wires. Steal something back first.' },
   { id: 'lampastips', who: 'Kevin', name: 'Lampas-tips', text: 'Kevin warns you a day before the Lampas strike back, and for W 3.000 makes your next retake raid a quiet night.', hint: 'Not every Lampas loves his job. Wait till they get angry.' },
 ];
+const KAPING_ODDS = 1 / 3, KAPING_CRATE = 75 * M; // (design 2) a kaping on about 1 market day in 3; The Russian's price for a Lampas crate (js/heist.js LOOT)
 const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 // Daily events (one may roll each market day; they change the clients' orders for that day)
@@ -386,7 +387,7 @@ export function createEconomy(deps) {
     if (fresh && deps.onPlan) deps.onPlan(); if (deps.save) deps.save(); return true;
   }
   function endDay(why) { return advance(why || 'asleep'); }
-  const DID = { loods: 'warehouse work', rit: 'delivery run', levering: 'Klusbord delivery', politie: 'police search', deal: 'Klusbord deal' };
+  const DID = { loods: 'warehouse work', rit: 'delivery run', levering: 'Klusbord delivery', politie: 'police search', deal: 'Klusbord deal', kaping: 'kaping op de A10' };
   // (2026-12-06) why a raid can't start today, in words the player sees on the door, the map and the Plannenbord (null: it can)
   const raidWhy = () => { if (canRaid()) return null; const did = Object.keys(today().did || {}).map((k) => DID[k] || k); return `Kan pas morgen: today is already a work day${did.length ? ` (${did.join(', ')})` : ''}, and a raid takes a whole day.`; };
   const NEXT_DAY = 'Sleep in your bed at home, or press <b>Dag afsluiten</b> on the PC (Dagrapport), and raid tomorrow.';
@@ -914,6 +915,8 @@ export function createEconomy(deps) {
     const ok = cand.filter((j) => j.needs !== 'district1' || state.district1);
     for (let i = ok.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ok[i], ok[j]] = [ok[j], ok[i]]; }
     e.jobs = ok.slice(0, (has('koerier') ? 4 : 3) + (deps.extraJobs ? deps.extraJobs() : 0)).map((j, i) => ({ ...j, n: i, done: false }));
+    // (design 2, kaping op de A10) at most one, on about 1 market day in 3, from Mengmeester with Oude Kaaswijk taken; its own seed, so the rest of the board rolls as before
+    if (state.district1 && rankI() >= 1 && rng32(hashStr(`kaping#${e.day}`))() < KAPING_ODDS) e.jobs.push({ kind: 'kaping', f: 'lampas', crates: 8, reward: 0, n: e.jobs.length, done: false, title: 'Kaping: Lampas truck on the A10', desc: `Kevin: "A Lampas Logistiek truck is on the ring by Kipkruidenkwartier, 8 crates of spice." Ram it until the driver gives up, load up behind it on the vluchtstrook, and get off the A10 through any afrit before the police come (60 s from the first hit). Counts as today's delivery run.` });
     e.event = null;
     if (r() < 0.35) { const ev = rp(EVENTS), bl = rp(BLENDS.filter(blendOpen)); e.event = { id: ev.id, text: ev.text(bl), vol: ev.vol, pay: ev.pay, only: ev.only, blend: ev.pay ? bl.id : null }; }
   }
@@ -932,6 +935,13 @@ export function createEconomy(deps) {
     if (e.bombed && e.bombed[raid.id]) { delete e.bombed[raid.id]; if (deps.toast) deps.toast('REVIEWS FIXED', `After tonight, ${jointName(raid.id)} trends for the right reasons again: full pay.`, 3.5); }
     if (e.retaken[raid.id]) { const late = e.retaken[raid.id].late; delete e.retaken[raid.id]; e.control[raid.id] = 60; e.heat.lampas = clamp(e.heat.lampas - 30, 0, 100); if (deps.toast) deps.toast('TAKEN BACK', `${CLIENTS.find((c) => c.id === raid.id).name} is yours again.${late ? ' The Pand opens again.' : ' Lampas heat -30.'}`, 4); addRep(150); } // late: a Pand bezet after the finale (js/tegenzet.js)
     for (const j of e.jobs || []) if (!j.done && (j.kind === 'stash' || j.kind === 'debt') && j.level === raid.id && raid.remix) finishJob(j); }
+  // (design 2) the kaping's end (js/kaping.js result): the job is spent either way; crates are +100 rep and +10 heat, a truck that got away +5
+  function kapingDone(n, day, k) {
+    const e = ensure(), j = e.day === day ? (e.jobs || [])[n] : null; if (j && j.kind === 'kaping') { j.done = true; j.run = null; }
+    if (!k || !k.spawned) { if (deps.save) deps.save(); return; }
+    const f = k.f || 'lampas'; if (k.crates && !k.seized) { addRep(100); e.heat[f] = clamp((e.heat[f] || 0) + 10, 0, 100); } else if (k.gone) e.heat[f] = clamp((e.heat[f] || 0) + 5, 0, 100);
+    if (e.day === day) work('kaping'); if (deps.save) deps.save();
+  }
   function driveDone(arrived) {
     const e = ensure();
     for (const j of e.jobs || []) {
@@ -943,6 +953,7 @@ export function createEconomy(deps) {
   const jobFor = (level) => (ensure().jobs || []).find((j) => !j.done && j.level === level);
   function doJob(n, el) {
     const e = ensure(), j = (e.jobs || [])[n]; if (!j || j.done) return null;
+    if (j.kind === 'kaping') { if (today().plan === 'raid') return 'Today is a raid day: the van is out. The next tip comes another day.'; if (!canDrive()) return "Today's delivery run is done, and a kaping takes the van for the day. Another day."; return deps.kaping ? deps.kaping(j, el) : null; } // (design 2) Rij uit: a trip, js/kaping.js on the ring
     if (j.kind === 'spoed' && deps.spoed) { if (j.run) return null; return deps.spoed(j, el); } // a real delivery: load the van, drive, unload (js/spoed.js)
     if (j.kind === 'spoed') {
       const cur = blendOf(j.blend); if (cur.kg < j.kg) return `You need ${j.kg} kg ${BLENDS.find((x) => x.id === j.blend).name} in stock (you have ${Math.floor(cur.kg)}).`;
@@ -985,8 +996,8 @@ export function createEconomy(deps) {
     h += '<table class="list"><tr><th>Job</th><th>Pays</th><th></th></tr>';
     for (const j of e.jobs) {
       const cost = j.kind === 'deal' ? Math.round(price(j.ing, 'std') * (1 - j.off)) * j.kg : 0;
-      const act = j.done ? '<b style="color:#070">DONE</b>' : j.kind === 'spoed' && j.run ? `<i>${j.run}</i>` : j.kind === 'spoed' ? `<button class="b95" data-job="${j.n}">Deliver (${Math.floor(blendOf(j.blend).kg)}/${j.kg} kg)</button>` : j.kind === 'deal' ? `<button class="b95" data-job="${j.n}">Buy for ${fmt(cost)}</button>` : j.kind === 'scout' ? '<i>Van map: Drive to Oude Kaaswijk</i>' : j.kind === 'machine' ? `<i>${(e.machines[j.machine] || 0) > 0 ? 'In stock. ' : 'Buy one on Kaasplaats, then '}drive to Oude Kaaswijk</i>` : '<i>Van map: remix raid</i>';
-      h += `<tr><td><b>${j.title}</b><br><small>${j.desc}</small></td><td>${j.reward ? fmt(j.reward) : `save ${fmt(cost / (1 - j.off) * j.off)}`}</td><td>${act}</td></tr>`;
+      const act = j.done ? '<b style="color:#070">DONE</b>' : j.kind === 'kaping' ? (j.run ? `<i>${j.run}</i>` : `<button class="b95" data-job="${j.n}">Rij uit</button>`) : j.kind === 'spoed' && j.run ? `<i>${j.run}</i>` : j.kind === 'spoed' ? `<button class="b95" data-job="${j.n}">Deliver (${Math.floor(blendOf(j.blend).kg)}/${j.kg} kg)</button>` : j.kind === 'deal' ? `<button class="b95" data-job="${j.n}">Buy for ${fmt(cost)}</button>` : j.kind === 'scout' ? '<i>Van map: Drive to Oude Kaaswijk</i>' : j.kind === 'machine' ? `<i>${(e.machines[j.machine] || 0) > 0 ? 'In stock. ' : 'Buy one on Kaasplaats, then '}drive to Oude Kaaswijk</i>` : '<i>Van map: remix raid</i>';
+      h += `<tr><td><b>${j.title}</b><br><small>${j.desc}</small></td><td>${j.kind === 'kaping' ? `${j.crates} hot crates<br><small>${fmt(KAPING_CRATE)} each</small>` : j.reward ? fmt(j.reward) : `save ${fmt(cost / (1 - j.off) * j.off)}`}</td><td>${act}</td></tr>`;
     }
     h += '</table>';
     return h;
@@ -1324,5 +1335,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, addTrust, rollDay, doJob, jobFor, driveDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, whShut, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
+  return { raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, addTrust, rollDay, doJob, jobFor, driveDone, kapingDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, whShut, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
 }
