@@ -24,6 +24,8 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 import { mk } from './buurtfolk.js';
 import { shoarmaOf } from './shoarma.js'; // De Zandwijk's shoarma zaken have their own patter
 import { BLENDS, INGREDIENTS, blendOpenSt, ingOpen } from './economy.js';
+import { makeBikeModel } from './bikes.js'; // the lost bike of a Kwijt favour
+import { mergeStatic } from './richtex.js';
 
 export const REP_OF = { lampas: 'vettenburg', nosh: 'hipster', docks: 'dokken', sand: 'zandwijk', spekbuurt: 'spekbuurt', uitjesbuurt: 'uitjesbuurt', kroketkade: 'kroketkade', komijn: 'kade' };
 // (2026-12-06) the three buurten next to home and the Komijnstraat behind them (js/roam.js) are towns here too: their shop
@@ -235,11 +237,112 @@ export function createWijkLeven(deps) {
   const used = (k) => !!S().used[k], use = (k) => { S().used[k] = 1; deps.save(); };
   const pay = (n) => { if (state.money < n) { deps.toast('GEEN GELD', `You need ${fmt(n)}.`, 2); return false; } deps.addMoney(-n); return true; };
   const rep = (key, d, why) => { if (REP_OF[key] && deps.rep) deps.rep(REP_OF[key], d, why); };
+  const perksOf = (key) => (REP_OF[key] && deps.perks ? deps.perks(REP_OF[key]) : null) || { kruidMul: 0.85, kruidKg: 1 }; // the buurt's standing on the kruid shop's price (js/buurtrep.js perks)
   const E = 'Eddy Jr.';
   const talk = (name, lines, done) => deps.dialogue(lines.map((l) => (Array.isArray(l) ? l : [name, l])), done);
   let errand = null; // { from, to venue, t }
   const towns = new Map(); // key -> { venues: [], locals: [] }
-  const T = (key) => towns.get(key) || (towns.set(key, { venues: [], locals: [] }), towns.get(key));
+  const T = (key) => towns.get(key) || (towns.set(key, { venues: [], locals: [], spots: [] }), towns.get(key));
+
+  // ---------------------------------------------------------------- gunsten: favours from the locals (design 3-district-favours, first slice)
+  // Two named locals a day in every town with a buurt (REP_OF) have a favour: an orange "!" over them and an orange ring on the
+  // minimap. One runs at a time, on foot, so the day plan is untouched. What they pay is buurt standing (js/buurtrep.js perks).
+  const hsh = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+  let fav = null; // { kind, key, from (local id), name, t, stage, to venue, part, x, z (search centre) }
+  const repTier = (key) => (deps.repOf ? deps.repOf(key) : 0);
+  const kindsAt = (key) => { const v = repTier(key); return v < -25 ? ['ruzie'] : v < 10 ? ['kwijt'] : ['kwijt', 'ophalen', 'ruzie']; }; // Gehaat/Gewantrouwd: only a Ruzie ("prove you're not a stooge"); Onbekend: Kwijt; Bekend gezicht up: all three
+  const giverMemo = {};
+  function givers(key) { // two of the district's named locals, seeded by the day
+    const d = S().day, m = giverMemo[key]; if (m && m.d === d) return m.n;
+    const ns = (LOCALS[key] || []).slice(0, deps.low ? 4 : 6).map((c) => c.name), h = hsh(key + d), n = [];
+    if (REP_OF[key] && ns.length) { n.push(ns[h % ns.length]); if (ns.length > 1) n.push(ns[(h % ns.length + 1 + (h >> 4) % (ns.length - 1)) % ns.length]); }
+    giverMemo[key] = { d, n }; return n;
+  }
+  const gOpen = (r) => !fav && !errand && givers(r.key).includes(r.name) && !used('gunst:' + r.id);
+  const gKind = (r) => { const ks = kindsAt(r.key); return ks[(hsh(r.id) + S().day) % ks.length]; };
+  const GPART = ['oven thermostat', 'spare shop key', 'box of bike lights', 'roll of kassabon paper', 'pressure cooker valve', 'pair of reading glasses', 'parcel from the post'];
+  const RUZIE = [ // {A} and {B}: two venues (or two neighbours); ev[0] says A is right, ev[1] B, ev[2] both a bit
+    { what: '{A} says {B} pinched its knoflooksaus recipe. {B} says it is their oma\'s.', ev: ['I saw {B}\'s cook buy six tubs at {A} last week and carry them in the back door.', '{B}\'s oma sold that saus at the Koningsdag stall in 1988. My father still talks about it.', 'They both buy it from the same groothandel. Same tub, different sticker.'] },
+    { what: '{A} says the terrace of {B} is on its stoep. {B} says it was the other way round first.', ev: ['The gemeente painted the line in May. {B} moved the paint pot the same night.', '{A} put out two extra tables in March. They were never there before.', 'The line is under a puddle. Nobody knows. Nobody has known since 1974.'] },
+    { what: '{A} says the delivery scooter of {B} blocks its door every lunch. {B} says it is not even theirs.', ev: ['Twelve to two, every day, right across the door. I timed it. It has the {B} sticker.', 'That scooter? That is the nephew of {A}. Same helmet, same sticker, wrong shop.', 'They both park there. They both shout. Then they eat each other\'s fries.'] },
+  ];
+  const GANG = { lampas: 'Lampas', nosh: 'Noshgey', docks: 'Abdavissies', sand: 'Paravim', spekbuurt: 'Lampas', uitjesbuurt: 'Lampas', kroketkade: 'Lampas', komijn: 'Lampas' };
+  const gTown = (key) => T(key), gLocal = (key, id) => T(key).locals.find((r) => r.id === id);
+  const near = (vs, x, z, a, b) => vs.filter((v) => { const d = Math.hypot(v.x - x, v.z - z); return d > a && d < b; });
+  const gDone = () => { const f = fav; fav = null; deps.route(null); if (bikeM) bikeM.visible = false; return f; };
+  function payFav(f, money, d, why) { if (money) deps.addMoney(money); rep(f.key, d, why); if (deps.favour && REP_OF[f.key]) deps.favour(REP_OF[f.key]); deps.beep(784, 0.12, 'triangle', 0.05); setTimeout(() => deps.beep(1047, 0.16, 'triangle', 0.05), 130); deps.save(); }
+  // ---- the lost bike: one parked omafiets from js/bikes.js, built the first time and moved to wherever it was left
+  let bikeM = null;
+  function bikeAt(x, z, h) {
+    if (!bikeM) { bikeM = makeBikeModel(THREE, 0, 0x2f4a5a, { trim: 0xefe3c8 }); bikeM.traverse((o) => { o.castShadow = false; if (o.isLine) o.visible = false; }); mergeStatic(bikeM); deps.scene.add(bikeM); // it stands still: one mesh a material like the rack bikes (main.js), no spokes, no shadow
+      deps.addInteract({ obj: bikeM, pos: () => bikeM.position, r: 1.8, enabled: () => !!(fav && fav.kind === 'kwijt' && !fav.stage && bikeM.visible && deps.here() && deps.here().key === fav.key && !deps.busy() && !deps.riding()), label: () => 'Pak de fiets', act: () => {
+        fav.stage = 1; bikeM.visible = false; const r = gLocal(fav.key, fav.from); if (r) deps.route(r.g.position.x, r.g.position.z, fav.name); deps.beep(1320, 0.05, 'sine', 0.04); setTimeout(() => deps.beep(1660, 0.06, 'sine', 0.04), 70); // tring tring
+        deps.toast('GEVONDEN', `${fav.name}'s bike. Wheel it back to ${fav.name}.`, 2.4); } }); }
+    bikeM.position.set(x, 0, z); bikeM.rotation.y = h; bikeM.visible = true;
+  }
+  let lastRuzie = null; // (for the driver: which verdict was the fair one)
+  const big = () => { const cs = document.getElementById('choices'); if (cs) for (const b of cs.children) b.style.cssText += ';min-height:48px;min-width:140px;font-size:17px;font-weight:700'; }; // the favour cards get big buttons (tablet thumbs)
+  function offer(r, force) { // the one card: what they need, Doe ik / Niet nu
+    const key = r.key, nm = r.name, shut = !gTown(r.key).venues.some((v) => v.kind !== 'gok' && open(v.kind, deps.hour())), k0 = force || gKind(r), kind = k0 === 'ophalen' && shut ? 'kwijt' : k0, first = nm.split(' ').pop(), low = repTier(key) < -25;
+    const go = (line, cb) => { deps.choice(`${nm} · gunst`, line, ['Doe ik', 'Niet nu'], (i) => { if (i !== 0) { r.later = true; return; } if (errand) return talk(nm, ['Finish your boodschap first, Eddy. One thing at a time.']); use('gunst:' + r.id); cb(); }); big(); };
+    const pre = low ? `<i>"Prove you're not a ${GANG[key] || 'gang'} stooge."</i> ` : '';
+    if (kind === 'kwijt') {
+      const sp = (gTown(key).spots || []).filter((p) => { const d = Math.hypot(p.x - r.g.position.x, p.z - r.g.position.z); return d > 30 && d < 130; }), p = sp.length ? pick(sp) : { x: r.g.position.x + 20, z: r.g.position.z };
+      const bx = p.x + (p.free ? 0 : 2.2), bz = p.z, a = Math.random() * 7, o = Math.random() * 18, cx = bx + Math.cos(a) * o, cz = bz + Math.sin(a) * o; // the bike is somewhere in a 30 m circle round the hint
+      const lm = gTown(key).venues.reduce((b, v) => (!b || Math.hypot(v.x - bx, v.z - bz) < Math.hypot(b.x - bx, b.z - bz) ? v : b), null);
+      return go(`${pre}My fiets is gone. Blue omafiets, cream mudguards, a bell that sticks. I had it ${lm ? `by <b>${lm.name}</b>` : 'down the street'}, I think. Bring it back in <b>3 minutes</b>? W 100 and ${pick(SNACK[key] || SNACK.lampas)} on me.`, () => {
+        bikeAt(bx, bz, Math.random() * 6); fav = { kind: 'kwijt', key, from: r.id, name: nm, t: 180, stage: 0, x: cx, z: cz, hint: lm ? `Last seen by ${lm.name}: look in the circle on the map.` : 'Look in the circle on the map.' };
+        deps.route(cx, cz, `${first}'s fiets`); deps.toast('GUNST · KWIJT', fav.hint, 3); });
+    }
+    if (kind === 'ophalen') {
+      const vs = gTown(key).venues.filter((v) => v.kind !== 'gok' && open(v.kind, deps.hour())), nv = near(vs, r.g.position.x, r.g.position.z, 25, 140), to = nv.length ? pick(nv) : pick(vs); // (all shut: offer() made it a Kwijt)
+      const part = GPART[hsh(r.id + S().day) % GPART.length];
+      return go(`${pre}My <b>${part}</b> is waiting at <b>${to.name}</b>. Fetch it and bring it back to me, <b>2 minutes</b> there and back? W 120.`, () => {
+        fav = { kind: 'ophalen', key, from: r.id, name: nm, t: 120, stage: 0, to, part }; deps.route(to.x, to.z, to.name); deps.toast('GUNST · OPHALEN', `${to.name}, then back to ${nm}.`, 2.4); });
+    }
+    // ruzie: two venues (or two neighbours) shouting, one line of evidence, then Eddy's verdict
+    const vs = gTown(key).venues.filter((v) => v.kind !== 'gok'), eten = vs.filter((v) => v.kind === 'eten'), pool2 = eten.length >= 2 ? eten : vs, h = hsh(r.id + S().day);
+    const A = pool2.length >= 2 ? pool2[h % pool2.length] : null, B = A ? pool2[(h % pool2.length + 1 + (h >> 3) % (pool2.length - 1)) % pool2.length] : null;
+    const an = A ? A.name : XNAMES[h % XNAMES.length], bn = B ? B.name : XNAMES[(h + 5) % XNAMES.length], R = RUZIE[(h >> 2) % RUZIE.length], right = (lastRuzie = (h >> 5) % 3), fill = (s) => s.replace(/\{A\}/g, an).replace(/\{B\}/g, bn);
+    return go(`${pre}${fill(R.what)} They have been shouting since breakfast. You are not from either side: <b>settle it</b>?`, () => {
+      const wit = `${XNAMES[(h + 3) % XNAMES.length]} (passer-by)`;
+      talk(nm, [fill(R.what), [wit, fill(R.ev[right])]], () => { deps.choice(`${nm} · de ruzie`, `<i>${wit}: "${fill(R.ev[right])}"</i><br>Your verdict?`, [`${an} is right`, `${bn} is right`, 'Split it: you both back off'], (i) => {
+        const fair = i === right, loser = i === 0 ? B : i === 1 ? A : null; payFav({ key }, 0, fair ? 6 : 2, `settled a ruzie for ${nm}`);
+        if (!fair && loser) use('boos:' + loser.id); // the side that was in the right won't serve Eddy today
+        talk(nm, fair ? [i === 2 ? 'Both of them grumbling, so it must be fair. Thank you, Eddy.' : 'That is what the whole street thought. Finally somebody said it.'] : [`Hm. That is not what ${wit.replace(/ \(.*\)/, '')} saw. Well. It is quiet now, at least.`, ...(loser ? [[loser.name, 'Unbelievable. Do not come in here today, Eddy.']] : [])]);
+      }, 2); big(); });
+    });
+  }
+  function favBack(r) { // back at the giver with the bike or the part
+    const f = gDone(), key = r.key;
+    if (f.kind === 'kwijt') { payFav(f, 100, 5, `found ${r.name}'s bike`); const sn = pick(SNACK[key] || SNACK.lampas); return talk(r.name, ['MY FIETS! Where was it? No, do not tell me. W 100, and this is for you.', [E, `(${sn[0].toUpperCase() + sn.slice(1)}. Still warm.)`]]); }
+    payFav(f, 120, 4, `fetched ${r.name}'s ${f.part}`); talk(r.name, [`My ${f.part}! You are a gem, Eddy. W 120, as promised.`]);
+  }
+  function favTick(dt, here) {
+    if (!fav) return;
+    if (here && here.key !== fav.key) { gDone(); deps.toast('GUNST', 'You left the buurt. The favour is off.', 2); return; }
+    fav.t -= dt; if (fav.t > 0 || deps.busy()) return; // (not over an open card: the phone call waits)
+    const f = gDone(); talk(`${f.name} (telefoon)`, [f.kind === 'kwijt' ? 'Never mind the bike, Eddy. Somebody found it. Or took it. Same thing here.' : 'Too late, Eddy. I went myself. Next time.']);
+  }
+  function hud() { // the line under the day plan while a favour runs
+    if (!fav) return ''; const s = Math.max(0, Math.ceil(fav.t)), tm = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const what = fav.kind === 'kwijt' ? (fav.stage ? `${fav.name}'s fiets: back to ${fav.name}` : `${fav.name}'s fiets: ${fav.hint}`) : (fav.stage ? `${fav.name}'s ${fav.part}: back to ${fav.name}` : `${fav.name}'s ${fav.part}: ${fav.to.name} → back to ${fav.name}`);
+    return `<span class="zk-k" style="background:#e8742a">Gunst</span>${what} · <b>${tm}</b>`;
+  }
+  // the "!" over a local with a favour: one shared texture and material, a sprite per giver made when first needed
+  let exMat = null, exT = 0, exAcc = 1;
+  function exMark(r) {
+    if (!exMat) { const c = document.createElement('canvas'); c.width = 64; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#e8742a'; g.strokeStyle = '#fff'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(21, 56); g.lineTo(32, 90); g.lineTo(43, 56); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(32, 34, 27, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.font = '900 44px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 32, 36); const tx = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tx.colorSpace = THREE.SRGBColorSpace;
+      exMat = new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true, fog: false }); }
+    const s = new THREE.Sprite(exMat); s.scale.set(0.46, 0.69, 1); s.position.y = 2.45; s.renderOrder = 12; s.visible = false; r.g.add(s); return s;
+  }
+  function exTick(dt, here) {
+    exT += dt; exAcc += dt; const L2 = here ? T(here.key).locals : null;
+    if (exAcc > 0.5 && L2) { exAcc = 0; for (const r of L2) { const on = r.g.visible && gOpen(r); if (on && !r.ex) r.ex = exMark(r); if (r.ex) r.ex.visible = on; } } // twice a second: who has a favour
+    if (L2) for (const r of L2) if (r.ex && r.ex.visible) r.ex.position.y = 2.45 + Math.sin(exT * 3 + r.g.position.x) * 0.07;
+  }
 
   // ---- a blend the joints would buy today, and what Eddy has of it
   const openBlends = () => BLENDS.filter((b) => blendOpenSt(b, state) && b.value);
@@ -282,12 +385,14 @@ export function createWijkLeven(deps) {
   function venue(t, sign, at) {
     const key = t.key, kind = kindOf(sign), name = sign.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase()), v = { key, kind, sign, name, x: at.x, z: at.z, face: at.face || 1, id: `${key}:${sign}` };
     T(key).venues.push(v);
-    deps.addInteract({ pos: () => new THREE.Vector3(v.x, 0, v.z), r: 1.8, enabled: () => deps.here() === t && !deps.busy() && !deps.riding(), label: () => (!open(kind, deps.hour()) ? `${v.name} · gesloten` : deps.enterRoom ? `Naar binnen · ${v.name}` : `${v.name} · ${VERB[kind]}`), act: () => enterVenue(v) });
+    deps.addInteract({ pos: () => new THREE.Vector3(v.x, 0, v.z), r: 1.8, enabled: () => deps.here() === t && !deps.busy() && !deps.riding(), label: () => (fav && fav.kind === 'ophalen' && !fav.stage && fav.to.id === v.id ? `${v.name} · haal de ${fav.part}` : !open(kind, deps.hour()) ? `${v.name} · gesloten` : deps.enterRoom ? `Naar binnen · ${v.name}` : `${v.name} · ${VERB[kind]}`), act: () => enterVenue(v) });
     return v;
   }
   function enterVenue(v) {
     const h = deps.hour(), key = v.key;
     if (errand && errand.to === v) return errandDone();
+    if (fav && fav.kind === 'ophalen' && !fav.stage && fav.to.id === v.id) { fav.stage = 1; const r = gLocal(fav.key, fav.from); if (r) deps.route(r.g.position.x, r.g.position.z, fav.name); return talk(v.name, [`For ${fav.name}? Here, the ${fav.part}. Careful with it, it took three weeks.`]); } // a Gunst: the part, then back
+    if (used('boos:' + v.id)) return talk(v.name, ['You. After that verdict? Not today, Eddy. Tomorrow maybe.']); // the side a Ruzie wronged
     if (!open(v.kind, h)) { const [a, b] = HOURS[v.kind]; deps.toast('GESLOTEN', `${v.name} opens ${String(a).padStart(2, '0')}:00 till ${String(b % 24).padStart(2, '0')}:00.`, 2.5); return; }
     if (deps.enterRoom && deps.enterRoom(v)) return; // (2026-12-07) every shop has a door you walk through: the room, its keeper and the menu are js/binnen.js
     deps.beep(1320, 0.05, 'sine', 0.04); setTimeout(() => deps.beep(990, 0.12, 'sine', 0.035), 90); // de winkelbel
@@ -313,7 +418,7 @@ export function createWijkLeven(deps) {
     if (v.kind === 'kruid') {
       const gs = INGREDIENTS.filter((g) => ingOpen(g, state)); if (!gs.length || !state.table) return talk(who, [pick(SHOPKEEP[key] || SHOPKEEP.lampas)]);
       if (used(v.id)) return talk(who, ['That was all I had for today. Tomorrow a new crate. Insha\'allah, or whatever the crate wants.']);
-      const g = gs[(S().day + v.sign.length) % gs.length], kg = 5, price = Math.round(g.base * kg * 0.85);
+      const pk = perksOf(key), g = gs[(S().day + v.sign.length) % gs.length], kg = 5 * pk.kruidKg, price = Math.round(g.base * kg * pk.kruidMul);
       deps.choice(who, `${pick(SHOPKEEP[key] || SHOPKEEP.lampas)} <b>${kg} kg ${g.name}</b> for ${fmt(price)}. Cheaper than the beurs and it goes in your van today.`, [`Buy (${fmt(price)})`, 'Not today'], (i) => {
         if (i !== 0 || !pay(price)) return; use(v.id); const e = deps.econ.ensure(), k = `${g.id}:std`; e.stock[k] = +((e.stock[k] || 0) + kg).toFixed(2); rep(key, 1, `bought from ${who}`); deps.save();
         deps.toast('INGEKOCHT', `${kg} kg ${g.name} is on your warehouse shelves.`, 3);
@@ -334,6 +439,7 @@ export function createWijkLeven(deps) {
   // ---------------------------------------------------------------- locals
   function locals(t, spots, opt = {}) { // opt.lazy (js/roam.js, built while Eddy walks): the model finishes in the background queue and its skins upload on first draw, so one local is no longer a 20-40 ms frame
     const out = T(t.key).locals, done = out.length; // (2026-12-06) a town built in pieces (the Komijnstraat, js/roam.js) carries on down the list
+    T(t.key).spots.push(...spots.map((q, i) => ({ x: q.x, z: q.z, free: i >= Math.min(spots.length, deps.low ? 8 : 14) }))); // free pavement: where a lost bike can stand (js/wijk.js gives more spots than there are locals)
     const named = (LOCALS[t.key] || []).slice(0, deps.low ? 4 : 6).slice(done, done + spots.length), cap = Math.min(spots.length, deps.low ? 8 : 14);
     const list = named.slice(); for (let i = done; list.length < cap; i++) { const n = (i * 5 + t.key.length) % XNAMES.length; list.push({ name: XNAMES[n], act: i % 4 === 2 ? 'buyer' : 'chat', look: XLOOKS[(i + t.key.length) % XLOOKS.length], hi: XLINES[t.key] || XLINES.lampas }); }
     list.forEach((c, i) => {
@@ -342,13 +448,16 @@ export function createWijkLeven(deps) {
       const p = deps.makePerson(c.look, 1, opt.lazy); g.add(p);
       if (deps.initTex && !opt.lazy) p.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k]) deps.initTex(m[k]); }); // upload their painted skins now, behind the loading card, not when they first walk into view
       const r = { ...c, key: t.key, t, g, p, id: `${t.key}:${c.name}` }; out.push(r);
-      deps.addInteract({ obj: p, pos: () => g.position, r: 1.9, enabled: () => deps.here() === t && g.visible && !deps.busy() && !deps.riding(), label: () => `${c.name} · ${ACT_NAMES[c.act] || 'talk'}`, act: () => meet(r) });
+      deps.addInteract({ obj: p, pos: () => g.position, r: 1.9, enabled: () => deps.here() === t && g.visible && !deps.busy() && !deps.riding(), label: () => (fav && fav.from === r.id ? `${c.name} · ${!fav.stage ? 'wacht op je' : fav.kind === 'kwijt' ? 'geef de fiets terug' : `geef de ${fav.part}`}` : gOpen(r) && !r.later ? `${c.name} · ! een gunst` : `${c.name} · ${ACT_NAMES[c.act] || 'talk'}`), act: () => meet(r) });
     });
   }
   function meet(r) {
     r.p.rotation.y = Math.atan2(deps.player.position.x - r.g.position.x, deps.player.position.z - r.g.position.z) - r.g.rotation.y;
     const key = r.key, nm = r.name;
     if (errand && errand.from === r) return talk(nm, ['Go go go! Before it\'s too late!']);
+    if (fav && fav.from === r.id) return fav.stage ? favBack(r) : talk(nm, [fav.kind === 'kwijt' ? 'Did you find it? Blue, cream mudguards. Look in the circle!' : `The ${fav.part}, Eddy! At ${fav.to.name}!`]);
+    if (gOpen(r) && !r.later) return offer(r);
+    r.later = false; // "Niet nu": this once their usual chat, then the favour is offered again
     if (used(r.id)) return talk(nm, [pick(r.hi), r.act === 'tip' ? 'That\'s all I know today. Ask me tomorrow.' : 'See you tomorrow, Eddy.']);
     if (r.act === 'chat') { use(r.id); rep(key, 1, `a chat with ${nm}`); return talk(nm, [pick(r.hi), [E, pick(['Ha. Fair.', 'Respect.', 'Sounds about right.', 'Pa would have liked you.'])]]); }
     if (r.act === 'tip') { use(r.id); return talk(nm, [pick(r.hi)], () => rumour(nm, key)); }
@@ -363,6 +472,7 @@ export function createWijkLeven(deps) {
       return;
     }
     if (r.act === 'errand') {
+      if (fav) return talk(nm, [pick(r.hi), 'You look busy. Come back when you are done, Eddy.']); // one thing at a time (a Gunst runs)
       const vs = T(key).venues.filter((v) => v.kind !== 'gok'); if (!vs.length) { use(r.id); return talk(nm, [pick(r.hi)]); }
       const to = vs.reduce((b, v) => { const d = Math.hypot(v.x - r.g.position.x, v.z - r.g.position.z); return d > 25 && d < 140 && (!b || Math.random() < 0.5) ? v : b; }, null) || pick(vs);
       deps.choice(nm, `${pick(r.hi)} Can you run this to <b>${to.name}</b> for me? <b>75 seconds</b>. W 80.`, ['Hand it over', 'Not now'], (i) => {
@@ -376,6 +486,7 @@ export function createWijkLeven(deps) {
   }
 
   function update(dt, here) {
+    favTick(dt, here); exTick(dt, here);
     if (errand) {
       if (!here || here.key !== errand.from.key) { errand = null; deps.route(null); }
       else { errand.t -= dt; const s = Math.ceil(errand.t);
@@ -404,7 +515,7 @@ export function createWijkLeven(deps) {
       else if (enc.ph === 'leave') { enc.t -= dt; p.position.x += Math.sin(p.rotation.y) * 1.5 * dt; p.position.z += Math.cos(p.rotation.y) * 1.5 * dt; deps.animate(p, dt, 1.5); if (enc.t <= 0) { p.visible = false; enc = null; } }
       return;
     }
-    if (!here || deps.busy() || deps.riding() || errand || here.W.custom) return;
+    if (!here || deps.busy() || deps.riding() || errand || fav || here.W.custom) return;
     encT -= dt; if (encT > 0) return;
     encT = 55 + Math.random() * 65;
     const gang = here.W.gang && !['customers', 'airport'].includes(here.W.gang) ? here.W.gang : null;
@@ -427,8 +538,8 @@ export function createWijkLeven(deps) {
     });
   }
   // for the minimap (js/minimap.js): what is worth a dot in this district
-  function marks(key) { const t = towns.get(key); if (!t) return []; return [...t.venues.map((v) => ({ x: v.x, z: v.z, kind: v.kind, done: used(v.id), name: v.name, note: VERB[v.kind] })), ...t.locals.map((r) => ({ x: r.g.position.x, z: r.g.position.z, kind: 'npc', done: used(r.id), name: r.name, note: ACT_NAMES[r.act] }))]; }
+  function marks(key) { const t = towns.get(key); if (!t) return []; return [...t.venues.map((v) => ({ x: v.x, z: v.z, kind: v.kind, done: used(v.id), name: v.name, note: VERB[v.kind] })), ...t.locals.map((r) => ({ x: r.g.position.x, z: r.g.position.z, kind: 'npc', done: used(r.id), gunst: gOpen(r), name: r.name, note: gOpen(r) ? 'een gunst' : ACT_NAMES[r.act] })), ...(fav && fav.kind === 'kwijt' && !fav.stage && fav.key === key ? [{ x: fav.x, z: fav.z, kind: 'zoek', r: 30, name: 'the lost fiets' }] : [])]; }
   // (2026-12-07) for the rooms behind the shop doors (js/binnen.js): the shared once-a-day book, buurt rep and the district's voice
-  const api = { used, use, pay, rep, rumour, spotSale, gok, line: (key) => pick(SHOPKEEP[key] || SHOPKEEP.lampas), snack: (key) => pick(SNACK[key] || SNACK.lampas) };
-  return { forget: (key) => towns.delete(key), /* a dropped district town (js/wijk.js drop): built again, it signs its venues and locals up afresh */ encNow: () => { encT = 0; }, get enc() { return enc; }, venue, locals, update, marks, kindOf, open: (v) => open(v.kind, deps.hour()), api, get errand() { return errand; } };
+  const api = { perks: (key) => perksOf(key), used, use, pay, rep, rumour, spotSale, gok, line: (key) => pick(SHOPKEEP[key] || SHOPKEEP.lampas), snack: (key) => pick(SNACK[key] || SNACK.lampas) };
+  return { forget: (key) => towns.delete(key), /* a dropped district town (js/wijk.js drop): built again, it signs its venues and locals up afresh */ encNow: () => { encT = 0; }, get enc() { return enc; }, venue, locals, update, marks, kindOf, open: (v) => open(v.kind, deps.hour()), api, get errand() { return errand; }, hud, get fav() { return fav; }, givers, offer: (key, name, kind) => { const r = T(key).locals.find((q) => q.name === name); return r ? (offer(r, kind), kind || gKind(r)) : null; }, bike: () => bikeM, get lastRuzie() { return lastRuzie; }, venues: (key) => T(key).venues };
 }

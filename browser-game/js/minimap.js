@@ -67,7 +67,8 @@ body.inraid #smeMini,body.ritting #smeMini{display:none!important}`;
     const dot = (x, z, col, r) => { const [sx, sy] = toS(x, z); if (inside(sx, sy)) mdot(g, sx, sy, r * DPR, col, DPR); };
     for (const m of L.marks || []) {
       const col = KIND_COL[m.kind] || '#ffffff';
-      if (m.kind === 'npc') { const [sx, sy] = toS(m.x, m.z); if (!inside(sx, sy)) continue; g.beginPath(); g.arc(sx, sy, 2.6 * DPR, 0, 7); g.fillStyle = m.done ? 'rgba(255,255,255,.7)' : '#ffffff'; g.fill(); g.lineWidth = 0.8 * DPR; g.strokeStyle = 'rgba(60,40,20,.5)'; g.stroke(); if (!m.done) { g.lineWidth = 1.4 * DPR; g.strokeStyle = '#d89a2a'; g.beginPath(); g.arc(sx, sy, 4.6 * DPR, 0, 7); g.stroke(); } continue; }
+      if (m.kind === 'npc') { const [sx, sy] = toS(m.x, m.z); if (!inside(sx, sy)) continue; g.beginPath(); g.arc(sx, sy, 2.6 * DPR, 0, 7); g.fillStyle = m.done ? 'rgba(255,255,255,.7)' : '#ffffff'; g.fill(); g.lineWidth = 0.8 * DPR; g.strokeStyle = 'rgba(60,40,20,.5)'; g.stroke(); if (m.gunst || !m.done) { g.lineWidth = (m.gunst ? 2.4 : 1.4) * DPR; g.strokeStyle = m.gunst ? '#ff6a10' : '#d89a2a'; g.beginPath(); g.arc(sx, sy, (m.gunst ? 5.6 : 4.6) * DPR, 0, 7); g.stroke(); } continue; } // a local with a favour (js/wijkleven.js gunsten): a fat orange ring
+      if (m.kind === 'zoek') { const [sx, sy] = toS(m.x, m.z); g.save(); g.beginPath(); g.arc(sx, sy, m.r * ppm, 0, 7); g.fillStyle = 'rgba(255,106,16,.13)'; g.fill(); g.setLineDash([4 * DPR, 3 * DPR]); g.lineWidth = 1.6 * DPR; g.strokeStyle = '#ff6a10'; g.stroke(); g.restore(); continue; } // a Kwijt favour: somewhere in here
       dot(m.x, m.z, m.done ? 'rgba(160,150,140,.9)' : col, m.kind === 'joint' || m.kind === 'jointOwned' ? 3.4 : 2.5);
     }
     if (L.oprit) { const [sx, sy] = toS(L.oprit.x, L.oprit.z); if (inside(sx, sy, 8)) shield(g, L.oprit.label || 'A10', sx, sy, DPR, 7); }
