@@ -221,5 +221,6 @@ export function createDents({ THREE, scene, beep }) {
     }
   }
   const damage = (obj) => (obj && obj.userData.dmg) || 0;
-  return { hit, update, damage };
+  const smoke = (obj, k) => { if (!obj) return; obj.userData.dmg = k; if (k > 0) smokers.add(obj); else smokers.delete(obj); }; // smoke without the dents: a spun-out kaping chaser (js/kaping.js); 0 stops it
+  return { hit, update, damage, smoke };
 }

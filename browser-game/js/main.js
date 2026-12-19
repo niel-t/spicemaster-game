@@ -126,7 +126,7 @@ import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who gi
 let mission = null; // Mission 1: Spekbuurt (js/mission.js)
 let loods = null; // js/loods.js, set up after the economy
 let stations = null, ramming = null, progT = 0;
-let dents = { hit() {}, update() {}, damage: () => 0 }; // js/dents.js, made once the scene and the beeper exist (below) // js/stations.js, set up after De Loods; progT: when the next check for story unlocks runs (ms)
+let dents = { hit() {}, update() {}, damage: () => 0, smoke() {} }; // js/dents.js, made once the scene and the beeper exist (below) // js/stations.js, set up after De Loods; progT: when the next check for story unlocks runs (ms)
 let johan = null; // js/johan.js, set up after De Loods
 let venues = null; // js/venues.js: Club Monique and Tryshtahn Auto
 let autobestel = null; // js/autobestel.js
@@ -4525,7 +4525,7 @@ function onFlitsboete(base, kind, F) {
   if (cjibPost) cjibPost.issue('flits', amt, `${F && F.over ? F.over + ' km/u te hard' : 'Te hard'} · ${kind === 'bus' ? 'flitsbus' : 'flitspaal'}, snelweg`); else { addMoney(-Math.min(state.money, amt)); if (stats) stats.add('fines', amt); } if (brep && amt >= 600) brep.add('kade', -1, 'a huge flitsboete'); writeSave(); // (2026-12-05) a letter, not the wallet (js/cjibpost.js)
   return { amt, paid, mul, n: v.n };
 }
-const oofDrive = createRit({ towFee: (k) => garage.towFee(k), failW: () => garage.wearW(garage.FAIL_WEAR), dentW: (n) => garage.wearW(n * garage.DENT_WEAR), tow: (n, why) => garage.tow(n, why), homeDents: (n) => garage.homeDents(n), insured: () => garage.insured(), fineMul: () => fineMul(rankNow()), makeHandhaver: () => makeHandhaver(), personSay: (q, t, c, n) => personBubble(q, t, c, n || 'BOA'), cjib: (amt, label) => { if (cjibPost) cjibPost.issue('parkeer', amt, label); else bills.parkFine(amt, label); }, onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
+const oofDrive = createRit({ smoke: (g, k) => dents.smoke(g, k), towFee: (k) => garage.towFee(k), failW: () => garage.wearW(garage.FAIL_WEAR), dentW: (n) => garage.wearW(n * garage.DENT_WEAR), tow: (n, why) => garage.tow(n, why), homeDents: (n) => garage.homeDents(n), insured: () => garage.insured(), fineMul: () => fineMul(rankNow()), makeHandhaver: () => makeHandhaver(), personSay: (q, t, c, n) => personBubble(q, t, c, n || 'BOA'), cjib: (amt, label) => { if (cjibPost) cjibPost.issue('parkeer', amt, label); else bills.parkFine(amt, label); }, onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
   makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), makeVan: () => oof.clone(true), passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt),
   get fiets() { return fiets; }, oof, oofSolid, buurt: () => buurt, setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(),
   gateAt: (e, out) => (naad ? naad.gateAt(e, out) : 9), seamGate: (e) => (naad ? naad.seamGate(e) : null), seamArrive: (res) => { if (naad) { naad.arrive(res); syncVans(); } }, // (2026-12-09) js/naad.js
@@ -4572,7 +4572,7 @@ function startDrive(id = null, wk = null, noRun = false) {
 function kapingGo(j) {
   if (tripOn() || mission.active) return 'Not now: finish what you are doing first.';
   const day = econ.ensure().day;
-  oofDrive.start({ van: garage.stats(), from: 'Kipkruidenkwartier', to: 'the Lampas truck', theme: 'lampas', run: true, kaping: { spec: j.f || 'lampas' },
+  oofDrive.start({ van: garage.stats(), from: 'Kipkruidenkwartier', to: `the ${j.truck || 'Lampas'} truck`, theme: 'lampas', run: true, kaping: { spec: j.f || 'lampas' }, // (slice 2: the Noshgey and Abdavissies trucks too, js/kaping.js TRUCKS)
     onDone: (res) => { clearPlayerSplats(); clock.getDelta(); if (res.cancelled) return; const k = res.kaping || { crates: 0, spawned: false };
       econ.kapingDone(j.n, day, k); if (k.crates && !k.seized) heists.addHot(k.crates, k.f || 'lampas');
       if (res.why === 'OPGEPAKT') setTimeout(() => toast('BACK AT THE WAREHOUSE', 'An hour on the vluchtstrook with the politie, then the Oofmobiel is allowed home. The fine went to the CJIB.', 3.4), 1600);
