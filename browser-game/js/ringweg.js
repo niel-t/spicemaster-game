@@ -529,7 +529,7 @@ export function createRingweg(deps) {
   // ---- where to next (the yellow light, the HUD, and the test autopilot): the end of the stretch the van is on
   function guide() { const g = guide0(); if (!g || !A.on) return g; const o = { ...g }; [o.x, o.z] = wOf(g.x, g.z); if (g.next) { o.next = { ...g.next }; [o.next.x, o.next.z] = wOf(g.next.x, g.next.z); } return o; }
   function guide0() {
-    if (R.aimCar && R.cur === R.aimCar.r) { const c = R.aimCar, d = laneD(c), p = pos(c.r, c.s - c.half - 4, d), q = pos(c.r, c.s + c.half, d); return { road: c.r, s: c.s, way: 1, dist: ahead(c.r, R.s, c.s), x: p[0], z: p[1], next: { x: q[0], z: q[1] }, label: 'Lampas truck', lane: d }; } // (js/kaping.js) the sat-nav on the truck
+    if (R.aimCar && R.cur === R.aimCar.r) { const c = R.aimCar, d = laneD(c), p = pos(c.r, c.s - c.half - 4, d), q = pos(c.r, c.s + c.half, d); return { road: c.r, s: c.s, way: 1, dist: ahead(c.r, R.s, c.s), x: p[0], z: p[1], next: { x: q[0], z: q[1] }, label: R.aimLabel || 'Lampas truck', lane: d }; } // (js/kaping.js) the sat-nav on the truck
     const T = R.aimT || R.trip; if (!R.cur || !T) return null; const r = R.cur, XT = EXITS.find((q) => q.e === T.exit), goalEnd = (K) => (K.X.e.kind === 'K' ? 12 : K.L - (deps.gateAt ? deps.gateAt(K.X.e) : 9)), RING_IN = 2.5; // the HUD counts to where the gate triggers (update0), the yellow ring stands RING_IN past it: stopped on the ring is arrived (playtest 2026-12-10 B1)
     const P = (road, s, d = 0) => { const p = pos(road, s, d); return { x: p[0], z: p[1] }; };
     if (r.kind === 'ring') { const ramp = XT.ramps['afrit' + r.dir], p0 = at(ramp, 0), sg = near(r, p0.x, p0.z, null).s, d = ahead(r, R.s, sg);

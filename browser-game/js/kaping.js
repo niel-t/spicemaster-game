@@ -4,24 +4,76 @@
 // HEAVY) gets the Lampas Logistiek livery and the AI below; the trip, the HUD, the dents and the tow are js/rit.js's own.
 // Two parts: kapingCore() is the pure chase on a straight road ({s, d, v}: metres along, metres across, m/s; no THREE), which
 // scratch/perf/kp-sim.cjs steps a thousand times in node; createKapingRun() puts it on the ring and talks to rit.js.
-export const TRUCKS = { lampas: { id: 'lampas', name: 'Lampas Logistiek', f: 'lampas', who: 'Kevin', hp: 100, crates: 8, clock: 60 } }; // slice 2: noshgey 140/10/50, abdavissies 180/12/45
+// per faction (design 2 section 3): who tips Eddy off, HP, crates, the police clock, The Russian's price a crate (x M, js/heist.js LOOT),
+// ch: the chasers (slice 2), one per entry, joining once the truck's HP drops under that share (1: at the first hit); paint: theirs;
+// liv: the made-up livery on the box (512 px, js/main.js signTex lines, bg, fg). The clocks: design 2 had 50 and 45 s, but in
+// scratch/perf/kp2-sim.cjs (with the getaway to an afrit) only 14% and 4% of the scripted chases got away in those, against 42% for the Lampas: 60 s for all three (27% and 18%); the HP and the escort make them harder
+export const TRUCKS = {
+  lampas: { id: 'lampas', name: 'Lampas Logistiek', gang: 'Lampas', f: 'lampas', who: 'Kevin', hp: 100, crates: 8, clock: 60, fence: 75, ch: [], liv: [[{ t: 'LAMPAS LOGISTIEK', size: 58 }, { t: 'Kruiden · Sauzen · Kaasland', size: 24, color: '#f3e6c8' }], '#1a0e08', '#f2c14e'] },
+  noshgey: { id: 'noshgey', name: 'Haverhaven', gang: 'Noshgey', f: 'noshgey', who: 'Shooki', hp: 140, crates: 10, clock: 60, fence: 120, ch: [0.5], paint: 0x7d9a4a, liv: [[{ t: 'haverhaven', size: 72 }, { t: 'oat · bio · slow spice · sinds 2019', size: 24, color: '#6d8a42' }], '#f1e8d4', '#2f3b24'] },
+  abdavissies: { id: 'abdavissies', name: 'Havenexpress', gang: 'Abdavissies', f: 'abdavissies', who: 'De Fluisteraar', hp: 180, crates: 12, clock: 60, fence: 150, ch: [1, 1], paint: 0x1c2f55, liv: [[{ t: 'HAVENEXPRESS', size: 60 }, { t: 'Import · Export · Kade 7 · Geen vragen', size: 22, color: '#ffffff' }], '#0f2a4d', '#f08a24'] } };
 // the numbers (design 2 section 3). cruise/flee m/s; spot: m behind at which the driver notices Eddy (spotTint with Mo's ramen);
 // rear: HP per m/s over 2 of a rear hit, cap a hit; pit: a side hit on the rear half; push: m the truck goes away from a PIT;
 // bc: s between brake-checks while Eddy sits within bcNear m; tell: the 1 s of brake lights / indicator before a dodge
 export const KP = { cruise: 80 / 3.6, flee: 105 / 3.6, spot: 40, spotTint: 20, run: 2500, rear: 4, cap: 30, pit: 1.5, front: 0.5, side: 2, push: 1.75, gate: 0.6, bc: [8, 12], bcNear: 15, tell: 1, civ: 12, civT: 10, load: 3, perCrate: 150, vanDmg: 1.1, bcDmg: 1.5 };
+// the chasers: ring cars repainted (no new mesh). hp; top m/s (158 km/u: it catches the van); half length, half width; lat m/s across;
+// rear: HP per m/s over 2 when Eddy rams it, pit: x on its back half (over 5 m/s it spins out at once); dmg/ramDmg: x the van's damage
+// when it rams him / he rams it; back: s it drops back after a ram; spin: m/s² it slows while spinning out
+export const CH = { hp: 40, top: 44, half: 2.2, w: 0.9, lat: 3.2, rear: 4, pit: 1.5, dmg: 1, ramDmg: 0.6, back: 1.2, spin: 9 };
 export const vanCrates = (cargo) => Math.floor((cargo || 1000) / KP.perCrate); // blauw 6, Zilver or the veren 10, De Grijze Reus 20
 const HALF = 8.3, HW = 1.25, VH = 2.4, VW = 1.0; // the truck's half length and half width (rit.js makeTruck), the van's
 
 // o: { spec, s, d, lanes: [d0, d1, d2] (left to right), shoulder, afrit (s where the truck leaves), tint, cap, rnd }
 export function kapingCore(o) {
   const spec = o.spec || TRUCKS.lampas, L = o.lanes, rnd = o.rnd || Math.random, n = Math.min(spec.crates, o.cap ?? 6);
-  const T = { s: o.s, d: o.d, v: o.v ?? KP.cruise, vd: 0, dWant: o.d, hp: spec.hp, mode: 'cruise', tell: null, brake: 0, bcT: 3 + rnd() * 3, swCool: 2, t: 0, clock: null, load: 0, crates: 0, n, hits: 0, box: null, lat: 2.2 };
+  const T = { s: o.s, d: o.d, v: o.v ?? KP.cruise, vd: 0, dWant: o.d, hp: spec.hp, mode: 'cruise', tell: null, brake: 0, bcT: 3 + rnd() * 3, swCool: 2, t: 0, clock: null, load: 0, crates: 0, n, hits: 0, box: null, lat: 2.2, ch: [], chN: 0 };
+  let lastVan = null; const chTh = spec.ch || [];
   const laneOf = (d) => { let b = 0; for (let i = 1; i < L.length; i++) if (Math.abs(d - L[i]) < Math.abs(d - L[b])) b = i; return b; };
   const flee = () => T.mode === 'flee' || T.mode === 'exit';
-  function hitTruck(hp, ev, k) { if (T.hp <= 0) return; T.hp = Math.max(0, T.hp - hp); T.hits++; ev.push({ type: 'hit', hp, k, left: T.hp }); if (T.clock == null) { T.clock = spec.clock; ev.push({ type: 'clock' }); } if (T.mode === 'cruise') { T.mode = 'flee'; ev.push({ type: 'flee' }); } if (T.hp <= 0) { T.mode = 'stop'; T.tell = null; T.brake = 0; T.dWant = o.shoulder; ev.push({ type: 'stopped' }); } }
+  function hitTruck(hp, ev, k) { if (T.hp <= 0) return; T.hp = Math.max(0, T.hp - hp); T.hits++; ev.push({ type: 'hit', hp, k, left: T.hp }); if (T.clock == null) { T.clock = spec.clock; ev.push({ type: 'clock' }); } if (T.mode === 'cruise') { T.mode = 'flee'; ev.push({ type: 'flee' }); } if (T.hp <= 0) { T.mode = 'stop'; T.tell = null; T.brake = 0; T.dWant = o.shoulder; ev.push({ type: 'stopped' }); }
+    while (T.chN < chTh.length && T.hp < chTh[T.chN] * spec.hp) { T.chN++; addChaser(ev); } } // the escort joins
+  // a chaser: from behind the van, in another lane, a little faster than it
+  function addChaser(ev) { const v = lastVan; if (!v || v.s < -1e8) return; const k = T.ch.length, ln = (laneOf(v.d) + 1 + k) % L.length, d = L[ln];
+    const C = { i: k, s: v.s - 110 - 45 * k, d, v: Math.max(v.v, T.v) + 3, vd: 0, hp: CH.hp, mode: 'chase', plan: k % 2 ? 'block' : 'ram', planT: 0, back: 0, yaw: 0, sp: 1, hits: 0 }; T.ch.push(C); ev.push({ type: 'chaser', i: k }); }
+  function hurt(C, n, ev, k) { if (C.mode !== 'chase') return; C.hp = Math.max(0, C.hp - n); C.hits++; ev.push({ type: 'chit', i: C.i, n, k }); if (C.hp <= 0) { C.mode = 'spin'; C.sp = rnd() < 0.5 ? -1 : 1; ev.push({ type: 'spun', i: C.i, k }); } }
+  // its step, two plans it swaps after a ram or 9 s: ram (catch up from behind and hit him), block (pass him in the next lane, cut in
+  // 14 m ahead and brake in his lane); it goes round slow traffic and the truck
+  function stepCh(C, dt, van, lead, ev) {
+    if (C.mode === 'out') { C.v = 0; return; }
+    if (C.mode === 'spin') { C.v = Math.max(0, C.v - CH.spin * dt); C.yaw += dt * (1.5 + C.v * 0.22) * C.sp; C.d += Math.sign(o.shoulder - C.d) * Math.min(Math.abs(o.shoulder - C.d), 2.2 * dt); C.s += C.v * dt; if (C.v <= 0.05) { C.mode = 'out'; ev.push({ type: 'out', i: C.i }); } return; }
+    const off = van.s < -1e8, gap = van.s - C.s; let want, dW = off ? C.d : van.d;
+    if (C.mode === 'quit' || off) { want = off ? KP.cruise : Math.max(0, van.v - 8); dW = C.d; }
+    else if (C.back > 0) { C.back -= dt; want = van.v - 3; dW = C.d; }
+    else { if ((C.planT += dt) > 9) { C.plan = C.plan === 'ram' ? 'block' : 'ram'; C.planT = 0; }
+      if (C.plan === 'block' && gap > -14) { const vl = laneOf(van.d), sl = vl === L.length - 1 ? vl - 1 : vl + 1; want = van.v + (gap > 30 ? 14 : 8); if (gap > -6) dW = L[sl]; } // round him in the next lane
+      else if (C.plan === 'block') want = gap < -30 ? van.v - 6 : Math.max(8, van.v - 4); // ahead: in his lane, braking
+      else if (gap > 0) want = van.v + (gap > 40 ? 14 : gap > 12 ? 7 : 4); // catch up, then ram
+      else want = gap < -30 ? van.v - 6 : Math.max(8, van.v - 1.5); }
+    want = Math.min(CH.top, Math.max(0, want)); if (C.mode === 'chase' && gap < 0 && want < 4) { if ((T.mode === 'stop' || T.mode === 'parked') && C.s < T.s + HALF + 25) { want = 12; dW = L[L.length - 1]; } else dW = o.shoulder; } // ahead of a van that stopped (loading): past the truck, then wait on the vluchtstrook (not in a live lane, nor in the loading box)
+    { const me = laneOf(C.d), look = 10 + C.v * 0.7, tq = (L2) => (Math.abs(T.d - L[L2]) < 2.2 && T.mode !== 'gone' && T.s > C.s ? { gap: T.s - C.s - HALF - CH.half, v: T.v } : null), q2 = (k) => { const a = lead ? lead(k, C.s, CH.half) : null, b = tq(k); return !a ? b : !b ? a : a.gap < b.gap ? a : b; };
+      const q = q2(me); if (q && q.gap < look) { want = Math.min(want, q.v - 0.5); if (laneOf(dW) === me) for (const k of [me - 1, me + 1]) { if (k < 0 || k >= L.length) continue; const f = q2(k); if (!f || f.gap > look) { dW = L[k]; break; } } } }
+    dW = Math.max(L[0] - 0.4, Math.min(o.shoulder, dW));
+    { const k = Math.max(-CH.lat * dt, Math.min(CH.lat * dt, dW - C.d)); C.d += k; C.vd = k / Math.max(1e-4, dt); }
+    C.v += Math.max(-8 * dt, Math.min(5 * dt, want - C.v)); C.v = Math.max(0, C.v); C.s += C.v * dt;
+    if (off) return;
+    // the touch, as the truck's
+    const ds = C.s - van.s, dx = van.d - C.d, pl = CH.half + VH - Math.abs(ds), pw = CH.w + VW - Math.abs(dx); if (!(pl > 0 && pw > 0)) return;
+    const gate = van.t - (van.hitT ?? -9) > KP.gate;
+    if (pw >= pl) {
+      if (ds > 0) { const rel = van.v - C.v; van.s = C.s - CH.half - VH; if (rel > 0) { C.v += rel * 0.6; van.v -= rel * 0.4; } // Eddy into its back
+        if (rel > 2 && gate) { van.hitT = van.t; ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.ramDmg, rel, ch: C.i }); hurt(C, (rel - 2) * CH.rear, ev, 'rear'); } }
+      else { const rel = C.v - van.v; van.s = C.s + CH.half + VH; if (rel > 0) { van.v += rel * 0.15; C.v -= rel * 0.7; } // it rams him from behind (a shove, not a free tow)
+        if (rel > 2 && gate) { van.hitT = van.t; ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.dmg, rel, ch: C.i, by: true }); hurt(C, (rel - 2) * 0.8, ev, 'nose'); C.back = CH.back; C.plan = 'block'; C.planT = 0; } } }
+    else { const sg = Math.sign(dx) || 1, close = -van.vd * sg, theirs = C.vd * sg, rel = Math.abs(van.vd - C.vd) * KP.side + Math.abs(van.v - C.v) * 0.5, rear = ds > 0;
+      van.d = C.d + sg * (CH.w + VW); van.vd = 0;
+      if (rel > 2 && gate) { van.hitT = van.t;
+        if (close >= theirs) { ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.ramDmg, rel, ch: C.i }); C.d -= sg * 0.6; hurt(C, rear && rel > 5 ? C.hp : (rel - 2) * CH.rear * (rear ? CH.pit : 1), ev, rear ? 'pit' : 'side'); } // Eddy's doing: a PIT on its back half spins it out
+        else { ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.dmg, rel, ch: C.i, by: true }); van.d += sg * 0.5; van.v *= 0.92; C.back = CH.back * 0.6; } } } // it swiped him
+  }
   // van: { s, d, v (along the road), vd (across), t, hitT } — moved out of the truck here when they touch
   function step(dt, van, lead) {
-    const ev = []; T.t += dt;
+    const ev = []; T.t += dt; lastVan = van;
+    for (const C of T.ch) { if (T.mode === 'gone' && C.mode === 'chase') C.mode = 'quit'; stepCh(C, dt, van, lead, ev); } // (design 2 slice 2) the escort
     if (T.clock != null && T.mode !== 'gone') { T.clock -= dt; if (T.clock <= 0) { T.clock = 0; ev.push({ type: 'police' }); } }
     const gap = T.s - HALF - (van.s + VH), dd = van.d - T.d; // the bumpers' gap (van behind: > 0), across
     if (T.mode === 'cruise' && gap > -2 * HALF && gap < (o.tint ? KP.spotTint : KP.spot)) { T.mode = 'flee'; ev.push({ type: 'flee' }); }
@@ -40,9 +92,9 @@ export function kapingCore(o) {
     let want = T.mode === 'cruise' ? KP.cruise : T.mode === 'exit' ? Math.min(KP.flee, 22) : T.mode === 'flee' ? KP.flee : 0, dec = 4;
     if (T.brake > 0) { T.brake -= dt; want = 0; dec = 7; }
     if (T.mode === 'stop' || T.mode === 'parked') dec = 3.5;
-    if (lead && T.mode !== 'stop' && T.mode !== 'parked') { const me = laneOf(T.d), q = lead(me), look = 18 + T.v * 0.9;
+    if (lead && T.mode !== 'stop' && T.mode !== 'parked') { const me = laneOf(T.d), q = lead(me, T.s, HALF), look = 18 + T.v * 0.9;
       if (q && q.gap < look) { want = Math.min(want, q.v - 1); // something slow ahead: round it on the left (fleeing), else wait
-        if (T.mode === 'flee' && !T.tell && Math.abs(T.d - T.dWant) < 0.3) for (const k of [me - 1, me + 1]) { if (k < 0 || k >= L.length) continue; const f = lead(k); if (!f || f.gap > look + 25) { T.dWant = L[k]; break; } } } }
+        if (T.mode === 'flee' && !T.tell && Math.abs(T.d - T.dWant) < 0.3) for (const k of [me - 1, me + 1]) { if (k < 0 || k >= L.length) continue; const f = lead(k, T.s, HALF); if (!f || f.gap > look + 25) { T.dWant = L[k]; break; } } } }
     T.v += Math.max(-dec * dt, Math.min(1.6 * dt, want - T.v)); T.v = Math.max(0, T.v); T.s += T.v * dt;
     { const k = Math.max(-T.lat * dt, Math.min(T.lat * dt, T.dWant - T.d)); T.d += k; T.vd = k / Math.max(1e-4, dt); if (Math.abs(T.dWant - T.d) < 0.05) T.lat = 2.2; }
     if (T.mode === 'stop' && T.v < 0.15 && Math.abs(T.d - o.shoulder) < 0.3) { T.v = 0; T.mode = 'parked'; T.box = { s: T.s - HALF - 5.2, d: o.shoulder }; ev.push({ type: 'parked' }); }
@@ -65,16 +117,20 @@ export function kapingCore(o) {
   }
   function civ(rel) { if (T.clock != null && rel > KP.civ && T.mode !== 'gone') { T.clock = Math.max(0, T.clock - KP.civT); return true; } return false; }
   const hit = (hp) => { const ev = []; if (T.mode === 'cruise') T.mode = 'flee'; hitTruck(hp, ev, 'dbg'); return ev; }
-  return { T, step, civ, hit, laneOf, HALF, spec };
+  return { T, step, civ, hit, laneOf, HALF, spec, chasers: () => T.ch.filter((C) => C.mode === 'chase').length };
 }
 
 // ---- in the game: the core on one of the ring's box trucks. o: { rw (js/ringweg.js), van (garage.stats()), spec, signTex, THREE, lam, toast, beep }
 export function createKapingRun(o) {
-  const { rw, THREE } = o, spec = TRUCKS[o.spec] || TRUCKS.lampas, cap = vanCrates(o.van && o.van.cargo);
+  const { rw, THREE } = o, spec = TRUCKS[o.spec] || TRUCKS.lampas, cap = vanCrates(o.van && o.van.cargo), chCars = [], smoke = o.smoke || (() => {}); // (js/dents.js puffs on a spun-out chaser. Not on the truck from 30% down as design 2 asked: they rise from its cab, hidden behind the box from the chase camera, and cost ~10-25 draw calls)
   let pend = [], core = null, car = null, road = null, X = null, aU = 0, prevD = null, onRing = false, lastRing = null, qi = null, dbg = {}, out = null, box = null, keep = null, blink = 0, heat = 0;
   const R = rw.state, mod = (s, L) => ((s % L) + L) % L, LANES = [0, 1, 2].map((i) => rw.laneD({ ring: true, lane: i })), SHO = LANES[2] + 3.0; // the vluchtstrook's middle
   const fmtD = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.max(0, Math.round(d / 10) * 10)} m`);
-  let livT = null; const livTex = () => livT || (livT = o.signTex([{ t: 'LAMPAS LOGISTIEK', size: 58 }, { t: 'Kruiden · Sauzen · Kaasland', size: 24, color: '#f3e6c8' }], '#1a0e08', '#f2c14e', 512, 102)); // the one made-up livery: 512 px, made once
+  let livT = null; const livTex = () => livT || (livT = o.signTex(spec.liv[0], spec.liv[1], spec.liv[2], 512, 102)); // the faction's made-up livery: 512 px, made once a run
+  // a chaser's paint: its own copy of the paint material (street cars share one per colour, js/carmix.js repaint), ringweg repaints it when it recycles the car
+  function paint(g, hex) { const u = g.userData; let m = u.paint; if (!m || !m.color) return; if (!u.ownPaint) { const c = m.clone(); g.traverse((q) => { if (q.material === m) q.material = c; }); u.paint = m = c; u.ownPaint = true; } m.color.setHex(hex); }
+  function chaserCar() { const far = (c) => c.r !== R.cur || Math.abs(rw.ahead(c.r, R.s, c.s)) > 150, ok = (c) => !c.heavy && c.ring && !c.tgt && c.g.userData.paint && c.g.userData.mix !== 'taxi' && c.g.userData.mix !== 'van'; return rw.cars.find((c) => ok(c) && far(c)) || rw.cars.find(ok); }
+  function freeCh(k) { const c = chCars[k]; if (!c) return; smoke(c.g, 0); c.lane = core ? core.laneOf(c.tgt.d) : 1; delete c.tgt; c.vv = c.v; chCars[k] = null; }
   let amber = null;
   function spawn(m = 420, lane = 2, v = KP.cruise) {
     if (!R.on || !R.cur || R.cur.kind !== 'ring') return 'not on the A10';
@@ -88,23 +144,23 @@ export function createKapingRun(o) {
     core = kapingCore({ spec, s: s0, d: d0, lanes: LANES, shoulder: SHO, afrit: aU, tint: !!(o.van && o.van.tint), cap, v });
     keep = (car.g.userData.liv || []).map((p) => p.material);
     car.r = road; car.lane = lane === 'same' ? core.laneOf(d0) : lane; car.tgt = { d: d0 }; car.g.visible = true;
-    for (const p of car.g.userData.liv || []) { p.material = p.material.clone(); p.material.map = livTex(); } // (a copy, same program: the other box truck keeps its livery)
-    place(); R.aimCar = car; R.aimT = null; return 'ok';
+    for (const p of car.g.userData.liv || []) p.material = new p.material.constructor({ map: livTex() }); // (a material of its own, same program: the other box truck keeps its livery. Slice 1 set .map on a clone(), which went on drawing the old livery (seen from the side in the slice 2 test))
+    place(); R.aimCar = car; R.aimLabel = `${spec.name} truck`; R.aimT = null; return 'ok';
   }
   function place() { const T = core.T; car.s = mod(T.s, road.L); car.vv = T.v; car.tgt.d = T.d; car.lane = T.mode === 'parked' || (T.mode === 'stop' && Math.abs(T.d - SHO) < 1.2) ? 9 : core.laneOf(T.d); car.g.visible = T.mode !== 'gone'; rw.place(car); } // (lane 9 on the vluchtstrook: nobody queues behind it)
-  function release() { if (!car) return; tails(1, 0); delete car.tgt; car.lane = 2; car.g.visible = true; (car.g.userData.liv || []).forEach((p, i) => { if (keep && keep[i] && p.material !== keep[i]) { p.material.dispose(); p.material = keep[i]; } }); car = null; keep = null; R.aimCar = null; if (box) box.visible = false; }
+  function release(keepCh) { if (!keepCh) chCars.forEach((c, k) => freeCh(k)); if (!car) return; tails(1, 0); delete car.tgt; car.lane = 2; car.g.visible = true; if (road && car.r === road) car.s = mod(R.s - 260, road.L); /* back in traffic behind the van, where js/ringweg.js recycles it: not on the spot of the next truck, nor back on the ring after its afrit */ (car.g.userData.liv || []).forEach((p, i) => { if (keep && keep[i] && p.material !== keep[i]) { p.material.dispose(); p.material = keep[i]; } }); car = null; keep = null; R.aimCar = null; if (box) box.visible = false; }
   // the tells: brake lights (the tail lamps swell) and the indicator (one lamp amber, blinking)
   function tails(k, side) { const t = car && car.g.userData.tail; if (!t) return; if (!amber) amber = new THREE.MeshBasicMaterial({ color: 0xffa21a });
     t.forEach((m, i) => { m.scale.setScalar(k); const ind = side && (i === 0 ? side > 0 : side < 0); if (!m.userData.base) m.userData.base = m.material; m.material = ind && blink % 0.5 < 0.25 ? amber : m.userData.base; }); }
   function boxMesh() { if (box) return box; const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.strokeStyle = '#ffd23a'; g.lineWidth = 6; g.setLineDash([14, 10]); g.strokeRect(5, 5, 118, 54);
     const t = new THREE.CanvasTexture(c); box = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 2.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); box.rotation.order = 'YXZ'; box.renderOrder = 4; rw.root.add(box); return box; }
-  function lead(lane) { const T = core.T; let best = null; for (const c of rw.cars) { if (c === car || !c.ring || c.r !== road || c.lane !== lane || !c.g.visible) continue; const g = rw.ahead(road, car.s, c.s) - HALF - c.half; if (g > -4 && (!best || g < best.gap)) best = { gap: g, v: c.vv }; } return best; }
+  function lead(lane, s, half) { const s0 = mod(s, road.L); let best = null; for (const c of rw.cars) { if (c.tgt || !c.ring || c.r !== road || c.lane !== lane || !c.g.visible) continue; const g = rw.ahead(road, s0, c.s) - half - c.half; if (g > -4 && (!best || g < best.gap)) best = { gap: g, v: c.vv }; } return best; }
   // per frame, after js/ringweg.js moved the van. ctx: { B, t, hitT (get/set), damage(n), crash(rel), toast, beep, police(), leave() }
   function tick(dt, ctx) {
     const B = ctx.B; blink += dt;
     if (R.cur && R.cur.kind === 'ring') { onRing = true; lastRing = R.cur; }
     if (onRing && !ctx.noAuto && R.cur && R.cur.kind === 'afrit') { const [lx, lz] = rw.lOf(B.x, B.z), q = rw.near(lastRing, lx, lz, null); if (Math.abs(q.d) > lastRing.hw + 4.5) { ctx.leave(); return; } } // off the A10 through any afrit (clear of the uitvoegstrook, which runs past the vluchtstrook): a getaway if anything is in the back
-    if (!core) { if (onRing && !out && R.cur.kind === 'ring' && !ctx.noAuto) { spawn(); if (core) { ctx.toast('KAPING', `Kevin: "Lampas truck on the A10 ahead of you, ${spec.crates} crates. Off at ${X.e.id}${X.e.name ? ' ' + X.e.name : ''}." Ram it until he gives up, then park in the box behind it.`, 5); } } return; }
+    if (!core) { if (onRing && !out && R.cur.kind === 'ring' && !ctx.noAuto) { spawn(); if (core) { ctx.toast('KAPING', `${spec.who}: "${spec.name} truck on the A10 ahead of you, ${spec.crates} crates. Off at ${X.e.id}${X.e.name ? ' ' + X.e.name : ''}."${spec.ch.length ? ` ${spec.ch.length > 1 ? 'Two escort cars join at the first hit' : 'Hit it hard and they call a friend'}: ram them off, a hit on their back half spins them out.` : ''} Ram it until he gives up, then park in the box behind it.`, 5); } } return; }
     // the van on the truck's carriageway, measured on it (js/ringweg.js may call the road under the van a ramp or a weefvak alongside)
     const T = core.T, an = rw.anchor, [lx, lz] = rw.lOf(B.x, B.z), q = rw.near(road, lx, lz, qi, 20); qi = q.i; const onRoad = Math.abs(q.d) < road.hw + 3 && Math.abs(q.y - R.y) < 1.6, a = rw.at(road, q.s), h = B.h - (an ? an.d : 0), cs = Math.sin(h) * a.tx + Math.cos(h) * a.tz;
     const vd = prevD == null || !onRoad ? 0 : (q.d - prevD) / Math.max(1e-3, dt); prevD = onRoad ? q.d : null;
@@ -121,29 +177,35 @@ export function createKapingRun(o) {
       else if (e.type === 'parked') { const m = boxMesh(), p = rw.pos(road, mod(T.box.s, road.L), T.box.d), a2 = rw.at(road, mod(T.box.s, road.L)); m.position.set(p[0], (p[2] ?? R.y) + 0.06, p[1]); m.rotation.set(-Math.PI / 2, Math.atan2(a2.tx, a2.tz) - Math.PI / 2, 0, 'YXZ'); m.visible = true; }
       else if (e.type === 'crate') ctx.beep(520 + e.n * 30, 0.06, 'square', 0.03);
       else if (e.type === 'loaded') { ctx.beep(880, 0.25, 'triangle', 0.06); ctx.toast('GELADEN', `${T.crates} crates in the back${T.crates < spec.crates ? ` (the van holds ${cap}; ${spec.crates - T.crates} stay behind)` : ''}. Now off the A10: any afrit.`, 4); toExit(); if (box) box.visible = false; }
-      else if (e.type === 'gone') { heat = 5; ctx.toast('WEG IS IE', `The ${spec.name} truck took ${X.e.id}. Kevin: "Bro..." Lampas heat +5.`, 3.6); release(); toExit(); }
+      else if (e.type === 'gone') { heat = 5; ctx.toast('WEG IS IE', `The ${spec.name} truck took ${X.e.id}. ${spec.who}: "${spec.id === 'abdavissies' ? '(whispers) Pity.' : 'Bro...'}" ${spec.gang} heat +5.`, 3.6); release(true); toExit(); } // (the escort drops back on its own)
+      else if (e.type === 'chaser') { const c = chaserCar(); if (c) { chCars[e.i] = c; c.r = road; c.tgt = { d: core.T.ch[e.i].d }; c.g.visible = true; paint(c.g, spec.paint || 0x333333); } ctx.toast('ACHTERVOLGER', `A ${spec.gang} car comes up behind you: it rams you, or cuts in ahead and brakes. Ram it off; hit its back half from the side and it spins out.`, 3.2); ctx.beep(330, 0.18, 'sawtooth', 0.05); }
+      else if (e.type === 'spun') { const c = chCars[e.i]; if (c) smoke(c.g, 0.9); ctx.beep(200, 0.3, 'sawtooth', 0.05); ctx.crash(9); }
       else if (e.type === 'police') { ctx.police(); return; }
     }
+    // the escort on its cars; a spun-out one goes back to the traffic once it is far behind
+    T.ch.forEach((C, k) => { const c = chCars[k]; if (!c) return; c.s = mod(C.s, road.L); c.vv = C.v; c.tgt.d = C.d; c.lane = C.mode === 'out' ? 9 : core.laneOf(C.d); rw.place(c); if (C.yaw) c.g.rotation.y += C.yaw; if ((C.mode === 'out' || C.mode === 'quit') && rw.ahead(road, R.s, c.s) < -220) freeCh(k); });
     if (car) { place(); tails(T.tell && T.tell.k === 'brake' ? (blink % 0.3 < 0.15 ? 3.4 : 2) : T.brake > 0 ? 3 : 1, T.tell && T.tell.k === 'swerve' ? T.tell.side : 0);
       R.aimCar = !R.aimT && onRoad && Math.abs(rw.ahead(road, R.s, car.s)) < 800 ? car : null; } // the sat-nav and the chevrons on the truck within 800 m
     if (R.aimT) { const XA = rw.EXITS.find((q) => q.e === R.aimT.exit), r = R.cur; if (r.kind === 'ring' && XA) { const sa = rw.afritS(r, XA); if (sa != null && rw.ahead(r, R.s, sa) < -120) toExit(); } }
   }
   function toExit() { const r = R.cur && R.cur.kind === 'ring' ? R.cur : road; if (!r) return; const q = rw.nextOn(r.dir, rw.ringS(r, R.s), 4).find((x) => x.d > 260 && x.X.ramps['afrit' + r.dir]); R.aimCar = null; R.aimT = q ? { exit: q.X.e } : null; }
   function hud() {
-    if (!core) return ''; const T = core.T, dist = car ? Math.max(0, rw.ahead(road, R.s, car.s) - HALF - 2.4) : 0, pct = Math.round(T.hp / spec.hp * 100), afr = Math.max(0, aU - T.s);
+    if (!core) return ''; const T = core.T, ra = car ? rw.ahead(road, R.s, car.s) : 0, dist = ra > 0 ? Math.max(0, ra - HALF - 2.4) : Math.min(0, ra + HALF + 2.4), /* (signed: 'achter je' once Eddy is past it; slice 1 clamped it to 0) */ pct = Math.round(T.hp / spec.hp * 100), afr = Math.max(0, aU - T.s);
     let h = `<div class="kp"><b>DOELWIT</b> ${spec.name} <b>${pct}%</b>${T.mode === 'gone' ? ' · <b>weg</b>' : T.mode === 'parked' || T.mode === 'stop' ? ' · <b>vluchtstrook</b>' : ` · ${fmtD(Math.abs(dist))}${dist < 0 ? ' achter je' : ''} · afrit ${X.e.id} over ${fmtD(afr)}`}</div><div class="bar"><i style="width:${pct}%;background:#f2c14e"></i></div>`;
-    if (T.tell && dist < 60) h += `<small class="kpt">${T.tell.k === 'brake' ? '⚠ REMLICHTEN' : `⚠ KNIPPERLICHT ${T.tell.side > 0 ? 'rechts' : 'links'}`}</small> `;
+    if (T.tell && dist > -5 && dist < 60) h += `<small class="kpt">${T.tell.k === 'brake' ? '⚠ REMLICHTEN' : `⚠ KNIPPERLICHT ${T.tell.side > 0 ? 'rechts' : 'links'}`}</small> `;
+    { const n = core.chasers(); if (n) h += `<small class="kpt">${n} achtervolger${n > 1 ? 's' : ''}</small> `; }
     if (T.crates || T.mode === 'parked') h += `<small>Kratten ${T.crates}/${T.n}${T.n < spec.crates ? ` (van holds ${cap})` : ''}</small> `;
     if (T.clock != null) { const c = Math.ceil(T.clock); h += `<br><span class="kpc">112 gebeld · ${c > 60 ? `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` : `0:${String(c).padStart(2, '0')}`}</span>`; }
     return h;
   }
   const loading = () => (core && core.T.mode === 'parked' && core.T.load > 0 && core.T.crates < core.T.n ? Math.min(1, core.T.load / KP.load) : null);
-  function result(why) { const T = core ? core.T : null; return { f: spec.f, name: spec.name, crates: T ? T.crates : 0, stopped: !!T && T.hp <= 0, hits: T ? T.hits : 0, hp: T ? T.hp : spec.hp, clock: T ? T.clock : null, gone: !!T && T.mode === 'gone', heat, why: why || '', spawned: !!core }; }
-  function end() { release(); if (box) { box.visible = false; } R.aimCar = null; R.aimT = null; out = true; }
+  function result(why) { const T = core ? core.T : null; return { f: spec.f, name: spec.name, fence: spec.fence, gang: spec.gang, spun: T ? T.ch.filter((C) => C.mode === 'spin' || C.mode === 'out').length : 0, crates: T ? T.crates : 0, stopped: !!T && T.hp <= 0, hits: T ? T.hits : 0, hp: T ? T.hp : spec.hp, clock: T ? T.clock : null, gone: !!T && T.mode === 'gone', heat, why: why || '', spawned: !!core }; }
+  function end() { release(); if (box) { box.visible = false; } R.aimCar = null; R.aimLabel = null; R.aimT = null; out = true; }
   // debug (design 2 section 6): spawn(m) m ahead in Eddy's lane, hit(hp), park() the van in the loading box
-  const debug = { spawn: (m = 25) => spawn(m, 'same', 0), /* (from standing: gas alone catches it) */ hit: (hp = 100) => { if (!core) return 'no truck'; pend.push(...core.hit(hp)); return core.T.hp; },
+  const debug = { spawn: (m = 25) => spawn(m, 'same', 0), /* (from standing: gas alone catches it) */ lane: (i) => { if (!core) return 'no truck'; core.T.d = core.T.dWant = LANES[i]; return LANES[i]; }, /* (a side view of the livery) */ hit: (hp = 100) => { if (!core) return 'no truck'; pend.push(...core.hit(hp)); return core.T.hp; },
     park: () => { const B = o.B && o.B(); if (!core || !core.T.box || !B) return 'not parked'; const T = core.T, sb = mod(T.box.s, road.L), p = rw.pos(road, sb, T.box.d), [wx, wz] = rw.wOf(p[0], p[1]), a = rw.at(road, sb), an = rw.anchor, h = Math.atan2(a.tx, a.tz) + (an ? an.d : 0);
       Object.assign(B, { x: wx, z: wz, h, hp: h, vh: h, v: 0, yr: 0 }); R.cur = road; R.s = sb; R.d = T.box.d; R.i = null; R.y = p[2]; prevD = null; qi = null; return { x: wx, z: wz }; },
-    get state() { return core ? { mode: core.T.mode, hp: core.T.hp, v: +core.T.v.toFixed(1), d: +core.T.d.toFixed(2), gap: car ? +(rw.ahead(road, R.s, car.s)).toFixed(1) : null, clock: core.T.clock, crates: core.T.crates, n: core.T.n, hits: core.T.hits, tell: core.T.tell && core.T.tell.k, afrit: X && X.e.id, toAfrit: Math.round(aU - core.T.s), van: { onRoad: dbg.onRoad, d: +(dbg.qd || 0).toFixed(2), v: +(dbg.vv || 0).toFixed(1) } } : null; } };
+    chasers: () => (core ? core.T.ch.map((C, k) => ({ mode: C.mode, plan: C.plan, hp: Math.round(C.hp), gap: +(C.s - core.T.s).toFixed(1), d: +C.d.toFixed(2), v: +C.v.toFixed(1), car: !!chCars[k] })) : null),
+    get state() { return core ? { spec: spec.id, ch: core.T.ch.length, mode: core.T.mode, hp: core.T.hp, v: +core.T.v.toFixed(1), d: +core.T.d.toFixed(2), gap: car ? +(rw.ahead(road, R.s, car.s)).toFixed(1) : null, clock: core.T.clock, crates: core.T.crates, n: core.T.n, hits: core.T.hits, tell: core.T.tell && core.T.tell.k, afrit: X && X.e.id, toAfrit: Math.round(aU - core.T.s), van: { onRoad: dbg.onRoad, d: +(dbg.qd || 0).toFixed(2), v: +(dbg.vv || 0).toFixed(1) } } : null; } };
   return { tick, hud, loading, result, end, spawn, debug, get core() { return core; }, get on() { return !!core; }, cap };
 }

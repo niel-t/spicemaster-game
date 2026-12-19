@@ -5,6 +5,7 @@
 // make the home market a little cheaper. Everything lives in state.econ, which main.js saves.
 // Later steps (blends, clients, machines, territory control, faction heat) build on this module.
 
+import { TRUCKS as KAPING_TRUCKS } from './kaping.js'; // (design 2) the kaping trucks: who tips, crates, price (pure data, no THREE)
 import { K, M, MOQ, BUY_STEPS } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 export const INGREDIENTS = [
   // id, name, base W/kg, daily supply in kg (null = unlimited), who controls it
@@ -256,7 +257,7 @@ export const IDEAS = [
   { id: 'spion', who: 'Monteur Mo', name: 'Spy module', text: 'Hide a little module in a machine you sell: it tells you about the next place you rob (a free floor plan).', hint: 'Mo knows tricks with wires. Steal something back first.' },
   { id: 'lampastips', who: 'Kevin', name: 'Lampas-tips', text: 'Kevin warns you a day before the Lampas strike back, and for W 3.000 makes your next retake raid a quiet night.', hint: 'Not every Lampas loves his job. Wait till they get angry.' },
 ];
-const KAPING_ODDS = 1 / 3, KAPING_CRATE = 75 * M; // (design 2) a kaping on about 1 market day in 3; The Russian's price for a Lampas crate (js/heist.js LOOT)
+const KAPING_ODDS = 1 / 3; // (design 2) a kaping on about 1 market day in 3; The Russian's price a crate is js/kaping.js TRUCKS fence (js/heist.js LOOT)
 const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 // Daily events (one may roll each market day; they change the clients' orders for that day)
@@ -916,7 +917,11 @@ export function createEconomy(deps) {
     for (let i = ok.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ok[i], ok[j]] = [ok[j], ok[i]]; }
     e.jobs = ok.slice(0, (has('koerier') ? 4 : 3) + (deps.extraJobs ? deps.extraJobs() : 0)).map((j, i) => ({ ...j, n: i, done: false }));
     // (design 2, kaping op de A10) at most one, on about 1 market day in 3, from Mengmeester with Oude Kaaswijk taken; its own seed, so the rest of the board rolls as before
-    if (state.district1 && rankI() >= 1 && rng32(hashStr(`kaping#${e.day}`))() < KAPING_ODDS) e.jobs.push({ kind: 'kaping', f: 'lampas', crates: 8, reward: 0, n: e.jobs.length, done: false, title: 'Kaping: Lampas truck on the A10', desc: `Kevin: "A Lampas Logistiek truck is on the ring by Kipkruidenkwartier, 8 crates of spice." Ram it until the driver gives up, load up behind it on the vluchtstrook, and get off the A10 through any afrit before the police come (60 s from the first hit). Counts as today's delivery run.` });
+    // slice 2: whose truck rotates among the open ones (Lampas; Noshgey once their nights open halfway through Act 2; Abdavissies halfway through Act 3), on the same seed's second draw
+    { const kr = rng32(hashStr(`kaping#${e.day}`)), open = [state.district1 && rankI() >= 1 && 'lampas', featOpen('a2nights', state) && 'noshgey', featOpen('a3nights', state) && 'abdavissies'].filter(Boolean);
+      if (open.length && kr() < KAPING_ODDS) { const T = KAPING_TRUCKS[open[Math.floor(kr() * open.length)]], esc = T.ch.length > 1 ? ' Two escort cars join at the first hit.' : T.ch.length ? ' Hurt it and they call a friend: a chaser car.' : '';
+        const say = { lampas: `Kevin: "A Lampas Logistiek truck is on the ring by Kipkruidenkwartier, 8 crates of spice."`, noshgey: `Shooki: "A Haverhaven truck, the Noshgey oat-milk lot, is on the ring. 10 crates of bio spice, bro."`, abdavissies: `De Fluisteraar: (whispers) "A Havenexpress truck leaves the docks today. 12 crates, nobody asked customs."` }[T.id];
+        e.jobs.push({ kind: 'kaping', f: T.id, truck: T.name, crates: T.crates, fence: T.fence * M, reward: 0, n: e.jobs.length, done: false, title: `Kaping: ${T.gang} truck on the A10`, desc: `${say} Ram it until the driver gives up, load up behind it on the vluchtstrook, and get off the A10 through any afrit before the police come (${T.clock} s from the first hit).${esc} Counts as today's delivery run.` }); } }
     e.event = null;
     if (r() < 0.35) { const ev = rp(EVENTS), bl = rp(BLENDS.filter(blendOpen)); e.event = { id: ev.id, text: ev.text(bl), vol: ev.vol, pay: ev.pay, only: ev.only, blend: ev.pay ? bl.id : null }; }
   }
@@ -997,7 +1002,7 @@ export function createEconomy(deps) {
     for (const j of e.jobs) {
       const cost = j.kind === 'deal' ? Math.round(price(j.ing, 'std') * (1 - j.off)) * j.kg : 0;
       const act = j.done ? '<b style="color:#070">DONE</b>' : j.kind === 'kaping' ? (j.run ? `<i>${j.run}</i>` : `<button class="b95" data-job="${j.n}">Rij uit</button>`) : j.kind === 'spoed' && j.run ? `<i>${j.run}</i>` : j.kind === 'spoed' ? `<button class="b95" data-job="${j.n}">Deliver (${Math.floor(blendOf(j.blend).kg)}/${j.kg} kg)</button>` : j.kind === 'deal' ? `<button class="b95" data-job="${j.n}">Buy for ${fmt(cost)}</button>` : j.kind === 'scout' ? '<i>Van map: Drive to Oude Kaaswijk</i>' : j.kind === 'machine' ? `<i>${(e.machines[j.machine] || 0) > 0 ? 'In stock. ' : 'Buy one on Kaasplaats, then '}drive to Oude Kaaswijk</i>` : '<i>Van map: remix raid</i>';
-      h += `<tr><td><b>${j.title}</b><br><small>${j.desc}</small></td><td>${j.kind === 'kaping' ? `${j.crates} hot crates<br><small>${fmt(KAPING_CRATE)} each</small>` : j.reward ? fmt(j.reward) : `save ${fmt(cost / (1 - j.off) * j.off)}`}</td><td>${act}</td></tr>`;
+      h += `<tr><td><b>${j.title}</b><br><small>${j.desc}</small></td><td>${j.kind === 'kaping' ? `${j.crates} hot crates<br><small>${fmt(j.fence || 75 * M)} each</small>` : j.reward ? fmt(j.reward) : `save ${fmt(cost / (1 - j.off) * j.off)}`}</td><td>${act}</td></tr>`;
     }
     h += '</table>';
     return h;
