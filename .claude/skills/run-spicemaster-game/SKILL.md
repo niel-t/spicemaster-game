@@ -23,7 +23,7 @@ node .claude/skills/run-spicemaster-game/driver.mjs --out /tmp/sme-shots state s
 Boots `browser-game/dev/saves/current-v2.json` (free play, day 2, W 25.000, Spekbuurt owned), prints a state line and
 writes `/tmp/sme-shots/home.png`. Boot is about 25 s; a recipe below takes 1-4 min (longer when other browsers run).
 
-Options: `--tablet` (OnePlus Pad 3, 1203x860, touch: the main platform) · `--phone` · `--hd` (deviceScaleFactor 2,
+Options: `--tablet` (OnePlus Pad 3, 1203x860, touch: the main platform) · `--tesla` (a Tesla centre screen: 1920x1200, touch, the in-car Chromium's UA with a `Tesla/` token, so `IS_TESLA` is on) · `--phone` · `--hd` (deviceScaleFactor 2,
 for screenshots a person will look at) · `--save <file>` · `--save fresh` (new game past Chapter 0 and the tutorial: W 0,
 no table, no joints) · `--save tutorial` (a new game that stops at Chapter 0's first line, Shooki's tutorial on: `talk`
 clicks through dialogue) · `--save none` (stays on the title screen) · `--out <dir>` · `--port <n>` · `--q <0-5>` (lock the
@@ -62,6 +62,7 @@ auto-quality step, see Gotchas; use `--q 0` for perf numbers and screenshots).
 | `weather:ID` | `S.world.debugSet(ID)`: today's weather (`zon` `bewolkt` `motregen` `buien` `storm` `mist` `vorst` `sneeuw` `hitte`); rain and shadows change the frame cost, tomorrow rolls again |
 | `quality:N\|auto` | `S.autoQ.lock(N)` / free it |
 | `snapshot:FILE` | `writeSave()` + `S.save.export()` to `<out>/FILE` (or an absolute path): a later `--save FILE`. In a raid the write is refused and you get the last save (`fresh:false`). A save taken in a district (De Peperpijp...) loads at home: drive there again |
+| `pad:SPEC[,MS\|SECg]` | a scripted **standard-mapping gamepad** (Xbox layout): an init script wraps `navigator.getGamepads`, so the game's own polling (`js/input.js`, `js/bikes.js`) reads it. The first `pad:` plugs it in (`gamepadconnected`); before that the browser's own list, so no other step changes. SPEC = names joined by `+`: buttons `a b x y lb rb lt rt back start l3 r3 home up down left right`, axes `lx ly rx ry`, each `=VALUE` (default 1; axes -1..1, y + = down); `*N` repeats a tap. No hold = a tap (two frames down, two up); `MS` wall ms; `SECg` game s. `pad:a` · `pad:down*3` · `pad:lt=1,800` · `pad:lx=-0.6,1g` · `pad:rt+lx=0.5,2g` (gas and steer). `pad:on` / `pad:off` plug it in / out; `pad:?` prints the input mode, the open menu (`overlay()`) and the D-pad focus. Each tap prints the menu, focus and Eddy's x,z (and `v` while riding) |
 | `repl` | more steps from stdin, one per line, `quit` ends; each line ends with an `ok` line (wait for it) |
 
 ### Gameplay recipes (all run as shown)
@@ -116,6 +117,12 @@ node .claude/skills/run-spicemaster-game/driver.mjs --tablet --out /tmp/sme-shot
 Long runs: start them with `setsid` (`setsid node ... repl < fifo > log 2>&1 &`); a plain background job or a tool's
 shell dies at 30 min. A container restart wipes the browser profile and scratch saves alike: `snapshot:` to a durable
 path often, and resume with `--save` that file.
+
+Controller only (no keys, no taps): walk, the PC with the D-pad and A, scroll a long window with the right stick, close with B, the van on the pedals:
+```bash
+node .claude/skills/run-spicemaster-game/driver.mjs --out /tmp/sme-shots ready pad:on pad:lx=0.8,1g pad:rb pad:down pad:a pad:ry=1,1500 shot:pad-pc pad:b 'eval:(S.player.position.set(0,0,-4), S.driveOof(), 1)' pad:rt+lx=0.4,2g pad:? shot:pad-van
+```
+Pad buttons (`js/input.js` header): A interact/confirm · B back · X reload · Y switch · RT attack · LB/L3 sprint · RB map · D-pad menus/slots, ▼ inventory · Start pause · Back restart (street: Shmokia) · right stick aim / zoom / scroll. Missions: LT held grenade (right stick aims) · LT+Y type · B plate or parking app · R3 night vision. Driving: RT gas · LT brake · left stick steer · A out · B horn · X cruise · ▲▼ cruise speed · Y banana · RB camera.
 
 ### Balance without a browser
 ```bash

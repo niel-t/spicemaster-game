@@ -683,7 +683,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (sm) { van.position.set(sm.x, 0, sm.z); van.rotation.set(0, sm.h - Math.PI / 2, 0); } else { van.position.copy(deps.oof.position); van.rotation.copy(deps.oof.rotation); }
       deps.fiets.mount(veh); document.body.classList.add('ritting'); hudEl.style.display = 'block'; crashT = 0;
       if (sm) { ev('start', { to: o.to }); placeOnRing(R.trip ? R.trip.from : sm.from || exitFor(o.fromKey || 'home'), sm); return; }
-      { const hint = document.querySelector('#fts .hint'); if (hint) hint.innerHTML = '<b>W</b> gas · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>C</b> cruise <b>+</b><b>−</b> · <b>B</b> banaan · <b>H</b> claxon'; }
+      { const hint = document.querySelector('#fts .hint'); if (hint) hint.innerHTML = '<span class="ctl-mouse"><b>W</b> gas · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>C</b> cruise <b>+</b><b>−</b> · <b>B</b> banaan · <b>H</b> claxon</span><span class="ctl-pad"><b>RT</b> gas · <b>LT</b> remmen · <b>L</b> sturen · <b>X</b> cruise <b>▲</b><b>▼</b> · <b>Y</b> banaan · <b>B</b> claxon · <b>RB</b> camera</span>'; } // and the pad's (controller pass)
       const B = deps.buurt(); if (B) B.setPoint(deps.exit.x, deps.exit.z, 'Eddylaan · naar de A10');
       if (!o.skipStreet) deps.toast(`${o.from} → ${o.to}`, `Pull out and drive <b>east</b> to the end of the street: the <b>Eddylaan</b> (80) takes you to the <b>A10</b>${R.trip && R.trip.exit.street ? `, afrit ${R.trip.exit.id}` : `, then the <b>${R.route.a}</b>`}.${o.mission ? ' ' + o.mission : ''}`, 4.8);
       deps.snapCam(); ev('start', { to: o.to });

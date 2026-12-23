@@ -10,12 +10,17 @@
 const mq = (q) => { try { return matchMedia(q).matches; } catch (e) { return false; } };
 const UA = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
 const IPAD_DESKTOP_UA = /Macintosh/.test(UA) && (navigator.maxTouchPoints || 0) > 1; // iPadOS pretends to be a Mac
-export const IS_TOUCH_DEVICE = (mq('(pointer: coarse)') && !mq('(pointer: fine)')) || /Android|iPhone|iPad|iPod|Mobile/i.test(UA) || IPAD_DESKTOP_UA;
+// a Tesla's centre screen (controller pass): the in-car browser is Chromium on Linux, its UA has X11 and a "Tesla/<firmware>" token (older
+// cars "QtCarBrowser"), and it may not report a coarse pointer. It is a big landscape touch screen on car hardware: treat it as a tablet
+// (touch controls until a pad is used, no 4x MSAA target, 1024 shadows), not as a desktop PC.
+export const IS_TESLA = /\bTesla\/|QtCarBrowser/.test(UA);
+export const IS_TOUCH_DEVICE = (mq('(pointer: coarse)') && !mq('(pointer: fine)')) || /Android|iPhone|iPad|iPod|Mobile/i.test(UA) || IPAD_DESKTOP_UA || IS_TESLA;
 const shortSide = () => Math.min(screen.width || innerWidth, screen.height || innerHeight);
 export const IS_PHONE = IS_TOUCH_DEVICE && shortSide() < 600;
 export const IS_TABLET = IS_TOUCH_DEVICE && !IS_PHONE;
 document.documentElement.classList.toggle('dev-phone', IS_PHONE);
 document.documentElement.classList.toggle('dev-tablet', IS_TABLET);
+document.documentElement.classList.toggle('dev-tesla', IS_TESLA);
 
 // ------------------------------------------------------------------ camera: portrait keeps a usable width of street
 // The street camera is a fixed vertical field of view, so a phone held upright (aspect ~0.46) would see a strip
@@ -86,6 +91,7 @@ export function createAutoQuality(renderer, post) {
 // ------------------------------------------------------------------ words: Shooki's cards name the touch buttons on a touch screen
 export const isTouchUI = () => document.body.classList.contains('touch');
 export function touchWords(html) {
+  if (html && document.body.classList.contains('pad')) return padWords(html);
   if (!html || !isTouchUI()) return html;
   return String(html)
     .replace(/<b>WASD<\/b> \(or the arrow keys\)/g, 'your <b>left thumb</b>').replace(/<b>WASD<\/b>/g, '<b>left thumb</b>')
@@ -97,4 +103,20 @@ export function touchWords(html) {
     .replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap')
     .replace(/\b([Pp])ress E\b/g, (m, p) => (p === 'P' ? 'Tap' : 'tap') + ' ACTIE').replace(/\bE grabs\b/g, 'ACTIE grabs').replace(/ N: night vision\./g, ' NACHTZICHT: night vision.').replace(/\bPress R\b/g, 'Tap RELOAD').replace(/\(Shift\)/g, '(the SPRINT button)').replace(/\bPress I\b/g, 'Tap INV') // plain-text keys: tutorial chips, raid objectives, death tips, toasts (playtest U4); the heist banner's bare "E grabs" and "N:" too (playtest 2026-12-09, section 4)
     .replace(/ \(<b>1<\/b>\)/g, ''); // "holstered (1)": on touch SLAAN draws and the stick tucks itself away (playtest U4)
+}
+
+// ------------------------------------------------------------------ words: the same texts with the controller's buttons (js/input.js, controller pass)
+export function padWords(html) {
+  return String(html)
+    .replace(/<b>Mouse<\/b> aims, <b>click<\/b> or <b>F<\/b> attacks/g, 'The <b>right stick</b> aims, <b>RT</b> attacks').replace(/<b>1 2 3<\/b> weapons/g, '<b>D-pad ◀ ▲ ▶</b> or <b>Y</b> weapons')
+    .replace(/<b>W<\/b> gas, <b>S<\/b> brake and reverse, <b>A D<\/b> steer, <b>H<\/b> horn/g, '<b>RT</b> gas, <b>LT</b> brake and reverse, the <b>left stick</b> steers, <b>B</b> horn')
+    .replace(/<b>WASD<\/b> \(or the arrow keys\)/g, 'the <b>left stick</b>').replace(/<b>WASD<\/b>/g, '<b>left stick</b>')
+    .replace(/<b>Shift<\/b>/g, '<b>LB</b>').replace(/\(Shift\)/g, '(LB)')
+    .replace(/<b>E<\/b>/g, '<b>A</b>').replace(/\(E\)/g, '(A)').replace(/\b([Pp])ress E\b/g, '$1ress A').replace(/\bE grabs\b/g, 'A grabs')
+    .replace(/<b>Esc<\/b>/g, '<b>B</b>').replace(/\bEsc to\b/g, 'B to')
+    .replace(/<b>T<\/b>/g, '<b>BACK</b>').replace(/<b>N<\/b> for night vision/g, '<b>R3</b> for night vision').replace(/ N: night vision\./g, ' R3: night vision.')
+    .replace(/<b>R<\/b>/g, '<b>X</b>').replace(/\bPress R\b/g, 'Press X').replace(/<b>F<\/b>/g, '<b>RT</b>').replace(/<b>Backspace<\/b>/g, '<b>BACK</b>').replace(/\bPress I\b/g, 'Press ▼').replace(/<b>H<\/b>/g, '<b>B</b>')
+    .replace(/<b>mouse wheel<\/b> zoom/g, '<b>right stick</b> zoom').replace(/\bClick <b>Next<\/b>/g, 'Press <b>Y</b> for <b>Next</b>').replace(/ \(<b>1<\/b>\)/g, ' (<b>◀</b>)')
+    .replace(/\(E to /g, '(A to ').replace(/\bE on each\b/g, 'A on each').replace(/\bE to get (out|in)\b/g, 'A to get $1').replace(/\bE get out\b/g, 'A get out')
+    .replace(/\bClick\b/g, 'Pick').replace(/\bclick\b/g, 'pick');
 }

@@ -3,8 +3,10 @@
 // so every screen (story, PC, shop, kluis, missions) keeps one input path. Analog movement and twin-stick aim
 // go through `virt`, which main.js and mission.js read every frame.
 //
-// Controller: left stick move · right stick aim (missions) · RT attack · A interact / grab / confirm · B back
-//             X or LT reload · Y switch weapon · LB / L3 sprint · RB map · D-pad menus (or weapon slots) · Start pause · Back restart
+// Controller: left stick move · right stick aim (missions), zoom (street), scroll (menus) · RT attack · A interact / grab / confirm · B back
+//             X reload · Y switch weapon · LB / L3 sprint · RB map · D-pad menus (or weapon slots, ▼ inventory) · Start pause · Back restart (street: the Shmokia)
+//             missions: LT held = grenade (right stick aims, let go throws; no grenades: reload) · LT + Y grenade type · B spare plate (or the parking app) · R3 night vision
+//             driving: RT gas · LT brake / reverse · left stick steer (js/bikes.js reads them analogue) · A get out · B horn · X cruise · ▲ ▼ cruise speed · Y banana · RB camera
 // Touch:      left thumb move · right thumb aim (missions; push past the ring to fire) · ACTIE · SLAAN · RELOAD · WISSEL
 //             GRANAAT (hold, drag to aim, let go to throw) · ▸ grenade type · PLAAT (spare plate) · NACHTZICHT
 //             SPRINT (toggle) · KAART · INV · OPNIEUW · II (pause)
@@ -12,6 +14,7 @@
 export const virt = { mx: 0, mz: 0, aim: null, nade: null }; // analog movement (-1..1, screen relative) and aim angle (rotation.y) or null
 let mode = 'mouse'; // last device used: 'mouse' (keyboard + mouse), 'pad' or 'touch'
 import { GFX_LABEL } from './post.js';
+import { IS_TESLA } from './mobile.js';
 let paused = false, ctx = null, pausedAt = 0;
 const listeners = [];
 export const inputMode = () => mode;
@@ -21,36 +24,39 @@ function setMode(m) { if (m === mode) return; mode = m; releaseAll(); document.b
 
 // ------------------------------------------------------------------ button glyphs per device
 const GLYPH = {
-  pad: { E: 'A', F: 'RT', R: 'X', Tab: 'Y', Esc: 'B', Backspace: 'BACK', M: 'RB', I: 'START', Shift: 'LB', Enter: 'A', N: 'Y', J: 'A', '1': '◀', '2': '▲', '3': '▶', skip: 'A' },
+  pad: { E: 'A', F: 'RT', R: 'X', Tab: 'Y', Esc: 'B', Escape: 'B', Backspace: 'BACK', M: 'RB', I: '▼', Shift: 'LB', Enter: 'A', N: 'Y', J: 'A', '1': '◀', '2': '▲', '3': '▶', skip: 'A', G: 'LT', Q: 'LT+Y', H: 'B', V: 'R3', B: 'B', T: 'BACK', C: 'X' }, // I was START: the inventory is D-pad ▼ (controller pass)
   touch: { G: 'GRANAAT', Q: '▸', H: 'PLAAT', B: 'TIK', T: 'SHMOKIA', V: 'NACHTZICHT', E: 'ACTIE', F: 'SLAAN', R: 'RELOAD', Tab: 'WISSEL', Esc: '✕', Backspace: 'OPNIEUW', M: 'KAART', I: 'INV', Shift: 'SPRINT', Enter: 'TIK', N: 'TIK', J: 'TIK', skip: 'TIK' },
   mouse: { Esc: 'ESC', Enter: 'ENTER', skip: 'E / SPACE / CLICK' },
 };
 export function glyph(k) { return (GLYPH[mode] && GLYPH[mode][k]) || GLYPH.mouse[k] || k; }
 const CTL = {
-  pad: 'Left stick move · Right stick aim · RT attack · A grab / throw · X reload · Y switch · LB sprint · Back restart',
+  pad: 'Left stick move · Right stick aim · RT attack · A grab / throw · X reload · Y switch · LT grenade · B plate · LB sprint · Back restart',
   touch: 'Left thumb move · Right thumb aim, push past the ring to fire · ACTIE grab / throw · RELOAD · WISSEL · OPNIEUW',
   mouse: 'Mouse aim · click / F attack · E grab / throw · 1 · 2 · 3 / wheel weapons · R reload · Shift sprint · I inventory · Backspace restart',
 };
 // all three lines, the body class shows the one for the device in hand: the raid title banner is written once, and a key or tap a moment later must not leave the wrong one up (playtest U4)
 export function controlsLine() { return Object.entries(CTL).map(([m, t]) => `<span class="ctl-${m}">${t}</span>`).join(''); }
-{ const st = document.createElement('style'); st.textContent = 'body.touch .ctl-mouse,body.touch .ctl-pad,body.pad .ctl-mouse,body.pad .ctl-touch,body:not(.touch):not(.pad) .ctl-touch,body:not(.touch):not(.pad) .ctl-pad{display:none}'; document.head.appendChild(st); }
+{ const st = document.createElement('style'); st.textContent = 'body.touch .ctl-mouse,body.touch .ctl-pad,body.pad .ctl-mouse,body.pad .ctl-touch,body:not(.touch):not(.pad) .ctl-touch,body:not(.touch):not(.pad) .ctl-pad{display:none}' +
+  'html.dev-tesla body.pad #help,html.dev-tesla body.pad #prompt{font-size:17px}html.dev-tesla body.pad #fts .hint{font-size:17px;padding:7px 16px}html.dev-tesla body.pad #fts .hint b{min-width:22px}'; document.head.appendChild(st); } // a car screen is read from arm\'s length: bigger pad hints (controller pass)
 
 // ------------------------------------------------------------------ synthetic keys (the same events the keyboard sends)
 // again(code): one more keydown while the key stays held (gameplay audit R3). Touch and pad fire used to be press() taps, a keydown
 // and a keyup every 0.12 s (pad 0.16 s): the keyup let go of the trigger at once, so an automatic never reached its hold-to-fire
 // path (js/mission.js) and fired 7.7 rounds a second on touch and 6 on a pad against 12-13.7 with a mouse. Now F is held while the
 // thumb (or RT) is past the ring, and again() pulls a semi-automatic's trigger at the old rate.
-function again(code) { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true })); }
-function press(code) { const o = { code, key: code, bubbles: true, cancelable: true }; window.dispatchEvent(new KeyboardEvent('keydown', o)); window.dispatchEvent(new KeyboardEvent('keyup', o)); }
+// key: on a pad, what a real keyboard puts in e.key (the chapter card reads e.key: 'KeyE' never closed it from a pad, controller pass); touch keeps its old events
+const keyOf = (c) => (mode !== 'pad' ? c : /^Key[A-Z]$/.test(c) ? c[3].toLowerCase() : /^Digit\d$/.test(c) ? c[5] : { Space: ' ', Equal: '=', Minus: '-', ShiftLeft: 'Shift', ShiftRight: 'Shift' }[c] || c);
+function again(code) { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: keyOf(code), bubbles: true, cancelable: true })); }
+function press(code) { const o = { code, key: keyOf(code), bubbles: true, cancelable: true }; window.dispatchEvent(new KeyboardEvent('keydown', o)); window.dispatchEvent(new KeyboardEvent('keyup', o)); }
 const held = new Set();
 function hold(code, on) {
   if (on === held.has(code)) return;
   if (on) held.add(code); else held.delete(code);
-  window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: code, bubbles: true, cancelable: true }));
+  window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: keyOf(code), bubbles: true, cancelable: true }));
 }
 function releaseAll() {
   for (const c of [...held]) hold(c, false);
-  virt.mx = virt.mz = 0; virt.aim = null; sprintOn = false; fireHeld = false;
+  virt.mx = virt.mz = 0; virt.aim = null; virt.nade = null; sprintOn = false; fireHeld = false;
   for (const s of sticks) s.reset && s.reset();
   updateTouchButtons && updateTouchButtons();
 }
@@ -64,7 +70,7 @@ function overlay() {
   const st = ctx.state;
   if (st.step === 'title' && shown($('title'))) return $('title');
   const gd = $('guide'); if (shown(gd) && gd.classList.contains('ask')) return gd; // "Skip all of Shooki's lessons?": the D-pad picks Yes / Keep going (TUT-1)
-  for (const id of ['nieuwcard', 'ovz', 'bzov', 'nvInv', 'shop', 'pc', 'shmokia', 'ksview']) if (shown($(id))) return $(id);
+  for (const id of ['nieuwcard', 'ovz', 'bzov', 'nvInv', 'shop', 'pc', 'shmokia', 'ksview', 'vhcard', 'cjibPost', 't10card', 'smePlat', 'inricht']) if (shown($(id))) return $(id); // the chapter / ending card, the CJIB letters, the Top 10, the plattegrond and Inrichten had no D-pad focus: their buttons could not be reached from a pad (controller pass)
   const dl = $('dialogue'); if (shown(dl) && dl.querySelector('button')) return dl; // a choice box
   return null;
 }
@@ -78,7 +84,8 @@ function padY() {
   return false;
 }
 function padSkip() { const g = $('guide'), k = shown(g) && !g.classList.contains('ask') ? g.querySelector('.g-skip') : null; if (k && shown(k)) { k.click(); return true; } return false; }
-const focusables = (root) => [...root.querySelectorAll('button, [data-pin], .icon, [data-t]')].filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+// [data-ksel]: the inventory's slots and rugzak cells, .gsR: the pawnshop's rows (divs: a pad could open both screens but pick nothing, controller pass)
+const focusables = (root) => [...root.querySelectorAll('button, [data-pin], .icon, [data-t], [data-ksel], .gsR')].filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
 function setFocus(el) {
   if (focusEl) focusEl.classList.remove('sme-focus');
   focusEl = el;
@@ -97,6 +104,17 @@ function ensureFocus(root) {
   }
   const skip = (el) => ['pcclose', 'shopclose'].includes(el.id) || el.classList.contains('start');
   setFocus(list.find((el) => el.dataset.t === 'cont' || el.dataset.t === 'no' || el.classList.contains('g-no') || el.dataset.p === 'resume' || el.dataset.p === 'back') || list.find((el) => !skip(el)) || list[0]);
+}
+// the right stick scrolls a menu: the scroll box round the focused button, else the menu's biggest one (a Dagrapport or a Krant is mostly text, no buttons to walk to)
+let scrollBox = null, scrollKey = null;
+function scrollMenu(root, dy, dt) {
+  const k = root.id + '|' + (focusEl ? focusEl.className + focusEl.textContent.length : '');
+  if (k !== scrollKey || !scrollBox || !root.contains(scrollBox)) {
+    scrollKey = k; scrollBox = null; const can = (el) => el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+    for (let el = focusEl; el && el !== root.parentElement; el = el.parentElement) if (can(el)) { scrollBox = el; break; }
+    if (!scrollBox) { let best = 0; for (const el of [root, ...root.querySelectorAll('div, section, ul, table')]) if (el.clientHeight > best && can(el)) { best = el.clientHeight; scrollBox = el; } }
+  }
+  if (scrollBox) scrollBox.scrollTop += dy * 1100 * dt;
 }
 function nav(dx, dy) {
   const root = overlay(); if (!root) return; const list = focusables(root); if (!list.length) return;
@@ -168,7 +186,7 @@ addEventListener('keydown', (e) => {
 }, true);
 
 // ------------------------------------------------------------------ gamepad
-const PAD = { b: [], pb: [], lx: 0, ly: 0, rx: 0, ry: 0, navArm: true, navT: 0, rep: {}, fireT: 0 };
+const PAD = { b: [], pb: [], lx: 0, ly: 0, rx: 0, ry: 0, navArm: true, navT: 0, rep: {}, fireT: 0, zoomT: 0, mv: null };
 const DEAD = 0.22;
 function dz(x, y) { const m = Math.hypot(x, y); if (m < DEAD) return [0, 0, 0]; const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; return [x * k, y * k, Math.min(1, (m - DEAD) / (1 - DEAD))]; }
 let padIdx = -1;
@@ -181,6 +199,7 @@ function getPad() {
   return null;
 }
 function pollPad(dt) {
+  PAD.n = (PAD.n || 0) + 1; // polls, for the driver's pad: taps (a tap lasts until the game has read it twice)
   const gp = getPad(); if (!gp) { if (mode === 'pad' && held.size) releaseAll(); return; }
   const bt = (i) => { const b = gp.buttons[i]; return !!b && (b.pressed || b.value > 0.5); };
   PAD.pb = PAD.b; PAD.b = gp.buttons.map((_, i) => bt(i));
@@ -192,7 +211,7 @@ function pollPad(dt) {
   const ov = overlay(), st = ctx.state, m = ctx.getMission();
   ensureFocus(ov);
   // menus: D-pad / left stick move the focus (re-armed by returning to neutral, then auto-repeat), A clicks, B goes back
-  const dir = PAD.b[12] ? [0, -1] : PAD.b[13] ? [0, 1] : PAD.b[14] ? [-1, 0] : PAD.b[15] ? [1, 0] : lm > 0.55 ? (Math.abs(lx) > Math.abs(ly) ? [Math.sign(lx), 0] : [0, Math.sign(ly)]) : null;
+  const dir = PAD.b[12] ? [0, -1] : PAD.b[13] ? [0, 1] : PAD.b[14] ? [-1, 0] : PAD.b[15] ? [1, 0] : lm > 0.55 && !(ov && ov.id === 'inricht') ? (Math.abs(lx) > Math.abs(ly) ? [Math.sign(lx), 0] : [0, Math.sign(ly)]) : null;
   if (ov && ov === $('title')) {
     virt.mx = virt.mz = 0; if (focusEl) setFocus(null);
     const vd = dir && dir[1] !== 0 ? dir[1] : 0;
@@ -212,25 +231,43 @@ function pollPad(dt) {
     if (edge(9) && paused) setPaused(false);
     if (edge(2) || edge(3)) { if (st.step === 'title') press('KeyN'); else if (edge(3)) padY(); } // X / Y on the title: New Game; Y elsewhere: Shooki's Next (a PC lesson)
     if (edge(8)) padSkip();
+    if (ry) scrollMenu(ov, ry, dt);
+    if (ov.id === 'inricht') { const a = lm > 0.55 ? (Math.abs(lx) > Math.abs(ly) ? (lx > 0 ? 'ArrowRight' : 'ArrowLeft') : ly > 0 ? 'ArrowDown' : 'ArrowUp') : null; if (a && a !== PAD.mv) press(a); PAD.mv = a; } // Inrichten: the D-pad picks a piece, the left stick pushes it one square a push (its arrow keys)
     return;
   }
   // in the world
   virt.mx = lx; virt.mz = ly;
+  const inM = !!(m && m.active), ride = document.body.classList.contains('riding'), lt = PAD.b[6];
+  if (ride) { // at the wheel or on the bike: RT / LT / the left stick are js/bikes.js's analogue pedals and wheel; the buttons are the drive's keys
+    virt.aim = null; hold('KeyF', false); hold('ShiftLeft', PAD.b[4] || PAD.b[10]); // LB: stand on the pedals (the bike)
+    if (edge(0)) press('KeyE'); if (st.inDialogue) return;
+    if (edge(1)) press('KeyH'); if (edge(2)) press('KeyC'); if (edge(3)) press('KeyB'); if (edge(5)) press('KeyV'); // horn · cruise · banana · camera
+    if (edge(12)) press('Equal'); if (edge(13)) press('Minus'); // cruise speed +5 / -5
+    if (edge(9)) setPaused(true);
+    return;
+  }
   virt.aim = rm > 0.35 ? Math.atan2(rx, ry) : null;
   hold('ShiftLeft', PAD.b[4] || PAD.b[10]);
   if (edge(0)) press('KeyE');
-  if (st.inDialogue) { hold('KeyF', false); return; }
+  if (st.inDialogue) { hold('KeyF', false); hold('KeyG', false); return; }
   const rt = PAD.b[7];
   hold('KeyF', !!rt); // RT held: an automatic fires at its own rate (gameplay audit R3)
   if (rt && !PAD.pb[7]) PAD.fireT = 0.3; else if (rt && (PAD.fireT -= dt) <= 0) { again('KeyF'); PAD.fireT = 0.16; } // a semi-automatic: another pull, as before
-  if (edge(2) || edge(6)) press('KeyR');
-  if (edge(3) && !padY()) press('Tab');
+  const tk = inM && m.touchKit, live = inM && !(m.frozen && m.frozen());
+  if (live && tk && (tk.nades || held.has('KeyG'))) { // a mission with grenades: LT held is G, the right stick aims the throw like the touch drag (1.5-9 m), let go throws; Y while it is held picks the type
+    if (lt && !PAD.pb[6]) virt.nade = null;
+    hold('KeyG', !!lt); virt.nade = lt && rm > 0.2 ? { a: Math.atan2(rx, ry), m: rm } : null;
+    if (lt && edge(3)) press('KeyQ');
+  } else { hold('KeyG', false); if (edge(6)) press('KeyR'); }
+  if (edge(2)) press('KeyR');
+  if (edge(3) && !(lt && held.has('KeyG')) && !padY()) press('Tab');
   if (edge(5)) press('KeyM');
-  if (edge(8) && ((m && m.active) || !padSkip())) press('Backspace');
+  if (edge(8) && (inM || !padSkip())) press(inM ? 'Backspace' : 'KeyT'); // Back: a mission's restart; on the street the Shmokia
   if (edge(9)) setPaused(true);
-  if (edge(1)) press('Escape');
+  if (edge(1)) press(live && tk && tk.park ? 'KeyB' : live && tk && tk.plate ? 'KeyH' : 'Escape'); // B: the parking app while the meter runs, else a spare plate, else back
+  if (edge(11) && inM) press('KeyV'); // R3: night vision
   if (edge(14)) press('Digit1'); if (edge(12)) press('Digit2'); if (edge(15)) press('Digit3'); if (edge(13)) press('KeyI');
-  void m;
+  if (!inM && Math.abs(ry) > 0.5 && rm > 0.5 && Math.abs(ry) > Math.abs(rx)) { if ((PAD.zoomT -= dt) <= 0) { PAD.zoomT = 0.18; dispatchEvent(new WheelEvent('wheel', { deltaY: ry > 0 ? 100 : -100 })); } } else PAD.zoomT = 0; // the street: the right stick zooms (the mouse wheel's steps)
 }
 
 // ------------------------------------------------------------------ touch
@@ -397,7 +434,7 @@ export function initInput(c) {
   ctx = c;
   document.body.appendChild(pauseEl); pauseEl.style.display = 'none';
   setupTouch();
-  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) setMode('touch');
+  if ((matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) || IS_TESLA) setMode('touch'); // a Tesla screen may report a fine pointer: start on touch, the first pad button switches (controller pass)
   let last = performance.now();
   const loop = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; try { pollPad(dt); updateTouchUI(dt); if (mode !== 'pad' && focusEl) setFocus(null); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

@@ -1228,6 +1228,7 @@ export function initMission(ctx) {
   let bannerT = 0, introBan = false; // introBan: the raid's opening title card is up (the touch buttons step back, see below)
   let banArgs = null;
   function banner(a, b, t = 3, raw = '') { banArgs = [a, b, raw]; introBan = false; bannerEl.innerHTML = `<div class="b1">${a}</div><div class="b2">${touchWords(b || '')}${raw}</div>`; bannerEl.style.opacity = 1; bannerT = t; }
+  onInputMode(() => { try { hud(); } catch (e) { /* before the first raid */ } }); // the weapon labels name the pad's D-pad (controller pass)
   onInputMode(() => { if (bannerT > 0 && banArgs) { const ib = introBan; banner(banArgs[0], banArgs[1], bannerT, banArgs[2]); introBan = ib; } }); // a banner drawn while a key was the last input kept "E grabs" after the next tap (playtest 2026-12-10 U7)
   // low ammo (gameplay audit R8): amber at a quarter of the magazine, red when empty, one click as it turns amber; on touch also
   // a big counter above the aim stick, where the firing thumb is (the weapon chip is on the other side of the screen)
@@ -1304,14 +1305,14 @@ export function initMission(ctx) {
     ammoEl.className = 'on' + (h.ammo <= 0 ? ' out' : low ? ' low' : ''); ammoEl.innerHTML = P.rl ? '<small>RELOAD</small>' : `${h.ammo}<small>/${mag}</small>`;
   }
   function gunLabel(n) {
-    const h = P.guns[n - 2]; if (!h) return `[${n}] —`;
+    const h = P.guns[n - 2], g = inputMode() === 'pad' ? glyph(String(n)) : n; if (!h) return `[${g}] —`; // the pad: the D-pad arrow for the slot
     const on = P.slot === n;
-    return `[${n}] ${WD[h.id].name}${quiet(h.id) ? ' (S)' : ''} <em style="font-style:normal;color:${ammoTone(h)}">${h.ammo}</em>/${WD[h.id].mag}${WD[h.id].cal ? ` <span style="color:#c9ae86">+${poolOf(h.id)}</span>` : ''}` + (on && P.rl ? ` <span style="color:${P.rl.jam ? '#ff4a5a' : '#b9d46e'}">${P.rl.jam ? 'VASTGELOPEN' : 'HERLADEN'}</span>` : on && h.ammo <= 0 ? ` <span style="color:#ff4a5a">${poolOf(h.id) ? 'LEEG · ' + glyph('R') : 'LEEG · ' + glyph(inputMode() === 'touch' ? 'E' : 'F') + ' TO THROW'}</span>` : '');
+    return `[${g}] ${WD[h.id].name}${quiet(h.id) ? ' (S)' : ''} <em style="font-style:normal;color:${ammoTone(h)}">${h.ammo}</em>/${WD[h.id].mag}${WD[h.id].cal ? ` <span style="color:#c9ae86">+${poolOf(h.id)}</span>` : ''}` + (on && P.rl ? ` <span style="color:${P.rl.jam ? '#ff4a5a' : '#b9d46e'}">${P.rl.jam ? 'VASTGELOPEN' : 'HERLADEN'}</span>` : on && h.ammo <= 0 ? ` <span style="color:#ff4a5a">${poolOf(h.id) ? 'LEEG · ' + glyph('R') : 'LEEG · ' + glyph(inputMode() === 'touch' ? 'E' : 'F') + ' TO THROW'}</span>` : '');
   }
   function hud() {
     const wbox = $('weapon');
     if (wbox) wbox.style.visibility = M.active ? 'hidden' : 'visible';
-    if (wbox && state.kit.includes('maboota')) wbox.innerHTML = `<span style="color:${state.armed ? '#e8a33d' : '#888'}">[1] MABOOTA</span><br><span style="color:#888;font-size:.8em">[I] INVENTORY</span>`;
+    if (wbox && state.kit.includes('maboota')) wbox.innerHTML = `<span style="color:${state.armed ? '#e8a33d' : '#888'}">[${inputMode() === 'pad' ? glyph('1') : 1}] MABOOTA</span><br><span style="color:#888;font-size:.8em">[${inputMode() === 'pad' ? glyph('I') : 'I'}] INVENTORY</span>`;
     const on = M.active; document.body.classList.toggle('inraid', !!on); document.body.classList.toggle('visiting', !!on && !!VISIT); hudEl.style.display = scoreEl.style.display = grainEl.style.display = scanEl.style.display = on ? 'block' : 'none';
     mapEl.style.display = on && LV && LV.minimap && !ARR ? 'block' : 'none'; parkUi();
     if (!on) return;
@@ -3173,7 +3174,7 @@ export function initMission(ctx) {
   const nadeSel = () => { if (!state.nades[state.nadeSel]) state.nadeSel = NADE_ORDER.find((k) => state.nades[k] > 0) || 'he'; return state.nadeSel; };
   function nadeHud() { const k = nadeSel(), n = state.nades[k] | 0; return NADE_ORDER.some((t) => state.nades[t]) ? ` <span style="color:#e9d8b8;font-size:12px">[G] ${NADES[k].name} ×${n}</span>` : ''; }
   const nadeRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.8, depthWrite: false })); nadeRing.rotation.x = -Math.PI / 2; nadeRing.visible = false;
-  function nadeTarget() { const N = inputMode() === 'touch' && virt.nade; if (N) return player.position.clone().add(new THREE.Vector3(Math.sin(N.a), 0, Math.cos(N.a)).multiplyScalar(1.5 + 7.5 * N.m)).setY(0.05); // touch: dragged off GRANAAT, 1.5-9 m along the drag (gameplay audit R11)
+  function nadeTarget() { const N = inputMode() !== 'mouse' && virt.nade; /* touch drag or the pad's right stick with LT held (controller pass) */ if (N) return player.position.clone().add(new THREE.Vector3(Math.sin(N.a), 0, Math.cos(N.a)).multiplyScalar(1.5 + 7.5 * N.m)).setY(0.05); // touch: dragged off GRANAAT, 1.5-9 m along the drag (gameplay audit R11)
     const d = aim.clone().sub(player.position).setY(0), L = Math.min(9, Math.max(1.5, d.length())); return player.position.clone().add(d.setLength(L)).setY(0.05); }
   function throwNade() {
     if (VISIT) return;
@@ -3414,7 +3415,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   Object.defineProperty(M, 'heist', { get: () => (HEIST ? { ...HEIST, ...HS } : null), enumerable: true });
   Object.defineProperty(M, 'touchKit', { get: () => { // what the touch buttons offer right now (js/input.js)
     if (!M.active) return null; const have = NADE_ORDER.filter((k) => state.nades[k] > 0);
-    return { nades: have.reduce((n, k) => n + state.nades[k], 0), nade: have.length ? NADES[nadeSel()].name : '', types: have.length, plate: P.armourT === 'carrier' && state.spares > 0 && P.armor < ARMOUR.carrier.plates && !(P.plateT > 0) };
+    return { nades: have.reduce((n, k) => n + state.nades[k], 0), nade: have.length ? NADES[nadeSel()].name : '', types: have.length, plate: P.armourT === 'carrier' && state.spares > 0 && P.armor < ARMOUR.carrier.plates && !(P.plateT > 0), park: !!(PK.on && !PK.paid) }; // park: the pad's B pays by app (js/input.js)
   }, enumerable: true });
   Object.defineProperty(M, 'nvOK', { get: () => !!(M.active && ((HEIST && HEIST.nv) || state.gear.nvg)), enumerable: true });
   Object.assign(M, { enter, exit, update, street, melee, meleeAim, threat: () => Math.max(0, threatK), cameraFor, hitstop, onBuy, frozen: () => P.dead || R.results || !!ARR, siegeDown: () => M.active && P.dead && (DEF ? !DS.over : homeOk()), /* any death screen with a way out owns Esc (input.js), not only a siege's */ arriving: () => !!ARR, aiming: () => M.active, invOpen: () => invOpen, openInv, closeInv,

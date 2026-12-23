@@ -118,7 +118,7 @@ import { createActivists } from './activists.js'; // the protesters' picket on t
 import { createStreetFolk } from './streetfolk.js'; // passers-by as archetypes: props, poses, habits, their own [E]
 import { createBalloons } from './balloons.js';
 import { createPortraits } from './portrait.js'; // Freddy Sr. and Eddy Jr. photos that talk and blink // Frutiger Aero speech balloons, kept on screen
-import { fitFov, createAutoQuality, shadowSize, IS_PHONE } from './mobile.js';
+import { fitFov, createAutoQuality, shadowSize, IS_PHONE, padWords } from './mobile.js';
 import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
 import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
 import { createRouteGuide } from './routeguide.js'; // (2026-12-08) ground chevrons toward the route while driving (the floating arrow is hidden since round 2)
@@ -2078,7 +2078,7 @@ const ui = { money: $('money'), income: $('income'), obj: $('objective'), prompt
 const state = { step: 'title', money: 0, shown: 0, listed: new Set(), sold: new Set(), table: false, naknik: 0, income: 0, mapSeen: false, inDialogue: false, inPC: false, kit: [], metRussian: false,
   raids: 0, loan: { amount: 1000 * M, out: false, at: 0 }, schaal: SAVE_SCALE, metNabil: false, metSchmatzel: false, armed: false };
 let hux = null; // js/hudlayout.js
-function setObjective(t) { if (mission && mission.active && ui.obj.querySelector('.rs')) return; ui.obj.innerHTML = hux ? hux.objective(t) : t; } // a raid's step list owns the card until mission.exit() calls updateObjective: a street refresh mid-raid (a save, a tip, the tutorial) put the story or SPICE TRADE line there (playtest 2026-12-09)
+function setObjective(t) { if (mission && mission.active && ui.obj.querySelector('.rs')) return; if (inputMode() === 'pad') t = padWords(t); ui.obj.innerHTML = hux ? hux.objective(t) : t; } // a raid's step list owns the card until mission.exit() calls updateObjective: a street refresh mid-raid (a save, a tip, the tutorial) put the story or SPICE TRADE line there (playtest 2026-12-09)
 let toastT = 0, tripArea = false;
 // a burst of long toasts (the morning: market day, Maandag bills, a strike) queues up instead of wiping each other out;
 // short ones still replace each other as before (playtest 2026-11-28: Pa's first-bills note was never seen)
@@ -2086,6 +2086,7 @@ const toastQ = []; let toastAt = 0, toastLong = false;
 let ffocus = null, lastToast = null; // js/fightfocus.js (made once state exists)
 const raidHeld = []; // street toasts that came in during a raid ("MARKET DAY 12" over the heist alarm strip): they wait until Eddy is out (playtest 2026-12-11 R4)
 function toast(big, small = '', t = 2.6, opts) {
+  if (small && inputMode() === 'pad') small = padWords(small); // the pad's buttons in "(E to get out)" and the like (controller pass)
   if (((mission && mission.active) || (verhaal && verhaal.ending())) && !(opts && opts.raid)) { const k = String(big).replace(/<[^>]*>/g, '').slice(0, 24), i = raidHeld.findIndex((h) => String(h[0]).replace(/<[^>]*>/g, '').slice(0, 24) === k); if (i >= 0) raidHeld.splice(i, 1); raidHeld.push([big, small, t]); if (raidHeld.length > 6) raidHeld.shift(); return; }
   if (ffocus && ffocus.hold(big, small, t, (a, b, c) => toast(a, b, c, { urgent: true }), opts || {})) return; // a fight is on: it waits
   lastToast = { big, small, t, raid: !!(opts && (opts.raid || opts.urgent)) };
@@ -3087,7 +3088,7 @@ function deviceHints() {
   const m = inputMode();
   $('help').textContent = HELP[m];
   const nx = document.querySelector('#dialogue .next'); if (nx) nx.textContent = m === 'pad' ? 'A to continue' : m === 'touch' ? 'tap to continue' : 'E / click to continue';
-  if (state.step === 'title') titleMenu();
+  if (state.step === 'title') titleMenu(); else try { updateObjective(); } catch (e) { /* booting */ } // the objective's key names follow the device (controller pass)
 }
 onInputMode(deviceHints);
 addEventListener('pagehide', () => writeSave());

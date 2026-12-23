@@ -2,13 +2,13 @@
 // Driver for Spice Master Eddy (browser-game/): serves the game, boots it in headless Chromium (Playwright),
 // loads a save (or a fresh game past the tutorial) and runs steps. Run from the repo root:
 //   node .claude/skills/run-spicemaster-game/driver.mjs [options] [step ...]
-// Options: --tablet (OnePlus Pad 3, 1203x860 touch) | --phone | default PC 1280x800; --hd (deviceScaleFactor 2, for screenshots a person sees);
+// Options: --tablet (OnePlus Pad 3, 1203x860 touch) | --tesla (1920x1200 touch, Tesla UA) | --phone | default PC 1280x800; --hd (deviceScaleFactor 2, for screenshots a person sees);
 //          --save <file|fresh|tutorial|none> (default browser-game/dev/saves/current-v2.json; tutorial = a new game at Chapter 0, nothing skipped); --out <dir> (default /tmp/sme-shots); --port <n>;
 //          --q <0-5> (lock the auto-quality step: S.autoQ.lock, else SwiftShader's low fps walks it down to 5 and post to 'simple').
 // Steps (in order): state · shot:NAME · wait:MS · gwait:SEC (game seconds) · key:CODE[:HOLDMS] · eval:JS (S = window.__sme) · ready · day[:N] ·
 //          raid:LEVEL · heist:ID[,KIND][,real] · siege[:FACTION[,BARRICADE[,TRAP]]] · remix:ID[,MOD] · raidstate · arm:ID · stick:L|R,DX,DY[,MS] · exit ·
 //          pc[:TAB[,desk]] · closepc · cards[:go] · story · talk · tap:X,Y · drive:gas|rev,MS|SECg[,STEER] · steer:K,MS|SECg · goto:X,Z[,VMAX[,SEC[,R]]] · nav[:SEC[,VMAX]] ·
-//          tp:X,Z[,H] · road:KEY[,S[,D]] · giveup · perf[:SEC] · heap · weather:ID · quality:N|auto · snapshot:FILE · repl (more steps from stdin, one per line; for tmux).
+//          tp:X,Z[,H] · road:KEY[,S[,D]] · giveup · perf[:SEC] · heap · weather:ID · quality:N|auto · snapshot:FILE · pad:SPEC[,MS|SECg] (a scripted standard gamepad) · repl (more steps from stdin, one per line; for tmux).
 // Page errors print live as "ERROR ..." lines and again at the end; exit code 1 if the page threw (pageerror or console.error).
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -27,7 +27,7 @@ const ROOT = resolve(HERE, '../../..'), GAME = resolve(ROOT, 'browser-game');
 const argv = process.argv.slice(2), opt = { save: resolve(GAME, 'dev/saves/current-v2.json'), out: '/tmp/sme-shots', port: 0, view: 'pc', hd: false }, steps = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
-  if (a === '--tablet') opt.view = 'tablet'; else if (a === '--phone') opt.view = 'phone'; else if (a === '--hd') opt.hd = true;
+  if (a === '--tablet') opt.view = 'tablet'; else if (a === '--tesla') opt.view = 'tesla'; else if (a === '--phone') opt.view = 'phone'; else if (a === '--hd') opt.hd = true;
   else if (a === '--save') opt.save = argv[++i]; else if (a === '--out') opt.out = argv[++i]; else if (a === '--port') opt.port = +argv[++i]; else if (a === '--q') opt.q = +argv[++i];
   else steps.push(a);
 }
@@ -45,6 +45,8 @@ const VIEWS = {
   pc: { viewport: { width: 1280, height: 800 } },
   // the game treats Android without "Mobile" as a tablet: touch UI on, tablet layout (not the phone one)
   tablet: { viewport: { width: 1203, height: 860 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; OPD2403) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' },
+  // a Tesla's centre screen (Model 3/Y, 1920x1200 landscape, touch), the in-car Chromium's UA shape (X11 Linux + a Tesla/ firmware token)
+  tesla: { viewport: { width: 1920, height: 1200 }, hasTouch: true, userAgent: 'Mozilla/5.0 (X11; GNU/Linux) AppleWebKit/537.36 (KHTML, like Gecko) Chromium/136.0.7103.92 Chrome/136.0.7103.92 Safari/537.36 Tesla/2025.20.6-a2d1f5a9c6' },
   phone: { viewport: { width: 915, height: 412 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' },
 };
 
@@ -63,6 +65,33 @@ async function stick(p, side, dx, dy, ms) {
 }
 // game time: the game steps min(frame dt, 0.05 s) per frame (js/main.js animate loop), so under SwiftShader (2-15 fps) it runs at 0.1-0.3x wall time.
 // window.__gt mirrors that clamp (it also counts paused frames); window.__fr counts frames. Anything "stuck"/"timeout" below uses it, never wall time.
+// a scripted standard-mapping gamepad (Xbox layout): navigator.getGamepads is wrapped in an init script and returns it once a pad: step has
+// "plugged it in" (gamepadconnected fires then); until then the browser's own list, so no other step changes. SPEC: names joined by + (a b x y lb rb lt rt
+// back start l3 r3 home up down left right = buttons 0-16; lx ly rx ry = axes), each with =VALUE (default 1); *N repeats a tap. Hold: none = a tap
+// (two frames down, two up), MS wall ms, or SECg game seconds. pad:on / pad:off plug it in / out; pad:? prints the input mode, the open menu and the focused button.
+const PADB = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'back', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right', 'home'], PADA = ['lx', 'ly', 'rx', 'ry'];
+function fakePad() {
+  const nat = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [];
+  const P = window.__pad = { on: false, b: new Array(17).fill(0), ax: [0, 0, 0, 0], t: 0 };
+  const snap = () => ({ id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', index: 0, connected: true, mapping: 'standard', timestamp: P.t, axes: P.ax.slice(), buttons: P.b.map((v) => ({ pressed: v > 0.5, touched: v > 0, value: v })), vibrationActuator: null });
+  navigator.getGamepads = () => (P.on ? [snap(), null, null, null] : nat());
+  P.plug = (on) => { if (P.on === on) return; P.on = on; const e = new Event(on ? 'gamepadconnected' : 'gamepaddisconnected'); e.gamepad = snap(); e.gamepad.connected = on; dispatchEvent(e); };
+  P.set = (k, v) => { P.t = performance.now(); const i = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'back', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right', 'home'].indexOf(k); if (i >= 0) P.b[i] = v; else P.ax[['lx', 'ly', 'rx', 'ry'].indexOf(k)] = v; };
+}
+const frames = (p, n) => p.waitForFunction((f) => (window.__smeInput && window.__smeInput.PAD.n != null ? window.__smeInput.PAD.n : window.__fr) >= f, n, { timeout: 60000, polling: 30 }).catch(() => {}); // the game's own pad polls (js/input.js PAD.n), else frames: a 2-frame tap on the driver's rAF count missed a poll now and then
+async function padStep(p, arg) {
+  const [spec, holdA] = arg.split(','), q = await p.evaluate(() => !!window.__pad); if (!q) throw new Error('pad: no fake pad (init script missing)');
+  if (spec === '?') { log('pad', JSON.stringify(await p.evaluate(() => { const I = window.__smeInput, o = I && I.overlay(), f = I && I.focus; return { mode: document.body.classList.contains('pad') ? 'pad' : document.body.classList.contains('touch') ? 'touch' : 'mouse', plugged: window.__pad.on, menu: o ? o.id || o.className : null, focus: f ? (f.id ? '#' + f.id + ' ' : '') + String(f.textContent || f.dataset.t || '').trim().replace(/\s+/g, ' ').slice(0, 60) : null }; }))); return; }
+  if (spec === 'on' || spec === 'off') { await p.evaluate((on) => window.__pad.plug(on), spec === 'on'); await sleep(300); log('pad', spec); return; }
+  const m = /^(.*?)(?:\*(\d+))?$/.exec(spec), reps = +(m[2] || 1), set = m[1].split('+').filter(Boolean).map((t) => { const [k, v] = t.split('='); if (!PADB.includes(k) && !PADA.includes(k)) throw new Error('pad: ' + k + ' is not one of ' + PADB.concat(PADA).join(' ')); return [k, v === undefined ? 1 : +v]; });
+  await p.evaluate(() => window.__pad.plug(true));
+  const put = (on) => p.evaluate(([set, on]) => { for (const [k, v] of set) window.__pad.set(k, on ? v : 0); const I = window.__smeInput; return I && I.PAD.n != null ? I.PAD.n : window.__fr; }, [set, on]);
+  for (let r = 0; r < reps; r++) {
+    const f0 = await put(true); if (holdA) { const H = holdOf(holdA, 300); await hold(p, H.ms, H.gsec); } else await frames(p, f0 + 2);
+    const f1 = await put(false); await frames(p, f1 + 2); await sleep(holdA ? 150 : 60);
+  }
+  log('pad', arg, JSON.stringify(await p.evaluate(() => { const S = window.__sme, I = window.__smeInput, o = I && I.overlay(), f = I && I.focus; return { menu: o ? o.id : null, focus: f ? String(f.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40) : null, x: +S.player.position.x.toFixed(1), z: +S.player.position.z.toFixed(1), ...(S.fiets && S.fiets.riding() ? { v: +S.fiets.state.v.toFixed(2) } : {}) }; })));
+}
 const gameT = (p) => p.evaluate(() => window.__gt || 0);
 async function gwait(p, sec, wallMax = Math.max(60000, sec * 20000)) { const g0 = await gameT(p), t0 = Date.now(); while ((await gameT(p)) - g0 < sec && Date.now() - t0 < wallMax) await sleep(250); }
 const PC_TABS = ['sell', 'shop', 'hire', 'inkoop', 'beurs', 'meng', 'rapport', 'loods', 'jobs', 'ideas', 'werk', 'garage', 'plan', 'map', 'buurt', 'krant', 'woning', 'potjes', 'tender', 'bank', 'rep', 'bills', 'media', 'wijzer']; // the pcTab ids js/main.js renderPCInner draws (PC_TITLE + rep, bills)
@@ -294,6 +323,7 @@ async function run(p, step) {
       if (!r.text) throw new Error('snapshot: no save in localStorage'); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, r.text); const d = JSON.parse(r.text);
       log('snapshot', f, JSON.stringify({ bytes: r.text.length, fresh: r.fresh, day: d.state && d.state.econ && d.state.econ.day, money: d.state && d.state.money })); break;
     }
+    case 'pad': await padStep(p, arg); break;
     case 'tap': { const [x, y] = arg.split(',').map(Number); await touchAt(p, x, y); break; } // a real touch (CDP), not a mouse click
     case 'repl': {
       const rl = readline.createInterface({ input: process.stdin, terminal: false }); log('repl ready: one step per line (e.g. shot:x, eval:S.state.money, day, raid:spekbuurt); "quit" ends');
@@ -313,6 +343,7 @@ try {
     const raw = JSON.parse(readFileSync(resolve(opt.save), 'utf8')), sv = JSON.stringify(raw.save && raw.save.state ? raw.save : raw); // dev/saves wrap the save in {name, about, save}
     await ctx.addInitScript((s) => { if (!sessionStorage.getItem('smeLoaded')) { sessionStorage.setItem('smeLoaded', '1'); localStorage.setItem('spiceMasterEddy.save', s); } }, sv);
   } else await ctx.addInitScript(() => { if (!sessionStorage.getItem('smeLoaded')) { sessionStorage.setItem('smeLoaded', '1'); localStorage.clear(); } });
+  await ctx.addInitScript(fakePad); // pad: steps (inert until one plugs it in)
   await ctx.addInitScript(() => { let last = 0; window.__gt = 0; window.__fr = 0; const f = (t) => { if (last) window.__gt += Math.min((t - last) / 1000, 0.05); last = t; window.__fr++; requestAnimationFrame(f); }; requestAnimationFrame(f); }); // game seconds (see gameT)
   const p = await ctx.newPage();
   p.on('pageerror', (e) => err('pageerror: ' + String(e).slice(0, 300)));
