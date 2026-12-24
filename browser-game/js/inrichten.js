@@ -127,10 +127,10 @@ export function createInrichten(deps) {
   function render() {
     if (!panel) return; const m = measure(room), list = PIECES.filter((q) => q.here(room));
     panel.innerHTML = `<div class="ir-h">INRICHTEN · ${room === 'hall' ? 'De Hal' : 'De schuur'}</div>
-      <div class="ir-t">Drag a machine to a new spot${matchMedia('(pointer:fine)').matches ? ', or pick one and use the arrow keys' : ''}. The blue dots are where the Naknikim stand to work. A shorter walk means more kilos a day.</div>
+      <div class="ir-t">Drag a machine to a new spot${document.body.classList.contains('pad') ? ' with the left stick: <b>A</b> puts it down, <b>B</b> puts it back, the D-pad picks another' : matchMedia('(pointer:fine)').matches ? ', or pick one and use the arrow keys' : ''}. The blue dots are where the Naknikim stand to work. A shorter walk means more kilos a day.</div>
       <div class="ir-c">${list.map((q) => `<button data-ir="${q.id}" class="${sel === q.id ? 'on' : ''}">${q.name()}</button>`).join('')}</div>
       <div class="ir-m">Walk through the line: <b>${m.walk.toFixed(1).replace('.', ',')} m</b> (standard ${m.ref.toFixed(1).replace('.', ',')} m) · <b style="color:${m.eff >= 1 ? '#7ee07e' : '#ff8a7a'}">${pct(m.eff)}</b> kilos per Naknik${room !== lineRoom() && !loods.has('molen') ? '' : ''}</div>
-      ${msg ? `<div class="ir-w">${msg}</div>` : ''}
+      ${msg ? `<div class="ir-w"${drag && msg === LIFTED(drag.id) ? ' style="color:#f2c31a"' : ''}>${msg}</div>` : ''}
       <div class="ir-b"><button data-ir="reset">Standard layout</button><button data-ir="done" class="go">Done</button></div>`;
   }
   function css() {
@@ -143,19 +143,19 @@ export function createInrichten(deps) {
   }
   function open(r) {
     room = r; if (!PIECES.some((q) => q.here(room))) { deps.toast('INRICHTEN', room === 'shed' ? 'Nothing to move here yet. The mixer and the packing stand in De Hal now; buy the Kruidenmolen and you can place it in the shed.' : 'Nothing to move here yet.', 4); return; }
-    on = true; sel = PIECES.find((q) => q.here(room)).id; msg = ''; state.inPC = true; css(); document.body.classList.add('irOn');
+    on = wait = true; sel = PIECES.find((q) => q.here(room)).id; msg = ''; state.inPC = true; css(); document.body.classList.add('irOn');
     panel = document.createElement('div'); panel.id = 'inricht'; document.body.appendChild(panel);
     panel.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (!b) return; const k = b.dataset.ir;
-      if (k === 'done') return close(); if (k === 'reset') return reset(); sel = k; msg = ''; render(); });
+      if (k === 'done') return close(); if (k === 'reset') return reset(); putBack(); sel = k; msg = ''; render(); });
     render(); drawOutlines(); deps.beep(520, 0.08, 'triangle', 0.04);
   }
   function close() {
-    if (!on) return; on = false; state.inPC = false; drag = null; document.body.classList.remove('irOn'); if (panel) panel.remove(); panel = null; drawOutlines();
+    if (!on) return; putBack(); on = false; state.inPC = false; drag = null; document.body.classList.remove('irOn'); if (panel) panel.remove(); panel = null; drawOutlines();
     const m = recompute(); deps.save(); if (deps.snapCam) deps.snapCam();
     deps.toast('INGERICHT', `Walk through the line ${m.walk.toFixed(1).replace('.', ',')} m: ${pct(m.eff)} kilos per Naknik a market day.`, 3.5);
   }
   function reset() {
-    const S = L(); for (const q of PIECES) { if (!q.here(room)) continue; const d = defOf(q.id, room); put(q.id, room, d[0], d[1]); delete S[room][q.id]; }
+    putBack(); const S = L(); for (const q of PIECES) { if (!q.here(room)) continue; const d = defOf(q.id, room); put(q.id, room, d[0], d[1]); delete S[room][q.id]; }
     msg = ''; sig = ''; drawOutlines(); render(); deps.beep(330, 0.08, 'triangle', 0.04);
   }
   // a spot for the selected piece: taken if it is allowed and everything can still be reached, else back to where it was
@@ -169,22 +169,41 @@ export function createInrichten(deps) {
   const snap = (v) => Math.round(v / GRID) * GRID;
   deps.canvas.addEventListener('pointerdown', (e) => {
     if (!on) return; e.stopImmediatePropagation(); e.preventDefault(); const p = floorAt(e); if (!p) return;
-    const q = PIECES.filter((x) => x.here(room)).find((x) => ptIn(p, body(x.id, room), 0.35)); if (!q) return;
+    putBack(); const q = PIECES.filter((x) => x.here(room)).find((x) => ptIn(p, body(x.id, room), 0.35)); if (!q) return;
     sel = q.id; const at = posOf(q.id, room); drag = { id: q.id, from: at.slice(), off: [at[0] - p.x, at[1] - p.z], bad: false, pid: e.pointerId };
     try { deps.canvas.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } msg = ''; render(); drawOutlines();
   }, true);
   deps.canvas.addEventListener('pointermove', (e) => {
-    if (!on || !drag) return; e.stopImmediatePropagation(); const p = floorAt(e); if (!p) return;
+    if (!on || !drag || drag.pad) return; e.stopImmediatePropagation(); const p = floorAt(e); if (!p) return;
     const x = snap(p.x + drag.off[0]), z = snap(p.z + drag.off[1]), cur = posOf(drag.id, room); if (x === cur[0] && z === cur[1]) return;
     put(drag.id, room, x, z); drag.bad = !!why(drag.id, room); drawOutlines();
   }, true);
-  const up = (e) => { if (!on || !drag) return; e.stopImmediatePropagation(); const d = drag; drag = null; const cur = posOf(d.id, room); if (cur[0] !== d.from[0] || cur[1] !== d.from[1]) settle(d.id, d.from); else drawOutlines(); };
+  const up = (e) => { if (!on || !drag || drag.pad) return; e.stopImmediatePropagation(); const d = drag; drag = null; const cur = posOf(d.id, room); if (cur[0] !== d.from[0] || cur[1] !== d.from[1]) settle(d.id, d.from); else drawOutlines(); };
   deps.canvas.addEventListener('pointerup', up, true); deps.canvas.addEventListener('pointercancel', up, true);
   addEventListener('keydown', (e) => {
     if (!on) return; const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }[e.code];
     if (e.code === 'Escape' || e.code === 'Enter') { e.stopImmediatePropagation(); e.preventDefault(); close(); return; }
-    if (mv && sel) { e.stopImmediatePropagation(); e.preventDefault(); const from = posOf(sel, room); put(sel, room, from[0] + mv[0] * GRID, from[1] + mv[1] * GRID); settle(sel, from); }
+    if (mv && sel) { e.stopImmediatePropagation(); e.preventDefault(); putBack(); const from = posOf(sel, room); put(sel, room, from[0] + mv[0] * GRID, from[1] + mv[1] * GRID); settle(sel, from); }
   }, true);
+  // ---- a controller (js/input.js): the left stick lifts the picked machine and carries it, over anything; A puts it down where it may
+  // stand (red outline: it may not, and it stays in his hands), B puts it back. True: the pad's frame is spent here.
+  function LIFTED(id) { return `${piece(id).name()} lifted.`; }
+  const FAST = 4.5; let wait = true; // metres a second at full stick; wait: after he puts one down (or walks up to the board) the stick has to come back to the middle first
+  function putBack() { if (!drag || !drag.pad) return; const d = drag; drag = null; put(d.id, room, d.from[0], d.from[1]); deps.work.buildGrid(); msg = ''; render(); drawOutlines(); }
+  function pad(lx, ly, dt, key, focused) { // lx, ly: the stick past its dead zone; key: 'a' | 'b' | null; focused: the piece button under the cursor
+    if (!on) return false; if (drag && !drag.pad) return true; // a mouse or a finger has it
+    if (focused && focused !== sel && !drag && PIECES.some((q) => q.id === focused && q.here(room))) { sel = focused; msg = ''; render(); }
+    let m = Math.hypot(lx, ly); if (!m) wait = false; else if (wait) m = 0;
+    if (!drag) { if (!sel || !(m > 0 || (key === 'a' && focused))) return false; const at = posOf(sel, room); drag = { id: sel, from: at.slice(), x: at[0], z: at[1], bad: false, pad: true }; msg = LIFTED(sel); render(); drawOutlines(); deps.beep(440, 0.06, 'triangle', 0.04); return true; }
+    if (key === 'b') { wait = true; putBack(); deps.beep(330, 0.08, 'triangle', 0.04); return true; }
+    if (key === 'a') { const d = drag, cur = posOf(d.id, room), w = why(d.id, room) || (reachable(room) ? null : 'it cuts off a walkway');
+      if (w) { msg = `${piece(d.id).name()} can't stand there: ${w}.`; deps.beep(160, 0.15, 'square', 0.04); render(); return true; }
+      drag = null; wait = true; if (cur[0] !== d.from[0] || cur[1] !== d.from[1]) settle(d.id, d.from); else { msg = ''; render(); drawOutlines(); } return true; }
+    if (m > 0) { const R = rectOf(room), f = body(drag.id, room), c = posOf(drag.id, room), k = FAST * m * dt; // eased: a light push for the last square
+      drag.x = Math.max(R.x0 + c[0] - f.minx, Math.min(R.x1 - (f.maxx - c[0]), drag.x + lx * k)); drag.z = Math.max(R.z0 + c[1] - f.minz, Math.min(R.z1 - (f.maxz - c[1]), drag.z + ly * k));
+      const x = snap(drag.x), z = snap(drag.z); if (x !== c[0] || z !== c[1]) { put(drag.id, room, x, z); drag.bad = !!why(drag.id, room); drawOutlines(); } }
+    return true;
+  }
   function update() { if (on) drawOutlines(); }
-  return { open, close, tick, update, cam, eff, recompute, measure, active: () => on, room: () => room, why, reachable, PIECES, posOf, put, settle };
+  return { pad, get lifted() { return drag ? drag.id : null; }, open, close, tick, update, cam, eff, recompute, measure, active: () => on, room: () => room, why, reachable, PIECES, posOf, put, settle };
 }

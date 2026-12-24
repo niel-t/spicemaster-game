@@ -97,6 +97,7 @@ function ensureFocus(root) {
   const list = focusables(root);
   if (focusEl && list.includes(focusEl)) return;
   if (!list.length) { setFocus(null); return; }
+  const ir = focusEl && focusEl.dataset.ir && list.find((el) => el.dataset.ir === focusEl.dataset.ir); if (ir) { setFocus(ir); return; } // Inrichten redraws with a line more or less: stay on the same machine, not on the same spot
   if (lastRect && root.contains(document.elementFromPoint(lastRect.x + lastRect.width / 2, lastRect.y + lastRect.height / 2))) { // the menu re-rendered: stay where you were
     const cx = lastRect.x + lastRect.width / 2, cy = lastRect.y + lastRect.height / 2;
     let best = null, bd = 1e9; for (const el of list) { const r = el.getBoundingClientRect(), d = Math.hypot(r.x + r.width / 2 - cx, r.y + r.height / 2 - cy); if (d < bd) { bd = d; best = el; } }
@@ -187,7 +188,7 @@ addEventListener('keydown', (e) => {
 }, true);
 
 // ------------------------------------------------------------------ gamepad
-const PAD = { b: [], pb: [], lx: 0, ly: 0, rx: 0, ry: 0, navArm: true, navT: 0, rep: {}, fireT: 0, zoomT: 0, mv: null };
+const PAD = { b: [], pb: [], lx: 0, ly: 0, rx: 0, ry: 0, navArm: true, navT: 0, rep: {}, fireT: 0, zoomT: 0 };
 const DEAD = 0.22;
 function dz(x, y) { const m = Math.hypot(x, y); if (m < DEAD) return [0, 0, 0]; const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; return [x * k, y * k, Math.min(1, (m - DEAD) / (1 - DEAD))]; }
 let padIdx = -1;
@@ -224,6 +225,7 @@ function pollPad(dt) {
   }
   if (ov) {
     virt.mx = virt.mz = 0; virt.aim = null; hold('ShiftLeft', false); fireHeld = false;
+    if (ov.id === 'inricht') { const I = ctx.inricht && ctx.inricht(), k = edge(0) ? 'a' : edge(1) ? 'b' : null; if (I && I.pad(lx, ly, dt, k, focusEl && focusEl.dataset.ir) && (k || lx || ly || I.lifted)) return; } // Inrichten: the D-pad picks a machine, the left stick carries it, A puts it down, B puts it back (js/inrichten.js pad)
     if (!dir) { PAD.navArm = true; PAD.navT = 0; }
     else if (PAD.navArm) { nav(dir[0], dir[1]); PAD.navArm = false; PAD.navT = 0.42; }
     else if ((PAD.navT -= dt) <= 0) { nav(dir[0], dir[1]); PAD.navT = 0.13; }
@@ -233,7 +235,6 @@ function pollPad(dt) {
     if (edge(2) || edge(3)) { if (st.step === 'title') press('KeyN'); else if (edge(3)) padY(); } // X / Y on the title: New Game; Y elsewhere: Shooki's Next (a PC lesson)
     if (edge(8)) padSkip();
     if (ry) scrollMenu(ov, ry, dt);
-    if (ov.id === 'inricht') { const a = lm > 0.55 ? (Math.abs(lx) > Math.abs(ly) ? (lx > 0 ? 'ArrowRight' : 'ArrowLeft') : ly > 0 ? 'ArrowDown' : 'ArrowUp') : null; if (a && a !== PAD.mv) press(a); PAD.mv = a; } // Inrichten: the D-pad picks a piece, the left stick pushes it one square a push (its arrow keys)
     return;
   }
   // in the world
