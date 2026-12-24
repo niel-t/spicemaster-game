@@ -200,6 +200,28 @@ const CONTACTS = {
       },
     },
   },
+  nabil: { // (2026-12-19) Nabil's loans (js/nabil.js): "it is gone already" texts after his "I have your money NOW" calls; never on his own
+    name: 'Nabil', ini: 'NB', img: './assets/face_nabil.jpg', p: 0, unlock: () => false,
+    topics: {
+      gone: {
+        texts: [],
+        replies: [
+          R('Nabil. Serious?', [['serious wallah', 'next week', 'nabil always pays'], ['eddy you know me', 'i know, that is the problem', 'but next week']]),
+          R('No problem. Next week then.', [['you are a good boy eddy', 'like your father', 'no. better. your father shouts'], ['THANK YOU', 'next week five times. no four. ok four']]),
+          R('My father was right about you.', [['your father says this since 1984', 'and i paid him back. in kroketten', 'kroketten is also money'], ['do not tell freddy', 'please', 'he will send capitals']], { blunt: true }),
+          R('(op gelezen laten)', [['eddy i see the blue ticks', 'next week wallah'], ['blue ticks and no answer', 'ok', 'i deserve']], { read: true }),
+        ],
+      },
+      paid: {
+        texts: [],
+        replies: [
+          R('Respect, Nabil.', [['RESPECT', 'you hear that tony', 'RESPECT']]),
+          R('I told my father.', [['what did he say', 'no do not tell me', 'it was capitals right'], ['he called me', 'he said hamor', 'but a happy hamor']]),
+          R('Never again.', [['eddy...', 'four times!', 'where do you get four times', 'come to the table'], ['ok', 'until monday']], { blunt: true }),
+        ],
+      },
+    },
+  },
   razim: {
     name: 'Razim', ini: 'RZ', img: './assets/face_razim.jpg', p: 0, unlock: () => false, ext: true, // texts come from phone.js
     topics: {
@@ -251,7 +273,7 @@ const HE = {
   'חמור': 'Ezel', 'פראייר': 'Sukkel', 'חרא': 'Stront', 'אפס': 'Een nul', 'כפרה עליך': 'Mijn schat', 'אהבל': 'Idioot', 'מותק': 'Schatje',
 };
 const tr = (t) => (/[\u0590-\u05FF]/.test(t) && HE[t] ? `${t}\n(${HE[t]})` : t);
-const NUDGE = { hakan: [['abi?'], ['alo? abi?']], shooki: [['bro?'], ['bro', 'bro', 'bro']], freddy: [['JONGEN?', 'PA'], ['HALLO? WERKT DIT DING?', 'PA']], tryshtahn: [['?'], ['Eddy mijn vriend?', 'aanbieding vervalt vandaag']], razim: [['??'], ['eddy', 'shoarma?'], ['hallo?? ben jij daar', 'eddy']] };
+const NUDGE = { hakan: [['abi?'], ['alo? abi?']], shooki: [['bro?'], ['bro', 'bro', 'bro']], freddy: [['JONGEN?', 'PA'], ['HALLO? WERKT DIT DING?', 'PA']], tryshtahn: [['?'], ['Eddy mijn vriend?', 'aanbieding vervalt vandaag']], razim: [['??'], ['eddy', 'shoarma?'], ['hallo?? ben jij daar', 'eddy']], nabil: [['eddy?'], ['eddy you are angry?', 'do not be angry', 'next week'], ['eddy', 'tony says hi']] };
 
 export function createChats(d) {
   const { state, econ, wk } = d;
@@ -295,7 +317,7 @@ export function createChats(d) {
     d.save();
     const ph = d.phone(); if (ph && ph.openAt) ph.openAt(path(id));
   }
-  const path = (id) => (id === 'razim' ? ['contacts', 'razim', 'wk_razim'] : id === 'tryshtahn' ? ['contacts', 'wkc_tryshtahn', 'wk_tryshtahn'] : ['contacts', id === 'freddy' ? 'pa' : id, 'wk_' + id]);
+  const path = (id) => (id === 'razim' ? ['contacts', 'razim', 'wk_razim'] : id === 'tryshtahn' || id === 'nabil' ? ['contacts', 'wkc_' + id, 'wk_' + id] : ['contacts', id === 'freddy' ? 'pa' : id, 'wk_' + id]);
   function openChat(id) { hide(); const ph = d.phone(); if (ph && ph.openAt) ph.openAt(path(id)); }
 
   // phone screens: the chat, the replies, and a contact for Tryshtahn and Pa
@@ -318,6 +340,10 @@ export function createChats(d) {
       { l: 'WhatsKaas', r: box('tryshtahn').unread ? `${box('tryshtahn').unread} new` : `${box('tryshtahn').sms.length}`, go: 'wk_tryshtahn', end: true },
       { l: 'Bellen', act: () => ctx.say(rnd(['"Tryshtahn Auto, met Tryshtahn. Voor u een speciale prijs."', '"Ik bel je terug mijn vriend. Klant." *klik*', '"Eddy! Kom langs, koffie staat klaar. W 2."'])) },
     ], foot: 'Ma-Za 09:00-18:00, oostkant kade' });
+    out.wkc_nabil = () => ({ t: 'Nabil', items: [
+      { l: 'WhatsKaas', r: box('nabil').unread ? `${box('nabil').unread} new` : `${box('nabil').sms.length}`, go: 'wk_nabil', end: true },
+      { l: 'Bellen', act: () => ctx.say(d.nabilLine ? d.nabilLine() : '"Nabil. I call you back." *klik*') },
+    ], foot: 'Shoarma Schmatzel, de kaarttafel' });
     out.pa = () => ({ t: 'Pa', items: [
       { l: 'WhatsKaas', r: box('freddy').unread ? `${box('freddy').unread} new` : `${box('freddy').sms.length}`, go: 'wk_freddy', end: true },
       { l: 'Bellen', act: () => { if (d.freddyBack && d.freddyBack()) { ctx.close(); d.freddyChat(); } else ctx.say(rnd(['"Jongen, bellen naar Costa del Kaas is duur. App maar." *klik*', '"MET PA. IK HOOR JE NIET. DE ZEE IS ERG HARD."'])); } },
@@ -328,6 +354,7 @@ export function createChats(d) {
   const extraContacts = () => [
     ...(CONTACTS.freddy.unlock(ctxU) || (d.freddyBack && d.freddyBack()) ? [{ l: 'Pa', r: box('freddy').unread ? `${box('freddy').unread} sms` : '', go: 'pa' }] : []),
     ...(CONTACTS.tryshtahn.unlock(ctxU) ? [{ l: 'Tryshtahn Auto', r: box('tryshtahn').unread ? `${box('tryshtahn').unread} sms` : '', go: 'wkc_tryshtahn' }] : []),
+    ...(state.metNabil || box('nabil').sms.length ? [{ l: 'Nabil', r: box('nabil').unread ? `${box('nabil').unread} sms` : '', go: 'wkc_nabil' }] : []),
   ];
 
   // each contact texts at most once a market day, at a random moment
