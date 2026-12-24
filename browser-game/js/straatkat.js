@@ -11,6 +11,14 @@ export const CATS = [ // the name, her colours (coat, belly and paws, patches) a
 ];
 const BOLTS = 3, SCARE = 6, RUNS = 5.8, V = 9; // times she bolts; metres; the speed that scares her (Eddy walks 4.2-4.7, runs 7.5); how fast she goes
 
+// the ground, for whoever stands or walks on a pavement: free(x, z, pad), clear(from, to) in a straight line, and near(x, z, pad): the
+// closest free spot (a table or a stall may stand there since the districts were dressed, js/cultuur.js), or the spot itself
+export function groundOf(solids) {
+  const free = (x, z, pad) => { for (const s of solids) if (!s.off && !s.lvl && x > s.minx - pad && x < s.maxx + pad && z > s.minz - pad && z < s.maxz + pad) return false; return true; };
+  const clear = (x0, z0, x1, z1, pad = 0.25) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4); for (let i = 1; i <= n; i++) if (!free(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, pad)) return false; return true; };
+  const near = (x, z, pad) => { if (free(x, z, pad)) return { x, z }; for (let r = 0.4; r < 5; r += 0.4) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, u = x + Math.sin(a) * r, v = z + Math.cos(a) * r; if (free(u, v, pad)) return { x: u, z: v }; } return { x, z }; };
+  return { free, clear, near };
+}
 // deps: THREE, scene, player, solids, beep
 export function createStraatkat(deps) {
   const { THREE, scene, player } = deps;
@@ -50,8 +58,7 @@ export function createStraatkat(deps) {
   function meow(vol) { bubble().visible = true; bubT = 1.4; [[640, 0.1], [820, 0.16], [700, 0.14], [560, 0.2]].forEach(([f, d], i) => setTimeout(() => deps.beep(f, d, 'triangle', vol), i * 75)); }
 
   let mode = null, home = null, bolts = 0, bubT = 0, meowT = 0, t = 0, to = null, spd = 0, last = null; // mode: 'sit' | 'run' | 'carry'
-  const free = (x, z, pad) => { for (const s of deps.solids) if (!s.off && !s.lvl && x > s.minx - pad && x < s.maxx + pad && z > s.minz - pad && z < s.maxz + pad) return false; return true; };
-  function clear(x0, z0, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4); for (let i = 1; i <= n; i++) if (!free(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, 0.25)) return false; return true; }
+  const { clear } = groundOf(deps.solids);
   function flee() { // the free line that takes her furthest from Eddy and keeps her in the circle; nowhere to go: she stays put
     const p = g.position, away = Math.atan2(p.x - player.position.x, p.z - player.position.z); let best = null, bs = -1e9;
     for (let i = 0; i < 14; i++) for (const d of [12, 8, 5]) { const a = away + (i - 6.5) * 0.36, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
