@@ -186,6 +186,7 @@ export function initMission(ctx) {
         else if (ch === 'w') K.prep(w, { h, col: two ? two[0] : col, top: two ? two[1] : undefined, seed });
         else if (ch === 'R') K.rack(w, { h, col, goods: def.rackGoods, seed });
         else if (ch === 'F') K.fridge(w, { h, col, seed });
+        else if (ch === 'T' && def.id === 'warehouse') K.prep(w, { h, col, seed }); // Eddy's own benches
         else if (ch === 'T') { const pale = ((col >> 16) & 255) > 205 && (col & 255) > 190, cl = [0xb8302a, 0x2f6a4a, 0x2f5a8a, 0xd89a2a][seed % 4]; K.table(w - 0.08, { h, d: at(x, z + 1) === 'T' || at(x, z - 1) === 'T' ? 0.99 : 0.9, top: pale ? 0x9a6a3c : col, cloth: pale ? cl : undefined, seed }); if (pale) for (let q = 0; q < w; q++) K.box(0.56, 0.008, 0.56, 0xf2ede0, q - w / 2 + 0.5, h + 0.013, 0, Math.PI / 4, 0, 0, 3); } // a pale table wears a cloth with a white one laid over it cornerwise
         else if (ch === 'O') K.desk(w - 0.06, { h, col, d: at(x, z + 1) === 'O' || at(x, z - 1) === 'O' ? 0.99 : 0.9, seed });
         else if (ch === 'S') K.sofa(w, { h, col });
