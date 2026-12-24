@@ -92,8 +92,8 @@ export function createAeroWorld(deps) {
     if (a) {
       scene.background.set(0xbfe0f2); scene.fog.color.set(0xcfe4ee); scene.fog.near = 80; scene.fog.far = 165;
       scene.environment = aeroEnv(); scene.environmentIntensity = 0.85;
-      hemi.color.set(0xeaf4ff); hemi.groundColor.set(0x9a8a66); hemi.intensity = 1.5;
-      sun.color.set(0xfff1d8); sun.intensity = 3.4; hemi.intensity = 1.62; // exposure stays put: missions share the renderer
+      hemi.color.set(0xeaf4ff); hemi.groundColor.set(0x9a9080); hemi.intensity = 1.5;
+      sun.color.set(0xfff5e6); sun.intensity = 3.5; hemi.intensity = 2.0; // exposure stays put: missions share the renderer
       water.material = makeWater(); glossSigns();
     } else {
       scene.background.copy(base.bg); scene.fog.color.copy(base.fog); scene.fog.near = base.fogNear; scene.fog.far = base.fogFar;

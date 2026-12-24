@@ -7,6 +7,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import * as P from './ps2c.js';
 import { Gait, mocap } from './mocap.js';
+import { IS_PHONE } from './mobile.js';
 
 const TAU = Math.PI * 2;
 const live = new Set(), queue = [];
@@ -52,7 +53,7 @@ export function paintShirt(cv, S) {
   if (S.print) S.print(x, 0, 0, 512, ty(tuck));
   for (const sx of [128, 384]) { blob(x, sx, ty(1.36), 70, 60, rgb(dk, 0.32)); blob(x, sx, ty(1.06), 50, 70, rgb(dk, 0.18)); }
   blob(x, 256, ty(1.3), 120, 50, 'rgba(255,255,255,.12)');
-  for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) { x.strokeStyle = rgb(dk, 0.35); x.lineWidth = 2; x.beginPath(); const cx = 256 + sd * (110 + k * 16), cy = ty(1.08 + k * 0.04); x.moveTo(cx - 16, cy); x.quadraticCurveTo(cx, cy + 5, cx + 16, cy - 2); x.stroke(); }
+  if (P.MESHQ.k < 2) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) { x.strokeStyle = rgb(dk, 0.35); x.lineWidth = 2; x.beginPath(); const cx = 256 + sd * (110 + k * 16), cy = ty(1.08 + k * 0.04); x.moveTo(cx - 16, cy); x.quadraticCurveTo(cx, cy + 5, cx + 16, cy - 2); x.stroke(); }
   x.strokeStyle = rgb(dk, 0.45); x.lineWidth = 3; x.beginPath(); x.moveTo(1, 0); x.lineTo(1, ty(tuck)); x.moveTo(511, 0); x.lineTo(511, ty(tuck)); x.stroke();
   if (S.knit) { // knitted sweater (2026-12-08, Henk / Razim): fine vertical ribs, a ribbed hem over the hips, ribbed cuffs below
     x.save(); x.globalAlpha = 0.16; x.strokeStyle = rgb(dk); x.lineWidth = 1.5; for (let i = 0; i < 512; i += 5) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, ty(tuck)); x.stroke(); } x.restore();
@@ -149,6 +150,7 @@ const geoCache = new Map();
    SIMPEL graphics (localStorage spiceMasterEddy.gfx = 'simple') keeps the bands but drops the weave and the rim. */
 const GFX = (() => { try { return localStorage.getItem('spiceMasterEddy.gfx') || ''; } catch (e) { return ''; } })();
 const LITE = GFX === 'simple';
+if (LITE || IS_PHONE) P.MESHQ.k = 1; // phones and SIMPEL: the old low-poly meshes
 export const charLook = { rim: new THREE.Color(0xffc477), rimK: 0.3, fill: 0.08 }; // shared uniforms: tweak live (night, interiors)
 const U_RIM = { value: charLook.rim }, U_RIMK = { value: LITE ? 0 : charLook.rimK }, U_FILL = { value: charLook.fill };
 export function setCharLight(o) { if (o.rimK != null) U_RIMK.value = LITE ? 0 : o.rimK; if (o.fill != null) U_FILL.value = o.fill; if (o.rim != null) U_RIM.value.set(o.rim); }
@@ -171,6 +173,53 @@ function weaveTex() { // a 64 px twill weave as a tangent-space normal map, tile
   WEAVE = new THREE.CanvasTexture(c); WEAVE.wrapS = WEAVE.wrapT = THREE.RepeatWrapping; WEAVE.repeat.set(22, 22); WEAVE.colorSpace = THREE.NoColorSpace;
   return WEAVE;
 }
+/* cloth folds (2026-12-24, graphics overhaul): one height field laid out like the clothes sheet (torso rows 0-290, sleeves 290-380, trousers 440-512):
+   drag lines from the armpits, compression at the waist, creases in the elbow and behind the knee, trousers breaking on the shoe. It becomes a shared
+   normal map (the sun catches the folds) and a faint light/dark overlay painted into each sheet (so they also read in shade). bare = no sleeve folds. */
+const FOLDS = {};
+function folds(bare) {
+  const key = bare ? 'b' : 's'; if (FOLDS[key]) return FOLDS[key];
+  const n = 512, H = new Float32Array(n * n), r = rnd('folds');
+  const crease = (x0, y0, x1, y1, bend, w, a, lo, hi, sy = 1) => { // a soft ridge with a tighter valley beside it, tapered at both ends; sy squeezes it on the rows that stretch
+    const L = Math.hypot(x1 - x0, y1 - y0), st = Math.ceil(L / 2), nx = -(y1 - y0) / L, ny = (x1 - x0) / L, R = Math.ceil(w * 3);
+    const D = new Map();
+    for (let i = 0; i <= st; i++) {
+      const t = i / st, b = Math.sin(t * Math.PI) * bend, cx = x0 + (x1 - x0) * t + nx * b, cy = y0 + (y1 - y0) * t + ny * b, k = Math.pow(Math.sin(t * Math.PI), 0.7) * a, Ry = Math.ceil(R * sy);
+      for (let yy = Math.floor(cy - Ry); yy <= cy + Ry; yy++) { if (yy < lo || yy >= hi) continue;
+        for (let xx = Math.floor(cx - R); xx <= cx + R; xx++) {
+          const dx = xx - cx, dy = (yy - cy) / sy, d = (dx * nx + dy * ny) / w, e = (dx * ny - dy * nx) / w, g = Math.exp(-e * e) * (Math.exp(-d * d) - 0.75 * Math.exp(-(d - 1.5) * (d - 1.5) * 1.6)) * k;
+          const o = yy * n + ((xx % n) + n) % n, old = D.get(o); if (old === undefined || Math.abs(g) > Math.abs(old)) D.set(o, g);
+        } }
+    }
+    for (const [o, g] of D) H[o] += g;
+  };
+  const Y = (m) => ty(m);
+  for (const c of [128, 384]) for (const s of [-1, 1]) { // each side seam, towards the front and the back
+    for (let k = 0; k < 4; k++) crease(c + s * (8 + k * 5), Y(1.35 - k * 0.012), c + s * (50 + k * 13 + r() * 14), Y(1.27 - k * 0.075 - r() * 0.03), s * (5 + r() * 6), 5 + r() * 2, 1 - k * 0.14, 0, 290); // drag lines from the armpit
+    for (let k = 0; k < 4; k++) crease(c - s * 12, Y(1.13 - k * 0.045), c + s * (46 + r() * 34), Y(1.115 - k * 0.045 - r() * 0.03), s * (3 + r() * 5), 4 + r() * 2, 0.85, 0, 290); // the waist
+    crease(c + s * 26, Y(0.98), c + s * (40 + r() * 12), Y(0.82), 4, 5, 0.6, 0, 290);
+  }
+  for (const c of [20, 492]) for (let k = 0; k < 2; k++) crease(c, Y(1.4 - k * 0.1), c + (c < 99 ? 60 : -60), Y(1.2 - k * 0.1), 8, 6, 0.5, 0, 290); // the back
+  if (!bare) {
+    for (let k = 0; k < 5; k++) { const y = 290 + 90 * (0.44 + k * 0.055); crease(196 + r() * 20, y + 3, 316 - r() * 20, y - 2, 4 - k * 2, 6, 1, 290, 380, 0.35); } // the crook of the elbow
+    for (let k = 0; k < 6; k++) { const x = r() * 512, y = 290 + 90 * (0.12 + r() * 0.22); crease(x, y, x + 110, y + 12, 3, 8, 0.55, 290, 380, 0.4); } // under the shoulder seam
+    for (let k = 0; k < 5; k++) { const x = r() * 512, y = 290 + 90 * (0.76 + r() * 0.15); crease(x, y, x + 120, y + 3, 2, 7, 0.65, 290, 380, 0.35); } // stacked at the cuff
+  }
+  for (const c of [0, 256]) for (let k = 0; k < 3; k++) crease(c - 70 + r() * 20, 440 + 72 * (0.46 + k * 0.045), c + 70 - r() * 20, 440 + 72 * (0.465 + k * 0.045), 2, 8, 0.8, 440, 512, 0.2); // the knee, front and back
+  for (let k = 0; k < 6; k++) { const x = r() * 512, y = 440 + 72 * (0.84 + r() * 0.13); crease(x, y, x + 130, y + 2, 1.5, 8, 1, 440, 512, 0.2); } // the break on the shoe
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) crease(256 + s * 20, 441 + k * 2, 256 + s * 110, 449 + k * 4, 2, 8, 0.6, 440, 512, 0.3); // the hip
+  const nc = document.createElement('canvas'), ac = document.createElement('canvas'); nc.width = nc.height = 256; ac.width = ac.height = n;
+  const ax = ac.getContext('2d'), ai = ax.createImageData(n, n), A = ai.data;
+  for (let i = 0; i < n * n; i++) { const h = H[i], o = i * 4; if (h < 0) { A[o] = 24; A[o + 1] = 12; A[o + 2] = 10; A[o + 3] = Math.min(84, -h * 112); } else { A[o] = 255; A[o + 1] = 246; A[o + 2] = 228; A[o + 3] = Math.min(46, h * 42); } }
+  ax.putImageData(ai, 0, 0);
+  const nx = nc.getContext('2d'), ni = nx.createImageData(256, 256), D = ni.data, at = (x, y) => H[Math.max(0, Math.min(n - 1, y)) * n + ((x + n) % n)];
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const X2 = x * 2, Y2 = y * 2, sq = Y2 >= 290 ? 0.4 : 1, dx = (at(X2 + 2, Y2) - at(X2 - 2, Y2)) * 1.5, dy = (at(X2, Y2 + 2) - at(X2, Y2 - 2)) * 1.5 * sq, l = Math.hypot(dx, dy, 1), o = (y * 256 + x) * 4; D[o] = (0.5 - dx / l * 0.5) * 255; D[o + 1] = (0.5 - dy / l * 0.5) * 255; D[o + 2] = (0.5 + 0.5 / l) * 255; D[o + 3] = 255; }
+  nx.putImageData(ni, 0, 0);
+  const t = new THREE.CanvasTexture(nc); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+  return (FOLDS[key] = { normal: t, paint: ac });
+}
+const bareArms = (L) => !!(L.tee || L.tank || (L.fem && !L.sleeves && !L.shirtPaint) || (L.shirtPaint && (L.shirtPaint.sleeves === 'short' || L.shirtPaint.sleeves === 'rolled')));
+const foldPaint = (cv, L) => { if (P.MESHQ.k > 1 && !L.glam) cv.getContext('2d').drawImage(folds(bareArms(L)).paint, 0, 0); };
 // fine fabric grain painted into the clothes sheet once (a shared noise pattern, soft-light blended)
 function grain(cv) {
   if (!NOISE) { const n = 96; NOISE = document.createElement('canvas'); NOISE.width = NOISE.height = n; const x = NOISE.getContext('2d'), im = x.createImageData(n, n); for (let i = 0; i < n * n; i++) { const v = 128 + (Math.random() - 0.5) * 120; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0); }
@@ -190,12 +239,13 @@ function clayTex() { // soft lumpy modelling marks as a normal map (clay style),
 function skinGrain(cv, a) { // pores / clay grain on the head sheet below the swatch strip
   grain(document.createElement('canvas')); const x = cv.getContext('2d'); x.save(); x.globalCompositeOperation = 'soft-light'; x.globalAlpha = a; x.fillStyle = x.createPattern(NOISE, 'repeat'); x.fillRect(0, 16, cv.width, cv.height - 16); x.restore();
 }
-function charMaterial(map, cloth, mode, jig) {
+function charMaterial(map, cloth, mode, jig, bare) {
   const head = !cloth;
   const mat = mode === 'latex' && head ? new THREE.MeshPhongMaterial({ map, shininess: 34, specular: new THREE.Color(0x4a3c36) })
     : mode === 'clay' ? new THREE.MeshLambertMaterial({ map })
     : new THREE.MeshToonMaterial({ map, gradientMap: gradTex() });
   if (mode === 'clay' && !LITE) { mat.normalMap = clayTex(); mat.normalScale.set(0.3, 0.3); }
+  else if (cloth && !LITE && P.MESHQ.k > 1 && mode !== 'latex') { mat.normalMap = folds(bare).normal; mat.normalScale.set(0.9, 0.9); }
   else if (cloth && !LITE) { const k = mode === 'latex' ? 0.5 : 0.35; mat.normalMap = weaveTex(); mat.normalScale.set(k, k); }
 
   mat.onBeforeCompile = (sh) => {
@@ -348,11 +398,12 @@ export function finishModel(md) {
   const key = JSON.stringify(cfg.B);
   let geos = geoCache.get(key);
   if (!geos) { geos = [geometry(P.buildBody(cfg.B)), geometry(P.buildHead(cfg.B))]; geoCache.set(key, geos); }
+  foldPaint(bc, look);
   if (!look.glam) grain(bc); /* bare skin stays smooth */
   if (look.pxMat === 'clay' || look.pxMat === 'latex') skinGrain(hc, look.pxMat === 'clay' ? 0.12 : 0.1);
   [shrink(bc), shrink(hc)].forEach((cv, i) => {
     const jig = i === 0 && look.jiggle ? (md.jig = { L: { value: new THREE.Vector3() }, R: { value: new THREE.Vector3() }, BL: { value: new THREE.Vector3() }, BR: { value: new THREE.Vector3() } }) : null;
-    const mat = charMaterial(canvasTex(cv), i === 0, look.pxMat, jig);
+    const mat = charMaterial(canvasTex(cv), i === 0, look.pxMat, jig, bareArms(look));
     if (look.glam && i === 0) mat.normalMap = null; // no cloth weave on skin
     const m = new THREE.SkinnedMesh(geos[i], mat);
     m.bind(md.skeleton, new THREE.Matrix4());
@@ -373,7 +424,7 @@ export function repaint(p, patch) {
   const base = q.base || (q.base = q.md.look);
   const look = { ...base, ...patch, shirtPaint: patch.shirtPaint === false ? undefined : { ...(base.shirtPaint || {}), ...(patch.shirtPaint || {}) } }; // (false: a suit, painted by the jacket painter alone)
   q.md.look = look; q.look = look;
-  const bc = P.paintBodyP(look); if (look.shirtPaint) paintShirt(bc, look.shirtPaint); if (look.paintBody) look.paintBody(bc);
+  const bc = P.paintBodyP(look); if (look.shirtPaint) paintShirt(bc, look.shirtPaint); if (look.paintBody) look.paintBody(bc); foldPaint(bc, look);
   const t = q.md.meshes[0].material.map, cv = t.image; cv.getContext('2d').drawImage(bc, 0, 0, cv.width, cv.height); t.needsUpdate = true;
   q.clean = null; q.bl = 0;
 }

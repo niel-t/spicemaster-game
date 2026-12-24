@@ -66,6 +66,7 @@ export function createAutoQuality(renderer, post) {
   let step = 0, acc = 0, frames = 0, good = 0, last = 0, hold = 0, dropped = false, sun = null, locked = null; // locked: a step the ladder may not leave (tests: under SwiftShader every window is < 40 fps, so force() alone slides back down one window later)
   const apply = () => {
     const S = STEPS[step], pr = Math.max(0.75, base * S.pr); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) renderer.setPixelRatio(pr); // three.js resizes the drawing buffer itself
+    post.ao = step < 3; // contact shadows go before the resolution gets really low (js/post.js)
     if (!sun) return;
     const sz = Math.min(shadowSize(), S.sh), sh = sun.shadow;
     if (sh.mapSize.x !== sz) { sh.mapSize.set(sz, sz); if (sh.map) { sh.map.dispose(); sh.map = null; } sh.needsUpdate = true; } // a new map of the new size, drawn this very frame (no frame without one)

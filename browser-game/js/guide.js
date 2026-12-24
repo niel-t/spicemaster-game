@@ -256,7 +256,7 @@ export function lessons(c) {
     ],
     'tour:raid': [
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'Enough reading. Time for work. Log off.' },
-      { world: c.pos.oof, wait: () => (c.inVan && c.inVan()) || !tut.at('raid'), doing: 'Get in the van', say: 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). <b>Spekbuurt</b> is a Lampas butcher west along the kade, full of Lampas. Don\'t run in swinging: stay out of their yellow cones, creep up behind one and press <b>E</b> for a quiet takedown. Take it, and they buy your spice.' },
+      { world: c.pos.oof, wait: () => (c.inVan && c.inVan()) || !tut.at('raid'), doing: 'Get in the van', say: 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). <b>Spekbuurt</b> is a Lampas butcher west along the kade, full of Lampas. Don\'t run in swinging: stay out of the faint cones on the floor (a small mark over a head means he has nearly seen you), creep up behind one and press <b>E</b> for a quiet takedown. Take it, and they buy your spice.' },
       { wait: () => !tut.at('raid'), doing: 'Take Spekbuurt', say: 'Drive <b>west</b> along the kade to <b>Spekbuurt</b> (follow the arrow). Park by the butcher, get out (<b>E</b>) and kick the door in. A raid takes the whole day: when you get back, the market day turns.' },
     ],
     'tour:rapport': [

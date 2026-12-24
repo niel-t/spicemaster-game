@@ -255,6 +255,71 @@ export function enrichFloor(draw, key) {
   if (!LOW) NORMALS.set(t.source, new THREE.CanvasTexture(normalCanvas(H, S, 3.5)));
   return t;
 }
+// (2026-12-24, graphics overhaul) floors with real material: the level still paints a 64 px swatch, which now only sets the palette and pattern. By the
+// floor's name it is laid as street bricks (elleboogverband, herringbone, or running bond), as staggered boards with grain, knots and nail heads, or as
+// glazed tiles with a rounded edge, a slightly different tone per tile and grout that catches the light. Anything else keeps enrichFloor().
+const BRICKY = /^(brick|cobble|sidecobble|cellar|cellarbrick)$/, BOARDS = /^(panel|pine|planks|wood|deck|quay|sidequay|pier|redwood|timber|parquet)$/;
+const TILED = { tiles: 4, kitchen: 4, coldtile: 4, brew: 4, orange: 4, shoptile: 4, friettile: 4, deli: 4, lounge: 0, checker: 2, checkbw: 2 };
+export function floorArt(key, draw) {
+  const kind = BRICKY.test(key) ? 'brick' : BOARDS.test(key) ? 'board' : TILED[key] ? 'tile' : key === 'asphalt' ? 'asphalt' : '';
+  if (!kind) return enrichFloor(draw, key);
+  const src = document.createElement('canvas'); src.width = src.height = 64; const sg = src.getContext('2d', { willReadFrequently: true });
+  try { draw(sg, 64, 64); } catch (e) { return enrichFloor(draw, key); }
+  const P = sg.getImageData(0, 0, 64, 64).data, px = (x, y) => { const k = ((y & 63) * 64 + (x & 63)) * 4; return [P[k], P[k + 1], P[k + 2]]; };
+  const S = Math.round(512 * RES), rand = rng([...key].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)), N = once('floorN', () => fbm(S, rng(21), 5, 4));
+  const H = new Float32Array(S * S), hash = (a, b, k) => { let h = (a * 73856093) ^ (b * 19349663) ^ (k * 83492791); h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const avg = [0, 0, 0]; for (let i = 0; i < 4096; i++) for (let a = 0; a < 3; a++) avg[a] += P[i * 4 + a] / 4096;
+  let c;
+  if (kind === 'asphalt') { const a = asphalt('grey'), t = new THREE.CanvasTexture(a.map); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 2 : 8; if (!LOW) NORMALS.set(t.source, new THREE.CanvasTexture(a.normal)); return t; }
+  if (kind === 'brick') {
+    const lum = (avg[0] + avg[1] + avg[2]) / 3, lift = lum < 90 ? 1.32 : 1.1, run = /^cellar/.test(key), U = S / 12; // the swatches were very dark: klinkers are mid-toned, and night comes from the lights
+    const warm = [[1.07, 0.97, 0.91], [0.95, 0.93, 0.95], [1.1, 1.02, 0.95], [0.88, 0.87, 0.89], [1.04, 0.99, 0.96], [1.0, 1.0, 1.02]];
+    c = canvasOf(S, (d) => {
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const u = x / U, v = y / U; let x0, y0, w, h, or;
+        if (run) { const row = Math.floor(v), o = row & 1; x0 = Math.floor((u - o) / 2) * 2 + o; y0 = row; w = 2; h = 1; or = 1; }
+        else { const a = Math.floor(u), b = Math.floor(v), s = (((a - b) % 4) + 4) % 4; if (s < 2) { x0 = a - s; y0 = b; w = 2; h = 1; or = 1; } else { x0 = a; y0 = s === 3 ? b : b - 1; w = 1; h = 2; or = 2; } }
+        const id = hash(((x0 % 12) + 12) % 12, ((y0 % 12) + 12) % 12, or), id2 = (id * 97.3) % 1, n = N[y * S + x], q = y * S + x, k = q * 4;
+        const lx = (u - x0) / w, ly = (v - y0) / h, wob = (n - 0.5) * 0.05, e = Math.min(Math.min(lx, 1 - lx) * w, Math.min(ly, 1 - ly) * h) + wob, bev = smooth(0.05, 0.2, e);
+        if (e < 0.065) { const j = 0.5 + n * 0.45; d[k] = clamp(avg[0] * j + 34); d[k + 1] = clamp(avg[1] * j + 30); d[k + 2] = clamp(avg[2] * j + 24); H[q] = 0.1 + n * 0.08; }
+        else { const t = warm[Math.floor(id * 6) % 6], g = lift * (0.9 + id2 * 0.2 + (n - 0.5) * 0.26 - (1 - bev) * 0.2 + (rand() - 0.5) * 0.09); d[k] = clamp(avg[0] * t[0] * g); d[k + 1] = clamp(avg[1] * t[1] * g); d[k + 2] = clamp(avg[2] * t[2] * g); H[q] = 0.4 + bev * 0.4 + (n - 0.5) * 0.16 + id * 0.1; }
+        d[k + 3] = 255;
+      }
+    });
+  } else if (kind === 'board') {
+    const up = /^(deck|pier)$/.test(key), cols = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (up ? px(i * 8 + 4, 36) : px(36, i * 8 + 4))), B = 8, bw = S / B;
+    c = canvasOf(S, (d) => {
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const al = up ? y : x, ac = up ? x : y, b = Math.floor(ac / bw), cut = Math.floor(hash(b, 3, 5) * S), seg = ((al - cut + S) % S), id = hash(b, 1, 9), f = (ac % bw) / bw, n = N[y * S + x];
+        const warp = N[((b * 61 + (al >> 2)) % S) * S + ((ac >> 1) + b * 37) % S], ring = Math.sin((f * 5 + warp * 9 + id * 20) * 3.1) * 0.5 + 0.5, fine = N[((ac * 7 + b * 13) % S) * S + ((al >> 3) % S)];
+        const kx = (seg - S * (0.25 + 0.5 * id)) / (bw * 0.5), ky = (f - 0.3 - id * 0.4) * 2.4, kn = id > 0.45 ? Math.exp(-(kx * kx + ky * ky) * 7) : 0; // a knot in about half the boards
+        const e = Math.min(f, 1 - f) * bw, end = Math.min(seg, S - seg), gap = Math.min(e, end), q = y * S + x, k = q * 4, C = cols[b];
+        let g = 0.86 + id * 0.22 + (ring - 0.5) * 0.16 + (fine - 0.5) * 0.24 + (n - 0.5) * 0.16 - kn * 0.42;
+        const j = smooth(0.6 * RES, 3.4 * RES, gap), nail = Math.hypot(end - 9 * RES, Math.min(f, 1 - f) * bw - bw * 0.22) < 1.7 * RES;
+        if (nail) g *= 0.45; g *= 0.3 + 0.7 * j;
+        d[k] = clamp(C[0] * g * 1.05); d[k + 1] = clamp(C[1] * g); d[k + 2] = clamp(C[2] * g * 0.96); d[k + 3] = 255;
+        H[q] = 0.2 + j * 0.55 + (ring - 0.5) * 0.09 + (fine - 0.5) * 0.12 - kn * 0.1;
+      }
+    });
+  } else {
+    const T = TILED[key], tw = S / T, sw = 64 / T, plain = px(sw / 2, sw / 2);
+    const dk = plain.map((v) => v * 0.62); // grout
+    c = canvasOf(S, (d) => {
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const a = Math.floor(x / tw), b = Math.floor(y / tw), C = px(a * sw + sw / 2, b * sw + sw / 2), id = hash(a, b, 3), n = N[y * S + x], q = y * S + x, k = q * 4;
+        const ex = Math.min(x % tw, tw - 1 - (x % tw)), ey = Math.min(y % tw, tw - 1 - (y % tw)), e = Math.min(ex, ey) / RES, r = 7, cr = ex / RES < r && ey / RES < r ? r - Math.hypot(r - ex / RES, r - ey / RES) : e, bev = smooth(1.6, 6, cr);
+        if (cr < 1.8) { const j = 0.8 + n * 0.4; d[k] = clamp(dk[0] * j + 8); d[k + 1] = clamp(dk[1] * j + 6); d[k + 2] = clamp(dk[2] * j); H[q] = 0.1; }
+        else { const vein = Math.abs(n - 0.5) < 0.012 ? 0.05 : 0, g = 0.95 + (id - 0.5) * 0.1 + (n - 0.5) * 0.12 - (1 - bev) * 0.1 - vein + (1 - (y % tw) / tw) * 0.05; d[k] = clamp(C[0] * g); d[k + 1] = clamp(C[1] * g); d[k + 2] = clamp(C[2] * g * 0.99); H[q] = 0.3 + bev * 0.5 + (n - 0.5) * 0.05; }
+        d[k + 3] = 255;
+      }
+    });
+  }
+  const g = c.getContext('2d');
+  for (let i = 0; i < (kind === 'tile' ? 5 : 8); i++) { const x = rand() * S, y = rand() * S, r = (14 + rand() * 40) * RES, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(24,16,10,.13)'); gr.addColorStop(1, 'rgba(24,16,10,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); } // worn, spilled on
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 2 : 8;
+  if (!LOW) NORMALS.set(t.source, new THREE.CanvasTexture(normalCanvas(H, S, kind === 'board' ? 2.2 : 3)));
+  return t;
+}
 const NORMALS = new WeakMap(); // floor texture source -> its normal map (clones share the source)
 export function normalOf(t) { const n = t && NORMALS.get(t.source); if (!n) return null; const c = n.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.copy(t.repeat); return c; }
 

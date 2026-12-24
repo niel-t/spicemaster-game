@@ -10,6 +10,7 @@
 // Static parts are one merged mesh per corner (js/richtex.js kit); only the sieve deck, the display, the bin fill and the sack
 // on the scale are their own meshes.
 import * as THREE from '../vendor/three.module.min.js';
+import { meubelKit } from './meubel.js';
 import { kit } from './richtex.js';
 
 const STEEL = 0xc4cad0, DARK = 0x2a2c30, GREY = 0x8a9098, YEL = 0xf2c31a, BLUE = 0x2a5aa8, HOSE = 0xb8bcc0;
@@ -133,7 +134,7 @@ export function createWeegZeef(deps) {
 // (the Naknikim scoop into it from their own tubs, js/naknikwork.js), an impulse bag sealer, a hand sieve, flat bags, a label
 // roll. One merged mesh plus the blend in the bowl and the green display. Returns the blend's disk (it turns a little).
 export function dressTable(g, blendMat) {
-  const K = kit();
+  const K = meubelKit(kit());
   K.box(0.44, 0.07, 0.44, 0x3a3e44, 0, 0.995, 0); K.box(0.4, 0.015, 0.4, STEEL, 0, 1.04, 0); // the bench scale and its pan
   K.box(0.1, 0.08, 0.2, 0xe8e4da, 0.28, 1.0, 0, 0, 0, 0.35); // its head, tilted up
   K.cyl(0.2, 0.14, 0.12, STEEL, 0, 1.11, 0, 20); // the weighing bowl
