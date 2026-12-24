@@ -516,7 +516,7 @@ export function initMission(ctx) {
   // .357 rounds, three AWP shots. A grenade, a Maboota reel (he stops turning), a second Maboota hit, a door or a thrown gun still take it away.
   const SHIELD = { turn: 1.4, spd: 0.75, hp: 10, arc: 0.45 };
   const AI_TUNE = { lead: { careful: 0.5, normal: 0.3, rush: 0 }, leadCap: 6, ebSpd: { revolver: 21, m16: 24, goldak: 24, awp: 30 }, sidearm: { '9mm': 'cz' }, sidearmP: 0.3, sidearmN: [4, 8], crate: 0.5, calm: 3 };
-  const TIPS = ['Yellow cones show where they are looking. Stay out of them to sneak up.', 'A white glint on a Lampas gun means he fires in a moment. Get behind a counter, a bar or a rack.', 'Counters, bars, slot machines, racks and crates stop bullets. Tables and sofas don\'t.', 'Stand still for accurate shots. Running throws your aim off.', 'Run into a door to swing it. A fast door knocks people flat.', 'The Maboota knocks people down. Hit a downed Lampas again to finish him.', 'Magazine and pocket both empty? Attack again to throw the gun. It knocks people down.', 'Shoot the red barrels. Stand back.', 'Glass stops you, not bullets. And they can see you through it.', 'Gunshots wake up the whole floor. The Maboota is quiet.', 'Press R while reloading: hit the green window for an instant reload. Miss it and the gun jams.', 'Sprinting (Shift) is loud. Every Lampas nearby hears your footsteps.', 'Grab (E) a Lampas gun of the same calibre to strip its rounds into your pocket.', 'A red ring on the floor: a burning bottle lands there in a moment. Step out of it, or shoot the thrower while he lights it.', 'A mint ring and a glowing vape: a thick cloud comes. Step out, or hit the vaper while he inhales and he chokes on it.', 'In a red flare\'s light they all know where you are. Leave the ring, or stand on the flare and press E to stamp it out.'];
+  const TIPS = ['The faint cones on the floor show where they look. A small mark over a head: he has nearly seen you, or he is looking for you.', 'A white glint on a Lampas gun means he fires in a moment. Get behind a counter, a bar or a rack.', 'Counters, bars, slot machines, racks and crates stop bullets. Tables and sofas don\'t.', 'Stand still for accurate shots. Running throws your aim off.', 'Run into a door to swing it. A fast door knocks people flat.', 'The Maboota knocks people down. Hit a downed Lampas again to finish him.', 'Magazine and pocket both empty? Attack again to throw the gun. It knocks people down.', 'Shoot the red barrels. Stand back.', 'Glass stops you, not bullets. And they can see you through it.', 'Gunshots wake up the whole floor. The Maboota is quiet.', 'Press R while reloading: hit the green window for an instant reload. Miss it and the gun jams.', 'Sprinting (Shift) is loud. Every Lampas nearby hears your footsteps.', 'Grab (E) a Lampas gun of the same calibre to strip its rounds into your pocket.', 'A red ring on the floor: a burning bottle lands there in a moment. Step out of it, or shoot the thrower while he lights it.', 'A mint ring and a glowing vape: a thick cloud comes. Step out, or hit the vaper while he inhales and he chokes on it.', 'In a red flare\'s light they all know where you are. Leave the ring, or stand on the flare and press E to stamp it out.'];
   const facTip = (t, fac) => fac ? t.replace(/\bLampas\b/g, fac) : t; // the generic tips name the joint's own crew: "Every Lampas nearby" on a Paravim death screen (playtest 2026-12-11 R9)
   // weapon models live in weapons.js (grip origin, barrel +Z); the mods pick the variant (suppressor, extended mag)
   const weaponMesh = (id) => buildWeapon(id, { quiet: quiet(id), xmag: hasMod('xmag') });
@@ -958,8 +958,47 @@ export function initMission(ctx) {
   // the tell (gameplay audit R1): a white glint on a gunman's muzzle for the last TELL seconds before each shot, so a shot can be
   // dodged or covered; the first shot of a fight also clicks. Heists too: it is about reading the fight, not intel.
   const SHOW_TELL = true, TELL = 0.3;
-  const CONE_N = 13, CONE_COL = { idle: 0xffd84d, patrol: 0xffd84d, search: 0xff7320, distract: 0x66ff80 };
-  const visConeM = () => new THREE.MeshBasicMaterial({ color: CONE_COL.idle, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  // Subtler sight (Tristan 2026-12-24: "the giant yellow marker, make it more subtle, like GTA 6"): the floor fan is a soft
+  // pale wash that fades out towards the end of a guard's sight (normal blending, no additive glow), and the loud part moved
+  // to a small chevron over the head, GTA style, that only shows when it matters: pale when Eddy is at the edge of his view,
+  // amber while he searches, red for a moment once he has seen Eddy. Idle guards with Eddy far away show no mark at all.
+  const CONE_N = 13, CONE_COL = { idle: 0xfff1d0, patrol: 0xfff1d0, search: 0xffa040, distract: 0x9ce8a8 };
+  const CONE_A = 0.13; // the fan's opacity at the guard's feet; it fades to nothing at the far end
+  const visConeM = () => new THREE.MeshBasicMaterial({ color: CONE_COL.idle, transparent: true, opacity: CONE_A, depthWrite: false, side: THREE.DoubleSide, vertexColors: true });
+  function fanFade(g, n) { // per-vertex alpha: 1 at the guard (each triangle's first corner), 0 at the rim
+    const c = new Float32Array(n * 12); for (let i = 0; i < n; i++) c.set([1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0], i * 12);
+    g.setAttribute('color', new THREE.BufferAttribute(c, 4)); return g; }
+  function fanGeo(r, half, n) { // a static floor fan (the heist floor plan's cones), same soft look as the raid cones
+    const a = new Float32Array(n * 9); for (let i = 0; i < n; i++) { const a1 = -half + 2 * half * i / n, a2 = -half + 2 * half * (i + 1) / n; a.set([0, 0, 0, Math.sin(a1) * r, 0, Math.cos(a1) * r, Math.sin(a2) * r, 0, Math.cos(a2) * r], i * 9); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); return fanFade(g, n); }
+  // the head mark: one small chevron texture, tinted per state; each guard gets his own sprite material so it can fade
+  const MARK_COL = { edge: 0xfff4dc, search: 0xffa83a, chase: 0xff4a3a };
+  const markTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    g.lineJoin = g.lineCap = 'round'; const chev = () => { g.beginPath(); g.moveTo(14, 22); g.lineTo(32, 42); g.lineTo(50, 22); g.stroke(); };
+    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 15; chev(); g.strokeStyle = '#fff'; g.lineWidth = 9; chev();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  function updateMarks(dt) {
+    const quiet = !M.active || P.dead || R.results, pp = player.position, scan = (coneFrame & 3) === 0;
+    for (const e of enemies) { const f = e.userData.foe;
+      if (!f.alive || f.down > 0 || !e.visible || quiet) { if (f.mark) f.mark.visible = false; continue; }
+      if (f.state === 'chase') { if (f.markWas !== 'chase') f.markT = 2.2; } // a red tick for a moment after he spots Eddy, then the fight speaks for itself
+      f.markWas = f.state;
+      let want = null;
+      if (f.state === 'chase') { if ((f.markT = (f.markT || 0) - dt) > 0) want = 'chase'; }
+      else if (f.state === 'search') want = 'search';
+      else if (!HEIST && !NIGHT() && !(f.argue && f.state === 'idle')) { // at the edge of his view: in range and in sight, just outside (or just inside) the cone
+        if (scan) { const dx = pp.x - e.position.x, dz = pp.z - e.position.z, d = Math.hypot(dx, dz), cn = EASY.cone + (f.wary ? 0.35 : 0);
+          f.edge = d < Math.min(EASY.vision + 1.5, sightCap) && Math.abs(angDiff(e.rotation.y, Math.atan2(dx, dz))) < cn + 0.45 && los(e.position, pp); }
+        if (f.edge) want = 'edge'; }
+      else f.edge = false;
+      if (want && !f.mark) { f.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, transparent: true, depthWrite: false, depthTest: false, opacity: 0 })); f.mark.scale.set(0.34, 0.34, 1); f.mark.position.y = 2.2; f.mark.renderOrder = 6; e.add(f.mark); f.markA = 0; }
+      if (!f.mark) continue;
+      if (want) f.mark.material.color.setHex(MARK_COL[want]);
+      const to = want ? (want === 'edge' ? 0.7 : 0.95) : 0; f.markA += (to - f.markA) * Math.min(1, dt * 8);
+      f.mark.material.opacity = f.markA; f.mark.visible = f.markA > 0.02;
+      if (want === 'search') f.mark.position.y = 2.2 + Math.sin(R.time * 5) * 0.03; else f.mark.position.y = 2.2;
+    }
+  }
   function rayLen(x, z, sa, ca, max) { // how far a guard sees along a ray: walls, racks and closed doors stop it (glass and low furniture don't)
     // closed doors first, once per ray (was a test against every door at every 0.25 m step: 13% of a phone raid frame)
     const bx = x + sa * max, bz = z + ca * max; let lim = max;
@@ -976,7 +1015,7 @@ export function initMission(ctx) {
     for (const e of enemies) { ei++;
       const f = e.userData.foe;
       const show = on && e.visible && f.alive && f.down <= 0 && f.state !== 'chase' && !(f.argue && f.state === 'idle') /* bickering Paravim see nothing */ && e.position.distanceTo(player.position) < 26;
-      if (!f.cone) { if (!show) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CONE_N * 9), 3)); f.cone = new THREE.Mesh(g, visConeM()); f.cone.frustumCulled = false; f.cone.renderOrder = 2; root.add(f.cone); }
+      if (!f.cone) { if (!show) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CONE_N * 9), 3)); fanFade(g, CONE_N); f.cone = new THREE.Mesh(g, visConeM()); f.cone.frustumCulled = false; f.cone.renderOrder = 2; root.add(f.cone); }
       const was = f.cone.visible; f.cone.visible = show; if (!show) continue;
       { const ck = f.coneK || (f.coneK = [1e9, 0, 0, '']); // a guard standing still keeps his cone: re-cast only when he moves or turns, or every 8th frame (doors swing)
         if (was && Math.abs(ck[0] - e.position.x) < 0.02 && Math.abs(ck[1] - e.position.z) < 0.02 && Math.abs(ck[2] - e.rotation.y) < 0.01 && ck[3] === f.state + f.wary && (coneFrame + ei) % 8) continue;
@@ -1519,8 +1558,8 @@ export function initMission(ctx) {
   }
   let HEIST = null;
   const HS = { bag: [], banked: [], cash: 0, alarm: 0, loud: false, safe: null, special: null, cones: [], pick: 0, fuse: null, bugs: [], torches: [], dark: false, kos: 0, lit: 1, fixT: 0, failed: false };
-  const coneM = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
-  const CONE_C = { idle: 0xf2c14e, search: 0xe8862c, chase: 0xff2a3a };
+  const coneM = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, vertexColors: true }); // the same soft fading fan as the raid cones (2026-12-24)
+  const CONE_C = { idle: 0xfff1d0, search: 0xffa040, chase: 0xff5a40 };
   // ================================================================== NIGHT RAIDS (2026-11-29): a level with def.night is a normal raid in the dark.
   // Cousin Shooki cut the wires: no power all night, every Lampas carries a torch, and a torch is how they see. Outside the
   // beam they only notice Eddy when he bumps into them (or stands on something lit); N switches the night-vision goggles on.
@@ -1561,7 +1600,7 @@ export function initMission(ctx) {
     if (!HEIST) { if (NIGHT()) nightSetup(); return; }
     stealthSetup();
     if (HEIST.cased) for (const e of enemies) {
-      const geo = new THREE.CircleGeometry(EASY.vision, 20, -Math.PI / 2 - EASY.cone, EASY.cone * 2); geo.rotateX(-Math.PI / 2);
+      const geo = fanGeo(EASY.vision, EASY.cone, 20);
       const m = new THREE.Mesh(geo, coneM(CONE_C.idle)); m.position.y = 0.05; m.userData.e = e; root.add(m); HS.cones.push(m);
     }
     if (HEIST.special === 'grill' && lootCrates.length) { // Dad's old döner grill, where the first crate would be
@@ -2913,7 +2952,7 @@ export function initMission(ctx) {
     if (R.comboT > 0) { R.comboT -= dt; if (R.comboT <= 0) { R.combo = 0; hud(); } }
     updateDoors(dt);
     for (const e of enemies) updateEnemy(e, dt, pv);
-    updateCones();
+    updateCones(); updateMarks(dt);
     separate(); bodyPhysics();
     updateBullets(dt); updateItems(dt); updateParts(dt); updateNades(dt); SPX.update(dt); plateTick(dt);
     if (flashT > 0) { flashT -= dt; if (flashT <= 0) { flashL.intensity = 0; flashSp.visible = false; } }
@@ -3471,7 +3510,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   M.spec = SPX; // test hook: mix (guns after the swaps), list (specialists), bottles, patches, debugLob(i, x, z)
   M.debugArm = (i, id) => { enemies[i].userData.foe.weapon = id; setFoeWeapon(enemies[i], id); }; M.debugDrop = (id, x, z) => dropItem(id, new THREE.Vector3(x, 0, z)); M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugShots = (n, id = 'makarov') => { for (let i = 0; i < n; i++) fireGun(player.position, player.rotation.y + (Math.random() - 0.5) * 0.6, id, true, false); }; /* test hook: n real shots from Eddy */ M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
   M.debugHurt = (cause = 'smg') => { P.invT = 0; hurtPlayer([0, 1], cause); return P.hp; }; M.debugDS = () => DS; M.debugAlarm = (n = 100) => heistAlarm(n, 'TEST'); /* a Nachtklus alarm now (R4 check);  test hooks: hurt Eddy; the live siege state */
-  M.debugFoes = () => enemies.map((e) => { const f = e.userData.foe; return { alive: f.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), w: f.weapon, d: +e.position.distanceTo(player.position).toFixed(1), st: f.state, down: +(f.down || 0).toFixed(1), daze: +(f.dazeT || 0).toFixed(1), hp: f.hp }; });
+  M.debugFoes = () => enemies.map((e) => { const f = e.userData.foe; return { alive: f.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), r: +e.rotation.y.toFixed(2), mark: f.mark && f.mark.visible ? +f.mark.material.opacity.toFixed(2) : 0, w: f.weapon, d: +e.position.distanceTo(player.position).toFixed(1), st: f.state, down: +(f.down || 0).toFixed(1), daze: +(f.dazeT || 0).toFixed(1), hp: f.hp }; });
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
   M.debugWave = () => ({ time: +R.time.toFixed(2), fired: WV.fired, arrived: WV.arrived, t: +WV.t.toFixed(1), pending: pendingN(), room: navRoom, arrow: arrow.visible, left: alive().length, cleared: R.cleared, results: R.results, flee: R.flee ? +R.flee.t.toFixed(1) : null, tasks: tasksLeft() });
