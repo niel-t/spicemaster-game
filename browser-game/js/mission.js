@@ -328,7 +328,7 @@ export function initMission(ctx) {
   const smoke = new Map(); // cells a level has filled with smoke or dust (decorate's smokeAt): they block sight until they clear
   function los(a, b) { // walls and racks block sight; glass and low furniture don't
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), n = Math.ceil(d / 0.15);
-    for (let i = 1; i < n; i++) { const t = i / n, px = a.x + dx * t, pz = a.z + dz * t; if (SIGHT.has(cellAt(px, pz))) return false; if (smoke.size && smoke.has(Math.floor(px - OX) + ',' + Math.floor(pz - Z0))) return false; }
+    for (let i = 1; i < n; i++) { const t = i / n, px = a.x + dx * t, pz = a.z + dz * t; if (SIGHT.has(cellAt(px, pz))) return false; if (smoke.size && smoke.has(Math.floor(px - OX) + ',' + Math.floor(pz - Z0)) && !SPX.thin(px, pz, d)) return false; }
     return !doorBlocks(a.x, a.z, b.x, b.z);
   }
   const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -477,7 +477,7 @@ export function initMission(ctx) {
   // .357 rounds, three AWP shots. A grenade, a Maboota reel (he stops turning), a second Maboota hit, a door or a thrown gun still take it away.
   const SHIELD = { turn: 1.4, spd: 0.75, hp: 10, arc: 0.45 };
   const AI_TUNE = { lead: { careful: 0.5, normal: 0.3, rush: 0 }, leadCap: 6, ebSpd: { revolver: 21, m16: 24, goldak: 24, awp: 30 }, sidearm: { '9mm': 'cz' }, sidearmP: 0.3, sidearmN: [4, 8], crate: 0.5, calm: 3 };
-  const TIPS = ['Yellow cones show where they are looking. Stay out of them to sneak up.', 'A white glint on a Lampas gun means he fires in a moment. Get behind a counter, a bar or a rack.', 'Counters, bars, slot machines, racks and crates stop bullets. Tables and sofas don\'t.', 'Stand still for accurate shots. Running throws your aim off.', 'Run into a door to swing it. A fast door knocks people flat.', 'The Maboota knocks people down. Hit a downed Lampas again to finish him.', 'Magazine and pocket both empty? Attack again to throw the gun. It knocks people down.', 'Shoot the red barrels. Stand back.', 'Glass stops you, not bullets. And they can see you through it.', 'Gunshots wake up the whole floor. The Maboota is quiet.', 'Press R while reloading: hit the green window for an instant reload. Miss it and the gun jams.', 'Sprinting (Shift) is loud. Every Lampas nearby hears your footsteps.', 'Grab (E) a Lampas gun of the same calibre to strip its rounds into your pocket.', 'A red ring on the floor: a burning bottle lands there in a moment. Step out of it, or shoot the thrower while he lights it.'];
+  const TIPS = ['Yellow cones show where they are looking. Stay out of them to sneak up.', 'A white glint on a Lampas gun means he fires in a moment. Get behind a counter, a bar or a rack.', 'Counters, bars, slot machines, racks and crates stop bullets. Tables and sofas don\'t.', 'Stand still for accurate shots. Running throws your aim off.', 'Run into a door to swing it. A fast door knocks people flat.', 'The Maboota knocks people down. Hit a downed Lampas again to finish him.', 'Magazine and pocket both empty? Attack again to throw the gun. It knocks people down.', 'Shoot the red barrels. Stand back.', 'Glass stops you, not bullets. And they can see you through it.', 'Gunshots wake up the whole floor. The Maboota is quiet.', 'Press R while reloading: hit the green window for an instant reload. Miss it and the gun jams.', 'Sprinting (Shift) is loud. Every Lampas nearby hears your footsteps.', 'Grab (E) a Lampas gun of the same calibre to strip its rounds into your pocket.', 'A red ring on the floor: a burning bottle lands there in a moment. Step out of it, or shoot the thrower while he lights it.', 'A mint ring and a glowing vape: a thick cloud comes. Step out, or hit the vaper while he inhales and he chokes on it.', 'In a red flare\'s light they all know where you are. Leave the ring, or stand on the flare and press E to stamp it out.'];
   const facTip = (t, fac) => fac ? t.replace(/\bLampas\b/g, fac) : t; // the generic tips name the joint's own crew: "Every Lampas nearby" on a Paravim death screen (playtest 2026-12-11 R9)
   // weapon models live in weapons.js (grip origin, barrel +Z); the mods pick the variant (suppressor, extended mag)
   const weaponMesh = (id) => buildWeapon(id, { quiet: quiet(id), xmag: hasMod('xmag') });
@@ -797,7 +797,7 @@ export function initMission(ctx) {
     for (const [k2, q] of glass) if (Math.hypot(OX + q.x + 0.5 - at.x, Z0 + q.z + 0.5 - at.z) < r + 0.6) breakGlass(k2);
   }
   function smokeAt(cx, cz, r, secs) { // block sight over a disc of cells for a while (the level draws the cloud itself)
-    for (let z = Math.floor(cz - r); z <= Math.ceil(cz + r); z++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) <= r) smoke.set(x + ',' + z, R.time + secs);
+    for (let z = Math.floor(cz - r); z <= Math.ceil(cz + r); z++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) <= r) smoke.set(x + ',' + z, Math.max(smoke.get(x + ',' + z) || 0, R.time + secs)); // (a short cloud never cuts a longer one)
   }
   function explode(key, by) {
     const b = barrels.get(key); if (!b) return; barrels.delete(key); G[b.z][b.x] = '.'; b.s.off = true; root.remove(b.g);
@@ -1032,7 +1032,7 @@ export function initMission(ctx) {
   // bloom (gameplay audit R9): it only cools once you stop firing for BLOOM_HOLD s, so a held automatic spreads out up to its
   // bloomMax (Uzi, AK, MP5, dual guns: 0.05-0.1 s between shots); a pistol at its own pace (CZ 0.15 s, Makarov 0.24 s) stays as before
   const BLOOM_HOLD = 0.14;
-  const sprNow = (id, moving) => (WD[id].spr + (moving ? WD[id].mv : 0) + P.bloom) * Math.max(0.4, 1 - 0.15 * pk('steady'));
+  const sprNow = (id, moving) => SPX.spread((WD[id].spr + (moving ? WD[id].mv : 0) + P.bloom) * Math.max(0.4, 1 - 0.15 * pk('steady'))); // (wider in a vape cloud)
   function fireGun(from, a, id, byPlayer, moving, shooter = byPlayer ? player : null) {
     const W2 = WD[id];
     if (W2.toss) { // throwing knife: a blade that flies and kills whoever it meets; pick it up again afterwards
@@ -1317,7 +1317,7 @@ export function initMission(ctx) {
     mapEl.style.display = on && LV && LV.minimap && !ARR ? 'block' : 'none'; parkUi();
     if (!on) return;
     let hp = ''; for (let i = 0; i < P.maxhp; i++) hp += i < P.hp ? '♥' : '<i>♥</i>';
-    hudEl.innerHTML = `<div class="hp">${hp}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span${P.slot === 1 ? ' class="on"' : ''} style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span${P.slot === 2 ? ' class="on"' : ''} style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span${P.slot === 3 ? ' class="on"' : ''} style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN() + (DEF ? DS.pending.length : 0)}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
+    hudEl.innerHTML = `<div class="hp">${hp}${SPX.tag()}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span${P.slot === 1 ? ' class="on"' : ''} style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span${P.slot === 2 ? ' class="on"' : ''} style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span${P.slot === 3 ? ' class="on"' : ''} style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN() + (DEF ? DS.pending.length : 0)}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
     scoreEl.innerHTML = VISIT ? `<div class="l">${LV.text.area}</div><div class="r">jouw zaak · op bezoek</div>` : `${R.bonus ? `<span class="k">EARNED</span>W ${(R.pay || 0).toLocaleString('nl-NL')}` : `<span class="k">SCORE</span>W ${R.score.toLocaleString('nl-NL')}`}${R.combo > 1 ? `<div class="c">COMBO ${R.combo} · ×${comboX(R.combo)}</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
   }
   function showScreen(html) { screenEl.innerHTML = touchWords(html); screenEl.style.display = 'flex'; document.body.classList.add('nv-screen'); bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
@@ -1369,7 +1369,7 @@ export function initMission(ctx) {
   const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
   let JOINT = null; // { act, k, gang }: the joint's place in its act (ctx.joint in main.js), for the gang ramp in js/specialists.js (R10)
-  const SPX = createSpecialists({ THREE, rng32, hashStr, player, P, state, sfx, beep, popup, say, banner, particle, fireM, enemies, setFoeWeapon, cellAt, hurtPlayer, hitEnemy, alertNoise, LV: () => LV, root: () => root, R: () => R });
+  const SPX = createSpecialists({ THREE, rng32, hashStr, player, P, state, sfx, beep, popup, say, banner, particle, fireM, enemies, setFoeWeapon, cellAt, hurtPlayer, hitEnemy, alertNoise, smokeAt, hud: () => hud(), OX: () => OX, Z0: () => Z0, LV: () => LV, root: () => root, R: () => R });
   function remixFor(id, day) { // what tonight's remix of a level is (deterministic per level and market day)
     const seed = hashStr(`${id}#${day}`), r = rng32(seed);
     let x = r() * Object.values(REMIX_MODS).reduce((a, m) => a + m.w, 0), mod = 'normaal';
@@ -1881,6 +1881,7 @@ export function initMission(ctx) {
   }
   const torchesOn = () => HS.dark || (HEIST && HEIST.faction === 'abdavissies'); // dock guards carry torches all night (per-act extras)
   function litAt(p) { // 0 (pitch dark) .. 1 (under a lamp or in a torch beam)
+    if (SPX.lit(p)) return 1; // an Abdavissies flare (js/specialists.js)
     if (levelLit && levelLit(p)) return 1; // a level's own light (Loempialaan's dance floor)
     for (const t of HS.torches) { if (!t.visible) continue; const e = t.userData.e, dx = p.x - e.position.x, dz = p.z - e.position.z, d = Math.hypot(dx, dz);
       if (d < TORCH_R && Math.abs(angDiff(e.rotation.y, Math.atan2(dx, dz))) < TORCH_A && los(e.position, p)) return 1; }
@@ -2109,7 +2110,7 @@ export function initMission(ctx) {
     closeInv(); // (in the street too: a blink as the door goes, it covers the moment the joint's shaders compile)
     const fl0 = opts.defend && SIEGE_LOOKS[opts.defend.looks] ? opts.defend.looks : null, fresh = !LV || LV.id !== id || (LV.looksKey || null) !== fl0, tx = LEVELS[id].text || {};
     const visit = opts.visit && !opts.heist && !opts.defend ? opts.visit : null;
-    const card = fresh ? { kicker: visit ? 'Naar binnen' : opts.heist ? 'Nachtklus' : opts.defend ? 'Spice war · the warehouse' : inStreet ? 'Through the door' : 'Raid', title: (tx.banner && tx.banner[0]) || id, sub: String(tx.area || '').split(' · ')[0].toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()), theme: 'raid', art: id, tip: visit ? 'Your own joint. The owner is in: walk up and talk. The way out is the door you came in by.' : facTip(((t) => t[Math.floor(Math.random() * t.length)])([...TIPS, ...(tx.tips || [])]), LEVELS[id].factionName) } : null; // a joint built for the first time gets the loading card (js/transit.js)
+    const card = fresh ? { kicker: visit ? 'Naar binnen' : opts.heist ? 'Nachtklus' : opts.defend ? 'Spice war · the warehouse' : inStreet ? 'Through the door' : 'Raid', title: (tx.banner && tx.banner[0]) || id, sub: String(tx.area || '').split(' · ')[0].toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()), theme: 'raid', art: id, tip: visit ? 'Your own joint. The owner is in: walk up and talk. The way out is the door you came in by.' : touchWords(facTip(((t) => t[Math.floor(Math.random() * t.length)])([...TIPS, ...(tx.tips || [])]), LEVELS[id].factionName)) } : null; // a joint built for the first time gets the loading card (js/transit.js)
     transit.go(() => {
       const fl = fl0;
       if (!LV || LV.id !== id || (LV.looksKey || null) !== fl) { buildLevel(fl ? { ...LEVELS[id], foeLooks: SIEGE_LOOKS[fl].foeLooks, foeCap: SIEGE_LOOKS[fl].foeCap, faction: SIEGE_LOOKS[fl].faction, factionName: SIEGE_LOOKS[fl].factionName, looksKey: fl } : LEVELS[id]); }
@@ -2171,7 +2172,7 @@ export function initMission(ctx) {
       const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
       player.position.set(5.3, 0, -5.8); player.rotation.y = Math.PI; if (ctx.snapCam) ctx.snapCam(); // the camera starts at home, not gliding in from the level: transit's wide warm-up draw from out there uploaded half the town (boats, the far kade) for nothing
       setArea('KAASLAND · KIPKRUIDENKWARTIER'); hideScreen(); introBan = false; document.body.classList.remove('raid-intro'); for (const p of pops) p.el.remove(); pops.length = 0;
-      vigEl.style.opacity = flashEl.style.opacity = 0; flashEl._o = vigEl._b = null; bannerEl.style.opacity = 0; threatEl.style.display = bossEl.style.display = pulseEl.style.display = 'none'; bossKey = ''; threatK = -1; hud();
+      vigEl.style.opacity = flashEl.style.opacity = 0; flashEl._o = vigEl._b = null; bannerEl.style.opacity = 0; bannerT = 0; /* its timer only runs in a raid: time left over let the next device switch (onInputMode) draw it again on the street, for good */ threatEl.style.display = bossEl.style.display = pulseEl.style.display = 'none'; bossKey = ''; threatK = -1; hud();
       updateObjective(); if (ctx.save) ctx.save();
       VISIT = null; if (vis && vis.onOut) vis.onOut();
       { const r = root; setTimeout(() => freeLevel(r), 1500); } // the left level's GPU copies (see freeLevel)
@@ -2184,6 +2185,7 @@ export function initMission(ctx) {
   addInteract({ get obj() { const l = nearCrate(); return l ? l.c : null; }, pos: () => (nearCrate() || { c: player }).c.position, r: CRATE_R + 0.5, enabled: () => M.active && !P.dead && !R.results && !ARR && !VISIT && !!nearCrate(), label: () => (crateD(nearCrate()) < CRATE_R ? 'Pak: spice crate' : 'Spice crate · step closer'), act: () => { const l = nearCrate(); if (l && crateD(l) < CRATE_R) grab(); else popup(player.position, 'STEP CLOSER', '#c9ae86'); } });
   // a floored Lampas: ACTIE finishes him (the [E] label / the ACTIE chip says so)
   addInteract({ get obj() { return nearestDowned(); }, lift: 0.9, pos: () => (nearestDowned() || player).position, r: 1.2, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearestDowned(), label: () => 'Afmaken · executie', act: () => { const d = nearestDowned(); if (d) execute(d); } });
+  addInteract({ get obj() { return SPX.flare ? SPX.flare.g : null; }, lift: 0.9, pos: () => (SPX.flare ? SPX.flare.g : player).position, r: SPX.SPEC.flare.reach, enabled: () => M.active && SPX.canStamp(), label: () => 'Stamp out the flare', act: () => SPX.stamp() });
   addInteract({ get obj() { const t = nearTask(); return t ? t.obj : van; }, pos: () => (nearTask() || { pos: van.position }).pos, r: 2.5, enabled: () => M.active && !P.dead && !R.results && !ARR && !!nearTask(), label: () => nearTask().label, act: () => doTask(nearTask()) });
   { const dv = new THREE.Vector3(); addInteract({ pos: () => dv.set(OX + LV.start[0], 0, 0.3), r: 2.3, enabled: () => M.active && !!VISIT && !ARR && !state.inDialogue, label: () => 'Naar buiten', act: () => exit() }); } // a visit ends at the front door
   addInteract({ get obj() { return van; }, pos: () => van.position, r: 4.2, enabled: () => M.active && !VISIT && !P.dead && !R.results && !ARR, label: () => DEF ? 'Oofmobiel · give up the warehouse' : HEIST ? (HS.bag.filter((x) => x !== '-').length ? 'Oofmobiel · stash the bag' : HS.banked.length || HS.cash ? 'Oofmobiel · drive home with the haul' : 'Oofmobiel · give up, drive home') : ownsLevel(LV.id) ? 'Oofmobiel · drive home' : 'Oofmobiel · retreat to Kipkruidenkwartier', act: () => (DEF ? defendEnd(false) : HEIST ? heistVan() : PK.clamped && ctx.clampChoice ? ctx.clampChoice((ok) => { if (ok) { PK.clamped = false; if (PK.clampM) PK.clampM.visible = false; exit(); } }) : exit()) });
@@ -2684,6 +2686,7 @@ export function initMission(ctx) {
   // aim assist (touch / controller only): the closest-to-the-stick Lampas inside the cone and in sight, standing (not downed)
   const onScr = {};
   function assist(a, cone, range = 12) {
+    if (SPX.fogged) { assist.e = null; return a; } // in a vape cloud nothing locks on
     let best = null, bd = cone, be = null; const pp = player.position;
     for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.down > 0 || !e.visible) continue;
       const dx = e.position.x - pp.x, dz = e.position.z - pp.z, d = Math.hypot(dx, dz); if (d > range || d < 0.3) continue;
@@ -3045,14 +3048,15 @@ export function initMission(ctx) {
     if (!see && f.state === 'idle') for (const o of enemies) { const of = o.userData.foe; if (of.alive || of.found || o === e || !o.visible) continue;
       const bd = o.position.distanceTo(e.position); if (bd < EASY.vision * 0.8 && Math.abs(angDiff(e.rotation.y, Math.atan2(o.position.x - e.position.x, o.position.z - e.position.z))) < EASY.cone && los(e.position, o.position)) {
         of.found = true; f.wary = true; f.state = 'search'; f.sx = o.position.x; f.sz = o.position.z; f.searchT = 0; f.path = null; popup(e.position, 'BODY!', '#ffd36b'); sfx('alert'); say(u.bubble, 'Hé! Ze hebben Kees vermoord!', '#ff7a1a'); break; } }
-    if (see) { if (f.state !== 'chase') { spot(e); f.state = 'chase'; f.react = (W2.melee ? 0.2 : 0.5 + Math.random() * 0.25) * EASY.react * (1 + 0.15 * pk('sense')) * (LV.paravim ? PARA.react : 1); f.seen = true; f.argue = null; say(u.bubble, FT ? pickLine(FT, 'alert') : (LV.alertLines || ALERT_LINES)[Math.floor(Math.random() * (LV.alertLines || ALERT_LINES).length)], FT ? '#ffd36b' : '#ff7a1a'); if (FT && !f.named && !FT.harmless) { f.named = true; banner(FT.name, (FT.title || 'Mini-boss') + ' · ' + pickLine(FT, 'alert'), 2.2); bars(1.6); slowmo(0.5, 0.35, true); }
+    if (see) { if (f.state !== 'chase') { spot(e); f.state = 'chase'; f.react = (W2.melee ? 0.2 : 0.5 + Math.random() * 0.25) * EASY.react * (1 + 0.15 * pk('sense')) * (LV.paravim ? PARA.react : 1) * SPX.reactX(); f.seen = true; f.argue = null; say(u.bubble, FT ? pickLine(FT, 'alert') : (LV.alertLines || ALERT_LINES)[Math.floor(Math.random() * (LV.alertLines || ALERT_LINES).length)], FT ? '#ffd36b' : '#ff7a1a'); if (FT && !f.named && !FT.harmless) { f.named = true; banner(FT.name, (FT.title || 'Mini-boss') + ' · ' + pickLine(FT, 'alert'), 2.2); bars(1.6); slowmo(0.5, 0.35, true); }
       if (f.boss && !FT && !f.named) { f.named = true; banner(bossName().toUpperCase(), 'De baas van de zaak. ' + (LV.text.bossTitle || ''), 2.2); bars(1.6); slowmo(0.5, 0.35, true); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); if (f.shield && !R.shieldSeen) { R.shieldSeen = true; setTimeout(() => { if (f.alive && f.shield && M.active) banner('TRAY SHIELD', 'Bullets stop at the tray. Go round him, or knock him over.', 2.6); }, 500); /* a banner: the big popup sat on him just when you had to aim at him (playtest U3) */ } } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; f.saw = true; }
     else f.seeT += dt;
     if (P.dead && f.state === 'chase') f.state = 'idle';
     let tvx = 0, tvz = 0, face = null;
     const goTo = (x, z, sp) => { f.pathT -= dt; if (f.pathT <= 0 || !f.path || !f.path.length) { f.pathT = 0.45; f.path = path(e.position, new THREE.Vector3(x, 0, z)); }
       if (f.path && f.path.length) { const t = f.path[0], ddx = t.x - e.position.x, ddz = t.z - e.position.z, l = Math.hypot(ddx, ddz); if (l < 0.3) f.path.shift(); else { tvx = ddx / l * sp * (f.spdX || 1); tvz = ddz / l * sp * (f.spdX || 1); face = Math.atan2(ddx, ddz); } return true; } return false; }; // spdX: a Noshgey fietskoerier
-    switch (f.state) {
+    switch (f.spec === 'flare' && f.specT > 0 && f.state !== 'chase' ? 'flare' : f.state) {
+      case 'flare': face = SPX.wind(e, f, dt); break; // a Nachtklus: he stops his round to fire a flare (js/specialists.js)
       case 'idle':
         if (mate) { face = Math.atan2(mate.position.x - e.position.x, mate.position.z - e.position.z); // bickering: face each other, trade lines
           f.turnT -= dt; if (f.turnT <= 0 && f.id < mate.userData.foe.id) { f.turnT = 2.4 + Math.random(); mate.userData.foe.turnT = 99; const L2 = ARGUE_LINES[Math.floor(Math.random() * ARGUE_LINES.length)]; say(u.bubble, L2[0], '#ffb36b'); setTimeout(() => { if (mate.userData.foe.alive && mate.userData.foe.argue) say(mate.userData.bubble, L2[1], '#ffb36b'); }, 1100); }
@@ -3091,7 +3095,7 @@ export function initMission(ctx) {
             if (SHOW_TELL && tts < TELL && Math.abs(angDiff(e.rotation.y, face)) < 0.6) { tellOn(e, 1 - Math.max(0, tts) / TELL); if (!f.tellS && f.react > 0 && dist < 12) beep(1900, 0.04, 'triangle', 0.02); f.tellS = true; } else if (tts >= TELL) f.tellS = false;
             if (f.react <= 0 && f.cd <= 0 && Math.abs(angDiff(e.rotation.y, face)) < 0.22) { fireGun(e.position, e.rotation.y, wid, false, false, e); f.cd = SPX.shotCd(f, W2.ecd * EASY.ecd); f.atkT = 0.1; } } }
         else if (!W2.melee && f.pers === 'careful' && f.seeT < 2.2) { face = Math.atan2(f.lkx - e.position.x, f.lkz - e.position.z); f.react = Math.max(f.react, 0.2); if (f.seeT < 1.2) laserTo(e, e.rotation.y); }
-        else { if (f.seeT < 6) goTo(f.lkx || pp.x, f.lkz || pp.z, W2.melee ? 3.2 : 2.6); else { f.state = 'search'; f.sx = f.lkx; f.sz = f.lkz; f.searchT = 0; f.path = null; } f.react = Math.max(f.react, 0.35); }
+        else { if (f.seeT < 6) goTo(f.lkx || pp.x, f.lkz || pp.z, W2.melee ? 3.2 : 2.6); else { f.state = 'search'; f.sx = f.lkx; f.sz = f.lkz; f.searchT = 0; f.path = null; } f.react = Math.max(f.react, SPX.marked ? TELL : 0.35); }
         break; }
     }
     if (f.wind > 0) { f.wind -= dt; tvx *= 0.3; tvz *= 0.3;
