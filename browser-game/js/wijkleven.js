@@ -27,7 +27,8 @@ import { BLENDS, INGREDIENTS, blendOpenSt, ingOpen } from './economy.js';
 import { makeBikeModel } from './bikes.js'; // the lost bike of a Kwijt favour
 import { straatgek } from './straatgek.js'; // the funny ones: sixteen more people on the street
 import { mergeStatic } from './richtex.js';
-import { createStraatkat, CATS } from './straatkat.js'; // the lost cat of a Kwijt favour
+import { wijkgek } from './wijkgek.js'; // the ones who live in one district, and the ones who heard the news
+import { createStraatkat, CATS, groundOf } from './straatkat.js'; // the lost cat of a Kwijt favour
 import { LOCAL_CREW } from './sollicitanten.js';
 import { buurtEnc } from './buurtenc.js'; // (2026-12-24) the neighbourhood's own random encounters // the locals who may come and work for Eddy
 
@@ -232,7 +233,7 @@ const ENC = [
   { id: 'fietser', w: 2, look: XLOOKS[3], who: 'A fietser', line: '(A bike swerves round you, bell ringing.) KIJK UIT JOH! This is a FIETSPAD! Was a fietspad. Is a fietspad in my heart!', opts: ['"Sorry!"', 'Ring an imaginary bell back'], res: [{ rep: 1, say: 'Hmpf. Sorry accepted. Look left AND right, tourist.' }, { say: '(She shouts something about tourists that the wind takes away.)' }] },
   { id: 'oma', w: 2, look: XLOOKS[7], who: 'An oma with shopping', line: 'Jongen, would you carry this bag to my door? It is only three floors up. Steep Amsterdam stairs. No lift. Since 1890.', opts: ['Carry it', '"Sorry, no time."'], res: [{ rep: 3, money: 5, say: 'Such a nice boy. Here, five Wilders, and a stroopwafel. Don\'t tell your mother you ate it before dinner.' }, { rep: -1, say: 'In my day young men carried things. Now they carry phones.' }] },
   { id: 'busker', w: 1, look: XLOOKS[0], who: 'A street musician', line: '(He plays "Tulpen uit Amsterdam" on an accordion, badly, looking straight at you.) Request? Ten Wilders a song, twenty to stop.', opts: ['Tip W 10', 'Pay W 20 to stop'], res: [{ money: -10, rep: 1, say: 'For you, maestro: "Ik hou van Holland." With feeling.' }, { money: -20, rep: 2, say: 'Fair. Fair. The whole street thanks you. (Applause from a window.)' }] },
-  ...straatgek(XLOOKS, L),
+  ...straatgek(XLOOKS, L), ...wijkgek(XLOOKS, L),
   ...buurtEnc(L), // (2026-12-24) moments that belong to one quarter (js/buurtenc.js): at = the towns where they happen
 ];
 
@@ -241,6 +242,7 @@ export function createWijkLeven(deps) {
   const { THREE, state } = deps;
   const S = () => { const day = (deps.day && deps.day()) | 0; if (!state.wijkleven || state.wijkleven.day !== day) state.wijkleven = { day, used: {}, gok: 0 }; return state.wijkleven; };
   const used = (k) => !!S().used[k], use = (k) => { S().used[k] = 1; deps.save(); };
+  const ground = groundOf(deps.solids || []);
   const pay = (n) => { if (state.money < n) { deps.toast('GEEN GELD', `You need ${fmt(n)}.`, 2); return false; } deps.addMoney(-n); return true; };
   const rep = (key, d, why) => { if (REP_OF[key] && deps.rep) deps.rep(REP_OF[key], d, why); };
   const perksOf = (key) => (REP_OF[key] && deps.perks ? deps.perks(REP_OF[key]) : null) || { kruidMul: 0.85, kruidKg: 1, feest: false, warn: false }; // the buurt's standing on the kruid shop's price (js/buurtrep.js perks)
@@ -310,7 +312,7 @@ export function createWijkLeven(deps) {
     if (kind === 'feestje') return;
     if (kind === 'kwijt') {
       const sp = (gTown(key).spots || []).filter((p) => { const d = Math.hypot(p.x - r.g.position.x, p.z - r.g.position.z); return d > 30 && d < 130; }), p = sp.length ? pick(sp) : { x: r.g.position.x + 20, z: r.g.position.z };
-      const bx = p.x + (p.free ? 0 : 2.2), bz = p.z, a = Math.random() * 7, o = Math.random() * 18, cx = bx + Math.cos(a) * o, cz = bz + Math.sin(a) * o; // the bike is somewhere in a 30 m circle round the hint
+      const { x: bx, z: bz } = ground.near(p.x + (p.free ? 0 : 2.2), p.z, 0.45), a = Math.random() * 7, o = Math.random() * 18, cx = bx + Math.cos(a) * o, cz = bz + Math.sin(a) * o; // the bike is somewhere in a 30 m circle round the hint
       const lm = gTown(key).venues.reduce((b, v) => (!b || Math.hypot(v.x - bx, v.z - bz) < Math.hypot(b.x - bx, b.z - bz) ? v : b), null);
       const h2 = hsh(r.id) + S().day * 7, cat = (want ? want === 'kat' : (hsh(r.id) + S().day) % 2 === 0) ? CATS[h2 % CATS.length] : null; // a cat one time, a bike the next
       if (cat) return go(`${pre}<b>${cat.n}</b> got out again! ${cat.d[0].toUpperCase() + cat.d.slice(1)}. ${she(cat)[0]} was ${lm ? `by <b>${lm.name}</b>` : 'down the street'} just now. Walk up to ${she(cat)[1]} slowly, ${she(cat)[2]} hates running. Bring ${she(cat)[1]} home in <b>3 minutes</b>? W 100 and ${pick(SNACK[key] || SNACK.lampas)} on me.`, () => {
@@ -399,7 +401,7 @@ export function createWijkLeven(deps) {
   }
   function exTick(dt, here) {
     exT += dt; exAcc += dt; const L2 = here ? T(here.key).locals : null;
-    if (exAcc > 0.5 && L2) { exAcc = 0; for (const r of L2) { r.g.visible = !hiredHere(r.key, r.name); const on = r.g.visible && gOpen(r); if (on && !r.ex) r.ex = exMark(r); if (r.ex) r.ex.visible = on; } } // twice a second: who has a favour
+    if (exAcc > 0.5 && L2) { exAcc = 0; for (const r of L2) { if (!r.eased) { r.eased = true; const q = ground.near(r.g.position.x, r.g.position.z, 0.35); r.g.position.x = q.x; r.g.position.z = q.z; } /* not inside a table or a stall */ r.g.visible = !hiredHere(r.key, r.name); const on = r.g.visible && gOpen(r); if (on && !r.ex) r.ex = exMark(r); if (r.ex) r.ex.visible = on; } } // twice a second: who has a favour
     if (L2) for (const r of L2) if (r.ex && r.ex.visible) r.ex.position.y = 2.45 + Math.sin(exT * 3 + r.g.position.x) * 0.07;
   }
 
@@ -574,7 +576,8 @@ export function createWijkLeven(deps) {
   }
   // ---- random encounters: a figure from a small pool walks up to Eddy and the moment plays out
   const encFigs = {}; let enc = null, encT = 35 + Math.random() * 35;
-  const book = () => { const b = state.straat && typeof state.straat === 'object' ? state.straat : (state.straat = {}); b.gag = b.gag || {}; b.met = b.met || {}; return b; }; // running jokes: the chapter each one is at, and how often Eddy met them (saved)
+  const book = () => { const b = state.straat && typeof state.straat === 'object' ? state.straat : (state.straat = {}); b.gag = b.gag || {}; b.met = b.met || {}; b.news = b.news || {}; return b; };
+  const newsOf = (k) => { const n = k && book().news[k]; if (!n) return null; if (S().day - n.day > 2) { delete book().news[k]; return null; } return n; }; // what js/main.js wrote down (a raid won, a crate lost on the A10, an arrest, hot crates): three days old at most // running jokes: the chapter each one is at, and how often Eddy met them (saved)
   const chapter = (e) => (e.parts ? e.parts[book().gag[e.id] | 0] : e); // null: that joke is told
   function encFig(e) { const k = 'k' + ENC.findIndex((q) => q.look === e.look); if (encFigs[k]) return encFigs[k]; const p = deps.makePerson(e.look, 1); /* one figure a look, shared by everybody who wears it */ p.visible = false; deps.scene.add(p); return (encFigs[k] = p); }
   function encounter(dt, here) {
@@ -589,14 +592,15 @@ export function createWijkLeven(deps) {
     encT -= dt; if (encT > 0) return;
     encT = 45 + Math.random() * 55;
     const gang = here.W.gang && !['customers', 'airport'].includes(here.W.gang) ? here.W.gang : null;
-    const pool = ENC.filter((e) => (!e.gang || (gang && HEAT_OF[here.key])) && (!e.at || e.at.includes(here.key)) && !used(`enc:${here.key}:${e.id}`) && chapter(e) && !(e.parts && used(`gag:${e.id}`)) && (!e.need || e.need(book().gag))), wt = (e) => e.w / (1 + (book().met[e.id] | 0)), tot = pool.reduce((a, e) => a + wt(e), 0); /* a new face before an old joke; a chapter a day */ if (!tot) return;
+    const pool = ENC.filter((e) => (!e.news || newsOf(e.news)) && (!e.gang || (gang && HEAT_OF[here.key])) && (!e.at || e.at.includes(here.key)) && !used(`enc:${here.key}:${e.id}`) && chapter(e) && !(e.parts && used(`gag:${e.id}`)) && (!e.need || e.need(book().gag))), wt = (e) => e.w / (1 + (book().met[e.id] | 0)), tot = pool.reduce((a, e) => a + wt(e), 0); /* a new face before an old joke; a chapter a day */ if (!tot) return;
     let r = Math.random() * tot, e = pool[0]; for (const q of pool) { r -= wt(q); if (r <= 0) { e = q; break; } }
     const P = deps.player.position, a = Math.random() * Math.PI * 2, p = encFig(e); // from somewhere round him, 9 m out, on the street side if it can
-    p.position.set(P.x + (Math.cos(a) < 0 ? -9 : 9), 0, P.z + Math.sin(a) * 0.8); p.visible = true; // along his pavement, from ahead or behind
+    const sx = Math.cos(a) < 0 ? -9 : 9, dz = Math.sin(a) * 0.8, way = [[sx, dz], [-sx, dz], [sx * 0.6, dz], [-sx * 0.6, dz], [sx * 0.7, 6], [sx * 0.7, -6]].find(([u, v]) => ground.clear(P.x + u, P.z + v, P.x, P.z, 0.3) && ground.free(P.x + u, P.z + v, 0.3)) || [sx, dz]; p.position.set(P.x + way[0], 0, P.z + way[1]); p.visible = true; // along his pavement, from ahead or behind
     enc = { e, p, key: here.key, ph: 'walk', gang: gang || 'gang', t: 0 };
   }
   function meetEnc() {
-    const { e: e0, gang, key } = enc, e = chapter(e0), fill = (x) => x.replace(/\{gang\}/g, gang);
+    const { e: e0, gang, key } = enc, e = chapter(e0), news = e0.news ? newsOf(e0.news) || {} : {}, fill = (x) => x.replace(/\{gang\}/g, news.gang || gang).replace(/\{joint\}/g, (news.joint || 'that place').toLowerCase().replace(/(^|[\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/'S\b/g, "'s")).replace(/\{n\}/g, news.n || 'a few');
+    if (e0.news) delete book().news[e0.news];
     if (!e) { enc.ph = 'leave'; enc.t = 4; return; } { const b = book(); b.met[e0.id] = (b.met[e0.id] | 0) + 1; } if (e0.parts) S().used[`gag:${e0.id}`] = 1;
     use(`enc:${key}:${e0.id}`); // each kind of encounter once a day in each district
     deps.choice(fill(e.who), fill(e.line), e.opts.map(fill), (i) => {
