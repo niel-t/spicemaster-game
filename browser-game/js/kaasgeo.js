@@ -61,6 +61,8 @@ export function setPlaces(size) { // size(id) -> { W, sx }: js/main.js hands in 
 }
 setPlaces();
 // Schiptagat, the airport outside the ring in the south-west, on the A4 (Freddy Sr. flies back from Costa del Kaas here, js/freddy.js)
+// Eddy's villa off the A9 (2026-12-24): afrit 3 Badkaasdorp, the house beside the slip road (pin: on the map once bought)
+export const VILLA = { pin: [118, 721], afrit: 3, name: 'Hoekhuis Badkaasdorp' };
 export const AIRPORT = { x: 96, y: 740, w: 112, h: 58, pin: [150, 754] };
 export const ACT_AT = { start: [270, 636], lampas: [600, 432], nosh: [508, 226], abd: [945, 636], para: [226, 520] }; // each district's name sits under its own quarter
 // De Zandwijk: the Paravim came from the desert and took the west quay. Six missions (main.js PARA), open after Act 2.
@@ -76,6 +78,10 @@ export const HIGHWAYS = [
   { id: 'A2', pts: [[955, 726], [962, 775], [968, 830]], shields: [[984, 772]] },
   { id: 'A4', pts: [[222, 719], [230, 756], [240, 830]], shields: [[250, 770]] },
   { id: 'A5', pts: [[32, 320], [8, 312], [-30, 300]], shields: [[24, 292]] },
+  // the A9 (2026-12-24, Tristan: "when Eddy buys his house it's right next to the highway A9, like you take the exit and the house
+  // is there"): off the A4 at Knooppunt Badkaasdorp just south of the ring, west between the ring and Schiptagat towards Haarkaas.
+  // Afrit 3 Badkaasdorp drops you at the door of Eddy's villa (VILLA below, js/woning.js 'villa', the drive in js/rit.js ROUTES.villa).
+  { id: 'A9', pts: [[227, 742], [180, 734], [130, 728], [80, 716], [20, 694]], shields: [[168, 748]] },
   // the A6 (2026-11-28): off the A1 just past the city, over De Lange Polderbrug across the IJmeer to Almere (js/blokaas.js)
   { id: 'A6', pts: [[1214, 506], [1250, 470], [1286, 430], [1318, 392], [1352, 360]], shields: [[1262, 432]], bridge: [[1222, 498], [1300, 414]] },
 ];
@@ -100,7 +106,7 @@ export const RING_EXITS = [
   { id: 'S108', kind: 'S', name: 'Centrum', to: NAMES.lampas, dest: ['lampas'], at: [655, 700], street: 'Mayolaan', road: [[648, 650], [612, 602], [600, 560], [600, 474], [562, 442], [508, 406], [499, 366], gate('lampas')] },
   { id: 'S109', kind: 'S', name: 'Kaas-Zuid', to: NAMES.pijp, dest: ['pijp'], at: [505, 692], street: 'Kuiplaan', road: [[492, 668], [474, 645], [474, 620], gate('pijp')] },
   { id: 'S110', kind: 'S', name: 'Kipkruidenkwartier', to: NAMES.home, dest: ['home'], home: true, at: [365, 704], street: 'Eddylaan', road: [[378, 668], [410, 642], [426, 616], gate('home')] },
-  { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [222, 719], dest: ['air'] },
+  { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [222, 719], dest: ['air', 'villa'] },
   { id: 'S113', kind: 'S', name: 'Zandwijk', to: NAMES.sand, dest: ['sand'], at: [27, 470], street: 'Duinlaan', road: [[72, 468], [116, 452], gate('sand')] },
   { id: 'Kp. Westpoort', kind: 'K', hw: 'A5', name: 'Knooppunt Westpoort', at: [32, 320] },
 ].map((e) => ({ ...e, s: ringS(e.at[0], e.at[1]) })).map((e) => ({ ...e, at: ringAt(e.s) })).sort((a, b) => a.s - b.s);
