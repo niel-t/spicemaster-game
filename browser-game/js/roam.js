@@ -96,6 +96,7 @@ export function createRoam(deps) {
       const sg = kk % 4 === 1 ? KOMIJN_SIGNS[Math.floor((xx - CHUNKS[0].a) / 26) % KOMIJN_SIGNS.length] : null;
       S.push(() => deps.house(xx, BZ.house, w, 9, 9 + ((kk + seed) % 4) * 1.1, 0, kk + seed + 6, sg, low ? { simple: true } : {})); if (sg) S.push(() => venueAt(komijnTown, sg, xx + (w * 0.9 / 2 - 0.72), BZ.house + 4.5 + 0.6, 1, 1.0)); /* a corner shop's venue: a step of its own */ x += w; k++; } } }
     if (deps.geveltuin) S.push(() => deps.geveltuin(gsp, BZ.house + 4.5, 1));
+    if (deps.cultuur) S.push(() => deps.cultuur.komijn(a, b, CROSS, KRING)); // (2026-12-24, js/cultuur.js) flags on the fronts, vlaggenlijnen over the street
     const gate = ([p, q]) => (YARD_GATE[1] <= p || YARD_GATE[0] >= q ? [[p, q]] : [[p, YARD_GATE[0]], [YARD_GATE[1], q]].filter(([u, v]) => v - u > 1));
     for (const [p0, q0] of cut(a, b, 13, 1).flatMap(gate)) for (let p = p0; p < q0; p += 50) S.push(() => { // the south side: the back of the kade's gardens, a long brick wall with garage doors and gates, trees over it
       const K = deps.kit(), T = deps.kit(), q = Math.min(q0, p + 50);
@@ -184,6 +185,7 @@ export function createRoam(deps) {
       S.push(() => { deps.house(h.x, NZ, h.w, 9, joint ? 10.5 : 9 + ((h.k + c.seed) % 4) * 1.1, 0, h.k + c.seed, sign); deps.solid(h.x - h.w / 2, h.x + h.w / 2, -15.5, -6.5); });
       if (!joint && sign) S.push(() => venueAt(c.town, sign, h.x + (h.w * 0.9 / 2 - 0.72), -5.9)); // the shop is a venue (js/wijkleven.js), a step of its own
     }
+    if (deps.cultuur) S.push(() => deps.cultuur.kade(north)); // (2026-12-24, js/cultuur.js) the tricolour and the city flag on the north row
     if (deps.geveltuin) S.push(() => { // stokrozen against the house fronts (js/stoep.js), at the party walls, not in front of a door
       const doors = [c.door.x, ...c.vxN], sp = [];
       for (const h of north) { const x = h.x + h.w / 2; if ((h.k * 7 + c.seed) % 3 !== 0 && CROSS.every((X) => Math.abs(x - X) > 6.5) && doors.every((d) => Math.abs(x - d) > 1.6) && x < c.b - 2) sp.push([x, h.k + c.seed]); }

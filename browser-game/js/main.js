@@ -123,6 +123,7 @@ import { fitFov, createAutoQuality, shadowSize, IS_PHONE, padWords } from './mob
 import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY, slotKey, activeSlot, setSlot, listSlots, lastSlot } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
 import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
 import { createRouteGuide } from './routeguide.js'; // (2026-12-08) ground chevrons toward the route while driving (the floating arrow is hidden since round 2)
+import { dressKade, dressKomijn } from './cultuur.js'; // (2026-12-24) Dutch flags and vlaggenlijnen in Kipkruidenkwartier (the districts dress themselves in js/wijk.js)
 import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schiptagat and rides along
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
 let mission = null; // Mission 1: Spekbuurt (js/mission.js)
@@ -638,7 +639,9 @@ const OLD_WALLS = [
   pbr('brick_red.jpg', 2, 3, 0xc07a5c), pbr('brick_red2.jpg', 2, 3, 0x9a6a5c), pbr('brick_red.jpg', 2, 3, 0x7a4a3c), pbr('brick_cream2.jpg', 2, 3, 0xd8c090), pbr('brick_red2.jpg', 2, 3, 0x6a5850),
   pbr('plaster2.jpg', 2, 3, 0x34302e, 0.9, 0.4), pbr('brick_red.jpg', 2, 3, 0xa85a44), pbr('plaster2.jpg', 2, 3, 0xe6dcc8, 0.95, 0.4), pbr('brick_cream2.jpg', 2, 3, 0xb8a890), pbr('brick_red2.jpg', 2, 3, 0xb87060),
 ];
-for (const m of OLD_WALLS) macro(m, 0.12, 0.35, 0.28); // 2026-12-06: each house wears its brick a little differently (world-space tint) and the foot of the wall is splashed dark
+// (2026-12-24) the Curaçao colours of the Handelskade, for the pakhuizen in De Duistere Dokken (js/cultuur.js): plaster in yellow, pink, turquoise, mint, coral and sky blue
+const PASTEL_WALLS = [0xf2c84a, 0xe89ab0, 0x4ab8b8, 0x9ad09a, 0xf0906a, 0x8ab8e8].map((c) => pbr('plaster2.jpg', 2, 3, c, 0.95, 0.4));
+for (const m of [...OLD_WALLS, ...PASTEL_WALLS]) macro(m, 0.12, 0.35, 0.28); // 2026-12-06: each house wears its brick a little differently (world-space tint) and the foot of the wall is splashed dark
 const stoneMat = lam({ color: 0xe6dcc6 }), roofDark = pbr('roof_tiles.jpg', 2, 2, 0x55555e, 0.8, 1.0);
 const oldGlassTex = canvasTex(64, 96, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#9ab8cc'); gr.addColorStop(0.4, '#4a6a8a'); gr.addColorStop(1, '#1c2a3a');
@@ -734,8 +737,8 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = facing; scene.add(g);
   g.userData.fade = 1; fadeables.push(g);
   const style = opt.old || 'gracht', GL = STYLE_GABLES[style] || OLD_GABLES, PAK = style === 'pakhuis', PIJP = style === 'pijp', LOWQ = IS_PHONE;
-  const wi = PAK ? [1, 2, 4, 5, 8, 2][mi % 6] : (mi * 7 + 3) % OLD_WALLS.length, K = kit(), F = d / 2, wall = OLD_WALLS[wi], kind = GL[(mi * 3) % GL.length];
-  const dark = wi === 5, door = PAK ? [0x1f3a2c, 0x5a1a1a, 0x2a2a2a][mi % 3] : OLD_DOORS[(mi * 5 + 1) % OLD_DOORS.length], STONE = 0xe6dcc6, CORN = kind === 'cornice' || kind === 'crest';
+  const wi = PAK ? [1, 2, 4, 5, 8, 2][mi % 6] : (mi * 7 + 3) % OLD_WALLS.length, K = kit(), F = d / 2, wall = opt.pastel != null ? PASTEL_WALLS[opt.pastel % PASTEL_WALLS.length] : OLD_WALLS[wi], kind = GL[(mi * 3) % GL.length]; // (2026-12-24, js/cultuur.js) De Duistere Dokken: some pakhuizen painted Willemstad pastel
+  const dark = wi === 5 && opt.pastel == null, door = PAK ? [0x1f3a2c, 0x5a1a1a, 0x2a2a2a][mi % 3] : OLD_DOORS[(mi * 5 + 1) % OLD_DOORS.length], STONE = 0xe6dcc6, CORN = kind === 'cornice' || kind === 'crest';
   box(w, h, d, wall, 0, h / 2, 0, g);
   // the gable: its outline as a shape, the brick face, a sandstone band along the edge
   const gs = new THREE.Shape(), L = []; let apex, R;
@@ -1111,6 +1114,8 @@ for (const [a, b] of [[LOT.x1, PS.x0], [PS.x1, DEALER.x0], [DEALER.x1, SX]]) for
   if (hi === 4 || hi === 6) HOME_DOORS[hi === 4 ? 1 : 2] = { x: nx + w / 2 + w * 0.28, z: -6.5, facade: true, stand: { x: nx + w / 2 + w * 0.28, z: -5.8 }, face: 0 }; // Eddy's woning (js/woning.js): the street door
   nx += w; hi++;
 }
+const CULT = { THREE, scene, kit, low: IS_PHONE, solid, lam, signTex }; // (js/cultuur.js) the tricolour and the city flag on the kade's north row
+dressKade(CULT, streetHouses.filter((h) => h.z === -11));
 // back row behind the street (only the roofs show) so nothing looks empty from the camera
 // the ophaalbrug at the east end: a white double drawbridge, the Amsterdam kind. Brick abutments, a plank deck, two portals
 // with their balance beams and counterweights, chains down to the leaves.
@@ -4864,7 +4869,7 @@ politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie'
   paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(), busy: () => !!(mission.active || tripOn()) || state.step !== 'free', riding: () => fiets.current, dismount: () => fiets.dismount(), speedOf: () => (fiets.current ? Math.abs(fiets.state.v) : 0),
   near: (x, z, r) => walkers.some((w) => w.visible && !(w.userData.walk && w.userData.walk.home) && Math.hypot(w.position.x - x, w.position.z - z) < r),
   onChase: () => stats.add('chases'), onEscape: () => stats.add('escapes'), onArrest: (paid) => { stats.add('arrests'); stats.add('fines', paid); brep.add('kade', -4, 'arrested on the street'); }, passTime: (h) => klok.pass(h) });
-roam = createRoam({ offRoam: () => { if (oofVeh && !fiets.riding() && (oof.position.x < -70 || oof.position.x > 84)) parkOofBay(); } /* the van left at a joint the kade no longer reaches comes home too (playtest 2026-12-10 B7) */, openEnd: () => true, lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
+roam = createRoam({ cultuur: { kade: (fronts) => dressKade(CULT, fronts), komijn: (a, b, cross, rings) => dressKomijn(CULT, a, b, cross, rings) }, offRoam: () => { if (oofVeh && !fiets.riding() && (oof.position.x < -70 || oof.position.x > 84)) parkOofBay(); } /* the van left at a joint the kade no longer reaches comes home too (playtest 2026-12-10 B7) */, openEnd: () => true, lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
   busy: () => !!(mission.active || tripOn()) || state.inDialogue || choiceOpen, SROW, RC, FAR, WALK, HOME: { x0: -70, x1: 84 }, low: IS_PHONE, snapCam: () => window.__sme.snapCam(),
   owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && (!tutorial.active() || tutorial.at('raid')) /* the first raid: Eddy drives to Spekbuurt down the kade himself */, setArea: (t) => { $('area').textContent = t; },
   raid: (id) => raidOnFoot(id), raidBlock: () => raidBlock(), enterJoint: (j) => zaak && zaak.enter(j), razimAt: (id) => !!(razmeet && razmeet.active(id)), venue: (t, sign, at) => { const v = wleven && wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, at.face || 1, at.dep || 1.9); return v; }, geveltuin: (sp, z, f) => stoep && stoep.geveltuin(sp, z, f), locals: (t, spots, opt) => wleven && wleven.locals(t, spots, opt), // (2026-12-06) the buurten's shops and locals (js/wijkleven.js)

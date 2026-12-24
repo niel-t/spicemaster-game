@@ -28,7 +28,8 @@ import { makeBikeModel } from './bikes.js'; // the lost bike of a Kwijt favour
 import { straatgek } from './straatgek.js'; // the funny ones: sixteen more people on the street
 import { mergeStatic } from './richtex.js';
 import { createStraatkat, CATS } from './straatkat.js'; // the lost cat of a Kwijt favour
-import { LOCAL_CREW } from './sollicitanten.js'; // the locals who may come and work for Eddy
+import { LOCAL_CREW } from './sollicitanten.js';
+import { buurtEnc } from './buurtenc.js'; // (2026-12-24) the neighbourhood's own random encounters // the locals who may come and work for Eddy
 
 export const REP_OF = { lampas: 'vettenburg', nosh: 'hipster', docks: 'dokken', sand: 'zandwijk', spekbuurt: 'spekbuurt', uitjesbuurt: 'uitjesbuurt', kroketkade: 'kroketkade', komijn: 'kade' };
 // (2026-12-06) the three buurten next to home and the Komijnstraat behind them (js/roam.js) are towns here too: their shop
@@ -39,7 +40,7 @@ const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 // ---------------------------------------------------------------- what a sign makes of a shop front
 const VENUE_KINDS = [
   [/TOUWSLAGERIJ|PARKEERBEHEER/, 'winkel'],
-  [/SHOARMA|GRILL|DÖNER|FRITUUR|SNACK|PATAT|BROODJE|BAKKERIJ|PANNENKOEK|STROOPWAFEL|HARING|VISHAL|FALAFEL|PITA|KROKET|KIBBELING|VISHANDEL|UIT DE MUUR|SLAGERIJ|POELIER|ROOKWORST|GEHAKT|WORST|UIENSOEP|AUGURK|ZUURKOOL|POFFERTJES/, 'eten'],
+  [/SHOARMA|GRILL|DÖNER|FRITUUR|SNACK|PATAT|BROODJE|BAKKERIJ|PANNENKOEK|STROOPWAFEL|HARING|VISHAL|FALAFEL|PITA|KROKET|KIBBELING|VISHANDEL|ROTI|BARA|UIT DE MUUR|SLAGERIJ|POELIER|ROOKWORST|GEHAKT|WORST|UIENSOEP|AUGURK|ZUURKOOL|POFFERTJES/, 'eten'],
   [/CAFE|CAFÉ|KROEG|THEEHUIS|SHISHA|HAVERMELK|KOMBUCHA|ZEEMANSHUIS|ANKER/, 'cafe'],
   [/GOKHAL|JACKPOT|CASINO|LOTTO/, 'gok'],
   [/SOUK|KRUIDENBAZAAR|DADELS|SCHEEPSHANDEL|ALBERT KUIPMARKT|TOKO/, 'kruid'],
@@ -49,7 +50,7 @@ const kindOf = (sign) => { for (const [re, k] of VENUE_KINDS) if (re.test(sign))
 const HOURS = { eten: [11, 26], cafe: [9, 26], gok: [12, 28], kruid: [8, 18], dienst: [9, 18], winkel: [9, 18] }; // 26 = 02:00
 const open = (kind, h) => { const [a, b] = HOURS[kind]; return (h >= a && h < b) || (h + 24 >= a && h + 24 < b); };
 const VERB = { eten: 'order something', cafe: 'koffie and gossip', gok: 'fruitautomaat', kruid: 'buy raw spice', dienst: 'step inside', winkel: 'have a look' };
-const SNACK = { lampas: ['a frikandel speciaal', 'a patatje oorlog', 'a kroket on white'], nosh: ['an oat-milk flat white and a vegan bitterbal', 'a sourdough tosti', 'avocado on spelt'], docks: ['a kibbeling', 'a broodje paling', 'a pint of coffee'], sand: ['a pita falafel', 'mint tea and a msemen', 'a broodje kip tandoori'], pijp: ['a broodje haring', 'a warm stroopwafel', 'a kapsalon'], almere: ['a pannenkoek met spek', 'a frikandel from the wall', 'a pancake the size of a tyre'], spekbuurt: ['a broodje warme rookworst', 'a gehaktbal with mustard', 'a slice of leverworst on the house, from the counter'],
+const SNACK = { lampas: ['a frikandel speciaal', 'a patatje oorlog', 'a kroket on white'], nosh: ['an oat-milk flat white and a vegan bitterbal', 'a sourdough tosti', 'avocado on spelt'], docks: ['a kibbeling', 'a broodje paling', 'a roti kip with kousenband', 'a broodje pom', 'a pastechi and a cup of dawet'], sand: ['a pita falafel', 'mint tea and a msemen', 'a broodje kip tandoori'], pijp: ['a broodje haring', 'a warm stroopwafel', 'a kapsalon'], almere: ['a pannenkoek met spek', 'a frikandel from the wall', 'a pancake the size of a tyre'], spekbuurt: ['a broodje warme rookworst', 'a gehaktbal with mustard', 'a slice of leverworst on the house, from the counter'],
   uitjesbuurt: ['a bowl of uiensoep', 'a zure bom from the barrel', 'a broodje haring with extra uitjes'],
   kroketkade: ['a kroket from the wall', 'a bakje kibbeling with ravigote', 'a broodje haring, Hollandse Nieuwe'],
   komijn: ['a krentenbol', 'a gevulde koek the size of a hubcap', 'a patatje met from the hoek'],
@@ -232,6 +233,7 @@ const ENC = [
   { id: 'oma', w: 2, look: XLOOKS[7], who: 'An oma with shopping', line: 'Jongen, would you carry this bag to my door? It is only three floors up. Steep Amsterdam stairs. No lift. Since 1890.', opts: ['Carry it', '"Sorry, no time."'], res: [{ rep: 3, money: 5, say: 'Such a nice boy. Here, five Wilders, and a stroopwafel. Don\'t tell your mother you ate it before dinner.' }, { rep: -1, say: 'In my day young men carried things. Now they carry phones.' }] },
   { id: 'busker', w: 1, look: XLOOKS[0], who: 'A street musician', line: '(He plays "Tulpen uit Amsterdam" on an accordion, badly, looking straight at you.) Request? Ten Wilders a song, twenty to stop.', opts: ['Tip W 10', 'Pay W 20 to stop'], res: [{ money: -10, rep: 1, say: 'For you, maestro: "Ik hou van Holland." With feeling.' }, { money: -20, rep: 2, say: 'Fair. Fair. The whole street thanks you. (Applause from a window.)' }] },
   ...straatgek(XLOOKS, L),
+  ...buurtEnc(L), // (2026-12-24) moments that belong to one quarter (js/buurtenc.js): at = the towns where they happen
 ];
 
 
@@ -587,7 +589,7 @@ export function createWijkLeven(deps) {
     encT -= dt; if (encT > 0) return;
     encT = 45 + Math.random() * 55;
     const gang = here.W.gang && !['customers', 'airport'].includes(here.W.gang) ? here.W.gang : null;
-    const pool = ENC.filter((e) => (!e.gang || (gang && HEAT_OF[here.key])) && !used(`enc:${here.key}:${e.id}`) && chapter(e) && !(e.parts && used(`gag:${e.id}`)) && (!e.need || e.need(book().gag))), wt = (e) => e.w / (1 + (book().met[e.id] | 0)), tot = pool.reduce((a, e) => a + wt(e), 0); /* a new face before an old joke; a chapter a day */ if (!tot) return;
+    const pool = ENC.filter((e) => (!e.gang || (gang && HEAT_OF[here.key])) && (!e.at || e.at.includes(here.key)) && !used(`enc:${here.key}:${e.id}`) && chapter(e) && !(e.parts && used(`gag:${e.id}`)) && (!e.need || e.need(book().gag))), wt = (e) => e.w / (1 + (book().met[e.id] | 0)), tot = pool.reduce((a, e) => a + wt(e), 0); /* a new face before an old joke; a chapter a day */ if (!tot) return;
     let r = Math.random() * tot, e = pool[0]; for (const q of pool) { r -= wt(q); if (r <= 0) { e = q; break; } }
     const P = deps.player.position, a = Math.random() * Math.PI * 2, p = encFig(e); // from somewhere round him, 9 m out, on the street side if it can
     p.position.set(P.x + (Math.cos(a) < 0 ? -9 : 9), 0, P.z + Math.sin(a) * 0.8); p.visible = true; // along his pavement, from ahead or behind

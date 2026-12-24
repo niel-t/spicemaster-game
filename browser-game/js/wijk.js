@@ -14,15 +14,17 @@ import { build as buildLandmark, LANDMARKS, WIJK_LANDMARKS, WIJK_ART, stall, let
 import { tileMesh } from './tilesplit.js';
 import { SHADOW_GEO } from './richtex.js';
 import { makeBackdrop } from './wegzicht.js'; // (2026-12-09) the hazy skyline past the district's last houses
-import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js'; // De Zandwijk: the shoarmastraat and its buurtmoskee
+import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js';
+import { dressTown, dressPlein, CART_SIGN } from './cultuur.js'; // (2026-12-24) each quarter's own culture over the streets, on the facades and on the plein // De Zandwijk: the shoarmastraat and its buurtmoskee
 
 export const WIJKEN = {
   lampas: { name: 'Oude Kaaswijk', real: 'het Centrum', gang: 'Lampas', seed: 11, at: 0, store: true, // (2026-12-06) De Kaaskorf faces the plein across the first street (js/kaaskorf.js)
     signs: ['FRITUUR DE VETTE HAP', 'CAFE HET VETTE VARKEN', 'GOKHAL JACKPOT', 'SLAGERIJ VAN KAAS', 'TABAK & LOTTO', 'SNACKBAR OUD-VET', 'KROEG DE LAMP', 'PATAT SPECIAAL'] },
   nosh: { name: 'Hipsterheuvel', real: 'Amsterdam-Noord', gang: 'Noshgey Kariot', seed: 23, at: 1, colors: [0xf2c8d0, 0xcfe8d8, 0xf6e7b0, 0xc8dcf2, 0xe8d0f0, 0xf4d4b8], tree: 2,
     signs: ['HAVERMELKBAR', 'YOGA & KOMBUCHA', 'FIETSCAFE DE KETTING', 'VINTAGE', 'BARBIER BAARD', 'PLANTENWINKEL', 'BROODJE AVOCADO', 'COWORKING'] },
-  docks: { name: 'De Duistere Dokken', real: 'het Oosterdok', gang: 'Abdavissies', seed: 37, at: 2, colors: [0x3a4450, 0x4a4038, 0x2e3a44, 0x5a5048, 0x38424a], brick: true, old: 'pakhuis', tree: 0,
-    signs: ['SCHEEPSHANDEL', 'HAVENCAFE HET ANKER', 'VISHAL', 'TOUW & ZEIL', 'DOUANE', 'CONTAINERVERHUUR', 'ZEEMANSHUIS', 'KRAANVERHUUR'] },
+  docks: { name: 'De Duistere Dokken', real: 'het Oosterdok', gang: 'Abdavissies', seed: 37, at: 2, colors: [0x3a4450, 0x4a4038, 0x2e3a44, 0x5a5048, 0x38424a], brick: true, old: 'pakhuis', tree: 0, pastel: true,
+    // (2026-12-24, Tristan: "Abdavissies focus on Suriname and Curaçao stuff") the harbour trades sit between tokos, roti shops and an Antillean snack bar
+    signs: ['TOKO PARAMARIBO', 'HAVENCAFE HET ANKER', 'ROTI SHOP MOKSI', 'SCHEEPSHANDEL', 'SNACK DUSHI', 'KAPPER FRESH FADE', 'CAFE BON BINI', 'VISHAL', 'BAKKERIJ WARUNG', 'TOKO WILLEMSTAD', 'ZEEMANSHUIS', 'ROTI & BARA TANTE LYDIA'] },
   sand: { name: 'De Zandwijk', real: 'Amsterdam-West', gang: 'Paravim', seed: 53, at: 3, colors: [0xe8d2a0, 0xf2ead8, 0xd8a868, 0xc87848, 0xf0dcb0], ground: 0xd8b878, tree: 0,
     signs: SAND_SIGNS, cycle: true, flats: true, messy: true }, // (2026-12-06) 90s galerijflats, not well kept, rubbish on the street // (2026-12-06) a shoarma zaak on every corner, each with its own logo (js/shoarma.js), in turn up the street
   // De Peperpijp (2026-11-27): no gang, no joints. The old quarter round the Albert Kuipmarkt, off the A10 at S109, where the
@@ -198,7 +200,7 @@ export function createWijk(deps) {
   function fadeLike(g, x, z) { for (const c of g.children) { c.position.x -= x; c.position.z -= z; } g.position.x += x; g.position.z += z;
     g.traverse((c) => { if (c.isMesh) { const m = c.material = c.material.clone(); if (m.transparent && m.opacity < 1 && m.userData.baseOp === undefined) m.userData.baseOp = m.opacity; m.transparent = true; } }); g.userData.fade = 1; deps.fadeables.push(g); }
   function build(key) {
-    const W = WIJKEN[key], O = origin(W), low = deps.low, ST = deps.ST, t = { key, W, O, objs: [], sols: [], houses: [], doors: [], vis: true };
+    const W = WIJKEN[key], O = origin(W), low = deps.low, ST = deps.ST, t = { key, W, O, objs: [], sols: [], houses: [], doors: [], fronts: [], vis: true };
     const n0 = scene.children.length, s0 = deps.solids.length, f0 = deps.fadeables.length, reg = deps.track ? deps.track() : null; // reg: what the town signs up for elsewhere (interacts, rides, lamp pools), undone by drop
     const track = () => { if (reg) t.undo = reg(); if (!W.custom && !W.polder) for (const o of scene.children.slice(n0)) for (const m of o.isMesh ? [o] : o.isGroup ? o.children.slice() : []) if (m.isMesh) tileMesh(THREE, m, 32); // the town's street-long kits in 32 m tiles: only what is in view draws (playtest F1)
       for (let i = n0; i < scene.children.length; i++) t.objs.push(scene.children[i]); for (let i = s0; i < deps.solids.length; i++) t.sols.push(deps.solids[i]); for (let i = f0; i < deps.fadeables.length; i++) t.houses.push(deps.fadeables[i]); return (towns[key] = t); };
@@ -209,6 +211,7 @@ export function createWijk(deps) {
     const RECT = { x0: -5.6, x1: XE + 5.6, z0: SZ[0] - RW - PV + 0.4, z1: SZ[SZ.length - 1] + RW + PV - 0.4 }; t.XS = XS;
     t.rect = { ...RECT, x0: XG - 8, ...(XS.length > 2 ? { z0: SA - RW - PV - 9.3 } : {}) }; t.vanAt = { x: XS[0] + 1, z: SA + RW - 1.2 }; t.oprit = { x: XG + 18, z: SA - 3.5 }; t.seam = { x: O.x + XG, z: O.z + SA, h: Math.PI / 2 }; /* (2026-12-09) the yellow patch is in the neck now: stop on it to pick where to go, or just drive on out */ /* (2026-12-07) the way out is the way in: the stadsroute to the A10 leaves from the west end (js/stadsplan.js, js/ringweg.js) */ t.lines = SZ.map((zs) => ({ x0: -4, x1: XE + 4, lanes: [zs - 0.5, zs + 2.5], walks: [zs - RW - 1.3, zs + RW + 1.5] }));
     const g = new THREE.Group(), K = deps.kit(), WH = 0xf4f2ec, X0 = XS[0] - 6, X1 = XE + 6, L = X1 - X0, ZN = SZ[SZ.length - 1];
+    const cdeps = { THREE, scene, kit: deps.kit, low, solid: deps.solid, lam: deps.lam, signTex: deps.signTex }; // (js/cultuur.js)
     // the dwarsstraten that run north into the first street end at a rotonde, with a plein and a landmark behind it
     // (2026-12-06 tidy: a rotonde at every other one only, 152 m apart; the ones between are plain T-junctions with haaientanden)
     const RD = DIMS.wijk, ROT = XS.slice(1, -1), RING = ROT.filter((X, i) => i % 2 === 0), GAP = 13, nearRot = (x, m) => ROT.some((X) => Math.abs(x - X) < m), nearRing = (x, m) => RING.some((X) => Math.abs(x - X) < m);
@@ -304,7 +307,7 @@ export function createWijk(deps) {
     }
     // houses. Rows facing south (their fronts to the camera) carry the joints and the shops.
     const jl = deps.joints(key), spots = [];
-    const opt = (k) => (W.colors ? { color: W.colors[(k * 7 + W.seed) % W.colors.length], brick: !!W.brick, ...(W.flats ? { flat: true } : {}), ...(W.old ? { old: W.old } : {}) } : {}); // (De Zandwijk: worn galerijflats, main.js flatFacade)
+    const opt = (k) => (W.colors ? { color: W.colors[(k * 7 + W.seed) % W.colors.length], brick: !!W.brick, ...(W.flats ? { flat: true } : {}), ...(W.old ? { old: W.old } : {}), ...(W.pastel && (k * 5 + W.seed) % 3 === 0 ? { pastel: k } : {}) } : {}); // (De Zandwijk: worn galerijflats, main.js flatFacade)
     const row = (x0, x1, zc, facing, seed, shops) => {
       const j = shops && jrow.get(x0 + '|' + zc);
       if (!j) { run(x0, x1, zc, facing, seed, shops); return; }
@@ -314,7 +317,7 @@ export function createWijk(deps) {
       if (shops && h.k % 4 === 1 && w >= 5) spots.push(h); else place(h, shops && h.k % 4 === 3 ? signAt(h.k + seed) : null); } };
     let signN = W.seed; const signAt = (k) => (W.cycle ? W.signs[signN++ % W.signs.length] : W.signs[k % W.signs.length]); // (a cycling list never puts the same shop twice in a row)
     const shopNames = new Set((W.shops || []).map((n) => n.toUpperCase()));
-    const place = (h, sign, joint, o2) => { if (sign && !joint && !h.facing && deps.venue && !shopNames.has(sign)) deps.venue(t, sign, { x: O.x + h.x, z: O.z + h.zc + 4.5 + 0.7 }); /* a signed shop front is a venue you can walk into (js/wijkleven.js) */ const f0 = deps.fadeables.length; deps.house(O.x + h.x, O.z + h.zc, h.w, 9, joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1, h.facing, o2 ? o2.mi : h.k + W.seed, sign, o2 || opt(h.k)); if (h.facing) for (let i = f0; i < deps.fadeables.length; i++) deps.fadeables[i].userData.cut = true; }; // a row with its back to the camera is cut away where Eddy is
+    const place = (h, sign, joint, o2) => { if (sign && !joint && !h.facing && deps.venue && !shopNames.has(sign)) deps.venue(t, sign, { x: O.x + h.x, z: O.z + h.zc + 4.5 + 0.7 }); /* a signed shop front is a venue you can walk into (js/wijkleven.js) */ if (!h.facing) t.fronts.push({ x: h.x, w: h.w, zs: h.zc + HZ, shop: !!(sign || joint), h: joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1 }); /* the fronts that face the camera get the quarter's own decorations (js/cultuur.js) */ const f0 = deps.fadeables.length; deps.house(O.x + h.x, O.z + h.zc, h.w, 9, joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1, h.facing, o2 ? o2.mi : h.k + W.seed, sign, o2 || opt(h.k)); if (h.facing) for (let i = f0; i < deps.fadeables.length; i++) deps.fadeables[i].userData.cut = true; }; // a row with its back to the camera is cut away where Eddy is
     const isPlein = (si, bi) => si === PLEIN[0] && bi === PLEIN[1];
     const community = (h) => { const KB = deps.kit(), zf = O.z + h.zc + 4.5, bx = O.x + h.x; buurthuis(KB, THREE, bx, zf, h.w, low); const m = KB.build(); if (m) { m.castShadow = !low; scene.add(m); }
       const sg = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(4.2, h.w - 0.8), 0.6), deps.lam({ map: deps.signTex([{ t: 'BUURTHUIS DE OASE', size: 52 }], '#f6f4ee', '#2a7a6a', 512, 76) })); sg.position.set(bx, 3.55, zf + 0.12); scene.add(sg);
@@ -369,13 +372,13 @@ export function createWijk(deps) {
           flat(a, b, za + RW + PV, zb - RW - PV, ST.paveN, 0.013);
           for (let x = a + 5; x < b - 3; x += 9) for (const z of [za + RW + PV + 3, zb - RW - PV - 3]) deps.tree(O.x + x, O.z + z, 0.95, T3);
           const cx = O.x + (a + b) / 2, cz = O.z + zm;
-          if (W.market) { for (let i = 0; i < (low ? 4 : 8); i++) stall(K3, cx - 13.5 + (i % 4) * 9, cz + (i < 4 ? -4.2 : 4.2), i, low, i < 4 ? 0 : Math.PI); deps.solid(cx - 15.5, cx + 15.5, cz - 5.2, cz - 3.2); deps.solid(cx - 15.5, cx + 15.5, cz + 3.2, cz + 5.2); } else {
+          if (W.market) { for (let i = 0; i < (low ? 4 : 8); i++) stall(K3, cx - 13.5 + (i % 4) * 9, cz + (i < 4 ? -4.2 : 4.2), i, low, i < 4 ? 0 : Math.PI); deps.solid(cx - 15.5, cx + 15.5, cz - 5.2, cz - 3.2); deps.solid(cx - 15.5, cx + 15.5, cz + 3.2, cz + 5.2); } else if (!dressPlein(cdeps, key, { K: K3, cx, cz })) { // (2026-12-24) a fountain, birdcages or a food truck instead, by quarter (js/cultuur.js); Oude Kaaswijk keeps its bandstand
           K3.cyl(4.2, 4.4, 0.6, 0xcfc8b8, cx, 0.3, cz, 8); for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2 + Math.PI / 8; K3.cyl(0.09, 0.09, 3.0, 0x2a5a3a, cx + Math.cos(an) * 3.8, 2.1, cz + Math.sin(an) * 3.8, 8); } K3.cyl(0.4, 4.6, 1.3, 0x2a5a3a, cx, 4.25, cz, 8); K3.cyl(0.12, 0.12, 0.7, 0xd8b040, cx, 5.2, cz, 6);
           deps.solid(cx - 3.2, cx + 3.2, cz - 3.2, cz + 3.2); }
           for (const [dx, dz] of [[-14, -7], [14, -7], [-14, 7], [14, 7], [0, -10], [0, 10]]) { K3.box(1.9, 0.08, 0.5, 0x7a5a3a, cx + dx, 0.48, cz + dz); K3.box(1.9, 0.5, 0.08, 0x7a5a3a, cx + dx, 0.75, cz + dz - 0.24); for (const e of [-0.8, 0.8]) K3.box(0.08, 0.48, 0.5, 0x2a2c30, cx + dx + e, 0.24, cz + dz); }
           K3.box(2.6, 1.0, 1.4, 0xf4f2ec, cx - 22, 0.9, cz + 2); K3.box(3.0, 0.1, 1.9, 0xd8202a, cx - 22, 2.4, cz + 2); for (const e of [-1.2, 1.2]) K3.box(0.07, 1.1, 0.07, 0x8a8e94, cx - 22 + e, 1.85, cz + 2.6); K3.cyl(0.32, 0.32, 0.12, 0x1a1a1a, cx - 22.9, 0.32, cz + 2.75, 10, Math.PI / 2); K3.cyl(0.32, 0.32, 0.12, 0x1a1a1a, cx - 21.1, 0.32, cz + 2.75, 10, Math.PI / 2);
           deps.solid(cx - 23.4, cx - 20.6, cz + 1.2, cz + 2.8);
-          const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), deps.lam({ map: deps.signTex([{ t: W.name === 'De Zandwijk' ? 'FALAFEL' : 'HOLLANDSE NIEUWE', size: 40 }], '#14499a', '#ffffff', 512, 100) })); sg.position.set(cx - 22, 2.05, cz + 2.72); scene.add(sg);
+          const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), deps.lam({ map: deps.signTex([{ t: CART_SIGN[key] || 'HOLLANDSE NIEUWE', size: 40 }], '#14499a', '#ffffff', 512, 100) })); sg.position.set(cx - 22, 2.05, cz + 2.72); scene.add(sg);
           return; }
         for (const x of [a, b]) K3.box(0.3, 2.3, zb - za - 2 * (HZ + 4.5) + 0.2, 0x8a4a3a, O.x + x + (x === a ? 0.15 : -0.15), 1.15, O.z + zm);
         if (si === 0 && (trimA(bi) || trimB(bi))) { deps.solid(O.x + a + trimA(bi), O.x + b - trimB(bi), O.z + za + RW + PV, O.z + za + HZ + 4.5); deps.solid(O.x + a, O.x + b, O.z + za + HZ + 4.5, O.z + zb - RW - PV);
@@ -420,6 +423,8 @@ export function createWijk(deps) {
       { const [a, b] = BLK[PLEIN[1]]; const cx = O.x + (a + b) / 2, cz = O.z + (SZ[PLEIN[0]] + SZ[PLEIN[0] + 1]) / 2; sp.splice(1, 0, { x: cx + 6, z: cz - 8.4, face: 0 }); sp.splice(5, 0, { x: cx - 9, z: cz + 8.6, face: Math.PI }); }
       ROT.forEach((X, i) => sp.splice(3 + i * 4, 0, { x: O.x + X + 5.5, z: O.z + SA - 10.6, face: 0 }));
       deps.locals(t, sp); }
+    // (2026-12-24, js/cultuur.js) the quarter's own culture: strings over the streets, flags, lanterns, dishes, neon on the fronts, things on the pavement
+    { const [pa, pb] = BLK[PLEIN[1]]; dressTown(cdeps, key, { O, SZ, RW, PV, X0, X1, XS, rot: RING, fronts: t.fronts, plein: (x, zs) => (x > pa - 1 && x < pb + 1 ? (zs === SZ[PLEIN[0]] ? 's' : zs === SZ[PLEIN[0] + 1] ? 'n' : '') : '') }); }
     // (2026-12-06) bus shelters with the Kaassan campaigns on the north pavement of the second street (js/kaassan.js townAbris)
     if (deps.extras && SZ.length > 1) deps.extras(t, [0, BLK.length - 1].map((bi, i) => ({ x: O.x + BLK[bi][0] + 14, z: O.z + SZ[1] - RW - PV + 0.6, face: 0, line: String(3 + i * 14) })));
     return track();
