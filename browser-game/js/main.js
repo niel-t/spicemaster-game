@@ -242,13 +242,13 @@ addEventListener('resize', () => {
 {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 128);
-  gr.addColorStop(0, '#3a4ab0'); gr.addColorStop(0.25, '#8a6ad0'); gr.addColorStop(0.42, '#ff8fb0'); gr.addColorStop(0.5, '#ffd0a0'); gr.addColorStop(0.56, '#7a6a80'); gr.addColorStop(1, '#3a3048');
+  gr.addColorStop(0, '#2f74c8'); gr.addColorStop(0.25, '#6fb0e6'); gr.addColorStop(0.42, '#bfe0f2'); gr.addColorStop(0.5, '#fff0d4'); gr.addColorStop(0.56, '#a8967a'); gr.addColorStop(1, '#5a4c3c'); // (2026-12-24) a blue Dutch sky, was pink and purple
   g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
   for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(Math.random() * 256, 18 + Math.random() * 30, 14 + Math.random() * 18, 4, 0, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; scene.environmentIntensity = 0.55;
 }
-const hemi = new THREE.HemisphereLight(0xffe0f0, 0x6a5a80, 1.25); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xe8f2ff, 0x8a7a60, 1.3); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffd8a8, 2.9);
 sun.position.set(-18, 30, 14);
 sun.castShadow = true;
@@ -446,7 +446,7 @@ const kerbMat = surface(hardsteen(), 70 * SXK, 0.25, { color: 0xd8d4cc, rough: 0
 for (const z of [RC - 5.1, RC + 5.1]) box(SX * 2, 0.16, 0.18, kerbMat, 0, 0.08, z, scene, false);
 wetMats.push(kerbMat);
 // pavements
-for (const [z0, z1] of [[-7, RC - 5.2], [ROAD.bike1, ROAD.walk1]]) wetMats.push(strip(z0, z1, macro(pbr('tiles_stone.jpg', 46 * SXK, (z1 - z0) / 3, 0xc9c4ba, 0.85, 0.6), 0.15, 0.1), 0.012).material);
+for (const [z0, z1] of [[-7, RC - 5.2], [ROAD.bike1, ROAD.walk1]]) wetMats.push(strip(z0, z1, macro(pbr('tiles_stone.jpg', 46 * SXK, (z1 - z0) / 3, 0xd2d4d6, 0.85, 0.6), 0.15, 0.1), 0.012).material);
 // fietspad: red asphalt with a dashed white centre line and bike symbols
 wetMats.push(strip(ROAD.bike0, ROAD.bike1, surface(asphaltTex('red'), 28 * SXK, 0.6, { color: 0xb89488, rough: 0.85, nscale: 0.5, macroAmt: 0.1 }), 0.016).material);
 for (let x = -SX + 4; x < SX - 4; x += 3) box(1.2, 0.01, 0.1, mat.white, x, 0.03, (ROAD.bike0 + ROAD.bike1) / 2, scene, false);
@@ -1583,10 +1583,10 @@ await bootStep(38, 'Washing the Oofmobiel…');
 // ------------------------------------------------------------------ the Oofmobiel
 // Eddy's private parking: asphalt lot with a low back wall and a PRIVÉ sign
 {
-  const lot = new THREE.Mesh(new THREE.PlaneGeometry(LOT.x1 - LOT.x0, 8.5), lam({ map: tex('asphalt.jpg', 4, 4), color: 0x8c8c8c }));
+  const lot = new THREE.Mesh(new THREE.PlaneGeometry(LOT.x1 - LOT.x0, 8.5), surface(asphaltTex('grey'), 3, 2.6, { color: 0xb4b2b0, rough: 0.9, nscale: 0.6, macroAmt: 0.16 }));
   lot.rotation.x = -Math.PI / 2; lot.position.set((LOT.x0 + LOT.x1) / 2, 0.018, -11.25); lot.receiveShadow = true; scene.add(lot);
-  const drive = new THREE.Mesh(new THREE.PlaneGeometry(LOT.x1 - LOT.x0 - 1, RC - 5.1 + 7), lam({ map: tex('asphalt.jpg', 4, 1), color: 0x8c8c8c }));
-  drive.rotation.x = -Math.PI / 2; drive.position.set((LOT.x0 + LOT.x1) / 2, 0.02, (RC - 5.1 - 7) / 2); scene.add(drive);
+  const drive = new THREE.Mesh(new THREE.PlaneGeometry(LOT.x1 - LOT.x0 - 1, RC - 5.1 + 7), surface(asphaltTex('grey'), 3, 0.9, { color: 0xb4b2b0, rough: 0.9, nscale: 0.6, macroAmt: 0.16 }));
+  drive.rotation.x = -Math.PI / 2; drive.position.set((LOT.x0 + LOT.x1) / 2, 0.02, (RC - 5.1 - 7) / 2); drive.receiveShadow = true; scene.add(drive);
   // two bays, each car centred in its own: the Oofmobiel on the left, Shooki's Kangoo on the right
   for (const x of BAYS.lines) box(0.12, 0.01, 6.5, lam({ color: 0xf2d24a }), x, 0.03, -11.6, scene, false);
   const prive = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#ffd36b'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b1410'; g.font = '900 34px Arial Black, Arial'; g.textAlign = 'center'; g.fillText('PRIVÉ', w / 2, 52); g.font = '700 22px Arial'; g.fillText('EDDY & ZN · OOFMOBIEL', w / 2, 90); g.fillText('wegsleepregeling', w / 2, 116); });
@@ -4472,7 +4472,7 @@ function tick(ts) {
   skipHiddenMatrices();
   // the painted city covers the street on the title screen: keep the 3D scene warm with an occasional frame
   if (lucht) { lucht.update(camera, dt); lucht.mesh.rotation.y = sunYaw; } sunYaw *= Math.exp(-dt / 45); // (js/naad.js) a sun turned with the network drifts back over a minute
-  if (!warmHold && !(state.step === 'title' && titleCity && titleCity.ready && (++titleSkip % 20))) { rootCull.begin(); try { post.render(scene, camera); } finally { rootCull.end(); } } // off-screen roots skip the render (js/rootcull.js)
+  if (!warmHold && !(state.step === 'title' && titleCity && titleCity.ready && (++titleSkip % 20))) { rootCull.begin(); post.sun = sun.intensity; try { post.render(scene, camera); } finally { rootCull.end(); } } // off-screen roots skip the render (js/rootcull.js)
   balloons.sync(state.step === 'title' ? null : scene, camera);
   requestAnimationFrame(tick);
 }
