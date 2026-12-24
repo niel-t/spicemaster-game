@@ -5,10 +5,10 @@
 export const VPOL = 160 / 3.6, ACC = 8.5; // electric: a brutal launch, then the limiter
 export const ARREST = 1.6; // s stopped with a police car alongside
 // G, the road: { mid: the middle lane, lw, vs: the vluchtstrook's middle, limit (km/u), s0: where the road starts (null: a ring), ring }
-// h, what the outside does with it: { rnd, out(u, why), rammed(u), start(reason, o), more(reason, u), end(how), arrest(stars), away(), debate() -> s the
+// h, what the outside does with it: { rnd, out(u, why), rammed(u), shoved(u) (they hit him), start(reason, o), more(reason, u), end(how), arrest(stars), away(), debate() -> s the
 // radio needs, resume(), quiet(dt, gap) } and per step ctx: { van: { s, d, v, fwd }, up, cars: [{ s, d, v, half, truck, wreck, tgt }], works: [{ s, d }], damage(n), crash(n) }
 export function polKern(h, half = 2.42) {
-  const rnd = h.rnd || Math.random, S = { on: false, stars: 0, cool: 0, hold: 0, away: false, debate: null, debateCool: 0, t: 0, G: null };
+  const rnd = h.rnd || Math.random, S = { on: false, stars: 0, cool: 0, hold: 0, away: false, debate: null, debateCool: 0, t: 0, G: null, push: 0 }; // push 0..1: how keen they are to shove him (a kaping with crates in the back: 1)
   const units = []; for (let i = 0; i < 3; i++) units.push({ n: i + 1, half, mode: 'off', s: 0, d: 0, ry: 0, stop: false, v: 0, batt: 60, bumpT: 0, duw: 0, grace: 0, lt: 0 });
   const active = () => units.filter((u) => u.mode === 'chase');
   const laneD = (d) => S.G.mid + Math.max(-1, Math.min(1, Math.round((d - S.G.mid) / S.G.lw))) * S.G.lw;
@@ -26,7 +26,7 @@ export function polKern(h, half = 2.42) {
   function trigger(reason, at, fromU) {
     if (!S.on) {
       if (S.cool > 0 && reason !== 'ram' && reason !== 'parked' && reason !== 'kaping') return false;
-      S.on = true; S.stars = reason === 'ram' ? 2 : 1; S.hold = 0; S.away = true; S.debate = null; S.debateCool = 0; S.t = 0; // 'away' fires only after they were close once
+      S.on = true; S.stars = reason === 'ram' ? 2 : 1; S.hold = 0; S.away = true; S.debate = null; S.debateCool = 0; S.t = 0; S.push = 0; // 'away' fires only after they were close once
       const free = units.filter((u) => u.mode !== 'chase' && u !== fromU); let n = at.n || S.stars; if (fromU) { spawnFrom(fromU); n--; } for (let i = 0; i < n && i < free.length; i++) spawn(free[i], at.van, at.cars, at.back, i === 0 && at.front);
       h.start(reason); return true;
     }
@@ -64,7 +64,8 @@ export function polKern(h, half = 2.42) {
       else if (idx === 1) { const blk = act0[0], passing = blk && blk.s < van.s + 6 && Math.abs(blk.s - u.s) < 30; tx = passing ? van.s - 9 : van.s + 0.5; tz = passing ? laneD(van.d) : side; } // the flank waits while the blocker goes by
       else tx = van.s - 10;
       if (ring && sp < 6) { tx = van.s + [4.5, -4.5, -8][idx]; stopping = false; if (idx === 0 || van.d > vs - 1.5) tz = laneD(van.d); } // he stands (loading, say): pull up beside him, not 13 m on where nobody can arrest him
-      if (u.duw > 0) { u.duw -= dt; tz = van.d; } else if ((u.bumpT -= dt) <= 0 && Math.abs(dx0) < 4 && Math.abs(u.d - van.d) < lw * 1.3) { u.bumpT = 4 + rnd() * 3; if (rnd() < 0.55) u.duw = 0.7; } // the duw: shove him off the lane
+      if (u.duw > 0) { u.duw -= dt; tz = van.d; } else if ((u.bumpT -= dt) <= 0 && Math.abs(dx0) < 4 && Math.abs(u.d - van.d) < lw * 1.3) { u.bumpT = (4 + rnd() * 3) * (1 - 0.6 * S.push); if (rnd() < 0.55 + 0.35 * S.push) u.duw = 0.7; } // the duw: shove him off the lane
+      if (S.push && !stopping && u.bumpT <= 0 && van.s - u.s > 4 && van.s - u.s < 24 && Math.abs(u.d - van.d) < 1.6) { tx = van.s; tz = van.d; } // on his bumper: into the back doors
       let vt = stopping ? Math.max(sp - 4, sp * 0.8) : Math.abs(van.v) + Math.max(-12, Math.min(30, (tx - u.s) * 0.9));
       // traffic: look ahead in the lane they are in and the lane they want; change lanes when one is free, otherwise slow down behind it
       const look = 7 + u.v * 0.32, blockIn = (z) => ahead(u, z, cars, look);
@@ -91,9 +92,9 @@ export function polKern(h, half = 2.42) {
       if (hc) { if (u.v - hc.v > 7 && u.s < hc.s && u.grace <= 0) { out(u, hc.truck ? 'truck' : 'car'); hc.v *= 0.6; continue; } if (u.s < hc.s) { u.v = Math.min(u.v, hc.v - 1); u.s = Math.min(u.s, hc.s - hc.half - u.half - 0.1); } else { hc.v = Math.min(hc.v, ring ? Math.max(0, u.v - 1) : u.v - 1); hc.s = Math.min(hc.s, u.s - hc.half - u.half - 0.1); } }
       if (!ctx.up && hb(u.s, u.d, u.half, 0.95, van.s, van.d, 2.3, 1.0)) { // (not while Eddy crosses over them on the viaduct)
         const behind = van.s < u.s - 1.5, beside = Math.abs(van.d - u.d) > 1.3;
-        if (beside) { van.d += Math.sign(van.d - u.d) * 7 * dt; u.d -= Math.sign(van.d - u.d) * 3 * dt; if (u.duw > 0) { u.duw = 0; ctx.damage(4); ctx.crash(7); } }
+        if (beside) { van.d += Math.sign(van.d - u.d) * 7 * dt; u.d -= Math.sign(van.d - u.d) * 3 * dt; if (u.duw > 0) { u.duw = 0; ctx.damage(4); ctx.crash(7); if (h.shoved) h.shoved(u); } }
         else if (behind) { const rel = van.v - u.v; if (rel > 7) { ctx.damage(3); h.rammed(u); trigger('ram', at); if (h.kiss) h.kiss(); } van.v = Math.min(van.v, u.v - 0.5); van.s = Math.min(van.s, u.s - u.half - 2.35); }
-        else { if (u.v - van.v > 3) { ctx.damage(4); ctx.crash(7); } u.v = Math.min(u.v, van.v - 1); u.s = Math.min(u.s, van.s - u.half - 2.35); van.v += 0.6; }
+        else { if (u.v - van.v > (S.push && u.bumpT <= 0 ? 1.2 : 3)) { u.bumpT = Math.max(u.bumpT, S.push ? 2.5 : -9); ctx.damage(4); ctx.crash(7); if (h.shoved) h.shoved(u); } u.v = Math.min(u.v, van.v - 1); u.s = Math.min(u.s, van.s - u.half - 2.35); van.v += 0.6; }
       }
     }
   }

@@ -11,7 +11,7 @@ export const VANS = [
 ];
 export const MODS = [
   { id: 'veren', rank: 2, name: 'Heavy-duty leaf springs', price: 900, text: '+500 kg cargo, and the bumper stops dragging.' },
-  { id: 'luik', rank: 2, name: 'Hidden compartment', price: 1500, text: 'Hides W 50.000 of cash from the tax inspector (and later, hot goods from an ambush).' },
+  { id: 'luik', rank: 2, name: 'Hidden compartment', price: 1500, text: 'Hides W 50.000 of cash from the tax inspector. Stolen crates stay put too: no shove knocks them out, no agent finds them.' },
   { id: 'chip', rank: 1, name: 'Chip tuning', price: 1200, text: '+3 top speed on every drive.' },
   { id: 'ramen', rank: 1, name: 'Tinted windows', price: 800, text: 'The Lampas spot you later: the first ambush on a drive never happens.' },
   // Act 2 (Hipsterheuvel) and Act 3 (De Duistere Dokken): Mo only gets these parts once you hold a joint there

@@ -102,9 +102,10 @@ export function createSnelPolitie(d) {
   const K0 = polKern({
     out: (u, why) => { vars.n = u.n; say([['17-2' + u.n, pick(OUT[why])]]); d.beep(90, 0.25, 'sawtooth', 0.05); },
     rammed: (u) => { vars.n = u.n; if (S.stars < 3) say([pick(RAMMED)]); }, kiss: () => d.rant({ nl: RAM_NL, he: SEE_HE }),
+    shoved: () => { if (d.shoved) d.shoved(); },
     start: (reason) => { chatT = 7; rantT = 0; { const i = info0 || {}; vars = { van: i.van || 'Oofmobiel', route: i.route || 'A10', to: i.to || 'de stad' }; }
       say(reason === 'banaan' ? BANAAN : reason === 'kaping' ? pick(KAPING) : pick(START)); d.rant({ nl: SEE_NL, he: SEE_HE }); rantT = 9; const n = K0.active().length;
-      if (reason === 'kaping') d.toast('112: DAAR ZIJN ZE', `The politie joins in, <b>${n} Kaasla${n > 1 ? "'s" : ''}</b>${n > 1 ? ', one of them ahead of you' : ' behind you'}, 160 km/u at most. They can't follow you off the A10: <b>any afrit</b> and you are gone. Stand still next to one and you are nicked.`, 5);
+      if (reason === 'kaping') d.toast('112: DAAR ZIJN ZE', `The politie joins in, <b>${n} Kaasla${n > 1 ? "'s" : ''}</b>${n > 1 ? ', one of them ahead of you' : ' behind you'}, 160 km/u at most. They can't follow you off the A10: <b>any afrit</b> and you are gone. Stand still next to one and you are nicked, and every shove can knock a crate out of the back.`, 5);
       else if (road.G.ring) d.toast('POLITIE!', `The snelweg politie is on you${S.stars > 1 ? ` (${S.stars} cars)` : ''}. Their Kaasla's top out at 160 km/u and don't follow you off the A10: take <b>any afrit</b>, lead them into a truck, or get caught.`, 4.4);
       else d.toast('POLITIE!', `The snelweg politie is on you${S.stars > 1 ? ` (${S.stars} cars)` : ''}. Their Kaasla's top out at 160 km/u: outrun them, lead them into the works or a truck, or get caught.`, 4);
       d.onPolice('chase', { reason, stars: S.stars }); },
