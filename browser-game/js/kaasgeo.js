@@ -61,7 +61,7 @@ export function setPlaces(size) { // size(id) -> { W, sx }: js/main.js hands in 
 }
 setPlaces();
 // Schiptagat, the airport outside the ring in the south-west, on the A4 (Freddy Sr. flies back from Costa del Kaas here, js/freddy.js)
-// Eddy's villa off the A9 (2026-12-24): afrit 3 Badkaasdorp, the house at the foot of the exit road (pin: on the map once bought)
+// Eddy's villa off the A9 (2026-12-24): afrit 3 Badkaasdorp, the house beside the slip road (pin: on the map once bought)
 export const VILLA = { pin: [118, 721], afrit: 3, name: 'Hoekhuis Badkaasdorp' };
 export const AIRPORT = { x: 96, y: 740, w: 112, h: 58, pin: [150, 754] };
 export const ACT_AT = { start: [270, 636], lampas: [600, 432], nosh: [508, 226], abd: [945, 636], para: [226, 520] }; // each district's name sits under its own quarter

@@ -5212,8 +5212,8 @@ function oprit() {
   });
 }
 // ---- Eddy's house off the A9 (2026-12-24, js/woning.js HOMES 'villa', js/rit.js ROUTES.villa): Hoekhuis Badkaasdorp stands at the
-// foot of afrit 3. Going there is a trip like any other (the A10, Knooppunt De Nieuwe Kaas, the A4 and the A9), with no pay and
-// no ambush; parking on its paving takes Eddy straight in. Its front door starts the drive back: up the exit road, over the
+// slip road of afrit 3 (js/hoekhuis.js). Going there is a trip like any other (the A10, Knooppunt De Nieuwe Kaas, the A4 and the A9), with no pay and
+// no ambush; parking on its paving takes Eddy straight in. Its front door starts the drive back: the street behind the house, over the
 // viaduct, the A9 the other way, and at the knooppunt home to the kade at the wheel.
 const VILLA_NAME = 'Hoekhuis Badkaasdorp';
 function villaDrive() { // plan it (the oprit, the PC): the van takes Eddy out along the kade like any trip

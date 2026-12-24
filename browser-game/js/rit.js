@@ -24,6 +24,7 @@ import { createSnelPolitie } from './snelpolitie.js';
 import { transit } from './transit.js';
 import { WIJKEN } from './wijk.js';
 import { createSchiptagat } from './schiptagat.js';
+import { createHoekhuis, VPARK, VJOIN } from './hoekhuis.js'; // (2026-12-24) Eddy's house beside the A9 slip road
 import { ringTrip, exitFor } from './kaasgeo.js';
 import { createRingPolitie } from './ringpolitie.js'; // (slice 3) the politie and the flitsers of the A10
 import { createKapingRun } from './kaping.js'; // (design 2) the kaping op de A10: a Lampas truck to ram, stop and unload
@@ -132,6 +133,9 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
       : R.phase === 'street' ? `oprit <span class="an">A10</span> ${Math.max(0, Math.round(deps.exit.x - veh.B.x))} m`
       : R.west ? `<span class="an">${rt.a}</span> the other way · knooppunt ${Math.max(0, Math.round(veh.B.x - turnX()))} m`
       : R.airIn && sch ? sch.hud()
+      : isVilla() && R.villaBack && veh.B.z > SEDGE + 1 && !(R.up && veh.B.z < ZJ + 8) ? 'the street behind the house, then <b>left</b> up to the <span class="an">A9</span>'
+      : isVilla() && !R.villaBack && !R.up && veh.B.z > SEDGE + 1 ? `keep <b>right</b>: <b>${o.to}</b>, beside the slip road · ${Math.round(Math.hypot(VPARK.x - veh.B.x, VPARK.z - veh.B.z))} m`
+      : isVilla() && !R.villaBack && R.up ? `too far: at the top <b>right</b>, down, then the first street on the <b>right</b> to ${o.to}`
       : veh.B.z > ZJ + 6 && Math.abs(veh.B.x - XC) < 12 ? `down to <b>${o.to}</b> · ${Math.max(0, Math.round(PARK.z - veh.B.z))} m`
       : R.up || veh.B.z > SEDGE + 1 ? `afrit ${rt.afrit}: at the top <b>right</b> ${o.to} · <b>left</b> over the snelweg, back the other way`
       : veh.B.x < X0 + (R.off || 0) + 170 && rt.a !== 'A10' ? `<span class="an">A10</span> ring → <span class="an">${rt.a}</span>` : `<span class="an">${rt.a}</span> afrit ${rt.afrit} ${o.to} ${Math.max(0, Math.round(X0 + EXIT0 - veh.B.x))} m`;
@@ -551,6 +555,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (z > DECKA && z < DECKB) return R.up && Math.abs(x - XC) < RW2 + 1.2 ? UP : 0;
     let y = 0; if (z > ZFAR && z < ZLOW && Math.abs(x - XC) < RW2 + 14) y = onBank(yCross(z), Math.abs(x - XC), RW2);
     if (x > RX0 - 2) { if (z > SEDGE) y = Math.max(y, rampGround(RAMP_S, PROF_S, x, z)); else if (z < FEDGE) y = Math.max(y, rampGround(RAMP_N, PROF_N, x, z)); }
+    if (hoek && isVilla()) y = Math.max(y, hoek.ground(x, z)); // the street behind Eddy's house climbs onto the crossing road
     if (sch && sch.on) y = Math.max(y, sch.ground(x, z)); // Schiptagat's Vertrek deck
     return y;
   }
@@ -574,7 +579,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   function airShow(on) { for (const v of verge) v.maxz = SEDGE + (on ? 4.5 : 30);
     if (on) { const xf = schip().XF; if (!cross.fedgeE) { cross.fedgeE = deps.solid(xf - 95, RX0 - 3, FEDGE - 0.7, FEDGE - 0.1); sols.push(cross.fedgeE); } cross.fedge.maxx = xf - 175; cross.fedgeE.off = false; } else if (cross.fedgeE) { cross.fedge.maxx = RX0 - 3; cross.fedgeE.off = true; } if (!on && !sch) return; schip().show(on); ring.visible = !on; }
   function setLevel(up) { R.up = up; for (const q of upSols) q.off = !R.active || !up; for (const q of lowSols) q.off = !R.active || up; }
-  function solidsOff(off) { if (off) { for (const q of [...upSols, ...lowSols]) q.off = true; } else setLevel(!!R.up); for (const s of sols) s.off = off; for (const w of works) { w.sol.off = off; w.sol2.off = off; } for (const c of cams) if (c.sol) c.sol.off = off; }
+  function solidsOff(off) { if (off) { for (const q of [...upSols, ...lowSols]) q.off = true; } else setLevel(!!R.up); for (const s of sols) s.off = off; for (const w of works) { w.sol.off = off; w.sol2.off = off; } for (const c of cams) if (c.sol) c.sol.off = off; if (hoek) for (const s of hoek.sols) s.off = off || !isVilla(); }
   // a blue ANWB sign: lines of [text, size, colour]
   function sign(lines, w, h, x, y, z, ry = -Math.PI / 2, bg = '#14499a') { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), deps.lam({ map: deps.signTex(lines.map(([t, size, color]) => ({ t, size, color: color || '#ffffff' })), bg, '#ffffff', 512, Math.round(512 * h / w)), emissive: bg === '#14499a' ? 0x0a2040 : 0x202020 })); m.position.set(x, y, z); m.rotation.y = ry; scenery.add(m); return m; }
   function gantry(K, x, lines, matrix) { // a steel truss portaal: lattice legs and beam, the blue boards, and a matrix board over each lane
@@ -587,63 +592,10 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   function turbine(x, z) { const K2 = deps.kit(); K2.cyl(0.7, 1.4, 44, 0xf4f4f0, x, 22, z, 12); K2.box(4.2, 1.8, 1.8, 0xf4f4f0, x + 0.6, 44.6, z); const m = K2.build(); scenery.add(m);
     const hub = new THREE.Group(), kb = deps.kit(); kb.cyl(0.9, 0.9, 1.2, 0xe8e8e4, 0, 0, 0, 10, 0, 0, Math.PI / 2); for (let a = 0; a < 3; a++) { const an = a * Math.PI * 2 / 3; kb.box(0.3, 17, 1.3, 0xf4f4f0, -0.2, Math.cos(an) * 8.5, Math.sin(an) * 8.5, 0, an, 0); }
     hub.add(kb.build()); hub.position.set(x - 1.7, 44.6, z); scenery.add(hub); spinners.push(hub); }
-  // ---- Eddy's house off the A9 (2026-12-24, Tristan: "when Eddy buys his house it's right next to the highway A9, like you take
-  // the exit and the house is there", then two Street View photos: "This is the house"). Afrit 3 of the A9, up to the viaduct,
-  // right, and the exit road runs onto the paved parking in front of it. After the photos: the end house of a short 1950s row,
-  // light grey-brown brick, an orange pantile saddle roof with its ridge along the street, a flat white dormer, the big upper
-  // windows over a white panel band, a chimney up the gable, a little steel balcony with a door on the gable side, a dark green
-  // mesh fence round the garden, a brick gate post with the mailbox and a green sliding gate. The neighbours have their own
-  // dormers (white, grey cladding, timber), and a tower crane stands behind the row. PARK (the yellow ring) is on the paving.
-  // All of it goes into the strip's one scenery mesh: no extra draw calls.
-  function villaHouse(K, sign) {
-    const zf = PARK.z + 7.5, D = 9, W2 = 5.6, RH = 3.0, BR = 0x9c8068, BR2 = 0x8e7460, TILE = 0xd2582e, FR = 0xf4f2ec, GLS = 0x4a5868, PNL = 0xe6e4de, FEN = 0x2e5444;
-    const prism = (len, depth, h) => { const sh = new THREE.Shape(); sh.moveTo(-depth / 2, 0); sh.lineTo(depth / 2, 0); sh.lineTo(0, h); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); g.rotateY(Math.PI / 2); return g; }; // a gable: the triangle across z, its length along x
-    const slope = Math.atan2(RH, D / 2 + 0.45), sl = Math.hypot(RH, D / 2 + 0.45);
-    // the row: Eddy's end house on the left, then two neighbours. [x0, x1, dormer colour, dormer clad]
-    const ROW = [[XC - 8, XC - 0.8, FR, 0x3a6a54], [XC - 0.8, XC + 6.2, FR, FR], [XC + 6.2, XC + 13.2, 0x4a4e56, 0x4a4e56]];
-    const zc = zf + D / 2, rowX0 = ROW[0][0], rowX1 = ROW[2][1], rowW = rowX1 - rowX0, rowCx = (rowX0 + rowX1) / 2;
-    K.box(rowW, W2, D, BR, rowCx, W2 / 2, zc); K.box(rowW + 0.1, 0.3, D + 0.1, 0x6a5a4a, rowCx, 0.15, zc); // brick walls, a dark plinth
-    for (let y = 0.45; y < W2 - 0.1; y += 0.5) K.box(rowW + 0.02, 0.03, 0.02, 0x7a604c, rowCx, y, zf - 0.005); // brick coursing lines on the front
-    K.geo(prism(rowW + 0.6, D, RH), BR2, rowCx, W2, zc); // the gable brick (only the ends show)
-    for (const s2 of [-1, 1]) K.box(rowW + 0.7, 0.16, sl, TILE, rowCx, W2 + RH / 2 + 0.02, zc + s2 * (D / 4 + 0.22), 0, s2 * slope); // the pantile slopes
-    K.box(rowW + 0.7, 0.18, 0.3, 0xb84a26, rowCx, W2 + RH + 0.05, zc); // the ridge tiles
-    for (const s2 of [-1, 1]) K.box(rowW + 0.7, 0.14, 0.18, FR, rowCx, W2 - 0.05, zc + s2 * (D / 2 + 0.42)); K.cyl(0.07, 0.07, W2, FR, XC - 0.8, W2 / 2, zf - 0.08, 6); K.cyl(0.07, 0.07, W2, FR, XC + 6.2, W2 / 2, zf - 0.08, 6); // gutters, drainpipes
-    for (const [x0, x1, dc, clad] of ROW) { const cx = (x0 + x1) / 2, w = x1 - x0, mine = x0 === ROW[0][0];
-      // the upper floor: one wide window over a white panel, the ground floor: two windows (Eddy's: the big sliding doors)
-      K.box(w - 1.6, 1.0, 0.08, PNL, cx, 2.75, zf - 0.04); K.box(w - 1.6, 1.9, 0.08, FR, cx, 4.3, zf - 0.04); K.box(w - 1.9, 1.7, 0.06, GLS, cx, 4.3, zf - 0.09);
-      for (const dx of [-(w - 1.9) / 6, (w - 1.9) / 6]) K.box(0.07, 1.7, 0.08, FR, cx + dx, 4.3, zf - 0.12);
-      K.box(w - 1.6, 2.0, 0.08, FR, cx, 1.15, zf - 0.04); K.box(w - 1.9, 1.8, 0.06, mine ? 0x5a6a78 : GLS, cx, 1.15, zf - 0.09); K.box(0.07, 1.8, 0.08, FR, cx, 1.15, zf - 0.12);
-      // the flat dormer in the front slope
-      const dy = W2 + 1.15, dz = zf + 1.5, dw = w - 2.2; K.box(dw, 1.5, 2.2, clad, cx, dy, dz + 0.3); K.box(dw + 0.3, 0.16, 2.6, mine ? FR : dc, cx, dy + 0.83, dz + 0.3);
-      K.box(dw - 0.4, 1.0, 0.06, FR, cx, dy, dz - 0.82); K.box(dw - 0.6, 0.86, 0.05, GLS, cx, dy, dz - 0.86); for (const dx of [-dw / 6, dw / 6]) K.box(0.06, 0.86, 0.06, FR, cx + dx, dy, dz - 0.9);
-      if (!mine) { K.box(w - 2.4, 0.06, 1.2, 0x6a6a6a, cx, 3.18, zf - 0.6); K.box(w - 2.4, 0.05, 0.05, 0x6a6e74, cx, 4.08, zf - 1.18); for (let bx = -(w - 2.4) / 2; bx <= (w - 2.4) / 2 + 0.01; bx += 0.14) K.box(0.025, 0.9, 0.025, 0x6a6e74, cx + bx, 3.65, zf - 1.18); } } // the neighbours' balconies over their doors
-    // the gable end (Eddy's): the chimney up the middle, a small steel balcony with a white door, a little window low down
-    const gx = rowX0 - 0.05; K.box(1.0, W2 + RH + 1.3, 1.1, BR2, gx - 0.45, (W2 + RH + 1.3) / 2, zc + 1.2); K.box(1.15, 0.16, 1.25, 0x6a5a4a, gx - 0.45, W2 + RH + 1.38, zc + 1.2);
-    K.box(0.08, 2.1, 0.95, FR, gx - 0.04, 4.1, zc - 1.8); K.box(0.05, 1.9, 0.75, 0xe8ecef, gx - 0.08, 4.1, zc - 1.8); // the balcony door
-    K.box(1.5, 0.08, 2.4, 0x7a7e84, gx - 0.75, 3.05, zc - 1.8); for (const dz of [-1.2, 1.2]) K.box(1.5, 0.05, 0.05, 0x7a7e84, gx - 0.75, 4.0, zc - 1.8 + dz); K.box(0.05, 0.95, 2.4, 0x8a8e94, gx - 1.5, 3.55, zc - 1.8); // steel deck and railing
-    for (const dz of [-1.0, 1.0]) K.box(0.08, 1.4, 0.08, 0x6a6e74, gx - 0.75, 2.4, zc - 1.8 + dz, 0, 0, 0.6); // the struts
-    K.box(0.06, 0.9, 0.7, FR, gx - 0.04, 1.2, zc + 2.6); K.box(0.04, 0.75, 0.55, GLS, gx - 0.08, 1.2, zc + 2.6);
-    // the front garden behind the green mesh fence, the paving in front of it where the Oofmobiel parks
-    const zF = PARK.z + 4.3, fx0 = XC - 14, fx1 = XC + 3.6;
-    K.box(40, 0.03, 30, 0x6a8a48, XC, 0.012, PARK.z + 16); // grass behind
-    K.box(26, 0.05, 12, 0x8e8a84, XC - 1, 0.025, PARK.z - 1.5); for (let k = 0; k < 12; k++) K.box(26, 0.012, 0.05, 0x6e6a64, XC - 1, 0.052, PARK.z - 7.2 + k * 1.0); // klinkers
-    K.box(fx1 - fx0, 1.8, 0.06, FEN, (fx0 + fx1) / 2, 0.9, zF); for (let x = fx0; x <= fx1 + 0.01; x += 2.5) K.box(0.08, 1.9, 0.08, 0x23402f, x, 0.95, zF - 0.04);
-    K.box(0.06, 1.8, zf - zF, FEN, fx0, 0.9, (zF + zf) / 2);
-    // the brick gate post with the mailbox and the bell, the dark green sliding gate, ivy over the corner
-    K.box(0.6, 2.1, 0.6, 0x8a4e3a, XC + 4.0, 1.05, zF); K.box(0.7, 0.1, 0.7, 0x5a3a2a, XC + 4.0, 2.15, zF); K.box(0.32, 0.4, 0.14, 0x2a2a2a, XC + 4.0, 1.2, zF - 0.36);
-    K.box(4.2, 1.9, 0.08, 0x2a4a3e, XC + 6.4, 0.95, zF + 0.05); for (let k = 0; k < 8; k++) K.box(0.04, 1.8, 0.1, 0x22402f, XC + 4.6 + k * 0.52, 0.95, zF);
-    for (const [bx, bz, r] of [[XC + 9.4, zF - 0.4, 1.4], [XC + 10.4, zF + 0.4, 1.7], [fx0 - 0.6, zF + 1.0, 1.6]]) K.geo(new THREE.SphereGeometry(1, 9, 7), 0x3f6a2a, bx, r * 0.9, bz, 0, 0, 0, r, r * 1.05, r);
-    { const tx = XC - 11, tz = zF + 2.2; K.cyl(0.14, 0.2, 2.6, 0x5e4a36, tx, 1.3, tz, 7); K.geo(new THREE.SphereGeometry(1, 9, 7), 0x4f7a34, tx, 3.4, tz, 0, 0, 0, 2.0, 1.6, 2.0); } // a young tree in the garden
-    K.box(1.4, 1.0, 1.0, 0x8a6a44, XC - 4.5, 0.5, zF + 1.4); // a garden shed roof peeking over the fence
-    // the tower crane behind the row (there is always a crane in Kaasland)
-    { const cx2 = XC - 24, cz2 = PARK.z + 34; for (let y = 0; y < 34; y += 2) { K.box(1.6, 0.12, 0.12, 0x3a5a9a, cx2, y + 1, cz2 - 0.8); K.box(1.6, 0.12, 0.12, 0x3a5a9a, cx2, y + 1, cz2 + 0.8); K.box(0.12, 2.3, 0.12, 0x3a5a9a, cx2, y + 1, cz2, 0, 0, 0.7); }
-      for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) K.box(0.14, 34, 0.14, 0x2a4a8a, cx2 + dx, 17, cz2 + dz);
-      K.box(30, 0.9, 0.9, 0x2a4a8a, cx2 + 6, 34.5, cz2); K.box(2.4, 1.6, 1.6, 0xe8e4dc, cx2, 33.4, cz2); K.box(3, 2, 2, 0x8a8e94, cx2 - 7, 34, cz2); K.box(0.05, 12, 0.05, 0x2a2a2a, cx2 + 16, 28, cz2); }
-    // his name by the bell, and a house number on the post
-    sign([['3', 44, '#ffffff'], ['E. Jr.', 26, '#f2e6c8']], 0.46, 0.5, XC + 4.0, 1.72, zF - 0.32, Math.PI, '#2a1a10');
-    sign([['Afrit 3 · Badkaasdorp', 30, '#ffffff'], ['Eddy Jr. · nr. 3', 26, '#ffe14a']], 3.6, 1.1, XC - 6, 2.4, PARK.z - 6.6, Math.PI);
-    for (const dz of [-0.4, 0.4]) K.box(0.12, 2.0, 0.12, 0x8a8e94, XC - 6 + dz * 3, 1.0, PARK.z - 6.5);
-  }
+  // ---- Eddy's house off the A9 (js/hoekhuis.js): right beside the slip road, only built and solid on a trip to or from it
+  let hoek = null; const isVilla = () => !!(R.route && R.route.props === 'villa'), parkAt = () => (isVilla() ? VPARK : PARK);
+  const hoekhuis = () => hoek || (hoek = createHoekhuis({ THREE, RAMP_S, PROF_S, rampAt, padR, lineOf, bez, band, stripe, dashes, flatLine, arrow, haai, solid: deps.solid, roadMat: deps.roadMat,
+    groundAt: (x, z) => Math.max(z > ZFAR && z < ZLOW && Math.abs(x - XC) < RW2 + 14 ? onBank(yCross(z), Math.abs(x - XC), RW2) : 0, z > SEDGE ? rampGround(RAMP_S, PROF_S, x, z) : 0) }));
   function dress(key) {
     if (scenery) { strip.remove(scenery); scenery.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
     scenery = new THREE.Group(); strip.add(scenery); spinners.length = 0;
@@ -663,12 +615,12 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     // at the top of the afrit: right to the town, left over the snelweg and back the other way
     sign([['↓ ' + (isAir() ? 'Den Kaas (afgesloten)' : to), 34, '#ffe14a'], ['↑ ' + T.a + ' ← terug', 34]], 5.4, 2.0, XC + RW2 + 1.6, UP + 2.6, ZJ, -Math.PI / 2); for (const dz of [-0.9, 0.9]) K.box(0.14, 2.0, 0.14, 0x8a8e94, XC + RW2 + 1.62, UP + 1.0, ZJ + dz);
     sign([[T.a, 40, '#ff5a6a'], ['← oprit · terug', 30]], 3.0, 1.3, XC - RW2 - 2.2, UP + 2.3, ZJN - 4, 0); K.box(0.14, 1.8, 0.14, 0x8a8e94, XC - RW2 - 2.2, UP + 0.9, ZJN - 4.06);
-    if (T.props === 'villa') villaHouse(K, sign); else { sign([['P', 70], [isAir() ? 'Den Kaas' : to, 30]], 3, 2.2, PARK.x + 6, 2.6, PARK.z - 2, Math.PI); K.box(0.14, 1.6, 0.14, 0x8a8e94, PARK.x + 6, 0.8, PARK.z - 1.9); }
+    if (T.props === 'villa') { hoekhuis().build(K, sign); hoek.roads((m) => scenery.add(m)); flushPaint(K); } else { sign([['P', 70], [isAir() ? 'Den Kaas' : to, 30]], 3, 2.2, PARK.x + 6, 2.6, PARK.z - 2, Math.PI); K.box(0.14, 1.6, 0.14, 0x8a8e94, PARK.x + 6, 0.8, PARK.z - 1.9); }
     sign([['KNOOPPUNT', 34, '#ffe14a'], ['keren · of naar huis', 28]], 4.6, 1.8, TURN_X + 60, 3.0, FEDGE - 1.2, Math.PI / 2); K.box(0.16, 2.2, 0.16, 0x8a8e94, TURN_X + 60, 1.1, FEDGE - 1.2);
     // the land beside the road
     for (let x = X0 - 30; x < X0 + LEN + 40; ) {
       const w = 8 + rnd() * 10, cx = x + w / 2, far = cx > X0 + EXIT0 - 10, zz = far ? SEDGE + 34 + rnd() * 8 : SEDGE + 7 + rnd() * 10;
-      if (cx > AIRW || (far && (Math.abs(cx - XC) < w / 2 + 16 || (cx > RX0 && zz < SEDGE + 50)))) { x += w; continue; } // the afrit and the exit road run through here
+      if (cx > AIRW || (far && (Math.abs(cx - XC) < w / 2 + 16 || (cx > RX0 && zz < SEDGE + 50) || (T.props === 'villa' && cx > X0 + EXIT0 + 60)))) { x += w; continue; } // the afrit and the exit road run through here
       if (T.props === 'brick') { const h = 7 + rnd() * 7, c = [0x8a4a3a, 0x9a5a44, 0x6a3a30, 0xb08a6a][Math.floor(rnd() * 4)]; K.box(w - 0.6, h, 9, c, cx, h / 2, zz + 4.5); for (let wx = cx - w / 2 + 1.2; wx < cx + w / 2 - 0.8; wx += 1.8) for (let wy = 2.2; wy < h - 1; wy += 2.4) K.box(0.9, 1.2, 0.1, 0xf2e6c0, wx, wy, zz - 0.03); K.box(w - 0.3, 0.5, 9.4, 0x3a2a24, cx, h + 0.25, zz + 4.5); }
       else if (T.props === 'hip') { const h = 3 + rnd() * 4, c = [0xff8fb8, 0x5ac8c0, 0xf2c14e, 0x9ad06a, 0xff7a3a][Math.floor(rnd() * 5)]; K.box(w - 2, h, 6, c, cx, h / 2, zz + 3); K.box(w - 1.6, 0.2, 6.6, W_, cx, h + 0.1, zz + 3); K.cyl(0.14, 0.18, 2.6, 0x5e4636, cx + w / 2, 1.3, zz - 2, 8); K.cyl(1.5, 1.1, 2.0, 0x4f8a3c, cx + w / 2, 3.4, zz - 2, 8); }
       else if (T.props === 'docks') { const n = 1 + Math.floor(rnd() * 3); for (let k = 0; k < n; k++) K.box(w - 1, 2.6, 2.6, [0xc8402a, 0x2a5a9a, 0xe8a020, 0x3a7a4a, 0x8a8a8a][Math.floor(rnd() * 5)], cx, 1.3 + k * 2.65, zz + 2); if (rnd() < 0.22) { K.box(0.7, 22, 0.7, 0xf2c31a, cx, 11, zz + 9); K.box(0.7, 0.7, 18, 0xf2c31a, cx, 21.5, zz + 2); } }
@@ -770,11 +722,11 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (sm) begin(); else fadeTo(begin, o.jump ? { kicker: `Snelreis · ${R.route.a} · afrit ${R.route.afrit}`, title: o.to, sub: "Mo's chauffeur drives, Eddy naps in the passenger seat", theme: 'snelweg', art: `${R.route.a}|${o.to}`, tips: 'drive' } : roadCard(o, R.route));
     return true;
   }
-  function fromVilla() { // the way back from the villa: up the exit road, over the viaduct, down the oprit onto the A9 the other way, the knooppunt, home
-    const B = veh.B; B.x = PARK.x; B.z = PARK.z - 1; B.h = Math.PI; B.v = 0; veh.gnd = null; van.position.set(B.x, 0, B.z); van.rotation.y = B.h - Math.PI / 2;
+  function fromVilla() { // the way back from the villa: the street behind the house, left up the crossing road, over the viaduct, down the oprit onto the A9 the other way, the knooppunt, home
+    const B = veh.B; B.x = VPARK.x - 2; B.z = VPARK.z; B.h = 0; B.v = 0; veh.gnd = null; van.position.set(B.x, 0, B.z); van.rotation.y = B.h - Math.PI / 2; R.vJoin = false;
     Object.assign(veh.k, { vmax: vBase, turn: 1.5, grip: 4.5 }); setLevel(false);
-    const Bu = deps.buurt(); if (Bu) Bu.setPoint(XC - RW2, ZJN - 6, 'A9 · richting A10'); deps.snapCam();
-    deps.toast('A9 · NAAR HUIS', 'Up the exit road and <b>straight on</b> over the viaduct, then the <b>oprit</b> down onto the A9 towards the A10. At the knooppunt the van knows the way home.', 5);
+    const Bu = deps.buurt(); if (Bu) Bu.setPoint(VJOIN.x, VJOIN.z, 'links · A9'); deps.snapCam();
+    deps.toast('A9 · NAAR HUIS', 'Down the street behind the house, at the end <b>left</b> up and over the viaduct, then the <b>oprit</b> down onto the A9 towards the A10. At the knooppunt the van knows the way home.', 5);
   }
   function toRing() { R.phase = 'fade'; fadeTo(enterBig, roadCard(R.opts, R.route)); }
   // ---- the roads of the map (2026-12-07, js/ringweg.js): from the quarter's gate down its stadsroute (80), up the oprit, round
@@ -819,9 +771,9 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       veh.B.x = X0 + 4 + (R.off || 0); veh.B.z = Z0 + LW; veh.B.h = Math.PI / 2; veh.B.v = 18; veh.gnd = null; van.position.set(veh.B.x, 0, veh.B.z);
       const air = isAir(); airShow(air); R.job = air ? (o.job || (deps.airJob && deps.airJob()) || null) : null; R.airIn = false; if (air) schip().start(R.job);
       deps.setBounds({ x0: X0 - 6, x1: X0 + LEN + 19, z0: air ? Math.min(ZJN - 6, schip().FLYZ - 10) : ZJN - 6, z1: air ? Math.max(PARK.z + 4, schip().TZ + 2) : PARK.z + 4 }); R.up = false; R.west = false; R.asking = false; setLevel(false);
-      const B = deps.buurt(); if (B) { if (air) B.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); else B.setPoint(PARK.x, PARK.z, o.to); }
+      const B = deps.buurt(); if (B) { if (air) B.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); else B.setPoint(parkAt().x, parkAt().z, o.to); } ring.position.set(parkAt().x, 0.08, parkAt().z);
       R.phase = 'ring'; deps.snapCam();
-      if (R.villa && !R.villaBack) deps.toast('A10 → A4 → A9', `Knooppunt Badkaasdorp behind you: the <b>A9</b>. Afrit <b>3 Badkaasdorp</b> on the right at the end, up the ramp, <b>right</b> at the top, and the road runs straight onto your own drive.`, 5); else
+      if (R.villa && !R.villaBack) deps.toast('A10 → A4 → A9', `Knooppunt Badkaasdorp behind you: the <b>A9</b>. Afrit <b>3 Badkaasdorp</b> on the right at the end. Before the ramp climbs, keep <b>right</b>: your house is the one beside the slip road.`, 5); else
       if (air) deps.toast('A10 → A4', `Schiptagat: afrit ${R.route.afrit}, on the right at the end. Keep <b>right</b> where the afrit splits and you roll straight into the airport. Trucks keep right, the works close a lane, and there is a flitspaal at 120.`, 4.4); else deps.toast(R.route.a === 'A10' ? 'A10 RING' : `A10 → ${R.route.a}`, `${o.to}: afrit ${R.route.afrit}, on the right at the end. Up the ramp, then right for the town (left takes you over the snelweg and back). Trucks keep right, the works close a lane, and there is a flitspaal at 120.`, 4);
     }
   }
@@ -886,7 +838,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     else { ev('fail', { title, towed: R.towed, kaping: !!R.kpOff }); deps.beep(160, 0.3, 'sawtooth', 0.06); if (R.tow && deps.tow) deps.tow(R.tow, title === 'OMGEKEERD' ? 'Omkeren' : 'a wreck'); }
     const villaIn = arrived && R.villa && !R.villaBack, villaHome = arrived && R.villaBack; // (2026-12-24) Eddy's house off the A9
     if (arrived && R.jump && !(sch && sch.on)) deps.toast('SNELREIS', `${o.to}. Mo's chauffeur hands Eddy the keys and takes the tram back.${o.arrived ? ' ' + o.arrived : ''}`, 3.4); else
-    if (villaIn) deps.toast('THUIS', `Afrit 3, right at the top, and there it is: ${VILLA_NAME}. The Oofmobiel on your own paving, the A9 humming behind the row.`, 3.6);
+    if (villaIn) deps.toast('THUIS', `Afrit 3, keep right, and there it is: ${VILLA_NAME}. The Oofmobiel on your own paving, the A9 humming behind the wall.`, 3.6);
     else if (villaHome) deps.toast('A9 · NAAR HUIS', 'The knooppunt, the A4, the A10 and the Eddylaan: home to Kipkruidenkwartier.', 3);
     else deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
     const J = R.job, res = { villa: villaIn, villaHome, speed: veh ? Math.abs(veh.B.v) : 0, arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title, kaping: R.kpo ? { ...(R.kp ? R.kp.result(title) : { crates: 0, spawned: false }), seized: !!R.kpSeized } : null };
@@ -1012,19 +964,20 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (!inDeck) { const up = groundAt(B.x, B.z) > 2.5; if (up !== R.up) setLevel(up); }
       if (!R.west && B.z < NEDGE - 1 && B.z > FEDGE - 4 && !R.up && R.villaBack) { R.west = true; deps.toast('A9 · RICHTING A10', 'On the A9 towards the knooppunt: keep going and the A4 and the A10 take you home.', 3.4); const Bu = deps.buurt(); if (Bu) Bu.setPoint(turnX(), NEDGE - 6.5, 'knooppunt · naar huis'); }
       if (!R.west && B.z < NEDGE - 1 && B.z > FEDGE - 4 && !R.up) { R.west = true; deps.toast('DE ANDERE KANT OP', `Back the other way on the ${R.route.a}. At the knooppunt you can turn round, or call it a day and go home.`, 3.6); const Bu = deps.buurt(); if (Bu) Bu.setPoint(turnX(), NEDGE - 6.5, 'knooppunt'); }
-      if (R.west && B.z > NEDGE + 0.5 && !R.villaBack) { R.west = false; const Bu = deps.buurt(); if (Bu) { if (sch && sch.on) Bu.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); else Bu.setPoint(PARK.x, PARK.z, o.to); } }
+      if (R.west && B.z > NEDGE + 0.5 && !R.villaBack) { R.west = false; const Bu = deps.buurt(); if (Bu) { if (sch && sch.on) Bu.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); else Bu.setPoint(parkAt().x, parkAt().z, o.to); } }
       if (R.west && !R.asking && B.x < turnX()) { R.asking = true; B.v = 0; if (sch && sch.on) { airKnoop(B); return; }
         if (R.villaBack) { finish(true); return; } // from the villa: the knooppunt, the A4, the A10 and the Eddylaan home
         deps.choice('Knooppunt', `${R.route.a}, the other way. Turn round and try afrit ${R.route.afrit} again, or give up and drive home?`, [`Turn round to ${o.to}`, 'Go home'], (i) => {
           if (i === 1) { finish(false, 'OMGEKEERD', `You turned round and drove home. ${o.to} will have to wait.`); return; }
-          fadeTo(() => { R.t += 15; R.west = false; R.asking = false; setLevel(false); B.x = X0 + EXIT0 - 300; B.z = Z0 + LW; B.h = Math.PI / 2; B.v = 18; Object.assign(veh.k, { vmax: hwTop(), turn: 0.95, grip: 9 }); pol.shift(B.x - TURN_X); const Bu = deps.buurt(); if (Bu) Bu.setPoint(PARK.x, PARK.z, o.to); deps.toast('GEKEERD', `Round the knooppunt and back on the ${R.route.a}: 15 seconds. Afrit ${R.route.afrit}, on the right.`, 3); deps.snapCam(); }); }); }
+          fadeTo(() => { R.t += 15; R.west = false; R.asking = false; setLevel(false); B.x = X0 + EXIT0 - 300; B.z = Z0 + LW; B.h = Math.PI / 2; B.v = 18; Object.assign(veh.k, { vmax: hwTop(), turn: 0.95, grip: 9 }); pol.shift(B.x - TURN_X); const Bu = deps.buurt(); if (Bu) Bu.setPoint(parkAt().x, parkAt().z, o.to); deps.toast('GEKEERD', `Round the knooppunt and back on the ${R.route.a}: 15 seconds. Afrit ${R.route.afrit}, on the right.`, 3); deps.snapCam(); }); }); }
       if (R.west && veh.k.vmax < hwTop() && B.z > FEDGE && B.z < NEDGE - 1 && van.position.y < 0.2) Object.assign(veh.k, { vmax: hwTop(), turn: 0.95, grip: 9 }); // back on a carriageway: top gear again
     }
     if (B.x > X0 + LEN + 12 && B.z < SEDGE) { R.t += 25; pol.shift(X0 + EXIT0 - 260 - B.x); B.x = X0 + EXIT0 - 260; if (!pol.on) { B.z = Z0 + LW; B.v = 20; } deps.toast('AFRIT GEMIST', `That was afrit ${R.route.afrit}. The next one and back: 25 seconds gone.`, 3); deps.snapCam(); }
     if (sch && sch.on) { if (sch.update(dt, veh, van)) return; hud(); btnState(); return; } // Schiptagat: the forecourt instead of the car park
     ring.material.opacity = 0.6 + Math.sin(R.t * 5) * 0.25;
-    if (R.villaBack) { /* from the villa: its drive is where he started, home is the other way */ } else
-    if (Math.hypot(B.x - PARK.x, B.z - PARK.z) < 4.2 && sp < 9) { if (!pol.close(B)) { finish(true); return; } if (!R.parkWarn) { R.parkWarn = true; deps.toast('NIET NU', 'Park with the politie right behind you? Shake them off first.', 2.6); } }
+    if (R.villaBack) { /* from the villa: its drive is where he started, home is the other way */
+      if (!R.vJoin && Math.abs(B.x - XC) < 6 && B.z < VJOIN.z + 8) { R.vJoin = true; const Bu = deps.buurt(); if (Bu) Bu.setPoint(XC - RW2, ZJN - 6, 'A9 · richting A10'); } } else
+    if (Math.hypot(B.x - parkAt().x, B.z - parkAt().z) < 4.2 && sp < 9) { if (!pol.close(B)) { finish(true); return; } if (!R.parkWarn) { R.parkWarn = true; deps.toast('NIET NU', 'Park with the politie right behind you? Shake them off first.', 2.6); } }
     hud(); btnState();
   }
   const prebuild = () => { if (!strip) buildStrip(); ringPol(); }; // (2026-12-09) build both snelwegen at a quiet moment, so no trip has to wait behind a card (js/naad.js)
