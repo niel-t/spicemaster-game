@@ -753,6 +753,8 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     finish(false, 'OPGEPAKT', `The politie box the van in. Fine ${W}${r.crates ? hid ? `; the ${r.crates} crates sit in Mo's hidden compartment and stay yours` : `; the ${r.crates} crates are seized` : ''}. The trip is over.`); }
   // the Lampas who wait for the scout (the Klusbord job says so; no other trip on the A10 has an ambush): the kaping's escort, without a truck
   const ambushRun = () => { R.ambush = 1; ev('ambush'); return (R.kp = createKapingRun({ ambush: true, rw: ringweg(), van: R.opts.van, spec: 'lampas', signTex: deps.signTex, smoke: deps.smoke, THREE, B: () => veh && veh.B })); };
+  // a kaping with the politie behind him and crates in the back: Omkeren or a wreck is no way out, they take the crates (Mo's hidden compartment keeps them)
+  const kpAtRisk = () => { if (!(R.kpo && R.kp && pol.on) || (R.opts.van && R.opts.van.hidden)) return 0; return R.kp.result().crates | 0; };
   const kpRun = () => R.kp || (R.kp = createKapingRun({ rw: ringweg(), van: R.opts.van, spec: (R.kpo && R.kpo.spec) || 'lampas', signTex: deps.signTex, smoke: deps.smoke, THREE, B: () => veh && veh.B }));
   const kpCtx = { get B() { return veh.B; }, get t() { return R.t; }, get hitT() { return crashT; }, set hitT(v) { crashT = v; }, get noAuto() { return !R.kpo; }, damage: (n) => damage(n), crash: (rel) => { if (rel > 8) ev('crash'); crashSound(rel); }, toast: (a, b, t) => deps.toast(a, b, t), beep: (...a) => deps.beep(...a),
     police: () => { pol.trigger('kaping', polInfo(), KAPING_POL); }, // (slice 3) the clock ran out: not the end of the trip any more, the politie joins in
@@ -770,10 +772,11 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       return; }
   }
   function giveUp() { if (!R.active || R.over) return; const fee = towFee(), w = fee ? `W ${fee.toLocaleString('nl-NL')}` : '', W = (n) => `W ${(n | 0).toLocaleString('nl-NL')}`; // the price up front (D4)
+    const cr = kpAtRisk(), risk = cr ? ` <b>The politie is behind you: they take the ${cr} crates.</b>` : '';
     // the whole price (s3 E4/E5): Mo's tow spares the drive back, driving home yourself is free but wears the van; the dents go to Mo either way
     const fw = deps.failW ? deps.failW() : 0, dw = R.hp < 99 && deps.dentW ? deps.dentW(100 - R.hp) : 0, dents = dw ? ` The dents cost ${W(dw)} at Mo's either way.` : '', home = (tow, t) => { if (R.over) return; R.towed = true; R.tow = tow ? towFee() : 0; finish(false, 'OMGEKEERD', t()); };
-    if (!fee) { deps.choice('Eddy Jr.', 'Turn the Oofmobiel round and go home? The trip is lost.', ['Omkeren', 'Keep driving'], (i) => { if (i === 0) home(false, () => 'Back to the warehouse.'); }); return; } // still in the home street: nothing to drive back (R.towed: no trip wear)
-    deps.choice('Eddy Jr.', `Turn the Oofmobiel round and go home? The trip is lost. Garage Mo's tow truck brings the van home for <b>${w}</b>${deps.insured && deps.insured() ? ' (half paid by the insurance)' : ''}. Drive it back yourself and it costs nothing now, but the van takes the wear: <b>${W(fw)}</b> at Mo's.${dents}`, [`Tow home · ${w}`, `Drive home · wear ${W(fw)}`, 'Keep driving'],
+    if (!fee) { deps.choice('Eddy Jr.', `Turn the Oofmobiel round and go home? The trip is lost.${risk}`, ['Omkeren', 'Keep driving'], (i) => { if (i === 0) home(false, () => 'Back to the warehouse.'); }); return; } // still in the home street: nothing to drive back (R.towed: no trip wear)
+    deps.choice('Eddy Jr.', `Turn the Oofmobiel round and go home? The trip is lost.${risk} Garage Mo's tow truck brings the van home for <b>${w}</b>${deps.insured && deps.insured() ? ' (half paid by the insurance)' : ''}. Drive it back yourself and it costs nothing now, but the van takes the wear: <b>${W(fw)}</b> at Mo's.${dents}`, [`Tow home · ${w}`, `Drive home · wear ${W(fw)}`, 'Keep driving'],
       (i) => { if (i === 0) home(true, () => `Garage Mo towed the van back to the warehouse: −W ${R.tow.toLocaleString('nl-NL')}.`); else if (i === 1 && !R.over) finish(false, 'OMGEKEERD', `Eddy limps the Oofmobiel home himself. The wear goes on Mo's bill: ${W(fw)}.`); }); }
   // (2026-12-09, js/naad.js) through the gate into a quarter stitched onto it: the trip ends on the spot, no card. A planned trip
   // arrives if this is where it was going; any other open quarter (home included) ends it unarrived, and Eddy is simply there
@@ -788,7 +791,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     deps.setBounds(null); const B = deps.buurt(); if (B) B.clearRoute(); deps.oof.visible = true; deps.oofSolid.off = false;
   }
   function finish(arrived, title, sub, sm) {
-    if (R.over) return; R.over = true;
+    if (R.over) return; { const n = !arrived && (title === 'OMGEKEERD' || title === 'OOFMOBIEL KAPOT') ? kpAtRisk() : 0; if (n) { R.kpSeized = true; sub += ` The politie was right behind you: the ${n} crates are seized.`; } } R.over = true;
     if (sm) { const o = R.opts, free = !R.trip, pay = !arrived || free ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M))) + (R.bonus | 0);
       if (arrived && !free) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(R.hp0 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160);
         deps.toast('AANGEKOMEN!', `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}`, 4.5); }
