@@ -31,7 +31,20 @@ const hx = (n) => '#' + n.toString(16).padStart(6, '0');
 const shade = (n, k) => { const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * k)))); return `rgb(${c})`; };
 
 import { M } from './schaal.js';
-export const feeOf = (c) => (90 + 40 * (c.skill + c.tempo + c.ethic)) * M; // the uitzendbureau's fee (2026-12-06: x M)
+// a local per buurt who wants to work for Eddy once the buurt is Een van ons (js/buurtrep.js applicants; design 3-district-favours): no fee, the
+// normal wage. `who` is his name on the street (js/wijkleven.js LOCALS): while he is on the crew he doesn't stand there
+export const LOCAL_CREW = {
+  vettenburg: { who: 'Straatveger Kees', skill: 3, tempo: 3, ethic: 5, from: 'swept Oude Kaaswijk for forty years', quirk: 'Veegt alles', quirkText: 'The loods has never been this clean. The komijn is sorted by crumb.', say: '"Forty years behind the Lampas. Now I sweep for somebody who says hoi."', look: { skin: 0xd8a880, hair: 0xb0aaa0, hs: 'normal', hat: null, shirt: 0xf08a1a, body: 'normal', stache: true, scale: 0.72 } },
+  hipster: { who: 'Barista Jasper', skill: 4, tempo: 2, ethic: 3, from: 'pulled espresso in Hipsterheuvel, eleven minutes a cup', quirk: 'Stiekeme proever', quirkText: 'Tastes "to check". Writes down the notes.', say: '"I get hints of paprika. And of freedom. Mostly paprika."', look: { skin: 0xf0c8a8, hair: 0x8a5a3a, hs: 'curly', hat: 'beanie', hatC: 0x6a5a4a, shirt: 0x5a6a4a, body: 'normal', beard: true, scale: 0.7 } },
+  dokken: { who: 'Docker Bennie', skill: 2, tempo: 5, ethic: 3, from: 'unloaded nutmeg in the Duistere Dokken, twelve hours a shift', quirk: 'Sterk als een bakfiets', quirkText: 'Carries four vaten. One for fun.', say: '"Tell me what to lift. Then tell me to stop."', look: { skin: 0xe0b090, hair: 0x6a4a2a, hs: 'buzz', hat: 'beanie', hatC: 0x1a1a1a, shirt: 0xf2a020, body: 'fat', scale: 0.74 } },
+  zandwijk: { who: 'Bakker Fatima', skill: 5, tempo: 3, ethic: 3, from: 'baked msemen in De Zandwijk, sold out by seven', quirk: 'Meet met de hand', quirkText: 'No scale. Her hand is the scale. The scale agrees.', say: '"Your kip kruiden needs me. Everybody says so. I say so."', look: { skin: 0xc8946a, hair: 0x1a1210, hs: 'normal', hat: 'wrap', hatC: 0x7a2a4a, shirt: 0xf4f2ec, body: 'stocky', scale: 0.68 } },
+  spekbuurt: { who: 'Bezorger Ricky', skill: 2, tempo: 5, ethic: 2, from: 'did seven orders at once on one scooter in the Spekbuurt', quirk: 'Altijd haast', quirkText: 'Mixes like the customer gives stars.', say: '"Where is it going? Already there."', look: { skin: 0xc8946a, hair: 0x1a1210, hs: 'buzz', hat: 'ballcap', hatC: 0xe8202a, shirt: 0xe8202a, body: 'normal', scale: 0.68 } },
+  uitjesbuurt: { who: 'Augurken-Alie', skill: 4, tempo: 3, ethic: 4, from: 'kept the barrels in a cellar in the Uitjesbuurt', quirk: 'Hoort alles', quirkText: 'Knows what the crew said about you. Won\'t tell. Smiles.', say: '"Pickles keep, secrets keep, and I keep both. When do I start?"', look: { skin: 0xf0c0a0, hair: 0x9a8a7a, hs: 'curly', hat: null, shirt: 0xf4f2ec, body: 'fat', scale: 0.68 } },
+  kroketkade: { who: 'Frituur-Fenna', skill: 4, tempo: 4, ethic: 2, from: 'ran the frituur on the Kroketkade, ravigote to joppie', quirk: 'Saus erbij', quirkText: 'Puts a bit of saus with everything. Also with the komijn.', say: '"I sold sauce with a bit of snack. Now spice with a bit of me."', look: { skin: 0xf2d0b8, hair: 0xe8c860, hs: 'curly', hat: null, shirt: 0xf4f2ec, body: 'stocky', scale: 0.68 } },
+  kade: { who: 'Klusjesman Ferry', skill: 3, tempo: 4, ethic: 4, from: 'fixed everything in the Komijnstraat except the Komijnstraat', quirk: 'Kan alles maken', quirkText: 'Fixed the mixer. It was not broken. It is now better.', say: '"I was here for the leak, but this smells better."', look: { skin: 0xe8b896, hair: 0x5a3a24, hs: 'buzz', hat: 'ballcap', hatC: 0xe8a020, shirt: 0x3a5a8a, body: 'fat', scale: 0.72 } },
+};
+for (const [id, c] of Object.entries(LOCAL_CREW)) { c.local = id; c.name = c.who; c.id = `local:${id}`; }
+export const feeOf = (c) => (c.local ? 0 : 90 + 40 * (c.skill + c.tempo + c.ethic)) * M; // a local asks none; the uitzendbureau's fee (2026-12-06: x M)
 export const DEFAULT_LOOK = { skin: 0xd8a07a, hair: 0x1d1510, hs: 'normal', hat: 'beanie', hatC: 0xe8a33d, shirt: 0xa9c46a, body: 'stocky', scale: 0.68 };
 
 // the 3D figure: Naknik look C (dungarees, N badge) with this one's own skin, hair, hat, tee and build
@@ -86,6 +99,7 @@ export function drawFace(cv, l, mood = 70) {
   if (k.hat === 'beanie') { g.fillStyle = hx(k.hatC); g.strokeStyle = line; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 44); g.quadraticCurveTo(34, 12, 60, 12); g.quadraticCurveTo(86, 12, 88, 44); g.closePath(); g.fill(); g.stroke(); g.fillStyle = shade(k.hatC, 0.82); g.beginPath(); g.roundRect(30, 37, 60, 10, 4); g.fill(); g.stroke(); g.fillStyle = hx(k.hatC); g.beginPath(); g.arc(60, 11, 5, 0, 7); g.fill(); g.stroke(); }
   else if (k.hat === 'ballcap') { g.fillStyle = hx(k.hatC); g.strokeStyle = line; g.lineWidth = 2; g.beginPath(); g.moveTo(33, 42); g.quadraticCurveTo(36, 16, 60, 16); g.quadraticCurveTo(84, 16, 87, 42); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.ellipse(74, 42, 26, 5, 0.08, 0, 7); g.fill(); g.stroke(); }
   else if (k.hat === 'chef') { g.fillStyle = '#fbf8f0'; g.strokeStyle = line; g.lineWidth = 2; g.beginPath(); g.roundRect(38, 26, 44, 16, 3); g.fill(); g.stroke(); g.beginPath(); g.arc(46, 20, 12, 0, 7); g.arc(60, 14, 14, 0, 7); g.arc(74, 20, 12, 0, 7); g.fill(); g.beginPath(); g.arc(46, 20, 12, 2.4, 5.2); g.stroke(); g.beginPath(); g.arc(60, 14, 14, 3.6, 5.9); g.stroke(); g.beginPath(); g.arc(74, 20, 12, 4.2, 0.8); g.stroke(); }
+  else if (k.hat === 'wrap') { g.fillStyle = hx(k.hatC); g.strokeStyle = line; g.lineWidth = 2; g.beginPath(); g.moveTo(31, 46); g.quadraticCurveTo(32, 14, 60, 14); g.quadraticCurveTo(88, 14, 89, 46); g.quadraticCurveTo(60, 30, 31, 46); g.fill(); g.stroke(); } // Bakker Fatima's headscarf
   if (sleepy) { g.fillStyle = '#2a5aa8'; g.font = '900 15px Arial'; g.fillText('z', 96, 30); g.font = '900 11px Arial'; g.fillText('z', 106, 18); }
   g.restore();
 }
@@ -100,7 +114,7 @@ function roll(seed, i, rank, used) {
     look: { skin: pk(SKIN), hair: pk(HAIR), hs, hat: !hs && !hat ? 'beanie' : hat, hatC: pk(HATC), shirt: pk(SHIRT), body: pk(BODY), stache: r() < 0.3, glasses: r() < 0.22, beard: r() < 0.12, scale: +(0.62 + r() * 0.12).toFixed(2) } };
 }
 
-// deps: state, day(), rank(), cap() (Naknik places open now), homeCap(), canHire() (a mixing table), perNaknik(), addMoney, onHire(candidate), fmt, save
+// deps: locals() -> LOCAL_CREW entries who apply today, fire(i) (a crew member let go: a local, or anybody while a local waits for a place), state, day(), rank(), cap() (Naknik places open now), homeCap(), canHire() (a mixing table), perNaknik(), addMoney, onHire(candidate), fmt, save
 export function createSollicitanten(deps) {
   const { state } = deps;
   function pool() {
@@ -113,6 +127,7 @@ export function createSollicitanten(deps) {
       for (let i = 0; i < n; i++) { const c = roll(S.seed + d, i, rank, used); used.add(c.name); list.push(c); }
       // the agency always sends one beginner a Hulpje can pay for
       if (!list.some((c) => feeOf(c) <= 450 * M)) { const c = list[list.length - 1]; while (feeOf(c) > 450 * M) { const k = ['tempo', 'skill', 'ethic'].sort((a, b) => c[b] - c[a])[0]; c[k]--; } }
+      for (const c of deps.locals ? deps.locals() : []) list.push({ ...c, look: { ...c.look } }); // Een van ons: the buurt's own local, after the agency's people
       S.day = d; S.list = list;
     }
     return S.list;
@@ -134,19 +149,19 @@ export function createSollicitanten(deps) {
     .sol-crew{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.sol-mini{display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.6);border:1px solid rgba(160,110,20,.4);border-radius:22px;padding:3px 10px 3px 3px;font-size:11px;line-height:1.2}.sol-mini canvas{width:34px;height:34px;border-radius:50%}
   </style>`;
   function html() {
-    const list = pool(), cap = deps.cap(), n = state.naknik || 0, full = n >= cap, crew = (state.crew || []).slice(0, n);
+    const list = pool(), cap = deps.cap(), n = state.naknik || 0, full = n >= cap, crew = (state.crew || []).slice(0, n), swap = full && list.some((c) => c.local && !c.hired); // no place, and a local is waiting: then anybody can be let go
     let h = `${CSS}<div class="well"><b>Naknik Uitzendbureau Kaasland</b> · kantoor boven de viswinkel, drie trappen op · market day <b>${deps.day()}</b><br>
       Naknikim: hard workers, soft heads. Pick who you want: everyone who climbed the stairs today is below. <b>New faces every market day.</b><br>
       Employed <b>${n}</b> / ${cap}${deps.canHire() ? '' : ' · <span style="color:#a00">You need a mixing table first (Buy mixing table).</span>'}
-      ${crew.length ? `<div class="sol-crew">${crew.map((m, i) => `<span class="sol-mini"><canvas width="68" height="68" data-crewface="${i}"></canvas><span><b>${m.name}</b>${m.temp ? ' <small style="color:#c06000">temp</small>' : ''}<br>M ${m.skill || 3} · T ${m.tempo || 3} · W ${m.ethic || 3}</span></span>`).join('')}</div>` : ''}</div>`;
-    if (full) h += `<div class="well" style="margin-top:8px;background:#ffffe0">${cap < deps.homeCap() ? `<b>The agency wants a bigger name first.</b> A ${['Hulpje', 'Mengmeester'][deps.rank()] || 'trader'} gets ${deps.rankCap ? deps.rankCap() : cap} Naknik${(deps.rankCap ? deps.rankCap() : cap) > 1 ? 'im' : ''}${deps.rankCap && deps.rankCap() > cap ? ' in all, the ones at your Panden included' : ''}; a <b>${deps.rank() === 0 ? 'Mengmeester' : 'Kruidenhandelaar'}</b> gets more. Reputation comes from clients paying, raids and Klusbord jobs.` : '<b>No room for more Naknikim at home.</b> Build more mixing tables on the Loods tab, or hire at a warehouse in a territory (My Wilders).'} You can still look.</div>`;
+      ${crew.length ? `<div class="sol-crew">${crew.map((m, i) => `<span class="sol-mini"><canvas width="68" height="68" data-crewface="${i}"></canvas><span><b>${m.name}</b>${m.temp ? ' <small style="color:#c06000">temp</small>' : ''}<br>M ${m.skill || 3} · T ${m.tempo || 3} · W ${m.ethic || 3}</span>${m.local || (swap && !m.temp) ? `<button class="b95" data-fire="${i}" style="min-height:34px" title="${m.local ? 'The buurt won\'t like it: -15 standing there' : 'Makes room for the local who is waiting'}" data-pays="${m.local ? 1 : ''}">Let go</button>` : ''}</span>`).join('')}</div>` : ''}</div>`;
+    if (full) h += `<div class="well" style="margin-top:8px;background:#ffffe0">${cap < deps.homeCap() ? `<b>The agency wants a bigger name first.</b> A ${['Hulpje', 'Mengmeester'][deps.rank()] || 'trader'} gets ${deps.rankCap ? deps.rankCap() : cap} Naknik${(deps.rankCap ? deps.rankCap() : cap) > 1 ? 'im' : ''}${deps.rankCap && deps.rankCap() > cap ? ' in all, the ones at your Panden included' : ''}; a <b>${deps.rank() === 0 ? 'Mengmeester' : 'Kruidenhandelaar'}</b> gets more. Reputation comes from clients paying, raids and Klusbord jobs.` : '<b>No room for more Naknikim at home.</b> Build more mixing tables on the Loods tab, or hire at a warehouse in a territory (My Wilders).'}${swap ? ` <b>${list.find((c) => c.local && !c.hired).name} is waiting for a place</b> and keeps coming back: let somebody go above to make one.` : ' You can still look.'}</div>`;
     h += '<div class="sol-grid">';
     list.forEach((c, i) => {
       const fee = feeOf(c), off = c.hired || full || !deps.canHire();
-      h += `<div class="sol-card"><div class="sol-top"><canvas width="148" height="148" data-solface="${i}"></canvas><div><div class="sol-name">${c.name}</div><div class="sol-from">Before this: ${c.from}.</div></div></div>
+      h += `<div class="sol-card"${c.local ? ' data-local style="border:2px solid #1a6aa8"' : ''}>${c.local ? '<div style="position:relative;font-weight:800;font-size:12px;color:#1a6aa8">EEN VAN ONS · from the buurt, no fee</div>' : ''}<div class="sol-top"><canvas width="148" height="148" data-solface="${i}"></canvas><div><div class="sol-name">${c.name}</div><div class="sol-from">Before this: ${c.from}.</div></div></div>
         ${statRows(c)}<div class="sol-quirk"><b>${c.quirk}</b> · ${c.quirkText}</div><div class="sol-say">${c.say}</div>
         <div class="sol-kg">mixes about <b>${kgOf(c)} kg</b> a market day</div>
-        ${c.hired ? '<button class="b95" disabled>Hired</button>' : `<button class="b95" ${i === list.findIndex((x) => !x.hired) ? 'id="hireBtn"' : ''} data-hire="${i}" ${off ? 'disabled' : `data-need="${fee}"${state.money < fee ? ' disabled' : ''}`}>Hire ${c.name.split(' ')[0] === 'Ome' || c.name.split(' ').length > 2 ? c.name : c.name.split(' ')[0]} · ${deps.fmt(fee)}</button>`}</div>`;
+        ${c.hired ? '<button class="b95" disabled>Hired</button>' : `<button class="b95" ${i === list.findIndex((x) => !x.hired) ? 'id="hireBtn"' : ''} data-hire="${i}" ${off ? 'disabled' : `data-need="${fee}"${state.money < fee ? ' disabled' : ''}`}>Hire ${c.local || c.name.split(' ')[0] === 'Ome' || c.name.split(' ').length > 2 ? c.name : c.name.split(' ')[0]} · ${c.local ? 'no fee' : deps.fmt(fee)}</button>`}</div>`;
     });
     h += '</div><p><small><b>Mengen</b>: fewer mistakes at the mixer. <b>Tempo</b>: kilos a day. <b>Werkethiek</b>: how long before a nap on the paprika. The fee is paid once; wages (W 150 a day) come with the Maandag bills, and soup is expected.</small></p>';
     return h;
@@ -155,13 +170,14 @@ export function createSollicitanten(deps) {
     const list = pool();
     body.querySelectorAll('[data-solface]').forEach((cv) => drawFace(cv, list[+cv.dataset.solface].look, 80));
     body.querySelectorAll('[data-crewface]').forEach((cv) => { const m = (state.crew || [])[+cv.dataset.crewface]; if (m) drawFace(cv, m.look, m.mood); });
+    body.querySelectorAll('[data-fire]').forEach((b) => b.onclick = () => { if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = b.dataset.pays ? 'Sure? −15 buurt' : 'Sure?'; return; } if (deps.fire(+b.dataset.fire)) rerender(); }); // two taps: it can't be undone
     body.querySelectorAll('[data-hire]').forEach((b) => b.onclick = () => { if (hire(+b.dataset.hire, b)) rerender(); });
   }
   function hire(i, el) {
     const c = pool()[i]; if (!c || c.hired || !deps.canHire() || (state.naknik || 0) >= deps.cap()) return false;
     const fee = feeOf(c); if (state.money < fee) return false;
-    deps.addMoney(-fee, el); c.hired = true;
-    deps.onHire({ name: c.name, skill: c.skill, tempo: c.tempo, ethic: c.ethic, quirk: c.quirk, quirkText: c.quirkText, look: c.look, mood: 75, away: null });
+    if (fee) deps.addMoney(-fee, el); c.hired = true;
+    deps.onHire({ name: c.name, skill: c.skill, tempo: c.tempo, ethic: c.ethic, quirk: c.quirk, quirkText: c.quirkText, look: c.look, mood: 75, away: null, ...(c.local ? { local: c.local } : {}) });
     return true;
   }
   return { pool, html, bind, hire, feeOf, kgOf };
