@@ -4564,7 +4564,7 @@ function startDrive(id = null, wk = null, noRun = false) {
   const k = id ? wijkOf(id) : wk || 'lampas';
   if (id && !k) { wayToJoint(id); return; }
   const j = id && JOINTS.find((x) => x[1] === id);
-  oofDrive.start({ van: garage.stats(), from: 'Kipkruidenkwartier', to: j ? j[0] : wijk ? wijk.WIJKEN[k].name : 'Oude Kaaswijk', target: j && j[4], theme: k, run: !id && !noRun, raidId: id, mission: id ? mission.LEVELS[id].text.banner[0] + ' is just round the corner.' : null, onDone: (res) => afterDrive(res, id, k) }); }
+  oofDrive.start({ van: garage.stats(), from: 'Kipkruidenkwartier', to: j ? j[0] : wijk ? wijk.WIJKEN[k].name : 'Oude Kaaswijk', target: j && j[4], theme: k, run: !id && !noRun, raidId: id, scout: !id && k === 'lampas' && econ.scouting(), mission: id ? mission.LEVELS[id].text.banner[0] + ' is just round the corner.' : null, onDone: (res) => afterDrive(res, id, k) }); }
 // (design 2, kaping op de A10) Rij uit on the Klusbord: a trip as to Oude Kaaswijk, with the Lampas truck on the ring (js/kaping.js). It is
 // the day's delivery run (o.run, homeDepart); the job is spent whatever happens, the crates go to The Russian's hot list
 function kapingGo(j) {
