@@ -30,7 +30,9 @@ import { gunAudio } from './gunaudio.js';
 import { createSpecialists } from './specialists.js'; // per-gang guns and the Lampas Flessengooier (gameplay audit R10)
 import { createAimFeel } from './aimfeel.js';
 import { INTROS, CREWS, INTRO_CSS } from './levels/intros.js'; // who runs each joint (the dossier before a first raid) // crosshair + hit markers (feel pass 2026-11-27)
-import { enrichFloor, normalOf, macro, blobGeo, mergeStatic } from './richtex.js'; import { mergeLevel } from './levelmerge.js'; // raids: the static props baked into a few meshes, watched so moved/hidden ones draw on their own again // crisp, weathered floors with a bump, walls with grime
+import { enrichFloor, floorArt, normalOf, macro, mergeStatic, kit } from './richtex.js'; import { mergeLevel } from './levelmerge.js'; // raids: the static props baked into a few meshes, watched so moved/hidden ones draw on their own again // crisp, weathered floors with a bump, walls with grime
+import { meubelKit, meshes, twoBoxes, mulCol } from './meubel.js'; // counters, shelves, crates, sofas, plants
+import { STREET_FURN } from './levels/props.js';
 import { DRESS_FURN, dress, spits, dressGroup, stash } from './dressing.js'; // spice sacks, big bags, meat racks, shoarma spits on every level
 import { createRaidSteps } from './raidsteps.js'; // the live step list in the objective box
 import { createRagdolls } from './ragdoll.js'; // limbs that flop, bodies that tumble (heavier guns throw them harder)
@@ -114,16 +116,16 @@ export function initMission(ctx) {
   }
   const ftex = (draw) => enrichFloor(draw); // the floor drawings at 4× with grain, scuffs and a normal map (js/richtex.js)
   const T = {
-    checker: ftex((g) => { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#b8202a' : '#f2e8d8'; g.fillRect(x * 32, y * 32, 32, 32); } }),
+    checker: floorArt('checker', (g) => { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#b8202a' : '#f2e8d8'; g.fillRect(x * 32, y * 32, 32, 32); } }),
     shag: ftex((g) => { g.fillStyle = '#c8602a'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 500; i++) { g.fillStyle = ['#d8743a', '#a84a1a', '#e08a4a'][i % 3]; g.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); } }),
     hall: ftex((g) => { g.fillStyle = '#3a1a4a'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#e8a33d'; g.fillRect(0, 28, 64, 3); g.fillStyle = '#5a2a6a'; for (let x = 0; x < 64; x += 8) g.fillRect(x, 0, 2, 64); }),
     casino: ftex((g) => { g.fillStyle = '#123a2a'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#d8b040'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 4); g.lineTo(60, 32); g.lineTo(32, 60); g.lineTo(4, 32); g.closePath(); g.stroke(); g.fillStyle = '#c8102e'; g.beginPath(); g.arc(32, 32, 5, 0, 7); g.fill(); }),
-    parquet: ftex((g) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = ['#7a4a22', '#8a5a2a', '#6a3a1a'][(x + y * 3) % 3]; if ((x + y) % 2) g.fillRect(x * 16, y * 16, 16, 16); else { for (let k = 0; k < 4; k++) { g.fillRect(x * 16 + k * 4, y * 16, 3, 16); } } } }),
+    parquet: floorArt('parquet', (g) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = ['#7a4a22', '#8a5a2a', '#6a3a1a'][(x + y * 3) % 3]; if ((x + y) % 2) g.fillRect(x * 16, y * 16, 16, 16); else { for (let k = 0; k < 4; k++) { g.fillRect(x * 16 + k * 4, y * 16, 3, 16); } } } }),
     rubber: ftex((g) => { g.fillStyle = '#2a2c30'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 300; i++) { g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); } g.fillStyle = '#ffd23a'; g.fillRect(0, 0, 64, 2); }),
     concrete: ftex((g) => { g.fillStyle = '#8a8680'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`; g.fillRect(Math.random() * 64, Math.random() * 64, 3, 3); } }),
-    tiles: ftex((g) => { g.fillStyle = '#e8eef0'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#a8b8c0'; g.lineWidth = 2; for (let i = 0; i <= 64; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.moveTo(0, i); g.lineTo(64, i); g.stroke(); } }),
+    tiles: floorArt('tiles', (g) => { g.fillStyle = '#e8eef0'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#a8b8c0'; g.lineWidth = 2; for (let i = 0; i <= 64; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.moveTo(0, i); g.lineTo(64, i); g.stroke(); } }),
     garage: ftex((g) => { g.fillStyle = '#6a6862'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(10,10,10,.35)'; g.beginPath(); g.ellipse(Math.random() * 64, Math.random() * 64, 6 + Math.random() * 8, 4 + Math.random() * 5, Math.random(), 0, 7); g.fill(); } }),
-    asphalt: ftex((g) => { g.fillStyle = '#3a3a40'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); } }),
+    asphalt: floorArt('asphalt', (g) => { g.fillStyle = '#3a3a40'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); } }),
     paving: ftex((g) => { g.fillStyle = '#a89a8a'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#7a6e62'; g.lineWidth = 2; for (let y = 0; y < 64; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke(); for (let x = (y / 16) % 2 ? 0 : 16; x < 64; x += 32) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 16); g.stroke(); } } }),
   };
   const FLOOR_REP = { checker: 1, garage: 3, concrete: 3 }; // texture repeat size in metres (default 1.4)
@@ -154,6 +156,47 @@ export function initMission(ctx) {
       q.f += (tgt - q.f) * Math.min(1, dt * 8); q.g.traverse((c) => { if (c.isMesh) { c.material.opacity = q.f; c.material.depthWrite = q.f > 0.95; } }); }
   }
 
+  // ---- the furniture every level shares, drawn by js/meubel.js. A run one cell wide goes on down the column (a counter along a
+  // side wall is one counter, not a row of blocks), turned a quarter. The level's own drawing wins, except where it is only the
+  // two-box counter or prep table in the level's colours: those colours are read and used (twoBoxes).
+  const FURN = new Set('KBMFRCwTSPGpO');
+  let readTop = new Map();
+  const shared = (ch, own) => own === STREET_FURN.t || own === STREET_FURN.v || !!readTop.get(own);
+  function furnish(K, def) {
+    readTop = new Map(); const seen = new Set(), at = (x, z) => (z < 0 || z >= H || x < 0 || x >= W ? '#' : G[z][x]);
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+      const ch = G[z][x], f = FM[ch]; if (!f || seen.has(x + ',' + z)) continue; const [h, col, own] = f;
+      if (own && own.draw) { if ((ch === 'K' || ch === 'w') && !readTop.has(own)) readTop.set(own, twoBoxes(own.draw, { THREE, lam, x: 0, x1: 2, z, n: 3, h, col, cx: 0, cz: 0, OX, Z0, G, signTex, canvasTex })); if (!shared(ch, own)) continue; }
+      else if (!FURN.has(ch)) continue;
+      let x1 = x; while (at(x1 + 1, z) === ch) x1++; let n = x1 - x + 1, dn = 1;
+      if (n === 1 && 'KBwRSFMTO'.includes(ch)) while (at(x, z + dn) === ch && at(x - 1, z + dn) !== ch && at(x + 1, z + dn) !== ch) { seen.add(x + ',' + (z + dn)); dn++; }
+      for (let q = x; q <= x1; q++) seen.add(q + ',' + z);
+      const cx = OX + x + n / 2, cz = Z0 + z + dn / 2, seed = x * 7 + z * 13 + def.id.length; let ry = 0, w = n;
+      if (dn > 1) { w = dn; ry = '#%'.includes(at(x + 1, z)) ? -Math.PI / 2 : Math.PI / 2; } // the back to the wall
+      else if (ch === 'S' && at(x, z + 1) === '#' && at(x, z - 1) !== '#') ry = Math.PI;
+      const two = own && readTop.get(own), spit = w >= 5 ? [0.8 - w / 2, w / 2 - 0.8] : [0];
+      if (ch === 'C' || ch === 'p' || (own && own === STREET_FURN.t)) { for (let q = 0; q < n; q++) { const s = seed + q * 5, px = OX + x + q + 0.5;
+        if (ch === 'C') K.at(px, cz, ((s % 5) - 2) * 0.035, () => K.crate({ col: s % 3 ? col : mulCol(col, 0.86), h: h - 0.06 - (s % 4) * 0.03, seed: s }));
+        else if (ch === 'p') K.at(px, cz, s, () => K.plant({ kind: s % 3, h: 1.05 + (s % 4) * 0.08, r: 0.24, pot: [0xb8622e, 0xf0ece0, 0x2f5a8a, 0x8a8f94][s % 4], seed: s }));
+        else K.at(px, cz, 0, () => K.bistro({ seed: s })); } continue; }
+      K.at(cx, cz, ry, () => {
+        if (own && own === STREET_FURN.v) K.planter(w, { seed });
+        else if (ch === 'K') K.counter(w, { h, body: two ? two[0] : col, top: two ? two[1] : 0xc8ccd0, seed, avoid: spit });
+        else if (ch === 'B') K.bar(w, { h, body: col, top: mulCol(col, 0.62), seed });
+        else if (ch === 'w') K.prep(w, { h, col: two ? two[0] : col, top: two ? two[1] : undefined, seed });
+        else if (ch === 'R') K.rack(w, { h, col, goods: def.rackGoods, seed });
+        else if (ch === 'F') K.fridge(w, { h, col, seed });
+        else if (ch === 'T' && def.id === 'warehouse') K.prep(w, { h, col, seed }); // Eddy's own benches
+        else if (ch === 'T') { const pale = ((col >> 16) & 255) > 205 && (col & 255) > 190, cl = [0xb8302a, 0x2f6a4a, 0x2f5a8a, 0xd89a2a][seed % 4]; K.table(w - 0.08, { h, d: at(x, z + 1) === 'T' || at(x, z - 1) === 'T' ? 0.99 : 0.9, top: pale ? 0x9a6a3c : col, cloth: pale ? cl : undefined, seed }); if (pale) for (let q = 0; q < w; q++) K.box(0.56, 0.008, 0.56, 0xf2ede0, q - w / 2 + 0.5, h + 0.013, 0, Math.PI / 4, 0, 0, 3); } // a pale table wears a cloth with a white one laid over it cornerwise
+        else if (ch === 'O') K.desk(w - 0.06, { h, col, d: at(x, z + 1) === 'O' || at(x, z - 1) === 'O' ? 0.99 : 0.9, seed });
+        else if (ch === 'S') K.sofa(w, { h, col });
+        else if (ch === 'M') K.slot(w, { h, col, seed });
+        else if (ch === 'P') K.pool(w, { h, col, near: at(x, z + 1) !== 'P', far: at(x, z - 1) !== 'P', seed });
+        else if (ch === 'G') K.gym(w, { h, col });
+      });
+    }
+  }
+
   // builds a level into a fresh root group; the previous level is torn down first
   function buildLevel(def) {
     teardown();
@@ -179,7 +222,7 @@ export function initMission(ctx) {
     const dressed = dress(def, G, isBlock); // spice sacks, big bags of spice and meat racks against the walls (js/dressing.js)
     const mood = def.mood;
     wallM = macro(lam({ color: mood.wall }), 0.1, 0.35, 0.22); capM = lam({ color: mood.cap }); // plaster that varies, grime at the foot
-    const floorT = { ...T }; for (const [k, draw] of Object.entries(def.floors || {})) floorT[k] = ftex(draw);
+    const floorT = { ...T }; for (const [k, draw] of Object.entries(def.floors || {})) floorT[k] = floorArt(k, draw);
     const rep = { ...FLOOR_REP, ...(def.floorRep || {}) };
     const SG = new THREE.Group(); root.add(SG); // merged by material at the end of the build (see the walls below)
     floorW(OX, OX + W, Z0, 0, T.concrete, 3, mood.under, 0.01); // under walls and doorways
@@ -208,22 +251,19 @@ export function initMission(ctx) {
       glass.set(x + ',' + z, { g, pane, s: solidRun(x, x + 1, z, z + 1), x, z, horiz });
     }
     const dg = dressGroup(THREE, root); // the dressing (js/dressing.js) draws in here; merged once the level is up
-    // furniture: merged runs per type, with a look per type
+    // furniture: merged runs per type, with a look per type (js/meubel.js: one kit mesh for the whole level)
+    const MK = meubelKit(kit()), MM = meshes(box, cyl); furnish(MK, def);
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
       const ch = G[z][x]; if (!FM[ch] && ch !== 'A') continue;
       let x1 = x; while (x1 + 1 < W && G[z][x1 + 1] === ch) x1++;
       if (ch === 'A') { solidRun(x, x1 + 1, z, z + 1); x = x1; continue; } // cars and boats: the level places the model
       const n = x1 - x + 1, [h, col, own] = FM[ch], cx = OX + x + n / 2, cz = Z0 + z + 0.5;
-      if (own && own.draw) own.draw({ THREE, root, box, cyl, lam, x, x1, z, n, h, col, cx, cz, OX, Z0, G, signTex, canvasTex });
-      else if (ch === 'p') { for (let k = 0; k < n; k++) { const px = OX + x + k + 0.5; cyl(0.22, 0.18, 0.4, lam({ color: 0x8a4a2a }), px, 0.2, cz, SG, 10); cyl(0.235, 0.235, 0.05, lam({ color: 0x6a3a1e }), px, 0.39, cz, SG, 10); const pm = lam({ color: col, flatShading: true }); for (let q = 0; q < 4; q++) { const b = new THREE.Mesh(blobGeo(1 + q, 1), pm); const a = q * 2.1 + k; b.position.set(px + (q ? Math.cos(a) * 0.16 : 0), q ? 0.72 : 0.92, cz + (q ? Math.sin(a) * 0.16 : 0)); b.scale.setScalar(q ? 0.26 : 0.32); b.castShadow = true; root.add(b); } } } // a potted shrub: a few lumpy leaf blobs
-      else if (ch === 'c') { /* card tables: the level draws the round tops */ }
-      else if (ch === 'T') { box(n - 0.08, 0.06, 0.92, lam({ color: col }), cx, h, cz, SG); for (const ox of [-n / 2 + 0.2, n / 2 - 0.2]) box(0.08, h, 0.08, lam({ color: 0x3a2212 }), cx + ox, h / 2, cz, SG, false); }
-      else if (ch === 'R') { box(n - 0.04, h, 0.9, lam({ color: col }), cx, h / 2, cz, SG); for (let k = 0; k < n; k++) for (let s = 0; s < 2; s++) box(0.42, 0.42, 0.6, lam({ color: (def.rackGoods || [0xe8a020, 0xc8402e, 0xf2c43a])[(x + k + s + z) % 3] }), OX + x + k + 0.5, 0.45 + s * 0.85, cz + (s ? 0.12 : -0.12), SG); }
-      else if (ch === 'M') { box(n - 0.06, h, 0.8, lam({ color: col }), cx, h / 2, cz, root); for (let k = 0; k < n; k++) { const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45), new THREE.MeshBasicMaterial({ color: [0xffe14a, 0xf2c14e, 0xe8862c][(x + k) % 3] })); sc.rotation.x = -Math.PI / 2.6; sc.position.set(OX + x + k + 0.5, h + 0.01, cz + 0.1); root.add(sc); } }
-      else box(n - 0.06, h, 0.9, lam({ color: col }), cx, h / 2, cz, SG);
-      if ((ch === 'K' || ch === 'w') && !(own && own.draw)) box(n, 0.06, 1.0, new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.3, metalness: 0.8 }), cx, h + 0.03, cz, SG, false);
+      if (own && own.draw && !shared(ch, own)) own.draw({ THREE, root, box: MM.box, cyl: MM.cyl, lam, x, x1, z, n, h, col, cx, cz, OX, Z0, G, signTex, canvasTex });
+      else if (ch === 'M') for (let k = 0; k < n; k++) { const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.4), new THREE.MeshBasicMaterial({ color: [0xffe14a, 0xf2c14e, 0xe8862c][(x + k) % 3] })); sc.position.set(OX + x + k + 0.5, 1.24, cz + 0.142); root.add(sc); const tp = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.34), sc.material); tp.rotation.x = -Math.PI / 2; tp.position.set(OX + x + k + 0.5, h + 0.008, cz - 0.13); root.add(tp); }
+      else if (!FURN.has(ch) && !(own && own.draw) && ch !== 'c') MM.box(n - 0.06, h, 0.9, lam({ color: col }), cx, h / 2, cz, SG);
       solidRun(x, x1 + 1, z, z + 1); x = x1;
     }
+    { const fm = MK.build(); if (fm) root.add(fm); }
     // explosive barrels
     barrels = new Map();
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (G[z][x] === 'X') {
