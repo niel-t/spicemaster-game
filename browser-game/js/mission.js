@@ -2612,7 +2612,7 @@ export function initMission(ctx) {
   const ownedBan = () => (!REMIX ? LV.text.ownedBanner : [`${areaName()} ${REMIX.retake ? 'IS YOURS AGAIN' : 'STAYS YOURS'}`, LV.text.ownedBanner[1]]);
   function results() {
     if (!M.active || HEIST || DEF || R.results) return; // a Nachtklus never takes the joint, a defence isn't a raid; once only (the bonuses add to R.score)
-    R.results = true; setOwned(LV.id); state.lastRaid = { id: LV.id, remix: !!REMIX, grade: null }; state.raids = (state.raids || 0) + 1;
+    R.results = true; setOwned(LV.id); state.lastRaid = { id: LV.id, remix: !!REMIX, grade: null }; if (ctx.heard) ctx.heard('raid', { joint: areaName() }); state.raids = (state.raids || 0) + 1;
     if (!REMIX) setLootTaken(LV.id, lootCrates.map((l, i) => (l.taken ? i : -1)).filter((i) => i >= 0));
     const N = R.foes || enemies.length, par = LV.par || 60 + 8 * N, accF = R.shots ? R.hitShots / R.shots : 1;
     const B = R.bonus = [ // the fixed bonuses (R7), shown on the results screen
