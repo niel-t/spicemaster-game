@@ -15,6 +15,7 @@ export const TRUCKS = {
 // the numbers (design 2 section 3). cruise/flee m/s; spot: m behind at which the driver notices Eddy (spotTint with Mo's ramen);
 // rear: HP per m/s over 2 of a rear hit, cap a hit; pit: a side hit on the rear half; push: m the truck goes away from a PIT;
 // bc: s between brake-checks while Eddy sits within bcNear m; tell: the 1 s of brake lights / indicator before a dodge
+export const SPILL = 1.5; // s between two crates a police car can knock out of the van
 export const KP = { cruise: 80 / 3.6, flee: 105 / 3.6, spot: 40, spotTint: 20, run: 2500, rear: 4, cap: 30, pit: 1.5, front: 0.5, side: 2, push: 1.75, gate: 0.6, bc: [8, 12], bcNear: 15, tell: 1, civ: 12, civT: 10, load: 3, perCrate: 150, vanDmg: 1.1, bcDmg: 1.5 };
 // the chasers: ring cars repainted (no new mesh). hp; top m/s (158 km/u: it catches the van); half length, half width; lat m/s across;
 // rear: HP per m/s over 2 when Eddy rams it, pit: x on its back half (over 5 m/s it spins out at once); dmg/ramDmg: x the van's damage
@@ -116,13 +117,15 @@ export function kapingCore(o) {
             else ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg, rel }); } } } } // the truck swerved into him
     // loading: stopped in the box, one crate a tick
     if (T.mode === 'parked' && T.crates < T.n) { const inBox = Math.abs(van.s - T.box.s) < 3.2 && Math.abs(van.d - T.box.d) < 1.3 && Math.abs(van.v) < 1;
-      if (inBox) { T.load += dt; const c = Math.min(T.n, Math.floor(T.load / (KP.load / T.n) + 1e-6)); if (c > T.crates) { T.crates = c; ev.push({ type: c >= T.n ? 'loaded' : 'crate', n: c }); } } }
+      if (inBox) { T.spilt = false; T.load += dt; const c = Math.min(T.n, Math.floor(T.load / (KP.load / T.n) + 1e-6)); if (c > T.crates) { T.crates = c; ev.push({ type: c >= T.n ? 'loaded' : 'crate', n: c }); } } }
     return ev;
   }
   function civ(rel) { if (T.clock != null && !T.pol && rel > KP.civ && T.mode !== 'gone') { T.clock = Math.max(0, T.clock - KP.civT); return true; } return false; }
-  const calm = () => { if (T.pol) { T.pol = false; T.clock = null; } }; // the politie gave up: nobody is coming, until he hits the truck again
+  let spillT = -9; const calm = () => { if (T.pol) { T.pol = false; T.clock = null; } }; // the politie gave up: nobody is coming, until he hits the truck again
   const hit = (hp) => { const ev = []; if (T.mode === 'cruise') T.mode = 'flee'; hitTruck(hp, ev, 'dbg'); return ev; }
-  return { T, step, civ, calm, hit, laneOf, HALF, spec, chasers: () => T.ch.filter((C) => C.mode === 'chase').length };
+  // a police car knocks him about with the back doors open: a crate goes out, one a SPILL seconds at most. Back in the box he can load another
+  const spill = () => { if (!T.crates || !T.pol || T.t - spillT < SPILL) return 0; spillT = T.t; T.crates--; T.load = T.crates * KP.load / T.n; T.spilt = true; return 1; };
+  return { T, step, civ, calm, spill, hit, laneOf, HALF, spec, chasers: () => T.ch.filter((C) => C.mode === 'chase').length };
 }
 
 // ---- in the game: the core on one of the ring's box trucks. o: { rw (js/ringweg.js), van (garage.stats()), spec, signTex, THREE, lam, toast, beep }
@@ -211,7 +214,7 @@ export function createKapingRun(o) {
     if (T.clock != null && !T.pol) { const c = Math.ceil(T.clock); h += `<br><span class="kpc">112 gebeld · ${c > 60 ? `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}` : `0:${String(c).padStart(2, '0')}`}</span>`; }
     return h;
   }
-  const loading = () => (core && core.T.mode === 'parked' && core.T.load > 0 && core.T.crates < core.T.n ? Math.min(1, core.T.load / KP.load) : null);
+  const loading = () => (core && core.T.mode === 'parked' && core.T.load > 0 && !core.T.spilt && core.T.crates < core.T.n ? Math.min(1, core.T.load / KP.load) : null);
   function result(why) { const T = core ? core.T : null; return { f: spec.f, name: spec.name, fence: spec.fence, gang: spec.gang, spun: T ? T.ch.filter((C) => C.mode === 'spin' || C.mode === 'out').length : 0, crates: T ? T.crates : 0, stopped: !!T && T.hp <= 0, hits: T ? T.hits : 0, hp: T ? T.hp : spec.hp, clock: T ? T.clock : null, pol: !!T && T.pol, gone: !!T && T.mode === 'gone', heat, why: why || '', spawned: !!core }; }
   function end() { release(); if (box) { box.visible = false; } R.aimCar = null; R.aimLabel = null; R.aimT = null; out = true; }
   // debug (design 2 section 6): spawn(m) m ahead in Eddy's lane, hit(hp), park() the van in the loading box
@@ -221,5 +224,5 @@ export function createKapingRun(o) {
     clock: (s) => { if (core) core.T.clock = s; return s; },
     chasers: () => (core ? core.T.ch.map((C, k) => ({ mode: C.mode, plan: C.plan, hp: Math.round(C.hp), gap: +(C.s - core.T.s).toFixed(1), d: +C.d.toFixed(2), v: +C.v.toFixed(1), car: !!chCars[k] })) : null),
     get state() { return core ? { spec: spec.id, ch: core.T.ch.length, mode: core.T.mode, hp: core.T.hp, v: +core.T.v.toFixed(1), d: +core.T.d.toFixed(2), gap: car ? +(rw.ahead(road, R.s, car.s)).toFixed(1) : null, clock: core.T.clock, pol: core.T.pol, crates: core.T.crates, n: core.T.n, hits: core.T.hits, tell: core.T.tell && core.T.tell.k, afrit: X && X.e.id, toAfrit: Math.round(aU - core.T.s), van: { onRoad: dbg.onRoad, d: +(dbg.qd || 0).toFixed(2), v: +(dbg.vv || 0).toFixed(1) } } : null; } };
-  return { tick, hud, loading, result, end, spawn, debug, calm: () => { if (core) core.calm(); }, get politie() { return !!core && core.T.pol; }, get core() { return core; }, get on() { return !!core; }, cap };
+  return { tick, hud, loading, result, end, spawn, debug, calm: () => { if (core) core.calm(); }, spill: () => (core ? core.spill() : 0), get carried() { return core ? core.T.crates : 0; }, get politie() { return !!core && core.T.pol; }, get core() { return core; }, get on() { return !!core; }, cap };
 }
