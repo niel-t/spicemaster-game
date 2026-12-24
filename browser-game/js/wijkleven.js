@@ -37,7 +37,7 @@ const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
 // ---------------------------------------------------------------- what a sign makes of a shop front
 const VENUE_KINDS = [
   [/TOUWSLAGERIJ|PARKEERBEHEER/, 'winkel'],
-  [/SHOARMA|GRILL|DÖNER|FRITUUR|SNACK|PATAT|BROODJE|BAKKERIJ|PANNENKOEK|STROOPWAFEL|HARING|VISHAL|FALAFEL|PITA|KROKET|KIBBELING|VISHANDEL|UIT DE MUUR|SLAGERIJ|POELIER|ROOKWORST|GEHAKT|WORST|UIENSOEP|AUGURK|ZUURKOOL|POFFERTJES/, 'eten'],
+  [/SHOARMA|GRILL|DÖNER|FRITUUR|SNACK|PATAT|BROODJE|BAKKERIJ|PANNENKOEK|STROOPWAFEL|HARING|VISHAL|FALAFEL|PITA|KROKET|KIBBELING|VISHANDEL|ROTI|BARA|UIT DE MUUR|SLAGERIJ|POELIER|ROOKWORST|GEHAKT|WORST|UIENSOEP|AUGURK|ZUURKOOL|POFFERTJES/, 'eten'],
   [/CAFE|CAFÉ|KROEG|THEEHUIS|SHISHA|HAVERMELK|KOMBUCHA|ZEEMANSHUIS|ANKER/, 'cafe'],
   [/GOKHAL|JACKPOT|CASINO|LOTTO/, 'gok'],
   [/SOUK|KRUIDENBAZAAR|DADELS|SCHEEPSHANDEL|ALBERT KUIPMARKT|TOKO/, 'kruid'],
@@ -47,7 +47,7 @@ const kindOf = (sign) => { for (const [re, k] of VENUE_KINDS) if (re.test(sign))
 const HOURS = { eten: [11, 26], cafe: [9, 26], gok: [12, 28], kruid: [8, 18], dienst: [9, 18], winkel: [9, 18] }; // 26 = 02:00
 const open = (kind, h) => { const [a, b] = HOURS[kind]; return (h >= a && h < b) || (h + 24 >= a && h + 24 < b); };
 const VERB = { eten: 'order something', cafe: 'koffie and gossip', gok: 'fruitautomaat', kruid: 'buy raw spice', dienst: 'step inside', winkel: 'have a look' };
-const SNACK = { lampas: ['a frikandel speciaal', 'a patatje oorlog', 'a kroket on white'], nosh: ['an oat-milk flat white and a vegan bitterbal', 'a sourdough tosti', 'avocado on spelt'], docks: ['a kibbeling', 'a broodje paling', 'a pint of coffee'], sand: ['a pita falafel', 'mint tea and a msemen', 'a broodje kip tandoori'], pijp: ['a broodje haring', 'a warm stroopwafel', 'a kapsalon'], almere: ['a pannenkoek met spek', 'a frikandel from the wall', 'a pancake the size of a tyre'], spekbuurt: ['a broodje warme rookworst', 'a gehaktbal with mustard', 'a slice of leverworst on the house, from the counter'],
+const SNACK = { lampas: ['a frikandel speciaal', 'a patatje oorlog', 'a kroket on white'], nosh: ['an oat-milk flat white and a vegan bitterbal', 'a sourdough tosti', 'avocado on spelt'], docks: ['a kibbeling', 'a broodje paling', 'a roti kip with kousenband', 'a broodje pom', 'a pastechi and a cup of dawet'], sand: ['a pita falafel', 'mint tea and a msemen', 'a broodje kip tandoori'], pijp: ['a broodje haring', 'a warm stroopwafel', 'a kapsalon'], almere: ['a pannenkoek met spek', 'a frikandel from the wall', 'a pancake the size of a tyre'], spekbuurt: ['a broodje warme rookworst', 'a gehaktbal with mustard', 'a slice of leverworst on the house, from the counter'],
   uitjesbuurt: ['a bowl of uiensoep', 'a zure bom from the barrel', 'a broodje haring with extra uitjes'],
   kroketkade: ['a kroket from the wall', 'a bakje kibbeling with ravigote', 'a broodje haring, Hollandse Nieuwe'],
   komijn: ['a krentenbol', 'a gevulde koek the size of a hubcap', 'a patatje met from the hoek'],
