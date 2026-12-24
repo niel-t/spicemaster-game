@@ -41,7 +41,7 @@ export function createHoekhuis(g) {
   const solid = (minx, maxx, minz, maxz) => { let q = pool[used]; if (q) Object.assign(q, { minx, maxx, minz, maxz }); else pool.push(q = newSolid(minx, maxx, minz, maxz)); used++; return q; }; // the scenery is built again every trip, the solids are kept
   const curve = (a, b, c, d, n) => Array.from({ length: n + 1 }, (_, i) => bez(a, b, c, d, i / n));
   const FORK = lineOf(curve([1912, 608], [1945, 609], [1955, 625], [1972, 628], 28)); // off the afrit, still on the flat
-  const STREET = lineOf([...curve([1978, 634], [1978, 664], [1978, 685], [2006, 687], 34), ...curve([2006, 687], [2060, 691], [2100, 752], [2156, 752], 60).slice(1)]); // round the flat, to the crossing road
+  const STREET = lineOf([...curve([1978, 634], [1978, 664], [1978, 685], [2006, 687], 34), ...curve([2006, 687], [2060, 691], [2100, 752], [2156, 752], 60).slice(1)]); // between the house and the flat, then to the crossing road
   const FR = 0xf4f2ec, GLS = 0x4a5868, CON = 0xc2bdb2, STEEL = 0x8a8e94;
   const prism = (len, depth, h) => { const sh = new THREE.Shape(); sh.moveTo(-depth / 2, 0); sh.lineTo(depth / 2, 0); sh.lineTo(0, h); sh.closePath(); const q = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); q.translate(0, 0, -len / 2); q.rotateY(Math.PI / 2); return q; }; // a gable: the triangle across z, its length along x
   // a concrete barrier (New Jersey profile), 3.9 m, its length along x
@@ -85,13 +85,13 @@ export function createHoekhuis(g) {
     for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u, w = l / n - 0.1; for (const y of [0.25, 1.95]) K.box(w, 0.05, 0.05, 0xa8acb2, x, y, z, ry); for (let k = 0; k <= 6; k++) { const o = (k / 6 - 0.5) * w; K.box(k % 6 ? 0.02 : 0.05, 1.75, 0.03, 0xa8acb2, x + Math.cos(ry) * o, 1.1, z - Math.sin(ry) * o, ry); } K.box(0.7, 0.14, 0.24, 0x9a958c, x - Math.cos(ry) * w / 2, 0.07, z + Math.sin(ry) * w / 2, ry + Math.PI / 2); } }
   function barriers(K, x0, z0, x1, z1, hard = true) { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 4)), ry = -Math.atan2(z1 - z0, x1 - x0); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; K.geo(JER, CON, x, 0, z, 0, ry + (i % 3 - 1) * 0.012, 0); if (hard) sols.push(solid(x - 2, x + 2, z - 0.5, z + 0.5)); } }
 
-  // the Kardemomflat, right behind Eddy's garden (Tristan 2026-12-24: "The flat has to be closer to his house and there
-  // should be many Indian people watching his house from the balcony's"): five floors of brown brick, white frames, balconies on the
-  // front, looking down on Eddy's roof and garden, and on the end that looks at his gate
-  const FL = { x0: 1986, W: 30, H: 15, zf: 652, D: 11 }, SPOTS = []; // SPOTS: where the neighbours stand, [x, y, z, outward yaw]
+  // the Kardemomflat (Tristan 2026-12-24: "The flat has to be closer to his house and there should be many Indian people watching his
+  // house from the balcony's", then drew where it goes: "Move the flat here like this"): a long block on the near side of the street,
+  // one short end at the paving, the long front across the street from Eddy's gable. Balconies on both of those sides
+  const FL = { x0: 1961.2, D: 11, H: 15, z0: 634.6, L: 37 }, SPOTS = []; // SPOTS: where the neighbours stand, [x, y, z, outward yaw]
   function flat(K, sign) {
-    const { x0, W, H, zf, D } = FL, cx = x0 + W / 2, x1 = x0 + W, WASH = [0xe8a33d, 0xc83a5a, 0x2a7a8a, 0xf4f2ec, 0x7a3a8a, 0x3a9a5a]; SPOTS.length = 0;
-    K.box(W, H, D, 0x7e6250, cx, H / 2, zf + D / 2); for (let y = 0.6; y < H; y += 0.6) K.box(W + 0.02, 0.03, D + 0.02, 0x6a5040, cx, y, zf + D / 2); K.box(W + 0.5, 0.45, D + 0.5, FR, cx, H + 0.2, zf + D / 2); sols.push(solid(x0 - 1.3, x1, zf - 1.3, zf + D));
+    const { x0, D, H, z0, L } = FL, x1 = x0 + D, z1 = z0 + L, cx = x0 + D / 2, cz = z0 + L / 2, WASH = [0xe8a33d, 0xc83a5a, 0x2a7a8a, 0xf4f2ec, 0x7a3a8a, 0x3a9a5a]; SPOTS.length = 0;
+    K.box(D, H, L, 0x7e6250, cx, H / 2, cz); for (let y = 0.6; y < H; y += 0.6) K.box(D + 0.02, 0.03, L + 0.02, 0x6a5040, cx, y, cz); K.box(D + 0.5, 0.45, L + 0.5, FR, cx, H + 0.2, cz); sols.push(solid(x0, x1 + 1.3, z0 - 1.3, z1));
     // one bay in the wall's own frame: a along the wall, o out of it
     const bay = (at, ry, f, k, n) => { const y = 1.6 + f * 2.95, B = (w, h, d, c, a, yy, o) => { const [x, z] = at(a, o); K.box(w, h, d, c, x, yy, z, ry); };
       B(2.8, 2.3, 0.1, FR, 0, y - 0.15, 0.03); B(1.0, 2.0, 0.08, GLS, -0.7, y - 0.15, 0.08); B(1.1, 1.4, 0.08, GLS, 0.6, y + 0.1, 0.08);
@@ -101,10 +101,12 @@ export function createHoekhuis(g) {
       else if ((f + k) % 3 === 1) for (let q = 0; q < 2; q++) { B(0.5, 0.2, 0.2, 0xa8583a, -0.9 + q * 1.7, y - 0.5, 1.4); B(0.44, 0.22, 0.24, q ? 0xf2a01a : 0x4f7a34, -0.9 + q * 1.7, y - 0.32, 1.4); } // flower boxes, marigolds
       for (let q = 0; q < 8; q++) if ((f + k) % 2) B(0.07, 0.09, 0.07, [0xffd36b, 0xff8a5a, 0x9ad0ff][q % 3], -1.5 + q * 0.43, y + 1.12 - Math.sin((q / 7) * Math.PI) * 0.16, 1.2); // a string of lights
       for (let q = 0; q < n; q++) { const [x, z] = at(-1.05 + (n > 1 ? q * 2.1 / (n - 1) : 1.05) + ((f * 7 + k * 3 + q) % 3 - 1) * 0.12, 0.84); SPOTS.push([x, y - 1.33, z, ry + Math.PI]); } };
+    const window2 = (at, ry, y) => { for (const [w, h, d, c, a, o] of [[2.8, 1.9, 0.1, FR, 0, 0.03], [1.55, 1.6, 0.08, GLS, -0.5, 0.08], [0.8, 1.6, 0.08, 0x5a6a78, 0.85, 0.08]]) { const [x, z] = at(a, o); K.box(w, h, d, c, x, y, z, ry); } };
     for (let f = 0; f < 5; f++) { const y = 1.6 + f * 2.95;
-      for (let k = 0; k < 4; k++) { const fx = x0 + 3.9 + k * 7.4; K.box(2.8, 1.9, 0.1, FR, fx - 1.7, y, zf - 0.03); K.box(1.55, 1.6, 0.08, GLS, fx - 2.2, y, zf - 0.08); K.box(0.8, 1.6, 0.08, 0x5a6a78, fx - 0.85, y, zf - 0.08); bay((a, o) => [fx + 1.7 + a, zf - o], 0, f, k, k === 0 ? 3 : 2 + ((f + k) % 2)); }
-      for (const [k, dz] of [[4, 2.9], [5, 7.9]]) bay((a, o) => [x0 - o, zf + dz + a], Math.PI / 2, f, k, 3); }
-    sign([['KARDEMOMFLAT', 60, '#ffffff']], 6.4, 0.9, x0 + 6, 15.9, zf - 0.2, Math.PI, '#5a4030');
+      for (let k = 0; k < 5; k++) { const c = z0 + 3.7 + k * 7.4; bay((a, o) => [x1 + o, c - 1.7 + a], -Math.PI / 2, f, k, 3 - ((f + k) % 3 === 2 ? 1 : 0)); window2((a, o) => [x1 + o, c + 1.8 + a], -Math.PI / 2, y); // the long front, across the street from the house
+        for (const q of [-1.8, 1.8]) window2((a, o) => [x0 - o, c + q + a], Math.PI / 2, y); } // the back: windows
+      for (const [k, dx] of [[5, 2.9], [6, 7.9]]) bay((a, o) => [x0 + dx + a, z0 - o], 0, f, k, 3); } // the short end, at the paving
+    sign([['KARDEMOMFLAT', 60, '#ffffff']], 6.4, 0.9, cx, 15.9, z0 - 0.2, Math.PI, '#5a4030'); sign([['KARDEMOMFLAT', 60, '#ffffff']], 6.4, 0.9, x1 + 0.2, 15.9, z0 + 8, Math.PI / 2, '#5a4030');
   }
 
   // ---- the neighbours: everybody on a balcony, everybody looking at Eddy's house, and at the Oofmobiel once it is near. A dozen
@@ -131,7 +133,7 @@ export function createHoekhuis(g) {
   function show(on, parent) { if (on && !folk && SPOTS.length) { folk = people(); } if (!folk) return; if (on && folk.grp.parent !== parent) parent.add(folk.grp); folk.grp.visible = on; if (on) { folk.n = 0; folk.say = 1.2; } }
   // B: the van; leaving: Eddy drives off from home. Heads follow the van near the house, else the house itself
   function tick(dt, B, leaving) {
-    if (!folk || !folk.grp.visible) return; const F = folk, dv = Math.hypot(B.x - 1986, B.z - 636); F.t += dt; if (dv > 170) return;
+    if (!folk || !folk.grp.visible) return; const F = folk, dv = Math.hypot(B.x - 1974, B.z - 640); F.t += dt; if (dv > 170) return;
     const near = dv < 60, tx = near ? B.x : HOUSE[0], tz = near ? B.z : HOUSE[1], turn = (o, w) => { let a = Math.atan2(tx - o.q[0], tz - o.q[2]) - o.q[3]; a = Math.atan2(Math.sin(a), Math.cos(a)); a = o.q[3] + Math.max(-1.35, Math.min(1.35, a)) + w; let d = a - o.h; d = Math.atan2(Math.sin(d), Math.cos(d)); o.h += d * Math.min(1, dt * 2.5); };
     for (const S of F.sets) { S.list.forEach((o, i) => { turn(o, Math.sin(F.t * 0.5 + o.ph) * 0.1); QT.setFromAxisAngle(UP, o.h); M4.compose(PV.set(o.q[0], o.q[1], o.q[2]), QT, SV.set(o.k, o.k * (1 + Math.sin(F.t * 1.9 + o.ph) * 0.006), o.k)); for (const m of S.meshes) m.setMatrixAt(i, M4); }); for (const m of S.meshes) m.instanceMatrix.needsUpdate = true; }
     for (const o of F.L) { turn(o, 0); o.p.rotation.y = o.h; const a = o.p.userData.arms[0]; if (o.wave > 0) { o.wave -= dt; a.rotation.x = 0.03; a.rotation.z = -2.35 + Math.sin(F.t * 11) * 0.3; } else a.rotation.x = a.rotation.z = 0; }
@@ -177,9 +179,9 @@ export function createHoekhuis(g) {
     { const a = rampAt(RAMP_S, 58), b = rampAt(RAMP_S, 73); barriers(K, a.x, a.z + 3.7, b.x, b.z + 3.85); } // and the bare barriers that run out in front of it
     // ---- the verge in front of the house: warning triangle, the yellow board, the schrikhek with its blue arrow
     const post = (x, z, h) => K.box(0.07, h, 0.07, STEEL, x + 0.06, h / 2, z);
-    post(1965, 634.6, 2.6); plate(K, 3, 0.62, 0xd01c22, 1965, 2.35, 634.6, Math.PI / 2); plate(K, 3, 0.42, 0xf6f4ee, 1964.97, 2.35, 634.6, Math.PI / 2); K.box(0.03, 0.3, 0.07, 0x1a1a1a, 1964.94, 2.38, 634.6); K.box(0.03, 0.07, 0.07, 0x1a1a1a, 1964.94, 2.14, 634.6); K.box(0.04, 0.32, 0.95, 0xf2c31a, 1964.98, 1.75, 634.6);
-    for (const dz of [-0.6, 0.6]) post(1967, 636.4 + dz, 3); sign([['WERK A9', 96, '#1a1a1a'], ['afrit 3', 70, '#1a1a1a'], ['tot sint-', 70, '#1a1a1a'], ['juttemis', 70, '#1a1a1a']], 1.9, 1.9, 1966.9, 2.5, 636.4, -Math.PI / 2, '#f2b81a');
-    { const x = 1953, z = 632; for (const dz of [-0.9, 0.9]) post(x, z + dz, 1.5); for (const y of [0.75, 1.25]) for (let k = 0; k < 6; k++) K.box(0.05, 0.26, 0.4, k % 2 ? 0xf4f2ec : 0xd01c22, x, y, z - 1 + k * 0.4); sign([['←', 90, '#ffffff']], 0.95, 0.8, x - 0.02, 1.85, z, -Math.PI / 2, '#1a52b8'); post(x, z, 1.6); }
+    post(1958, 628.4, 2.6); plate(K, 3, 0.62, 0xd01c22, 1958, 2.35, 628.4, Math.PI / 2); plate(K, 3, 0.42, 0xf6f4ee, 1957.97, 2.35, 628.4, Math.PI / 2); K.box(0.03, 0.3, 0.07, 0x1a1a1a, 1957.94, 2.38, 628.4); K.box(0.03, 0.07, 0.07, 0x1a1a1a, 1957.94, 2.14, 628.4); K.box(0.04, 0.32, 0.95, 0xf2c31a, 1957.98, 1.75, 628.4);
+    for (const dz of [-0.6, 0.6]) post(1957, 632 + dz, 3); sign([['WERK A9', 96, '#1a1a1a'], ['afrit 3', 70, '#1a1a1a'], ['tot sint-', 70, '#1a1a1a'], ['juttemis', 70, '#1a1a1a']], 1.9, 1.9, 1956.9, 2.5, 632, -Math.PI / 2, '#f2b81a');
+    { const x = 1949, z = 629; for (const dz of [-0.9, 0.9]) post(x, z + dz, 1.5); for (const y of [0.75, 1.25]) for (let k = 0; k < 6; k++) K.box(0.05, 0.26, 0.4, k % 2 ? 0xf4f2ec : 0xd01c22, x, y, z - 1 + k * 0.4); sign([['←', 90, '#ffffff']], 0.95, 0.8, x - 0.02, 1.85, z, -Math.PI / 2, '#1a52b8'); post(x, z, 1.6); }
     // the give-way sign at the fork's mouth, its steel frame, and the toppled red plastic barriers beside it
     { const x = 1937, z = 618.6; post(x, z, 2.6); plate(K, 3, 0.6, 0xd01c22, x + 0.1, 2.5, z, -Math.PI / 2); plate(K, 3, 0.4, 0xf6f4ee, x + 0.13, 2.5, z, -Math.PI / 2); for (const dz of [-1.2, 1.2]) { K.box(1.1, 0.06, 0.06, STEEL, x, 0.12, z + dz); K.box(0.06, 0.7, 0.06, STEEL, x + 0.4, 0.4, z + dz, 0, 0, 0.3); } K.box(0.06, 0.06, 2.6, STEEL, x, 0.35, z); }
     K.box(2.0, 0.9, 0.5, 0xd8323a, 1932, 0.4, 619.6, 0.5, 0, 0.35); K.box(1.7, 0.5, 0.9, 0xd8323a, 1929.4, 0.26, 620.6, -0.4); K.box(1.5, 0.5, 0.8, 0xf0eee8, 1933.8, 0.24, 621.2, 0.9);
@@ -188,9 +190,9 @@ export function createHoekhuis(g) {
     // yellow temporary markers along the fork's left line
     for (let s = 30; s < FORK.L; s += 6) { const p = rampAt(FORK, s); K.box(1.1, 0.03, 0.16, 0xf2a01a, p.x + p.tz * 2.6, 0.09, p.z - p.tx * 2.6, -Math.atan2(p.tz, p.tx)); }
     // ---- the big trees, the bushes under them, the grey cabinet, the fences, the flat
-    [[1938, 645, 17, 4.4], [1945, 648, 19, 4.8], [1951, 645, 14, 3.8], [1933, 651, 15, 4.2], [1956, 653, 12, 3.4]].forEach(([x, z, h, r], i) => tree(K, x, z, h, r, i)); sols.push(solid(1932, 1956, 643.4, 652.6));
-    for (let i = 0; i < 9; i++) bush(K, 1931 + i * 3, 641 + (i % 3) * 0.8, 1.5 + (i % 4) * 0.35, i);
-    K.box(3.4, 1.7, 1.4, 0xaab0ae, 1925, 0.85, 640.5); K.box(3.6, 0.1, 1.6, 0x8e9492, 1925, 1.74, 640.5); bouwhek(K, 1896, 638.6, 1922, 638.6);
+    [[1933, 645, 17, 4.4], [1940, 648, 19, 4.8], [1947, 645, 14, 3.8], [1928, 651, 15, 4.2], [1951, 654, 12, 3.4], [1991, 654, 9, 2.8], [2003, 660, 11, 3.4], [2016, 653, 8, 2.6]].forEach(([x, z, h, r], i) => tree(K, x, z, h, r, i)); sols.push(solid(1927, 1951, 643.4, 652.6));
+    for (let i = 0; i < 9; i++) bush(K, 1926 + i * 3, 641 + (i % 3) * 0.8, 1.5 + (i % 4) * 0.35, i);
+    K.box(3.4, 1.7, 1.4, 0xaab0ae, 1919, 0.85, 640.5); K.box(3.6, 0.1, 1.6, 0x8e9492, 1919, 1.74, 640.5); bouwhek(K, 1890, 638.6, 1916, 638.6);
     flat(K, sign);
     lamp(K, 1938, 634); lamp(K, 1985.6, 622.6); lamp(K, 1890, 612.4); for (const s of [40, 85, 130, 175]) { const p = rampAt(STREET, s); lamp(K, p.x + p.tz * 4, p.z - p.tx * 4, 0, 1); }
     // ---- between the ramp and the snelweg: the sand of the works, fenced off, and the blue motorway sign
