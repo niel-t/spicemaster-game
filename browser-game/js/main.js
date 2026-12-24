@@ -119,7 +119,7 @@ import { createStreetFolk } from './streetfolk.js'; // passers-by as archetypes:
 import { createBalloons } from './balloons.js';
 import { createPortraits } from './portrait.js'; // Freddy Sr. and Eddy Jr. photos that talk and blink // Frutiger Aero speech balloons, kept on screen
 import { fitFov, createAutoQuality, shadowSize, IS_PHONE, padWords } from './mobile.js';
-import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
+import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY, slotKey, activeSlot, setSlot, listSlots, lastSlot } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
 import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
 import { createRouteGuide } from './routeguide.js'; // (2026-12-08) ground chevrons toward the route while driving (the floating arrow is hidden since round 2)
 import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schiptagat and rides along
@@ -3044,18 +3044,23 @@ function applySave(d) {
   if (woning) woning.loaded();
   loadingSave = false;
 }
-let savedGame = readSave();
+lastSlot(); let savedGame = readSave(); // the slot played last (js/save.js: three slots)
 // ---- start menu: Continue / New Game / Controls / Music / Credits (mouse, keyboard, controller and touch)
-let titleView = 'main', titleSel = 0;
+let titleView = 'main', titleSel = 0, newSlot = 1; // newSlot: where a new game goes
+const chapterOf = (st) => (!st || st.step !== 'free' ? 'PROLOOG: DE SLEUTELS VAN PA' : st.finale ? 'DE GOUDEN MIX IS VAN JOU' : st.act3 ? 'HOOFDSTUK 4: DE GOUDEN MOLEN' : st.act2 ? 'HOOFDSTUK 3: DE ABDAVISSIES' : st.act1 ? 'HOOFDSTUK 2: DE NOSHGEY KARIOT' : st.district1 ? 'HOOFDSTUK 1: DE LAMPAS' : 'PROLOOG: DE SLEUTELS VAN PA');
+const savedAt = (d) => new Date(d.at || Date.now()).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const slotLine = (d) => `${d.state.econ && d.state.econ.day ? `Day ${d.state.econ.day} · ` : ''}W ${Math.round(+d.state.money || 0).toLocaleString('nl-NL')}`;
+const slotItems = () => [...listSlots().map((s) => ['s' + s.n, s.d ? `<b>${s.n}</b> ${chapterOf(s.d.state)}` : `<b>${s.n}</b> ${s.broken ? 'Onleesbaar' : 'Leeg'}`, s.d ? `${slotLine(s.d)}<br>${savedAt(s.d)}` : s.broken ? 'Can\'t be read' : 'Start a new game']), ['back', 'Terug', '']];
 const districtSummary = (st) => (st.econ && st.econ.rep ? ` · ${rankGated(st.econ.rep, st, st.econ.rankFloor ?? 4).name}` : '') + (st.district1 ? ' · Kipkruidenkwartier is yours' : ((n) => (n ? ` · ${n}/3 of Kipkruidenkwartier` : ''))(['spekbuurt', 'kroketkade', 'uitjesbuurt'].filter((id) => (st.owned && st.owned[id]) || (id === 'spekbuurt' && st.spekbuurt)).length));
 const titleItems = () => titleView === 'confirm' ? [['no', 'Nee, terug'], ['yes', 'Ja, opnieuw beginnen']]
+  : titleView === 'load' || titleView === 'newslot' ? slotItems()
   : titleView === 'controls' || titleView === 'credits' ? [['back', 'Terug']]
-  : [...(savedGame ? [['cont', 'Continue']] : []), ['new', 'New Game'], ['controls', 'Controls'], ['music', 'Music'], ['fonts', 'Lettertype'], ['credits', 'Credits']];
+  : [...(savedGame ? [['cont', 'Continue']] : []), ['new', 'New Game'], ...(listSlots().some((s) => s.d) ? [['load', 'Load Game']] : []), ['controls', 'Controls'], ['music', 'Music'], ['fonts', 'Lettertype'], ['credits', 'Credits']];
 function titleMenu(confirm) {
   if (confirm === true) titleView = 'confirm'; else if (confirm === false && titleView === 'confirm') titleView = 'main';
   titleConfirm = titleView === 'confirm';
   const items = titleItems(); titleSel = Math.max(0, Math.min(titleSel, items.length - 1));
-  const sub = (t) => t === 'music' ? (musicWanted() ? 'ON' : 'OFF') : t === 'fonts' ? (fonts.mode === 'aero' ? 'AERO' : 'KLASSIEK') : t === 'cont' && savedGame ? `W ${(+savedGame.state.money || 0).toLocaleString('nl-NL')}` : '';
+  const sub = (t) => t === 'music' ? (musicWanted() ? 'ON' : 'OFF') : t === 'fonts' ? (fonts.mode === 'aero' ? 'AERO' : 'KLASSIEK') : t === 'cont' && savedGame ? `Slot ${activeSlot()} · W ${(+savedGame.state.money || 0).toLocaleString('nl-NL')}` : t === 'load' ? `${listSlots().filter((s) => s.d).length} / 3` : '';
   let panel = '';
   if (titleView === 'controls') panel = `<div class="tpanel"><h3>Controls</h3>${controlsTable()}</div>`;
   if (titleView === 'credits') panel = `<div class="tpanel"><h3>Credits</h3><p>An original Kaasland story about Eddy Jr., his father's spice warehouse and the Lampas.</p>
@@ -3063,11 +3068,12 @@ function titleMenu(confirm) {
     <p><b>Motion capture:</b> CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, created with funding from NSF EIA-0196217), BVH conversion by Bruce Hahne</p>
     <p><b>Fonts</b> (SIL Open Font License): Selawik by Microsoft · Nunito by Vernon Adams · Bungee by David Jonathan Ross · Rubik by Hubert &amp; Fischer · VT323 by Peter Hull · Press Start 2P by Cody "CodeMan38" Boisclair</p>
     <p>Built with Claude Code.</p></div>`;
-  if (titleView === 'confirm') panel = `<div class="tpanel"><h3>Nieuw spel?</h3>Your saved game will be gone for good.</div>`;
-  $('tmenu').innerHTML = panel + items.map(([t, label], i) => `<div class="mi${i === titleSel ? ' sel' : ''}" data-t="${t}"><span>${label}</span><small>${sub(t)}</small></div>`).join('');
+  if (titleView === 'confirm') panel = `<div class="tpanel"><h3>Slot ${newSlot} overschrijven?</h3>${((s) => (s.d ? `${chapterOf(s.d.state)} · ${slotLine(s.d)}. ` : ''))(listSlots()[newSlot - 1])}This saved game will be gone for good. The other slots stay as they are.</div>`;
+  if (titleView === 'load' || titleView === 'newslot') panel = `<div class="tslot">${titleView === 'load' ? 'Load Game' : 'New Game: pick a slot'}</div>`;
+  $('tmenu').innerHTML = panel + items.map(([t, label, note], i) => `<div class="mi${note !== undefined && t !== 'back' ? ' slot' : ''}${i === titleSel ? ' sel' : ''}" data-t="${t}"><span>${label}</span><small>${note || sub(t)}</small></div>`).join('');
   const m = inputMode(), info = m === 'pad' ? 'D-pad to choose · A to select · B back' : m === 'touch' ? 'Tap to choose' : '↑ ↓ to choose · Enter to select · Esc back';
-  { const tf = document.querySelector('.tfoot'), st = savedGame && savedGame.state; if (tf) tf.textContent = 'KAASLAND · ' + (!st || st.step !== 'free' ? 'PROLOOG: DE SLEUTELS VAN PA' : st.finale ? 'DE GOUDEN MIX IS VAN JOU' : st.act3 ? 'HOOFDSTUK 4: DE GOUDEN MOLEN' : st.act2 ? 'HOOFDSTUK 3: DE ABDAVISSIES' : st.act1 ? 'HOOFDSTUK 2: DE NOSHGEY KARIOT' : st.district1 ? 'HOOFDSTUK 1: DE LAMPAS' : 'PROLOOG: DE SLEUTELS VAN PA'); } // story mode: the chapter you are in
-  $('tinfo').textContent = titleView === 'main' && savedGame ? `Saved ${new Date(savedGame.at || Date.now()).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${districtSummary(savedGame.state)} · ${info}` : info;
+  { const tf = document.querySelector('.tfoot'); if (tf) tf.textContent = 'KAASLAND · ' + chapterOf(savedGame && savedGame.state); } // story mode: the chapter you are in
+  $('tinfo').textContent = titleView === 'main' && savedGame ? `Saved ${savedAt(savedGame)}${districtSummary(savedGame.state)} · ${info}` : info;
 }
 let musicPref = !(savedGame && savedGame.settings && savedGame.settings.music === false);
 const musicWanted = () => musicPref;
@@ -3075,9 +3081,14 @@ function titleAct(t) {
   if (!bootReady) return; // still loading (see bootReady)
   beep(660, 0.05, 'triangle', 0.04);
   if (t === 'cont') continueGame();
-  else if (t === 'new') { if (savedGame) { titleSel = 0; titleMenu(true); } else startGame(); }
+  else if (t === 'new') { const L = listSlots(), free = L.find((s) => !s.d && !s.broken); if (L.every((s) => !s.d && !s.broken)) { newSlot = 1; newGame(); } else { titleView = 'newslot'; titleSel = free ? free.n - 1 : 0; titleMenu(); } } // the first empty slot is picked for you
+  else if (t === 'load') { titleView = 'load'; titleSel = activeSlot() - 1; titleMenu(); }
+  else if (/^s[123]$/.test(t)) { const s = listSlots()[+t[1] - 1];
+    if (titleView === 'load' && s.d) { setSlot(s.n); savedGame = s.d; continueGame(); }
+    else { newSlot = s.n; if (s.d || s.broken) { titleSel = 0; titleMenu(true); } else newGame(); } }
   else if (t === 'yes') newGame();
-  else if (t === 'no' || t === 'back') { titleView = 'main'; titleSel = 0; titleMenu(false); }
+  else if (t === 'no') { titleView = 'newslot'; titleSel = newSlot - 1; titleMenu(false); }
+  else if (t === 'back') { titleView = 'main'; titleSel = 0; titleMenu(false); }
   else if (t === 'controls' || t === 'credits') { titleView = t; titleSel = 0; titleMenu(); }
   else if (t === 'fonts') { fonts.cycle(); titleMenu(); }
   else if (t === 'music') { musicPref = !musicPref; try { if (musicPref) music.start(); else music.stop(); } catch (e) { /* audio optional */ } titleMenu(); }
@@ -3153,14 +3164,15 @@ function titleKey(e) {
   if (['ArrowDown', 'KeyS', 'Tab'].includes(e.code)) { e.preventDefault(); titleSel = (titleSel + 1) % items.length; titleMenu(); beep(700, 0.03, 'square', 0.02); return; }
   if (['Enter', 'Space', 'KeyE'].includes(e.code)) { titleAct(items[titleSel][0]); return; }
   if (titleConfirm && ['KeyJ', 'KeyY'].includes(e.code)) { newGame(); return; }
-  if (['Escape', 'Backspace'].includes(e.code) && titleView !== 'main') { titleAct('back'); return; }
+  if (['Escape', 'Backspace'].includes(e.code) && titleView !== 'main') { titleAct(titleView === 'confirm' ? 'no' : 'back'); return; }
+  if (/^(Digit|Numpad)[123]$/.test(e.code) && (titleView === 'load' || titleView === 'newslot')) { titleAct('s' + e.code.slice(-1)); return; }
   if (e.code === 'KeyN' && titleView === 'main') titleAct('new');
   if (e.code === 'KeyC' && titleView === 'main' && savedGame) titleAct('cont');
 }
-function newGame() { clearSave(); savedGame = null; startGame(); }
+function newGame() { setSlot(newSlot); clearSave(); savedGame = null; startGame(); }
 function continueGame() {
   if (state.step !== 'title') return;
-  applySave(savedGame); leaveTitle(); camPos.copy(player.position).add(new THREE.Vector3(0, 14, 4.5)); camLook.copy(player.position); updateObjective(); beep(440, 0.1, 'triangle');
+  setSlot(activeSlot()); applySave(savedGame); leaveTitle(); camPos.copy(player.position).add(new THREE.Vector3(0, 14, 4.5)); camLook.copy(player.position); updateObjective(); beep(440, 0.1, 'triangle');
   toast('WELKOM TERUG', `W ${state.money.toLocaleString('nl-NL')} in your pocket.`, 2);
   if (musicPref) { try { music.start(); } catch (e) { /* audio optional */ } }
 }
@@ -4492,7 +4504,7 @@ mission = initMission({ tod: () => (klok ? klok.tod() : null), joint: (id) => { 
   clampChoice: (cb) => { tips.show('clamp'); const tix = garage.ticketSum(); choice('Oofmobiel', `The handhaver left a <b>wheel clamp</b> on the front wheel. Pay at the parking office (W ${garage.CLAMP_FINE + tix}${tix ? ', with your open tickets' : ''}) or get Monteur Mo to cut it off (W ${garage.MO_CLAMP})?`, ['Pay the fine', 'Call Mo', 'Leave it'], (i) => cb(i < 2 && garage.unclamp(i ? 'mo' : 'pay'))); },
   arrived: (i) => razimArrived(i), left: () => { razimLeft(); raidLeft(); }, // Razim sometimes waits by the van (above)
   makeVan: () => oof.clone(true), brand: () => liveryNow(), save: () => writeSave(), kitChanged: () => kitText(), shop: SHOP, streetTargets, streetHit: hitStreetPerson, setBounds: (b) => { BOUNDS.cur = b; }, updateObjective, setArea: (t) => { $('area').textContent = t; }, snapCam: () => window.__sme.snapCam() });
-initInput({ state, getMission: () => mission, canvas, beep, toast, gfx: post, fonts });
+initInput({ state, getMission: () => mission, canvas, beep, toast, gfx: post, fonts, slot: activeSlot, toTitle: () => { if (!writeSave()) return false; setSlot(activeSlot()); location.reload(); return true; } }); // back to the title: save, then a fresh start of the page
 initMobileUI({ state });
 // the drive to the next district (js/rit.js): from the van map once Kipkruidenkwartier is yours
 { const enter0 = mission.enter; mission.enter = (id, o) => { const r = enter0(id, o), vis = !!(o && o.visit); if (r !== null && regulars && !vis) regulars.raidStart(); if (r !== null && freddy && !vis) freddy.onMission('enter', o || {}); /* a visit keeps the haring for the next raid, and Pa doesn't cheer it on */ const tip = () => { if (mission.arriving && mission.arriving()) { setTimeout(tip, 500); return; } tips.show(o && o.heist ? 'heist' : o && o.defend ? 'siege' : o && o.remix ? 'remix' : 'mission'); }; if (!vis) setTimeout(tip, 1600);
@@ -5034,8 +5046,8 @@ window.__sme = { get nabilStory() { return nabilStory; }, get kaping() { return 
 // every saved field survives a save + read unchanged
 window.__sme.save = {
   version: SAVE_VER, fields: () => saveFields(),
-  export: () => { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } },
-  import: (json) => { const d = typeof json === 'string' ? JSON.parse(json) : json; if (!d || typeof d.state !== 'object') throw new Error('not a save'); localStorage.setItem(SAVE_KEY, JSON.stringify(d)); savedGame = readSave(); return true; },
+  export: () => { try { return localStorage.getItem(slotKey(activeSlot())); } catch (e) { return null; } },
+  import: (json) => { const d = typeof json === 'string' ? JSON.parse(json) : json; if (!d || typeof d.state !== 'object') throw new Error('not a save'); localStorage.setItem(slotKey(activeSlot()), JSON.stringify(d)); savedGame = readSave(); return true; },
   roundTrip: () => { if (!writeSave()) return { ok: false, why: 'not saved (title screen, a mission, or blocked storage)' }; const d = readSave(); const diff = diffFields(state, d.state); return { ok: !diff.length, diff, v: d.v }; },
 };
 aeroWorld = createAeroWorld({ THREE, scene, renderer, hemi, sun, water, post, busy: () => mission.active });

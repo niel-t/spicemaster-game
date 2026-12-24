@@ -137,7 +137,7 @@ export function paintShirt(cv, S) {
 }
 
 /* ---------- build ---------- */
-// look: Neon Vice look fields (colours 0..1): skin, hair, hs ('normal'|'slick'|'buzz'|'big'|'long'|'mohawk'), beard, stache,
+// look: Neon Vice look fields (colours 0..1): skin, hair, hs ('normal'|'slick'|'gel'|'buzz'|'big'|'long'|'mohawk'), beard, stache,
 // stubble, glasses, shades, hat, calm, fem, body ('fat'|'big'|'thin'|'slim'|'stocky'|'boss'), shirt, jacket, pants, shoes, tee, tank ...
 // plus Spice Master extras: smile, shirtPaint (paintShirt options), B (raw geometry flags merged into the build), paintHead(cv), paintBody(cv)
 // building is split in two: prepModel (skeleton and body group, instant) and finishModel (textures, meshes: the slow part),

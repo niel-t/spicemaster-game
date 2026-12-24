@@ -65,12 +65,43 @@ const INK = '#2a1a10';
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
+// Bryan's extras, painted over the finished sheets (512 px): the gel shine and the aviators, and the open shirt with the gold
+const BRY = { ey: 182, my: 266 }; // eye line and moustache line on the 512 px head sheet
+function bryanHead(cv) {
+  const x = cv.getContext('2d'), g = x.createLinearGradient(0, 7, 0, 15); // the hair strip: hairline (7) to nape (15)
+  for (const [t, c] of [[0, '#2c180b'], [0.24, '#4a2a14'], [0.36, '#d8a868'], [0.45, '#54301a'], [1, '#22120a']]) g.addColorStop(t, c);
+  x.fillStyle = g; x.fillRect(0, 7, 512, 8);
+  for (let i = 0; i < 512; i += 5) { x.fillStyle = (i * 37) % 23 > 11 ? 'rgba(30,14,4,.42)' : 'rgba(255,214,150,.14)'; x.fillRect(i, 7, 2, 8); }
+  const C = 256, ey = BRY.ey;
+  x.fillStyle = '#3a2110'; x.beginPath(); x.moveTo(C, BRY.my - 1); // the pencil moustache: two thin strokes
+  for (const s of [1, -1]) { x.moveTo(C + s * 2, BRY.my - 2); x.quadraticCurveTo(C + s * 14, BRY.my - 8, C + s * 34, BRY.my + 5); x.quadraticCurveTo(C + s * 13, BRY.my - 1, C + s * 2, BRY.my + 3); } x.fill();
+  for (const s of [1, -1]) { // aviators: a gold teardrop frame, amber glass that is darker on top, a glint
+    const p = () => { x.beginPath(); x.moveTo(C + s * 7, ey - 11); x.quadraticCurveTo(C + s * 31, ey - 15, C + s * 55, ey - 10); x.quadraticCurveTo(C + s * 60, ey + 13, C + s * 40, ey + 25); x.quadraticCurveTo(C + s * 17, ey + 28, C + s * 9, ey + 2); x.closePath(); };
+    const l = x.createLinearGradient(0, ey - 14, 0, ey + 25); l.addColorStop(0, 'rgba(70,26,6,.96)'); l.addColorStop(1, 'rgba(214,110,30,.86)'); p(); x.fillStyle = l; x.fill();
+    x.save(); x.clip(); x.fillStyle = 'rgba(255,236,200,.75)'; x.beginPath(); x.moveTo(C + s * 31 - 8, ey - 14); x.lineTo(C + s * 31 - 2, ey - 14); x.lineTo(C + s * 31 - 11, ey + 25); x.lineTo(C + s * 31 - 17, ey + 25); x.fill(); x.restore();
+    p(); x.strokeStyle = '#6a430c'; x.lineWidth = 4; x.stroke(); x.strokeStyle = '#f2c14e'; x.lineWidth = 2.4; x.stroke();
+    x.beginPath(); x.moveTo(C + s * 55, ey - 8); x.lineTo(C + s * 102, ey - 5); x.stroke(); }
+  x.beginPath(); x.moveTo(C - 6, ey - 10); x.lineTo(C + 6, ey - 10); x.moveTo(C - 6, ey - 4); x.quadraticCurveTo(C, ey - 8, C + 6, ey - 4); x.stroke();
+}
+function bryanBody(cv) {
+  const x = cv.getContext('2d'), fx = (m) => 256 + m * 340, ty = (Y) => (1.51 - Y) / 0.71 * 290;
+  const V = x.createLinearGradient(0, ty(1.51), 0, ty(1.24)); V.addColorStop(0, '#c98a62'); V.addColorStop(1, '#dc9c74'); // the shirt is open to here
+  x.fillStyle = V; x.beginPath(); x.moveTo(fx(-0.062), 0); x.lineTo(fx(0.062), 0); x.lineTo(fx(0.05), ty(1.4)); x.lineTo(fx(0), ty(1.23)); x.lineTo(fx(-0.05), ty(1.4)); x.closePath(); x.fill(); x.strokeStyle = 'rgba(90,16,44,.8)'; x.lineWidth = 2; x.stroke();
+  for (const [d, w] of [[1.4, 2.4], [1.3, 3.2]]) { x.beginPath(); x.moveTo(fx(-0.06), 0); x.quadraticCurveTo(fx(0), ty(d - 0.09), fx(0.06), 0); x.strokeStyle = '#7a4e10'; x.lineWidth = w + 1.6; x.stroke(); x.strokeStyle = '#f4c850'; x.lineWidth = w; x.stroke(); }
+  x.fillStyle = '#7a4e10'; x.beginPath(); x.arc(fx(0), ty(1.33), 11, 0, 7); x.fill(); x.fillStyle = '#ffd75e'; x.beginPath(); x.arc(fx(0), ty(1.33), 9, 0, 7); x.fill(); x.fillStyle = '#fff6cc'; x.beginPath(); x.arc(fx(0) - 3, ty(1.33) - 3, 2.6, 0, 7); x.fill();
+  const VV = (Y) => 0.012 + (Y - 1.12) * 0.36; // satin lapels (the same edge as ps2c.js paintBody) and a pink pocket square
+  for (const s of [1, -1]) { x.beginPath(); x.moveTo(fx(s * VV(1.17)), ty(1.17)); x.lineTo(fx(s * VV(1.37)), ty(1.37)); x.lineTo(fx(s * (VV(1.41) + 0.078)), ty(1.41)); x.lineTo(fx(s * (VV(1.2) + 0.062)), ty(1.2)); x.closePath();
+    const g = x.createLinearGradient(fx(s * 0.04), 0, fx(s * 0.18), 0); g.addColorStop(0, '#c9a877'); g.addColorStop(0.5, '#fff8e6'); g.addColorStop(1, '#cdb184'); x.fillStyle = g; x.fill(); x.strokeStyle = '#6a5334'; x.lineWidth = 2.2; x.stroke(); }
+  x.fillStyle = '#e8407a'; x.beginPath(); x.moveTo(fx(0.155), ty(1.3)); x.lineTo(fx(0.162), ty(1.355)); x.lineTo(fx(0.178), ty(1.325)); x.lineTo(fx(0.194), ty(1.36)); x.lineTo(fx(0.212), ty(1.3)); x.closePath(); x.fill(); x.strokeStyle = '#7a1c3e'; x.lineWidth = 1.4; x.stroke();
+}
+
 export const LOOKS = {
   // Bryan: Neon Vice's Victory Vic Velour (the same face, assets/face_bryan.jpg) as the sketchiest salesman on the kade
-  // (Tristan 2026-11-30): hair slicked back with a litre of gel, gold aviators, a pencil moustache, a cheap cream suit over a
-  // hot-pink shirt open to the sternum, a gold medallion on a chain, rings, a fat watch, a sigaar, white loafers.
-  bryan: { tex: 512, skin: hex01(0xf0bea0), hair: hex01(0x8a5a2a), hs: 'slick', stache: 1, stubble: 1, aviators: 1, medallion: 1, chain: 1, bling: 1, cigar: 1, smile: 1, squint: 1, calm: 0.5, body: 'big', belly: 0.25, watch: 1, B: { nowatch: false },
-    tee: 0, jacket: hex01(0xeee4cc), shirt: hex01(0xe8407a), pants: hex01(0xeee4cc), shoes: hex01(0xf6f2ea) },
+  // (Tristan 2026-11-30; slicker 2026-12-24): hair gelled straight back until it shines, big amber aviators, a pencil moustache
+  // over a very white grin, a fitted cream suit with satin lapels over a hot-pink shirt open to the sternum, two gold chains with
+  // a medallion, a ring, a fat watch, polished cognac shoes. No belly, no sigaar in front of the smile.
+  bryan: { tex: 512, skin: hex01(0xe6a880), hair: hex01(0x4a2c16), hs: 'gel', smile: 1, mouth: 'grin', calm: 0.6, body: 'slim', bling: 1, watch: 1, B: { nowatch: false, shoulders: 0.2 }, pxK: { nose: 0.8, jaw: 0.5, ear: 0.9 },
+    tee: 0, jacket: hex01(0xeee4cc), shirt: hex01(0xe8407a), pants: hex01(0xeee4cc), shoes: hex01(0x9a5426), paintHead: bryanHead, paintBody: bryanBody },
   inspector: { tex: 512, skin: hex01(0xf0c8ae), hair: hex01(0x9a9088), hs: 'normal', glasses: 1, calm: 1, body: 'slim', B: { nowatch: true },
     shirt: hex01(0xe8e8e0), jacket: hex01(0x6a6e74), pants: hex01(0x5a5e64), shoes: hex01(0x1a1a1a),
     shirtPaint: { shirt: [0xe8, 0xe8, 0xe0], pants: [0x5a, 0x5e, 0x64], skin: [0xf0, 0xc8, 0xae], belt: [0x1a, 0x1a, 0x1a], vDepth: 1.4, chain: false, sleeves: 'long', buttons: true } },

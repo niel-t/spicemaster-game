@@ -206,7 +206,7 @@ Fonts (SIL Open Font License, vendored in `assets/fonts` with their license file
 **Bungee** (logo, headings, money, toasts) · **Rubik** (UI, dialogue, shop, menus) · **VT323** and **Press Start 2P** (mission HUD, pixel accents).
 
 ## Saving
-The game autosaves to `localStorage` (key `spiceMasterEddy.save`, versioned) on every story step, purchase, sale, music toggle,
+The game has three save slots (`js/save.js`; keys `spiceMasterEddy.save`, `.save2`, `.save3`, the last played in `spiceMasterEddy.slot`). It autosaves the active one to `localStorage` (versioned) on every story step, purchase, sale, music toggle,
 mission end and when the tab closes. Mid-mission progress is not saved (it is when the mission ends). The title screen offers
 **[Enter] Continue** or **[N] New Game** (asks to confirm with J). Fields a newer build added to the save are kept untouched.
 

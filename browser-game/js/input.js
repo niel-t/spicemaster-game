@@ -144,8 +144,8 @@ function toggleFs() {
 function pauseHTML(help) {
   const m = ctx && ctx.getMission(), inM = m && m.active, canRestart = inM && (m.canRestart ? m.canRestart() : !ctx.state.spekbuurt);
   const b = (k, t, dis) => `<button data-p="${k}" ${dis ? 'disabled' : ''}>${t}</button>`;
-  return `<div class="pbox"><div class="ph">PAUZE</div>${help ? `<div class="pcontrols">${controlsTable()}</div>${b('back', 'TERUG')}` :
-    `${b('resume', 'VERDER')}${b('inv', 'INVENTARIS')}${b('map', 'KAART', inM)}${b('music', 'MUZIEK AAN / UIT')}${ctx && ctx.gfx ? b('gfx', 'GRAPHICS: ' + GFX_LABEL[ctx.gfx.mode]) : ''}${ctx && ctx.fonts ? b('fonts', 'LETTERTYPE: ' + (ctx.fonts.mode === 'aero' ? 'AERO' : 'KLASSIEK')) : ''}${inM ? b('restart', 'MISSIE OPNIEUW', !canRestart) : ''}${b('help', 'BESTURING')}${fsOK() ? b('fs', isFs() ? 'VOLLEDIG SCHERM UIT' : 'VOLLEDIG SCHERM') : ''}`}</div>`;
+  return `<div class="pbox"><div class="ph">PAUZE</div>${ctx && ctx.slot && !help ? `<div class="pslot">Slot ${ctx.slot()} · ${inM ? 'saves when the mission ends' : 'saves by itself'}</div>` : ''}${help ? `<div class="pcontrols">${controlsTable()}</div>${b('back', 'TERUG')}` :
+    `${b('resume', 'VERDER')}${b('inv', 'INVENTARIS')}${b('map', 'KAART', inM)}${b('music', 'MUZIEK AAN / UIT')}${ctx && ctx.gfx ? b('gfx', 'GRAPHICS: ' + GFX_LABEL[ctx.gfx.mode]) : ''}${ctx && ctx.fonts ? b('fonts', 'LETTERTYPE: ' + (ctx.fonts.mode === 'aero' ? 'AERO' : 'KLASSIEK')) : ''}${inM ? b('restart', 'MISSIE OPNIEUW', !canRestart) : ''}${b('help', 'BESTURING')}${fsOK() ? b('fs', isFs() ? 'VOLLEDIG SCHERM UIT' : 'VOLLEDIG SCHERM') : ''}${ctx && ctx.toTitle ? b('title', 'OPSLAAN & HOOFDMENU', inM) : ''}`}</div>`;
 }
 export function controlsTable() {
   const rows = [['Move', 'WASD', 'Left stick', 'Left thumb'], ['Aim (missions)', 'Mouse', 'Right stick', 'Right thumb'], ['Attack / execute', 'Click / F', 'RT', 'SLAAN / push right thumb'],
@@ -163,6 +163,7 @@ export function setPaused(on) {
 pauseEl.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-p]'); if (!b || b.disabled || performance.now() - pausedAt < 400) return; // the tap that opened it
   const k = b.dataset.p;
+  if (k === 'title') { if (!ctx.toTitle()) { b.textContent = 'OPSLAAN LUKT NU NIET'; b.disabled = true; } return; }
   if (k === 'help') { pauseEl.innerHTML = pauseHTML(true); return; }
   if (k === 'back') { pauseEl.innerHTML = pauseHTML(false); return; }
   if (k === 'gfx') { ctx.gfx.cycle(); pauseEl.innerHTML = pauseHTML(false); return; }

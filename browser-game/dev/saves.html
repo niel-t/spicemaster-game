@@ -20,7 +20,7 @@ Your own save is backed up first and put back at the end. Not deployed (the Page
 <iframe id="f" title="game"></iframe>
 </main>
 <script type="module">
-const KEY = 'spiceMasterEddy.save';
+const KEY = 'spiceMasterEddy.save', SLOT = 'spiceMasterEddy.slot'; // the checks run in slot 1
 const FIXTURES = ['current-v2', 'v1-old-names', 'v1-before-rescale', 'v1-before-levels'];
 const $ = (id) => document.getElementById(id), f = $('f'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms = 60000) { const t = Date.now(); for (;;) { try { const v = fn(); if (v) return v; } catch (e) { /* not ready */ } if (Date.now() - t > ms) throw new Error('timed out'); await wait(250); } }
@@ -72,10 +72,10 @@ async function runOne(name) {
 }
 $('go').onclick = async () => {
   $('go').disabled = true; $('rows').innerHTML = ''; $('sum').textContent = '';
-  const backup = localStorage.getItem(KEY);
+  const backup = localStorage.getItem(KEY), slot0 = localStorage.getItem(SLOT); localStorage.setItem(SLOT, '1');
   let pass = 0;
   try { for (const n of FIXTURES) pass += await runOne(n) ? 1 : 0; }
-  finally { await blank(); if (backup === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, backup); }
+  finally { await blank(); if (backup === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, backup); if (slot0 === null) localStorage.removeItem(SLOT); else localStorage.setItem(SLOT, slot0); }
   $('sum').textContent = `${pass}/${FIXTURES.length} passed · your own save was put back`; $('sum').className = pass === FIXTURES.length ? 'pass' : 'fail';
   document.body.dataset.done = `${pass}/${FIXTURES.length}`; $('go').disabled = false;
 };

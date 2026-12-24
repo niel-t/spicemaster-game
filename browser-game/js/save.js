@@ -13,6 +13,23 @@
 export const SAVE_KEY = 'spiceMasterEddy.save';
 export const SAVE_VER = 2;
 
+// three save slots (2026-12-24). Slot 1 is the old key, so a save from before the slots is simply slot 1. One slot is
+// active (the game being played) and everything below reads and writes that one; the title menu picks it.
+export const SLOTS = [1, 2, 3];
+const SLOT_KEY = 'spiceMasterEddy.slot';
+export const slotKey = (n) => (n > 1 ? SAVE_KEY + n : SAVE_KEY);
+let slot = 1;
+export const activeSlot = () => slot;
+export function setSlot(n, storage) { slot = SLOTS.includes(n) ? n : 1; try { store(storage).setItem(SLOT_KEY, String(slot)); } catch (e) { /* storage blocked */ } return slot; }
+// what is in each slot: { n, d: the save or null, broken: something is there but it can't be read }
+export function listSlots(storage) { return SLOTS.map((n) => { const d = readSave(storage, n); let raw = null; try { raw = store(storage).getItem(slotKey(n)); } catch (e) { /* storage blocked */ } return { n, d, broken: !d && !!raw }; }); }
+// at the title: the slot played last, or else the newest save
+export function lastSlot(storage) {
+  let n = 0; try { n = +store(storage).getItem(SLOT_KEY) || 0; } catch (e) { /* storage blocked */ }
+  const have = listSlots(storage).filter((s) => s.d); if (!have.length) return (slot = 1);
+  return (slot = have.some((s) => s.n === n) ? n : have.sort((a, b) => (b.d.at || 0) - (a.d.at || 0))[0].n);
+}
+
 const FIELDS = new Set();
 export function registerSave(...names) { for (const n of names.flat()) FIELDS.add(n); }
 export const saveFields = () => [...FIELDS];
@@ -29,17 +46,17 @@ const valid = (d) => (d && typeof d === 'object' && d.state && typeof d.state ==
 // (storage is looked up inside the try: with site data blocked, merely touching window.localStorage throws SecurityError,
 // and as a default parameter that ran before the try and stopped main.js at load)
 const store = (s) => s || window.localStorage;
-export function readSave(storage) {
+export function readSave(storage, n = slot) {
   try {
-    let raw = store(storage).getItem(SAVE_KEY); if (!raw) return null;
+    let raw = store(storage).getItem(slotKey(n)); if (!raw) return null;
     let d = valid(JSON.parse(raw)); if (!d) return null;
     const from = +d.v || 1;
     for (const u of UPGRADES) if (from < u.to && u.raw) { raw = u.raw(raw); d = valid(JSON.parse(raw)); if (!d) return null; }
     return d;
   } catch (e) { return null; }
 }
-export function writeSaveData(d, storage) { try { store(storage).setItem(SAVE_KEY, JSON.stringify(d)); return true; } catch (e) { return false; } }
-export function clearSaveData(storage) { try { store(storage).removeItem(SAVE_KEY); } catch (e) { /* storage blocked */ } }
+export function writeSaveData(d, storage) { try { store(storage).setItem(slotKey(slot), JSON.stringify(d)); return true; } catch (e) { return false; } }
+export function clearSaveData(storage) { try { store(storage).removeItem(slotKey(slot)); } catch (e) { /* storage blocked */ } }
 
 // the registered fields of state, on top of `base` (what the last save held, so fields an older build wrote are kept)
 export function snapshot(state, base = {}) { const st = { ...base }; for (const k of FIELDS) if (state[k] !== undefined) st[k] = state[k]; return st; }
