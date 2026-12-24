@@ -35,6 +35,7 @@ import { hex01 } from './characters.js';
 import { kit, mergeStatic } from './richtex.js';
 import { PORSJEE } from './henk.js';
 import { FANCY_CARS } from './shoarma.js'; // (2026-12-08) the Uruskaas on the third turntable: De Zandwijk's lofted model
+import { createJelle } from './jelle.js'; // (2026-12-19) Jelle picks up his Svea 950 and leaves the driver door at the roll door: once, in the werkplaats
 import { M as MX } from './schaal.js'; // (2026-12-06) fixed money x M (named MX here: M is the car model in this file): rewards and car prices
 
 export const PLOT = { x0: 52, x1: 80, z0: -36, z1: -6.5 };
@@ -863,6 +864,10 @@ export function createDealer(deps) {
   addInteract({ pos: () => (inRect(player.position, OF) && !KEUR.on ? V3B(57.6, -34.0) : far), r: 1.0, enabled: () => inRect(player.position, OF) && !KEUR.on, label: () => 'Certificate · read', act: () => dialogue([['Eddy Jr.', '(Verkoper van het Jaar 2004. In very small letters: "enige deelnemer". Only participant.)']]) });
   addInteract({ pos: () => (inRect(player.position, PK) && !KEUR.on ? SPOTS.koffie : far), r: 1.2, enabled: () => inRect(player.position, PK) && !KEUR.on, label: () => 'Coffee · W 2', act: () => { if (state.money < 2) return; addMoney(-2); dialogue([['Eddy Jr.', pick(['(It tastes of the Papierkamer. Of paper, mostly.)', '(Two Wilders. For the immigrant. Locals drink free, says a note in Bryan\'s handwriting.)', '(Hot. Brown. Technically coffee.)'])]]); } });
 
+  // Jelle's door (js/jelle.js): once, the first time Eddy is in the werkplaats, when nothing else is on
+  const jelle = createJelle({ THREE, scene, state, player, dialogue, toast, beep, save, makePerson: deps.makePerson, animate: deps.animate || (() => {}), makeCar: deps.makeCar, tryshtahn,
+    inside: () => inB(player.position), home: () => setT(T_HOME.x, T_HOME.z, T_HOME.ry), done: () => !!D().jelle, setDone: () => { D().jelle = 1; save(); }, inWP: (p) => inRect(p, WP), busy: () => !!(deps.busy && deps.busy()),
+    canStart: () => { const f = deps.fiets && deps.fiets(), o = orders(), oc = o && o.car; return !!D().seen && state.step === 'free' && !state.inDialogue && !state.inPC && !KEUR.on && !K3.drive && !canBailiff() && !(f && f.riding && f.riding()) && !(oc && oc.g && inRect(oc.g.position, WP)) && !(deps.busy && deps.busy()); } });
   // ================================================================== per frame
   let wasIn = false, t = 0, nagT = 0;
   const hud = document.createElement('div'); hud.id = 'keurhud';
@@ -900,6 +905,7 @@ export function createDealer(deps) {
     } else empty.visible = ST().s >= 3;
     // beat 3 next day: the deurwaarder is waiting at the podium when Eddy walks in
     if (inside && canBailiff() && !state.inDialogue && !KEUR.on) bailiffScene();
+    jelle.update(dt); if (window.__sme && !window.__sme.jelle) window.__sme.jelle = jelle; // test hook: S.jelle.play()
   }
   function objective() {
     if (KEUR.on) return KEUR.found >= 3 ? 'Bring the three kentekenbewijzen to <b>Tryshtahn</b>, before the inspector runs out of stroopwafels.' : `<b>De Keuring</b>: find <b>${3 - KEUR.found}</b> more kentekenbewijs${3 - KEUR.found === 1 ? '' : 'zen'} in Tryshtahn's office, aftersales or the werkplaats. ${Math.max(0, Math.ceil(KEUR.t))} s left.`;
@@ -916,6 +922,6 @@ export function createDealer(deps) {
   try { const keep = (o) => o.parent !== lot && o.parent !== hi || o === empty || o === FLAG.a || o === FLAG.b || cards.includes(o); mergeStatic(lot, keep); mergeStatic(hi, keep); } catch (e) { /* merging is only an optimisation */ }
 
   const inside = () => inB(player.position);
-  return { update: update2, inside, inShow, onLot, objective, tryshtahn, bryan, cars, show: { ...BLD, cx: 62.25, cz: -27.5 }, phantom: () => phantom, phantomV: () => phantomV, ST,
+  return { update: update2, cam: () => jelle.cam(), jelle, inside, inShow, onLot, objective, tryshtahn, bryan, cars, show: { ...BLD, cx: 62.25, cz: -27.5 }, phantom: () => phantom, phantomV: () => phantomV, ST,
     test: { lot, hi, inner, occ, keurStart, keurEnd, KEUR, SEARCH, phantomTalk, phantomDelivered, bailiffScene, ereScene, buy, spawnOwned, OFFICE, flipTable, deskReset, desk, smeerTalk: () => smeerTalk(), smeer, mods, kOf, applyMods, myCars, placePhantom, K3, canKeur, canPhantom, canBailiff, canEre, SPOTS, HIDE, adoptPhantom } };
 }

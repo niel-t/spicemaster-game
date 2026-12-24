@@ -230,7 +230,7 @@ export function createFiets(deps) {
   pedal('ftsSteer', steerAt, () => { tp.steer = 0; }); $('ftsSteer')._move = steerAt;
   function padInput() {
     let gps = []; try { gps = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return null; }
-    for (const g of gps) { if (!g || !g.connected) continue; const v = (i) => { const b = g.buttons[i]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; }, ax = g.axes[0] || 0; return { thr: v(7) - v(6), st: Math.abs(ax) > 0.15 ? -ax : 0 }; }
+    for (const g of gps) { if (!g || !g.connected) continue; const v = (i) => { const b = g.buttons[i]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; }, ax = g.axes[0] || 0; return { thr: v(7) - v(6), st: Math.abs(ax) > 0.15 ? -Math.sign(ax) * (Math.abs(ax) - 0.15) / 0.85 : 0 }; } // the deadzone scaled out: the wheel starts at 0 past it, not at 15% (controller pass)
     return null;
   }
 
@@ -241,10 +241,10 @@ export function createFiets(deps) {
     if (v !== own) { const o = v.obj; B.x = o.position.x; B.z = o.position.z; B.h = o.rotation.y + Math.PI / 2; if (v.solid) v.solid.off = true; }
     B.on = true; B.v = 0; B.sa = 0; B.yr = 0; B.vh = null; B.t0 = performance.now(); hud.style.display = 'block'; document.body.classList.add('riding'); hud.classList.toggle('car', v.kind === 'car');
     { const c2 = v.kind === 'car'; $('ftsGas').innerHTML = c2 ? '▲<br>GAS' : '▲<br>TRAP'; $('ftsOff').textContent = c2 ? 'UITSTAPPEN' : 'AFSTAPPEN'; $('ftsBell').textContent = c2 ? '📣 CLAXON' : '🔔 BEL';
-      hud.querySelector('.hint').innerHTML = c2 ? '<b>W</b> gas · <b>S</b> remmen / achteruit · <b>A</b><b>D</b> sturen · <b>H</b> claxon · <b>V</b> camera · <b>E</b> uitstappen' : '<b>W</b> trappen · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>Shift</b> staan op de trappers · <b>H</b> bel · <b>E</b> afstappen'; }
+      hud.querySelector('.hint').innerHTML = (c2 ? '<span class="ctl-mouse"><b>W</b> gas · <b>S</b> remmen / achteruit · <b>A</b><b>D</b> sturen · <b>H</b> claxon · <b>V</b> camera · <b>E</b> uitstappen</span><span class="ctl-pad"><b>RT</b> gas · <b>LT</b> remmen / achteruit · <b>L</b> sturen · <b>B</b> claxon · <b>RB</b> camera · <b>A</b> uitstappen</span>' : '<span class="ctl-mouse"><b>W</b> trappen · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>Shift</b> staan op de trappers · <b>H</b> bel · <b>E</b> afstappen</span><span class="ctl-pad"><b>RT</b> trappen · <b>LT</b> remmen · <b>L</b> sturen · <b>LB</b> staan op de trappers · <b>B</b> bel · <b>A</b> afstappen</span>'); } // the pad's row too: body.pad shows it (js/input.js controlsLine CSS, controller pass)
     if (v.kind === 'car') player.visible = false;
-    const touch = document.body.classList.contains('touch');
-    if (deps.toast && !v.quiet) deps.toast(v.kind === 'car' ? `IN DE ${String(v.name || 'auto').toUpperCase()}` : 'OP DE FIETS', v.kind === 'car' ? (touch ? 'GAS, REM and the bar to steer. UITSTAPPEN to get out.' + (v.own ? '' : ' It is not yours: people notice.') : 'W gas · S brake / reverse · A/D steer · H horn · E get out.' + (v.own ? '' : ' It is not yours: people notice.')) : touch ? 'TRAP to pedal, REM to brake, slide on the bar to steer. AFSTAPPEN to get off.' : 'W pedal · S brake · A/D steer · H bell · E get off.', 3);
+    const touch = document.body.classList.contains('touch'), pad = document.body.classList.contains('pad');
+    if (deps.toast && !v.quiet) deps.toast(v.kind === 'car' ? `IN DE ${String(v.name || 'auto').toUpperCase()}` : 'OP DE FIETS', v.kind === 'car' ? (touch ? 'GAS, REM and the bar to steer. UITSTAPPEN to get out.' + (v.own ? '' : ' It is not yours: people notice.') : pad ? 'RT gas · LT brake / reverse · left stick steer · B horn · A get out.' + (v.own ? '' : ' It is not yours: people notice.') : 'W gas · S brake / reverse · A/D steer · H horn · E get out.' + (v.own ? '' : ' It is not yours: people notice.')) : touch ? 'TRAP to pedal, REM to brake, slide on the bar to steer. AFSTAPPEN to get off.' : pad ? 'RT pedal · LT brake · left stick steer · B bell · A get off.' : 'W pedal · S brake · A/D steer · H bell · E get off.', 3);
     if (v !== own && !v.own && deps.onBorrow) deps.onBorrow(v);
     if (deps.onMount) deps.onMount(v);
   }
