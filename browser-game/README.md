@@ -90,6 +90,7 @@ On phones the page can't zoom or scroll, it respects notches (safe areas) and th
 | `js/input.js` | Controller (Gamepad API) and touch input, pause menu, device-aware hints; turns both into the same key events the keyboard sends |
 | `js/music.js` | Procedural upbeat WebAudio soundtrack |
 | `vendor/three.module.min.js` | three.js r170 (MIT, see `three-LICENSE.txt`) |
+| `js/hoekhuis.js` + `js/badkaasdorp.js` | Eddy's own house beside afrit 3 of the A9 with the flat across the street, and the neighbourhood round it. The street pattern is based on open map data: © OpenStreetMap contributors (ODbL), via Overture Maps |
 | `assets/*.jpg` | CC0 PBR textures (ambientCG) + `_n` normal maps, dialogue face photos |
 | `assets/kaasland_map.jpg` + `map_labels.json` | Map shown on the PC; label boxes/dots are read from the JSON |
 | `tools/build_map.py` | Rebuilds the map (upscale, territory splits, label plates) and writes `map_labels.json` |

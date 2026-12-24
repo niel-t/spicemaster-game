@@ -24,7 +24,7 @@ import { createSnelPolitie } from './snelpolitie.js';
 import { transit } from './transit.js';
 import { WIJKEN } from './wijk.js';
 import { createSchiptagat } from './schiptagat.js';
-import { createHoekhuis, VPARK, VJOIN } from './hoekhuis.js'; // (2026-12-24) Eddy's house beside the A9 slip road
+import { createHoekhuis, VPARK } from './hoekhuis.js'; import { WAY, SOUTH } from './badkaasdorp.js'; // (2026-12-24) Eddy's house beside the A9 slip road
 import { ringTrip, exitFor } from './kaasgeo.js';
 import { createRingPolitie } from './ringpolitie.js'; // (slice 3) the politie and the flitsers of the A10
 import { createKapingRun } from './kaping.js'; // (design 2) the kaping op de A10: a Lampas truck to ram, stop and unload
@@ -133,7 +133,7 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
       : R.phase === 'street' ? `oprit <span class="an">A10</span> ${Math.max(0, Math.round(deps.exit.x - veh.B.x))} m`
       : R.west ? `<span class="an">${rt.a}</span> the other way · knooppunt ${Math.max(0, Math.round(veh.B.x - turnX()))} m`
       : R.airIn && sch ? sch.hud()
-      : isVilla() && R.villaBack && veh.B.z > SEDGE + 1 && !(R.up && veh.B.z < ZJ + 8) ? 'the street behind the house, then <b>left</b> up to the <span class="an">A9</span>'
+      : isVilla() && R.villaBack && veh.B.z > SEDGE + 1 && !(R.up && veh.B.z < ZJ + 8) ? 'past the flat, <b>left</b> at the cross street, then <b>left</b> up to the <span class="an">A9</span>'
       : isVilla() && !R.villaBack && !R.up && veh.B.z > SEDGE + 1 ? `keep <b>right</b>: <b>${o.to}</b>, beside the slip road · ${Math.round(Math.hypot(VPARK.x - veh.B.x, VPARK.z - veh.B.z))} m`
       : isVilla() && !R.villaBack && R.up ? `too far: at the top <b>right</b>, down, then the first street on the <b>right</b> to ${o.to}`
       : veh.B.z > ZJ + 6 && Math.abs(veh.B.x - XC) < 12 ? `down to <b>${o.to}</b> · ${Math.max(0, Math.round(PARK.z - veh.B.z))} m`
@@ -724,10 +724,10 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     return true;
   }
   function fromVilla() { // the way back from the villa: the street behind the house, left up the crossing road, over the viaduct, down the oprit onto the A9 the other way, the knooppunt, home
-    const B = veh.B; B.x = VPARK.x - 2; B.z = VPARK.z; B.h = 0; B.v = 0; veh.gnd = null; van.position.set(B.x, 0, B.z); van.rotation.y = B.h - Math.PI / 2; R.vJoin = false;
+    const B = veh.B; B.x = VPARK.x - 2; B.z = VPARK.z; B.h = 0; B.v = 0; veh.gnd = null; van.position.set(B.x, 0, B.z); van.rotation.y = B.h - Math.PI / 2; R.vWay = 0;
     Object.assign(veh.k, { vmax: vBase, turn: 1.5, grip: 4.5 }); setLevel(false);
-    const Bu = deps.buurt(); if (Bu) Bu.setPoint(VJOIN.x, VJOIN.z, 'links · A9'); deps.snapCam();
-    deps.toast('A9 · NAAR HUIS', 'Down the street behind the house, at the end <b>left</b> up and over the viaduct, then the <b>oprit</b> down onto the A9 towards the A10. At the knooppunt the van knows the way home.', 5);
+    const Bu = deps.buurt(); if (Bu) Bu.setPoint(...WAY[0]); deps.snapCam();
+    deps.toast('A9 · NAAR HUIS', 'Down the street past the flat, <b>left</b> at the cross street, and at the end <b>left</b> up and over the viaduct. Then the <b>oprit</b> down onto the A9 towards the A10. At the knooppunt the van knows the way home.', 5);
   }
   function toRing() { R.phase = 'fade'; fadeTo(enterBig, roadCard(R.opts, R.route)); }
   // ---- the roads of the map (2026-12-07, js/ringweg.js): from the quarter's gate down its stadsroute (80), up the oprit, round
@@ -771,7 +771,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       Object.assign(veh.k, { vmax: hwTop(), acc: o.van && o.van.turbo ? 11 : 7.5, curve: 3, turn: 0.95, grip: 9 }); // the motorway: top gear, an engine that pulls hard right up to it (curve), and steering that changes lanes instead of spinning the van
       veh.B.x = X0 + 4 + (R.off || 0); veh.B.z = Z0 + LW; veh.B.h = Math.PI / 2; veh.B.v = 18; veh.gnd = null; van.position.set(veh.B.x, 0, veh.B.z);
       const air = isAir(); airShow(air); R.job = air ? (o.job || (deps.airJob && deps.airJob()) || null) : null; R.airIn = false; if (air) schip().start(R.job);
-      deps.setBounds({ x0: X0 - 6, x1: X0 + LEN + 19, z0: air ? Math.min(ZJN - 6, schip().FLYZ - 10) : ZJN - 6, z1: air ? Math.max(PARK.z + 4, schip().TZ + 2) : PARK.z + 4 }); R.up = false; R.west = false; R.asking = false; setLevel(false);
+      deps.setBounds({ x0: X0 - 6, x1: X0 + LEN + 19, z0: air ? Math.min(ZJN - 6, schip().FLYZ - 10) : ZJN - 6, z1: air ? Math.max(PARK.z + 4, schip().TZ + 2) : o.theme === 'villa' ? SOUTH : PARK.z + 4 }); R.up = false; R.west = false; R.asking = false; setLevel(false);
       const B = deps.buurt(); if (B) { if (air) B.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); else B.setPoint(parkAt().x, parkAt().z, o.to); } ring.position.set(parkAt().x, 0.08, parkAt().z);
       R.phase = 'ring'; deps.snapCam();
       if (R.villa && !R.villaBack) deps.toast('A10 → A4 → A9', `Knooppunt Badkaasdorp behind you: the <b>A9</b>. Afrit <b>3 Badkaasdorp</b> on the right at the end. Before the ramp climbs, keep <b>right</b>: your house is the one beside the slip road.`, 5); else
@@ -977,10 +977,11 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (sch && sch.on) { if (sch.update(dt, veh, van)) return; hud(); btnState(); return; } // Schiptagat: the forecourt instead of the car park
     ring.material.opacity = 0.6 + Math.sin(R.t * 5) * 0.25; if (hoek && isVilla()) hoek.tick(dt, B, R.villaBack);
     if (R.villaBack) { /* from the villa: its drive is where he started, home is the other way */
-      if (!R.vJoin && Math.abs(B.x - XC) < 6 && B.z < VJOIN.z + 8) { R.vJoin = true; const Bu = deps.buurt(); if (Bu) Bu.setPoint(XC - RW2, ZJN - 6, 'A9 · richting A10'); } } else
+      const Bu = deps.buurt(), n = R.vWay; if (Bu && n <= WAY.length && Math.abs(B.x - XC) < 6 && B.z < WAY[2][1] + 8) { R.vWay = 9; Bu.setPoint(XC - RW2, ZJN - 6, 'A9 · richting A10'); }
+      else if (Bu && n < WAY.length - 1 && (Math.hypot(B.x - WAY[n][0], B.z - WAY[n][1]) < 13 || (B.z > 690 && B.x > WAY[n][0] + 8))) Bu.setPoint(...WAY[++R.vWay]); } else
     if (Math.hypot(B.x - parkAt().x, B.z - parkAt().z) < 4.2 && sp < 9) { if (!pol.close(B)) { finish(true); return; } if (!R.parkWarn) { R.parkWarn = true; deps.toast('NIET NU', 'Park with the politie right behind you? Shake them off first.', 2.6); } }
     hud(); btnState();
   }
   const prebuild = () => { if (!strip) buildStrip(); ringPol(); }; // (2026-12-09) build both snelwegen at a quiet moment, so no trip has to wait behind a card (js/naad.js)
-  return { _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
+  return { get hoek() { return hoek; }, _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
 }
