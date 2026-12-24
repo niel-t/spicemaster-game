@@ -13,7 +13,7 @@
 
 const WAGE_DAY = 150; // W per Naknik per day (2026-12-06: a real day's pay, next to bulk kilos at real prices; was 18)
 const FUEL = { blauw: 25, zilver: 32, reus: 45 };
-const RENT = { loods: 900, hal: 1400, tent: 1200, pand: 600, boven: 350, gracht: 1400, ins: 250 }; // a week (2026-12-06: real Amsterdam money; was 100/160/140/70/55/160/40)
+const RENT = { loods: 900, hal: 1400, tent: 1200, pand: 600, boven: 350, gracht: 1400, villa: 1100, ins: 250 }; // a week (2026-12-06: real Amsterdam money; was 100/160/140/70/55/160/40)
 // Costs that grow with the empire (gameplay audit T2): bills were under 2% of income from Act 2 on, so money stopped mattering.
 // Every joint Eddy holds costs a week (the lookout, the bakfiets, the envelope for the wijkagent; dearer in the richer districts),
 // and every kilo the line mixes costs its stukloon, the blue bag and the power. Bills come to about 10-20% of the trade's income.
@@ -48,6 +48,7 @@ export function createBills(deps) {
     const homes = W && W.ensure ? W.ensure().homes || [] : [];
     if (homes.includes(1)) add('boven', 'VvE Bovenwoning', RENT.boven * m, 'service costs');
     if (homes.includes(2)) add('gracht', 'Erfpacht Grachtenpand', RENT.gracht * m, 'canon to the gemeente');
+    if (homes.includes(3)) add('villa', 'OZB + VvE Hoekhuis Badkaasdorp', RENT.villa * m, 'the corner house at A9 afrit 3');
     const held = Object.keys(state.owned || {}).filter((id) => state.owned[id] && !ret[id]), area = (id) => Object.keys(JOINT_AREA).find((k) => JOINT_AREA[k].includes(id)) || 'lampas';
     add('wijk', 'Wijkposten', held.reduce((a, id) => a + JOINT_WEEK[area(id)], 0) * m, `${held.length} joint${held.length === 1 ? '' : 's'} you hold: a lookout, a bakfiets and an envelope each`);
     const b0 = ensure(); add('stukloon', 'Stukloon en zakken', b0.kg * KG_COST, `${Math.round(b0.kg).toLocaleString('nl-NL')} kg mixed this week × W ${KG_COST.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`);

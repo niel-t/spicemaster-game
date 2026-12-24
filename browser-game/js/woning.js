@@ -3,7 +3,10 @@ import { transit } from './transit.js';
 // Eddy's woning: homes, furniture, morning visitors, knacks (perks) and outfits.
 // The systems come from Neon Vice (safehouses + furniture catalogue, morning events, RPG perks, suits); the look is Spice Master's:
 // saffron, turmeric, paprika, cumin brown, cardamom green and cream, copper and kilims instead of neon and marble.
-// Three homes: Het Hok (the back room of the warehouse, free), the Bovenwoning in Oude Kaaswijk and the Grachtenpand on the Herengracht.
+// Four homes: Het Hok (the back room of the warehouse, free), the Bovenwoning in Oude Kaaswijk, the Grachtenpand on the Herengracht
+// and (2026-12-24) Hoekhuis Badkaasdorp, a detached house right at afrit 3 of the A9: take the exit and it is there (js/rit.js ROUTES.villa).
+// The villa has no street door in the home quarter: Eddy drives to it (the A10 oprit, the PC map or a free drive onto the A4/A9),
+// and its front door takes him back to the van on the drive (deps.villaOut). Its furniture is the Grachtenpand's top tier (ST below).
 // Het Hok is part of the street map: a lean-to on the shed's east wall, behind the parking, that Eddy walks into through a door in the shed.
 // Once Eddy buys a real house, Het Hok becomes storage (+80 kg) and he drives the Oofmobiel to visit his home (the van map has a Home button);
 // those two homes are rooms built far from the street (z = ROOM_Z), reached with a fade.
@@ -14,6 +17,7 @@ export const HOMES = [
   { id: 'hok', name: 'Het Hok', price: 0, w: 6, d: 5, desc: "The back room of the warehouse. A camp bed between the paprika sacks. Dad slept here in '87." },
   { id: 'boven', name: 'Bovenwoning', price: 200000, w: 9, d: 7, rank: 1, desc: 'Two rooms above Bakkerij Komijn on the Komijnstraat, one street behind the kade. Creaky stairs, a real bed, a window on the canal. Walk or drive there; Het Hok becomes storage.' },
   { id: 'gracht', name: 'Grachtenpand', price: 850000, w: 12, d: 9, rank: 2, needs: 'district1', desc: 'A tall canal house on the kade in Uitjesbuurt, at the west end of Kipkruidenkwartier. A hoisting beam, high ceilings, the whole canal at your feet. Dad always wanted one.' },
+  { id: 'villa', name: 'Hoekhuis Badkaasdorp', price: 1500000, w: 14, d: 10, rank: 3, style: 2, desc: 'The corner house of a little 1950s row at afrit 3 of the A9, Badkaasdorp: off the snelweg and you park in front of your own gate. Orange roof tiles, a dormer, a balcony on the side, a green fence round the garden, and the A9 humming behind the row. Dad calls it "the motorway house".' },
 ];
 // furniture: per home tier [name, price, desc] (null: not sold in that home). perk: the knack it gives while it stands in your home.
 // comfort makes the morning visitors friendlier. global: bought once, it follows Eddy from home to home.
@@ -51,6 +55,7 @@ export const PERKS = {
   adren: { name: 'Adrenaline', max: 3, desc: 'Combos last 0.75 s longer' },
   medic: { name: 'Pleister & thee', max: 2, desc: 'Heal 1.5 s sooner out of fire' },
 };
+export const ST = (i) => (HOMES[i] && HOMES[i].style != null ? HOMES[i].style : i); // which tier's furniture and slots a home uses (the villa: the Grachtenpand's)
 export const repFor = (n) => 100 * n * (n + 3) / 2; // rep for knack n: 200, 500, 900, 1400, 2000, ...
 const KNACKS_PER_DAY = 1; // picks offered per market day: week one's earned knacks arrive one a day from day 8, not as a pile of identical screens (gameplay audit G9)
 // outfits (Neon Vice SUITS): unlock by rank or story, each with a small knack bonus. Colours from the spice palette.
@@ -74,7 +79,8 @@ export const STATIONS = [
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
 const P = { saff: 0xe8a33d, turm: 0xd9a21b, papr: 0xb83a1e, cumin: 0x6a4a2a, card: 0xa9c46a, cream: 0xf2ead8, copper: 0xb8703a, brass: 0xd8b040, wood: 0x7a4a26, dark: 0x3a2412 };
-const ROOM_Z = -72, ROOM_X = [-40, 0, 40];
+const ROOM_Z = -72, ROOM_X = [-40, 0, 40, 0], VILLA_Z = -640;
+const VILLA = 3; // HOMES index of the villa off the A9
 const HOK = { x: 4.15, z: -18.5 }, HOK_DOOR = 1.9; // Het Hok on the street map (6 x 5 m behind the parking); the door from the shed at local z 1.9 (world z -16.6)
 
 // deps: THREE, scene, box, cyl, lam, canvasTex, signTex, solid, solids, addInteract, player, state, econ, addMoney, toast,
@@ -98,7 +104,7 @@ export function createWoning(deps) {
   }
   const rank = () => econ.rank().i; // story-gated (T1 A3)
   const owned = (k, tier = ensure().home) => { const it = FURN.find((f) => f.k === k); return it && it.global ? !!ensure().glob[k] : !!ensure().furn[tier][k]; };
-  const itemFor = (it, tier) => (it.global ? it.t[0] : it.t[tier]);
+  const itemFor = (it, tier) => (it.global ? it.t[0] : it.t[ST(tier)]);
   const outfitOK = (k) => { const o = OUTFITS[k]; return !!o && (o.shop ? !!(state.kaaskorf && state.kaaskorf.owned && state.kaaskorf.owned[k.replace(/^kk_/, '')]) : o.act ? !!state[o.act] : rank() >= (o.rank || 0)); }; // (shop: bought at De Kaaskorf, js/kaaskorf.js)
   // ---- knacks, outfit and furniture add up: mission.js asks perk('tough') etc.
   function perk(k) {
@@ -136,11 +142,12 @@ export function createWoning(deps) {
     { floor: () => { const t = concTex.clone(); t.needsUpdate = true; t.repeat.set(2, 2); return t; }, wall: 0xd8cfb8, wallTex: null, trim: P.cumin, light: 0xffd9a0 },
     { floor: () => { const t = plankTex('#8a5a32', 'rgba(50,28,12,.55)'); t.repeat.set(3, 3); return t; }, wall: 0xffffff, wallTex: () => wallpaper('#e0b45a', 'rgba(184,58,30,.35)'), trim: P.cream, light: 0xffd090 },
     { floor: () => { const t = plankTex('#6a3e1e', 'rgba(30,16,6,.6)', true); t.repeat.set(4, 3); return t; }, wall: 0xffffff, wallTex: () => wallpaper('#8a2a18', 'rgba(232,163,61,.4)'), trim: P.cream, light: 0xffc880 },
+    { floor: () => { const t = plankTex('#b0844e', 'rgba(70,44,18,.45)', true); t.repeat.set(5, 4); return t; }, wall: 0xefe6d2, wallTex: null, trim: P.cumin, light: 0xffe0b0 }, // the villa: light oak visgraat, plain warm walls
   ];
   const rooms = HOMES.map((h, i) => {
-    const hok = i === 0, ox = hok ? HOK.x : ROOM_X[i], oz = hok ? HOK.z : ROOM_Z;
+    const hok = i === 0, ox = hok ? HOK.x : ROOM_X[i], oz = hok ? HOK.z : i === VILLA ? VILLA_Z : ROOM_Z; // (the villa sits far south of the world: at x 80 the open-world streets overlapped its room)
     const g = new THREE.Group(); g.position.set(ox, 0, oz); g.visible = hok; deps.scene.add(g);
-    const L = LOOK[i], W = h.w, D = h.d, WH = i === 2 ? 3.2 : 2.7;
+    const L = LOOK[i], W = h.w, D = h.d, WH = i >= 2 ? 3.2 : 2.7;
     if (!hok) { const ground = new THREE.Mesh(new THREE.PlaneGeometry(W + 30, D + 30), mt(0x1a120a)); ground.rotation.x = -Math.PI / 2; ground.position.y = 0.004; g.add(ground); }
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), lam({ map: L.floor() })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.01; fl.receiveShadow = true; g.add(fl);
     const wm = L.wallTex ? lam({ map: (() => { const t = L.wallTex(); t.repeat.set(W / 1.2, WH / 1.2); return t; })() }) : mt(L.wall);
@@ -165,7 +172,7 @@ export function createWoning(deps) {
       box(1.1, 0.03, 0.5, mt(P.papr), (gap0 + gap1) / 2, 0.02, D / 2 - 0.15, g, false); // doormat
     }
     // windows on the back wall: canal light (cream frames, a deep evening blue)
-    const nW = i === 0 ? 1 : i === 1 ? 2 : 3;
+    const nW = i === 0 ? 1 : i === 1 ? 2 : i === 2 ? 3 : 4; // the villa: four tall windows on the garden (and the A9 beyond the beeches)
     for (let k = 0; k < nW; k++) {
       const wx = (k - (nW - 1) / 2) * (W / nW) + (i === 0 ? 0.8 : 0);
       box(1.2, 1.4, 0.06, mt(P.cream), wx, 1.65, -D / 2 + 0.02, g, false);
@@ -207,6 +214,8 @@ export function createWoning(deps) {
     tv: [[0.3, 1.55, Math.PI], [-0.4, -1.2, 0], [0.3, -1.9, 0]], plants: [[0.8, -2.42, 0], [-2.25, -3.42, 0], [-3.0, 3.95, 0]],
     trophies: [[-2.92, -0.5, Math.PI / 2], [-4.42, 1.6, Math.PI / 2], [-5.92, -1.3, Math.PI / 2]], kaart: [[2.92, 1.4, -Math.PI / 2], [4.42, 0.9, -Math.PI / 2], [5.92, 1.0, -Math.PI / 2]],
   };
+  // the villa (and any home with a style) uses its style tier's slots, spread to its own bigger room: wall pieces stay on the walls
+  for (const [i, h] of HOMES.entries()) if (h.style != null && h.style !== i) { const H0 = HOMES[h.style], fx = h.w / H0.w, fz = h.d / H0.d; for (const k of Object.keys(S)) { const q = S[k][h.style]; S[k][i] = q ? [q[0] * fx, q[1] * fz, q[2]] : null; } }
   const B = (g, w, h, d, c, x, y, z, sh = true) => box(w, h, d, typeof c === 'number' ? mt(c) : c, x, y, z, g, sh);
   const C = (g, rt, rb, h, c, x, y, z, seg = 10) => cyl(rt, rb, h, typeof c === 'number' ? mt(c) : c, x, y, z, g, seg);
   const jars = (g, n, x0, y, z, dx, tall = 0.16) => { for (let j = 0; j < n; j++) { const c = [P.papr, P.turm, P.cumin, P.card, P.saff, 0x8a3a5a][j % 6]; C(g, 0.045, 0.045, tall, c, x0 + j * dx, y + tall / 2, z, 8); C(g, 0.048, 0.048, 0.03, P.brass, x0 + j * dx, y + tall + 0.015, z, 8); } };
@@ -403,7 +412,7 @@ export function createWoning(deps) {
     const put = (k, key) => {
       const sl = S[key || k][tier]; if (!sl) return;
       const g = new THREE.Group(); g.position.set(sl[0], 0, sl[1]); g.rotation.y = sl[2]; r.fg.add(g);
-      const fp = DRAW[key || k](g, tier);
+      const fp = DRAW[key || k](g, ST(tier));
       if (fp) { const rot = Math.abs(Math.sin(sl[2])) > 0.5, w = rot ? fp[1] : fp[0], d = rot ? fp[0] : fp[1]; r.furnSol.push(solid(r.ox + sl[0] - w / 2, r.ox + sl[0] + w / 2, r.oz + sl[1] - d / 2, r.oz + sl[1] + d / 2)); r.spots.push([sl[0], sl[1], w / 2 + 0.25, d / 2 + 0.25]); }
     };
     put('bed'); put('ward'); put('cat');
@@ -428,23 +437,27 @@ export function createWoning(deps) {
     kat.visible = tier >= 0 && !!ensure().glob.kat;
     if (kat.visible) { const r = rooms[tier], sl = S.rug[tier]; kat.position.set(r.ox + sl[0] + 0.6, 0, r.oz + sl[1] - 0.3); kat.userData.wait = 1.5; }
   }
-  function enterHome(tier) {
+  function enterHome(tier, now = false) { // now: already behind a loading card (the villa, straight off the A9 drive)
     const e = ensure(); if (!e.homes.includes(tier)) return;
     deps.beep(300, 0.08, 'triangle', 0.04);
-    fadeTo(() => {
+    (now ? (fn) => fn() : fadeTo)(() => {
       if (e.home !== tier) { e.home = tier; deps.toast('MOVED IN', `${HOMES[tier].name} is home now. You wake up here.`, 3); }
       const r = rooms[tier]; inHome = tier; show(tier);
       player.position.set(r.door.x, 0, r.door.z); player.rotation.y = Math.PI;
       deps.setBounds({ x0: r.ox - r.W / 2 + 0.3, x1: r.ox + r.W / 2 - 0.3, z0: r.oz - r.D / 2 + 0.3, z1: r.oz + r.D / 2 - 0.2 });
-      if (tier > 0) deps.toast(HOMES[tier].name.toUpperCase(), 'You park the Oofmobiel round the corner and go up.', 2.2);
+      if (tier === VILLA) deps.toast(HOMES[tier].name.toUpperCase(), 'The Oofmobiel in front of your own gate, the A9 humming behind the row. Home.', 2.6);
+      else if (tier > 0) deps.toast(HOMES[tier].name.toUpperCase(), 'You park the Oofmobiel round the corner and go up.', 2.2);
       if (deps.snapCam) deps.snapCam(); deps.save();
     });
   }
   function leaveHome() { // from a real house: out of its front door, onto the street (2026-11-30: the homes have street doors again)
-    if (inHome <= 0) return; const dr = deps.doors[inHome], v = dr && dr.stand ? dr.stand : deps.vanStand ? deps.vanStand() : deps.doors[0].stand; deps.beep(260, 0.08, 'triangle', 0.04);
+    if (inHome <= 0) return;
+    if (inHome === VILLA && deps.villaOut) { deps.villaOut(); return; } // the villa: out of the front door onto the drive, into the van (js/main.js)
+    const dr = deps.doors[inHome], v = dr && dr.stand ? dr.stand : deps.vanStand ? deps.vanStand() : deps.doors[0].stand; deps.beep(260, 0.08, 'triangle', 0.04);
     fadeTo(() => { inHome = -1; show(-1); deps.setBounds(null); player.position.set(v.x, 0, v.z); player.rotation.y = 0; if (deps.snapCam) deps.snapCam(); });
   }
-  const WHERE = ['in the warehouse', 'on the Komijnstraat, above Bakkerij Komijn', 'on the kade in Uitjesbuurt'];
+  const outOfHome = () => { inHome = -1; show(-1); deps.setBounds(null); }; // the villa's way out: main.js puts Eddy in the van on the drive
+  const WHERE = ['in the warehouse', 'on the Komijnstraat, above Bakkerij Komijn', 'on the kade in Uitjesbuurt', 'at afrit 3 of the A9, Badkaasdorp'];
   function driveHome(tier) { // the van map's Home button (unused since 2026-11-30: the homes have front doors)
     const e = ensure(); if (!e.homes.includes(tier) || tier === 0) return; e.home = tier; enterHome(tier);
   }
@@ -558,6 +571,8 @@ export function createWoning(deps) {
     { who: 'The neighbour downstairs', home: 1, msg: 'Knock knock. "The ceiling shakes when you walk. Rent goes up. Today."', fx: () => { deps.addMoney(-250); return '-W 250'; } },
     { who: 'Vereniging van Eigenaren', home: 2, msg: 'A letter: "The hoisting beam needs varnish. Your share is attached." It is attached.', fx: () => { deps.addMoney(-400); return '-W 400'; } },
     { who: 'Van der Belasting', need: () => owned('radio'), msg: 'A blue envelope. "Radio licence, unpaid since 1987." Dad again.', fx: () => { deps.addMoney(-200); return '-W 200'; } },
+    { who: 'Rijkswaterstaat', home: 3, msg: 'A letter: "Groot onderhoud A9, afrit 3 closed for two nights." You hear the drills at 03:00. Every hour.', fx: () => 'Nothing. Earplugs are W 4 at the Kaasolie.' },
+    { who: 'The neighbour with the Labrador', home: 3, msg: '"Your van leaks diesel on the drive. Also: welcome to Badkaasdorp! Barbecue on Saturday?" She brings a cake.', fx: () => { if (econ.addRep) econ.addRep(40); return '+40 rep'; } },
     { who: 'A seagull', home: 0, msg: 'It came in through the roof and ate your bread. Then it looked at you. You looked away first.', fx: () => 'Nothing. You lost to a seagull.' },
   ];
   function sleep() {
@@ -590,7 +605,7 @@ export function createWoning(deps) {
 
   // ================================================================== per frame
   // De Kluis stands in the room Eddy lives in: Het Hok at first, his house after the move (Tristan 2026-11-23)
-  const KLUIS = [[2.62, 1.85], [4.12, 2.75], [5.62, 3.7]]; let kluisIn = -1;
+  const KLUIS = [[2.62, 1.85], [4.12, 2.75], [5.62, 3.7], [6.6, 4.1]]; let kluisIn = -1;
   function update(dt) {
     if (inHome > 0 && papers[inHome]) papers[inHome].visible = !!deps.paper && deps.paper.ok() && deps.paper.unread(); // read papers go in the recycling
     if (deps.placeKluis && kluisIn !== ensure().home) { kluisIn = ensure().home; const r = rooms[kluisIn], k = KLUIS[kluisIn]; deps.placeKluis(r.ox + k[0], r.oz + k[1]); }
@@ -623,7 +638,7 @@ export function createWoning(deps) {
     if (state.money < h.price) return `Not enough Wilders (${fmt(h.price)}).`;
     const first = !hokStorage();
     deps.addMoney(-h.price, el); e.homes.push(i); e.home = i; refreshPlates(); deps.save();
-    deps.toast('SOLD', `${h.name} is yours, ${WHERE[i]}. Walk or drive there and go in by the front door.${first ? ' Het Hok becomes storage: +80 kg.' : ''}`, 5); return null;
+    deps.toast('SOLD', i === VILLA ? `${h.name} is yours, ${WHERE[i]}. Drive there: the <b>A10</b> to Knooppunt De Nieuwe Kaas, the <b>A4</b>, then the <b>A9</b>. Take afrit 3 and you are on your own drive.${first ? ' Het Hok becomes storage: +80 kg.' : ''}` : `${h.name} is yours, ${WHERE[i]}. Walk or drive there and go in by the front door.${first ? ' Het Hok becomes storage: +80 kg.' : ''}`, 6); return null;
   }
   function buyFurn(k, el) {
     const e = ensure(), it = FURN.find((f) => f.k === k), tier = e.home, row = it && itemFor(it, tier);
@@ -670,5 +685,5 @@ export function createWoning(deps) {
   function loaded() { ensure(); rooms.forEach((r, i) => furnish(i)); refreshPlates(); applyOutfit(); applyStation(); }
   const camFocus = (p) => { const r = rooms[inHome]; return new THREE.Vector3(r.ox * 0.55 + p.x * 0.45, 0, (r.oz - 0.6) * 0.55 + p.z * 0.45); };
   const camHeight = () => rooms[Math.max(0, inHome)].D * 1.1 + 4.2; // bigger rooms: the camera goes up a bit
-  return { hokStorage, driveHome, vanHomes, camHeight, camFocus, ensure, perk, update, html, bind, loaded, applyOutfit, inside: () => inHome >= 0, home: () => inHome, enterHome, leaveHome, pending, knackLevel, comfort, rooms, sleep, wear, buyHome, buyFurn };
+  return { VILLA, outOfHome, villaOwned: () => ensure().homes.includes(VILLA), hokStorage, driveHome, vanHomes, camHeight, camFocus, ensure, perk, update, html, bind, loaded, applyOutfit, inside: () => inHome >= 0, home: () => inHome, enterHome, leaveHome, pending, knackLevel, comfort, rooms, sleep, wear, buyHome, buyFurn };
 }
