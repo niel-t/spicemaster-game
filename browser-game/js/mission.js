@@ -2171,7 +2171,7 @@ export function initMission(ctx) {
       const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
       player.position.set(5.3, 0, -5.8); player.rotation.y = Math.PI; if (ctx.snapCam) ctx.snapCam(); // the camera starts at home, not gliding in from the level: transit's wide warm-up draw from out there uploaded half the town (boats, the far kade) for nothing
       setArea('KAASLAND · KIPKRUIDENKWARTIER'); hideScreen(); introBan = false; document.body.classList.remove('raid-intro'); for (const p of pops) p.el.remove(); pops.length = 0;
-      vigEl.style.opacity = flashEl.style.opacity = 0; flashEl._o = vigEl._b = null; bannerEl.style.opacity = 0; threatEl.style.display = bossEl.style.display = pulseEl.style.display = 'none'; bossKey = ''; threatK = -1; hud();
+      vigEl.style.opacity = flashEl.style.opacity = 0; flashEl._o = vigEl._b = null; bannerEl.style.opacity = 0; bannerT = 0; /* its timer only runs in a raid: time left over let the next device switch (onInputMode) draw it again on the street, for good */ threatEl.style.display = bossEl.style.display = pulseEl.style.display = 'none'; bossKey = ''; threatK = -1; hud();
       updateObjective(); if (ctx.save) ctx.save();
       VISIT = null; if (vis && vis.onOut) vis.onOut();
       { const r = root; setTimeout(() => freeLevel(r), 1500); } // the left level's GPU copies (see freeLevel)
