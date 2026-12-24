@@ -17,6 +17,7 @@ import { createPost, bootGfx } from './post.js';
 import { createLightPool } from './lightpool.js'; // the home areas light through a pool of 6 real point lights (perf audit A1)
 import { createFpsMeter } from './fpsmeter.js'; // ?fps=1: a frame meter for measuring on the tablet or a PC (off by default)
 import { LOW as RICH_LOW, klinker, asphalt as asphaltTex, surface, macro, clapTexture, hardsteen, decal, mergeStatic, kit, kitMat, blobGeo, rng, rippleNormal, roadWear } from './richtex.js'; // richer street surfaces, trees, roofs and street furniture
+import { meubelKit, setLow as meubelLow, boxGeo as mBox, CLOTH as M_CLOTH, JUTE as M_JUTE, CARD as M_CARD, PANEL as M_PANEL } from './meubel.js'; // bevelled furniture painted from one atlas (raids, shops, De Loods)
 import { tileMesh } from './tilesplit.js'; const STILE = 32; // (playtest F1) street-long kits cut into 32 m tiles: about what the camera sees across
 import { createAeroWorld } from './aeroworld.js'; // the Aero setting's 3D look: clear sky, glossy canal, glass shop signs
 import { bindAudio, horn as carHorn, crash as carCrash2 } from './carsound.js'; // real car horns and crash sounds
@@ -306,6 +307,7 @@ function tex(name, rx = 1, ry = 1) {
   t.anisotropy = 4;
   return (texCache[key] = t);
 }
+meubelLow(IS_PHONE); // phones: furniture without bevels, half the leaves
 const lam = (o) => new THREE.MeshLambertMaterial(o);
 function texN(name, rx = 1, ry = 1) {
   const key = 'N' + name + rx + 'x' + ry;
@@ -1288,8 +1290,7 @@ for (const x of [-9, -3]) box(2.4, 0.1, 0.25, lam({ color: 0xffffff, emissive: 0
 const backShelf = { meshes: [], sol: null }; // the first one makes way for the door into De Hal (js/loods.js)
 for (let i = 0; i < 2; i++) {
   const sx = -4.6 + i * 3.9, ms = []; // (fixed x: the first one makes way for De Hal's door at x -4.6)
-  ms.push(box(3.6, 0.08, 1.0, mat.wood, sx, 1.0, WH.z0 + 0.8, wh), box(3.6, 0.08, 1.0, mat.wood, sx, 2.1, WH.z0 + 0.8, wh));
-  for (let k = 0; k < 4; k++) ms.push(box(0.5, 0.6, 0.5, lam({ color: [0xb08a5a, 0x9a7a4a, 0xc0a070][k % 3] }), sx - 1.3 + k * 0.85, 1.35, WH.z0 + 0.8, wh));
+  { const SK = meubelKit(kit()); SK.at(sx, WH.z0 + 0.8, 0, () => SK.rack(3.6, { h: 2.1, d: 0.95, col: 0x8a5a30, wood: true, goods: [0xe8a020, 0xc8402e, 0x6a7a2a, 0xb98d5c], seed: 31 + i * 8 })); const sm = SK.build(); wh.add(sm); ms.push(sm); } // wooden racking with Pa's old stock on it
   const so = solid(sx - 1.8, sx + 1.8, WH.z0, WH.z0 + 1.35);
   if (i === 0) { backShelf.meshes = ms; backShelf.sol = so; }
 }
@@ -1303,7 +1304,7 @@ const kantoor = new THREE.Group(); scene.add(kantoor);
 const whZones = []; // { g, done() }: the outline of something still to come
 const whPaint = {}; // floor paint that moves with its machine
 {
-  const K = kit(), Y = 0xf2c31a, WHT = 0xf4f2ec, DADO = 0x3f8f86;
+  const K = meubelKit(kit()), Y = 0xf2c31a, WHT = 0xf4f2ec, DADO = 0x3f8f86;
   const liner = (KK) => (x0, z0, x1, z1, c = Y, w = 0.09) => KK.box(Math.abs(x1 - x0) + w, 0.012, Math.abs(z1 - z0) + w, c, (x0 + x1) / 2, 0.042, (z0 + z1) / 2);
   const rectOf = (ln) => (x0, z0, x1, z1, c, dash) => { if (!dash) { ln(x0, z0, x1, z0, c); ln(x0, z1, x1, z1, c); ln(x0, z0, x0, z1, c); ln(x1, z0, x1, z1, c); return; }
     for (let x = x0; x < x1 - 0.05; x += 0.5) { ln(x, z0, Math.min(x1, x + 0.28), z0, c); ln(x, z1, Math.min(x1, x + 0.28), z1, c); } for (let z = z0; z < z1 - 0.05; z += 0.5) { ln(x0, z, x0, Math.min(z1, z + 0.28), c); ln(x1, z, x1, Math.min(z1, z + 0.28), c); } };
@@ -1345,12 +1346,12 @@ const whPaint = {}; // floor paint that moves with its machine
   // ...and with De Hal built it is used (Tristan 2026-11-27): west of the new door a bay of racking can go up (the Voorraadrek,
   // js/loods.js bay 13), east of it the Naknikim get a koffiehoek: a counter with the machine, a little table, two stools
   ghost(() => !has('hal') || has('voorrek'), (r, s) => { r(-8.4, -8.45, -5.6, -7.3, WHT, true); s('VOORRAADREK', -7.0, -8.85, 2.2); });
-  { const g = new THREE.Group(), GK = kit(); wh.add(g);
+  { const g = new THREE.Group(), GK = meubelKit(kit()); wh.add(g);
     GK.box(1.25, 0.88, 0.52, 0xf4f2ec, -3.2, 0.44, -7.45); GK.box(1.31, 0.05, 0.58, 0x7a5a3a, -3.2, 0.905, -7.45); GK.box(1.2, 0.08, 0.02, 0x3a3e44, -3.2, 0.08, -7.18 - 0.0); // the counter, a wooden top
     GK.box(0.34, 0.5, 0.34, 0x2a2a2c, -3.55, 1.18, -7.42); GK.box(0.26, 0.12, 0.02, 0xd8202a, -3.55, 1.32, -7.24); GK.box(0.1, 0.05, 0.1, 0x8a8e94, -3.55, 1.0, -7.32); GK.cyl(0.04, 0.035, 0.08, 0xf4f2ec, -3.55, 0.97, -7.3, 10); // the machine and a cup under it
     for (const [dx, c] of [[-0.05, 0xf2c31a], [0.1, 0xf4f2ec], [0.25, 0x2f62b8]]) GK.cyl(0.04, 0.035, 0.09, c, -3.0 + dx, 0.975, -7.5, 10); GK.box(0.3, 0.2, 0.2, 0xb08a5a, -2.75, 1.03, -7.45); // mugs, a box of sugar
     GK.cyl(0.36, 0.36, 0.04, 0x7a5a3a, -3.15, 0.74, -8.6, 16); GK.cyl(0.05, 0.05, 0.72, 0x3a3e44, -3.15, 0.36, -8.6, 8); GK.cyl(0.24, 0.24, 0.03, 0x3a3e44, -3.15, 0.02, -8.6, 12); GK.cyl(0.045, 0.04, 0.09, 0xf4f2ec, -3.05, 0.805, -8.5, 10); // the table, a mug left on it
-    for (const dx of [-0.62, 0.62]) { GK.cyl(0.17, 0.17, 0.05, 0xd8202a, -3.15 + dx, 0.5, -8.6, 12); GK.cyl(0.03, 0.03, 0.5, 0x3a3e44, -3.15 + dx, 0.25, -8.6, 6); }
+    for (const dx of [-0.62, 0.62]) GK.at(-3.15 + dx, -8.6, 0, () => GK.stool({ h: 0.52, col: 0xd8202a }));
     stencil('KOFFIE', -3.15, -9.25, 1.1, '#f4f2ec', g);
     const m = GK.build(); if (m) { m.castShadow = true; g.add(m); }
     whZones.push({ g, done: () => !has('hal'), sols: [solid(-3.85, -2.55, -7.75, -7.15), solid(-3.95, -2.35, -8.95, -8.25)] }); }
@@ -1383,7 +1384,7 @@ const whPaint = {}; // floor paint that moves with its machine
   // (js/npcs.js SHOOKI_LOODS), two visitor chairs, the koffieautomaat, a filing cabinet and a plant. One kit mesh and one
   // glass mesh: two draw calls, culled with the rest of the interior while Eddy is outside (whCull).
   {
-    const O = OFFICE, OK = kit(), OG = kit(), PANEL = 0xeeebe2, ALU = 0xb4b8bc, KICK = 0x3a3e44, WOOD = 0xb88a5a, DARK = 0x2a2c30, GLASS = 0xcfe8f2;
+    const O = OFFICE, OK = meubelKit(kit()), OG = kit(), PANEL = 0xeeebe2, ALU = 0xb4b8bc, KICK = 0x3a3e44, WOOD = 0xb88a5a, DARK = 0x2a2c30, GLASS = 0xcfe8f2;
     // a run of partition from (x0, z0) to (x1, z1), straight along x or z
     const run = (x0, z0, x1, z1) => { const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = Math.abs(alongX ? x1 - x0 : z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, T = 0.08;
       const bx = (l, h, c, y, k = OK, t = T) => (alongX ? k.box(l, h, t, c, cx, y, cz) : k.box(t, h, l, c, cx, y, cz));
@@ -1395,10 +1396,10 @@ const whPaint = {}; // floor paint that moves with its machine
     OK.box(O.doorX1 - O.doorX0 + 0.14, 0.12, 0.12, ALU, (O.doorX0 + O.doorX1) / 2, 2.15, O.z1); OG.box(O.doorX1 - O.doorX0, O.h - 2.25, 0.03, GLASS, (O.doorX0 + O.doorX1) / 2, (2.21 + O.h) / 2, O.z1);
     OK.box(0.05, 2.08, 1.0, ALU, O.doorX0 + 0.06, 1.05, O.z1 - 0.55); OK.box(0.06, 0.04, 0.16, DARK, O.doorX0 + 0.11, 1.0, O.z1 - 0.95);
     // the floor inside: grey carpet tiles over the concrete, Oma's kilim on top (it moved in from the old painted corner)
-    OK.box(O.x1 - O.x0 - 0.3, 0.012, O.z1 - O.z0 - 0.3, 0x6a6e74, (O.x0 + O.x1) / 2, 0.038, (O.z0 + O.z1) / 2);
-    OK.box(4.4, 0.02, 2.5, 0x9a2a2a, -10.8, 0.048, -19.0); OK.box(4.0, 0.022, 2.1, 0xc8a05a, -10.8, 0.05, -19.0); OK.box(3.4, 0.024, 1.5, 0x7a1f24, -10.8, 0.052, -19.0); for (const dx of [-1.2, 0, 1.2]) OK.box(0.5, 0.026, 0.5, 0xe8d8b0, -10.8 + dx, 0.054, -19.0, Math.PI / 4);
+    OK.box(O.x1 - O.x0 - 0.3, 0.012, O.z1 - O.z0 - 0.3, 0x6a6e74, (O.x0 + O.x1) / 2, 0.038, (O.z0 + O.z1) / 2, 0, 0, 0, M_CLOTH);
+    OK.box(4.4, 0.02, 2.5, 0x9a2a2a, -10.8, 0.048, -19.0, 0, 0, 0, M_CLOTH); OK.box(4.0, 0.022, 2.1, 0xc8a05a, -10.8, 0.05, -19.0, 0, 0, 0, M_CLOTH); OK.box(3.4, 0.024, 1.5, 0x7a1f24, -10.8, 0.052, -19.0, 0, 0, 0, M_CLOTH); for (const dx of [-1.2, 0, 1.2]) { OK.box(0.62, 0.026, 0.62, 0xc8a05a, -10.8 + dx, 0.0535, -19.0, Math.PI / 4, 0, 0, M_CLOTH); OK.box(0.5, 0.026, 0.5, 0xe8d8b0, -10.8 + dx, 0.0555, -19.0, Math.PI / 4, 0, 0, M_CLOTH); OK.box(0.2, 0.026, 0.2, 0x2a5a4a, -10.8 + dx, 0.0575, -19.0, Math.PI / 4, 0, 0, M_CLOTH); }
     // the pin board (Inrichten: js/inrichten.js) over Eddy's desk, the clock
-    OK.box(1.7, 1.0, 0.05, 0xb08a5a, -9.1, 1.9, WH.z0 + 0.19); OK.box(1.8, 0.07, 0.07, 0x5a3a22, -9.1, 2.42, WH.z0 + 0.2); for (const [dx, dy, c] of [[-0.5, 0.2, 0xf4f2ec], [0.1, 0.25, 0xffe08a], [0.5, -0.1, 0xf4f2ec], [-0.2, -0.25, 0xff9a8a], [0.55, 0.3, 0x9ad0ff]]) OK.box(0.3, 0.36, 0.01, c, -9.1 + dx, 1.9 + dy, WH.z0 + 0.225);
+    OK.box(1.7, 1.0, 0.05, 0xb08a5a, -9.1, 1.9, WH.z0 + 0.19, 0, 0, 0, M_JUTE); OK.box(1.8, 0.07, 0.07, 0x5a3a22, -9.1, 2.42, WH.z0 + 0.2); for (const [dx, dy, c] of [[-0.5, 0.2, 0xf4f2ec], [0.1, 0.25, 0xffe08a], [0.5, -0.1, 0xf4f2ec], [-0.2, -0.25, 0xff9a8a], [0.55, 0.3, 0x9ad0ff]]) OK.box(0.3, 0.36, 0.01, c, -9.1 + dx, 1.9 + dy, WH.z0 + 0.225);
     OK.cyl(0.24, 0.24, 0.05, 0xf4f2ec, -10.9, 2.55, WH.z0 + 0.19, 18, Math.PI / 2); OK.cyl(0.27, 0.27, 0.03, 0x1a1a1a, -10.9, 2.55, WH.z0 + 0.175, 18, Math.PI / 2); OK.box(0.02, 0.17, 0.01, 0x1a1a1a, -10.9, 2.62, WH.z0 + 0.225); OK.box(0.12, 0.02, 0.01, 0x1a1a1a, -10.85, 2.55, WH.z0 + 0.225);
     // Shooki's desk: a cheap beech one with two phones, a laptop, papers and the shoarma he did not finish
     const SD = { x: -12.4, z: -19.7 };
@@ -1411,8 +1412,7 @@ const whPaint = {}; // floor paint that moves with its machine
     // office chairs: a swivel one for Shooki (back to the wall, facing the room), two visitor chairs in front of his desk
     OK.box(0.5, 0.08, 0.48, DARK, SD.x, 0.45, -20.45); OK.box(0.46, 0.55, 0.06, DARK, SD.x, 0.78, -20.69); OK.cyl(0.03, 0.03, 0.36, 0x8a8e94, SD.x, 0.24, -20.45, 6);
     for (let k = 0; k < 5; k++) { const a = k * 1.2566; OK.box(0.05, 0.04, 0.3, 0x8a8e94, SD.x + Math.sin(a) * 0.14, 0.06, -20.45 + Math.cos(a) * 0.14, a); }
-    const visitor = (x, z) => { OK.box(0.44, 0.05, 0.42, 0xc2412d, x, 0.45, z); OK.box(0.42, 0.38, 0.04, 0xc2412d, x, 0.68, z + 0.2, 0, 0.1);
-      for (const [lx, lz] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]) OK.box(0.025, 0.45, 0.025, DARK, x + lx, 0.225, z + lz);
+    const visitor = (x, z) => { OK.at(x, z, Math.PI, () => OK.chair({ metal: true, col: 0x3a3e44, seat: 0xc2412d }));
       solid(x - 0.24, x + 0.24, z - 0.24, z + 0.24); };
     visitor(-12.85, -18.7); visitor(-11.95, -18.7); // (backs to the door, facing Shooki)
     // de koffieautomaat: a bean-to-cup machine on a low cabinet against the west wall, mugs, a red bag of Douwe Kaasberts
@@ -1424,7 +1424,7 @@ const whPaint = {}; // floor paint that moves with its machine
     solid(WH.x0 + 0.15, WH.x0 + 0.75, CF.z - 0.63, CF.z + 0.63);
     // a filing cabinet next to Eddy's desk, a big plant in the corner, a framed photo of Pa on the west wall
     OK.box(0.5, 1.3, 0.55, 0x8a8f94, -10.35, 0.65, -20.5); for (let i = 0; i < 3; i++) OK.box(0.3, 0.04, 0.03, 0x3a3e44, -10.35, 0.3 + i * 0.42, -20.21); solid(-10.62, -10.08, -20.8, -20.2);
-    OK.cyl(0.22, 0.17, 0.42, 0xc8643a, WH.x0 + 0.45, 0.21, WH.z0 + 0.45, 10); for (let k = 0; k < 7; k++) { const a = k * 0.9; OK.box(0.16, 0.9, 0.04, 0x3f7a3a, WH.x0 + 0.45 + Math.sin(a) * 0.1, 0.85 + (k % 3) * 0.12, WH.z0 + 0.45 + Math.cos(a) * 0.1, a, 0.3 * Math.cos(a), 0.3 * Math.sin(a)); } solid(WH.x0 + 0.2, WH.x0 + 0.7, WH.z0 + 0.15, WH.z0 + 0.7);
+    OK.at(WH.x0 + 0.47, WH.z0 + 0.47, 0.4, () => OK.plant({ kind: 2, h: 1.6, r: 0.24, pot: 0xc8643a, seed: 5 })); solid(WH.x0 + 0.2, WH.x0 + 0.7, WH.z0 + 0.15, WH.z0 + 0.7);
     OK.box(0.04, 0.6, 0.5, 0x5a3a22, WH.x0 + 0.18, 1.75, -19.9); OK.box(0.01, 0.5, 0.4, 0xd8c8a0, WH.x0 + 0.205, 1.75, -19.9);
     const om = OK.build(); if (om) { om.receiveShadow = true; kantoor.add(om); }
     const og = OG.build(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.2, roughness: 0.08, metalness: 0.1, depthWrite: false })); if (og) { og.castShadow = og.receiveShadow = false; og.renderOrder = 2; kantoor.add(og); }
@@ -2020,29 +2020,32 @@ const junkDefs = [
 const JUNK_FOOT = { doner: [0.48, -0.49, 0.48], fryer: [0.53, -0.41, 0.41], griddle: [0.73, -0.43, 0.43], fridge: [0.83, -0.43, 0.43], buckets: [0.73, -0.25, 0.37], oven: [0.63, -0.55, 0.55] }; // half-width, back, front
 function buildJunk(d) {
   const g = new THREE.Group(); g.position.set(d.x, 0, d.z); scene.add(g);
+  const J = meubelKit(kit()), ST = 0xb8bfc4, SD = 0x8e969c, DK = 0x26282c, RUST = 0x8a4a22; // Pa's old kitchen, worn but recognisable (js/meubel.js)
+  const feet = (hx, z0, z1) => { for (const x of [-hx, hx]) for (const z of [z0, z1]) J.cyl(0.03, 0.02, 0.1, DK, x, 0.05, z, 8); };
+  const grime = (x, y, z, w, h) => J.box(w, h, 0.004, RUST, x, y, z, 0, 0, 0, 0);
   if (d.id === 'doner') {
-    box(0.9, 0.12, 0.9, mat.steel, 0, 0.06, 0, g); box(0.9, 1.9, 0.12, mat.steel, 0, 1.0, -0.4, g);
-    cyl(0.03, 0.03, 1.9, mat.steel, 0, 1.0, 0, g, 6);
-    cyl(0.2, 0.3, 1.1, lam({ color: 0x8a4a22, flatShading: true }), 0, 1.0, 0, g, 9);
-    box(0.7, 1.2, 0.05, lam({ color: 0xff5a22, emissive: 0x401000 }), 0, 1.0, -0.33, g, false);
+    J.box(0.9, 0.1, 0.9, ST, 0, 0.1, 0); feet(0.38, -0.38, 0.38); J.turn([[0, 0.06], [0.33, 0.06], [0.38, 0.09], [0.4, 0.09], [0.37, 0], [0, 0]], SD, 0, 0.16, 0, 24); J.box(0.9, 1.85, 0.12, ST, 0, 1.02, -0.4); for (const x of [-0.42, 0.42]) J.box(0.05, 1.7, 0.24, SD, x, 1.0, -0.24, x * -0.7); J.box(0.92, 0.14, 0.5, ST, 0, 1.97, -0.2);
+    J.cyl(0.018, 0.018, 1.8, ST, 0, 1.05, 0, 8); J.cyl(0.09, 0.09, 0.1, DK, 0, 1.88, 0, 14); J.turn([[0, 1.68], [0.12, 1.68], [0.2, 1.6], [0.27, 1.44], [0.25, 1.36], [0.29, 1.28], [0.265, 1.17], [0.28, 1.06], [0.24, 0.96], [0.245, 0.84], [0.2, 0.72], [0.19, 0.56], [0.13, 0.48], [0, 0.46]], 0x8a4a22, 0, 0, 0, 18, 7); for (let i = 0; i < 14; i++) { const a = i * 2.4; J.box(0.1, 0.2, 0.02, i % 3 ? 0x6a3216 : 0xb06a34, Math.sin(a) * 0.25, 0.75 + (i % 7) * 0.12, Math.cos(a) * 0.25, a, 0, 0, 0); } // the forgotten roll
+    for (let i = 0; i < 4; i++) { J.box(0.62, 0.2, 0.03, DK, 0, 0.6 + i * 0.28, -0.325); box(0.56, 0.13, 0.012, lam({ color: 0xff5a22, emissive: 0x401000 }), 0, 0.6 + i * 0.28, -0.305, g, false); } for (let i = 0; i < 4; i++) J.cyl(0.03, 0.03, 0.03, DK, 0.46, 0.55 + i * 0.2, -0.25, 10, 0, 0, Math.PI / 2); grime(0.2, 0.1, 0.452, 0.3, 0.05);
   } else if (d.id === 'fryer') {
-    box(1.0, 0.95, 0.75, mat.steel, 0, 0.48, 0, g);
-    box(0.85, 0.02, 0.6, lam({ color: 0x8a6a1a }), 0, 0.97, 0, g, false);
-    for (const x of [-0.22, 0.22]) { box(0.36, 0.25, 0.5, lam({ color: 0x777777, wireframe: true }), x, 1.1, 0, g, false); box(0.05, 0.05, 0.4, mat.black, x, 1.2, 0.45, g, false); }
+    feet(0.42, -0.3, 0.3); J.box(1.0, 0.82, 0.75, ST, 0, 0.5, 0); for (const x of [-0.25, 0.25]) { J.box(0.45, 0.5, 0.03, ST, x, 0.42, 0.375, 0, 0, 0, M_PANEL); J.cyl(0.012, 0.012, 0.22, DK, x + (x < 0 ? 0.16 : -0.16), 0.48, 0.42, 8); J.cyl(0.035, 0.035, 0.03, 0xc8202a, x, 0.78, 0.385, 12, Math.PI / 2); }
+    J.box(1.02, 0.05, 0.1, ST, 0, 0.935, 0.33); J.box(1.02, 0.3, 0.06, ST, 0, 1.06, -0.36); for (const x of [-0.5, 0, 0.5]) J.box(0.05, 0.05, 0.6, ST, x * 0.98, 0.935, 0); J.box(0.9, 0.02, 0.58, 0x8a6414, 0, 0.918, 0, 0, 0, 0, 0);
+    for (const x of [-0.24, 0.24]) { for (let q = 0; q < 6; q++) { J.box(0.008, 0.2, 0.44, SD, x - 0.16 + q * 0.064, 1.04, -0.02); J.box(0.34, 0.008, 0.008, SD, x, 0.96 + q * 0.035, 0.2); } J.box(0.34, 0.012, 0.44, SD, x, 0.95, -0.02); J.box(0.35, 0.02, 0.02, ST, x, 1.15, 0.2); J.box(0.35, 0.02, 0.02, ST, x, 1.15, -0.24); J.cyl(0.018, 0.018, 0.36, DK, x, 1.2, 0.4, 8, Math.PI / 2 - 0.25); } grime(-0.3, 0.2, 0.392, 0.2, 0.12);
   } else if (d.id === 'griddle') {
-    box(1.4, 0.85, 0.8, mat.steel, 0, 0.43, 0, g); box(1.35, 0.06, 0.75, lam({ color: 0x2a2624 }), 0, 0.89, 0, g);
-    box(0.2, 0.25, 0.25, lam({ color: 0x8a3a1a }), 0.5, 0.9, 0.1, g);
+    feet(0.6, -0.32, 0.32); J.box(1.4, 0.72, 0.8, ST, 0, 0.46, 0); for (const x of [-0.35, 0.35]) J.box(0.64, 0.42, 0.03, ST, x, 0.36, 0.4, 0, 0, 0, M_PANEL); for (let i = 0; i < 4; i++) { J.cyl(0.04, 0.04, 0.04, DK, -0.45 + i * 0.3, 0.7, 0.415, 12, Math.PI / 2); J.box(0.01, 0.03, 0.05, 0xf4efe2, -0.45 + i * 0.3, 0.71, 0.42); }
+    J.box(1.36, 0.06, 0.74, 0x2a2624, 0, 0.87, 0, 0, 0, 0, 0); J.box(1.4, 0.16, 0.04, ST, 0, 0.94, -0.38); for (const x of [-0.69, 0.69]) J.box(0.04, 0.12, 0.76, ST, x, 0.92, 0); for (const [x, z, w] of [[-0.5, 0.1, 0.3], [0.1, -0.2, 0.42], [0.42, 0.2, 0.2]]) J.box(w, 0.004, w * 0.6, RUST, x, 0.902, z, x, 0, 0, 0); J.box(0.14, 0.01, 0.1, ST, -0.1, 0.91, 0.12, 0.5); J.cyl(0.014, 0.014, 0.24, 0x5a3a22, -0.02, 0.94, 0.28, 8, 1.2, 0.5); J.box(0.2, 0.2, 0.22, 0x8a3a1a, 0.5, 1.0, -0.12, 0.3, 0, 0, M_CARD);
   } else if (d.id === 'fridge') {
-    box(1.6, 0.8, 0.8, mat.steel, 0, 0.4, 0, g);
-    const gl = box(1.55, 0.6, 0.75, new THREE.MeshPhongMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.35, shininess: 100 }), 0, 1.1, 0, g, false);
-    for (let i = 0; i < 3; i++) box(0.35, 0.12, 0.3, lam({ color: [0xd06040, 0x80a040, 0xe0d0a0][i] }), -0.45 + i * 0.45, 0.9, 0, g);
+    J.box(1.5, 0.08, 0.7, DK, 0, 0.04, 0); J.box(1.6, 0.74, 0.8, 0xe8e6de, 0, 0.45, 0); J.box(1.5, 0.3, 0.03, 0xc8202a, 0, 0.58, 0.395); for (let i = 0; i < 9; i++) J.box(1.3, 0.012, 0.03, DK, 0, 0.16 + i * 0.024, 0.395); J.box(1.56, 0.04, 0.76, ST, 0, 0.83, 0); for (const x of [-0.77, 0.77]) for (const z of [-0.36, 0.36]) J.box(0.035, 0.6, 0.035, ST, x, 1.12, z); J.box(1.6, 0.045, 0.8, ST, 0, 1.43, 0);
+    box(1.52, 0.56, 0.72, new THREE.MeshPhongMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.26, shininess: 100 }), 0, 1.12, 0, g, false);
+    for (let i = 0; i < 4; i++) { J.box(0.33, 0.07, 0.52, ST, -0.55 + i * 0.367, 0.885, 0); for (let q = 0; q < 6; q++) J.turn([[0, 0.07], [0.05, 0.055], [0.07, 0], [0, 0]], [0xd06040, 0x80a040, 0xe0d0a0, 0xa83a2a][i], -0.62 + i * 0.367 + (q % 2) * 0.13, 0.91, -0.16 + Math.floor(q / 2) * 0.16, 8); } J.turn([[0, 0.006], [0.2, 0.004], [0.26, 0], [0, 0]], 0x4a6a7a, 0.5, 0.032, 0.5, 14); // it leaks a bit
   } else if (d.id === 'buckets') {
-    for (let i = 0; i < 6; i++) { const c = cyl(0.22, 0.19, 0.42, lam({ color: 0xf2f2ee }), (i % 3) * 0.48 - 0.48, 0.21 + Math.floor(i / 3) * 0.42, (i % 2) * 0.12, g, 10); }
-    for (let i = 0; i < 3; i++) box(0.3, 0.08, 0.02, lam({ color: [0xd03020, 0x30a040, 0xe0c020][i] }), (i % 3) * 0.48 - 0.48, 0.25, 0.22, g, false);
+    const pail = (x, y, z, i) => { J.turn([[0, 0.4], [0.215, 0.4], [0.232, 0.385], [0.232, 0.355], [0.218, 0.35], [0.185, 0], [0, 0]], 0xf2f0e8, x, y, z, 20); J.box(0.2, 0.17, 0.012, [0xd03020, 0x30a040, 0xe0c020][i % 3], x, y + 0.2, z + 0.205, 0, -0.08); J.box(0.14, 0.04, 0.014, 0xf4efe2, x, y + 0.23, z + 0.209, 0, -0.08); J.turn([[0, 0.012], [0.12, 0.012], [0.13, 0], [0, 0]], 0xdedace, x, y + 0.4, z, 16); };
+    for (let i = 0; i < 6; i++) pail((i % 3) * 0.48 - 0.48, Math.floor(i / 3) * 0.41, (i % 2) * 0.12, i); J.turn([[0, 0.012], [0.12, 0.012], [0.2, 0], [0, 0]], 0xf0ead0, 0.2, 0.03, 0.34, 14);
   } else if (d.id === 'oven') {
-    box(1.2, 1.1, 1.0, mat.steel, 0, 0.55, 0, g); box(0.8, 0.35, 0.05, lam({ color: 0x1a1a1a, emissive: 0x401000 }), 0, 0.65, 0.51, g, false);
-    cyl(0.12, 0.12, 0.8, mat.steel, 0.35, 1.5, -0.3, g, 8);
+    feet(0.5, -0.4, 0.4); J.box(1.2, 1.0, 1.0, ST, 0, 0.6, 0); J.box(0.96, 0.5, 0.04, SD, 0, 0.66, 0.5); box(0.76, 0.3, 0.05, lam({ color: 0x1a1a1a, emissive: 0x401000 }), 0, 0.66, 0.51, g, false); J.cyl(0.018, 0.018, 0.8, DK, 0, 0.94, 0.56, 8, 0, 0, Math.PI / 2); for (const x of [-0.38, 0.38]) J.box(0.03, 0.03, 0.08, DK, x, 0.94, 0.53);
+    for (let i = 0; i < 3; i++) J.cyl(0.04, 0.04, 0.04, i ? DK : 0xc8202a, -0.3 + i * 0.3, 0.28, 0.51, 12, Math.PI / 2); J.box(1.24, 0.04, 1.04, SD, 0, 1.12, 0); J.box(0.7, 0.02, 0.5, DK, -0.15, 1.145, 0.12); for (let i = 0; i < 3; i++) J.turn([[0, 0.02], [0.1, 0.015], [0.13, 0], [0, 0]], 0xd8a868, -0.32 + i * 0.2, 1.155 + (i % 2) * 0.01, 0.1 + (i % 2) * 0.1, 14); J.cyl(0.12, 0.12, 0.8, ST, 0.35, 1.5, -0.3, 16); J.cyl(0.16, 0.16, 0.04, SD, 0.35, 1.16, -0.3, 16); J.turn([[0, 0.12], [0.18, 0.02], [0.18, 0], [0, 0]], SD, 0.35, 1.93, -0.3, 16); grime(-0.4, 0.2, 0.503, 0.25, 0.1);
   }
+  { const jm = J.build(); if (jm) g.add(jm); }
   const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.3), lam({ map: signTex([{ t: 'FOR SALE', size: 54 }], '#ffd36b', '#7a1a14', 256, 128), side: THREE.DoubleSide }));
   tag.position.set(0, 2.2, 0.2); tag.visible = false; g.add(tag);
   d.group = g; d.tag = tag; const [hx, z0, z1] = JUNK_FOOT[d.id] || [0.8, -0.55, 0.55]; d.solid = solid(d.x - hx, d.x + hx, d.z + z0, d.z + z1); // the footprint you see, plus 3 cm: a 1.6 × 1.1 box on everything snagged Eddy (playtest 2026-12-06)
@@ -2051,23 +2054,27 @@ function buildJunk(d) {
 junkDefs.forEach(buildJunk);
 // desk with the Kaasdows XL PC
 const desk = new THREE.Group(); desk.position.set(-8.8, 0, -19.6); scene.add(desk);
-box(2.4, 0.08, 1.0, mat.wood, 0, 0.78, 0, desk); for (const [x, z] of [[-1.1, -0.42], [1.1, -0.42], [-1.1, 0.42], [1.1, 0.42]]) box(0.07, 0.78, 0.07, mat.wood, x, 0.39, z, desk);
-const beige = lam({ color: 0xd8d0b8 });
-box(0.62, 0.52, 0.55, beige, 0, 1.12, -0.12, desk); box(0.45, 0.12, 0.3, beige, 0, 0.86, -0.12, desk);
+{ const DK = meubelKit(kit()), OAK = 0x9a6636, OD = 0x6e4522; // Pa's old oak desk: a drawer pedestal on the right, a modesty panel, and what lies on it
+  DK.box(2.4, 0.06, 1.0, OAK, 0, 0.79, 0); DK.box(2.3, 0.05, 0.9, OD, 0, 0.74, 0); DK.box(0.56, 0.68, 0.86, OAK, 0.86, 0.38, 0); DK.box(0.5, 0.05, 0.8, 0x2a2c30, 0.86, 0.03, 0); for (let i = 0; i < 3; i++) { DK.box(0.48, 0.19, 0.03, OAK, 0.86, 0.17 + i * 0.215, 0.435, 0, 0, 0, M_PANEL); DK.box(0.14, 0.02, 0.03, 0xd8b04a, 0.86, 0.19 + i * 0.215, 0.46); }
+  for (const z of [-0.42, 0.42]) DK.leg(-1.1, z, 0.74, OD, 0.045); DK.box(1.7, 0.4, 0.03, OD, -0.25, 0.52, -0.42);
+  for (let i = 0; i < 4; i++) DK.box(0.21, 0.007, 0.29, 0xf6f4ee, -0.82 + i * 0.012, 0.826 + i * 0.008, 0.12, i * 0.13, 0, 0, 0); DK.box(0.3, 0.05, 0.22, 0x8a2a24, -0.86, 0.845, -0.26, 0.2); DK.box(0.27, 0.04, 0.2, 0x2a5a4a, -0.85, 0.89, -0.26, 0.05); DK.mug(-0.5, 0.82, 0.16, 0xe8a020); DK.box(0.34, 0.012, 0.28, 0x2a5a9a, 0.55, 0.826, 0.28); DK.turn([[0, 0.035], [0.02, 0.033], [0.034, 0.018], [0.034, 0], [0, 0]], 0xd8d0b8, 0.55, 0.832, 0.28, 10);
+  DK.turn([[0, 0.03], [0.09, 0.03], [0.1, 0], [0, 0]], 0x1f5a3a, 0.98, 0.82, -0.25, 16); DK.cyl(0.012, 0.012, 0.34, 0xd8b04a, 0.98, 1.0, -0.25, 8); DK.turn([[0, 0.1], [0.05, 0.1], [0.13, 0], [0.12, 0], [0, 0.09]], 0x1f6a44, 0.98, 1.14, -0.22, 16); // the green desk lamp
+  DK.at(0, 1.05, Math.PI, () => { for (let k = 0; k < 5; k++) { const a = k * 1.2566; DK.box(0.05, 0.035, 0.3, 0x5a5e64, Math.sin(a) * 0.14, 0.07, Math.cos(a) * 0.14, a); DK.cyl(0.028, 0.028, 0.04, 0x1a1a1c, Math.sin(a) * 0.28, 0.03, Math.cos(a) * 0.28, 8, Math.PI / 2, a); } DK.cyl(0.028, 0.028, 0.38, 0x5a5e64, 0, 0.27, 0, 10);
+    DK.geo(mBox(0.56, 0.1, 0.54, M_CLOTH, 0, 0.035), 0x3a3e46, 0, 0.5, 0); DK.geo(mBox(0.5, 0.62, 0.09, M_CLOTH, 1, 0.035), 0x3a3e46, 0, 0.9, -0.28, -0.12); for (const x of [-0.3, 0.3]) { DK.box(0.05, 0.03, 0.3, 0x1a1a1c, x, 0.7, -0.02); DK.box(0.03, 0.2, 0.04, 0x5a5e64, x, 0.6, -0.08); } });
+  desk.add(DK.build()); }
+{ const PK = meubelKit(kit()), BG = 0xd8d0b8; PK.box(0.62, 0.5, 0.2, BG, 0, 1.12, 0.05, 0, 0, 0, 0); PK.box(0.54, 0.42, 0.34, BG, 0, 1.12, -0.2, 0, 0, 0, 0); PK.box(0.53, 0.43, 0.02, 0x4a4a44, 0, 1.135, 0.147); PK.box(0.06, 0.02, 0.01, 0x60e060, 0.22, 0.895, 0.152); for (let i = 0; i < 6; i++) PK.box(0.4, 0.006, 0.02, 0x8a8470, 0, 1.333, -0.32 + i * 0.045); PK.turn([[0, 0.08], [0.14, 0.08], [0.2, 0], [0, 0]], BG, 0, 0.82, -0.1, 18); // the tube monitor on its foot, vents on top
+  PK.box(0.62, 0.022, 0.24, BG, 0, 0.835, 0.32, 0, 0.05); for (let r = 0; r < 4; r++) for (let k = 0; k < 11; k++) if (!IS_PHONE || k < 1) PK.box(IS_PHONE ? 0.56 : 0.042, 0.014, 0.04, !IS_PHONE && (k === 0 || k === 10) ? 0xb8b09a : 0xece6d4, IS_PHONE ? 0 : -0.26 + k * 0.052, 0.851 - r * 0.002, 0.25 + r * 0.05, 0, 0.05); desk.add(PK.build()); }
 const screenTex = canvasTex(128, 96, (g) => { const sky = g.createLinearGradient(0, 0, 0, 84); sky.addColorStop(0, '#2a6ad8'); sky.addColorStop(1, '#a9d0ff'); g.fillStyle = sky; g.fillRect(0, 0, 128, 84); // Kaasdows XL: sky, a green polder, the blue taskbar
   g.fillStyle = '#4fa83a'; g.beginPath(); g.moveTo(0, 70); g.quadraticCurveTo(50, 52, 128, 66); g.lineTo(128, 84); g.lineTo(0, 84); g.fill(); g.fillStyle = '#2663e0'; g.fillRect(0, 84, 128, 12); g.fillStyle = '#3fae3f'; g.fillRect(0, 84, 30, 12);
   g.fillStyle = '#fff'; g.font = 'bold 13px Arial'; g.fillText('Kaasdows XL', 26, 40); for (let i = 0; i < 3; i++) { g.fillStyle = ['#ff9a2e', '#f6c12a', '#3b8de0'][i]; g.fillRect(8, 8 + i * 22, 12, 12); } });
 const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.38), lam({ map: screenTex, emissive: 0x1a3a7a, emissiveMap: screenTex }));
 screen.position.set(0, 1.14, 0.16); desk.add(screen);
-box(0.6, 0.04, 0.22, beige, 0, 0.84, 0.3, desk);
-box(0.6, 0.08, 0.6, lam({ color: 0x333338 }), 0, 0.5, 1.0, desk); box(0.6, 0.7, 0.08, lam({ color: 0x333338 }), 0, 0.9, 1.3, desk);
 const pcGlow = new THREE.PointLight(0x5ad0d0, 0.8, 4); pcGlow.position.set(0, 1.3, 0.8); desk.add(pcGlow);
 solid(-10.05, -7.55, -20.15, -19.05);
 // mixing table (appears after buying)
 const mixTable = new THREE.Group(); mixTable.position.set(-4.6, 0, -12.6); mixTable.visible = false; scene.add(mixTable);
-box(2.6, 0.08, 1.3, mat.steel, 0, 0.92, 0, mixTable); for (const [x, z] of [[-1.2, -0.55], [1.2, -0.55], [-1.2, 0.55], [1.2, 0.55]]) box(0.07, 0.92, 0.07, mat.steel, x, 0.46, z, mixTable);
+{ const TK = meubelKit(kit()); TK.prep(2.6, { h: 0.96, d: 1.28, seed: 4, bare: true }); TK.at(-2.92, -0.3, 0, () => { for (let i = 0; i < 4; i++) { const x = (i % 2) * 0.55 - 0.28, y = Math.floor(i / 2) * 0.34; TK.geo(mBox(0.52, 0.34, 0.44, M_JUTE, i, 0.07), i % 2 ? 0xc8a878 : 0xb8945c, x, y + 0.17, 0, 0, (i - 1.5) * 0.06); TK.box(0.26, 0.13, 0.01, [0xc8402e, 0xe8a020, 0x6a7a2a, 0x8a5a2a][i], x, y + 0.18, 0.224); } for (let i = 0; i < 2; i++) TK.geo(mBox(0.52, 0.3, 0.42, M_JUTE, i + 2, 0.07), 0xc0a068, i * 0.5 - 0.24, 0.82, 0.01, 0, 0.12 - i * 0.2); }); mixTable.add(TK.build()); } // a steel work table and the three sacks' worth of jute beside it
 const spiceInBowl = dressTable(mixTable, lam({ color: 0xc8641e })); // (2026-12-06) a bench scale and a weighing bowl, no more big mixing bowl and paddle
-for (let i = 0; i < 4; i++) box(0.5, 0.7, 0.4, lam({ color: 0xc8b48a }), -3.2 + (i % 2) * 0.55, 0.35 + Math.floor(i / 2) * 0.7, -0.3, mixTable);
 let mixSolid = null;
 // the table top and the stack of sacks beside it, each as big as it looks: one 4.8 × 1.6 box over both (and the empty floor between them) snagged Eddy (playtest 2026-12-06)
 const mixSolids = () => [solid(-5.95, -3.25, -13.3, -11.9), solid(-8.08, -6.97, -13.18, -12.72)];

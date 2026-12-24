@@ -37,6 +37,7 @@ import { mk } from './buurtfolk.js';
 import { BLENDS, INGREDIENTS, blendOpenSt, ingOpen } from './economy.js';
 import { transit } from './transit.js';
 import { K } from './schaal.js';
+import { meubelKit, look, WOOD, PLAIN } from './meubel.js'; // bevelled furniture, plants and goods, painted from one atlas
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const fmt = (n) => `W ${Math.round(n).toLocaleString('nl-NL')}`;
@@ -199,22 +200,22 @@ export function createBinnen(deps) {
   // ---------------------------------------------------------------- the shell and the dressing
   function build(style) {
     if (rooms[style]) return rooms[style];
-    const D = ST[style], g = new THREE.Group(); g.visible = false; scene.add(g); const Kt = deps.kit(), hw = RW / 2, hd = RD / 2, B = (...a) => Kt.box(...a), C = (...a) => Kt.cyl(...a);
-    const plank = D.floor[0] === D.floor[1];
-    for (let i = 0; i < RW; i++) for (let k = 0; k < RD; k++) B(1, 0.04, 1, plank ? D.floor[0] + ((i * 7 + k * 3) % 5) * 0x030202 : (i + k) % 2 ? D.floor[0] : D.floor[1], -hw + 0.5 + i, 0.02, -hd + 0.5 + k);
+    const D = ST[style], g = new THREE.Group(); g.visible = false; scene.add(g); const Kt = meubelKit(deps.kit()), hw = RW / 2, hd = RD / 2, B = (...a) => Kt.box(...a), C = (...a) => Kt.cyl(...a);
+    const plank = D.floor[0] === D.floor[1], fk = (plank && style !== 'kantoor') || look(D.floor[0]) === WOOD ? WOOD : PLAIN, wk = look(D.wall) === WOOD ? WOOD : PLAIN; // boards or tiles; plaster or panelling, never the steel a grey would get
+    for (let i = 0; i < RW; i++) for (let k = 0; k < RD; k++) B(1, 0.04, 1, plank ? D.floor[0] + ((i * 7 + k * 3) % 5) * 0x030202 : (i + k) % 2 ? D.floor[0] : D.floor[1], -hw + 0.5 + i, 0.02, -hd + 0.5 + k, 0, 0, 0, fk);
     if (plank) for (let k = 0; k <= RD; k++) B(RW, 0.042, 0.02, 0x3a2412, 0, 0.022, -hd + k);
-    B(RW, RH, 0.15, D.wall, 0, RH / 2, -hd); B(0.15, RH, RD, D.wall, -hw, RH / 2, 0); B(0.15, RH, RD, D.wall, hw, RH / 2, 0); // walls; the front stays open to the camera
+    B(RW, RH, 0.15, D.wall, 0, RH / 2, -hd, 0, 0, 0, wk); B(0.15, RH, RD, D.wall, -hw, RH / 2, 0, 0, 0, 0, wk); B(0.15, RH, RD, D.wall, hw, RH / 2, 0, 0, 0, 0, wk); // walls; the front stays open to the camera
     B(RW, 0.9, 0.04, D.band, 0, 0.45, -hd + 0.09); B(0.04, 0.9, RD, D.band, -hw + 0.09, 0.45, 0); B(0.04, 0.9, RD, D.band, hw - 0.09, 0.45, 0); // the lambrisering
     B(RW, 0.12, 0.2, 0x3a2412, 0, RH - 0.06, -hd + 0.1); for (const x of [-hw + 0.1, hw - 0.1]) B(0.2, 0.12, RD, 0x3a2412, x, RH - 0.06, 0);
     for (const [x0, x1] of [[-hw, DOOR.x - 0.7], [DOOR.x + 0.7, hw]]) B(x1 - x0, 0.45, 0.14, D.wall, (x0 + x1) / 2, 0.22, hd); // the low cutaway front, door gap in it
     B(1.2, 0.03, 0.6, 0x5a3a24, DOOR.x, 0.05, hd - 0.4); // doormat
     // the counter, the till, the bell, shelves behind the keeper
-    B(4.6, 1.0, 0.8, D.counter, -1.7, 0.5, -1.7); B(4.7, 0.06, 0.88, D.top, -1.7, 1.03, -1.7);
-    B(0.42, 0.24, 0.32, 0x2a2a2e, 0.2, 1.18, -1.75); B(0.34, 0.06, 0.22, 0x7fd07f, 0.2, 1.33, -1.8); C(0.07, 0.09, 0.08, 0xd8b040, -3.6, 1.1, -1.55, 10);
-    for (let s = 0; s < 3; s++) B(4.2, 0.05, 0.36, 0x6a4a2a, -2.1, 1.3 + s * 0.48, -hd + 0.28);
+    Kt.at(-1.7, -1.7, 0, () => Kt.counter(4.6, { h: 1.03, d: 0.8, body: D.counter, top: D.top, bare: true }));
+    Kt.till(0.2, 1.06, -1.72); C(0.07, 0.09, 0.08, 0xd8b040, -3.6, 1.1, -1.55, 10);
+    for (let s = 0; s < 3; s++) { B(4.2, 0.05, 0.36, 0x6a4a2a, -2.1, 1.3 + s * 0.48, -hd + 0.28); if (/^(pannenkoek|was|slager|kapper|fiets|gok|groen|kantoor|hip)$/.test(style)) for (let k = 0; k < 13; k++) if ((k * 5 + s * 3) % 7) Kt.at(-4.0 + k * 0.315, -hd + 0.28, -Math.PI / 2, () => goods(Kt, 0.24, [D.band, D.top, 0xe8e0c8, D.counter][(k + s) % 4], 0, 1.325 + s * 0.48, 0, k + s * 4)); }
     // on the left wall: a framed print (a gracht, a windmill, a cheese) and a rack of the shop's goods by the door
     B(0.05, 0.9, 1.2, 0x3a2412, -hw + 0.1, 1.9, 0.4); B(0.06, 0.74, 1.04, [0x8ab8d8, 0xe8c070, 0x9ab88a][hash(style) % 3], -hw + 0.12, 1.9, 0.4); B(0.07, 0.3, 1.04, [0x6a8a5a, 0x8a5a3a, 0x2a4a7a][hash(style) % 3], -hw + 0.13, 1.68, 0.4);
-    if (D.rack !== false) { const rc = D.goods || [D.band, D.counter, 0xe8e0c8, D.top]; B(0.45, 1.5, 1.6, 0x6a4a2a, -hw + 0.32, 0.75, 2.2); for (let r = 0; r < 3; r++) { B(0.47, 0.04, 1.6, 0x4a3018, -hw + 0.32, 0.3 + r * 0.5, 2.2); for (let k = 0; k < 5; k++) B(0.3, 0.26, 0.24, rc[(r * 2 + k) % rc.length], -hw + 0.3, 0.45 + r * 0.5, 1.62 + k * 0.29); } }
+    if (D.rack !== false) { const rc = D.goods || [D.band, D.counter, 0xe8e0c8, D.top]; wallShelf(Kt, -hw + 0.32, 2.2, 1.6, 1.5, 0.45, 1, rc, 3, 5, 0.28); }
     const sol = [[-4.0, 0.6, -2.15, -1.25], ...(D.rack !== false ? [[-5, -4.4, 1.35, 3.05]] : [])], seats = [], stands = [[-2.6, -0.55, 0], [-0.9, -0.3, 0], [-1.8, 0.6, 0]], anim = [];
     DRESS[style](Kt, { g, seats, stands, sol, anim, D, hw, hd });
     const m = Kt.build(); if (m) g.add(m);
@@ -454,16 +455,28 @@ export function createBinnen(deps) {
 // x -5..5, z -3.5..3.5; the counter is x -4..0.6 at z -1.7 and the keeper stands behind it at x -1.7; the door is at x 0.6 in the
 // front. Free for each style: the right side (x 1.4..4.8) and the front left (x -4.8..-0.6, z 0.3..3). o.sol gets [x0, x1, z0, z1]
 // walls of stuff, o.seats [x, z, facing, seat height], o.stands [x, z, turn] for people queueing, o.anim functions of dt.
-function tables(B, o, list, col = 0xf4f2ec, chair = 0x6a4022, cloth) {
-  for (const [x, z] of list) {
-    B(0.9, 0.05, 0.8, cloth || col, x, 0.75, z); B(0.08, 0.72, 0.08, 0x3a2a1e, x, 0.37, z); if (cloth) B(0.5, 0.012, 0.5, col, x, 0.78, z);
-    for (const dx of [-0.65, 0.65]) { B(0.42, 0.05, 0.42, chair, x + dx, 0.45, z); B(0.05, 0.5, 0.42, chair, x + dx + (dx > 0 ? 0.21 : -0.21), 0.72, z); for (const lx of [-0.17, 0.17]) B(0.04, 0.44, 0.04, chair, x + dx + lx, 0.22, z + 0.17); o.seats.push([x + dx, z, dx > 0 ? -Math.PI / 2 : Math.PI / 2]); }
+function tables(K, o, list, col = 0xf4f2ec, chair = 0x6a4022, cloth) {
+  list.forEach(([x, z], i) => {
+    K.at(x, z, 0, () => K.table(0.9, { d: 0.8, h: 0.775, top: cloth || (col === 0xf4f2ec ? 0xc89a64 : col), leg: 0x3a2a1e, cloth: cloth ? col : undefined, seed: i * 3 + (x > 0 ? 1 : 2) }));
+    for (const dx of [-0.65, 0.65]) { K.at(x + dx, z, dx > 0 ? -Math.PI / 2 : Math.PI / 2, () => K.chair({ col: chair })); o.seats.push([x + dx, z, dx > 0 ? -Math.PI / 2 : Math.PI / 2]); }
     o.sol.push([x - 0.5, x + 0.5, z - 0.45, z + 0.45]);
-  }
+  });
+}
+// one thing on a shelf along a side wall, about 0.3 deep: a pack, a carton, a pair of jars or a few bottles
+function goods(K, d, col, x, y, z, i) {
+  const k = (i * 7 + (i >> 2)) % 5;
+  if (k < 2) { K.box(d, 0.27, 0.23, col, x, y + 0.135, z, 0, 0, 0, 0); for (const s of [-1, 1]) K.box(0.008, 0.11, 0.15, 0xf4efe2, x + s * d / 2, y + 0.14, z, 0, 0, 0, 0); }
+  else if (k === 2) K.at(x, z, Math.PI / 2, () => K.carton(0, y, 0, 0.26, 0, 0xc09a68));
+  else if (k === 3) for (const dx of [-0.07, 0.07]) K.jar(x + dx, y, z, col, 0.062, 0.18);
+  else for (const [dx, dz] of [[-0.07, -0.06], [-0.07, 0.06], [0.07, 0]]) K.bottle(x + dx, y, z + dz, col, 0.95);
 }
 function menuBoard(B, x, z, rows, bg = 0x1a1a1a) { B(2.4, 1.0, 0.05, bg, x, 2.2, z); for (let i = 0; i < rows; i++) B(2.0, 0.06, 0.06, 0xf4f2ec, x, 2.5 - i * 0.2, z + 0.02); }
-function shelvesR(B, o, cols, rows = 4, x = 4.7, depth = 0.45) { // a wall of shelves on the right, coloured goods on it
-  B(depth, 2.2, 3.8, 0x6a4a2a, x, 1.1, -0.6); for (let r = 0; r < rows; r++) { B(depth + 0.02, 0.04, 3.8, 0x4a3018, x, 0.35 + r * 0.5, -0.6); for (let k = 0; k < 12; k++) B(depth * 0.7, 0.3, 0.24, cols[(r * 5 + k) % cols.length], x - 0.03, 0.52 + r * 0.5, -2.3 + k * 0.3); }
+function wallShelf(K, x, z, w, h, d, out, cols, rows, per, y0) { // an open bookcase against a side wall: back, uprights, boards, goods (out: +1 stands on the left wall)
+  const B = K.box; B(0.04, h, w, 0x5a3a20, x - out * (d / 2 - 0.02), h / 2, z); const n = Math.max(1, Math.round(w / 1.9)); for (let i = 0; i <= n; i++) B(d, h, 0.05, 0x6a4a2a, x, h / 2, z - w / 2 + 0.025 + (w - 0.05) * (i / n)); B(d, 0.1, w, 0x4a3018, x, 0.05, z);
+  const st = 0.5; for (let r = 0; r <= rows; r++) { const y = Math.min(h - 0.02, y0 + r * st); B(d + 0.03, 0.04, w, 0x7a5430, x + out * 0.01, y, z); for (let k = 0; k < per; k++) if (r < rows || k % 3) goods(K, d * 0.72, cols[(r * 5 + k) % cols.length], x + out * 0.03, y + 0.02, z - w / 2 + (w / per) * (k + 0.5), r * per + k); if (y >= h - 0.02) break; }
+}
+function shelvesR(K, o, cols, rows = 4, x = 4.7, depth = 0.45) { // a wall of shelves on the right, the shop's goods on it
+  wallShelf(K, x, -0.6, 3.8, Math.min(2.2, 0.35 + rows * 0.5), depth, -1, cols, rows, 12, 0.33);
   o.sol.push([x - depth / 2 - 0.1, 5, -2.5, 1.3]);
 }
 const DRESS = {
@@ -477,7 +490,7 @@ const DRESS = {
     for (let i = 0; i < 6; i++) B(0.6, 0.12, 0.45, [0x5a8a3a, 0xd8202a, 0xf4f2ec, 0xe8a020, 0x8a3a6a, 0x3a6a2a][i], -3.6 + i * 0.66, 1.12, -1.7);
     B(3.8, 0.4, 0.03, 0xbfe8ff, -2.0, 1.32, -1.35, 0, -0.5); B(0.9, 1.5, 0.2, 0x8a8a8a, -3.9, 1.6, -3.3); B(0.8, 1.2, 0.05, 0xff6a2a, -3.9, 1.6, -3.18);
     menuBoard(B, -0.8, -3.32, 4, 0x0a2a1e); B(0.8, 1.9, 0.7, 0xd8202a, 4.4, 0.95, -2.9); B(0.65, 1.6, 0.04, 0xbfe8ff, 4.4, 1.0, -2.53);
-    tables(B, o, [[2.6, 0.4], [2.6, 2.2]], 0xf4f2ec, 0xd8202a); o.sol.push([4.0, 5, -3.3, -2.5]);
+    tables(K, o, [[2.6, 0.4], [2.6, 2.2]], 0xf4f2ec, 0xd8202a); o.sol.push([4.0, 5, -3.3, -2.5]);
     const spit = new THREE.Group(); spit.position.set(-3.9, 0, -2.9); o.g.add(spit);
     const meat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.85, 12), new THREE.MeshLambertMaterial({ color: 0x9a5a2a })); meat.position.y = 1.5; spit.add(meat);
     for (let i = 0; i < 6; i++) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.7, 0.04), new THREE.MeshLambertMaterial({ color: 0x6a3a1a })); const a = i / 6 * Math.PI * 2; ch.position.set(Math.cos(a) * 0.25, 1.5, Math.sin(a) * 0.25); ch.rotation.y = -a; spit.add(ch); }
@@ -493,16 +506,16 @@ const DRESS = {
     B(4.2, 0.04, 0.04, 0x9aa0a8, -2.0, 2.4, -3.0); for (let i = 0; i < 9; i++) C(0.05, 0.05, 0.5, i % 2 ? 0xa83a2a : 0x8a4a2a, -3.8 + i * 0.45, 2.1, -3.0, 6); // hanging worsten
     B(1.0, 0.8, 0.8, 0x8a5a2a, 3.6, 0.4, -2.4); B(1.0, 0.2, 0.8, 0xc8a070, 3.6, 0.9, -2.4); o.sol.push([3.1, 4.1, -2.8, -2.0]); // hakblok
     B(0.4, 0.3, 0.3, 0xf4f4f4, -0.3, 1.2, -1.7); B(0.3, 0.08, 0.05, 0x2a2a2a, -0.3, 1.3, -1.54); // weegschaal
-    shelvesR(B, o, [0xe8202a, 0xf2c14e, 0xf4f2ec, 0x2a5a9a], 2, 4.8, 0.35); },
+    shelvesR(K, o, [0xe8202a, 0xf2c14e, 0xf4f2ec, 0x2a5a9a], 2, 4.8, 0.35); },
   bakker(K, o) { const B = K.box, C = K.cyl;
     for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) C(0.1, 0.12, 0.34, [0xb87a3a, 0xd89a50, 0x8a5a2a][(r + k) % 3], -3.9 + k * 0.45, 1.42 + r * 0.48, -3.2, 8, 0, 0, Math.PI / 2); // loaves on the shelves
     B(4.0, 0.4, 0.05, 0xbfe8ff, -1.9, 1.28, -1.33, 0, -0.3); for (let i = 0; i < 12; i++) C(0.08, 0.08, 0.06, [0xf4e0a8, 0xe85a8a, 0x8a4a2a, 0xf4f2ec][i % 4], -3.7 + i * 0.32, 1.1, -1.7, 8); // gebak
     B(1.2, 1.6, 0.5, 0x3a3a3a, 3.8, 0.8, -3.0); B(0.9, 0.5, 0.04, 0xff8a3a, 3.8, 0.9, -2.74); o.sol.push([3.2, 4.4, -3.3, -2.7]); // de oven
-    tables(B, o, [[2.4, 1.6]], 0xf4ecd8, 0x6a4022); },
+    tables(K, o, [[2.4, 1.6]], 0xf4ecd8, 0x6a4022); },
   pannenkoek(K, o) { const B = K.box, C = K.cyl;
     B(1.6, 0.1, 0.6, 0x2a2a2a, -3.2, 1.1, -3.0); for (const x of [-3.6, -2.8]) C(0.22, 0.22, 0.02, 0xe8c070, x, 1.17, -3.0, 14);
     for (let i = 0; i < 6; i++) C(0.18, 0.18, 0.02, 0xf4f6fa, -4.88, 1.6 + (i % 2) * 0.5, -2.4 + Math.floor(i / 2) * 1.2, 14, 0, 0, Math.PI / 2); // Delfts blauwe borden
-    tables(B, o, [[2.4, -0.6], [2.4, 1.3], [-2.6, 1.8]], 0xc8302a, 0x6a4022, 0xf4f2ec); },
+    tables(K, o, [[2.4, -0.6], [2.4, 1.3], [-2.6, 1.8]], 0xc8302a, 0x6a4022, 0xf4f2ec); },
   uien(K, o) { const B = K.box, C = K.cyl;
     for (const [x, z, c] of [[2.4, -2.6, 0x6a4a2a], [3.4, -2.6, 0x5a6a2a], [4.3, -2.6, 0x6a4a2a], [3.6, -1.4, 0x5a6a2a], [2.6, 2.0, 0x6a4a2a], [3.6, 2.0, 0x5a6a2a]]) { C(0.38, 0.34, 0.9, c, x, 0.45, z, 12); C(0.39, 0.39, 0.04, 0x3a2a1a, x, 0.2, z, 12); C(0.39, 0.39, 0.04, 0x3a2a1a, x, 0.72, z, 12); C(0.33, 0.33, 0.04, 0xe8d8a0, x, 0.91, z, 12); o.sol.push([x - 0.4, x + 0.4, z - 0.4, z + 0.4]); }
     for (let i = 0; i < 8; i++) C(0.07, 0.07, 0.12, 0xd8b060, -3.9 + i * 0.5, 2.2, -3.25, 6); for (let s = 0; s < 3; s++) for (let k = 0; k < 10; k++) C(0.07, 0.07, 0.22, [0x8aa84a, 0xe8d8a0, 0xc8302a][(s + k) % 3], -3.9 + k * 0.4, 1.46 + s * 0.48, -3.22, 8); },
@@ -510,13 +523,13 @@ const DRESS = {
     for (let i = 0; i < 4; i++) { C(0.03, 0.03, 0.4, 0xd8b040, -3.2 + i * 0.35, 1.25, -1.9, 6); C(0.05, 0.05, 0.1, 0x1a1a1a, -3.2 + i * 0.35, 1.48, -1.9, 6); } // tapkranen
     for (let s = 0; s < 3; s++) for (let k = 0; k < 12; k++) C(0.05, 0.06, 0.3, [0x2a5a2a, 0x8a3a1a, 0xe8d8a0, 0x3a2a1a, 0xc8a040][(s * 3 + k) % 5], -3.9 + k * 0.36, 1.5 + s * 0.48, -3.22, 6);
     C(0.3, 0.3, 0.04, 0x1a1a1a, 4.86, 1.7, 1.6, 16, 0, 0, Math.PI / 2); C(0.22, 0.22, 0.05, 0xc8302a, 4.85, 1.7, 1.6, 16, 0, 0, Math.PI / 2); // dartbord
-    for (let i = 0; i < 3; i++) { B(0.42, 0.05, 0.42, 0x3a2412, -3.4 + i * 1.1, 0.75, -0.7); B(0.06, 0.72, 0.06, 0x2a1a0e, -3.4 + i * 1.1, 0.38, -0.7); o.seats.push([-3.4 + i * 1.1, -0.7, Math.PI, 0.77]); } // barkrukken
-    tables(B, o, [[2.4, -0.8], [2.4, 1.4], [-2.6, 2.0]], 0x8a2a1e, 0x4a2a14, 0x3a2412); },
+    for (let i = 0; i < 3; i++) { K.at(-3.4 + i * 1.1, -0.7, 0, () => K.stool({ h: 0.76, col: 0x7a2a1e })); o.seats.push([-3.4 + i * 1.1, -0.7, Math.PI, 0.77]); } // barkrukken
+    tables(K, o, [[2.4, -0.8], [2.4, 1.4], [-2.6, 2.0]], 0x8a2a1e, 0x4a2a14, 0x3a2412); },
   hip(K, o) { const B = K.box, C = K.cyl;
     B(0.7, 0.5, 0.5, 0xb8bcc0, -3.2, 1.3, -1.8); B(0.3, 0.2, 0.2, 0x2a2a2a, -3.2, 1.05, -1.55); // espresso machine
-    for (const [x, z] of [[4.4, -2.9], [4.4, 2.8], [-3.5, 2.9], [1.4, -3.0]]) { C(0.25, 0.2, 0.45, 0xe8e0d0, x, 0.22, z, 10); C(0.42, 0.12, 0.9, 0x4a8a4a, x, 0.9, z, 8); o.sol.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); }
+    for (const [x, z] of [[4.4, -2.9], [4.4, 2.8], [-3.5, 2.9], [1.4, -3.0]]) { K.at(x, z, x, () => K.plant({ kind: Math.abs(Math.round(x * 3 + z)) % 4, h: 1.25, r: 0.25, pot: 0xe8e0d0, seed: Math.round(x * 7 + z * 3 + 40) })); o.sol.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); }
     B(1.0, 0.05, 3.6, 0xc8a878, 2.8, 0.75, 0.3); for (const z of [-1.2, 1.8]) B(0.08, 0.72, 0.08, 0x2a2a2a, 2.8, 0.37, z); o.sol.push([2.25, 3.35, -1.5, 2.1]);
-    for (let i = 0; i < 4; i++) { const z = -0.9 + i * 0.9, side = i % 2 ? 1 : -1; B(0.32, 0.22, 0.02, 0x2a2a2e, 2.8 + side * 0.2, 0.89, z, 0, side * 0.3); B(0.4, 0.05, 0.4, 0x6a5a4a, 2.8 + side * 0.75, 0.45, z); o.seats.push([2.8 + side * 0.75, z, side > 0 ? -Math.PI / 2 : Math.PI / 2]); } },
+    for (let i = 0; i < 4; i++) { const z = -0.9 + i * 0.9, side = i % 2 ? 1 : -1; B(0.32, 0.22, 0.02, 0x2a2a2e, 2.8 + side * 0.2, 0.89, z, 0, side * 0.3); K.at(2.8 + side * 0.75, z, side > 0 ? -Math.PI / 2 : Math.PI / 2, () => K.chair({ col: 0xb08a5a, seat: 0x5a6a4a })); o.seats.push([2.8 + side * 0.75, z, side > 0 ? -Math.PI / 2 : Math.PI / 2]); } },
   thee(K, o) { const B = K.box, C = K.cyl;
     for (const [x, z] of [[2.6, -0.6], [2.6, 1.8], [-2.8, 1.8]]) { C(0.45, 0.45, 0.04, 0xc8a050, x, 0.42, z, 14); C(0.06, 0.06, 0.4, 0x6a3a1a, x, 0.2, z, 6); C(0.08, 0.1, 0.16, 0xd8d8d8, x, 0.52, z, 8); B(2.2, 0.01, 1.6, 0x8a2a2a, x, 0.05, z); B(1.9, 0.02, 1.3, 0xd8a040, x, 0.06, z);
       for (const dx of [-0.85, 0.85]) { B(0.6, 0.22, 0.6, [0x8a2a4a, 0x2a5a8a][dx > 0 ? 1 : 0], x + dx, 0.11, z); o.seats.push([x + dx, z, dx > 0 ? -Math.PI / 2 : Math.PI / 2, 0.25]); } o.sol.push([x - 0.5, x + 0.5, z - 0.5, z + 0.5]); }
@@ -531,7 +544,7 @@ const DRESS = {
   tabak(K, o) { const B = K.box;
     for (let s = 0; s < 3; s++) for (let k = 0; k < 16; k++) B(0.2, 0.3, 0.14, [0xd8202a, 0xf4f2ec, 0x2a5a9a, 0xf2c14e, 0x3a8a3a][(s + k * 3) % 5], -3.9 + k * 0.27, 1.5 + s * 0.48, -3.22);
     B(0.9, 1.4, 0.4, 0xf28a1c, 3.8, 0.7, -2.9); B(0.7, 0.5, 0.03, 0xf4f2ec, 3.8, 1.1, -2.69); o.sol.push([3.3, 4.3, -3.2, -2.6]); // lotto
-    shelvesR(B, o, [0x8a5a3a, 0x2a5a2a, 0xe8d8a0, 0xd8202a, 0x1a1a1a, 0xc8a040]);
+    shelvesR(K, o, [0x8a5a3a, 0x2a5a2a, 0xe8d8a0, 0xd8202a, 0x1a1a1a, 0xc8a040]);
     B(0.8, 1.0, 0.4, 0x6a4a2a, -3.4, 0.5, 2.6); for (let i = 0; i < 6; i++) B(0.6, 0.02, 0.32, [0xf4f2ec, 0xe8e0c8][i % 2], -3.4, 0.6 + i * 0.07, 2.55, 0, -0.4); o.sol.push([-3.85, -2.95, 2.35, 2.85]); }, // kranten
   kruid(K, o) { const B = K.box, C = K.cyl;
     const heap = [0xc8302a, 0xe8a020, 0x8a5a2a, 0xd8b040, 0x6a8a3a, 0xa83a1a, 0xe8c070];
@@ -542,10 +555,10 @@ const DRESS = {
   kaas(K, o) { const B = K.box, C = K.cyl;
     for (let s = 0; s < 4; s++) for (let k = 0; k < 9; k++) C(0.2, 0.2, 0.14, [0xf6c12a, 0xe8a020, 0xc8102e, 0xf2d060][(s + k) % 4], -3.9 + k * 0.45, 1.42 + s * 0.4, -3.15, 14, Math.PI / 2);
     for (let k = 0; k < 6; k++) C(0.36, 0.36, 0.16, k % 2 ? 0xf6c12a : 0xe8a020, 3.2 + (k % 2) * 0.05, 0.08 + k * 0.17, -2.4, 16); o.sol.push([2.8, 3.6, -2.8, -2.0]);
-    shelvesR(B, o, [0xf6c12a, 0xe8a020, 0xc8102e, 0xf4f2ec], 3, 4.8, 0.35); C(0.14, 0.14, 0.1, 0xf6c12a, -0.6, 1.11, -1.7, 12); },
+    shelvesR(K, o, [0xf6c12a, 0xe8a020, 0xc8102e, 0xf4f2ec], 3, 4.8, 0.35); C(0.14, 0.14, 0.1, 0xf6c12a, -0.6, 1.11, -1.7, 12); },
   kapper(K, o) { const B = K.box, C = K.cyl;
     for (const z of [-2.0, 0.0, 2.0]) { B(0.04, 1.2, 0.9, 0xcfe8f0, 4.88, 1.5, z); C(0.3, 0.32, 0.12, 0x1a1a1a, 4.1, 0.12, z, 12); C(0.05, 0.05, 0.4, 0x9aa0a8, 4.1, 0.35, z, 6); B(0.55, 0.12, 0.55, 0x8a1a1a, 4.1, 0.6, z); B(0.12, 0.6, 0.55, 0x8a1a1a, 4.35, 0.95, z); o.sol.push([3.8, 4.5, z - 0.32, z + 0.32]); }
-    for (let i = 0; i < 3; i++) { B(0.45, 0.06, 0.45, 0x1a1a1e, -3.8 + i * 0.6, 0.45, 2.6); o.seats.push([-3.8 + i * 0.6, 2.6, Math.PI]); } B(1.9, 0.5, 0.05, 0x1a1a1e, -3.2, 0.75, 2.85);
+    for (let i = 0; i < 3; i++) { K.at(-3.8 + i * 0.6, 2.6, Math.PI, () => K.chair({ metal: true, col: 0x3a3e44, seat: 0x8a1a1a })); o.seats.push([-3.8 + i * 0.6, 2.6, Math.PI]); }
     for (let i = 0; i < 5; i++) C(0.07, 0.08, 0.06, [0xd8202a, 0xf4f2ec, 0x2a5aa0][i % 3], DOOR.x + 1.2, 0.4 + i * 0.4, 3.0, 10); },
   fiets(K, o) { const B = K.box, C = K.cyl;
     for (let i = 0; i < 6; i++) C(0.33, 0.33, 0.04, 0x1a1a1a, 4.85, 0.9 + (i % 2) * 0.75, -2.4 + Math.floor(i / 2) * 0.9, 16, 0, 0, Math.PI / 2); // wheels on the wall
@@ -555,34 +568,34 @@ const DRESS = {
   was(K, o) { const B = K.box, C = K.cyl;
     for (let i = 0; i < 4; i++) { const z = -2.6 + i * 1.0; B(0.75, 0.95, 0.85, 0xf4f4f4, 4.5, 0.48, z); C(0.25, 0.25, 0.05, i === 2 ? 0x8a8a8a : 0x2a4a6a, 4.1, 0.55, z, 16, 0, 0, Math.PI / 2); o.sol.push([4.1, 5, z - 0.45, z + 0.45]); }
     for (let i = 0; i < 2; i++) { const x = 2.2 + i * 0.95; B(0.85, 0.95, 0.75, 0xf4f4f4, x, 0.48, -3.0); C(0.27, 0.27, 0.05, 0x2a4a6a, x, 0.55, -2.62, 16, Math.PI / 2); o.sol.push([x - 0.45, x + 0.45, -3.4, -2.6]); }
-    for (let i = 0; i < 3; i++) { B(0.42, 0.06, 0.42, 0xe8a020, 2.2 + i * 0.6, 0.45, 1.8); B(0.04, 0.45, 0.04, 0x8a8a8a, 2.2 + i * 0.6, 0.22, 1.8); o.seats.push([2.2 + i * 0.6, 1.8, Math.PI / 2]); }
+    for (let i = 0; i < 3; i++) { K.at(2.2 + i * 0.6, 1.8, Math.PI / 2, () => K.chair({ metal: true, col: 0x3a3e44, seat: 0xe8a020 })); o.seats.push([2.2 + i * 0.6, 1.8, Math.PI / 2]); }
     B(1.6, 0.85, 0.6, 0xd8d0c0, -3.2, 0.43, 2.4); for (let k = 0; k < 4; k++) B(0.32, 0.08, 0.26, [0xf2e8c8, 0x2a5a9a, 0xe8202a, 0xffffff][k], -3.8 + k * 0.38, 0.9, 2.4); o.sol.push([-4.0, -2.4, 2.1, 2.7]); },
   groen(K, o) { const B = K.box, C = K.cyl, TUL = [0xe8203a, 0xf2c14e, 0xff8fb8, 0xf08a1c, 0x9a5ad0, 0xffffff];
     for (let k = 0; k < 10; k++) { const x = 1.6 + (k % 5) * 0.7, z = k < 5 ? -2.7 : 1.9; C(0.2, 0.17, 0.42, 0x9aa4a8, x, 0.21, z, 10); for (let t = 0; t < 6; t++) { const a = t * 1.05, rr = t ? 0.1 : 0; C(0.008, 0.008, 0.5, 0x3a8a3a, x + Math.cos(a) * rr, 0.66, z + Math.sin(a) * rr, 4); C(0.045, 0.03, 0.09, TUL[(k + t) % 6], x + Math.cos(a) * rr, 0.94, z + Math.sin(a) * rr, 6); } }
     o.sol.push([1.35, 4.65, -2.95, -2.45], [1.35, 4.65, 1.65, 2.15]);
-    for (const [x, z] of [[-3.6, 2.4], [-2.6, 2.6], [4.4, -0.4]]) { C(0.28, 0.22, 0.5, 0xb8651e, x, 0.25, z, 10); C(0.5, 0.2, 1.0, 0x3a7a3a, x, 1.1, z, 8); o.sol.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); } },
+    for (const [x, z] of [[-3.6, 2.4], [-2.6, 2.6], [4.4, -0.4]]) { K.at(x, z, x, () => K.plant({ kind: Math.abs(Math.round(x * 3 + z)) % 4, h: 1.45, r: 0.28, pot: 0xb8651e, seed: Math.round(x * 7 + z * 3 + 40) })); o.sol.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); } },
   kantoor(K, o) { const B = K.box, C = K.cyl;
     B(1.2, 0.75, 0.6, 0xd8d8d8, 3.2, 0.38, -2.5); B(0.5, 0.35, 0.04, 0x2a2a2e, 3.2, 0.95, -2.7); B(0.45, 0.05, 0.45, 0x2a3a5a, 3.2, 0.45, -1.9); o.sol.push([2.6, 3.8, -2.8, -2.2]);
     for (let i = 0; i < 3; i++) B(0.5, 1.3, 0.6, 0x9aa0a8, 4.6, 0.65, -0.9 + i * 0.6); o.sol.push([4.3, 5, -1.2, 0.9]);
     for (let i = 0; i < 3; i++) { B(0.75, 1.0, 0.03, [0xf4f2ec, 0xf2c14e, 0x8ab8d8][i], -3.6 + i * 1.0, 1.9, -3.32); B(0.6, 0.5, 0.035, [0x2a5aa0, 0xc8302a, 0x3a8a3a][i], -3.6 + i * 1.0, 2.0, -3.31); }
-    for (let i = 0; i < 4; i++) { B(0.45, 0.06, 0.45, 0x2a3a5a, -3.8 + i * 0.6, 0.45, 2.6); B(0.45, 0.45, 0.05, 0x2a3a5a, -3.8 + i * 0.6, 0.7, 2.85); o.seats.push([-3.8 + i * 0.6, 2.6, Math.PI]); }
-    C(0.18, 0.15, 0.4, 0xd8d8d8, 2.0, 0.2, 2.6, 8); C(0.35, 0.1, 0.8, 0x3a7a3a, 2.0, 0.8, 2.6, 8); },
+    for (let i = 0; i < 4; i++) { K.at(-3.8 + i * 0.6, 2.6, Math.PI, () => K.chair({ metal: true, col: 0x3a3e44, seat: 0x2f4a7a })); o.seats.push([-3.8 + i * 0.6, 2.6, Math.PI]); }
+    K.at(2.0, 2.6, 2.0, () => K.plant({ kind: Math.abs(Math.round(2.0 * 3 + 2.6)) % 4, h: 1.15, r: 0.18, pot: 0xd8d8d8, seed: Math.round(2.0 * 7 + 2.6 * 3 + 40) })); },
   winkel(K, o) { const B = K.box, C = K.cyl;
-    shelvesR(B, o, [0xd8202a, 0x2a5a9a, 0xf2c14e, 0x3a8a3a, 0xe8e0c8, 0x8a5a3a, 0x6a4a8a]);
+    shelvesR(K, o, [0xd8202a, 0x2a5a9a, 0xf2c14e, 0x3a8a3a, 0xe8e0c8, 0x8a5a3a, 0x6a4a8a]);
     for (let s = 0; s < 3; s++) for (let k = 0; k < 10; k++) B(0.3, 0.28, 0.2, [0xe8e0c8, 0x8a5a3a, 0x2a5a9a, 0xc8302a][(s + k) % 4], -3.9 + k * 0.42, 1.48 + s * 0.48, -3.22);
     B(1.8, 0.8, 0.9, 0x8a6a4a, 2.4, 0.4, 0.6); for (let i = 0; i < 6; i++) B(0.28, 0.2, 0.28, [0xf2c14e, 0xd8202a, 0x2a5a9a, 0x3a8a3a][i % 4], 1.8 + (i % 3) * 0.55, 0.9, 0.35 + Math.floor(i / 3) * 0.5); o.sol.push([1.45, 3.35, 0.1, 1.1]);
     B(0.05, 1.6, 1.6, 0x9aa0a8, -3.0, 0.8, 2.3); for (let i = 0; i < 6; i++) B(0.35, 0.8, 0.06, [0x8a3a1a, 0x2a4a6a, 0xe8c040, 0x3a6a3a, 0xc85a4a, 0x1a1a1a][i], -3.0, 0.95, 1.7 + i * 0.22); o.sol.push([-3.4, -2.6, 1.45, 3.15]); // a rail of clothes
     C(0.18, 0.25, 0.06, 0x2a2a2a, -1.2, 0.03, 2.6, 10); C(0.02, 0.02, 1.3, 0x2a2a2a, -1.2, 0.68, 2.6, 4); C(0.12, 0.25, 0.3, 0xe8c060, -1.2, 1.4, 2.6, 10); },
   yoga(K, o) { const B = K.box, C = K.cyl;
-    for (let i = 0; i < 6; i++) B(0.6, 0.02, 1.7, [0x9ac8b8, 0x5a4a7a, 0xe8a0a0][i % 3], 1.6 + (i % 3) * 1.1, 0.03, i < 3 ? -1.8 : 1.0);
+    for (let i = 0; i < 6; i++) B(0.6, 0.02, 1.7, [0x9ac8b8, 0x5a4a7a, 0xe8a0a0][i % 3], 1.6 + (i % 3) * 1.1, 0.055, i < 3 ? -1.8 : 1.0); // on the floor, not in it
     C(0.35, 0.35, 0.05, 0xc8a040, 4.7, 1.2, 2.6, 16, 0, 0, Math.PI / 2); B(0.05, 1.4, 0.9, 0x6a4a2a, 4.85, 0.7, 2.6);
-    for (const [x, z] of [[4.4, -2.9], [-3.5, 2.9]]) { C(0.25, 0.2, 0.45, 0xe8e0d0, x, 0.22, z, 10); C(0.42, 0.12, 0.9, 0x4a8a4a, x, 0.9, z, 8); o.sol.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); }
+    for (const [x, z] of [[4.4, -2.9], [-3.5, 2.9]]) { K.at(x, z, x, () => K.plant({ kind: Math.abs(Math.round(x * 3 + z)) % 4, h: 1.25, r: 0.25, pot: 0xe8e0d0, seed: Math.round(x * 7 + z * 3 + 40) })); o.sol.push([x - 0.3, x + 0.3, z - 0.3, z + 0.3]); }
     for (let i = 0; i < 6; i++) C(0.07, 0.07, 0.22, [0xe8c8a0, 0x9ac8b8, 0xd8a040][i % 3], -3.9 + i * 0.5, 1.46, -3.22, 8); },
   hotel(K, o) { const B = K.box, C = K.cyl;
     for (let r = 0; r < 3; r++) for (let k = 0; k < 8; k++) { B(0.3, 0.3, 0.04, 0x3a2412, -3.8 + k * 0.42, 1.5 + r * 0.42, -3.3); C(0.02, 0.02, 0.12, 0xd8b040, -3.8 + k * 0.42, 1.42 + r * 0.42, -3.26, 4); } // key board
-    for (const [x, z] of [[3.2, -1.0], [3.2, 1.6]]) { B(1.6, 0.42, 0.8, 0x0f4a3a, x, 0.21, z); B(1.6, 0.5, 0.2, 0x0f4a3a, x + 0, 0.6, z + (z < 0 ? -0.45 : 0.45)); o.seats.push([x - 0.4, z, z < 0 ? 0 : Math.PI, 0.45], [x + 0.4, z, z < 0 ? 0 : Math.PI, 0.45]); o.sol.push([x - 0.85, x + 0.85, z - 0.55, z + 0.55]); }
+    for (const [x, z] of [[3.2, -1.0], [3.2, 1.6]]) { K.at(x, z, z < 0 ? 0 : Math.PI, () => K.sofa(1.7, { col: 0x1f6a54, h: 0.85 })); o.seats.push([x - 0.4, z, z < 0 ? 0 : Math.PI, 0.45], [x + 0.4, z, z < 0 ? 0 : Math.PI, 0.45]); o.sol.push([x - 0.85, x + 0.85, z - 0.55, z + 0.55]); }
     B(1.0, 0.04, 0.6, 0x3a2412, 3.2, 0.42, 0.3); C(0.02, 0.02, 0.4, 0xd8b040, 3.2, 0.2, 0.3, 4);
     C(0.02, 0.02, 0.6, 0xd8b040, 0.6, RH - 0.3, 0.6, 4); C(0.5, 0.2, 0.3, 0xf2e8c0, 0.6, RH - 0.75, 0.6, 12); // kroonluchter
     B(0.7, 0.9, 0.5, 0xd8b040, -3.4, 0.6, 2.4); for (let i = 0; i < 3; i++) B(0.5, 0.35, 0.25, [0xc8302a, 0x2a5aa0, 0x1a1a1a][i], -3.4, 0.4 + i * 0.36, 2.4); o.sol.push([-3.8, -3.0, 2.1, 2.7]); // bagagekar
-    C(0.25, 0.2, 0.45, 0xd8d8d8, 4.4, 0.22, 3.0, 10); C(0.42, 0.12, 1.0, 0x3a7a3a, 4.4, 0.95, 3.0, 8); },
+    K.at(4.4, 3.0, 4.4, () => K.plant({ kind: Math.abs(Math.round(4.4 * 3 + 3.0)) % 4, h: 1.30, r: 0.25, pot: 0xd8d8d8, seed: Math.round(4.4 * 7 + 3.0 * 3 + 40) })); },
 };
