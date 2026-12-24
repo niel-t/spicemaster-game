@@ -347,7 +347,7 @@ export function createBinnen(deps) {
         deps.dialogue([[who, `${cap1(sp.treat[0])}. My nephew brings it round to the loods on the bakfiets.`]], () => deps.toast('TRAKTATIE', `The Naknikim cheer. Crew mood +6.`, 2.8));
       } else if (a === 'koffie') {
         if (!wl.pay(3)) return; if (done(v, 'koffie')) return deps.dialogue([[who, pick(sp.chat)], [E, '(Old news. Somebody else will know more tomorrow.)']]);
-        mark(v, 'koffie'); wl.rep(v.key, 1, `koffie at ${v.name}`); wl.rumour(who, v.key);
+        mark(v, 'koffie'); wl.rep(v.key, 1, `koffie at ${v.name}`); wl.cafe(who, v.key);
       } else if (a === 'rondje') {
         if (done(v, 'rondje')) return deps.dialogue([[who, 'One rondje a day, Eddy. Otherwise they stop going home.']]);
         if (!wl.pay(40)) return; mark(v, 'rondje'); wl.rep(v.key, 3, `a round at ${v.name}`); deps.beep(784, 0.1, 'triangle', 0.05);
