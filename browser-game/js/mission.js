@@ -20,7 +20,7 @@ import { K, M as MX } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K,
 
 import { virt, inputMode, glyph, controlsLine, onInputMode } from './input.js';
 import { hudRects as hudRectsOf, inRect, pullIn } from './hudavoid.js'; // edge arrows keep out of the HUD boxes (shared with js/hub.js)
-import { touchWords } from './mobile.js'; // key names in tips, objectives and banners become the touch buttons (playtest U4)
+import { touchWords, IS_PHONE } from './mobile.js'; // key names in tips, objectives and banners become the touch buttons (playtest U4)
 import { transit } from './transit.js';
 import { LOOKS, bloody, cleanBlood, setHold, holdRecoil, holdPump } from './characters.js';
 import { weaponMesh as buildWeapon, fireFlash, tickFlash, weaponKind, isTwoGun } from './weapons.js';
@@ -33,7 +33,7 @@ import { INTROS, CREWS, INTRO_CSS } from './levels/intros.js'; // who runs each 
 import { enrichFloor, floorArt, normalOf, macro, mergeStatic, kit } from './richtex.js'; import { mergeLevel } from './levelmerge.js'; // raids: the static props baked into a few meshes, watched so moved/hidden ones draw on their own again // crisp, weathered floors with a bump, walls with grime
 import { meubelKit, meshes, twoBoxes, mulCol } from './meubel.js'; // counters, shelves, crates, sofas, plants
 import { STREET_FURN } from './levels/props.js';
-import { DRESS_FURN, dress, spits, dressGroup, stash } from './dressing.js'; // spice sacks, big bags, meat racks, shoarma spits on every level
+import { DRESS_FURN, dress, spits, dressGroup, stash } from './dressing.js'; import { dressInside, raidKey } from './cultuur.js'; // the joint's culture inside (2026-12-24) // spice sacks, big bags, meat racks, shoarma spits on every level
 import { createRaidSteps } from './raidsteps.js'; // the live step list in the objective box
 import { createRagdolls } from './ragdoll.js'; // limbs that flop, bodies that tumble (heavier guns throw them harder)
 import { buildStory } from './levels/story.js'; // story props, readable notes and quiet side entrances (Act 1 and Act 2)
@@ -278,6 +278,7 @@ export function initMission(ctx) {
     levelShot = deco.onShot || null; levelReset = deco.reset || null; levelLit = deco.lit || null;
     frontsReady();
     tasks = deco.tasks || []; for (const t of tasks) t.done = false; // objective props: sabotage these as well as clearing the floor
+    dressInside({ THREE, kit, low: IS_PHONE }, def.noDress ? null : raidKey(def.id), { G, W, H, OX, Z0, WALL_H, rooms: def.rooms, root, seed: def.id.length * 7 + W, keep: [...(def.loot || []), ...(def.spawns || [])].map((c) => [Math.floor(c[0]), Math.floor(c[1])]) }); // strings, wall pieces and a rug in the gang's own style (js/cultuur.js)
     const rolls = spits(def, G, THREE, root, lam, OX, Z0, dressed); mergeStatic(dg); mergeStatic(SG);
     tableGuns = stash(def, G, THREE, root, lam, OX, Z0, (c) => FM[c][0]); // covert ops: guns on the tables (picked up with E, dropped in by resetFloor) // shoarma spits turning on the counters
     const story = buildStory(def, { THREE, root, OX, Z0, W, H, G, box, cyl, lam, canvasTex, signTex, WALL_H, solid }); notes = story.notes; // after decorate: props that tell what happens here

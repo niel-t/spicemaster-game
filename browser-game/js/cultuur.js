@@ -329,3 +329,119 @@ export function dressKomijn(d, a, b, cross = [], rings = []) { // the Komijnstra
     K.cyl(0.05, 0.06, 3.4, 0xf4f2ec, x, 4.0, -47.7, 6); }
   const m = K.build(); if (m) { m.castShadow = !low; scene.add(m); } return m;
 }
+
+// ---------------------------------------------------------------- inside the raids and De Loods (Tristan 2026-12-24: "Decorate
+// raid interiors and Eddy's warehouse"). The joints follow their gang's quarter like the streets: the Paravim Arabic, the
+// Abdavissies Surinamese and Curaçaose, the Noshgey hipster, the Lampas and the home joints Dutch. Nothing here is solid and
+// nothing stands on the floor but a flat rug: strings under the wall tops, pieces on the north walls (the faces the camera
+// sees), a rug on a free patch of floor. One kit mesh, one glow mesh and (Noshgey) one neon mesh per level.
+const PARAVIM = ['couscouskade', 'zaatarmarkt', 'sumaksteeg', 'harissahof', 'dadelplein', 'kasbahalgara', 'zandwijk'];
+const ABD = ['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok', 'docks'];
+const NOSH = ['joppiehaven', 'frikandelhaven', 'havermelkhaven', 'kombuchakwartier', 'gembergracht', 'avocadoakkers', 'glutenvrijegaarde', 'quinoaplantage', 'oatoase', 'speltpolder', 'noshgey'];
+export function raidKey(id) { return PARAVIM.includes(id) ? 'sand' : ABD.includes(id) ? 'docks' : NOSH.includes(id) ? 'nosh' : id === 'goudenmolen' ? null : 'lampas'; }
+const OUT_ROOM = /^(street|terrace|garden|jetty|deck|quay|quayeast|alley|steeg|stairs|yard|court|wharf|bay|boat|pier|dock|lots?|plein|roof|pool|island|tuin|kade|marina)/;
+const COLD_ROOM = /koel|vries|cold|silo|freez/;
+
+// what hangs on an indoor string (smaller than over the street)
+function hangIn(THREE, K, Gl, key, x, z0, z1, y0, sag, n, k) {
+  if (key === 'sand') string(K, x, z0, z1, y0, sag, n, (t, sx, y, z, i) => { if (i === 0 || i === n) return; Gl.geo(blob(THREE), 0xffe0a0, sx, y - 0.04, z, 0, 0, 0, 0.065, 0.065, 0.065);
+    if (i % 3 === 1) { const kind = ((i - 1) / 3 + k) % 3 | 0; K.box(0.008, 0.1, 0.008, C.gold, sx, y - 0.06, z);
+      if (kind === 0) K.geo(crescentGeo(THREE), C.gold, sx, y - 0.3, z, -0.6, 0, 0.5, 0.23, 0.23, 0.23); else if (kind === 1) K.geo(starGeo(THREE), C.gold, sx, y - 0.28, z, -0.6, 0, 0, 0.2, 0.2, 0.2); else lantern(THREE, K, Gl, sx, y - 0.02, z, [0xff6a40, 0x40e890, 0xffc040][(i + k) % 3], 1.2); } }, 0x3a3020);
+  else if (key === 'nosh') { const mid = n >> 1; string(K, x, z0, z1, y0, sag, n, (t, sx, y, z, i) => { if (i === 0 || i === n) return; if (i === mid && k % 2 === 0) { hanger(THREE, K, sx, y + 0.02, z); return; } K.box(0.02, 0.08, 0.02, 0x1a1a1a, sx, y - 0.04, z); Gl.geo(blob(THREE), 0xffd890, sx, y - 0.16, z, 0, 0, 0, 0.11, 0.14, 0.11); }, 0x1a1a1a); } // festoon bulbs, a macramé plant on every other string
+  else { const P = key === 'docks' ? (k % 2 ? [C.srG, C.nlW, C.srR, C.srY] : [C.cwB, C.cwY, C.cwB, C.nlW]) : [C.nlR, C.nlW, C.nlB, C.oranje];
+    string(K, x, z0, z1, y0, sag, n, (t, sx, y, z, i) => { if (i < n) pennant(THREE, K, P[i % 4], sx, y, z + (z1 - z0) / n / 2, i, 0.42); }); }
+}
+// a piece on a wall at face z F (facing +z), centred on x, its top at about y
+function wallPiece(THREE, K, Gl, NK, key, x, y, F, r, i) {
+  const f = F + 0.01;
+  if (key === 'sand') { const p = i % 4;
+    if (p === 0) { K.box(0.95, 0.6, 0.03, C.gold, x, y - 0.3, f + 0.015); K.box(0.85, 0.5, 0.03, [0x1f4a3a, 0x1a1a2a, 0x5a1a1e][(r() * 3) | 0], x, y - 0.3, f + 0.03); // calligraphy in gold on a dark panel
+      for (let s = 0; s < 5; s++) K.box(0.08 + r() * 0.2, 0.025, 0.01, C.gold, x - 0.3 + s * 0.15, y - 0.25 - r() * 0.12, f + 0.05, 0, 0, (r() - 0.5) * 1.4); K.box(0.6, 0.02, 0.01, C.gold, x, y - 0.44, f + 0.05); }
+    else if (p === 1) rug(K, x, y + 0.1, F, r, 1);
+    else if (p === 2) { for (const dx of [-0.32, 0.32]) { K.cyl(0.24, 0.24, 0.02, C.brass, x + dx, y - 0.35, f + 0.01, 16, Math.PI / 2); K.cyl(0.17, 0.17, 0.02, C.copper, x + dx, y - 0.35, f + 0.025, 16, Math.PI / 2); K.cyl(0.06, 0.06, 0.02, C.gold, x + dx, y - 0.35, f + 0.04, 8, Math.PI / 2); } }
+    else { K.box(0.04, 0.04, 0.32, C.brass, x, y - 0.1, f + 0.16); lantern(THREE, K, Gl, x, y - 0.12, f + 0.34, [0xffb050, 0x40e890, 0xff6a40][(r() * 3) | 0], 1.1); }
+    return; }
+  if (key === 'docks') { const p = i % 4;
+    if (p === 0 || p === 2) draped(THREE, K, (i >> 1) % 2 ? 'cw' : 'sr', x + 0.55, y, F, 1, 1.1, 0.72);
+    else if (p === 1) { K.box(0.04, 0.04, 0.4, 0x2a2c30, x, y - 0.05, f + 0.2); birdcage(K, x, y - 0.12, f + 0.42); }
+    else { const P = [0xc8202a, 0x1a1a1a, 0xf4f2ec, 0xecc81d, 0x2a4ab0]; for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) K.box(0.17, 0.17, 0.02, P[(a + b * 2 + ((a * b) % 3)) % 5], x - 0.42 + a * 0.17, y - 0.1 - b * 0.17, f + 0.02); } // a pangi cloth, pinned up
+    return; }
+  if (key === 'nosh') { const p = i % 4;
+    if (p === 0 && NK) NK.geo(neonGeo(THREE, (r() * NEON_LINES.length) | 0, 1.7), 0xffffff, x, y - 0.25, f + 0.04, 0, 0, 0);
+    else if (p === 1) hanger(THREE, K, x, y + 0.05, f + 0.4);
+    else if (p === 2) { for (let k = 0; k < 3; k++) { K.box(0.36, 0.48, 0.02, 0x1a1a1a, x - 0.42 + k * 0.42, y - 0.35, f + 0.01); K.box(0.3, 0.42, 0.02, [0xff8fb8, 0x5ac0c0, 0xf2c31a, 0x7aa85a, 0xf4ece0][(k + i) % 5], x - 0.42 + k * 0.42, y - 0.35, f + 0.025); K.geo(blob(THREE), [0xf4ece0, 0x2a2a2a, 0xe8562c][k], x - 0.42 + k * 0.42, y - 0.35, f + 0.04, 0, 0, 0, 0.07, 0.07, 0.01); } } // three prints
+    else { K.box(1.1, 0.04, 0.24, 0xb08a5a, x, y - 0.45, f + 0.12); for (let k = 0; k < 3; k++) { const px = x - 0.36 + k * 0.36; K.cyl(0.08, 0.06, 0.13, [C.terra, 0xf4f2ec, 0x2a2a2a][k], px, y - 0.36, f + 0.12, 8); for (let q = 0; q < 3; q++) K.geo(blob(THREE), q % 2 ? 0x3f7a3a : 0x5a9a44, px + (q - 1) * 0.05, y - 0.24 + (q % 2) * 0.05, f + 0.12, q, q, 0, 0.07, 0.1, 0.07); } } // a plank with little plants
+    return; }
+  const p = i % 4; // Dutch
+  if (p === 0) for (let k = 0; k < 3; k++) { const px = x - 0.42 + k * 0.42, py = y - 0.25 - (k === 1 ? 0.1 : 0); K.cyl(0.17, 0.17, 0.02, 0xf4f4f8, px, py, f + 0.01, 16, Math.PI / 2); K.cyl(0.13, 0.13, 0.02, 0x2a50a0, px, py, f + 0.02, 16, Math.PI / 2); K.cyl(0.1, 0.1, 0.02, 0xf4f4f8, px, py, f + 0.03, 16, Math.PI / 2); K.geo(blob(THREE), 0x2a50a0, px, py, f + 0.045, 0, 0, k, 0.05, 0.07, 0.01); } // Delfts blauw on the wall
+  else if (p === 1) { K.box(1.0, 0.66, 0.03, 0x8a6a2a, x, y - 0.35, f + 0.015); K.box(0.9, 0.34, 0.02, 0x9ac0dc, x, y - 0.26, f + 0.03); K.box(0.9, 0.22, 0.02, 0x5a8a3a, x, y - 0.54, f + 0.03); K.box(0.9, 0.04, 0.02, 0x5a8ab0, x, y - 0.44, f + 0.035); // a polder painting: sky, a ditch, the meadow, a mill
+    K.box(0.12, 0.3, 0.02, 0x6a4a3a, x + 0.18, y - 0.42, f + 0.045); for (let s = 0; s < 4; s++) K.box(0.03, 0.4, 0.01, 0xe8dcc0, x + 0.18, y - 0.29, f + 0.06, 0, 0, s * Math.PI / 4 + 0.3); }
+  else if (p === 2) draped(THREE, K, r() < 0.7 ? 'nl' : 'ams', x + 0.55, y, F, 1, 1.1, 0.72);
+  else { K.cyl(0.22, 0.22, 0.05, 0x2a2a2a, x, y - 0.35, f + 0.025, 16, Math.PI / 2); K.cyl(0.19, 0.19, 0.02, 0xf4f2ec, x, y - 0.35, f + 0.05, 16, Math.PI / 2); K.box(0.02, 0.15, 0.01, 0x1a1a1a, x, y - 0.29, f + 0.065); K.box(0.11, 0.02, 0.01, 0x1a1a1a, x + 0.05, y - 0.35, f + 0.065); // the clock, and a tegeltje under it
+    K.box(0.26, 0.26, 0.02, 0x2a50a0, x, y - 0.75, f + 0.01); K.box(0.22, 0.22, 0.02, 0xf4f4f8, x, y - 0.75, f + 0.02); K.box(0.12, 0.02, 0.01, 0x2a50a0, x, y - 0.71, f + 0.035); K.box(0.16, 0.02, 0.01, 0x2a50a0, x, y - 0.77, f + 0.035); }
+}
+// what stands at the foot of that wall (low, not solid, at most 0.4 m out from the wall): the camera sees these from above
+function footPiece(THREE, K, Gl, key, x, F, r, i) {
+  if (key === 'sand') { if (i % 2 === 0) { K.box(1.9, 0.14, 0.62, [0x8a1a1e, 0x1f4a3a, 0x1f2a5a][i % 3], x, 0.07, F + 0.33); K.box(1.9, 0.42, 0.18, [0xa8402a, 0x2a6a4a, 0x3a4a8a][i % 3], x, 0.3, F + 0.1); // a majlis: a floor cushion with its back cushion against the wall
+      for (let k = 0; k < 4; k++) K.box(0.42, 0.015, 0.5, C.gold, x - 0.7 + k * 0.47, 0.145, F + 0.35); }
+    else { K.cyl(0.32, 0.32, 0.03, C.brass, x, 0.18, F + 0.36, 16); K.cyl(0.04, 0.06, 0.16, C.brass, x, 0.08, F + 0.36, 8); // a brass tray on a stand: a teapot and glasses
+      K.cyl(0.07, 0.09, 0.12, 0xc8ccd0, x - 0.1, 0.26, F + 0.34, 8); for (let k = 0; k < 4; k++) K.cyl(0.025, 0.02, 0.07, 0xa83a1a, x + 0.06 + (k % 2) * 0.09, 0.23, F + 0.28 + (k >> 1) * 0.12, 6); }
+    return; }
+  if (key === 'docks') { if (i % 2 === 0) { K.box(0.6, 0.38, 0.36, 0x2a5aa8, x - 0.4, 0.19, F + 0.2); K.box(0.62, 0.06, 0.38, 0xf4f2ec, x - 0.4, 0.4, F + 0.2); // a koelbox and a crate of bottles
+      K.box(0.42, 0.26, 0.32, 0xecc81d, x + 0.4, 0.13, F + 0.18); for (let k = 0; k < 6; k++) K.cyl(0.03, 0.03, 0.14, 0x3a6a2a, x + 0.27 + (k % 3) * 0.13, 0.32, F + 0.1 + (k / 3 | 0) * 0.15, 6); }
+    else { speaker(K, x, F + 0.28, 0.9); }
+    return; }
+  if (key === 'nosh') { if (i % 2 === 0) bigPlant(THREE, K, x, F + 0.32, 0.85);
+    else { for (let k = 0; k < 3; k++) K.box(0.62, 0.12, 0.62, [0xe8d0a8, 0x5a8a6a, 0xe8a07a][k], x - 0.6 + k * 0.6, 0.06, F + 0.36, k * 0.2); K.box(0.4, 0.32, 0.34, 0xb08a5a, x + 0.95, 0.16, F + 0.2); for (let k = 0; k < 5; k++) K.box(0.02, 0.3, 0.3, [0x1a1a1a, 0xe8562c, 0x1a1a1a, 0x5ac0c0, 0x1a1a1a][k], x + 0.8 + k * 0.07, 0.3, F + 0.2); } // floor cushions, a crate of records
+    return; }
+  if (i % 2 === 0) klompen(K, x, F + 0.22); else { tulipBucket(K, THREE, x, F + 0.25, 3, r); }
+}
+// a flat rug on the floor: x, z its centre (world), w along x, h along z
+function floorRug(K, key, x, z, w, h, r) {
+  const y = 0.034, t = 0.008;
+  if (key === 'sand') { const f = [0x8a1a1e, 0x1f2a5a, 0xa8402a][(r() * 3) | 0], b = [0xe8d8b0, 0xd4a83a, 0x1a1a2a][(r() * 3) | 0];
+    K.box(w, t, h, b, x, y, z); K.box(w - 0.3, t, h - 0.3, f, x, y + 0.004, z); K.box(Math.min(w, h) * 0.38, t, Math.min(w, h) * 0.38, b, x, y + 0.008, z, Math.PI / 4); K.box(Math.min(w, h) * 0.18, t, Math.min(w, h) * 0.18, f, x, y + 0.012, z, Math.PI / 4);
+    for (const s of [-1, 1]) for (const c of [-1, 1]) K.box(0.24, t, 0.24, b, x + s * (w / 2 - 0.4), y + 0.008, z + c * (h / 2 - 0.4), Math.PI / 4);
+    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) K.box(0.03, t, 0.12, 0xe8dcc0, x - w / 2 + 0.15 + i * (w - 0.3) / 8, y, z + s * (h / 2 + 0.06)); return; }
+  if (key === 'docks') { const P = [0xc8202a, 0x1a1a1a, 0xf4f2ec, 0xecc81d, 0x2a4ab0, 0x377e3f], n = Math.round(w / 0.3); K.box(w, t, h, 0x1a1a1a, x, y, z); // a pangi in stripes and blocks
+    for (let i = 0; i < n; i++) K.box(w / n - 0.02, t, h - 0.12, P[(i * 2 + (i % 3)) % 6], x - w / 2 + (i + 0.5) * w / n, y + 0.004, z); K.box(w - 0.1, t, 0.22, 0xecc81d, x, y + 0.008, z); return; }
+  if (key === 'nosh') { K.box(w, t, h, 0xd8c8a0, x, y, z); for (const s of [-1, 1]) K.box(w - 0.2, t, 0.1, 0x2a2a2a, x, y + 0.004, z + s * (h / 2 - 0.25)); // a kilim-look jute rug: a black border, rows of terracotta and teal diamonds
+    const nd = Math.max(3, Math.round(w / 0.5)); for (let row = 0; row < 2; row++) for (let i = 0; i < nd; i++) K.box(0.26, t, 0.26, [0xe8562c, 0x3a8a8a][(i + row) % 2], x - w / 2 + (i + 0.5) * w / nd, y + 0.006, z + (row ? 0.3 : -0.3) * h / 2, Math.PI / 4); return; }
+  K.box(w * 0.7, t, h * 0.6, 0x5a3a2a, x, y, z); K.box(w * 0.7 - 0.12, t, h * 0.6 - 0.12, 0xa87a3a, x, y + 0.004, z); // Dutch: a kokosmat
+}
+export function dressInside(d, key, P) {
+  const { THREE, low } = d, { G, W, H, OX, Z0, WALL_H, rooms, root } = P; if (!key || !rooms) return null;
+  const K = d.kit(), Gl = d.kit(), NK = key === 'nosh' ? d.kit() : null, r = rng((P.seed || 1) * 31 + key.length);
+  const cell = (x, z) => (G[z] || [])[x], wall = (x, z) => cell(x, z) === '#' || cell(x, z) === '%';
+  let wp = 0;
+  for (const [name, x0, z0, x1, z1] of rooms) {
+    if (OUT_ROOM.test(name) || COLD_ROOM.test(name)) continue;
+    const rw = x1 - x0 + 1, rh = z1 - z0 + 1; if (rw * rh < 9) continue;
+    // strings from the north wall to the south wall, across the room
+    if (rh >= 3 && rh <= 16 && rw >= 3) { let k = 0; for (let x = x0 + 1; x <= x1 - 1; x += low ? 7 : 3.5) { const cx = Math.round(x); if (!wall(cx, z0 - 1) || !wall(cx, z1 + 1)) continue;
+      hangIn(THREE, K, Gl, key, OX + cx + 0.5, Z0 + z0 + 0.02, Z0 + z1 + 0.98, WALL_H - 0.1, 0.16 + rh * 0.02, Math.max(5, Math.round(rh * 1.7)), k++); } }
+    // pieces on the north wall (it faces the camera): only where the floor in front is free and the wall goes on either side
+    for (let x = x0 + 1; x <= x1 - 1; x += low ? 7 : 3 + ((r() * 2) | 0)) {
+      if (cell(x, z0 - 1) !== '#' || cell(x - 1, z0 - 1) !== '#' || cell(x + 1, z0 - 1) !== '#') continue;
+      if (![x - 1, x, x + 1].every((c) => cell(c, z0) === '.')) continue;
+      const busy = (P.keep || []).some(([kx, kz]) => Math.abs(kx - x) <= 2 && kz - z0 <= 1); wallPiece(THREE, K, Gl, NK, key, OX + x + 0.5, WALL_H - 0.25, Z0 + z0, r, wp); if (!busy && !low) footPiece(THREE, K, Gl, key, OX + x + 0.5, Z0 + z0, r, wp); wp++; }
+    // a rug on a free patch near the middle of the room (not the Dutch joints' halls: they get a kokosmat by the door, sort of)
+    if (rw >= 4 && rh >= 3) { const w = Math.min(4, rw - 1), h = Math.min(3, rh - 1); let best = null, bd = 1e9;
+      for (let z = z0; z + h - 1 <= z1; z++) for (let x = x0; x + w - 1 <= x1; x++) { let ok = true; for (let a = 0; a < h && ok; a++) for (let b = 0; b < w && ok; b++) if (cell(x + b, z + a) !== '.') ok = false;
+        if (!ok) continue; const dd = Math.hypot(x + w / 2 - (x0 + x1 + 1) / 2, z + h / 2 - (z0 + z1 + 1) / 2); if (dd < bd) { bd = dd; best = [x, z]; } }
+      if (best) floorRug(K, key, OX + best[0] + w / 2, Z0 + best[1] + h / 2, w - 0.2, h - 0.2, r); }
+  }
+  const out = [], km = K.build(), gm = Gl.build(basic(THREE)), nm = NK && NK.build(neonMat(THREE));
+  for (const m of [km, gm, nm]) if (m) { m.castShadow = false; root.add(m); out.push(m); } if (km) km.receiveShadow = true; if (nm) nm.renderOrder = 4;
+  return out;
+}
+// De Loods (main.js): Dutch, like the home street. WH = the shed's box; a vlaggenlijn or three under the roof, the tricolour
+// and the city flag high on the back wall over the racking, and Delft plates over the kantoor.
+export function dressLoods(d, WH, group) {
+  const { THREE, low } = d, K = d.kit(), r = rng(77);
+  for (const [i, x] of [-11.2, -0.8].entries()) { if (low && i === 1) continue; const n = low ? 14 : 22, P = [C.nlR, C.nlW, C.nlB, C.oranje];
+    string(K, x, WH.z0 + 0.2, WH.z1 - 0.2, WH.h - 0.35, 0.55, n, (t, sx, y, z, k) => { if (k < n) pennant(THREE, K, P[(k + i) % 4], sx, y, z + (WH.z1 - WH.z0 - 0.4) / n / 2, k, 0.28); }); }
+  draped(THREE, K, 'nl', -1.2, WH.h - 0.2, WH.z0 + 0.15, 1, 1.8, 1.2); draped(THREE, K, 'ams', 0.0 - 3.6, WH.h - 0.2, WH.z0 + 0.15, 1, 1.5, 1.0);
+  for (let k = 0; k < 3; k++) { const px = -9.6 + k * 0.5, py = WH.h - 0.75 - (k === 1 ? 0.12 : 0), f = WH.z0 + 0.17; K.cyl(0.2, 0.2, 0.02, 0xf4f4f8, px, py, f, 16, Math.PI / 2); K.cyl(0.15, 0.15, 0.02, 0x2a50a0, px, py, f + 0.01, 16, Math.PI / 2); K.cyl(0.11, 0.11, 0.02, 0xf4f4f8, px, py, f + 0.02, 16, Math.PI / 2); K.geo(blob(THREE), 0x2a50a0, px, py, f + 0.035, 0, 0, k, 0.06, 0.08, 0.01); }
+  const m = K.build(); if (m) { m.castShadow = false; m.receiveShadow = true; group.add(m); } return m;
+}

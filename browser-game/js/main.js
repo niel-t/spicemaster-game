@@ -123,7 +123,7 @@ import { fitFov, createAutoQuality, shadowSize, IS_PHONE, padWords } from './mob
 import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY, slotKey, activeSlot, setSlot, listSlots, lastSlot } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
 import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
 import { createRouteGuide } from './routeguide.js'; // (2026-12-08) ground chevrons toward the route while driving (the floating arrow is hidden since round 2)
-import { dressKade, dressKomijn } from './cultuur.js'; // (2026-12-24) Dutch flags and vlaggenlijnen in Kipkruidenkwartier (the districts dress themselves in js/wijk.js)
+import { dressKade, dressKomijn, dressLoods } from './cultuur.js'; // (2026-12-24) Dutch flags and vlaggenlijnen in Kipkruidenkwartier (the districts dress themselves in js/wijk.js)
 import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schiptagat and rides along
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
 let mission = null; // Mission 1: Spekbuurt (js/mission.js)
@@ -1242,6 +1242,7 @@ const doorOnly = { on: false, high: new THREE.Group(), low: new THREE.Group(), s
   { const leaf = box(0.06, 2.15, dw * 2 - 0.1, lam({ color: 0x4a6a8a }), cx - dw + 0.06, 1.08, WH.z1 + dw - 0.1, doorOnly.low, false); leaf.userData.leaf = true; } // standing open, against the wall
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.42), lam({ map: signTex([{ t: 'GOEDEREN → DE HAL', size: 44 }], '#f2c31a', '#1a1a1a', 512, 98) })); pl.position.set(cx + 2.0, 2.0, WH.z1 + 0.17); doorOnly.high.add(pl);
   doorOnly.high.visible = doorOnly.low.visible = false; }
+dressLoods(CULT, WH, wh); // (2026-12-24) vlaggenlijnen under the roof, the tricolour and the city flag on the back wall, Delfts blauw (js/cultuur.js)
 function shedFront(on) { if (doorOnly.on === on) return; doorOnly.on = on; doorOnly.high.visible = doorOnly.low.visible = on; for (const s of doorOnly.sols) s.off = !on; }
 // ---- the doorbell (Tristan 2026-11-27): people from the street do not walk into Eddy's warehouse. Whoever is headed for
 // him stops on the threshold and rings; Eddy opens the door (E inside, by the door) or lets it ring.
