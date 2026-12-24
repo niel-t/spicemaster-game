@@ -9,6 +9,7 @@ import { blobGeo } from './richtex.js';
 import { createBadkaasdorp } from './badkaasdorp.js';
 import { syncCharacters } from './characters.js';
 import { mk } from './buurtfolk.js';
+import { MESHQ } from './ps2c.js';
 
 // the neighbours of the Kardemomflat: the first five are alive and have names, the rest are baked. arms: [right, left] as [x, z]
 const LEAN = [[-0.55, 0], [-0.55, 0]], FILM = [[-1.1, 0], [-0.9, 0]], CHAI = [[-0.75, 0], [0, 0]], POINT = [[-1.15, 0], [-0.3, 0]];
@@ -121,7 +122,8 @@ export function createHoekhuis(g) {
     return { grp, L, sets, t: 0, say: 1.2, n: 0, last: -1 };
   }
   function bake(n, grp, deps) { // one person, posed, as plain geometry
-    const p = deps.makePerson(n.look), u = p.userData; grp.add(p); (n.arms || []).forEach(([x, z], i) => { u.arms[i].rotation.x = x; u.arms[i].rotation.z = z; }); const vis = []; for (let o = grp; o; o = o.parent) { vis.push([o, o.visible]); o.visible = true; }
+    const q0 = MESHQ.k; MESHQ.k = 1; let p; try { p = deps.makePerson(n.look); } finally { MESHQ.k = q0; } // the light mesh: 61 of the fine ones were 600k triangles
+    const u = p.userData; grp.add(p); (n.arms || []).forEach(([x, z], i) => { u.arms[i].rotation.x = x; u.arms[i].rotation.z = z; }); const vis = []; for (let o = grp; o; o = o.parent) { vis.push([o, o.visible]); o.visible = true; }
     grp.updateMatrixWorld(true); syncCharacters(null); grp.updateMatrixWorld(true); u.body.updateMatrix(); const v = new THREE.Vector3(), w = new THREE.Vector3();
     const out = u.ps2.md.meshes.map((m) => { const src = m.geometry, geo = new THREE.BufferGeometry(), P = src.attributes.position, N = src.attributes.normal, pos = new Float32Array(P.count * 3), nor = new Float32Array(P.count * 3);
       for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); w.fromBufferAttribute(N, i).multiplyScalar(0.01).add(v); m.applyBoneTransform(i, v); m.applyBoneTransform(i, w); v.applyMatrix4(u.body.matrix); w.applyMatrix4(u.body.matrix).sub(v).normalize(); v.toArray(pos, i * 3); w.toArray(nor, i * 3); }
@@ -129,10 +131,10 @@ export function createHoekhuis(g) {
     for (const [o, f] of vis) o.visible = f; grp.remove(p); return out;
   }
   const M4 = new THREE.Matrix4(), QT = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), PV = new THREE.Vector3(), SV = new THREE.Vector3();
-  function show(on, parent) { if (on && !folk && SPOTS.length) { folk = people(); } if (!folk) return; if (on && folk.grp.parent !== parent) parent.add(folk.grp); folk.grp.visible = on; if (on) { folk.n = 0; folk.say = 1.2; } }
+  function show(on, parent) { if (on && !folk && SPOTS.length) { folk = people(); } if (!folk) return; if (on && folk.grp.parent !== parent) parent.add(folk.grp); folk.grp.visible = on; folk.on = on; if (on) { folk.n = 0; folk.say = 1.2; } }
   // B: the van; leaving: Eddy drives off from home. Heads follow the van near the house, else the house itself
   function tick(dt, B, leaving) {
-    if (!folk || !folk.grp.visible) return; const F = folk, dv = Math.hypot(B.x - 1974, B.z - 640); F.t += dt; if (dv > 170) return;
+    if (!folk || !folk.on) return; const F = folk, dv = Math.hypot(B.x - 1974, B.z - 640); F.t += dt; F.grp.visible = dv < 190; if (dv > 190) return; // too small to see further off: not drawn
     const near = dv < 60, tx = near ? B.x : HOUSE[0], tz = near ? B.z : HOUSE[1], turn = (o, w) => { let a = Math.atan2(tx - o.q[0], tz - o.q[2]) - o.q[3]; a = Math.atan2(Math.sin(a), Math.cos(a)); a = o.q[3] + Math.max(-1.35, Math.min(1.35, a)) + w; let d = a - o.h; d = Math.atan2(Math.sin(d), Math.cos(d)); o.h += d * Math.min(1, dt * 2.5); };
     for (const S of F.sets) { S.list.forEach((o, i) => { turn(o, Math.sin(F.t * 0.5 + o.ph) * 0.1); QT.setFromAxisAngle(UP, o.h); M4.compose(PV.set(o.q[0], o.q[1], o.q[2]), QT, SV.set(o.k, o.k * (1 + Math.sin(F.t * 1.9 + o.ph) * 0.006), o.k)); for (const m of S.meshes) m.setMatrixAt(i, M4); }); for (const m of S.meshes) m.instanceMatrix.needsUpdate = true; }
     for (const o of F.L) { turn(o, 0); o.p.rotation.y = o.h; const a = o.p.userData.arms[0]; if (o.wave > 0) { o.wave -= dt; a.rotation.x = 0.03; a.rotation.z = -2.35 + Math.sin(F.t * 11) * 0.3; } else a.rotation.x = a.rotation.z = 0; }

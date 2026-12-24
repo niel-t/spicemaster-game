@@ -5226,8 +5226,9 @@ function villaDrive() { // plan it (the oprit, the PC): the van takes Eddy out a
 function villaDone(res) { clearPlayerSplats(); clock.getDelta(); if (res.cancelled) return; if (!res.arrived) { afterDrive(res); return; } writeSave(); updateObjective(); }
 function villaArrive() { if (woning) woning.enterHome(woning.VILLA, true); }
 function villaOut() { // the villa's front door: into the van on the drive, and the A9 home
-  const go = !tripOn() && !mission.active && oofDrive.go({ van: garage.stats(), from: VILLA_NAME, to: 'Kipkruidenkwartier', theme: 'villa', noPay: true, villaOut: true, skipStreet: true, onDone: (res) => villaDone(res) });
-  if (!go) { woning.outOfHome(); player.position.set(oof.position.x + 1.9, 0, oof.position.z + 2.2); window.__sme.snapCam(); toast('NAAR HUIS', 'Mo gives you a lift back to the warehouse.', 3); }
+  if (!tripOn() && !mission.active) oofDrive.go({ van: garage.stats(), from: VILLA_NAME, to: 'Kipkruidenkwartier', theme: 'villa', noPay: true, villaOut: true, skipStreet: true, onDone: (res) => villaDone(res) });
+  woning.outOfHome(); // also when the trip starts: he is out of the house
+  if (!oofDrive.active) { player.position.set(oof.position.x + 1.9, 0, oof.position.z + 2.2); window.__sme.snapCam(); toast('NAAR HUIS', 'Mo gives you a lift back to the warehouse.', 3); }
 }
 function arriveHome(bay = false) { // off the A10, onto the kade, still at the wheel: the warehouse is down the street
   if (!oofVeh) return;
