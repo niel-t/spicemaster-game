@@ -397,6 +397,9 @@ function buildHead(B){TOONHAIR=!!(B&&B.toon);const M=newMesh(),X=[1,0,0],Z=[0,0,
    if(MESHQ.k>1&&(B.hs==='normal'||B.hs==='long')&&y<1.84){const n=0.6*Math.sin(ph*7+y*50)+0.4*Math.sin(ph*11-y*90),e=y<1.77?1:0.35;p[0]*=1+0.022*n;p[2]=z+(p[2]-z)*(1+0.022*n);p[1]-=(0.007+0.007*Math.sin(ph*9+1))*e;}
    if(fr&&y<1.8){const f=Math.pow(fw,3);p[1]-=fr*f;p[2]+=0.012*f;}return p;}});
   loft(M,[R(1.765,0.108,-0.004,0.07),R(1.79,0.1,-0.009,0.035),R(1.815,0.084,-0.012,0.012),R(1.834,0.06,-0.014,0),R(1.846,0.03,-0.014,0)],MESHQ.k>1?22:14,{uvf:HUV(hu),capB:{dir:[0,1,0],uv:HCAP(hu)}});}
+ if(B&&B.hs==='gel'){/* Spice Master (Bryan): gelled straight back. Rings run from the hairline to the nape, so the comb lines and the shine do too; the underside is flat and sits inside the head */
+  const w=W1(BI.head),y0=7.6,G=[[0.106,1.788,1.8,0.056],[0.1,1.776,1.822,0.086],[0.068,1.766,1.845,0.102],[0.01,1.752,1.859,0.1125],[-0.05,1.732,1.853,0.1135],[-0.093,1.7,1.822,0.101],[-0.114,1.668,1.765,0.08],[-0.119,1.645,1.7,0.058]];
+  loft(M,G.map((q,k)=>({c:[0,q[1],q[0]],s:[1,0,0],f:[0,1,0],rx:q[3],rz:q[2]-q[1],w,v:(y0+k)/512,mod:p=>{p[1]=Math.max(p[1],q[1]-0.01);return p;}})),MESHQ.k>1?24:16,{uvf:(t,r)=>[t,r.v],capA:{dir:[0,0,1],uv:[0.5,y0/512]},capB:{dir:[0,0,-1],uv:[0.5,(y0+7)/512]}});}
  if(B&&(B.hs==='mohawk'||B.hs==='big')){const hu=[144/512,3/512],w=W1(BI.head);
   if(B.hs==='big'&&FH){/* women's 80s perm: big curly volume around the crown falling to the shoulders, open at the face */
    hairShell(M,[[1.92,0.06,0.06,-0.02],[1.885,0.13,0.125,-0.018],[1.82,0.158,0.142,-0.022],[1.74,0.166,0.126,-0.036],[1.65,0.162,0.106,-0.052],[1.56,0.152,0.088,-0.066],[1.48,0.136,0.07,-0.076],[1.43,0.118,0.056,-0.08]],16,{open:1.775,c0:0.42,curl:0.07,top:1,bottom:1});}
@@ -588,7 +591,7 @@ function paintHeadP(L){SKIN=C255(L.skin);const W=256;
  const hair=L.hair?C255(L.hair):null,hs=L.hs,beard=L.beard?C255(L.beard):null,hatOn=!!L.hat;const toon=L.toon!==false;
  const bkey=[SKIN,hair,hs,beard,L.stubble?1:0,L.stubbleC||'',toon?1:0].join('|');let c=HEADBASE.get(bkey);
  if(!c){c=document.createElement('canvas');c.width=c.height=W;const x=c.getContext('2d');const out=x.createImageData(W,W),D=out.data;
- const hl=hs==='buzz'?1.79:hs==='slick'?1.772:hs==='big'||hs==='long'?1.75:1.768,hk=hs==='buzz'?0.55:hs==='mohawk'?1:0.95;
+ const hl=hs==='buzz'?1.79:hs==='slick'||hs==='gel'?1.772:hs==='big'||hs==='long'?1.75:1.768,hk=hs==='buzz'?0.55:hs==='mohawk'?1:0.95;
  const st=L.stubble&&toon?(L.stubbleC?C255(L.stubbleC):[96,84,82]):null;
  for(let V=0;V<W;V++){const t=1-V/(W-1),Y=lerp(HEAD.neckY,HEAD.crownY,t),tk=toon?0.94+0.06*t:0.92+0.08*t;
   for(let U=0;U<W;U++){const ph=(U/(W-1)-0.5)*2*Math.PI,ap=Math.abs(ph);let r=SKIN[0],g=SKIN[1],bl=SKIN[2];

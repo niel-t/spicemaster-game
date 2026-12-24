@@ -297,7 +297,13 @@ Object.assign(HATS, {
 <path d="M118 40 q10 18 0 40" stroke="#000" stroke-width="3" opacity=".25" fill="none"/><path d="M48 108 q80 -14 160 0 l0 12 q-80 -14 -160 0z" fill="#8a6a3a" ${ST} stroke-width="3"/><path d="M52 112 q76 -12 152 0" stroke="#c8a46a" stroke-width="2.5" stroke-dasharray="5 4" fill="none"/>
 <path d="M186 108 q30 -50 50 -66 q-6 30 -36 70z" fill="#c8402a" ${ST} stroke-width="3"/><path d="M190 106 q22 -36 42 -60" stroke="#f0d070" stroke-width="2" fill="none"/>`,
 });
+Object.assign(HAIR, { // Bryan (2026-12-24, like his 3D model): gelled straight back from the hairline, comb lines and a wet shine
+  gelled: { front: (c) => `<path d="M42 154 q-12 -74 26 -104 q26 -22 60 -22 q34 0 60 22 q38 30 26 104 q-4 -30 -14 -46 q-8 -14 -20 -20 q-26 -10 -52 -10 q-26 0 -52 10 q-12 6 -20 20 q-10 16 -14 46z" fill="${c}" ${ST} stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M84 86 q2 -28 20 -46 M106 80 q2 -24 12 -44 M128 78 q0 -24 0 -44 M150 80 q-2 -24 -12 -44 M172 86 q-2 -28 -20 -46 M62 98 q2 -26 18 -42 M194 98 q-2 -26 -18 -42" stroke="#22120a" stroke-width="2.5" opacity=".6" fill="none" stroke-linecap="round"/>
+<path d="M64 74 q26 -26 62 -26 q20 0 34 6 q-30 -2 -52 4 q-26 6 -44 16z" fill="#f0c48a" opacity=".85"/><path d="M170 58 q12 6 20 16" stroke="#f0c48a" stroke-width="5" opacity=".7" fill="none" stroke-linecap="round"/>` },
+});
 Object.assign(GLASSES, {
+  aviatorOn: `<g stroke="${INK}" stroke-width="7" stroke-linejoin="round" fill="none"><path d="M62 134 q28 -8 56 0 q2 30 -22 38 q-30 2 -34 -38z"/><path d="M138 134 q28 -8 56 0 q-4 40 -34 38 q-24 -8 -22 -38z"/></g><g stroke="#e8b83e" stroke-width="4" stroke-linejoin="round"><path d="M62 134 q28 -8 56 0 q2 30 -22 38 q-30 2 -34 -38z" fill="#c4601e" fill-opacity=".58"/><path d="M138 134 q28 -8 56 0 q-4 40 -34 38 q-24 -8 -22 -38z" fill="#c4601e" fill-opacity=".58"/><path d="M116 134 h24 M118 144 q10 -6 20 0 M62 136 l-18 6 M194 136 l18 6" fill="none"/></g><path d="M78 136 l-6 18 M86 135 l-8 26 M154 136 l-6 18 M162 135 l-8 26" stroke="#ffeecb" stroke-width="3" opacity=".8" stroke-linecap="round"/>`,
   aviatorUp: `<g stroke="#b8902a" stroke-width="3.5"><path d="M64 84 h52 q2 22 -24 26 q-26 0 -28 -26z" fill="#c86a2a" fill-opacity=".75"/><path d="M140 84 h52 q-2 26 -28 26 q-26 -4 -24 -26z" fill="#c86a2a" fill-opacity=".75"/><path d="M116 86 q12 -6 24 0 M64 86 l-18 4 M192 86 l18 4" fill="none"/></g><path d="M72 90 l14 -2 M148 90 l14 -2" stroke="#ffe8a8" stroke-width="3" opacity=".9"/>`,
 });
 Object.assign(STACHE, { pencil: (c) => `<path d="M96 206 q32 -10 64 0" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M96 206 q32 -10 64 0" stroke="${INK}" stroke-width="1.5" fill="none" opacity=".5"/>` });
@@ -307,8 +313,8 @@ Object.assign(CLOTHES, {
 <path d="M114 262 q4 6 0 12 M128 272 q-4 6 0 12 M142 262 q-4 6 0 12" stroke="#a8683a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
 <path d="M96 244 l-20 30 l24 8 l6 -34z M160 244 l20 30 l-24 8 l-6 -34z" fill="#f04a86" ${ST} stroke-width="3" stroke-linejoin="round"/>
 <path d="M78 250 l20 -6 l30 76 l-22 0 l-20 -38 l12 -10 l-20 -8z" fill="#f6eedc" ${ST} stroke-width="3.5" stroke-linejoin="round"/><path d="M178 250 l-20 -6 l-30 76 l22 0 l20 -38 l-12 -10 l20 -8z" fill="#f6eedc" ${ST} stroke-width="3.5" stroke-linejoin="round"/>
-<path d="M98 252 q30 44 60 0" fill="none" stroke="#e2b84a" stroke-width="4"/><circle cx="128" cy="292" r="11" fill="#f0c84a" ${ST} stroke-width="3"/><path d="M128 284 v16 M128 292 l-6 6 M128 292 l6 6" stroke="#8a6a1e" stroke-width="2.5" fill="none"/>
-<path d="M186 288 l20 -2 l2 8 l-20 2z" fill="#e8407a" ${ST} stroke-width="2"/><path d="M40 290 q10 -22 30 -32 M216 290 q-10 -22 -30 -32" stroke="#c8bca0" stroke-width="3" fill="none"/>`,
+<path d="M104 250 q24 28 48 0 M98 252 q30 58 60 0" fill="none" ${ST} stroke-width="6"/><path d="M104 250 q24 28 48 0 M98 252 q30 58 60 0" fill="none" stroke="#f0c84a" stroke-width="3.5"/><circle cx="128" cy="292" r="11" fill="#f0c84a" ${ST} stroke-width="3"/><path d="M128 284 v16 M128 292 l-6 6 M128 292 l6 6" stroke="#8a6a1e" stroke-width="2.5" fill="none"/>
+<path d="M176 294 l3 -16 l7 8 l7 -11 l5 19z" fill="#e8407a" ${ST} stroke-width="2.5" stroke-linejoin="round"/><path d="M80 256 l12 -4 l10 26 M176 256 l-12 -4 l-10 26" stroke="#fffaf0" stroke-width="4" opacity=".9" fill="none"/><path d="M40 290 q10 -22 30 -32 M216 290 q-10 -22 -30 -32" stroke="#c8bca0" stroke-width="3" fill="none"/>`,
   tryshSuit: (o) => `<path d="${BODY}" fill="#1a1a20" ${ST} stroke-width="4"/>
 <path d="M96 244 l32 76 l32 -76 q-32 12 -64 0z" fill="#f6f6f2" ${ST} stroke-width="3"/><path d="M106 248 l22 36 l22 -36 q-22 8 -44 0z" fill="${o.shade}" ${ST} stroke-width="2.5"/>
 <path d="M98 244 l-14 28 l26 2z M158 244 l14 28 l-26 2z" fill="#ffffff" ${ST} stroke-width="3" stroke-linejoin="round"/>
@@ -342,7 +348,7 @@ Object.assign(EXTRA, {
 });
 const DEALER = ['#ffe0ea', '#f07aa2', '#5a1a3a'];
 Object.assign(CAST, {
-  bryan: { skin: '#f2c0a2', shade: '#d29a80', w: 1.0, hair: 'receding', hc: '#c8904e', brows: 'raised', bc: '#a87038', eyes: 'normal', iris: '#4a8ac8', glasses: 'aviatorUp', stache: 'pencil', sc: '#a87038', mouth: 'grin', clothes: 'bryanSuit', extras: ['stubble', 'rosy', 'peace'], tint: DEALER }, // Neon Vice's Victory Vic: strawberry-blond receding hair, blue eyes, big grin, peace sign; the 3D model's cream suit, pink shirt, medallion, aviators
+  bryan: { skin: '#e6aa82', shade: '#c0805c', w: 0.94, hair: 'gelled', hc: '#4a2a16', brows: 'sly', bc: '#2e190c', eyes: 'normal', iris: '#4a8ac8', glasses: 'aviatorOn', stache: 'pencil', sc: '#2e190c', mouth: 'grin', clothes: 'bryanSuit', extras: ['peace'], tint: DEALER }, // slicker (2026-12-24), the same man as the 3D model (js/tryshtahn.js LOOKS.bryan): gelled-back dark hair, amber aviators on, pencil moustache, white grin, cream suit with satin lapels, pink shirt, two chains and the medallion, peace sign
   tryshtahn: { skin: '#c8906a', shade: '#a8704e', w: 1.04, hat: 'turban', hatc: '#1c2a5a', brows: 'happy', bc: '#1a1410', eyes: 'normal', iris: '#2a1a10', mouth: 'grin', clothes: 'tryshSuit', extras: ['stubble'], tint: ['#f4e6c0', '#d8aa4e', '#1e2448'] }, // navy turban, black suit, open white shirt, a salesman's smile
   johan: { skin: '#e8bc9c', shade: '#c89a7c', w: 0.92, hair: 'slickBack', hc: '#3a2a1e', brows: 'sly', bc: '#2a1e14', eyes: 'normal', iris: '#4a3a2a', mouth: 'smirk', clothes: 'blazerOpen', extras: ['stubble'], tint: ['#f6d6c4', '#e07a6a', '#5a1a18'] }, // swept-back dark hair, stubble, navy blazer over an open white shirt
   hakan: { skin: '#d8a07a', shade: '#b47e5c', w: 1.04, hair: 'combBack', hc: '#4a4440', brows: 'raised', bc: '#2a2420', eyes: 'narrow', iris: '#3a2a1e', nose: 'big', stache: 'walrus', sc: '#2e2a28', mouth: 'smile', clothes: 'poloApron', extras: ['stubble', 'wrinkles'], tint: SAFFRON }, // the kipkraud man: combed-back grey-black hair, big moustache, maroon polo, a white apron that has seen things
@@ -373,7 +379,7 @@ function cast(key, m, blink) {
   ${c.beard ? BEARD[c.beard](c.brd) : ''}${mouth(c.mouth, m)}
   ${c.stache ? STACHE[c.stache](c.sc) : ''}
   ${c.extras.includes('hoops') ? EXTRA.hoops : ''}${c.extras.includes('beads') ? EXTRA.beads : ''}
-  ${c.extras.filter((e) => !['stubble', 'wrinkles', 'hoops', 'beads'].includes(e)).map((e) => EXTRA[e]).join('')}
+  ${c.extras.filter((e) => !['stubble', 'wrinkles', 'hoops', 'beads'].includes(e)).map((e) => (e === 'peace' ? EXTRA.peace.replace('#f2c8a8', c.skin) : EXTRA[e])).join('')}
 </svg>`;
 }
 module.exports = { cast, CAST };

@@ -19,6 +19,7 @@ import { tileSplit } from './tilesplit.js';
 import { buildBuildings, buildBillboards, buildTrees, buildIndustry, makeBackdrop, buildSoundWalls, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
 
 export const SC = 3; // metres per map unit
+export const A10_MAX = 100; // km/u on the ring: the signs after every oprit, the HUD, and what the flitsers measure against (js/ringpolitie.js)
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
 const STEP = 4, LANE = 3.5, MED = 1.3, CW0 = MED - 0.1, CW1 = MED + 0.6 + 3 * LANE + 2.5, CLC = (CW0 + CW1) / 2, CHW = (CW1 - CW0) / 2, HW = CW1 + 0.4; // a carriageway spans l = CW0..CW1 from the ring's centre
 const KHW = 7.6, KLANE = 3.3, RHW = 3.3, DECK = 6.2, JD = 62, FLAT = 80, FALL = 115, RAMP = 204, PAR = 70; const JGAP = 10.5; // crossing road half width; ramp half width; (JGAP: the parapet's gap either side of a junction, as wide as the ramp's flared mouth (~10.3 m half width): at RHW + 2.5 a van turning in a little late was held by the stub on the deck, wedged at the S109 Kuiplaan oprit losing 27%, playtest 2026-12-12 D2) deck height; junctions at +-JD from the ring; ramp length; parallel lane
@@ -340,7 +341,7 @@ export function createRingweg(deps) {
       if (isAfrit) { // afritbakens 300, 200 and 100 m before the uitvoegstrook (not on a weefvak: that lane was there all along), and 50 where the ramp bends away
         if (!rp.weave) [[300, '╱ ╱ ╱'], [200, '╱ ╱'], [100, '╱']].forEach(([m, t]) => { const sb = far - side * m, o = outer(sb, side); if (o > HW + 9) return; const [x, z] = cPos(sb, side * (o + 1.5)); plate('bk' + m, [{ t, size: 120, color: '#ffffff', weight: 900 }], '#1f4fa0', '#ffffff', 0.75, 1.5, x, 1.55, z, fx, fz); post(x, 0, z, 0.8); });
         const q = rampProf(68.5, rp.Lb, rp.weave, true), [x, z] = cPos(X.s + sg * 70, side * (q.li + q.w + SHO + 1.0)); plate('v50', [{ t: '50', size: 120, color: '#1a1a1a' }], '#ffffff', '#d8202a', 1.2, 1.2, x, 2.5, z, fx, fz); post(x, 0, z, 1.9); }
-      else if (!rp.weave) { const sb = far + side * 60, [x, z] = cPos(sb, side * (outer(sb, side) + 1.5)); plate('v100', [{ t: '100', size: 100, color: '#1a1a1a' }], '#ffffff', '#d8202a', 1.3, 1.3, x, 2.6, z, fx, fz); post(x, 0, z, 2.0); } // back up to speed after the oprit
+      else if (!rp.weave) { const sb = far + side * 60, [x, z] = cPos(sb, side * (outer(sb, side) + 1.5)); plate('v100', [{ t: String(A10_MAX), size: 100, color: '#1a1a1a' }], '#ffffff', '#d8202a', 1.3, 1.3, x, 2.6, z, fx, fz); post(x, 0, z, 2.0); } // back up to speed after the oprit
     }
     // on the crossing roads: arrows in each lane and a solid lane line on the way to every stop line; on the afrit: arrows, B6, and no-entry on its mouth
     const arrow = (x, y, z, hx, hz, turn0) => { const ry = Math.atan2(hx, hz), rx = -hz, rz = hx, tipX = x + hx * 1.9, tipZ = z + hz * 1.9; K.box(0.2, 0.02, 3.2, WHT, x + hx * 0.2, y, z + hz * 0.2, ry);
@@ -504,11 +505,12 @@ export function createRingweg(deps) {
       let want = c.v; const r = c.r;
       if (r === vr && Math.abs(R.d - laneD(c)) < (across ? 6.5 : 2.6)) { const gap = c.way * ahead(r, c.s, R.s); if (gap > 0 && gap < c.half + 2.6 + 12 + c.vv * 1.4) want = Math.min(want, c.way === vway && !across ? Math.max(0, Math.abs(B.v) - 1) : 0); } // the van is in front (or turning across): brake
       for (const o of cars) if (o !== c && o.r === r && o.way === c.way && o.lane === c.lane) { const gap = c.way * ahead(r, c.s, o.s); if (gap > 0 && gap < c.half + o.half + 8 + c.vv) want = Math.min(want, o.vv - 1); }
+      if (R.pol) for (const u of R.pol) if (u.r === r && Math.abs(u.d - laneD(c)) < 1.6) { const gap = ahead(r, c.s, u.sr); if (gap > 0 && gap < c.half + u.half + 12) want = Math.min(want, u.v - 1); } // and for the politie (js/ringpolitie.js)
       if (!c.ring && LT.k !== 'g') { const dl = c.way * (r.lightS - c.way * 11.5 - c.s); if (dl > 0.5 && dl < 5 + c.vv * c.vv / 18 && !(LT.k === 'a' && dl < c.vv * 0.9)) want = 0; } // the lights
       if (c.hit > 0) c.hit -= dt;
       c.vv += Math.max(-16 * dt, Math.min(4 * dt, Math.max(0, want) - c.vv)); c.s += c.way * c.vv * dt;
       if (c.ring) { c.s = ((c.s % r.L) + r.L) % r.L; const ringCur = vr.kind === 'ring' ? vr : null, ref = ringCur === r ? R.s : null;
-        if (ref != null) { const t = ahead(r, ref, c.s); if (t < -200) { c.s = (ref + 380 + Math.random() * 220) % r.L; c.vv = c.v; repaint(c.g, trnd); } else if (t > 680) { c.s = (ref - 150 - Math.random() * 40 + r.L) % r.L; c.vv = c.v; repaint(c.g, trnd); } } } // (back on the road in a new colour)
+        if (ref != null) { const t = ahead(r, ref, c.s); if (t < -200) { c.s = (ref + 380 + Math.random() * 220) % r.L; c.vv = c.v; repaint(c.g, trnd); } else if (t > 680) { c.s = (ref - 150 - Math.random() * 40 + r.L) % r.L; if (R.pol && R.pol.some((u) => u.r === r && Math.abs(ahead(r, c.s, u.sr)) < 45)) c.s = (ref + 380 + Math.random() * 220) % r.L; /* never on top of a police car */ c.vv = c.v; repaint(c.g, trnd); } } } // (back on the road in a new colour)
       else { const [a, b] = r.run; if (c.s > b) { c.s = a + 0.5; repaint(c.g, trnd); } else if (c.s < a) { c.s = b - 0.5; repaint(c.g, trnd); } // round and round: in at one end of the run, out at the other
         if (vr.kind === 'cross' && (r !== vr || Math.abs(c.s - R.s) > 280)) { const [a2, b2] = vr.run, s2 = R.s + vway * (130 + Math.random() * 140), s3 = R.s - vway * (110 + Math.random() * 60), ok = (q) => q > a2 + 12 && q < b2 - 12; if (ok(s2) || ok(s3)) { c.r = vr; c.s = ok(s2) ? s2 : s3; c.vv = c.v; repaint(c.g, trnd); } } } // all of it on the road the van is on, never far from it 
       setCar(c);
@@ -564,7 +566,7 @@ export function createRingweg(deps) {
   // what the HUD says
   function hud() {
     if (!R.cur) return ''; const r = R.cur, fmt = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${d < 9.5 ? Math.max(0, Math.ceil(d)) : Math.round(d / 10) * 10} m`), tag = (e) => (e.kind === 'K' ? `<span class="an">${e.hw}</span>` : `<span class="an" style="background:#14499a">${e.id}</span>`), g = guide();
-    if (r.kind === 'ring') { const sR = ringS(r, R.s), nx = nextOn(r.dir, sR, 3), T = R.aimCar ? null : R.aimT || R.trip, mine = T && nx.find((q) => q.X.e === T.exit); return `<span class="an">A10</span> ${nx.map((q) => `${tag(q.X.e)} ${fmt(q.d - RAMP)}`).join(' · ')}${T && !mine ? ` · <small>jouw afrit: ${exLabel(T.exit)} ${exName(T.exit)}</small>` : ''}`; } // (js/kaping.js: none while the sat-nav is on the truck)
+    if (r.kind === 'ring') { const sR = ringS(r, R.s), nx = nextOn(r.dir, sR, 3), T = R.aimCar ? null : R.aimT || R.trip, mine = T && nx.find((q) => q.X.e === T.exit); return `<span class="an">A10</span> <b>${A10_MAX}</b> · ${nx.map((q) => `${tag(q.X.e)} ${fmt(q.d - RAMP)}`).join(' · ')}${T && !mine ? ` · <small>jouw afrit: ${exLabel(T.exit)} ${exName(T.exit)}</small>` : ''}`; } // (js/kaping.js: none while the sat-nav is on the truck)
     if (r.kind === 'cross') return `${r.X.e.kind === 'K' ? `<span class="an">${r.X.e.hw}</span>` : `${tag(r.X.e)} ${r.X.e.street} · <b>80</b>`} · ${g ? `${g.label} ${fmt(g.dist)}` : ''}`;
     return `${r.name} · ${g ? g.label : ''}`;
   }
@@ -579,5 +581,6 @@ export function createRingweg(deps) {
   function boxW() { const b = root.userData.box; if (!A.on) return b; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]) { const [wx, wz] = wOf(x, z); x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); } return { x0, x1, z0, z1 }; }
   const gateOf = (e) => GATES.find((g) => g.e === e || g.key === e) || null;
   const afritS = (r, X) => { const ramp = X.ramps['afrit' + r.dir]; if (!ramp) return null; const p0 = at(ramp, 0); return near(r, p0.x, p0.z, null).s; }; // where an exit's afrit leaves this carriageway (js/kaping.js)
-  return { cars, ahead, ringS, nextOn, afritS, place: setCar, setAnchor, anchorFor, wOf, lOf, boxW, GATES, gateOf, preview, get anchor() { return A.on ? A : null; }, sights: SIGHT_AT, start, stop, update, guide, path, hud, groundAt, tripM, light: () => lightOf(R.clock || 0), get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
+  const verge = (r, s, m = 20) => { const sr = ringS(r, s); return RAILS[r.dir].some(([a, b]) => sr > a + m && sr < b - m); }; // plain verge behind the vangrail here, no op- or afrit alongside
+  return { A10_MAX, verge, cars, ahead, ringS, nextOn, afritS, place: setCar, setAnchor, anchorFor, wOf, lOf, boxW, GATES, gateOf, preview, get anchor() { return A.on ? A : null; }, sights: SIGHT_AT, start, stop, update, guide, path, hud, groundAt, tripM, light: () => lightOf(R.clock || 0), get on() { return R.on; }, get state() { return R; }, root, roads, EXITS, CWAY, at, pos, near, laneD };
 }
