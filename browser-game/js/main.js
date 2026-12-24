@@ -4614,7 +4614,7 @@ stations = createStations({ THREE, scene, box, cyl, lam, solid, signTex, addInte
   } }); }; } // Johan may cut the Oofmobiel off, early game
 venues = createVenues({ renderer, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, dialogue, choice, toast, beep, addMoney, save: () => writeSave(),
   day: () => econ.ensure().day, makePerson: (look, scale) => makePerson({ ps2: look, scale }), makeNaknik: () => makePerson({ ps2: LOOKS.naknik, headKind: 'nak', shirt: 0xec7d2c, front: 'nak', pants: 0xc45e1a, shoes: 0x3a2a1a, belly: 0.8, skin: 0xe8b890, scale: 0.68, rolled: true }), sit, animate: (p, dt, v) => animate(p, v || 0, dt), passerBy: (seed) => passerBy(seed), makeCar: (o) => makeCar(THREE, canvasTex, o), orders: () => autobestel,
-  fiets: () => fiets, politie: () => politie, rank: () => rankNow(), chats: () => chats, stats: () => stats, refresh: () => updateObjective() }); // the last six: Tryshtahn's story (js/tryshtahn.js)
+  fiets: () => fiets, politie: () => politie, rank: () => rankNow(), chats: () => chats, stats: () => stats, refresh: () => updateObjective(), busy: () => mission.active || tripOn() || !!(phone && phone.isOpen) }); // the last six: Tryshtahn's story (js/tryshtahn.js)
 // the production line in the shed: pallets of vaten, the mixer, the packing table (js/productie.js)
 prod = createProductie({ rank: () => rankNow(), goods: () => goederen, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, econ, loods, toast, beep, glyph, save: () => writeSave(),
   away: () => mission.active || tripOn() || state.step === 'title', pep: (k) => { for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + k); } });

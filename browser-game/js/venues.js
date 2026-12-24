@@ -447,7 +447,8 @@ export function createVenues(deps) {
   // the camera while a privé scene runs (main.js asks every frame): three close angles in turn, or the shut curtain from outside
   const camP = new THREE.Vector3(), camL = new THREE.Vector3();
   function cam() {
-    if (!sc || sc.phase === 'in') return null;
+    if (!sc) return dealer.cam(); // Jelle's door in the werkplaats (js/jelle.js), or nothing
+    if (sc.phase === 'in') return null;
     const z = sc.p.position.z, t = sc.t;
     if (sc.phase === 'curtain' || (sc.phase === 'out' && sc.extra)) { camP.set(BO.cx + Math.sin(t * 0.3) * 0.3, 1.5, BO.zf + 3.9); camL.set(BO.cx, 1.75, BO.zf); }
     else { const k = Math.floor(t / 4.75) % 4, dr = (t % 4.75) / 4.75;

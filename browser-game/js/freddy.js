@@ -56,6 +56,8 @@ const MEET = {
   'Henk Cijfer': { aside: ['A man with numbers. I never trusted numbers. They always went down. Except my number. Every girl in Costa del Kaas has my number.'] },
   'Wijkagent Bakker': { aside: ['Agent. You look tired. Freddy\'s Rule Number One for policemen: eat first, arrest later. Pita on the house, Bakker. ...On Eddy\'s house.', 'Bakker is a good man. Not as good-looking as me, but a good man.'] },
   Tryshtahn: { aside: ['Tryshtahn. Your coffee is two Wilders and it is chara. Two Wilders for chara, Eddy. Do not be a Frayer.', 'Every car he sells has "one owner". The owner was Nabil. Do not buy.'] },
+  Jelle: { first: [['Freddy Sr.', 'HAHAHA! Eddy! Did you see that? The door! Off! Like a crisp packet! Ach, in Costa del Kaas the cars have no doors at all. Very healthy. Air.']], // Jelle's door (js/jelle.js): Pa laughs first
+    aside: ['Jelle. Nice boy. Never let him park the van.'] },
   'Slager Bram': { aside: ['Bram. Good meat, honest weight. Not gold like ours, but honest. That is rare.'] },
   // the regulars on the kade (js/regulars.js). With the ladies, Pa is a gentleman. A very confident gentleman.
   'Tante Truus': { first: [['Tante Truus', 'Freddy. Look what Costa del Kaas dragged back.'], ['Freddy Sr.', 'Truus. Kapara. Forty years on that stoep and still the best view on the kade. And I do not mean the canal.'], ['Tante Truus', 'Sit down before you fall over, you old flirt.'], ['Freddy Sr.', 'You see, Eddy? She still loves me. They always still love me.']],
