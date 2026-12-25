@@ -1896,6 +1896,7 @@ function animate(p, speed, dt) {
 }
 
 const player = makePerson({ ps2: LOOKS.eddyJr, headKind: 'jr', shirt: 0x86acdf, front: 'jr', pants: 0xe9e4d8, belt: 0x5a3018, shoes: 0x6a3a1c, belly: 1, skin: 0xe4ab88 });
+balloons.setHero(player); // Eddy's own lines never wait for a street balloon slot (js/balloons.js)
 const START_POS = new THREE.Vector3(-4.4, 0, -16.3); // a new game starts inside the warehouse (Eddy's place), next to the old PC
 player.position.copy(START_POS); player.rotation.y = 0.5;
 const dad = makePerson({ ps2: LOOKS.eddySr, headKind: 'sr', shirt: 0x232a40, front: 'sr', pants: 0x4a4a52, shoes: 0x2a2018, belly: 0.6, skin: 0xdc9c82, scale: 0.96 });
@@ -3112,7 +3113,7 @@ let titleCity = null; try { titleCity = createTitleCity($('title')); } catch (e)
 function leaveTitle() { $('title').style.display = 'none'; document.body.classList.remove('on-title'); if (titleCity) { titleCity.stop(); titleCity = null; } }
 // hints follow the last device used (keyboard / controller / touch)
 const HELP = {
-  mouse: 'WASD move · Shift run · E interact / click · Wheel zoom · M map · N music · I inventory · 1 Maboota · F / click attack · P pause · guns on missions only',
+  mouse: 'WASD move · Shift run · E interact / click · Wheel zoom · M map · N music · O objective · I inventory · 1 Maboota · F / click attack · P pause · guns on missions only',
   pad: 'Left stick move · LB run · A interact · RT attack · RB map · D-pad ▼ inventory · Start pause',
   touch: '',
 };

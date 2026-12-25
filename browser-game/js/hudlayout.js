@@ -174,6 +174,12 @@ html.hux body.hux-compact #objective:not(.hx-open) .hx-tabs,html.hux body.hux-co
 html.hux body.hux-compact #objective:not(.hx-open) .hx-li+.hx-li{display:none!important}
 html.hux body.hux-compact #objective:not(.hx-open) .hx-li span:not(.d),html.hux body.hux-compact #objective:not(.hx-open) .ob-main{display:block!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset!important}
 html.hux body.hux-compact #objective:not(.hx-open) .hx-li{font-size:12.5px;padding:0;min-width:0}html.hux body.hux-compact #objective:not(.hx-open) .hx-li span:not(.d){min-width:0;flex:1}
+/* phone, closed: one line only (2026-12-25, "the screen fills up"): no chapter label, and the step under the goal only when there is no goal line. Tap opens it all */
+html.hux body.hux-compact #objective:not(.hx-open) :is(.vh-cardh,.vh-more,.vh-line .vh-k){display:none!important}
+html.hux body.hux-compact #objective:not(.hx-open):has(.ob-main,.vh-line) .hx-li{display:none!important}
+html.hux body.hux-compact #objective:not(.hx-open) .vh-line>span:not(.vh-k){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.hux body.hux-compact #objective:not(.hx-open){max-width:min(38vw,330px)!important;padding:4px 22px 5px 11px!important;font-size:12px!important;opacity:.92}
+html.hux body.hux-compact #objective:not(.hx-open) .ob-main,html.hux body.hux-compact #objective:not(.hx-open) .hx-li{font-size:12px!important}
 html.hux body.hux-compact #objective:not(.hx-open):after{content:'▾';position:absolute;right:8px;top:5px;font-size:10px;opacity:.6}
 html.hux body.hux-compact #objective.hx-open{border-radius:14px!important;max-width:min(52vw,420px)!important;max-height:calc(100vh - 90px);overflow:auto}
 html.hux body.hux-compact #objective.hx-open .hx-where{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#ffd36b;opacity:.85;margin-bottom:5px}
@@ -198,5 +204,30 @@ html.hux body.hux-compact.in-mission #nvHud .w:last-child{display:none}
 html.hux body.hux-compact #nvPark{transform:scale(.8);transform-origin:left top}
 html.hux body.hux-compact .tpills .tp{padding-top:5px!important;padding-bottom:5px!important;font-size:11px!important}
 html.hux body.hux-compact #nvBanner .b2{display:none}`;
-  return { update, objective, render };
+  // Tristan 2026-12-25: "make it so you can toggle the objective box". A small button beside the card hides it (O on a keyboard);
+  // hidden, only a "Goal" pill is left where it was. Remembered between sessions. The card keeps its place (visibility, not display),
+  // so the pill can sit where it was and the button disappears when the game itself hides the card (title, PC, menus).
+  const OFF_KEY = 'sme-objoff'; let off = false; try { off = localStorage.getItem(OFF_KEY) === '1'; } catch (e) { /* private mode */ }
+  const tog = document.createElement('button'); tog.id = 'objTog'; tog.type = 'button'; document.body.appendChild(tog);
+  css.textContent += `
+html.hux body.hux-objoff #objective{visibility:hidden!important;pointer-events:none!important}
+#objTog{all:unset;position:fixed;left:0;top:0;display:none;box-sizing:border-box;cursor:pointer;pointer-events:auto;z-index:20;font:700 11px/1 Rubik,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#f3e6c8;
+  min-width:22px;height:22px;padding:0 6px;border-radius:999px;text-align:center;line-height:22px;background:linear-gradient(180deg,rgba(110,72,42,.6),rgba(34,20,10,.72));border:1px solid rgba(255,211,107,.45);box-shadow:0 2px 6px rgba(0,0,0,.3);opacity:.8}
+#objTog:hover{opacity:1}body.hux-objoff #objTog{padding:0 10px;opacity:.9}
+@media (pointer:coarse){#objTog{min-width:28px;height:28px;line-height:28px;font-size:12px}}`;
+  function setOff(v) { off = v; document.body.classList.toggle('hux-objoff', off); try { localStorage.setItem(OFF_KEY, off ? '1' : '0'); } catch (e) { /* ignore */ } placeTog(); }
+  tog.addEventListener('pointerdown', (e) => e.stopPropagation());
+  tog.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); setOff(!off); });
+  addEventListener('keydown', (e) => { if (e.code !== 'KeyO' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; if (!obj || getComputedStyle(obj).display === 'none') return; setOff(!off); });
+  function placeTog() {
+    if (!obj) return; document.body.classList.toggle('hux-objoff', off);
+    const cs = getComputedStyle(obj), r = obj.getBoundingClientRect(), modal = document.body.classList.contains('ui-modal');
+    if (cs.display === 'none' || !r.width || !obj.innerHTML.trim() || modal) { tog.style.display = 'none'; return; }
+    tog.style.display = 'block'; tog.textContent = off ? '▸ Goal' : '–'; tog.title = off ? 'Show the objective (O)' : 'Hide the objective (O)';
+    const x = off ? r.left : r.right + 5, y = off ? r.top : r.top + 2;
+    tog.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+  placeTog();
+  let togT = 0; // placed 6x a second: getBoundingClientRect forces a layout
+  return { update: (dt) => { update(dt); if ((togT += dt) > 0.16) { togT = 0; placeTog(); } }, objective, render };
 }
