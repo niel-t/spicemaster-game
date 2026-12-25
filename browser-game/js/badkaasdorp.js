@@ -186,7 +186,7 @@ export function createBadkaasdorp(g) {
 
   // ---- the scenery, in blocks of 90 m
   let chunks = new Map(), grp = null, job = null, fleet = null, bank = [], bx = 1e9, bz = 1e9, fronts = [];
-  const put = (x, z, r, fn) => { const k = Math.floor(x / 90) + ',' + Math.floor(z / 90); let c = chunks.get(k); if (!c) chunks.set(k, c = { x: (Math.floor(x / 90) + 0.5) * 90, z: (Math.floor(z / 90) + 0.5) * 90, r: 0, list: [], mesh: null }); c.r = Math.max(c.r, r); c.list.push(fn); };
+  const put = (x, z, r, fn) => { const k = Math.floor(x / 90) + ',' + Math.floor(z / 90); let c = chunks.get(k); if (!c) chunks.set(k, c = { x: (Math.floor(x / 90) + 0.5) * 90, z: (Math.floor(z / 90) + 0.5) * 90, r: 0, list: [], mesh: null }); c.r = Math.max(c.r, r); c.list.push(fn); return c; };
   function build(K, sign, kit) {
     if (!rows) plan(); rects.length = 0; chunks = new Map(); job = null; fleet = null; grp = new THREE.Group(); bank = []; bx = 1e9; fronts = [];
     build.kit = kit; for (let i = 0; i < 170; i++) { const q = solid(9e5, 9e5 + 1, 9e5, 9e5 + 1); sols.push(q); bank.push(q); } // the nearest of rects, moved along with the van
@@ -249,7 +249,7 @@ export function createBadkaasdorp(g) {
     if (job) { job.b.steps[job.i++](); if (job.i >= job.n) { done(job); job = null; } }
     else { let best = null, bd = 235; for (const c of chunks.values()) { if (c.mesh) continue; const d = dist(c); if (d < bd) { bd = d; best = c; } } if (best) { best.busy = true; job = make(best, 5); } } // one block at a time, a slice a frame
     for (const c of chunks.values()) if (c.mesh) { const d = dist(c); c.mesh.visible = d < 215; if (d > 420) { c.mesh.removeFromParent(); c.mesh.geometry.dispose(); c.mesh = null; } }
-    for (const m of fronts) { const q = m.geometry.boundingSphere; m.visible = Math.hypot(q.center.x - B.x, q.center.z - B.z) - q.radius < 215; }
+    for (const m of fronts) { const q = m.geometry.boundingSphere; m.visible = Math.hypot(q.center.x - B.x, q.center.z - B.z) - q.radius < 215 && m.userData.need.every((c) => c.mesh); } // never a window before its wall
     if (Math.hypot(B.x - bx, B.z - bz) > 8) { bx = B.x; bz = B.z; const near = []; for (const r of rects) { const d = Math.max(r[0] - bx, bx - r[1], r[2] - bz, bz - r[3]); if (d < 45) near.push([d, r]); } near.sort((a, b) => a[0] - b[0]); bank.forEach((q, i) => { const r = near[i] ? near[i][1] : [9e5, 9e5 + 1, 9e5, 9e5 + 1]; q.minx = r[0]; q.maxx = r[1]; q.minz = r[2]; q.maxz = r[3]; }); }
     if (dt && B.z > 612) traffic(dt, B); else if (fleet) for (const c of fleet) { c.on = false; c.m.visible = false; }
   }
