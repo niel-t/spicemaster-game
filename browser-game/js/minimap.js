@@ -14,7 +14,7 @@
 // Cost: one 2D canvas, ~150 rectangles at 10 Hz; the solids are walked once per draw with a cheap distance test.
 
 import { IS_PHONE, IS_TOUCH_DEVICE } from './mobile.js';
-import { PAL, roofCol, road, roadTop, tramLine, water, bridge, house, block, isBuilding, dot as mdot, you, shield, grain } from './mapstyle.js'; // the Map of Kaasland's look (2026-12-06)
+import { PAL, roofCol, road, roadTop, tramLine, rotonde, water, bridge, house, block, isBuilding, dot as mdot, you, shield, grain } from './mapstyle.js'; // the Map of Kaasland's look (2026-12-06)
 
 export const KIND_COL = { joint: '#d8322a', jointOwned: '#4caa3a', eten: '#f08a2a', cafe: '#a8643a', gok: '#e0408a', kruid: '#f2c14e', dienst: '#4a9a6a', winkel: '#3a8ad8', shop: '#3a8ad8', eddy: '#f2c14e', npc: '#ffffff', oprit: '#2a6ad8', plaque: '#c8b8f0' };
 
@@ -55,7 +55,7 @@ body.inraid #smeMini,body.ritting #smeMini{display:none!important}`;
     const nr = (r) => near(r.x0, r.x1, r.z0, r.z1);
     for (const r of L.water || []) if (nr(r)) water(g, r, px);
     const rds = (L.roads || []).filter(nr);
-    for (const r of rds) road(g, r, px, r.main); for (const r of rds) roadTop(g, r, r.main); for (const t of L.trams || []) tramLine(g, t, px);
+    for (const r of rds) road(g, r, px, r.main); for (const r of rds) roadTop(g, r, r.main); for (const t of L.trams || []) tramLine(g, t, px); for (const c of L.rings || []) if (near(c.x - 10, c.x + 10, c.z - 10, c.z + 10)) rotonde(g, c);
     for (const r of L.bridges || []) if (nr(r)) bridge(g, r, px);
     // buildings: every solid bigger than street furniture, as roofs in the district's brick
     for (const q of deps.solids) if (q.tram && !q.off && near(q.minx, q.maxx, q.minz, q.maxz)) { g.fillStyle = '#1f5fb0'; g.fillRect(q.minx, q.minz, q.maxx - q.minx, q.maxz - q.minz); g.fillStyle = '#f4f2ec'; g.fillRect(q.minx + 0.7, q.minz + 0.6, q.maxx - q.minx - 1.4, q.maxz - q.minz - 1.2); } // a tram (js/tram.js)

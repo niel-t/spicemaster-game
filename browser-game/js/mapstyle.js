@@ -43,6 +43,7 @@ export function grain(g, w, h, alpha = 0.18) {
 // canvas pieces, in the context's current units (metres); px = how many metres one screen pixel is (for hairlines)
 export function road(g, r, px, main) { const c = Math.max(0.5, 1.1 * px); g.fillStyle = main ? PAL.mainCase : PAL.streetCase; g.fillRect(r.x0 - c, r.z0 - c, r.x1 - r.x0 + 2 * c, r.z1 - r.z0 + 2 * c); }
 export function roadTop(g, r, main) { g.fillStyle = main ? PAL.main : PAL.street; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
+export function rotonde(g, c) { g.fillStyle = PAL.streetCase; g.beginPath(); g.arc(c.x, c.z, 9.6, 0, 7); g.fill(); g.fillStyle = PAL.street; g.beginPath(); g.arc(c.x, c.z, 9, 0, 7); g.fill(); g.fillStyle = PAL.parkEdge; g.beginPath(); g.arc(c.x, c.z, 4.6, 0, 7); g.fill(); g.fillStyle = PAL.park; g.beginPath(); g.arc(c.x, c.z, 4, 0, 7); g.fill(); } // a roundabout, { x, z }
 export function water(g, r, px) {
   const q = Math.max(0.8, 1.6 * px); g.fillStyle = PAL.quay; g.fillRect(r.x0, r.z0 - q, r.x1 - r.x0, r.z1 - r.z0 + 2 * q);
   g.fillStyle = PAL.water; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
@@ -118,7 +119,7 @@ export function paintQuarter(g, P, px, o = {}) {
   // the tram bed of Oude Kaaswijk with its two tracks (js/tram.js), the middle line of the other long streets, and the rotondes
   for (const t of P.tram || []) tramLine(g, t, px);
   g.fillStyle = 'rgba(255,255,255,.9)'; for (const r of P.roads) if (!r.cross && !P.tram && px < 0.6) for (let x = r.x0 + 2; x < r.x1; x += 6) g.fillRect(x, (r.z0 + r.z1) / 2 - 0.1, 3, 0.2);
-  for (const c of P.rings || []) { g.fillStyle = PAL.streetCase; g.beginPath(); g.arc(c.x, c.z, 9.6, 0, 7); g.fill(); g.fillStyle = PAL.street; g.beginPath(); g.arc(c.x, c.z, 9, 0, 7); g.fill(); g.fillStyle = PAL.parkEdge; g.beginPath(); g.arc(c.x, c.z, 4.6, 0, 7); g.fill(); g.fillStyle = PAL.park; g.beginPath(); g.arc(c.x, c.z, 4, 0, 7); g.fill(); }
+  for (const c of P.rings || []) rotonde(g, c);
   if (P.parking) { const q = P.parking; g.fillStyle = PAL.street; g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); }
   for (const r of P.rows) { if (r.store) { house(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, '#d9c08a', px); continue; } row(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, true, st, px); }
   if (P.warehouse) { const q = P.warehouse; house(g, q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0, PAL.warehouse, px); }

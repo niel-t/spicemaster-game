@@ -5,7 +5,7 @@
 // Opens with KAART (M) in a district and by tapping the minimap; Esc, M or ✕ closes it. The game waits while it is open.
 
 import { KIND_COL } from './minimap.js';
-import { PAL, roofCol, road, roadTop, tramLine, water, bridge, house, block, isBuilding, dot, you, shield, pill, grain } from './mapstyle.js'; // the Map of Kaasland's look (2026-12-06)
+import { PAL, roofCol, road, roadTop, tramLine, rotonde, water, bridge, house, block, isBuilding, dot, you, shield, pill, grain } from './mapstyle.js'; // the Map of Kaasland's look (2026-12-06)
 
 export const KIND_INFO = [ // order of the legend and the list
   ['joint', 'Joint · gang turf'], ['jointOwned', 'Joint · yours'], ['eten', 'Eten · snackbar'], ['cafe', 'Café · rumours'], ['gok', 'Gokhal'],
@@ -52,7 +52,7 @@ html.aero #smePlat .pbox{background:linear-gradient(180deg,rgba(90,56,30,.86),rg
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PAL.ground[style] || PAL.ground.start; g.fillRect(0, 0, cv.width, cv.height);
     g.save(); g.translate(ox - B.x0 * s, oz - B.z0 * s); g.scale(s, s); const px = 1 / s; // world metres from here
     for (const r of L.water || []) water(g, r, px);
-    for (const r of L.roads || []) road(g, r, px, r.main); for (const r of L.roads || []) roadTop(g, r, r.main); for (const t of L.trams || []) tramLine(g, t, px);
+    for (const r of L.roads || []) road(g, r, px, r.main); for (const r of L.roads || []) roadTop(g, r, r.main); for (const t of L.trams || []) tramLine(g, t, px); for (const c of L.rings || []) rotonde(g, c);
     for (const r of L.bridges || []) bridge(g, r, px);
     for (const q of deps.solids) { if (!isBuilding(q)) continue; if (q.maxx < B.x0 || q.minx > B.x1 || q.maxz < B.z0 || q.minz > B.z1) continue; block(g, q.minx, q.minz, q.maxx - q.minx, q.maxz - q.minz, style, px); }
     g.restore();

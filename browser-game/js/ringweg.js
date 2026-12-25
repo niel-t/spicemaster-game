@@ -13,35 +13,28 @@
 // js/rit.js drives it: start() puts the van at an exit's gate, update() keeps it on the tarmac and returns what it reached.
 import { meet, shoveVan, slideAlong, MASS } from './botsing.js';
 import * as G from './kaasgeo.js';
+import { SC, STEP, LANE, MED, JD, RAMP, DECK, EL, TAP, DIV, CP, OPS, ss, rampProf } from './wegplan.js'; // (2026-12-25) the measures and the ramps' shape, shared with the map: what is painted is what is built here
 import { PAL } from './mapstyle.js';
 import { trafficCar, repaint } from './carmix.js';
 import { IS_PHONE } from './mobile.js';
 import { tileSplit } from './tilesplit.js';
 import { buildBuildings, buildBillboards, buildTrees, buildIndustry, makeBackdrop, buildSoundWalls, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
 
-export const SC = 3; // metres per map unit
+export { SC }; // metres per map unit
 export const A10_MAX = 100; // km/u on the ring: the signs after every oprit, the HUD, and what the flitsers measure against (js/ringpolitie.js)
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
-const STEP = 4, LANE = 3.5, MED = 1.3, CW0 = MED - 0.1, CW1 = MED + 0.6 + 3 * LANE + 2.5, CLC = (CW0 + CW1) / 2, CHW = (CW1 - CW0) / 2, HW = CW1 + 0.4; // a carriageway spans l = CW0..CW1 from the ring's centre
-const KHW = 7.6, KLANE = 3.3, RHW = 3.3, DECK = 6.2, JD = 62, FLAT = 80, FALL = 115, RAMP = 204, PAR = 70; const JGAP = 10.5; // crossing road half width; ramp half width; (JGAP: the parapet's gap either side of a junction, as wide as the ramp's flared mouth (~10.3 m half width): at RHW + 2.5 a van turning in a little late was held by the stub on the deck, wedged at the S109 Kuiplaan oprit losing 27%, playtest 2026-12-12 D2) deck height; junctions at +-JD from the ring; ramp length; parallel lane
-const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const CW0 = MED - 0.1, CW1 = MED + 0.6 + 3 * LANE + 2.5, CLC = (CW0 + CW1) / 2, CHW = (CW1 - CW0) / 2, HW = CW1 + 0.4; // a carriageway spans l = CW0..CW1 from the ring's centre
+const KHW = 7.6, KLANE = 3.3, RHW = 3.3, FLAT = 80, FALL = 115, PAR = 70; const JGAP = 10.5; // crossing road half width; ramp half width; (JGAP: the parapet's gap either side of a junction, as wide as the ramp's flared mouth (~10.3 m half width): at RHW + 2.5 a van turning in a little late was held by the stub on the deck, wedged at the S109 Kuiplaan oprit losing 27%, playtest 2026-12-12 D2) deck height; junctions at +-JD from the ring; ramp length; parallel lane
 // (2026-12-08, Tristan: "afritten should be proper separate deceleration lanes branching off the highway, not the road widening
 // randomly with weird lane lines") every ramp is a real uitvoeg-/invoegstrook now, measured from the snelweg's own edge line EL:
 //   taper TAP m where the lane opens (an afrit) or closes (an oprit) against the right-hand lane, blokmarkering between them,
 //   then the full lane alongside, then from DIV m before the junction it bends away (the puntstuk: striped while it is narrow,
 //   grass once it is wide), climbs and meets the crossing road. Where two aansluitingen lie close together the oprit of one runs on
 //   into the afrit of the next as one weefvak, the Dutch way, instead of two tapers nose to nose.
-const EL = MED + 0.6 + 3 * LANE, TAP = 35, DIV = 109, GORE = 8, SHO = 2.5, CP = EL + LANE / 2; // EL: the right-hand lane's edge line; SHO: the ramp's vluchtstrook
+const GORE = 8, SHO = 2.5; // EL: the right-hand lane's edge line; SHO: the ramp's vluchtstrook
 // (2026-12-09, Tristan: "the op/afritten can be a bit nicer") an afrit opens into two lanes (an opstelvak: left turn, right turn)
 // for the last OPS metres before its stop line, the way every Dutch afrit with lights does
-const OPS = 58;
-function rampProf(back, Lb, weave, afrit) { // back: metres from the junction (along the ring); Lb: where the ramp's far end lies; afrit: this ramp ends at the lights
-  let li = EL, w = LANE;
-  if (back < DIV) li = CP + (JD - CP) * (1 - ss((back - 10) / (DIV - 10))) - LANE / 2;
-  else if (!weave && back > Lb - TAP) w = LANE * ss((Lb - back) / TAP);
-  if (afrit && back < OPS) { const e = LANE * ss((OPS - back) / (OPS - 30)); li -= e / 2; w += e; }
-  return { li, w, y: DECK * (1 - ss((back - 12) / (100 - 12))) }; // li: the lane's inner edge, metres from the ring's centre; w: its width
-}
+// (rampProf, js/wegplan.js)
 const toW = ([x, y]) => [OX + x * SC, OZ + y * SC], toMap = (x, z) => [(x - OX) / SC, (z - OZ) / SC];
 
 export function createRingweg(deps) {
@@ -54,7 +47,6 @@ export function createRingweg(deps) {
     for (let i = 0; i < n; i++) { P[i * 2] = pts[i][0]; P[i * 2 + 1] = pts[i][1]; Y[i] = pts[i][2] || 0; Wd[i] = pts[i][3] || o.hw; if (i) cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); }
     const r = { i: roads.length, P, Y, Wd, cum, n, L: cum[n - 1] + (o.closed ? Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) : 0), hw: o.hw, ...o }; roads.push(r); return r;
   }
-  const smooth = (pts, closed = false) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), closed, 'centripetal'), n = Math.max(2, Math.round(c.getLength() / STEP)); const q = c.getSpacedPoints(n).map((p) => [p.x, p.z]); return closed ? q.slice(0, n) : q; };
   // position, direction and height at arc length s
   function at(r, s) {
     if (r.closed) s = ((s % r.L) + r.L) % r.L; else s = Math.max(0, Math.min(r.L, s));
@@ -76,7 +68,7 @@ export function createRingweg(deps) {
   }
 
   // ---- the ring's centre line (not a road itself: the carriageways and the ramps are offsets of it)
-  const C = (() => { const q = smooth(G.HIGHWAYS[0].pts.map(toW), true), n = q.length, cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+  const C = (() => { const q = G.HIGHWAYS[0].pts.map(toW), n = q.length, cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
     return { q, n, cum, L: cum[n - 1] + Math.hypot(q[0][0] - q[n - 1][0], q[0][1] - q[n - 1][1]) }; })();
   const wrap = (s) => ((s % C.L) + C.L) % C.L;
   function cAt(s) { s = wrap(s); let lo = 0, hi = C.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (C.cum[m] <= s) lo = m; else hi = m; } const i = s >= C.cum[C.n - 1] ? C.n - 1 : lo, j = (i + 1) % C.n, a0 = C.cum[i], seg = (j === 0 ? C.L : C.cum[j]) - a0 || 1, u = (s - a0) / seg;
@@ -94,13 +86,9 @@ export function createRingweg(deps) {
   const EXITS = G.RING_EXITS.map((e) => { const [x, z] = toW(e.at); return { e, s: cNear(x, z), ramps: {} }; });
   for (const X of EXITS) {
     const c = cAt(X.s), P = (l) => [c.x + c.rx * l, c.z + c.rz * l];
-    // the crossing road, from the outer side inwards: the motorway (a knooppunt) or a stub, the viaduct, then the stadsroute to the gate
-    let pts = [];
-    if (X.e.kind === 'K') { const h = G.HIGHWAYS.find((q) => q.id === X.e.hw).pts.map(toW); let acc = 0; const far = []; for (let i = 1; i < h.length && acc < 520; i++) { far.push(h[i]); acc += Math.hypot(h[i][0] - h[i - 1][0], h[i][1] - h[i - 1][1]); } pts = far.reverse().filter((p) => Math.hypot(p[0] - c.x, p[1] - c.z) > 150); pts.push(P(-JD - 55), P(-JD), P(0), P(JD), P(JD + 12)); }
-    else if (X.e.road) { pts = [P(-JD - 150), P(-JD - 70), P(-JD), P(0), P(JD), P(JD + 55), // (2026-12-09) the outer side runs on down its bank to the ground and stops at a hek, instead of a viaduct ending in mid-air
-       ...X.e.road.map(toW).filter((p) => Math.hypot(p[0] - c.x, p[1] - c.z) > 140)]; }
-    else pts = [P(-JD - 12), P(-JD), P(0), P(JD), P(JD + 12)]; // an afrit to nowhere yet: the viaduct, closed at both ends
-    const q = smooth(pts); let sC = 0, bd = 1e9; { let acc = 0; for (let i = 0; i < q.length; i++) { if (i) acc += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); const d = Math.hypot(q[i][0] - c.x, q[i][1] - c.z); if (d < bd) { bd = d; sC = acc; } } }
+    // the crossing road, from the outer side inwards: the motorway (a knooppunt) or a stub, the viaduct, then the stadsroute to the
+    // gate. Its line comes from js/kaasgeo.js crossLine, which the map paints too
+    const q = G.crossLine(X.e).map(toW); let sC = 0, bd = 1e9; { let acc = 0; for (let i = 0; i < q.length; i++) { if (i) acc += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); const d = Math.hypot(q[i][0] - c.x, q[i][1] - c.z); if (d < bd) { bd = d; sC = acc; } } }
     { let acc = 0; for (let i = 0; i < q.length; i++) { if (i) acc += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); q[i][2] = DECK * (1 - ss((Math.abs(acc - sC) - FLAT) / FALL)); } }
     X.K = addRoad(q, { kind: 'cross', X, hw: KHW, sC, name: X.e.kind === 'K' ? X.e.hw : `${X.e.id} ${X.e.street || X.e.name}`, limit: X.e.kind === 'K' ? 100 : 80 });
     // the four ramps, as offsets of the ring: a parallel lane, a long S out to the junction, climbing to the deck

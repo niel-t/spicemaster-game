@@ -116,9 +116,8 @@ function quarterNames() {
 // one label per road name, on its longest piece, written left to right
 const ROAD_LABELS = (() => {
   const best = {};
-  for (const r of ROADS) { if (r.ring) continue; const [a, b] = [r.pts[0], r.pts[r.pts.length - 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 40 && (!best[r.name] || l > best[r.name].l)) best[r.name] = { l, pts: a[0] <= b[0] ? r.pts : r.pts.slice().reverse() }; }
-  const ring = arc(160, 110, G.RING_R, 4);
-  return [...Object.entries(best).map(([n, v]) => [n, v.pts]), ['Ringweg', ring], ['Ringweg', arc(70, 20, G.RING_R, 4)]];
+  for (const r of ROADS) { if (r.city) continue; const [a, b] = [r.pts[0], r.pts[r.pts.length - 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 40 && (!best[r.name] || l > best[r.name].l)) best[r.name] = { l, pts: a[0] <= b[0] ? r.pts : r.pts.slice().reverse() }; }
+  return Object.entries(best).map(([n, v]) => [n, v.pts]);
 })();
 
 export function createKaasMap() {
@@ -131,7 +130,8 @@ export function createKaasMap() {
     for (const [n, [x, y]] of Object.entries(PARA_PLACES)) { const pk = openAct('para') && o.para && o.para[n]; terr.push(pk ? { n, k: pk, st: statusOf(pk), region: 'para', boss: BOSS.includes(n), x, y } : { n, k: 'para', st: 'para', region: 'para', boss: BOSS.includes(n), x, y, para: true }); }
     if (o.air) terr.push({ n: 'Schiptagat', k: 'air', st: o.air, region: 'start', air: true, x: G.AIRPORT.pin[0], y: G.AIRPORT.pin[1] }); // the airport: a landmark, and where Pa lands
     if (o.almere && o.almere.known) terr.push({ n: 'Blokaas Specijeren', k: 'blk', st: 'blk', region: 'almere', almere: true, x: G.ALMERE.hal[0], y: G.ALMERE.hal[1] - 2 }); // the rivals' hall (js/blokaas.js)
-    cur = { ...o, terr, openAct };
+    const at = (o.here && o.here.p) || HOME; // where Eddy is now, not always the warehouse
+    cur = { ...o, terr, openAct, at };
     let s = `<svg class="km-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
 <defs>${ROAD_LABELS.map(([, p], i) => `<path id="kmRd${i}" d="${path(p).slice(0, -1)}"/>`).join('')}${CANALS.map((r, i) => `<path id="kmCn${i}" d="${path(arc(150, 30, r, 3)).slice(0, -1)}"/>`).join('')}<path id="kmRiver" d="M80,268 C300,262 500,286 760,276"/><path id="kmGracht" d="${path(G.GRACHT.pts).slice(0, -1)}"/></defs>
 <rect x="-3000" y="-3000" width="${W + 6000}" height="${H + 6000}" fill="#94c9d7"/>
@@ -143,7 +143,7 @@ ${G.QUARTERS.map((k) => { const [x0, y0, x1, y1] = G.mapBox(k); return `<image c
 <g class="km-canalnames">${CANAL_NAMES.map((n, i) => `<text dy="3.4"><textPath href="#kmCn${i}" startOffset="50%" text-anchor="middle">${esc(n)}</textPath></text>`).join('')}</g>
 <text class="km-gracht" dy="2.6"><textPath href="#kmGracht" startOffset="50%" text-anchor="middle">${G.GRACHT.name}</textPath></text>
 <g class="km-afrit">${G.RING_EXITS.filter((e) => e.kind === 'S').map((e) => { const [ex, ey] = e.at, dx = ex - 600, dy = ey - 390, l = Math.hypot(dx, dy) || 1, x = ex + dx / l * 17, y = ey + dy / l * 13; return `<g class="km-t ${e.dest ? 'km-ax-on' : 'km-ax'}" data-x="${x}" data-y="${y}"><title>Afrit ${e.id} · ${e.to || e.name}${e.home ? ' (your oprit)' : ''}</title><rect x="-13" y="-7" width="26" height="14" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.4"/><text y="3.6" text-anchor="middle" font-size="9.5" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${e.id}</text></g>`; }).join('')}</g>
-<g class="km-afrit km-sroute">${G.RING_EXITS.filter((e) => e.road).map((e) => { const p = [e.at, ...e.road], i = Math.max(1, Math.floor(p.length / 2)), x = (p[i - 1][0] + p[i][0]) / 2, y = (p[i - 1][1] + p[i][1]) / 2; return `<g class="km-t" data-x="${x}" data-y="${y}"><title>${e.id} ${e.street} · 80 km/u · ${e.to}</title><rect x="-11" y="-6" width="22" height="12" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.2"/><text y="3.2" text-anchor="middle" font-size="8" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${e.id}</text></g>`; }).join('')}</g>
+<g class="km-afrit km-sroute">${G.RING_EXITS.filter((e) => e.road).map((e) => { const p = G.crossLine(e), i = Math.floor(p.length * 0.62), x = (p[i - 1][0] + p[i][0]) / 2, y = (p[i - 1][1] + p[i][1]) / 2; return `<g class="km-t" data-x="${x}" data-y="${y}"><title>${e.id} ${e.street} · 80 km/u · ${e.to}</title><rect x="-11" y="-6" width="22" height="12" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.2"/><text y="3.2" text-anchor="middle" font-size="8" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${e.id}</text></g>`; }).join('')}</g>
 <g class="km-qnames">${quarterNames()}</g>
 <g class="km-sights">${G.SIGHTS.map((q) => `<g class="km-t km-sight" data-x="${q.at[0]}" data-y="${q.at[1] + 15}"><title>${esc(q.name)} · after ${esc(q.real)} · ${esc(q.near)}</title><text text-anchor="middle">${esc(q.name)}</text></g>`).join('')}</g>
 <text class="km-water"><textPath href="#kmRiver" startOffset="50%" text-anchor="middle">D e   K a a s</textPath></text>
@@ -154,7 +154,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
 <g class="km-places">`;
     for (const t of terr) s += `<g class="km-pl km-${t.st}${t.boss ? ' km-boss' : ''}" ${t.para ? 'data-para' : 'data-pin'}="${esc(t.n)}" data-k="${t.k}" data-x="${t.x}" data-y="${t.y}" data-pri="${t.st === 'open' || t.st === 'lost' || t.st === 'due' ? 3 : t.boss ? 2 : t.st === 'own' ? 1 : 0}"><circle r="12" fill="transparent"/>${icon(t.air ? 'air' : t.almere ? 'person' : t.boss ? 'boss' : 'joint', t.st)}<g class="km-lab"><rect x="10" y="-8" height="16" rx="8"/><text x="16" y="4">${esc(t.n)}${t.extra ? ` · ${esc(t.extra)}` : ''}</text></g></g>`;
     for (const w of o.warehouses || []) { const t = terr.find((x) => x.n === w.n); if (t) s += `<g class="km-pl km-wh" data-x="${t.x + 12}" data-y="${t.y - 12}" data-pri="-1"><title>${esc(w.name)}</title>${icon('wh')}</g>`; }
-    s += `<g class="km-pl km-home" data-pin="Kipkruidenkwartier" data-k="own" data-x="${HOME[0]}" data-y="${HOME[1]}" data-pri="4"><circle r="14" fill="transparent"/>${ICON_DOT}<g class="km-lab"><rect x="11" y="-8" height="16" rx="8"/><text x="17" y="4">You are here</text></g></g>`;
+    s += `<g class="km-pl km-home" data-pin="Kipkruidenkwartier" data-k="own" data-x="${at[0]}" data-y="${at[1]}" data-pri="4"><circle r="14" fill="transparent"/>${ICON_DOT}<g class="km-lab"><rect x="11" y="-8" height="16" rx="8"/><text x="17" y="4">You are here</text></g></g>`;
     s += `<g class="km-selpin" style="display:none">${ICON_SEL}</g></g></svg>`;
 
     const row = (t) => `<button class="km-item km-i-${t.st}${sel === t.n ? ' on' : ''}" data-go="${esc(t.n)}"><svg width="20" height="20" viewBox="-10 -10 20 20">${icon(t.air ? 'air' : t.boss ? 'boss' : 'joint', t.st)}</svg><span>${esc(t.n)}</span><em>${STLABEL[t.st]}</em></button>`;
@@ -247,7 +247,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
         ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-${t.st}">${STLABEL[t.st]}</span><small>${ACT[t.region].tag} · ${esc(ACT[t.region].name)} · ${Math.max(1, Math.round(r.km * 2.2))} min drive (${r.km.toFixed(1).replace('.', ',')} km${r.via ? ` via ${esc(r.via)}` : ''})${t.st === 'locked' ? `<br>Opens after ${esc(PARENT[t.n] || 'the one before it')}.` : ''}</small>`;
         drawRoute(cur.van ? t : null);
         if (t.para) { const pi = root.querySelector('#pininfo'); if (pi) pi.innerHTML = `${PARA_TEXT[t.n] || ''}<br><i>Paravim turf. Opens once the Noshgey Kariot are beaten.</i>`; }
-      } else { ihead.innerHTML = '<b>Eddy &amp; Zn warehouse</b><span class="km-tag km-tag-home">You are here</span>'; drawRoute(null); }
+      } else { ihead.innerHTML = `<b>${!cur.here || cur.here.key === 'home' ? 'Kipkruidenkwartier' : esc(cur.here.key === 'air' ? 'Schiptagat' : cur.here.key === 'almere' ? 'Almere' : G.planOf(cur.here.key).name)}</b><span class="km-tag km-tag-home">You are here</span>`; drawRoute(null); }
       const it = root.querySelector('.km-item.on'); if (it) it.scrollIntoView({ block: 'nearest' });
       apply();
     }
@@ -260,7 +260,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.z }; }
     });
     vp.addEventListener('pointermove', (e) => {
-      if (!pts.has(e.pointerId)) { const tg = e.target.closest && e.target.closest('[data-pin],[data-para]'); hov.textContent = tg ? (tg.dataset.pin === 'Kipkruidenkwartier' ? 'Eddy & Zn warehouse · you are here' : tg.dataset.para ? `${tg.dataset.para} · Paravim turf` : tg.dataset.pin) : hovIdle; return; }
+      if (!pts.has(e.pointerId)) { const tg = e.target.closest && e.target.closest('[data-pin],[data-para]'); hov.textContent = tg ? (tg.dataset.pin === 'Kipkruidenkwartier' ? 'You are here' : tg.dataset.para ? `${tg.dataset.para} · Paravim turf` : tg.dataset.pin) : hovIdle; return; }
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; zoomAt((pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d) / view.z, (a.x + b.x) / 2, (a.y + b.y) / 2); dragged = true; return; }
       if (!start) return;
@@ -284,7 +284,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
     });
     root.querySelectorAll('[data-z]').forEach((b) => b.onclick = () => {
       const r = vp.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2, z = b.dataset.z;
-      if (z === 'in') zoomAt(1.6, mx, my); else if (z === 'out') zoomAt(1 / 1.6, mx, my); else if (z === 'fit') flyTo(W / 2, H / 2, 1); else flyTo(HOME[0], HOME[1], 6 / s0);
+      if (z === 'in') zoomAt(1.6, mx, my); else if (z === 'out') zoomAt(1 / 1.6, mx, my); else if (z === 'fit') flyTo(W / 2, H / 2, 1); else flyTo(cur.at[0], cur.at[1], 6 / s0);
     });
     root.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { const t = cur.terr.find((x) => x.n === b.dataset.go); if (!t) return; clickPin(t.n); flyTo(t.x, t.y, Math.max(view.z, (t.air || t.almere || t.n === 'De Gouden Molen' ? 2.6 : 5.2) / s0)); }); // (a zoom is so many pixels a map unit, whatever the window)
     root.querySelectorAll('[data-frame]').forEach((b) => b.onclick = () => frame(b.dataset.frame));

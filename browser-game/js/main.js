@@ -33,7 +33,7 @@ import { createRit } from './rit.js'; // every drive in the Oofmobiel, in 3D: th
 import { createEconomy, rankGated, CLIENTS, BLENDS, NAK_BY_RANK } from './economy.js';
 import { createHeists } from './heist.js'; // Nachtklussen: the Plannenbord, tools and the fence
 import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, errands
-import { setPlaces as setMapPlaces } from './kaasgeo.js';
+import { setPlaces as setMapPlaces, quarterToMap, QUARTERS, AIRPORT, ALMERE } from './kaasgeo.js';
 import { createKaasMap } from './kaasmap.js'; // the Map of Kaasland: aerial view + place list (PC + Oofmobiel)
 import { createJohan } from './johan.js';
 import { createStations, INKOOP_PC_COST, WILLEM_COST } from './stations.js';
@@ -2581,7 +2581,14 @@ function mapHTML(van) {
   }
   const e = econ.ensure(), wh = Object.keys(e.wh || {}).map((id) => { const j = JOINTS.find((x) => x[1] === id); return j && { n: j[0], name: j[0] + ' warehouse' }; }).filter(Boolean);
   setMapPlaces((id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }); // the pins sit on the joints' real doors (js/stadsplan.js townDoors)
-  return kmap.html({ van: true, air: freddy ? freddy.mapState() : 'air', terr, warehouses: wh, heat: e.heat, turf: state.table ? econ.turfHTML(true) : '', para: Object.fromEntries(PARA.map(([n]) => [n, kindOf(n, 'para')])), almere: blokaas ? blokaas.mapState() : null, villa: !!(woning && woning.villaOwned()), done: { district1: state.district1, act1: state.act1, act2: state.act2, act3: state.act3 } });
+  return kmap.html({ van: true, here: hereOnMap(), air: freddy ? freddy.mapState() : 'air', terr, warehouses: wh, heat: e.heat, turf: state.table ? econ.turfHTML(true) : '', para: Object.fromEntries(PARA.map(([n]) => [n, kindOf(n, 'para')])), almere: blokaas ? blokaas.mapState() : null, villa: !!(woning && woning.villaOwned()), done: { district1: state.district1, act1: state.act1, act2: state.act2, act3: state.act3 } });
+}
+// where Eddy really is on the Map of Kaasland: the quarter he stands in and his spot in it (indoors: the warehouse)
+function hereOnMap() {
+  const p = player.position, t = wijk && wijk.active ? wijk.town : null;
+  if (!t) return p.x > -345 && p.x < 226 && p.z > -70 && p.z < 34 ? { p: quarterToMap('home', p.x, p.z), key: 'home' } : null;
+  if (QUARTERS.includes(t.key)) return { p: quarterToMap(t.key, p.x - t.O.x, p.z - t.O.z), key: t.key };
+  return t.key === 'air' ? { p: AIRPORT.pin, key: 'air' } : t.key === 'almere' ? { p: ALMERE.hal, key: 'almere' } : null;
 }
 // the daily challenge: one seeded raid per real day on one of your joints, the same for every player that day
 function dailyChallenge() {
@@ -5033,7 +5040,8 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
     toast('KOFFIE VOOR DE PLOEG', `Eddy pours ${n} mug${n > 1 ? 's' : ''} at the koffiehoek. −W 12, crew mood up.`, 3.2); writeSave(); } });
 // the minimap (js/minimap.js): what is around Eddy in the street, a district, Schiptagat or Almere
 { const home = { ground: '#c9bc9c', water: [{ x0: -420, x1: 320, z0: 10.6 + RC, z1: FAR.edge }], bridges: BRIDGES.map((b) => ({ x0: b.x0, x1: b.x1, z0: 10.6 + RC, z1: FAR.edge })),
-    style: 'start', roads: [{ x0: -345, x1: 226, z0: RC - 5, z1: RC + 5, main: true }, { /* the Kruidenstraat is a yellow main road, as on the Map of Kaasland */ x0: -345, x1: 226, z0: -60.5, z1: -50 }, ...CROSS.map((x) => ({ x0: x - 4, x1: x + 4, z0: -60.5, z1: -7 }))] };
+    style: 'start', roads: [{ x0: -345, x1: 226, z0: RC - 5, z1: RC + 5, main: true }, { /* the Kruidenstraat is a yellow main road, as on the Map of Kaasland */ x0: -345, x1: 226, z0: -60.5, z1: -50 }, ...CROSS.map((x) => ({ x0: x - 4, x1: x + 4, z0: -60.5, z1: -7 }))], rings: KRING.map((x) => ({ x, z: ROT_Z })) };
+  const homeRoads = () => (HOME_NECK.on ? [...home.roads, { x0: 226, x1: HOME_NECK.x + 40, z0: RC - 7.6, z1: RC + 7.6, main: true }] : home.roads); // the neck, where the kade runs on into the Eddylaan
   const BIZK = { eten: 'eten', winkel: 'winkel', dienst: 'dienst', uit: 'gok', eddy: 'eddy' };
   const hex = (c) => '#' + c.toString(16).padStart(6, '0');
   minimap = createMinimap({ onTap: () => { if (wijk && wijk.active) return plat.open(); if (buurt && !BOUNDS.cur) { buurt.open(); return true; } return false; }, player, solids, flip: () => camFlip, facing: () => player.rotation.y,
@@ -5042,14 +5050,14 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
       const route = buurt && buurt.route ? { x: buurt.route.x, z: buurt.route.z } : null;
       if (wijk && wijk.active) {
         const t = wijk.town, O = t.O, roads = [], marks = [];
-        if (t.XS) { const XS = t.XS, X0 = XS[0] - 6, X1 = XS[XS.length - 1] + 6, { SZ, RW, DW } = t.M; for (const zs of SZ) roads.push({ x0: O.x + X0, x1: O.x + X1, z0: O.z + zs - RW, z1: O.z + zs + RW }); for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) roads.push({ x0: O.x + X - DW, x1: O.x + X + DW, z0: O.z + SZ[si] + RW, z1: O.z + SZ[si + 1] - RW }); }
+        if (t.XS) { const XS = t.XS, X0 = XS[0] - 6, X1 = XS[XS.length - 1] + 6, { SZ, RW, DW } = t.M; SZ.forEach((zs, i) => roads.push({ x0: O.x + X0, x1: O.x + X1, z0: O.z + zs - RW, z1: O.z + zs + RW, main: !i })); /* the first street is the yellow one, as on the Map of Kaasland */ if (t.seam) roads.push({ x0: t.seam.x - 12, x1: O.x + X0, z0: t.seam.z - 7.6, z1: t.seam.z + 7.6, main: true }); /* the neck, where the stadsroute from the A10 comes in */ for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) roads.push({ x0: O.x + X - DW, x1: O.x + X + DW, z0: O.z + SZ[si] + RW, z1: O.z + SZ[si + 1] - RW }); }
         else if (t.rect) roads.push({ x0: O.x + t.rect.x0, x1: O.x + t.rect.x1, z0: O.z - 4.2, z1: O.z + 4.2 });
         for (const d of t.doors || []) marks.push({ x: d.x, z: d.z, kind: d.j.owned() && !d.j.retaken() ? 'jointOwned' : 'joint', name: d.j.name, note: d.j.owned() && !d.j.retaken() ? 'your client' : d.j.open() ? 'raid' : 'locked' });
         for (const [nm, q] of Object.entries(t.shops || {})) if (q && q.door) marks.push({ x: q.door.x, z: q.door.z, kind: 'shop', name: nm });
         if (t.lm) marks.push({ x: t.lm.x, z: t.lm.z, kind: 'plaque', name: t.lm.name });
         if (wleven) marks.push(...wleven.marks(t.key));
         const v = wijk.vehicle(), B = v && v.B;
-        return { style: STYLE_OF[t.key] || 'start', title: t.W.name, sub: [t.W.real, t.W.gang && !['customers', 'airport'].includes(t.W.gang) ? `${t.W.gang} turf` : ''].filter(Boolean).join(' · '), ground: t.W.ground ? hex(t.W.ground) : '#c9bc9c', roads, trams: t.XS && t.M.tram ? t.M.SZ.map((zs) => ({ x0: O.x + 12, x1: O.x + t.XS[t.XS.length - 1] - 12, z: t.M.tram.tracks.map((q) => O.z + zs + q) })) : null, marks, route, oprit: t.oprit ? { x: O.x + t.oprit.x, z: O.z + t.oprit.z, label: t.W.custom ? 'A4' : t.W.road || 'A10' } : null, van: B ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== v } : null };
+        return { style: STYLE_OF[t.key] || 'start', title: t.W.name, sub: [t.W.real, t.W.gang && !['customers', 'airport'].includes(t.W.gang) ? `${t.W.gang} turf` : ''].filter(Boolean).join(' · '), ground: t.W.ground ? hex(t.W.ground) : '#c9bc9c', roads, rings: ((t.lines && t.lines[0] && t.lines[0].rings) || []).map((c) => ({ x: O.x + c.x, z: O.z + c.z })), trams: t.XS && t.M.tram ? t.M.SZ.map((zs) => ({ x0: O.x + 12, x1: O.x + t.XS[t.XS.length - 1] - 12, z: t.M.tram.tracks.map((q) => O.z + zs + q) })) : null, marks, route, oprit: t.oprit ? { x: O.x + t.oprit.x, z: O.z + t.oprit.z, label: t.W.custom ? 'A4' : t.W.road || 'A10' } : null, van: B ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== v } : null };
       }
       const marks = [];
       for (const b of BIZ) if (b.x0 != null && b.x1 != null) marks.push({ x: (b.x0 + b.x1) / 2, z: b.side === 'n' ? -6.2 : FAR.front - 1.2, kind: BIZK[b.kind] || 'shop' });
@@ -5057,7 +5065,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
       if (regulars) for (const r of regulars.people) marks.push({ x: r.g.position.x, z: r.g.position.z, kind: 'npc', done: true });
       if (wleven && roam) for (const t of roam.towns()) marks.push(...wleven.marks(t.key));
       const B = oofVeh && oofVeh.B;
-      return { ...home, marks, route, oprit: { x: opritX(), z: RC + 1.5, label: 'A10' }, van: B && oof.visible ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== oofVeh } : null };
+      return { ...home, roads: homeRoads(), marks, route, oprit: { x: opritX(), z: RC + 1.5, label: 'A10' }, van: B && oof.visible ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== oofVeh } : null };
     } }); }
 plat = createPlattegrond({ solids, player, toast, layout: () => (minimap && wijk && wijk.active ? minimap.layout() : null), setOpen: (o) => { state.inPC = o; }, route: (x, z, label) => { if (buurt) buurt.setPoint(x, z, label); } });
 spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex, addInteract, toast, beep, choice, dialogue, addMoney: mny('verkoop', 'auto'), save: () => writeSave(), objective: () => updateObjective(),
