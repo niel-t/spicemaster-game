@@ -2120,6 +2120,10 @@ function toast(big, small = '', t = 2.6, opts) {
   if (toastT > 0 && toastLong && t >= 4 && now - toastAt < 1500 && toastQ.length < 3) { toastQ.push([big, small, t]); return; }
   showToast(big, small, t);
 }
+function toastDrop(re) { // lines that are no longer true ("A patrol car is coming" after the arrest)
+  for (let i = toastQ.length - 1; i >= 0; i--) if (re.test(toastQ[i][0])) toastQ.splice(i, 1);
+  if (toastT > 0 && lastToast && re.test(ui.toast.innerText)) toastT = 0.01;
+}
 const toastWait = () => { try { if (!mission || !mission.active || !lastToast || lastToast.raid) return false; const b = document.getElementById('nvBanner'); return mission.arriving() || !!(b && +b.style.opacity > 0); } catch (e) { return false; } };
 // a raid, heist or siege starts: the street's lines stay outside. Eddy's own balloon ("Somebody across the street is watching the loods")
 // went in with him and froze there, nothing ticks it in a raid; a street toast still up or queued waits with the others until he is out (R4)
@@ -3629,12 +3633,14 @@ function knockDown(p, dirX, dirZ, line, speed = 0) {
 }
 // one person on the street gets hit (Maboota, bat or a bullet): they fall, get up complaining and run off
 function streetTargets() { return [...walkers.filter((w) => !w.userData.walk.police && !w.userData.walk.flee), ...officers.map((o) => o.p), ...(scanauto ? scanauto.people() : [])].filter((p) => p.visible && !(p.userData.down > 0)); }
+function streetSettled() { if (state.armed) equip(false); if (ramming) ramming.callOff(); toastDrop(/^(POLITIE|SOMEONE CALLED)/); law.settle(); } // fined or arrested on the street: one incident, one punishment (js/maboota.js)
 function hitStreetPerson(p, f, speed = 0, fault = true) { // speed: run over (m/s), 0: the Maboota; fault: false when they walked or rode into Eddy (a knock, no police)
   if (!fault) { knockDown(p, f.x, f.z, ['Kijk uit!', 'Au! Ik keek niet...', 'Sorry! Sorry!', 'Mijn fout, mijn fout!'][Math.floor(Math.random() * 4)], speed); return; }
-  if (brep && !(mission && mission.active)) brep.add('kade', -3, 'hit someone on the street');
+  let told = false; // the buurt already heard it as a Maboota report: that costs the name once
   const off = officers.find((o) => o.p === p);
-  if (off) { if (freddy) freddy.hit('inspector'); knockDown(p, f.x, f.z, ['Mijn bonnenboekje!', 'Au! Ik schrijf je op!', 'Dit is geen geldig vervoersbewijs!'][Math.floor(Math.random() * 3)], speed); hitOfficer(off); if (law && !speed) law.onHit(false); }
-  else { knockDown(p, f.x, f.z, null, speed); if (freddy) freddy.hit('civilian'); if (law && !speed) law.onHit(true); }
+  if (off) { if (freddy) freddy.hit('inspector'); knockDown(p, f.x, f.z, ['Mijn bonnenboekje!', 'Au! Ik schrijf je op!', 'Dit is geen geldig vervoersbewijs!'][Math.floor(Math.random() * 3)], speed); hitOfficer(off); if (law && !speed) told = law.onHit(false); }
+  else { knockDown(p, f.x, f.z, null, speed); if (freddy) freddy.hit('civilian'); if (law && !speed) told = law.onHit(true); }
+  if (brep && !told && !(mission && mission.active)) brep.add('kade', -3, 'hit someone on the street');
   // an agent te voet who sees it gives chase (and calls it in); a run-over gets called in by somebody anyway
   const copSaw = !!(ramming && ramming.seen('hit', p.position.x, p.position.z));
   if (speed && !copSaw && politie) politie.witness('hit', p.position.x, p.position.z);
@@ -3798,11 +3804,11 @@ function updateInspector(dt) {
 
 // ================================================================== THE MABOOTA IN PUBLIC (js/maboota.js)
 // Out on the street people notice a drawn truncheon and call it in; Wijkagent Bakker comes by the next morning.
-const law = createMabootaLaw({ fine: (n) => scaleFine(n, rankNow()), callMult: () => brep.callMult(), pardon: () => brep.pardon(), onReport: (how) => { if (politie && how !== 'search' && state.cops && state.cops.reports.filter((r) => r.day === econ.ensure().day && r.how !== 'search').length >= 3) politie.witness('maboota', player.position.x, player.position.z); return brep.add('kade', how === 'search' ? -6 : how === 'hit' ? -5 : -3, how === 'search' ? 'a huiszoeking at your warehouse' : how === 'hit' ? 'hit someone with the Maboota' : 'waving the Maboota around'); }, state, walkers, player, personBubble, toast, beep, econ, tips, dialogue, choice, addMoney: mny('overig', 'boete'), equip, scene, animate,
+const law = createMabootaLaw({ fine: (n) => scaleFine(n, rankNow()), callMult: () => brep.callMult(), pardon: () => brep.pardon(), onReport: (how, open = 0) => { if (politie && how !== 'search' && open >= 3) politie.witness('maboota', player.position.x, player.position.z); return brep.add('kade', how === 'search' ? -6 : how === 'hit' ? -5 : -3, how === 'search' ? 'a huiszoeking at your warehouse' : how === 'hit' ? 'hit someone with the Maboota' : 'waving the Maboota around'); }, state, walkers, player, personBubble, toast, beep, econ, tips, dialogue, choice, addMoney: mny('overig', 'boete'), equip, scene, animate,
   isPublic: () => !(activists && activists.heat()) && state.step !== 'title' && !(mission && mission.active) && !tripOn() && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(binnen && binnen.inside()) && !isInside(player.position) && !isInShop(player.position) && !(venues && venues.inside()) && !(henk && henk.inside()) && !(pahuis && pahuis.inside()) && !(kaaskorf && kaaskorf.inside()) && !(kaassan && kaassan.inside()),
   atHome: () => !!(woning && woning.inside()),
   busy: () => choiceOpen || !!inspector || !!(mission && mission.active) || tripOn() || !!(phone && phone.isOpen) || isPaused(),
-  touch: () => document.body.classList.contains('touch'),
+  touch: () => document.body.classList.contains('touch'), swinging: () => swingT > 0,
   makeCop: () => passerBy(900 + Math.floor(Math.random() * 99), { police: true }),
   laneZ: () => LANES.N[0], onPlan: () => updateObjective(), save: () => writeSave() });
 
@@ -4893,7 +4899,7 @@ politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie'
   reachable: () => player.position.z < CZ - 3.2, indoors: () => isInside(player.position) || isInShop(player.position) || !!(winkels && winkels.inside()) || !!(binnen && binnen.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()),
   paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(), busy: () => !!(mission.active || tripOn()) || state.step !== 'free', riding: () => fiets.current, dismount: () => fiets.dismount(), speedOf: () => (fiets.current ? Math.abs(fiets.state.v) : 0),
   near: (x, z, r) => walkers.some((w) => w.visible && !(w.userData.walk && w.userData.walk.home) && Math.hypot(w.position.x - x, w.position.z - z) < r),
-  onChase: () => stats.add('chases'), onEscape: () => stats.add('escapes'), onArrest: (paid) => { stats.add('arrests'); stats.add('fines', paid); brep.add('kade', -4, 'arrested on the street'); }, passTime: (h) => klok.pass(h) });
+  onChase: () => stats.add('chases'), onEscape: () => stats.add('escapes'), onArrest: (paid, stars, kinds) => { stats.add('arrests'); stats.add('fines', paid); if (!kinds.has('hit') && !kinds.has('maboota')) brep.add('kade', -4, 'arrested on the street'); /* those two already cost him his name */ streetSettled(); }, passTime: (h) => klok.pass(h) });
 roam = createRoam({ cultuur: { kade: (fronts) => dressKade(CULT, fronts), komijn: (a, b, cross, rings) => dressKomijn(CULT, a, b, cross, rings) }, offRoam: () => { if (oofVeh && !fiets.riding() && (oof.position.x < -70 || oof.position.x > 84)) parkOofBay(); } /* the van left at a joint the kade no longer reaches comes home too (playtest 2026-12-10 B7) */, openEnd: () => true, lampPool, THREE, scene, player, state, streetPiece, streetPieceSteps, ST, kerbMat, groundMat, lamp, tree, bollard, house, spanWidths, solid, solids, fadeables, car, kit, box, lam, signTex, addInteract, dialogue, choice, toast,
   busy: () => !!(mission.active || tripOn()) || state.inDialogue || choiceOpen, SROW, RC, FAR, WALK, HOME: { x0: -70, x1: 84 }, low: IS_PHONE, snapCam: () => window.__sme.snapCam(),
   owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id), canRoam: () => state.step === 'free' && (!tutorial.active() || tutorial.at('raid')) /* the first raid: Eddy drives to Spekbuurt down the kade himself */, setArea: (t) => { $('area').textContent = t; },
@@ -5459,7 +5465,7 @@ scanauto = createScanauto({ THREE, scene, player, state, traffic, leven: () => l
   makeBoa: () => { const p = makePerson({ head: { skin: 0xe8b896, hair: '#8a5a2a', brow: '#6a4420', hairLine: 78, sideLine: 116, backLine: 150, mouth: 'smile', iris: '#3a6a8a' }, capColor: 0x141c30, stache: true, front: '#1b2744b', shirt: 0x1b2744, pants: 0x141a26, shoes: 0x0c0c0c, belt: 0x111111, belly: 0.7, skin: 0xe8b896 });
     const pf = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 0.06), lam({ color: 0x2f8a3a })); pf.position.set(0, -0.62, 0.08); p.userData.arms[1].add(pf); return p; }, // a green toy portofoon
   animate: (q, v, dt) => animate(q, v, dt), collide: (p, r) => collide(p, r), solid, beep, crunch: (k) => carCrash2(k, 0), dent: (o, P, n, k) => dents.hit(o, P, n, k), hitPerson: (p, f) => hitStreetPerson(p, f), isDown: (p) => !!(ramming && ramming.isDown(p)),
-  letter: (amt, label) => { if (cjibPost) cjibPost.issue('vernieling', amt, label); else addMoney(-Math.min(state.money, amt), null, 'boete'); }, fine: (n) => scaleFine(n, rankNow()), riding: () => fiets.current, day: () => econ.ensure().day, touch: () => document.body.classList.contains('touch'),
+  letter: (amt, label) => { if (cjibPost) cjibPost.issue('vernieling', amt, label); else addMoney(-Math.min(state.money, amt), null, 'boete'); law.settle('seen'); /* whoever phoned about the stick saw this; a person he hit is another matter */ }, fine: (n) => scaleFine(n, rankNow()), riding: () => fiets.current, day: () => econ.ensure().day, touch: () => document.body.classList.contains('touch'),
   dialogue: (l, cb) => dialogue(l, cb), choice: (w, l, o, cb, c) => choice(w, l, o, cb, c), toast: (t, h, s) => toast(t, h, s), tip: (k) => tips.show(k), note: (k, q) => { if (world) world.note(k, q); }, rep: (n, why) => brep && brep.add('kade', n, why), save: () => writeSave(),
   paused: () => state.inDialogue || state.inPC || choiceOpen || isPaused() || transit.busy });
 // (playtest 2026-12-10 D1) a reason for the van to stand in the lane: a car right in front of its nose (traffic, a street car, a
@@ -5494,7 +5500,7 @@ ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep,
   indoors: () => isInside(player.position) || isInShop(player.position) || !!(winkels && winkels.inside()) || !!(binnen && binnen.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()) || !!(loods && loods.inside()),
   busy: () => !!(mission.active || tripOn()) || state.step !== 'free', paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(),
   witness: (k, x, z) => politie && politie.witness(k, x, z), arrest: () => !!(politie && politie.arrestNow()),
-  fine: (n, line) => { const paid = Math.min(state.money, n); if (paid) addMoney(-paid, null, 'boete'); stats.add('fines', paid); brep.add('kade', -2, 'fined on the street');
+  fine: (n, line) => { const paid = Math.min(state.money, n); if (paid) addMoney(-paid, null, 'boete'); stats.add('fines', paid); streetSettled(); // (the hit itself already cost him his name)
     dialogue([line, ['Eddy Jr.', '...Hij liep zomaar in de weg.'], [line[0], `W ${n.toLocaleString('nl-NL')} boete.${paid < n ? ' U heeft niet genoeg bij u. De rest komt per post.' : ''} En gedraagt u zich.`]]); },
   onUp: (p) => { const u = p.userData; if (u.cyclist) { remountCyclist(p); personBubble(p, ['Mijn knie...', 'Ik bel mijn advocaat!', 'Lekker dan.', 'Gestoorde automobilist!'][Math.floor(Math.random() * 4)], '#e8a33d'); return; } if (u.walk && !u.walk.police) { u.walk.flee = true; u.walk.dir = Math.sign(p.position.x - player.position.x) || 1; } personBubble(p, ['Ik bel de politie!', 'Gek! Gestoorde gek!', 'Mijn moeder hoort hiervan!', 'Dit pik ik niet!', 'Ik ga naar De Telegraaf!', 'Mijn rug...'][Math.floor(Math.random() * 6)], '#e8a33d'); } });
 for (const [g, kind] of lendQ) adoptRide(g, kind); lendQ.length = 0;

@@ -15,6 +15,8 @@ Record each decision with a date and the reason. Newest at the top.
 - **The clock runs in the other districts, at half speed.** It stood still there since the districts opened, so it never got dark in De Peperpijp and no shop opened or closed. Half speed (`rate()` in `js/klok.js`): evening falls, but a visit does not cost the working day. Drives on the A10 and raids still stop it. (playtest 2026-12-25)
 - **One voice at a time.** What happens overnight is told on one morning card; calls, encounters and cards nobody asked for wait for a quiet moment (`js/ochtend.js`). Something the player does himself never waits. (playtest 2026-12-25)
 - **Voorman Ab picks the blends** from rank Kruidenhandelaar (`js/stations.js`, the choice itself is `bestMix` in `js/economy.js`): the late game asked for the same blend puzzle every morning. The player can overrule him for a night. (playtest 2026-12-25)
+- **One incident, one punishment.** One smack in front of an agent cost the patrol car's arrest, a second fine from the agent on foot, the wijkagent the next morning and the buurt's goodwill three times. Now what is seen within a few seconds is one star and one report, and an arrest settles the day's reports (`streetSettled` in `js/main.js`, `settle` in `js/maboota.js`). Getting away still means Bakker at the door. (playtest 2026-12-25)
+- **On touch Eddy puts the Maboota away himself, one second after the last swing**, before anybody phones: there is no holster key there. Keep swinging and they still call. (playtest 2026-12-25)
 
 ## Open
 
