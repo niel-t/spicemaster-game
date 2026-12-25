@@ -10,6 +10,7 @@
 // the A10 has one exit per quarter with room for its ramps, and from each exit a stadsroute (an 80 km/u road) runs to the
 // quarter's gate. The painter draws exactly these; js/ringweg.js builds them in 3D.
 import { AT, TS, QUARTERS, HOME_PLAN, planOf, townPlan, townDoors, toMap, mapBox, TOWN_JOINTS, NAMES } from './stadsplan.js';
+import { SC, STEP, JD, RAMP, ss, rampProf, curve } from './wegplan.js'; // the measures js/ringweg.js builds with
 
 export const W = 1200, H = 800, M_PER_UNIT = 3; // the scale of the roads you drive (js/ringweg.js); inside a quarter it is TS (js/stadsplan.js)
 export const C0 = [600, 318]; // the old centre, on the south bank
@@ -24,15 +25,15 @@ export const ISLAND = { cx: 1010, cy: 232, rx: 38, ry: 20 };
 export const CANALS = [128, 166, 204, 242]; // canal rings of the old town (radius from C0), named in kaasmap; the real Oude Kaaswijk lies inside the first
 export const CANAL_NAMES = ['Zoutgracht', 'Pepergracht', 'Saffraangracht', 'Kaneelsingel'];
 export const BASINS = [[915, 290, 30, 120], [1012, 290, 28, 230], [1108, 290, 26, 130]]; // harbour basins [x, y, w, h]
-export const MARINA = [35, 200, 60, 45];
+export const MARINA = [100, 200, 60, 45];
 export const SLOOT = [[705, 722], [760, 692], [805, 668], [850, 652], [905, 646], [960, 652]]; // the smugglers' canal
-export const YARDS = [[900, 662, 90, 50], [1050, 560, 120, 60], [1060, 740, 110, 50], [940, 450, 60, 70]]; // container yards
+export const YARDS = [[900, 662, 90, 50], [1050, 560, 92, 60], [1060, 740, 110, 50], [940, 450, 60, 70]]; // container yards
 export const SILOS = [1160, 340];
 export const RING_R = 274; // the Ringweg around the canal ring
 
 const blob = (cx, cy, rx, ry, seed) => Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2, k = 1 + 0.1 * Math.sin(3 * a + seed) + 0.06 * Math.sin(7 * a + seed * 2); return [cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]; });
 export const PARKS = [
-  ['Granolabos', blob(290, 95, 90, 46, 1), true], ['Kaaspark', blob(530, 748, 46, 26, 2), true], ['Kipkruidenpark', blob(336, 754, 40, 22, 3), true], ['Dadeloase', blob(104, 404, 22, 14, 6), true],
+  ['Granolabos', blob(290, 95, 90, 46, 1), true], ['Kaaspark', blob(560, 731, 34, 14, 2), true], ['Kipkruidenpark', blob(316, 756, 38, 20, 3), true], ['Dadeloase', blob(104, 404, 22, 14, 6), true],
   ['Hofje van Freddy Sr.', blob(238, 652, 15, 10, 4), false], ['Oosterpark', blob(760, 105, 40, 26, 5), true],
 ];
 export const FIELDS = [[890, -10], [1220, -10], [1220, 150], [1100, 158], [1000, 166], [920, 186], [890, 190]]; // Speltpolder farmland
@@ -62,7 +63,7 @@ export function setPlaces(size) { // size(id) -> { W, sx }: js/main.js hands in 
 setPlaces();
 // Schiptagat, the airport outside the ring in the south-west, on the A4 (Freddy Sr. flies back from Costa del Kaas here, js/freddy.js)
 // Eddy's villa off the A9 (2026-12-24): afrit 3 Badkaasdorp, the house beside the slip road (pin: on the map once bought)
-export const VILLA = { pin: [118, 721], afrit: 3, name: 'Hoekhuis Badkaasdorp' };
+export const VILLA = { pin: [671, 778], afrit: 3, name: 'Hoekhuis Badkaasdorp' };
 export const AIRPORT = { x: 96, y: 740, w: 112, h: 58, pin: [150, 754] };
 export const ACT_AT = { start: [270, 636], lampas: [600, 432], nosh: [508, 226], abd: [945, 636], para: [226, 520] }; // each district's name sits under its own quarter
 // De Zandwijk: the Paravim came from the desert and took the west quay. Six missions (main.js PARA), open after Act 2.
@@ -72,16 +73,17 @@ export const SOUK = [[150, 380], [178, 392], [205, 402], [232, 410], [262, 414]]
 // ---- the snelwegen, after Amsterdam's: the A10 ring round the whole city and the motorways that leave it.
 // shield: where the number sits. The A4 leaves in the south-west for Schiptagat, the A1 in the east for Almere (the A6).
 export const HIGHWAYS = [
-  { id: 'A10', ring: true, pts: [[120, 118], [330, 48], [620, 30], [900, 40], [1120, 96], [1190, 220], [1192, 470], [1130, 640], [990, 722], [820, 742], [700, 706], [600, 692], [470, 692], [380, 702], [300, 716], [190, 720], [70, 676], [30, 560], [24, 400], [40, 240]], shields: [[500, 37], [1192, 345], [880, 734], [27, 400]] },
+  { id: 'A10', ring: true, pts: curve([[120, 118], [330, 48], [620, 30], [900, 40], [1120, 96], [1190, 220], [1192, 470], [1130, 640], [990, 722], [820, 742], [700, 706], [600, 692], [470, 692], [380, 702], [300, 716], [190, 720], [70, 676], [30, 560], [24, 400], [40, 240]], STEP / SC, true), shields: [[500, 37], [1192, 345], [880, 734], [27, 400]] },
   { id: 'A8', pts: [[620, 30], [632, 8], [640, -30]], shields: [[658, 14]] },
-  { id: 'A1', pts: [[1192, 470], [1206, 500], [1240, 520]], shields: [[1178, 512]] },
+  { id: 'A1', pts: [[1192, 470], [1206, 500], [1278, 498]], shields: [[1178, 512]] },
   { id: 'A2', pts: [[955, 726], [962, 775], [968, 830]], shields: [[984, 772]] },
   { id: 'A4', pts: [[222, 719], [230, 756], [240, 830]], shields: [[250, 770]] },
   { id: 'A5', pts: [[32, 320], [8, 312], [-30, 300]], shields: [[24, 292]] },
   // the A9 (2026-12-24, Tristan: "when Eddy buys his house it's right next to the highway A9, like you take the exit and the house
-  // is there"): off the A4 at Knooppunt Badkaasdorp just south of the ring, west between the ring and Schiptagat towards Haarkaas.
+  // is there"): off the A4 at Knooppunt Badkaasdorp just south of the ring, and (2026-12-25) east below the ring, past the S109 and the S108, the way
+  // you drive it: from both S-roads you reach the same neighbourhood (js/badkaasdorp.js), and the house stands beside the S108.
   // Afrit 3 Badkaasdorp drops you at the door of Eddy's villa (VILLA below, js/woning.js 'villa', the drive in js/rit.js ROUTES.villa).
-  { id: 'A9', pts: [[227, 742], [180, 734], [130, 728], [80, 716], [20, 694]], shields: [[168, 748]] },
+  { id: 'A9', pts: [[234, 779], [300, 786], [420, 788], [560, 788], [680, 787], [728, 796], [752, 840]], shields: [[330, 787]] },
   // the A6 (2026-11-28): off the A1 just past the city, over De Lange Polderbrug across the IJmeer to Almere (js/blokaas.js)
   { id: 'A6', pts: [[1214, 506], [1250, 470], [1286, 430], [1318, 392], [1352, 360]], shields: [[1262, 432]], bridge: [[1222, 498], [1300, 414]] },
 ];
@@ -98,19 +100,46 @@ const gate = (key) => { const P = planOf(key), g = toMap(key, P.gate.x, P.gate.z
 // kind 'S': an afrit with its stadsroute (road: the 80 km/u road from the ring to the quarter's gate, in map units; the gate is
 // where the quarter's first street begins); 'K': a knooppunt (hw: the motorway that leaves). dest: the trips that leave here.
 export const RING_EXITS = [
-  { id: 'S101', kind: 'S', name: 'Hipsterheuvel', to: NAMES.nosh, dest: ['nosh'], at: [420, 42], street: 'Granolalaan', road: [[420, 92], [414, 128], gate('nosh')] },
+  { id: 'S101', kind: 'S', name: 'Hipsterheuvel', to: NAMES.nosh, dest: ['nosh'], at: [420, 42], street: 'Granolalaan', road: [[418, 100], [406, 127], [411, 145], [420, 150], gate('nosh')] },
   { id: 'Kp. Kaasplein', kind: 'K', hw: 'A8', name: 'Knooppunt Kaasplein', at: [620, 30] },
   { id: 'S102', kind: 'S', name: 'Speltpolder', at: [900, 40] },
   { id: 'Kp. Watergraafskaas', kind: 'K', hw: 'A1', name: 'Knooppunt Watergraafskaas', at: [1192, 470], dest: ['almere'] },
   { id: 'Kp. Amstelkaas', kind: 'K', hw: 'A2', name: 'Knooppunt Amstelkaas', at: [955, 726] },
-  { id: 'S106', kind: 'S', name: 'Dokken', to: NAMES.docks, dest: ['docks'], at: [800, 736], street: 'Dokweg', road: [[800, 690], [806, 630], [820, 582], gate('docks')] },
-  { id: 'S108', kind: 'S', name: 'Centrum', to: NAMES.lampas, dest: ['lampas'], at: [655, 700], street: 'Mayolaan', buiten: 'Badkaasdorp', road: [[648, 650], [612, 602], [600, 560], [600, 474], [562, 442], [508, 406], [499, 366], gate('lampas')] },
-  { id: 'S109', kind: 'S', name: 'Kaas-Zuid', to: NAMES.pijp, dest: ['pijp'], at: [505, 692], street: 'Kuiplaan', buiten: 'Badkaasdorp', road: [[492, 668], [474, 645], [474, 620], gate('pijp')] },
-  { id: 'S110', kind: 'S', name: 'Kipkruidenkwartier', to: NAMES.home, dest: ['home'], home: true, at: [365, 704], street: 'Eddylaan', road: [[378, 668], [410, 642], [426, 616], gate('home')] },
+  { id: 'S106', kind: 'S', name: 'Dokken', to: NAMES.docks, dest: ['docks'], at: [800, 736], street: 'Dokweg', road: [[812, 662], [810, 628], [816, 588], [828, 560], [840, 552.5], gate('docks')] },
+  { id: 'S108', kind: 'S', name: 'Centrum', to: NAMES.lampas, dest: ['lampas'], at: [655, 700], street: 'Mayolaan', buiten: 'Badkaasdorp', road: [[668, 640], [669, 604], [654, 566], [622, 530], [603, 500], [598, 474], [562, 444], [508, 406], [497, 372], [506, 349], gate('lampas')] },
+  { id: 'S109', kind: 'S', name: 'Kaas-Zuid', to: NAMES.pijp, dest: ['pijp'], at: [482, 692], street: 'Kuiplaan', buiten: 'Badkaasdorp', road: [[474, 632], [472, 618], [480, 608], gate('pijp')] },
+  { id: 'S110', kind: 'S', name: 'Kipkruidenkwartier', to: NAMES.home, dest: ['home'], home: true, at: [365, 704], street: 'Eddylaan', road: [[372, 651], [400, 641], [428, 636], [444, 623], [441, 608], [428, 601.3], gate('home')] },
   { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [222, 719], dest: ['air', 'villa'] },
-  { id: 'S113', kind: 'S', name: 'Zandwijk', to: NAMES.sand, dest: ['sand'], at: [27, 470], street: 'Duinlaan', road: [[72, 468], [116, 452], gate('sand')] },
+  { id: 'S113', kind: 'S', name: 'Zandwijk', to: NAMES.sand, dest: ['sand'], at: [27, 470], street: 'Duinlaan', road: [[108, 463], [134, 443], gate('sand')] },
   { id: 'Kp. Westpoort', kind: 'K', hw: 'A5', name: 'Knooppunt Westpoort', at: [32, 320] },
 ].map((e) => ({ ...e, s: ringS(e.at[0], e.at[1]) })).map((e) => ({ ...e, at: ringAt(e.s) })).sort((a, b) => a.s - b.s);
+// ---- the lines you really drive (2026-12-25, Tristan: the map and the roads "should align with the actual roads"). The map used to paint
+// straight pieces between the points above while js/ringweg.js drove a smooth line through some of them, so roads lay up to 25 map
+// units from where they were painted. Now both take these.
+const ringDir = (e) => { const a = ringAt(e.s - 1), b = ringAt(e.s + 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }; // clockwise
+const beside = (e, m) => { const [tx, ty] = ringDir(e); return [e.at[0] - ty * m / SC, e.at[1] + tx * m / SC]; }; // m metres to the inner side of the ring at an exit
+const lines = {};
+// the crossing road of an exit from its outer end inwards, over the viaduct at e.at: a knooppunt's motorway, or the S-road to its gate
+export function crossLine(e) {
+  if (lines[e.id]) return lines[e.id];
+  const P = (m) => beside(e, m), farFrom = (m) => (p) => Math.hypot(p[0] - e.at[0], p[1] - e.at[1]) * SC > m; let pts;
+  if (e.kind === 'K') { const h = HW0[e.hw]; let acc = 0; const far = []; for (let i = 1; i < h.length && acc < 520; i++) { far.push(h[i]); acc += Math.hypot(h[i][0] - h[i - 1][0], h[i][1] - h[i - 1][1]) * SC; } pts = [...far.reverse().filter(farFrom(150)), P(-JD - 55), P(-JD), P(0), P(JD), P(JD + 12)]; }
+  else if (e.road) pts = [P(-JD - 150), P(-JD - 70), P(-JD), P(0), P(JD), P(JD + 55), ...e.road.filter(farFrom(130))]; // the outer side runs down its bank to the ground and stops at a hek, or goes on (buiten)
+  else pts = [P(-JD - 12), P(-JD), P(0), P(JD), P(JD + 12)]; // an afrit to nowhere yet: the viaduct, closed at both ends
+  return (lines[e.id] = curve(pts, STEP / SC));
+}
+const HW0 = Object.fromEntries(HIGHWAYS.filter((h) => !h.ring).map((h) => [h.id, h.pts]));
+const nearest = (line, p) => line.reduce((b, q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d < b.d ? { d, i } : b; }, { d: 1e9, i: 0 }).i;
+for (const e of RING_EXITS) if (e.kind === 'K') { const h = HIGHWAYS.find((q) => q.id === e.hw), l = crossLine(e), out = l.slice(0, nearest(l, e.at) + 1).reverse(), end = out[out.length - 1], k = HW0[e.hw].findIndex((p) => Math.hypot(p[0] - end[0], p[1] - end[1]) < 1); h.pts = [...out, ...(k < 0 ? [] : HW0[e.hw].slice(k + 1))]; } // the motorway leaves the ring along the knooppunt's own road
+for (const [id, on] of [['A9', 'A4'], ['A6', 'A1']]) { const h = HIGHWAYS.find((q) => q.id === id), m = HIGHWAYS.find((q) => q.id === on).pts; h.pts = curve([m[nearest(m, h.pts[0])], ...h.pts.slice(1)], 3); }
+// the afritten and opritten: four to an exit (js/ringweg.js, the same rampProf; two close exits share a weefvak)
+export const RAMPS = RING_EXITS.flatMap((X) => [1, -1].flatMap((dir) => ['afrit', 'oprit'].map((kind) => {
+  const wrap = (v) => ((v % RING_LEN) + RING_LEN) % RING_LEN, D = Math.min(...RING_EXITS.filter((Y) => Y !== X).map((Y) => wrap(dir * (kind === 'oprit' ? Y.s - X.s : X.s - Y.s)))) * SC, weave = D < 2 * RAMP + 140, Lb = (weave ? D / 2 + 6 : RAMP) - 1.5, pts = [];
+  for (let back = 0; back <= Lb; back += 6) { const q = rampProf(back, Lb, weave, kind === 'afrit'), s = X.s + (kind === 'afrit' ? -1 : 1) * dir * (1.5 + back) / SC; pts.push(beside({ s, at: ringAt(s) }, dir * (q.li + q.w / 2))); }
+  return pts;
+})));
+// an exit's S-road from the ring inwards, and its whole length
+const inward = (e) => { const l = crossLine(e); return l.slice(nearest(l, e.at)); };
 export const HOME_EXIT = RING_EXITS.find((e) => e.home);
 export const exitFor = (key) => RING_EXITS.find((e) => e.dest && e.dest.includes(key)) || RING_EXITS.find((e) => e.id === 'S108');
 const plen = (p) => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
@@ -120,7 +149,7 @@ export function ringTrip(key, from = 'home') {
   const off = (e) => (dir > 0 ? (e.s - a + RING_LEN) % RING_LEN : (a - e.s + RING_LEN) % RING_LEN);
   const passed = RING_EXITS.filter((e) => e !== to && e !== fe && off(e) < d).sort((p, q) => off(p) - off(q));
   const pts = []; for (let k = 0; k <= d; k += 6) pts.push(ringAt(a + dir * k)); pts.push(ringAt(a + dir * d));
-  return { exit: to, from: fe, dir, km: d * M_PER_UNIT / 1000, units: d, roadUnits: (fe.road ? plen([fe.at, ...fe.road]) : 0) + (to.road ? plen([to.at, ...to.road]) : 0), passed, pts, toward: (passed[0] || to) };
+  return { exit: to, from: fe, dir, km: d * M_PER_UNIT / 1000, units: d, roadUnits: (fe.road ? plen(inward(fe)) : 0) + (to.road ? plen(inward(to)) : 0), passed, pts, toward: (passed[0] || to) };
 }
 
 // ---- what stands beside the ring and the stadsroutes (2026-12-07, Tristan: "get inspiration from the amsterdam ring buildings
@@ -129,17 +158,17 @@ export function ringTrip(key, from = 'home') {
 export const SIGHTS = [
   { id: 'arena', name: 'Kaas ArenA', real: 'Johan Cruijff ArenA', kind: 'stadium', at: [905, 776], near: 'A10 / A2' },
   { id: 'dome', name: 'Kaasdome', real: 'Ziggo Dome', kind: 'dome', at: [1010, 760], near: 'A10 / A2' },
-  { id: 'kai', name: 'De KAI', real: 'RAI', kind: 'hall', at: [615, 722], near: 'A10 · S109' },
-  { id: 'zuidkaas', name: 'De Zuidkaas', real: 'Zuidas', kind: 'towers', at: [438, 722], near: 'A10 · S110' },
-  { id: 'schoen', name: 'Het Strijkijzer', real: 'ING House', kind: 'shoe', at: [285, 744], near: 'A10 · A4' },
+  { id: 'kai', name: 'De KAI', real: 'RAI', kind: 'hall', at: [613, 725], near: 'A10 · S109' },
+  { id: 'zuidkaas', name: 'De Zuidkaas', real: 'Zuidas', kind: 'towers', at: [438, 728], near: 'A10 · S110' },
+  { id: 'schoen', name: 'Het Strijkijzer', real: 'ING House', kind: 'shoe', at: [268, 742], near: 'A10 · A4' },
   { id: 'rembrandt', name: 'Rembrandkaastoren', real: 'Rembrandttoren', kind: 'tower', at: [742, 676], near: 'A10 · S108' },
-  { id: 'hemweg', name: 'Centrale Kaasweg', real: 'Hemwegcentrale', kind: 'chimneys', at: [58, 236], near: 'A10 · A5' },
-  { id: 'molens', name: 'Windpark Westpoort', real: 'the Westpoort turbines', kind: 'turbines', at: [-2, 520], near: 'A10 west' },
+  { id: 'hemweg', name: 'Centrale Kaasweg', real: 'Hemwegcentrale', kind: 'chimneys', at: [70, 226], near: 'A10 · A5' },
+  { id: 'molens', name: 'Windpark Westpoort', real: 'the Westpoort turbines', kind: 'turbines', at: [-3, 531], near: 'A10 west' },
   { id: 'adam', name: "K'DAM Toren", real: "A'DAM Toren", kind: 'adam', at: [448, 104], near: 'S101 Granolalaan' },
-  { id: 'olympisch', name: 'Olympisch Kaasstadion', real: 'Olympisch Stadion', kind: 'oldstadium', at: [352, 664], near: 'S110 Eddylaan' },
+  { id: 'olympisch', name: 'Olympisch Kaasstadion', real: 'Olympisch Stadion', kind: 'oldstadium', at: [328, 652], near: 'S110 Eddylaan' },
   { id: 'ikaaea', name: 'IKAAS', real: 'IKEA', kind: 'bigbox', at: [776, 652], near: 'S106 Dokweg' },
   { id: 'dnb', name: 'De Kaaslandsche Bank', real: 'De Nederlandsche Bank', kind: 'bank', at: [574, 520], near: 'S108 Mayolaan' },
-  { id: 'markthal', name: 'Centrale Kaasmarkthallen', real: 'Centrale Markthallen', kind: 'markthal', at: [86, 492], near: 'S113 Duinlaan' },
+  { id: 'markthal', name: 'Centrale Kaasmarkthallen', real: 'Centrale Markthallen', kind: 'markthal', at: [88, 496], near: 'S113 Duinlaan' },
   { id: 'heineken', name: 'Brouwerij Kaaineken', real: 'the Heineken brewery', kind: 'brewery', at: [458, 652], near: 'S109 Kuiplaan' },
 ];
 
@@ -152,16 +181,19 @@ const LB = planOf('lampas').box, lamS = toMap('lampas', 152, LB.z1), lamN = toMa
 const R = (name, pts, o = {}) => ({ name, pts, ...o });
 export const ROADS = [
   R('Ringweg', arc(178, 150, RING_R, 4), { ring: 1 }), R('Ringweg', arc(150, 90, RING_R, 4), { ring: 1 }), R('Ringweg', arc(90, 30, RING_R, 4), { ring: 1 }), R('Ringweg', arc(30, 2, RING_R, 4), { ring: 1 }),
-  ...RING_EXITS.filter((e) => e.road).map((e) => R(e.street, [e.at, ...e.road], { s80: e.id })),
+  ...RING_EXITS.filter((e) => e.road).map((e) => R(e.street, e.buiten ? crossLine(e).filter(([, y]) => y < 752) : crossLine(e), { s80: e.id })),
   // (2026-12-25) the S108 and the S109 run on south of the ring as well, to Badkaasdorp and Eddy's house off the A9 (js/badkaasdorp.js)
-  R('Badkaaslaan', [RING_EXITS.find((e) => e.id === 'S108').at, [650, 738], [560, 756], [400, 750]], { s80: 'S108' }), R('Badkaasbaan', [RING_EXITS.find((e) => e.id === 'S109').at, [500, 728], [400, 750], [280, 752], [205, 727], [140, 722]], { s80: 'S109' }),
+  // The S109, the S108 and the two roads between them, drawn small: the neighbourhood itself is built at its own scale. The house stands where the S108 comes down to the A9
+  R('Badkaasbaan', curve([crossLine(RING_EXITS.find((e) => e.id === 'S109')).find(([, y]) => y < 752), [483, 757], [484, 772], [484, 787]], 2), { s80: 'S109' }), R('Badkaaslaan', curve([crossLine(RING_EXITS.find((e) => e.id === 'S108')).find(([, y]) => y < 752), [650, 757], [650, 772], [652, 786]], 2), { s80: 'S108' }),
+  R('Badkaasdwarsweg', [[483, 757], [650, 757]], { s80: 'S108' }), R('Winkelbaan', [[484, 772], [560, 774], [650, 772]], { s80: 'S109' }),
+  // the rest are streets of the painted city: no van can drive them, so they look like the other streets and carry no name (city)
   R('Kaaswijkerweg', [homeN, [322, 520], rsw]), R('Duinweg', [homeW, [138, 540], [146, 472], west('sand'), s3]), R('Kasbahkade', [s3, rw]), R('Sumaklaan', [east('sand'), [332, 446], rsw]),
   R('Frietkade', [rw, wbs]), R('Sauslaan', [wbs, ow]), R('Frietstraat', [rsw, ow, west('lampas')]), R('Mayolaan', [os, lamS]), R('Bitterbalstraat', [rse, oe, east('lampas')]), R('Kuipstraat', [east('pijp'), [663, 589]]),
   R('Westerbrug', [wbs, nwb], { bridge: 1 }), R('Kaasbrug', [lamN, nc], { bridge: 1 }), R('Oosterbrug', [re, neb], { bridge: 1 }),
   R('Hipsterlaan', [n1, [300, 162], west('nosh')]), R('Hipsterlaan', [east('nosh'), n3]), R('Avocadoweg', [n3, n4]), R('Oatlaan', [n4, n5]), R('Speltdijk', [n5, n6]), R('Akkerweg', [n3, n7]),
   R('Brugstraat', [nwb, [416, 172], west('nosh')]), R('Kombuchalaan', [nc, n3]), R('Gemberdijk', [neb, n4]),
   R('Kadeweg', [re, d1]), R('Containerweg', [d1, [960, 498], [1040, 540], east('docks')]), R('Containerweg', [east('docks'), [1046, 628], d4]), R('Havenstraat', [east('docks'), d3]), R('Kardemomweg', [rse, [843, 520], west('docks')]),
-];
+].map((r) => (r.s80 ? r : { ...r, city: 1 }));
 
 // Almere (2026-11-28): the polder town east of the city, across the IJmeer, where Blokaas Specijeren has its hall. Off the
 // painted picture (that ends at x 1200; beyond it the map is water), so kaasmap.js draws it as vectors when it is known.
@@ -191,7 +223,7 @@ export function route(to, region) {
 }
 export function ringRoute(to, key) {
   const T = ringTrip(key), e = T.exit;
-  const out = [HOME, [HOME[0], streetY], ...[HOME_EXIT.at, ...HOME_EXIT.road].reverse(), ...T.pts];
-  const pts = [...out, ...(e.road || []), to];
+  const out = [HOME, [HOME[0], streetY], ...inward(HOME_EXIT).reverse(), ...T.pts];
+  const pts = [...out, ...(e.road ? inward(e) : []), to];
   return { pts, km: plen(pts) * 3 / 1000, via: `A10 ${e.kind === 'K' ? `→ ${e.hw}` : `afrit ${e.id}, ${e.street}`}`, ring: T };
 }

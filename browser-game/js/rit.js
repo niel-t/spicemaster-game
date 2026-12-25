@@ -131,7 +131,7 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
   hudEl.addEventListener('click', (e) => { if (e.target.closest('button')) { e.stopPropagation(); giveUp(); } });
   let hudKey = '';
   const badkaas = () => { const B = veh.B, w = hoek.buurt.where(B.x, B.z), t = (id) => `<span class="an" style="background:#14499a">${id}</span>`, A = '<span class="an">A10</span>'; // (2026-12-25) somewhere in Badkaasdorp
-    const far = `${Math.max(0, Math.round((1254 - B.z) / 10) * 10)} m`, go = R.villaBack ? 'naar huis' : 'your house is north, by the <span class="an">A9</span>';
+    const far = `${Math.max(0, Math.round((1254 - B.z) / 10) * 10)} m`, go = R.villaBack ? 'naar huis' : 'your house is ahead, by the <span class="an">A9</span>';
     return w === 'S108' || w === 'S109' ? `${t(w)} · ${A} south ${far} · ${go}` : w ? `<b>${w}</b> · ${t('S109')} west · ${t('S108')} east · ${go}` : `Badkaasdorp · ${t('S108')} · ${go}`; };
   function hud() {
     const o = R.opts, rt = R.route, kmh = Math.round((veh.B.ms ?? Math.abs(veh.B.v)) * 3.6); // ground speed (js/bikes.js B.ms, playtest 2026-12-11 D7)

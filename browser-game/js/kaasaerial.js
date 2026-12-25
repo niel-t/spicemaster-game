@@ -10,7 +10,7 @@ import { PAL, shade, paintQuarter } from './mapstyle.js';
 import { IS_PHONE } from './mobile.js';
 
 const { W, H, C0, polar, arc, RIVER, ISLAND, CANALS, BASINS, MARINA, SLOOT, YARDS, SILOS, PARKS, FIELDS, REGIONS, ROADS, KASBAH, SOUK, AIRPORT, HIGHWAYS, PIJP, inPoly } = G;
-const DUNE = [40, 506, 42, 26]; // a sand lot at the edge of De Zandwijk
+const DUNE = [74, 508, 36, 26]; // a sand lot at the edge of De Zandwijk
 
 // the palette is shared with the street maps (js/mapstyle.js), so every map in the game looks the same
 const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -80,7 +80,8 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   trace(m, FIELDS); m.fill();
   m.fillRect(AIRPORT.x - 2, AIRPORT.y - 2, AIRPORT.w + 4, AIRPORT.h + 4); // Schiptagat
   for (const s of streets) { trace(m, s.pts, false); m.lineWidth = s.w + (s.region === 'nosh' ? 6 : s.region === 'abd' ? 3 : s.region === 'start' ? 2.2 : s.region === 'para' ? 0.6 : 1); m.stroke(); }
-  for (const r of ROADS) { trace(m, r.pts, false); m.lineWidth = r.ring ? 10 : 8; m.stroke(); }
+  for (const r of ROADS) { trace(m, r.pts, false); m.lineWidth = r.city ? 6 : 9; m.stroke(); }
+  for (const p of G.RAMPS) { trace(m, p, false); m.lineWidth = 5; m.stroke(); }
   for (const h of HIGHWAYS) { trace(m, h.pts, !!h.ring); m.lineWidth = 15; m.stroke(); } // nothing is built on a snelweg
   m.beginPath(); m.arc(SILOS[0], SILOS[1], 16, 0, 7); m.fill();
   m.beginPath(); m.arc(362, 300, 18, 0, 7); m.fill(); // the fort
@@ -157,14 +158,15 @@ export function paintKaasland({ R = 2.5, still = false } = {}) {
   const strokeAll = (list, color, extra, sand) => { for (const s of list) { ctx.strokeStyle = s.region === 'para' ? sand : color; trace(ctx, s.pts, false); ctx.lineWidth = s.w + extra; ctx.stroke(); } };
   strokeAll(streets, PAL.streetCase, 1.1, '#d3b980'); strokeAll(streets, PAL.street, 0, '#f6ead0'); // sandy alleys in De Zandwijk
   for (const r of ROADS.filter((x) => x.bridge)) { trace(ctx, r.pts.map(([x, y]) => [x + 1.4, y + 1.8]), false); ctx.strokeStyle = 'rgba(40,80,95,.25)'; ctx.lineWidth = 7; ctx.stroke(); }
-  for (const r of ROADS) { trace(ctx, r.pts, false); ctx.strokeStyle = r.bridge ? '#a89a80' : PAL.mainCase; ctx.lineWidth = r.ring ? 8.2 : 6.6; ctx.stroke(); }
-  for (const r of ROADS) { trace(ctx, r.pts, false); ctx.strokeStyle = PAL.main; ctx.lineWidth = r.ring ? 6.6 : 5; ctx.stroke(); }
+  for (const r of ROADS) { trace(ctx, r.pts, false); ctx.strokeStyle = r.bridge ? '#a89a80' : r.city ? PAL.streetCase : PAL.mainCase; ctx.lineWidth = r.city ? 5 : 6.6; ctx.stroke(); }
+  for (const r of ROADS) { trace(ctx, r.pts, false); ctx.strokeStyle = r.city ? PAL.street : PAL.main; ctx.lineWidth = r.city ? 3.8 : 5; ctx.stroke(); }
   // the stadsroutes (80 km/u) from the A10 to each quarter: wider, deeper yellow, a white middle line
   for (const [col, w] of [['#b0762c', 7.6], ['#f6c462', 6]]) for (const r of ROADS.filter((x) => x.s80)) { trace(ctx, r.pts, false); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); }
-  ctx.setLineDash([2.2, 2.2]); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 0.45; for (const r of ROADS.filter((x) => x.ring || x.s80)) { trace(ctx, r.pts, false); ctx.stroke(); } ctx.setLineDash([]);
+  ctx.setLineDash([2.2, 2.2]); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 0.45; for (const r of ROADS.filter((x) => x.s80)) { trace(ctx, r.pts, false); ctx.stroke(); } ctx.setLineDash([]);
   // the snelwegen: a green verge, a dark casing, two carriageways in motorway orange-red with the middenberm between them
   ctx.lineJoin = ctx.lineCap = 'round';
   for (const [col, w] of [['rgba(60,90,50,.35)', 15], ['#6a2a1e', 9.4], ['#e8643a', 7.6], ['#f6e9c8', 1.5], ['#e8643a', 0]]) if (w) for (const h of HIGHWAYS) { trace(ctx, h.pts, !!h.ring); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); }
+  for (const [col, w] of [['#6a2a1e', 3.4], ['#e8643a', 2.2]]) for (const p of G.RAMPS) { trace(ctx, p, false); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); } // the afritten and opritten
   for (const h of HIGHWAYS) if (!h.ring) { const [x, y] = h.pts[0]; ctx.fillStyle = '#6a2a1e'; ctx.beginPath(); ctx.arc(x, y, 7.2, 0, 7); ctx.fill(); ctx.fillStyle = '#e8643a'; ctx.beginPath(); ctx.arc(x, y, 5.6, 0, 7); ctx.fill(); } // a knooppunt where a motorway leaves the ring
 
   // ---- buildings, lot by lot along the streets
