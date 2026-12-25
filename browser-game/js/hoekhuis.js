@@ -7,31 +7,7 @@
 // Everything static goes into the strip's one scenery mesh; the two roads are two extra draws.
 import { blobGeo } from './richtex.js';
 import { createBadkaasdorp } from './badkaasdorp.js';
-import { syncCharacters } from './characters.js';
-import { mk } from './buurtfolk.js';
-import { MESHQ } from './ps2c.js';
-
-// the neighbours of the Kardemomflat: the first five are alive and have names, the rest are baked. arms: [right, left] as [x, z]
-const LEAN = [[-0.55, 0], [-0.55, 0]], FILM = [[-1.1, 0], [-0.9, 0]], CHAI = [[-0.75, 0], [0, 0]], POINT = [[-1.15, 0], [-0.3, 0]];
-const NEIGH = [
-  { name: 'Rajesh', look: { skin: 0xa87048, hair: 0x14100e, hs: 'normal', stache: 1, body: 'stocky', shirt: 0x2a6aa8, pants: 0x2a2a30, glasses: 1 } },
-  { name: 'Priya', look: { fem: 1, skin: 0xb88058, hair: 0x120e0c, hs: 'long', shirt: 0xc8325a, pants: 0x2a3a6a } },
-  { name: 'Uncle Suresh', look: { skin: 0x8a5a3a, hair: 0xb8b4ac, hs: 'normal', stache: 1, body: 'fat', shirt: 0xf0ead8, pants: 0x6a5a4a } },
-  { name: 'Arjun', look: { skin: 0x9a6440, hair: 0x100c0a, hs: 'slick', beard: 0x14100e, shirt: 0x1a5ab8, pants: 0x3a4a6a } },
-  { name: 'Sunita', look: { fem: 1, skin: 0xa06a44, hair: 0x1a1412, hs: 'long', body: 'stocky', shirt: 0xe8941a, pants: 0x8a2a5a, robe: 1 } },
-  { arms: LEAN, look: { skin: 0xa87048, hair: 0x120e0c, hs: 'normal', shirt: 0xf4f2ec, pants: 0x2a2a30, stache: 1 } },
-  { arms: FILM, look: { fem: 1, skin: 0xb07a50, hair: 0x120e0c, hs: 'long', shirt: 0x1a8a7a, pants: 0x1a8a7a, robe: 1 } },
-  { arms: CHAI, look: { skin: 0x8e5c3a, hair: 0x9a968e, hs: 'normal', glasses: 1, body: 'stocky', shirt: 0x7a4a3a, pants: 0x3a3a40 } },
-  { arms: LEAN, look: { fem: 1, skin: 0x9a6440, hair: 0x14100e, hs: 'long', shirt: 0xd8a01a, pants: 0x7a2a4a, robe: 1 } },
-  { arms: POINT, look: { skin: 0xb07a50, hair: 0x100c0a, hs: 'curly', shirt: 0x3a7a4a, pants: 0x3a4a6a } },
-  { arms: LEAN, look: { skin: 0x8a5838, hair: 0x100c0a, hs: 'buzz', beard: 0x14100e, body: 'fat', shirt: 0x8a2a3a, pants: 0x2a2a30 } },
-  { arms: CHAI, look: { fem: 1, skin: 0xa87048, hair: 0xa8a49c, hs: 'long', glasses: 1, body: 'stocky', shirt: 0x7a3a8a, pants: 0x7a3a8a, robe: 1 } },
-  { arms: FILM, look: { skin: 0x9e6844, hair: 0x120e0c, hs: 'normal', glasses: 1, shirt: 0x4a5a6a, pants: 0x2a2a30 } },
-  { arms: LEAN, look: { fem: 1, skin: 0xb88058, hair: 0x14100e, hs: 'long', shirt: 0x2a4aa8, pants: 0x2a2a30 } },
-  { arms: LEAN, look: { skin: 0xa06a44, hair: 0x14100e, hs: 'slick', shirt: 0xe07a2a, pants: 0x4a4a52 } },
-].map((n) => ({ ...n, look: mk({ calm: 0.6, ...n.look }) }));
-const HI = ['He is home! Everybody, he is home!', 'Eddy bhai! What is in the van today?', 'That is turmeric. I smell it from the fourth floor.', 'Nice chimney, neighbour! We were just discussing it.', 'You parked crooked. We all saw it.', 'Come up for chai! Second floor, all doors.', 'Your cumin is good. My mother says: not good enough.', 'We are not watching. We live here.', 'Three minutes later than yesterday, Eddy!'];
-const BYE = ['Where is he going? Somebody write it down.', 'Drive safe, Eddy bhai! We watch the house!', 'Bring cardamom! The green one!', 'Left at the end, then up! We checked!', 'He forgot to close the gate. No, it is closed.', 'Bye Eddy! Same time tomorrow?'];
+import { createBalkon } from './balkon.js';
 
 export const VPARK = { x: 1980, z: 629 }; // the paving beside the gable: the yellow ring
 
@@ -109,38 +85,9 @@ export function createHoekhuis(g) {
     sign([['KARDEMOMFLAT', 60, '#ffffff']], 6.4, 0.9, cx, 15.9, z0 - 0.2, Math.PI, '#5a4030'); sign([['KARDEMOMFLAT', 60, '#ffffff']], 6.4, 0.9, x1 + 0.2, 15.9, z0 + 8, Math.PI / 2, '#5a4030');
   }
 
-  // ---- the neighbours: everybody on a balcony, everybody looking at Eddy's house, and at the Oofmobiel once it is near. A dozen
-  // looks, each posed once and baked into an instanced mesh (two draws a look), five live ones on the nearest balconies who wave and shout
-  let folk = null; const HOUSE = [1997, 635];
-  function people() {
-    const { deps } = g, low = !!deps.low, grp = new THREE.Group(), spots = SPOTS.map((q, i) => ({ q, d: Math.hypot(q[0] - VPARK.x, (q[1] - 2) * 2, q[2] - VPARK.z), i })).sort((a, b) => a.d - b.d);
-    const live = [], used = new Set(); for (const s of spots) { if (live.length >= (low ? 2 : 5)) break; if (live.some((o) => Math.hypot(o.q[0] - s.q[0], o.q[2] - s.q[2]) < 1.9 && Math.abs(o.q[1] - s.q[1]) < 1)) continue; live.push(s); used.add(s.i); }
-    const L = live.map((s, i) => { const p = deps.makePerson(NEIGH[i].look); grp.add(p); p.position.set(s.q[0], s.q[1], s.q[2]); return { p, q: s.q, name: NEIGH[i].name, wave: 0, h: s.q[3] }; });
-    const rest = spots.filter((s) => !used.has(s.i)).filter((s, i) => !low || i % 2 === 0).sort((a, b) => a.i - b.i), looks = NEIGH.slice(5), N = low ? 6 : looks.length, sets = [];
-    for (let k = 0; k < N; k++) { const mine = rest.filter((s, i) => (i + Math.floor(i / N) * 3) % N === k); if (!mine.length) continue; const list = mine.map((s) => ({ q: s.q, h: s.q[3], ph: s.i * 1.7, k: 0.94 + (s.i % 5) * 0.03 }));
-      const meshes = bake(looks[k], grp, deps).map(([geo, mat]) => { const m = new THREE.InstancedMesh(geo, mat, list.length); m.frustumCulled = false; m.castShadow = false; grp.add(m); return m; }); sets.push({ list, meshes }); }
-    return { grp, L, sets, t: 0, say: 1.2, n: 0, last: -1 };
-  }
-  function bake(n, grp, deps) { // one person, posed, as plain geometry
-    const q0 = MESHQ.k; MESHQ.k = 1; let p; try { p = deps.makePerson(n.look); } finally { MESHQ.k = q0; } // the light mesh: 61 of the fine ones were 600k triangles
-    const u = p.userData; grp.add(p); (n.arms || []).forEach(([x, z], i) => { u.arms[i].rotation.x = x; u.arms[i].rotation.z = z; }); const vis = []; for (let o = grp; o; o = o.parent) { vis.push([o, o.visible]); o.visible = true; }
-    grp.updateMatrixWorld(true); syncCharacters(null); grp.updateMatrixWorld(true); u.body.updateMatrix(); const v = new THREE.Vector3(), w = new THREE.Vector3();
-    const out = u.ps2.md.meshes.map((m) => { const src = m.geometry, geo = new THREE.BufferGeometry(), P = src.attributes.position, N = src.attributes.normal, pos = new Float32Array(P.count * 3), nor = new Float32Array(P.count * 3);
-      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); w.fromBufferAttribute(N, i).multiplyScalar(0.01).add(v); m.applyBoneTransform(i, v); m.applyBoneTransform(i, w); v.applyMatrix4(u.body.matrix); w.applyMatrix4(u.body.matrix).sub(v).normalize(); v.toArray(pos, i * 3); w.toArray(nor, i * 3); }
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', src.attributes.uv); if (src.index) geo.setIndex(src.index); return [geo, m.material]; });
-    for (const [o, f] of vis) o.visible = f; grp.remove(p); return out;
-  }
-  const M4 = new THREE.Matrix4(), QT = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), PV = new THREE.Vector3(), SV = new THREE.Vector3();
-  function show(on, parent) { if (on && !folk && SPOTS.length) { folk = people(); } if (!folk) return; if (on && folk.grp.parent !== parent) parent.add(folk.grp); folk.grp.visible = on; folk.on = on; if (on) { folk.n = 0; folk.say = 1.2; } }
-  // B: the van; leaving: Eddy drives off from home. Heads follow the van near the house, else the house itself
-  function tick(dt, B, leaving) {
-    buurt.tick(dt, B); if (!folk || !folk.on) return; const F = folk, dv = Math.hypot(B.x - 1974, B.z - 640); F.t += dt; F.grp.visible = dv < 190; if (dv > 190) return; // too small to see further off: not drawn
-    const near = dv < 60, tx = near ? B.x : HOUSE[0], tz = near ? B.z : HOUSE[1], turn = (o, w) => { let a = Math.atan2(tx - o.q[0], tz - o.q[2]) - o.q[3]; a = Math.atan2(Math.sin(a), Math.cos(a)); a = o.q[3] + Math.max(-1.35, Math.min(1.35, a)) + w; let d = a - o.h; d = Math.atan2(Math.sin(d), Math.cos(d)); o.h += d * Math.min(1, dt * 2.5); };
-    for (const S of F.sets) { S.list.forEach((o, i) => { turn(o, Math.sin(F.t * 0.5 + o.ph) * 0.1); QT.setFromAxisAngle(UP, o.h); M4.compose(PV.set(o.q[0], o.q[1], o.q[2]), QT, SV.set(o.k, o.k * (1 + Math.sin(F.t * 1.9 + o.ph) * 0.006), o.k)); for (const m of S.meshes) m.setMatrixAt(i, M4); }); for (const m of S.meshes) m.instanceMatrix.needsUpdate = true; }
-    for (const o of F.L) { turn(o, 0); o.p.rotation.y = o.h; const a = o.p.userData.arms[0]; if (o.wave > 0) { o.wave -= dt; a.rotation.x = 0.03; a.rotation.z = -2.35 + Math.sin(F.t * 11) * 0.3; } else a.rotation.x = a.rotation.z = 0; }
-    if (dv < 48 && (F.say -= dt) <= 0 && F.L.length) { const T = leaving ? BYE : HI, o = F.L[F.n % F.L.length], i = (F.start = F.start ?? Math.floor(Math.random() * T.length)) + F.n; F.n++; F.say = 2.6; o.wave = 1.8; if (F.n <= 6 && g.deps.personSay) g.deps.personSay(o.p, T[i % T.length], '#e8a33d', o.name); else F.say = 9; }
-  }
-
+  flat({ box() {}, cyl() {}, geo() {} }, () => {}); sols.length = used = 0; // where they stand, before anything is built
+  const balkon = createBalkon({ THREE, deps: g.deps, spots: SPOTS, vpark: VPARK, house: [1997, 635] });
+  function tick(dt, B, leaving) { buurt.tick(dt, B); balkon.tick(dt, B, leaving); }
   const buurt = createBadkaasdorp({ THREE, lineOf, rampAt, haai, groundRoad: (x, z) => groundRoad(x, z), lam: g.deps.lam, tree, barriers, prism, solid, sols, low: !!g.deps.low, bump: g.bump }); // the streets round it, the S-roads and the mall
   buurt.extra.push([FORK, 3]);
 
@@ -207,5 +154,6 @@ export function createHoekhuis(g) {
     for (const dz of [-0.9, 0.9]) K.box(0.1, 2.4, 0.1, STEEL, 2166 , 1.6, 752 + dz); sign([['← A9 · A10', 44, '#ffffff'], ['Badkaasdorp →', 32]], 3.4, 1.4, 2165.9, 2.9, 752);
     sign([['Afrit 3 · nr. 3', 56, '#ffffff'], ['Eddy Jr. →', 62, '#ffe14a']], 2.8, 1.1, 1951.9, 2.6, 625.8); for (const dz of [-0.9, 0.9]) post(1952, 625.8 + dz, 2.4);
   }
-  return { show, tick, ground, sols, FORK, buurt, roads, build };
+  const prep = () => buurt.prep() || balkon.prep(); // a piece of the work ahead of the visit (a frame's worth); false: all done
+  return { show: balkon.show, balkon, prep, tick, ground, sols, FORK, buurt, roads, build };
 }

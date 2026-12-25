@@ -123,7 +123,7 @@ import { createPortraits } from './portrait.js'; // Freddy Sr. and Eddy Jr. phot
 import { fitFov, createAutoQuality, shadowSize, IS_PHONE, padWords } from './mobile.js';
 import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY, slotKey, activeSlot, setSlot, listSlots, lastSlot } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
 import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
-import { createRouteGuide } from './routeguide.js'; // (2026-12-08) ground chevrons toward the route while driving (the floating arrow is hidden since round 2)
+import { createRouteGuide } from './routeguide.js'; import { laneNet, gridLanes, RING_R } from './rijstrook.js'; // (2026-12-08) ground chevrons toward the route while driving (the floating arrow is hidden since round 2)
 import { dressKade, dressKomijn, dressLoods } from './cultuur.js'; // (2026-12-24) Dutch flags and vlaggenlijnen in Kipkruidenkwartier (the districts dress themselves in js/wijk.js)
 import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schiptagat and rides along
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
@@ -4526,7 +4526,7 @@ function onFlitsboete(base, kind, F) {
   return { amt, paid, mul, n: v.n };
 }
 const oofDrive = createRit({ smoke: (g, k) => dents.smoke(g, k), towFee: (k) => garage.towFee(k), failW: () => garage.wearW(garage.FAIL_WEAR), dentW: (n) => garage.wearW(n * garage.DENT_WEAR), tow: (n, why) => garage.tow(n, why), homeDents: (n) => garage.homeDents(n), insured: () => garage.insured(), fineMul: () => fineMul(rankNow()), makeHandhaver: () => makeHandhaver(), personSay: (q, t, c, n) => personBubble(q, t, c, n || 'BOA'), cjib: (amt, label) => { if (cjibPost) cjibPost.issue('parkeer', amt, label); else bills.parkFine(amt, label); }, onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), villaOpen: () => !!(woning && woning.villaOwned()), villaArrive: () => villaArrive(), villaDone: (res) => villaDone(res), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
-  makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), makeVan: () => oof.clone(true), low: IS_PHONE, makePerson: (look) => makePerson({ ps2: look }), passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt),
+  makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }), makeVan: () => oof.clone(true), low: IS_PHONE, makePerson: (look, lazy) => makePerson({ ps2: look, lazy }), camera, passerBy: (seed) => passerBy(seed), animate: (p, v, dt) => animate(p, v, dt),
   get fiets() { return fiets; }, oof, oofSolid, buurt: () => buurt, setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(),
   gateAt: (e, out) => (naad ? naad.gateAt(e, out) : 9), seamGate: (e) => (naad ? naad.seamGate(e) : null), seamArrive: (res) => { if (naad) { naad.arrive(res); syncVans(); } }, // (2026-12-09) js/naad.js
   exit: { get x() { return Math.min(213, WALK.x1 - 3); }, z: RC + 1.5 }, blockedStart: () => !!(mission && mission.active) || !!(fiets && fiets.riding()) });
@@ -5180,14 +5180,22 @@ function parkOofBay() { oof.position.set(OOF_BAY.x, 0, OOF_BAY.z); oof.rotation.
 // (2026-12-08) the route guide while driving (js/routeguide.js): the arrow over the van points at the route point of js/buurt.js,
 // and on the A10 and its 80 roads chevrons on the road show the lane to take (js/ringweg.js path())
 let routeGuide = null, rgPathT = 0, rgPath = null;
+// (2026-12-25, js/rijstrook.js) the arrows keep to the lanes everywhere: the lanes of Eddy's own quarter, for a car and for a bike (the red fietspad along the quay)
+const homeNets = {}; function homeNet(bike) { const k = bike ? 'bike' : 'car'; if (homeNets[k]) return homeNets[k];
+  const RX = [CROSS[0] - 5, CROSS[CROSS.length - 1] + 4], L = gridLanes([{ x0: -345, x1: 226, z: bike ? [ROAD.bike0 + 0.6, ROAD.bike1 - 0.6] : [RC - 1.5, RC + 1.5] }, { x0: RX[0], x1: RX[1], z: KOMIJN[0].lanes, rings: KRING.map((x) => ({ x, z: ROT_Z })) }],
+    CROSS.map((x) => ({ x, z0: ROT_Z + (KRING.includes(x) ? 8 : 4.5), z1: bike ? ROAD.bike0 - 0.6 : RC - 4, o: 1.3 })), RING_R.komijn, 8.5);
+  return (homeNets[k] = laneNet(L)); }
+function lanePathOf(B, rt, y) {
+  if (oofDrive && oofDrive.active) return oofDrive.lanePath(rt, y); const van = { x: B.x, z: B.z, y, h: B.h };
+  if (wijk && wijk.active) return wijk.lanePath(van, rt); if (BOUNDS.cur) return null;
+  return homeNet(fiets.current && fiets.current.kind !== 'car').path(van, [[rt.x, rt.z]], 5, 80); }
 function routeGuideTick(dt) {
   if (!routeGuide) routeGuide = createRouteGuide({ THREE, scene });
   const B = fiets && fiets.riding() && !(mission && mission.active) ? fiets.state : null, rt = buurt && buurt.route;
   if (!B || !rt || state.inPC) { routeGuide.hide(); rgPath = null; return; }
-  const rw = oofDrive && oofDrive.active && oofDrive.phase === 'aring' && oofDrive.ring ? oofDrive.ring() : null;
-  if ((rgPathT -= dt) <= 0) { rgPathT = 0.2; rgPath = rw && rw.path ? rw.path(6, 110) : null; }
-  const g = fiets.current && fiets.current.g;
-  routeGuide.update(dt, { van: { x: B.x, z: B.z, y: g ? g.position.y : 0 }, target: { x: rt.x, z: rt.z }, path: rw ? rgPath : null, cam: camera, phone: IS_PHONE });
+  const g = fiets.current && fiets.current.obj, trip = !!(oofDrive && oofDrive.active);
+  if ((rgPathT -= dt) <= 0) { rgPathT = 0.2; rgPath = lanePathOf(B, rt, g ? g.position.y : 0); }
+  routeGuide.update(dt, { van: { x: B.x, z: B.z, y: g ? g.position.y : 0 }, target: { x: rt.x, z: rt.z }, path: rgPath, town: !trip, cam: camera, phone: IS_PHONE });
 }
 function driveOof() {
   if (!oofVeh || mission.active || tripOn() || fiets.riding() || !oof.visible) return;

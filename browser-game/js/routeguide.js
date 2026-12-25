@@ -3,7 +3,7 @@
 // (js/buurt.js setPoint/setRoute, which the sat-nav of js/rit.js moves from turn to turn):
 //   - (removed from view 2026-12-08 on Tristan's word: the road chevrons do the job) a floating 3D arrow over the van's roof;
 //     its heading still steers the short chevron run in town
-//   - chevrons painted on the road ahead (on the A10 and its 80 roads, where js/ringweg.js path() knows the lanes), drifting
+//   - chevrons painted on the road ahead, in the lane to drive in (js/ringweg.js path() on the A10 and its 80 roads, js/rijstrook.js everywhere else), drifting
 //     forward like a runway light chase, fading in near the van and out at the far end
 // Nothing here is solid or casts a shadow; it draws on top of the road (polygonOffset) and never hides the van.
 export function createRouteGuide({ THREE, scene }) {
@@ -41,8 +41,9 @@ export function createRouteGuide({ THREE, scene }) {
       tilt.rotation.x = Math.max(-0.2, Math.min(0.9, el * 0.55)) * (back >= 0 ? -1 : 1) * 0.9; } // camera behind the tail: nose up
     const pulse = 0.85 + Math.sin(t * 5) * 0.15; face.material.opacity = 0.9 * pulse + 0.1;
     // the chevrons
-    let P = o.path; const town = !P || P.length < 2;
-    if (!P || P.length < 2) {
+    let P = o.path; const town = o.town || !P;
+    if (P && P.length < 2) { chev.count = 0; return; }
+    if (!P) { // no road here: a short straight run
       if (dist < 6) { chev.count = 0; return; }
       const L = Math.min(dist, 34), y0 = (van.y || 0), ux = Math.sin(yaw), uz = Math.cos(yaw); P = [];
       for (let d = 0; d <= L + 0.01; d += 4) P.push([van.x + ux * d, van.z + uz * d, y0]);

@@ -408,8 +408,19 @@ export function kit() {
       }
     } else for (let i = 0; i < n; i++) { const j = (o + i) * 3, v = 0.92 + ((i * 2654435761) % 97) / 97 * 0.16 * p.jitter; c[j] = p.r * v; c[j + 1] = p.g * v; c[j + 2] = p.b * v; }
   }
+  // detail(FAR): what is under a pixel or two wide from FAR metres on is left out there (js/rootcull.js): bars, gutters and laths
+  // whole, and of plates (windows, doors, fences, roofs, paint on the road) the edges
+  let far = 0;
+  const sides = (w, h, d, which, on) => shape('s' + which + on, w, h, d, 0, () => { const b = new THREE.BoxGeometry(w, h, d), g = new THREE.BufferGeometry(), ix = []; for (let f = 0; f < 6; f++) if ((which & (1 << f) ? 1 : 0) === on) for (let i = 0; i < 6; i++) ix.push(b.index.getX(f * 6 + i)); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, b.attributes[k]); g.setIndex(ix); return g; }); // some faces of a box: +x -x +y -y +z -z are bits 0 to 5
+  function fineBox(w, h, d, color, x, y, z, ry, rx, rz) {
+    const lo = Math.min(w, h, d), hi = Math.max(w, h, d), mid = w + h + d - lo - hi, flat = h <= 0.06 && y < 0.3 && !rx && !rz; // flat: painted on the ground
+    if (flat || (lo <= 0.16 && mid >= 0.2)) { const f = flat || h === lo ? 12 : w === lo ? 3 : 48; push(sides(w, h, d, flat ? 4 : f, 1), color, x, y, z, rx, ry, rz); push(sides(w, h, d, f, 0), color, x, y, z, rx, ry, rz); } // (nobody sees the underside of paint)
+    else { push(shape('b', w, h, d, 0, () => new THREE.BoxGeometry(w, h, d)), color, x, y, z, rx, ry, rz); if (mid >= 0.2) return; }
+    parts[parts.length - 1].slight = true;
+  }
   const api = {
-    box(w, h, d, color, x, y, z, ry = 0, rx = 0, rz = 0) { push(shape('b', w, h, d, 0, () => new THREE.BoxGeometry(w, h, d)), color, x, y, z, rx, ry, rz); },
+    detail(m = 85) { far = m; return api; },
+    box(w, h, d, color, x, y, z, ry = 0, rx = 0, rz = 0) { if (far) fineBox(w, h, d, color, x, y, z, ry, rx, rz); else push(shape('b', w, h, d, 0, () => new THREE.BoxGeometry(w, h, d)), color, x, y, z, rx, ry, rz); },
     cyl(rt, rb, h, color, x, y, z, seg = 8, rx = 0, ry = 0, rz = 0) { push(shape('c', rt, rb, h, seg, () => new THREE.CylinderGeometry(rt, rb, h, seg)), color, x, y, z, rx, ry, rz); },
     geo(g, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { push(g, color, x, y, z, rx, ry, rz, sx, sy, sz); },
     get count() { return parts.length; },
@@ -418,9 +429,10 @@ export function kit() {
     buildSteps(k = 1, mat) {
       let st = null, m = null; const steps = [];
       for (let s = 0; s < k; s++) steps.push(() => {
-        if (!st) { const fine = parts.filter((p) => p.geo.userData.shadow), ord = fine.length ? [...fine.map((p) => [p, p.geo, 1]), ...parts.filter((p) => !p.geo.userData.shadow).map((p) => [p, p.geo, 0]), ...fine.map((p) => [p, p.geo.userData.shadow, 2])] : parts.map((p) => [p, p.geo, 0]); // crowns first, then the rest, then the crowns again coarse: the far LOD is a draw range of the same arrays (js/rootcull.js, Almere frame pass)
+        if (!st) { const fine = parts.filter((p) => p.geo.userData.shadow), ord = fine.length ? [...fine.map((p) => [p, p.geo, 1]), ...parts.filter((p) => !p.geo.userData.shadow).map((p) => [p, p.geo, 0]), ...fine.map((p) => [p, p.geo.userData.shadow, 2])] : far ? [...parts.filter((p) => !p.slight).map((p) => [p, p.geo, 0]), ...parts.filter((p) => p.slight).map((p) => [p, p.geo, 0])] : parts.map((p) => [p, p.geo, 0]); // crowns first, then the rest, then the crowns again coarse: the far LOD is a draw range of the same arrays (js/rootcull.js, Almere frame pass)
           const cnt = ord.map(([, g]) => (g.index ? g.index.count : g.attributes.position.count)), at = []; let total = 0, nA = 0, nC = 0; ord.forEach(([, , kd], i) => { at.push(total); total += cnt[i]; if (kd === 1) nA += cnt[i]; if (kd === 2) nC += cnt[i]; });
-          st = { n: ord.length, ord, cnt, at, total, nA, nC, pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), uv: new Float32Array(total * 2), c: new Float32Array(total * 3) };
+          let nBig = 0; if (far && !fine.length) ord.forEach(([p], i) => { if (!p.slight) nBig += cnt[i]; });
+          st = { n: ord.length, nBig, ord, cnt, at, total, nA, nC, pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), uv: new Float32Array(total * 2), c: new Float32Array(total * 3) };
           if (fine.length) { const sat = []; let sn = 0; for (const [p, g, kd] of ord) { if (kd === 2) continue; const sg = kd ? p.geo.userData.shadow : g; sat.push(sn); sn += sg.index ? sg.index.count : sg.attributes.position.count; } st.sat = sat; st.sp = new Float32Array(sn * 3); } } // the coarse shadow copy (SHADOW_GEO)
         if (!st.n) return;
         const { pos, nor, uv, c, cnt, at, ord } = st;
@@ -431,6 +443,7 @@ export function kit() {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
         if (st.nC) { geo.setDrawRange(0, st.total - st.nC); geo.userData.lod = [0, st.total - st.nC, st.nA, st.total - st.nA]; } // [near start, count, far start, count] (vertices): js/rootcull.js picks one by the camera's distance
+        if (st.nBig && st.nBig < st.total) geo.userData.lod = [0, st.total, 0, st.nBig, 0, far];
         parts.length = 0; shapes.clear(); geo.computeBoundingSphere();
         m = new THREE.Mesh(geo, mat || kitMat()); m.castShadow = true; m.receiveShadow = true;
         if (st.sp) { const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(st.sp, 3)); sg.computeBoundingSphere(); SHADOW_GEO.set(m, sg); }
@@ -438,6 +451,17 @@ export function kit() {
       return { steps, mesh: () => m };
     },
     build(mat) { const b = api.buildSteps(1, mat); b.steps[0](); return b.mesh(); },
+    // the same mesh cut into blocks of S metres (by where each triangle lies), so what is off screen is skipped: for a kit of hundreds of metres
+    buildBlocks(S = 110, mat) {
+      const m = api.build(mat); if (!m) return []; const g = m.geometry, L = g.userData.lod, big = L ? L[3] / 3 : 0; if ((L && !L[5]) || SHADOW_GEO.has(m)) return [m]; // big: the triangles that stay far away (detail) come first, in every block too
+      const A = [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]].map(([k, n]) => [k, n, g.attributes[k].array]), P = A[0][2], T = P.length / 9, key = new Int32Array(T), size = new Map();
+      for (let t = 0, i = 0; t < T; t++, i += 9) { const a = P[i], b = P[i + 3], c = P[i + 6], d = P[i + 2], e = P[i + 5], f = P[i + 8], long = Math.max(a, b, c) - Math.min(a, b, c) > S || Math.max(d, e, f) - Math.min(d, e, f) > S, k = long ? 1e9 : Math.floor((a + b + c) / 3 / S) * 4096 + Math.floor((d + e + f) / 3 / S); key[t] = k; // (a guard rail as long as the road goes into a mesh of its own)
+        size.set(k, (size.get(k) || 0) + 1); }
+      if (size.size < 2) return [m];
+      const cut = new Map(); for (const [k, n] of size) cut.set(k, { at: 0, big: 0, a: A.map(([, d]) => new Float32Array(n * 3 * d)) });
+      for (let t = 0; t < T; t++) { const c = cut.get(key[t]); for (let q = 0; q < 4; q++) { const n = A[q][1] * 3, src = A[q][2], dst = c.a[q]; for (let j = 0, s = t * n, e = c.at * n; j < n; j++) dst[e + j] = src[s + j]; } c.at++; if (t < big) c.big++; }
+      return [...cut.values()].map((c) => { const b = new THREE.BufferGeometry(); A.forEach(([k, d], q) => b.setAttribute(k, new THREE.BufferAttribute(c.a[q], d))); b.computeBoundingSphere(); if (L && c.big && c.big < c.at) b.userData.lod = [0, c.at * 3, 0, c.big * 3, 0, L[5]]; const o = new THREE.Mesh(b, m.material); o.castShadow = o.receiveShadow = true; return o; });
+    },
   };
   return api;
 }

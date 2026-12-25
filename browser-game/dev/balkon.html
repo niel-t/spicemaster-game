@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Balcony neighbours: the sheet of pictures</title>
+<style>body{margin:0;background:#1b1820;color:#eee;font:14px system-ui}p{margin:10px}canvas{display:block;max-width:100%}a{color:#ffc83a}</style>
+</head><body><p>assets/balkon.webp, the neighbours of the Kardemomflat from eight sides (js/balkon.js): colours left, outlines right. Changed a look? Open this page and <a id="dl" download="balkon.webp">save the sheet</a> as assets/balkon.webp.</p><canvas id="out"></canvas>
+<script type="module">
+import * as THREE from '../vendor/three.module.min.js';
+import { makePS2Person } from '../js/characters.js';
+import { NEIGH, SHEET, posed } from '../js/balkon.js';
+const { YAW, ROWS, CW, CH, PX } = SHEET, PY = Math.round(PX * CH / CW), W = YAW * 2 * PX, H = ROWS * PY, X = 4; // X: drawn four times as big, then brought down
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false }); r.setSize(PX * X, PY * X); r.setClearColor(0, 0);
+const cam = new THREE.OrthographicCamera(-CW / 2, CW / 2, CH - 0.06, -0.06, 0.1, 10), scene = new THREE.Scene();
+// the character's own paint with a soft light from up and left (1 on average: the game's light comes on top) and the ink line round it, as js/characters.js draws it
+const mat = (map) => new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, vertexShader: 'varying vec2 vU; varying vec3 vN; void main() { vU = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D map; varying vec2 vU; varying vec3 vN; void main() { vec3 n = normalize(vN), c = texture2D(map, vU).rgb * (0.9 + 0.3 * dot(n, normalize(vec3(-0.35, 0.75, 0.55))));
+    c = mix(c, vec3(0.16, 0.09, 0.06), smoothstep(0.7, 0.86, 1.0 - clamp(n.z, 0.0, 1.0)) * 0.85); float g = dot(c, vec3(0.3, 0.55, 0.15)); gl_FragColor = vec4(mix(vec3(g), c, 0.8) * vec3(1.04, 1.0, 0.92), 1.0);
+    #include <colorspace_fragment>
+  }` });
+const cell = document.createElement('canvas'); cell.width = PX; cell.height = PY; const cx = cell.getContext('2d', { willReadFrequently: true });
+const out = document.getElementById('out'); out.width = W * 2; out.height = H; const ox = out.getContext('2d'); ox.fillStyle = '#000'; ox.fillRect(0, 0, W * 2, H);
+for (const [i, n] of NEIGH.entries()) { const grp = new THREE.Group(); scene.add(grp); const it = posed(THREE, (look, lazy) => makePS2Person(look, { lazy }), n, grp); let s; while (!(s = it.next()).done); const g = new THREE.Group(); scene.add(g); for (const [geo, m] of s.value) g.add(new THREE.Mesh(geo, mat(m.map)));
+  for (let k = 0; k < YAW; k++) { cam.position.set(0, 0.12, 5); cam.lookAt(0, 0.12, 0); cam.position.y = 0; g.rotation.y = k * Math.PI * 2 / YAW; r.render(scene, cam); cx.clearRect(0, 0, PX, PY); cx.imageSmoothingQuality = 'high'; cx.drawImage(r.domElement, 0, 0, PX, PY);
+    const im = cx.getImageData(0, 0, PX, PY), D = im.data, M = cx.createImageData(PX, PY), x = (Math.floor(i / ROWS) * YAW + k) * PX, y = (i % ROWS) * PY; for (let p = 0; p < D.length; p += 4) { M.data[p] = M.data[p + 1] = M.data[p + 2] = D[p + 3]; M.data[p + 3] = 255; }
+    ox.putImageData(M, x + W, y);
+    for (let pass = 0; pass < 5; pass++) { const S = D.slice(); for (let v = 0; v < PY; v++) for (let u = 0; u < PX; u++) { const p = (v * PX + u) * 4; if (S[p + 3] > 40) { D[p + 3] = 255; continue; } let a = 0, b = 0, c = 0, w = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const q = u + dx, t = v + dy; if (q < 0 || t < 0 || q >= PX || t >= PY) continue; const o = (t * PX + q) * 4; if (S[o + 3] > 40) { a += S[o]; b += S[o + 1]; c += S[o + 2]; w++; } } if (w) { D[p] = a / w; D[p + 1] = b / w; D[p + 2] = c / w; D[p + 3] = 255; } } } // the colours run on past the outline, so no dark edge shows from far off
+    for (let p = 0; p < D.length; p += 4) if (!D[p + 3]) { D[p] = 90; D[p + 1] = 70; D[p + 2] = 60; D[p + 3] = 255; }
+    ox.putImageData(im, x, y); }
+  scene.remove(g, grp); }
+window.sheet = out.toDataURL('image/webp', 0.82); document.getElementById('dl').href = window.sheet; document.title += ' (done)';
+</script></body></html>
