@@ -553,38 +553,43 @@ export function createRingweg(deps) {
   }
   // ---- where to next (the yellow light, the HUD, and the test autopilot): the end of the stretch the van is on
   function guide() { const g = guide0(); if (!g || !A.on) return g; const o = { ...g }; [o.x, o.z] = wOf(g.x, g.z); if (g.next) { o.next = { ...g.next }; [o.next.x, o.next.z] = wOf(g.next.x, g.next.z); } return o; }
+  const RL = CHW - 2.5 - LANE / 2, KIN = KLANE / 2 + 0.25, KOUT = KIN + KLANE; // the right-hand lane of the A10, the two lanes of an 80 road
   function guide0() {
     if (R.aimCar && R.cur === R.aimCar.r) { const c = R.aimCar, d = laneD(c), p = pos(c.r, c.s - c.half - 4, d), q = pos(c.r, c.s + c.half, d); return { road: c.r, s: c.s, way: 1, dist: ahead(c.r, R.s, c.s), x: p[0], z: p[1], next: { x: q[0], z: q[1] }, label: R.aimLabel || 'Lampas truck', lane: d }; } // (js/kaping.js) the sat-nav on the truck
     const T = R.aimT || R.trip; if (!R.cur || !T) return null; const r = R.cur, XT = EXITS.find((q) => q.e === T.exit), goalEnd = (K) => (K.X.e.kind === 'K' ? 12 : K.L - (deps.gateAt ? deps.gateAt(K.X.e) : 9)), RING_IN = 2.5; // the HUD counts to where the gate triggers (update0), the yellow ring stands RING_IN past it: stopped on the ring is arrived (playtest 2026-12-10 B1)
     const P = (road, s, d = 0) => { const p = pos(road, s, d); return { x: p[0], z: p[1] }; };
     if (r.kind === 'ring') { const ramp = XT.ramps['afrit' + r.dir], p0 = at(ramp, 0), sg = near(r, p0.x, p0.z, null).s, d = ahead(r, R.s, sg);
-      if (d < 0 && d > -(PAR + 70)) return { road: r, s: R.s, way: 1, dist: 0, ...P(ramp, -d + 25), next: P(ramp, -d + 45), label: `afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: CHW - 2.5 - LANE / 2 }; // alongside the uitvoegstrook: keep pointing into it
-      return { road: r, s: sg, way: 1, dist: d < -5 ? d + r.L : d, ...P(ramp, 10), next: P(ramp, 55), label: `afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: CHW - 2.5 - LANE / 2 }; }
+      if (d < 0 && d > -(PAR + 70)) return { road: r, s: R.s, way: 1, dist: 0, ...P(ramp, -d + 25), next: P(ramp, -d + 45), label: `afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: RL, to: () => ({ run: 0, road: ramp, s: -d + 45, way: 1, d: 0 }) }; // alongside the uitvoegstrook: keep pointing into it
+      return { road: r, s: sg, way: 1, dist: d < -5 ? d + r.L : d, ...P(ramp, 10), next: P(ramp, 55), label: `afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: RL, to: () => ({ run: (d < -5 ? d + r.L : d) + 4, road: ramp, s: 50, way: 1, d: 0 }) }; }
     if (r.kind === 'afrit') { const K = r.X.K, sJ = r.X.sJ[r.dir];
-      if (r.X === XT) { const way = goalEnd(K) > sJ ? 1 : -1; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(K, sJ + way * 22, way * (KLANE + 0.25)), next: P(K, sJ + way * 30, way * (KLANE + 0.25)), label: `${way * r.dir > 0 ? 'rechts' : 'links'}: ${exName(T.exit)}`, lane: 0, slow: 9 }; }
-      const op = r.X.ramps['oprit' + r.dir]; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(op, 14), next: P(op, 26), label: 'rechtdoor: terug de A10 op', lane: 0, slow: 9 }; }
-    if (r.kind === 'oprit' && r.weave) { const c = CWAY[r.dir], RL = CHW - 2.5 - LANE / 2, nx = nextOn(r.dir, r.X.s + r.dir * r.Lr, 1)[0]; // a weefvak: stay in it for the next afrit, else over into the right-hand lane early
-      if (nx && nx.X === XT) { const af = XT.ramps['afrit' + r.dir]; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(af, 20), next: P(af, 40), label: `weefvak: afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: 0 }; }
-      const sM = Math.max(R.s, DIV + 25), m = at(r, Math.min(r.L, sM + 25)), sc = near(c, m.x, m.z, null).s; return { road: r, s: sM, way: 1, dist: sM - R.s, ...P(c, sc, RL), next: P(c, sc + 20, RL), label: 'A10: invoegen', lane: 0 }; }
-    if (r.kind === 'oprit') { const c = CWAY[r.dir], e = at(r, r.L), sc = near(c, e.x, e.z, null).s; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(c, sc + 30, CHW - 2.5 - LANE / 2), next: P(c, sc + 50, CHW - 2.5 - LANE / 2), label: 'A10', lane: 0 }; }
+      if (r.X === XT) { const way = goalEnd(K) > sJ ? 1 : -1; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(K, sJ + way * 22, way * (KLANE + 0.25)), next: P(K, sJ + way * 30, way * (KLANE + 0.25)), label: `${way * r.dir > 0 ? 'rechts' : 'links'}: ${exName(T.exit)}`, lane: 0, slow: 9, to: () => ({ run: r.L - KHW - 3 - R.s, road: K, s: sJ + way * 13, way, d: way * (way * r.dir > 0 ? KOUT : KIN) }) }; }
+      const op = r.X.ramps['oprit' + r.dir]; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(op, 14), next: P(op, 26), label: 'rechtdoor: terug de A10 op', lane: 0, slow: 9, to: () => ({ run: r.L - KHW - 3 - R.s, road: op, s: 14, way: 1, d: 0 }) }; }
+    if (r.kind === 'oprit' && r.weave) { const c = CWAY[r.dir], nx = nextOn(r.dir, r.X.s + r.dir * r.Lr, 1)[0]; // a weefvak: stay in it for the next afrit, else over into the right-hand lane early
+      if (nx && nx.X === XT) { const af = XT.ramps['afrit' + r.dir]; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(af, 20), next: P(af, 40), label: `weefvak: afrit ${exLabel(T.exit)} ${exName(T.exit)}`, lane: 0, to: () => { const e = at(r, r.L - 6); return { run: r.L - 6 - R.s, road: af, s: near(af, e.x, e.z, null).s + 14, way: 1, d: 0 }; } }; }
+      const sM = Math.max(R.s, DIV + 25), m = at(r, Math.min(r.L, sM + 25)), sc = near(c, m.x, m.z, null).s; return { road: r, s: sM, way: 1, dist: sM - R.s, ...P(c, sc, RL), next: P(c, sc + 20, RL), label: 'A10: invoegen', lane: 0, to: () => { const q = at(r, Math.min(r.L, sM + 48)); return { run: sM - R.s, road: c, s: near(c, q.x, q.z, null).s, way: 1, d: RL }; } }; }
+    if (r.kind === 'oprit') { const c = CWAY[r.dir], e = at(r, r.L), sc = near(c, e.x, e.z, null).s; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(c, sc + 30, CHW - 2.5 - LANE / 2), next: P(c, sc + 50, CHW - 2.5 - LANE / 2), label: 'A10', lane: 0, to: () => { const s0 = Math.max(R.s + 4, r.L - 75), q = at(r, Math.min(r.L, s0 + 50)); return { run: s0 - R.s, road: c, s: near(c, q.x, q.z, null).s + Math.max(0, s0 + 50 - r.L), way: 1, d: RL }; } }; }
     // a crossing road: on to the gate if this is the one, else to the oprit that goes the right way round
     const X = r.X;
     if (X === XT) { const sg = goalEnd(r), way = sg > R.s ? 1 : -1, sr = X.e.kind === 'K' ? sg : Math.min(r.L - 0.5, sg + RING_IN); return { road: r, s: sg, way, dist: Math.abs(sg - R.s), ...P(r, sr, way * (KLANE + 0.25)), next: P(r, sr, way * (KLANE + 0.25)), label: exName(T.exit), lane: way * (KLANE / 2 + 0.25 + KLANE), goal: true }; }
     const dir = X.e === T.from.e || X.e === T.from ? T.dir : shorter(X, XT), sJ = X.sJ[dir], way = sJ > R.s ? 1 : -1, op = X.ramps['oprit' + dir];
-    return { road: r, s: sJ - way * 5, way, dist: Math.abs(sJ - R.s), ...P(op, 12), next: P(op, 24), label: `oprit A10 → ${nextOn(dir, X.s + dir * RAMP, 1).map((q) => `${exLabel(q.X.e)} ${exName(q.X.e)}`)[0] || ''}`, lane: way * (KLANE / 2 + 0.25 + KLANE), slow: 9 };
+    return { road: r, s: sJ - way * 5, way, dist: Math.abs(sJ - R.s), ...P(op, 12), next: P(op, 24), label: `oprit A10 → ${nextOn(dir, X.s + dir * RAMP, 1).map((q) => `${exLabel(q.X.e)} ${exName(q.X.e)}`)[0] || ''}`, lane: way * (KLANE / 2 + 0.25 + KLANE), slow: 9, to: () => { const q = at(op, 14), right = near(r, q.x, q.z, null).d * way > 0; return { run: Math.abs(sJ - R.s) - 12, road: op, s: 14, way: 1, d: 0, lane: way * (right ? KOUT : KIN) }; } };
   }
-  // (2026-12-08) the route guide's ground arrows (js/routeguide.js): points along the way to go from the van, at the lane to be in,
-  // on the road's own height; along the road the van is on up to the next turn, then straight to the turn and the point after it
-  function path(step = 6, max = 120) {
-    const g = guide0(); if (!g || !R.cur) return null; const r = R.cur, way = g.way || 1, pts = [], run = Math.min(Math.max(0, g.dist), max), d0 = R.d, d1 = g.lane != null ? g.lane : d0;
-    for (let t = step; t <= run; t += step) { const k = Math.min(1, t / 30), p = pos(r, R.s + way * t, d0 + (d1 - d0) * (k * k * (3 - 2 * k))); pts.push(p); }
-    let last = pts.length ? pts[pts.length - 1] : pos(r, R.s, d0);
-    for (const q of [g, g.next]) { if (!q) continue; const L = Math.hypot(q.x - last[0], q.z - last[1]), n = Math.floor(L / step);
-      for (let i = 1; i <= n && pts.length * step < max + 40; i++) { const x = last[0] + (q.x - last[0]) * i / n, z = last[1] + (q.z - last[1]) * i / n; pts.push([x, z, hAt(x, z, pts.length ? pts[pts.length - 1][2] : R.y)]); }
-      last = [q.x, q.z, hAt(q.x, q.z, last[2])]; }
-    return A.on ? pts.map(([x, z, y]) => [...wOf(x, z), y]) : pts;
+  // (2026-12-08) the route guide's ground arrows (js/routeguide.js): points along the way to go from the van, on the road's own height.
+  // (2026-12-25, Tristan: "make the arrows respect the lanes of the road") They stay in the lane the van is in and only move over when it
+  // is time (HOLD metres before the turn), one lane at a time; through a turn they follow a bend into one lane of the next road and go on
+  // in it. The points lie at whole steps from the turn, so they stand still on the road while the van drives over them.
+  function path(step = 6, max = 110) {
+    const g = guide0(); if (!g || !R.cur) return null; const r = R.cur, way = g.way || 1, to = g.to ? g.to() : null, run = to ? Math.max(0, to.run) : Math.max(0, g.dist), want = to && to.lane != null ? to.lane : g.lane != null ? g.lane : R.d;
+    const LANES = r.kind === 'ring' ? [RL, RL - LANE, RL - 2 * LANE] : r.kind === 'cross' ? [way * KOUT, way * KIN] : [want]; if (g.road === r && R.aimCar) LANES.push(want);
+    let own = LANES[0]; for (const l of LANES) if (Math.abs(l - R.d) < Math.abs(own - R.d)) own = l;
+    const hold = r.kind === 'ring' ? (R.aimCar ? 90 : 500) : 150, from = Math.max(8, run - hold), over = Math.max(1, Math.min(run - from, 45 * Math.abs(want - own) / LANE)), V = [];
+    const n = Math.max(1, Math.ceil(Math.min(run, max) / 5)); for (let i = 0; i <= n; i++) { const t = Math.min(run, max) * i / n, k = ss(t / 22), p = pos(r, R.s + way * t, R.d + (own - R.d) * k + (want - own) * ss((t - from) / over)); V.push([p[0], p[1], p[2], run - t]); }
+    if (to && run < max) { const a = at(r, R.s + way * run), b = at(to.road, to.s), [x0, z0, y0] = V[V.length - 1], [x1, z1, y1] = pos(to.road, to.s, to.d), d = Math.hypot(x1 - x0, z1 - z0), h = d * 0.39, m = Math.max(3, Math.ceil(d / 3)), c = [x0 + a.tx * way * h, z0 + a.tz * way * h, x1 - b.tx * to.way * h, z1 - b.tz * to.way * h];
+      for (let i = 1; i <= m; i++) { const t = i / m, u = 1 - t, A = u * u * u, B = 3 * u * u * t, C2 = 3 * u * t * t, E = t * t * t; V.push([A * x0 + B * c[0] + C2 * c[2] + E * x1, A * z0 + B * c[1] + C2 * c[3] + E * z1, y0 + (y1 - y0) * t, -d * t]); } // the bend, or the lane change
+      for (let t = 5; run + d + t <= max + 5; t += 5) { const q = to.s + to.way * t; if (!to.road.closed && (q < 0 || q > to.road.L)) break; const p = pos(to.road, q, to.d); V.push([p[0], p[1], p[2], -d - t]); } }
+    const out = []; let k = Math.floor(run / step) * step; for (let i = 1; i < V.length; i++) { const a = V[i - 1], b = V[i]; while (k <= a[3] && k > b[3]) { const t = (a[3] - k) / (a[3] - b[3]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); k -= step; } }
+    return A.on ? out.map(([x, z, y]) => [...wOf(x, z), y]) : out;
   }
-  function hAt(x, z, yPrev) { let best = null; for (const [ri, i0] of around(x, z)) { const q = near(roads[ri], x, z, i0, 20); if (q.q < q.hw + 1 && (best == null || Math.abs(q.y - yPrev) < Math.abs(best - yPrev))) best = q.y; } return best == null ? yPrev : best; }
   const shorter = (A, B2) => (wrap(B2.s - A.s) <= C.L / 2 ? 1 : -1);
   // what the HUD says
   function hud() {

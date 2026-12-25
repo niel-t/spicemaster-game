@@ -24,7 +24,7 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 import { createSnelPolitie } from './snelpolitie.js';
 import { transit } from './transit.js';
 import { WIJKEN } from './wijk.js';
-import { createSchiptagat } from './schiptagat.js';
+import { createSchiptagat } from './schiptagat.js'; import { laneNetting, line } from './rijstrook.js'; // (2026-12-25) the lanes the arrows on the road follow
 import { createHoekhuis, VPARK } from './hoekhuis.js'; import { FROM, WAY, SOUTH, outWay } from './badkaasdorp.js'; // (2026-12-24) Eddy's house beside the A9 slip road
 import { ringTrip, exitFor } from './kaasgeo.js';
 import { createRingPolitie } from './ringpolitie.js'; // (slice 3) the politie and the flitsers of the A10
@@ -904,6 +904,25 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (!R.up && B.z > FEDGE - 1 && B.z < SEDGE + 1) take(Math.PI / 2, 0); else { const W = hoek && isVilla() ? hoek.buurt.wayAt(B) : null; if (W) { take(W.h, W.k); if (Math.abs(B.x - XC) < RW2) take(0, 0); } else { take(Math.PI / 2, 0); take(0, 0); } }
     if (B.x > RX0 - 4) for (const Q of [RAMP_S, RAMP_N]) { const n = rampNear(Q, B.x, B.z); if (n.q > 6 || n.s < 0.5 || n.s > Q.L - 0.5) continue; const p = rampAt(Q, n.s - 7), q = rampAt(Q, n.s + 7); take(Math.atan2(p.tx + q.tx, p.tz + q.tz), Math.atan2(p.tz * q.tx - p.tx * q.tz, p.tx * q.tx + p.tz * q.tz) / 14); }
     return DIR; }
+  // the arrows on the road (js/routeguide.js): the points to drive from the van to the next point and past it, in the lane. On the ring that is
+  // js/ringweg.js path(); on the last stretch the lanes below: the snelweg both ways, the afrit, the oprit, the road over the viaduct, and what lies behind it
+  const nets = {}, half = {}; function net(piece) { const kind = sch && sch.on ? 'air' : isVilla() ? 'villa' : 'town'; if (nets[kind]) return piece ? null : nets[kind];
+    if (half[kind]) { for (;;) { const r = half[kind].next(); if (r.done) { half[kind] = null; nets[kind] = r.value; if (piece) r.value.ahead([[parkAt().x, parkAt().z]]); return piece ? true : r.value; } if (piece) return true; } } // piece: only a bit of the work; null when there is none left
+    const xe = X0 + LEN + 40, L = [-1, 0, 1].map((l) => ({ p: line(X0 - 40, Z0 + l * LW, xe, Z0 + l * LW), fast: true, w: 1.02 - l * 0.02 })), XA = X0 + EXIT0 + TAPER * 0.7; // keep right
+    L.push(...[3.2, 6.5, 9.8].map((d, i) => ({ p: line(xe, NEDGE - d, X0 - 40, NEDGE - d), fast: true, w: 1.04 - i * 0.02 })), { p: line(XA, ZU, RX0 + (kind === 'air' ? 8 : -1), ZU), fast: true, open: [14, 80] });
+    if (kind === 'air') L.push(...schip().lanes()); else {
+      const pts = (Q, a, b, d = () => 0) => { const n = Math.ceil((b - a) / 4); return Array.from({ length: n + 1 }, (_, i) => { const s = a + (b - a) * i / n, p = rampAt(Q, s), o = d(s); return [p.x + p.tz * o, p.z - p.tx * o]; }); }, yS = (x, z) => PROF_S.y(rampNear(RAMP_S, x, z).s), yN = (x, z) => PROF_N.y(rampNear(RAMP_N, x, z).s);
+      L.push({ p: pts(RAMP_S, 0, RAMP_S.L - 3), y: yS, open: [RAMP_S.L - 12, 1e9] }, { p: pts(RAMP_S, RAMP_S.L - 62, RAMP_S.L - 0.5, (s) => 3.5 * FLARE(RAMP_S, s)), y: yS, open: [54, 1e9] }, // up the afrit, and its lane for turning left
+        { p: pts(RAMP_N, 0, RAMP_N.L), y: yN, open: [0, 8] }, { p: line(RX0, RZN, RX0 - 150, RZN), fast: true, open: [10, 105] }, // the oprit and its invoegstrook
+        { p: line(XC - RW2 / 2, ZJN - 6, XC - RW2 / 2, ZLOW), y: (x, z) => yCross(z), turn: true }, { p: line(XC + RW2 / 2, ZLOW, XC + RW2 / 2, ZJN - 6), y: (x, z) => yCross(z), turn: true });
+      if (kind === 'villa') L.push({ p: hoekhuis().FORK.P }, ...hoekhuis().buurt.lanes()); }
+    half[kind] = laneNetting(L); return piece ? true : net(); }
+  function lanePath(rt, y = 0) { if (!R.active || !veh) return null; const B = veh.B; if (R.phase === 'aring') return rw ? rw.path(6, 110) : null; if (R.phase !== 'ring') return null;
+    const G = [[rt.x, rt.z]], is = (q) => q && Math.abs(q[0] - rt.x) < 1 && Math.abs(q[1] - rt.z) < 1, then = (W) => { const i = W.findIndex(is); if (i >= 0) G.push(...W.slice(i + 1, i + 4)); }; // the points after this one, so that the van comes past it in the right lane
+    if (isVilla()) { if (R.via && !R.villaBack) then([...FROM[R.via].way, [VPARK.x, VPARK.z]]); else if (R.villaBack && !R.west) { if (R.south) for (let q = outWay(rt.x, rt.z + 3), n = 0; n < 2 && !is(q); n++) { G.push(q); const o = outWay(q[0], q[1] + 3); if (o[1] === q[1]) break; q = o; } else then([...WAY, [XC - RW2, ZJN - 6], [turnX(), NEDGE - 6.5]]); } }
+    const P = net().path({ x: B.x, z: B.z, y, h: B.h }, G.map(([x, z]) => [x, z]), 6, 110);
+    if (P && !R.west) for (const w of works) { const x = w.g.position.x; for (const p of P) if (Math.abs(p[1] - Z0 - LW) < 1.2 && p[2] < 1) { const d = p[0] - x; p[1] -= LW * ss((d + 105) / 50) * (1 - ss((d - 40) / 50)); } } // round the works, a lane to the left
+    return P; }
   const hitBox = (ax, az, ahx, ahz, bx, bz, bhx, bhz) => Math.abs(ax - bx) < ahx + bhx && Math.abs(az - bz) < ahz + bhz;
   function update(dt) {
     if (!R.active || R.over || R.phase === 'fade' || !veh || deps.fiets.current !== veh) return;
@@ -921,7 +940,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
         bump: (rel, car) => { if (car && R.kp && R.kp.core && R.kp.core.civ(rel)) deps.toast('112', 'A hard hit on a civilian car: someone else called it in too. The police clock: −10 s.', 2.2); if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.1); crashSound(rel);
           if (car && car.ring && rel > 10 && !R.over && !(R.kpo && R.kp && !R.kp.politie)) hardHit(); } } }); // (a kaping has its 112 clock for that, until it has run out)
       if (res) { reached(res); hud(); btnState(); return; }
-      if (!R.prep && R.t > 3 && villaBound() && (R.beat = (R.beat | 0) + 1) % 3 === 0) R.prep = !hoekhuis().prep(); // on his way to the house: its neighbourhood and the neighbours, a piece every third frame, so there is nothing left to wait for when he gets there
+      if (!R.prep && R.t > 3 && villaBound() && (R.beat = (R.beat | 0) + 1) % 3 === 0) R.prep = !(hoekhuis().prep() || net(true)); // on his way to the house: its neighbourhood and the neighbours, a piece every third frame, so there is nothing left to wait for when he gets there
       bananas(dt); if (rantT > 0 && (rantT -= dt) <= 0) rantEl.style.display = 'none';
       if (R.kpo && R.kp) pol.state.push = R.kp.carried ? KAPING_PUSH : 0;
       ringPol().tick(dt, rpCtx); if (R.over) return;
@@ -1025,5 +1044,5 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     hud(); btnState();
   }
   const prebuild = () => { if (!strip) buildStrip(); ringPol(); }; // (2026-12-09) build both snelwegen at a quiet moment, so no trip has to wait behind a card (js/naad.js)
-  return { get hoek() { return hoek; }, _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, roadDir, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
+  return { get hoek() { return hoek; }, _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, roadDir, lanePath, _net: net, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
 }

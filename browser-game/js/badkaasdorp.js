@@ -11,6 +11,7 @@
 import { MASS, boxHit, ease, share, shoveVan, slideAlong } from './botsing.js';
 import { createKaashart } from './kaashart.js';
 import { asphalt, blobGeo, klinker, surface } from './richtex.js';
+import { roundabout } from './rijstrook.js';
 
 const LINES = { // the brick side streets, centre lines, [x, z]
   A: [[1978, 632], [1978, 668], [1974.5, 700], [1969.5, 738], [1971.5, 770], [1978, 803]], // between the house and the flat
@@ -52,6 +53,7 @@ export const WAY = [[1969.5, 736, 'links · dwarsstraat'], [2077, 727, 'rechtdoo
 export const SOUTH = 1272; // how far the neighbourhood can be driven
 // the way out to the A10 from where the van is: [x, z, label]
 export const outWay = (x, z) => (x < 1700 ? [1255, 1262, 'S109 → A10'] : z < 938 ? [2019, 952, 'rotonde · rechtdoor'] : z < 1096 ? [2063, 1112, 'rotonde · rechtdoor'] : [2100, 1262, 'S108 → A10']);
+const ONE = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'S0', 'S1']; // one way: south, north, south ...
 const PORT = 1254; // past this the S-road is on its way to the A10
 // where an S-road comes in from the A10: [x, z, heading], and the way to the house from there
 export const FROM = { S108: { at: [2110.5, 1246, Math.PI + 0.24], way: [[2087, 1138, 'rotonde · rechtdoor'], [2075, 1110, 'S108'], [2045, 978, 'rotonde · rechtdoor'], [2030, 950, 'S108'], [1977, 824, 'S108'], [1941, 736, 'rechts · dwarsstraat'], [1968, 736, 'links · langs de flat']] },
@@ -180,7 +182,7 @@ export function createBadkaasdorp(g) {
     add(ribbons(L.map((Q, i) => [Q, 5.4, 0.020 + i * 0.0007]).concat(MK.map((k, i) => [M[k], WID[k] + (ROT[k] ? 1.6 : 1.3), 0.018 + i * 0.0007])), paveM));
     add(ribbons(MK.map((k, i) => [M[k], WID[k], 0.038 + i * 0.0009]), tarM, 6)); add(ribbons(L.map((Q, i) => [Q, HW, 0.056 + i * 0.0012]), brickM)); add(ribbons(WATER.map((P, i) => [smooth(P), 5, 0.03 + i * 0.001]), waterM));
     { const m = new THREE.Mesh(new THREE.PlaneGeometry(LOT[1] - LOT[0], LOT[3] - LOT[2]), tarM); m.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = v * (i % 2 ? 7 : 9); }); m.rotation.x = -Math.PI / 2; m.position.set((LOT[0] + LOT[1]) / 2, 0.045, (LOT[2] + LOT[3]) / 2); m.receiveShadow = true; add(m); }
-    bitOf = Object.fromEntries(MK.map((k, i) => [k, 1 << (12 + i)])); const P = [], ONE = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'S0', 'S1'];
+    bitOf = Object.fromEntries(MK.map((k, i) => [k, 1 << (12 + i)])); const P = [];
     for (const k of MK) { const Q = M[k], w = WID[k], me = bitOf[k]; for (const o of ROT[k] ? [-w + 0.25] : [-w + 0.3, w - 0.3]) P.push([Q, o, 0.13, ROT[k] ? 0 : 2, Q.L, me]); if (ROT[k] || k === 'G') continue; for (let s = 10; s < Q.L - 6; s += ONE.includes(k) ? 9 : 6) P.push([Q, 0, 0.12, s, s + (ONE.includes(k) ? 3 : 2.6), me]); }
     const bay = (x0, z0, x1, z1) => P.push([lineOf([[x0, z0], [x1, z1]]), 0, 0.1, 0, Math.hypot(x1 - x0, z1 - z0), 0]); for (let i = 0; i <= 17; i++) for (const [a, b] of [[734.4, 739.6], [748, 758], [766.4, 771.6]]) if (!(a < 740 && i > 7 && i < 10)) bay(LOT[0] + 2.5 + i * 2.95, a, LOT[0] + 2.5 + i * 2.95, b); bay(LOT[0] + 2.5, 753, LOT[0] + 52.6, 753);
     add(paint(P));
@@ -275,9 +277,14 @@ export function createBadkaasdorp(g) {
     let be = 9; for (const [Q, w, at] of cand) { let bd = 1e9, bi = 0; for (let i = Math.max(0, at - 9); i <= Math.min(Q.P.length - 1, at + 9); i++) { const d = Math.hypot(Q.P[i][0] - B.x, Q.P[i][1] - B.z); if (d < bd) { bd = d; bi = i; } } if (bd > w + 0.8 || bi === 0 || bi === Q.P.length - 1) continue;
       const s = Q.cum[bi], p = rampAt(Q, s - 5), q = rampAt(Q, s + 5), h = Math.atan2(p.tx + q.tx, p.tz + q.tz), e = Math.abs(Math.asin(Math.max(-1, Math.min(1, Math.sin(h - B.h))))); if (e < be) { be = e; DIR.h = h; DIR.k = Math.atan2(p.tz * q.tx - p.tx * q.tz, p.tx * q.tx + p.tz * q.tz) / Math.max(4, Math.min(Q.L, s + 5) - Math.max(0, s - 5)); } }
     return be < 9 ? DIR : null; }
+  // the lanes of all of it, for the arrows on the road (js/rijstrook.js): on the right in the two-way streets, the right-hand lane of the S-roads
+  function lanes() { const A = [], turn = true, off = (Q, o, rev) => { const n = Math.ceil(Q.L / 3), k = rev ? -1 : 1, P = Array.from({ length: n + 1 }, (_, i) => { const p = rampAt(Q, Q.L * i / n); return [p.x - p.tz * o * k, p.z + p.tx * o * k]; }); return rev ? P.reverse() : P; };
+    for (const k of SK) A.push({ p: off(S[k], 1.35, false), turn }, { p: off(S[k], 1.35, true), turn });
+    for (const k of MK) { if (ROT[k]) { const [x, z, r] = ROT[k]; A.push({ p: roundabout(x, z, r + 0.4), loop: true }); continue; } const one = ONE.indexOf(k); if (one >= 0) A.push({ p: off(M[k], 1.65, one % 2 === 1) }); else A.push({ p: off(M[k], 1.75, false), turn }, { p: off(M[k], 1.75, true), turn }); }
+    return A; }
   const nearQ = (Q, x, z) => { let d = 1e9; for (let i = 0; i < Q.P.length; i += 2) d = Math.min(d, Math.hypot(Q.P[i][0] - x, Q.P[i][1] - z)); return d; };
   // where the van is, for the HUD: an S-road, the mall or the streets; and the end of an S-road, where the A10 takes over
   const where = (x, z) => { const on = (K, m) => K.some((k) => nearQ(M[k], x, z) < m); return on(['M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'R1', 'R2'], 7) ? 'S108' : on(['S0', 'S1'], 7) ? 'S109' : on(['N', 'G'], 9) || (x > 1600 && x < 1860 && z > 690 && z < 790) ? 'KAASHART' : ''; };
   const portal = (B) => (B.z > PORT && Math.cos(B.h) * Math.sign(B.v || 1) > 0 ? (B.x > 1700 ? 'S108' : 'S109') : null);
-  return { build, roads, tick, prep, where, portal, wayAt, extra, S, M, rects, get rows() { return rows; }, get cars() { return cars; }, get chunks() { return chunks; }, get fleet() { return fleet; }, get flats() { return flats; } };
+  return { build, roads, tick, prep, where, portal, wayAt, lanes, extra, S, M, rects, get rows() { return rows; }, get cars() { return cars; }, get chunks() { return chunks; }, get fleet() { return fleet; }, get flats() { return flats; } };
 }
