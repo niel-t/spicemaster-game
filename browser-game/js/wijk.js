@@ -15,7 +15,7 @@ import { tileMesh } from './tilesplit.js';
 import { SHADOW_GEO } from './richtex.js';
 import { makeBackdrop } from './wegzicht.js'; // (2026-12-09) the hazy skyline past the district's last houses
 import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js';
-import { dressTown, dressPlein, CART_SIGN } from './cultuur.js'; // (2026-12-24) each quarter's own culture over the streets, on the facades and on the plein // De Zandwijk: the shoarmastraat and its buurtmoskee
+import { laneNet, gridLanes, RING_R } from './rijstrook.js'; import { dressTown, dressPlein, CART_SIGN } from './cultuur.js'; // (2026-12-24) each quarter's own culture over the streets, on the facades and on the plein // De Zandwijk: the shoarmastraat and its buurtmoskee
 
 export const WIJKEN = {
   lampas: { name: 'Oude Kaaswijk', real: 'het Centrum', gang: 'Lampas', seed: 11, at: 0, store: true, // (2026-12-06) De Kaaskorf faces the plein across the first street (js/kaaskorf.js)
@@ -582,6 +582,15 @@ export function createWijk(deps) {
   }
   let lineKey = null, lineOut = null;
   const streets = () => { if (!T) return null; if (lineKey !== T) { lineKey = T; lineOut = T.lines.map((l) => ({ x0: T.O.x + l.x0, x1: T.O.x + l.x1, lanes: l.lanes.map((z) => T.O.z + z), walks: l.walks.map((z) => T.O.z + z), rings: l.rings && l.rings.map((r) => ({ x: T.O.x + r.x, z: T.O.z + r.z })), ring: RING_WIJK, lights: l.lights && { ...l.lights, list: l.lights.list.map((q) => ({ x: T.O.x + q.x, z: T.O.z + q.z })) } })); lineOut.quarter = T.key; if (T.W.polder) lineOut.cap = { cars: 3, folk: 5 }; } return lineOut; }; // (quarter: js/straatleven.js dresses the walkers for it; cap: Almere's one straight road shows the whole pool at once, 6 cars and 12 walkers, ~30k triangles: half of it, and nobody around is the point of Almere)
+  // the lanes of the quarter the van drives in, for the arrows on the road (js/rijstrook.js): the long streets, the dwarsstraten between them, the
+  // rotondes, and the neck to the stadsroute; the airport and Almere are one road
+  const laneNets = {}; function laneNetOf() { if (!T) return null; if (laneNets[T.key]) return laneNets[T.key]; const O = T.O, W = (z) => O.z + z, turn = true;
+    if (!T.XS) return (laneNets[T.key] = laneNet(gridLanes(T.lines.map((l) => ({ x0: O.x + l.x0, x1: O.x + l.x1, z: l.lanes.map(W) })), [], 1, 1)));
+    const XS = T.XS, rings = (T.lines[0].rings || []).map((r) => r.x), L = gridLanes(T.lines.map((l) => ({ x0: O.x + XS[0] - 5, x1: O.x + XS[XS.length - 1] + 5, z: l.lanes.map(W), rings: l.rings && l.rings.map((r) => ({ x: O.x + r.x, z: W(r.z) })) })),
+      SZ.slice(0, -1).flatMap((zs, i) => XS.map((X) => ({ x: O.x + X, z0: W(zs + (i === 0 && rings.includes(X) ? 8.5 : 5)), z1: W(SZ[i + 1] - 5), o: 1.5 }))), RING_R.wijk, 9.5);
+    L.push({ p: [[O.x + XG, W(SA + 1.9)], [O.x - 16, W(SA + 1.9)], [O.x - 8, W(SA + 2.5)], [O.x - 5, W(SA + 2.5)]], turn }, { p: [[O.x - 5, W(SA - 0.5)], [O.x - 8, W(SA - 0.5)], [O.x - 16, W(SA - 1.9)], [O.x + XG, W(SA - 1.9)]], turn });
+    return (laneNets[T.key] = laneNet(L)); }
+  const lanePath = (van, rt) => { const n = laneNetOf(); return n ? n.path(van, [[rt.x, rt.z]], 5, 80) : null; };
   const debugRaid = (i = 0) => { const door = T && T.doors[i]; if (!door) return false; back = { x: door.x, z: door.z + 1.0 }; deps.dismount(); deps.raid(door.j.id, { apply: (R) => lineUp(T, door, R) }); return door.j.id; }; // tests: kick door i in without the choice box
-  return { ghost, seamOf, leaveSeam, XG, debugRaid, freeGPU, drop, trim, enter, leave, travel, snelweg, streets, update, AIR, WIJKEN, get XS() { return T && T.XS ? T.XS : XS; }, SZ, vehicle: () => veh, get active() { return !!T; }, get town() { return T; }, towns, rect: RECT, origin: (key) => origin(WIJKEN[key]) };
+  return { lanePath, laneNetOf, ghost, seamOf, leaveSeam, XG, debugRaid, freeGPU, drop, trim, enter, leave, travel, snelweg, streets, update, AIR, WIJKEN, get XS() { return T && T.XS ? T.XS : XS; }, SZ, vehicle: () => veh, get active() { return !!T; }, get town() { return T; }, towns, rect: RECT, origin: (key) => origin(WIJKEN[key]) };
 }

@@ -274,6 +274,27 @@ function charMaterial(map, cloth, mode, jig, bare) {
   return mat;
 }
 
+// people far away as flat pictures (js/balkon.js): one instanced quad that turns to the camera round the vertical, its cell of the sheet
+// picked from how the person stands to the camera. Lit like the characters: the toon ramp, averaged over the side one sees
+let GRADP = null;
+function gradPic() { if (GRADP) return GRADP; const n = 32, R = [66, 112, 166, 208], ramp = (u) => { const x = Math.max(0, Math.min(3, u * 4 - 0.5)), i = Math.min(2, Math.floor(x)); return R[i] + (R[i + 1] - R[i]) * (x - i); }, d = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) { const c = (i + 0.5) / n * 2 - 1, s = Math.sqrt(1 - c * c); let a = 0, w = 0; for (let u = -0.95; u < 1; u += 0.1) for (let v = -0.95; v < 1; v += 0.1) { const z2 = 1 - u * u - v * v; if (z2 <= 0) continue; a += ramp((u * s + Math.sqrt(z2) * c) * 0.5 + 0.5); w++; } d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = a / w; d[i * 4 + 3] = 255; } // the light at angle acos(c) to the line of sight
+  GRADP = new THREE.DataTexture(d, n, 1, THREE.RGBAFormat); GRADP.minFilter = GRADP.magFilter = THREE.LinearFilter; GRADP.needsUpdate = true; return GRADP; }
+export function pictureMaterial({ YAW, ROWS }) {
+  const mat = new THREE.MeshToonMaterial({ gradientMap: gradPic(), alphaTest: 0.5 });
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uFill = U_FILL;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+attribute vec3 aAt; attribute vec2 aWho; attribute vec2 aTurn; varying vec2 vPic;`)
+      .replace('#include <beginnormal_vertex>', `vec3 toC = cameraPosition - aAt; toC.y = 0.0; toC = normalize(toC); vec3 objectNormal = toC;
+        float side = mod(floor((aTurn.x - atan(toC.x, toC.z)) / ${(Math.PI * 2 / YAW).toFixed(6)} + 0.5), ${YAW.toFixed(1)});
+        vPic = vec2((aWho.x + side + uv.x) / ${(YAW * 4).toFixed(1)}, 1.0 - (aWho.y + 1.0 - uv.y) / ${ROWS.toFixed(1)});`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = aAt + vec3(toC.z, 0.0, -toC.x) * position.x * aTurn.y + vec3(0.0, position.y * aTurn.y, 0.0);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFill; varying vec2 vPic;')
+      .replace('#include <map_fragment>', '#ifdef USE_MAP\ndiffuseColor.rgb *= texture2D(map, vPic).rgb; diffuseColor.a = texture2D(map, vPic + vec2(0.5, 0.0)).g;\n#endif')
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uFill;\n#include <opaque_fragment>'); };
+  mat.customProgramCacheKey = () => 'smePicture'; return mat;
+}
+
 /* ---------- character style: persiflage options (dev: ?charstyle=spotprent|rubber|klei; game: localStorage spiceMasterEddy.charStyle) ----------
    The toon cast is the default. A persiflage style is a satirical caricature: a bigger head with a sculpted nose, ears, jowls
    and brow (ps2c.js buildHead B.px), a face painted over in that style (pxFace) and its own surface (charMaterial mode).
@@ -383,25 +404,31 @@ export function prepModel(look) {
   const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));
   return { look, body, bones, skeleton, meshes: [], mats: [], cfg, done: false };
 }
-export function finishModel(md) {
-  if (md.done) return md;
+// the paint and the mesh of a character, 20-40 ms of work: in one go, or a piece a frame (js/hoekhuis.js, the neighbours)
+export function finishModel(md) { const w = finishing(md); while (!w.next().done); return md; }
+export function* finishing(md) {
+  if (md.done) return;
   const t0 = performance.now(); if (!stats.first) stats.first = t0;
   const { look, cfg } = md;
   const hc = P.paintHeadP(look);
   if (look.smile && look.toon === false) P.paintSmile(hc, {}); // toon faces paint their own mouth (ps2c.js paintToonFace)
   if (look.paintHead) look.paintHead(hc);
+  yield;
   const bc = P.paintBodyP(look);
   if (look.shirtPaint) paintShirt(bc, look.shirtPaint);
   if (look.paintBody) look.paintBody(bc);
+  yield;
   // extras get 256 px sheets (a quarter of the memory); the named cast keeps 512 (look.tex)
   const ts = look.tex || 256, shrink = (cv) => { if (cv.width <= ts) return cv; const c = document.createElement('canvas'); c.width = c.height = ts; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, ts, ts); return c; };
-  const key = JSON.stringify(cfg.B);
+  const key = P.MESHQ.k + JSON.stringify(cfg.B); // (the fine and the light mesh of the same build are two)
   let geos = geoCache.get(key);
-  if (!geos) { geos = [geometry(P.buildBody(cfg.B)), geometry(P.buildHead(cfg.B))]; geoCache.set(key, geos); }
+  if (!geos) { geos = [geometry(P.buildBody(cfg.B)), geometry(P.buildHead(cfg.B))]; geoCache.set(key, geos); yield; }
   foldPaint(bc, look);
   if (!look.glam) grain(bc); /* bare skin stays smooth */
   if (look.pxMat === 'clay' || look.pxMat === 'latex') skinGrain(hc, look.pxMat === 'clay' ? 0.12 : 0.1);
-  [shrink(bc), shrink(hc)].forEach((cv, i) => {
+  yield;
+  const sheets = [shrink(bc), shrink(hc)]; if (md.done) return; // (someone finished it in the meantime)
+  sheets.forEach((cv, i) => {
     const jig = i === 0 && look.jiggle ? (md.jig = { L: { value: new THREE.Vector3() }, R: { value: new THREE.Vector3() }, BL: { value: new THREE.Vector3() }, BR: { value: new THREE.Vector3() } }) : null;
     const mat = charMaterial(canvasTex(cv), i === 0, look.pxMat, jig, bareArms(look));
     if (look.glam && i === 0) mat.normalMap = null; // no cloth weave on skin
@@ -414,7 +441,6 @@ export function finishModel(md) {
   });
   md.done = true;
   stats.built++; stats.ms += performance.now() - t0;
-  return md;
 }
 export function buildModel(look) { return finishModel(prepModel(look)); }
 // repaint a character's clothes in place (Eddy's outfits, js/woning.js): the same body, a new shirtPaint / colours
@@ -445,7 +471,7 @@ const tmpM = new THREE.Matrix4(), headOff = new THREE.Matrix4().compose(new THRE
 export function makePS2Person(look, opts = {}) {
   const root = new THREE.Group();
   const md = prepModel(look);
-  if (opts.lazy) queue.push(md); else finishModel(md);
+  if (opts.lazy === 'own') ; /* the caller runs finishing(md) itself, a piece at a time */ else if (opts.lazy) queue.push(md); else finishModel(md);
   const body = md.body; const s = opts.scale || 1;
   body.scale.set(md.cfg.scale[0] * s, md.cfg.scale[1] * s, md.cfg.scale[2] * s);
   root.add(body);
@@ -719,14 +745,17 @@ export function syncCharacters(camera) {
     if (camera) { ball.copy(SPHERE).applyMatrix4(p.userData.body.matrixWorld); if (!frustum.intersectsSphere(ball)) continue; } // off screen: keep the last pose
     { const rg = p.userData.rag, q = p.userData.ps2; // a dead body that has stopped moving keeps its last pose (perf audit: corpses were re-posed every frame); a hit un-settles it
       if (rg && rg.dead && rg.settled) { if ((q.still = (q.still || 0) + 1) > 2) continue; } else q.still = 0; }
-    const u = p.userData, W = poseOf(p, now), bones = u.ps2.md.bones;
-    if (u.ps2.md.jig) jiggleStep(p, W, now);
-    for (let i = 0; i < bones.length; i++) { bones[i].matrix.fromArray(W[i]); bones[i].matrixWorldNeedsUpdate = true; bones[i].updateMatrixWorld(); }
-    // the head proxy follows the head bone so hats, poop splats and props parented to it ride along
-    u.head.matrix.fromArray(W[P.BI.head]).multiply(headOff);
-    u.head.matrixWorldNeedsUpdate = true; u.head.updateMatrixWorld(true);
-    for (let i = 0; i < 2; i++) { const a = u.arms[i]; a.matrix.fromArray(W[P.BI[ARM[i].h]]).multiply(handOff[i]); a.matrixWorldNeedsUpdate = true; a.updateMatrixWorld(true); }
+    poseNow(p, now);
   }
+}
+export function poseNow(p, now = performance.now()) { // this one's bones, as they are this moment
+  const u = p.userData, W = poseOf(p, now), bones = u.ps2.md.bones;
+  if (u.ps2.md.jig) jiggleStep(p, W, now);
+  for (let i = 0; i < bones.length; i++) { bones[i].matrix.fromArray(W[i]); bones[i].matrixWorldNeedsUpdate = true; bones[i].updateMatrixWorld(); }
+  // the head proxy follows the head bone so hats, poop splats and props parented to it ride along
+  u.head.matrix.fromArray(W[P.BI.head]).multiply(headOff);
+  u.head.matrixWorldNeedsUpdate = true; u.head.updateMatrixWorld(true);
+  for (let i = 0; i < 2; i++) { const a = u.arms[i]; a.matrix.fromArray(W[P.BI[ARM[i].h]]).multiply(handOff[i]); a.matrixWorldNeedsUpdate = true; a.updateMatrixWorld(true); }
 }
 export function installCharacters(scene) {
   const prev = scene.onBeforeRender;

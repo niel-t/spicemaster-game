@@ -1,5 +1,6 @@
 import { M } from './schaal.js'; // (2026-12-06) bulk trade: fixed money x M
 import { transit } from './transit.js';
+import { meubelKit, WOOD, CLOTH, PLAIN } from './meubel.js'; // (2026-12-25) Het Hok's own bedroom furniture: bevelled, painted from one atlas
 // Eddy's woning: homes, furniture, morning visitors, knacks (perks) and outfits.
 // The systems come from Neon Vice (safehouses + furniture catalogue, morning events, RPG perks, suits); the look is Spice Master's:
 // saffron, turmeric, paprika, cumin brown, cardamom green and cream, copper and kilims instead of neon and marble.
@@ -99,6 +100,7 @@ export function createWoning(deps) {
     if (!OUTFITS[e.outfit]) e.outfit = 'eigen';
     if (!Number.isInteger(e.station)) e.station = 0;
     if (!Number.isFinite(e.mornDay)) e.mornDay = -1;
+    if (!e.place || typeof e.place !== 'object') e.place = {}; // (2026-12-25) where Eddy moved his furniture to: place[home][piece] = [x, z, turn]
     if (!state.tins || typeof state.tins !== 'object') state.tins = {};
     return e;
   }
@@ -139,7 +141,7 @@ export function createWoning(deps) {
   const concTex = (() => { const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#9a948a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2500; i++) { const v = 120 + Math.random() * 60 | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 14},.25)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.strokeStyle = 'rgba(60,50,40,.3)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
   const wallpaper = (bg, fg) => { const t = canvasTex(128, 128, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; for (let y = 8; y < h; y += 32) for (let x = (y / 32) % 2 ? 24 : 8; x < w; x += 32) { g.beginPath(); g.ellipse(x, y, 5, 9, 0, 0, 7); g.fill(); g.fillRect(x - 1, y + 9, 2, 6); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const LOOK = [
-    { floor: () => { const t = concTex.clone(); t.needsUpdate = true; t.repeat.set(2, 2); return t; }, wall: 0xd8cfb8, wallTex: null, trim: P.cumin, light: 0xffd9a0 },
+    { floor: () => { const t = plankTex('#b88c5a', 'rgba(70,40,16,.42)'); t.repeat.set(2.2, 2.2); return t; }, wall: 0xffffff, wallTex: () => wallpaper('#efe6d0', 'rgba(110,140,80,.22)'), trim: 0xf4efe4, light: 0xffe2b4 }, // (2026-12-25, Tristan: a normal little bedroom) oak boards, cream sprig wallpaper; was bare concrete
     { floor: () => { const t = plankTex('#8a5a32', 'rgba(50,28,12,.55)'); t.repeat.set(3, 3); return t; }, wall: 0xffffff, wallTex: () => wallpaper('#e0b45a', 'rgba(184,58,30,.35)'), trim: P.cream, light: 0xffd090 },
     { floor: () => { const t = plankTex('#6a3e1e', 'rgba(30,16,6,.6)', true); t.repeat.set(4, 3); return t; }, wall: 0xffffff, wallTex: () => wallpaper('#8a2a18', 'rgba(232,163,61,.4)'), trim: P.cream, light: 0xffc880 },
     { floor: () => { const t = plankTex('#b0844e', 'rgba(70,44,18,.45)', true); t.repeat.set(5, 4); return t; }, wall: 0xefe6d2, wallTex: null, trim: P.cumin, light: 0xffe0b0 }, // the villa: light oak visgraat, plain warm walls
@@ -179,10 +181,25 @@ export function createWoning(deps) {
       box(1.0, 1.2, 0.07, lam({ color: 0x2a4a5a, emissive: 0x16303a }), wx, 1.65, -D / 2 + 0.04, g, false);
       box(0.06, 1.2, 0.09, mt(P.cream), wx, 1.65, -D / 2 + 0.06, g, false);
     }
-    if (i === 0) for (let k = 0; k < 5; k++) { const sx = W / 2 - 0.45 - k * 0.45; cyl(0.2, 0.23, 0.6, mt([P.papr, P.turm, P.cumin][k % 3]), sx, 0.3, D / 2 - 0.45, g, 8); } // sacks along the front
+    if (hok) { // a real bedroom window: curtains, a sill, a radiator under it, side skirting (the paprika sacks went to the shed)
+      const wx = 0.8, cur = mt(0x9aae6a), cur2 = mt(0x86985a);
+      box(1.7, 0.04, 0.04, mt(0x8a8a84), wx, 2.44, -D / 2 + 0.12, g, false); // curtain rail
+      for (const sx of [-0.78, 0.78]) { box(0.32, 1.72, 0.06, cur, wx + sx, 1.58, -D / 2 + 0.13, g, false); for (const f of [-0.1, 0.1]) box(0.05, 1.72, 0.08, cur2, wx + sx + f, 1.58, -D / 2 + 0.15, g, false); }
+      box(1.36, 0.05, 0.2, mt(0xf4efe4), wx, 0.93, -D / 2 + 0.1, g, false); // sill
+      box(1.0, 0.5, 0.08, mt(0xf0eee8), wx, 0.5, -D / 2 + 0.1, g, false); for (let k = 0; k < 9; k++) box(0.03, 0.46, 0.1, mt(0xdcdad2), wx - 0.44 + k * 0.11, 0.5, -D / 2 + 0.12, g, false); // radiator
+      box(0.12, 0.12, D, mt(L.trim), W / 2 - 0.02, 0.06, 0, g, false); box(0.12, 0.12, D, mt(L.trim), -W / 2 + 0.02, 0.06, 0, g, false);
+      { // the shed's corrugated east wall gets a papered inside, with a painted frame round the doorway (local z 1.35..2.45)
+        const px = -W / 2 - 0.1, d0 = HOK_DOOR - 0.55, d1 = HOK_DOOR + 0.55, wmL = lam({ map: (() => { const t = L.wallTex(); t.repeat.set((d0 + D / 2) / 1.2, WH / 1.2); return t; })() });
+        box(0.06, WH, d0 + D / 2, wmL, px, WH / 2, (-D / 2 + d0) / 2, g, false); box(0.06, WH - 2.3, d1 - d0, wmL, px, 2.3 + (WH - 2.3) / 2, HOK_DOOR, g, false);
+        if (D / 2 - d1 > 0.01) box(0.06, WH, D / 2 - d1, wmL, px, WH / 2, (d1 + D / 2) / 2, g, false);
+        for (const z of [d0 - 0.04, d1 + 0.04]) box(0.04, 2.34, 0.08, mt(L.trim), px + 0.04, 1.17, z, g, false); box(0.04, 0.08, d1 - d0 + 0.16, mt(L.trim), px + 0.04, 2.34, HOK_DOOR, g, false);
+        box(0.08, 0.1, 0.03, mt(0xf4f2ea), px + 0.04, 1.15, d0 - 0.2, g, false); // light switch by the door
+      }
+    }
     if (hok) box(1.0, 0.03, 0.6, mt(P.papr), -W / 2 + 0.55, 0.02, HOK_DOOR, g, false); // doormat inside the door from the shed
     const light = new THREE.PointLight(L.light, 0, W * 1.4, 1.4); light.position.set(0, WH - 0.3, 0); g.add(light);
-    const lamp = cyl(0.1, 0.16, 0.12, lam({ color: P.copper, emissive: 0x4a2a10 }), 0, WH - 0.12, 0, g, 10); lamp.castShadow = false;
+    const lamp = hok ? cyl(0.09, 0.13, 0.12, lam({ color: 0xf2e6c8, emissive: 0x5a4a2a }), 0, WH - 0.17, 0, g, 14) : cyl(0.1, 0.16, 0.12, lam({ color: P.copper, emissive: 0x4a2a10 }), 0, WH - 0.12, 0, g, 10); lamp.castShadow = false; // Het Hok: a cloth shade on a cord
+    if (hok) { const cord = cyl(0.006, 0.006, 0.1, mt(0x2a2a2a), 0, WH - 0.06, 0, g, 4); cord.castShadow = false; }
     // walls block walking (local -> world)
     const sol = [];
     sol.push(solid(ox - W / 2 - 0.3, ox + W / 2 + 0.3, oz - D / 2 - 0.3, oz - D / 2 + 0.05));
@@ -196,6 +213,7 @@ export function createWoning(deps) {
     return { g, fg, store, hi, roofG, light, W, D, WH, ox, oz, door: hok ? { x: ox - W / 2 + 0.6, z: oz + HOK_DOOR } : { x: ox + (gap0 + gap1) / 2, z: oz + D / 2 - 0.55 }, sol, furnSol: [], spots: [] };
   });
 
+  rooms[0].lw = -rooms[0].W / 2 - 0.07;
   { // Het Hok as storage: sacks to the ceiling, a pallet of crates, a ladder
     const st = rooms[0].store, cols = [P.papr, P.turm, P.cumin, P.card, P.saff];
     for (let k = 0; k < 14; k++) { const x = -2.4 + (k % 7) * 0.62, z = -1.9 + Math.floor(k / 7) * 0.7; for (let y = 0; y < 3 - (k % 3 === 2 ? 1 : 0); y++) { const b = box(0.55, 0.38, 0.5, mt(cols[(k + y) % 5]), x, 0.19 + y * 0.4, z, st); b.rotation.y = (k * 0.37 + y) % 0.3; } }
@@ -205,7 +223,8 @@ export function createWoning(deps) {
   }
   // ---- furniture models (box-built, spice palette). Each returns its footprint [w, d] for collision (0 = walk-through).
   const S = { // slots per home: [x, z, rotY]
-    bed: [[-1.9, -1.6, 0], [-3.1, -2.3, 0], [-4.3, -3.0, 0]], ward: [[2.45, -1.95, 0], [-1.3, -3.1, 0], [-2.1, -4.1, 0]], cat: [[-1.0, 1.95, 0], [-3.8, 2.6, 0], [-5.2, 3.6, 0]],
+    bed: [[-1.98, -1.98, 0], [-3.1, -2.3, 0], [-4.3, -3.0, 0]], ward: [[2.45, -2.2, 0], [-1.3, -3.1, 0], [-2.1, -4.1, 0]], cat: [[-1.0, 2.0, Math.PI], [-3.8, 2.6, 0], [-5.2, 3.6, 0]],
+    nacht: [[-2.74, -1.25, 0]], kast: [[2.72, 0.35, -Math.PI / 2]], foto: [[-1.98, -2.49, 0]], // Het Hok only (2026-12-25)
     radio: [[-0.5, -2.15, 0], [0.5, -3.15, 0], [0.3, -4.1, 0]], coffee: [[0.5, -2.15, 0], [1.8, -3.15, 0], [2.1, -4.1, 0]], rack: [[1.5, -2.38, 0], [3.4, -3.38, 0], [4.3, -4.36, 0]],
     bag: [[2.3, 0.7, 0], [3.7, 1.8, 0], [4.9, 2.6, 0]], target: [[2.92, -0.6, -Math.PI / 2], [4.42, -1.0, -Math.PI / 2], [5.9, -1.4, -Math.PI / 2]],
     medic: [[-2.92, 1.0, Math.PI / 2], [-4.42, 0.2, Math.PI / 2], [-5.0, 0.7, 0]], rug: [[0, 0.1, 0], [0, 0.2, 0], [0.3, 0.2, 0]],
@@ -215,14 +234,92 @@ export function createWoning(deps) {
     trophies: [[-2.92, -0.5, Math.PI / 2], [-4.42, 1.6, Math.PI / 2], [-5.92, -1.3, Math.PI / 2]], kaart: [[2.92, 1.4, -Math.PI / 2], [4.42, 0.9, -Math.PI / 2], [5.92, 1.0, -Math.PI / 2]],
   };
   // the villa (and any home with a style) uses its style tier's slots, spread to its own bigger room: wall pieces stay on the walls
-  for (const [i, h] of HOMES.entries()) if (h.style != null && h.style !== i) { const H0 = HOMES[h.style], fx = h.w / H0.w, fz = h.d / H0.d; for (const k of Object.keys(S)) { const q = S[k][h.style]; S[k][i] = q ? [q[0] * fx, q[1] * fz, q[2]] : null; } }
+  for (const [i, h] of HOMES.entries()) if (h.style != null && h.style !== i) { const H0 = HOMES[h.style], fx = h.w / H0.w, fz = h.d / H0.d; for (const k of Object.keys(S)) { const q = S[k][h.style] || null; S[k][i] = q ? [q[0] * fx, q[1] * fz, q[2]] : null; } }
   const B = (g, w, h, d, c, x, y, z, sh = true) => box(w, h, d, typeof c === 'number' ? mt(c) : c, x, y, z, g, sh);
   const C = (g, rt, rb, h, c, x, y, z, seg = 10) => cyl(rt, rb, h, typeof c === 'number' ? mt(c) : c, x, y, z, g, seg);
   const jars = (g, n, x0, y, z, dx, tall = 0.16) => { for (let j = 0; j < n; j++) { const c = [P.papr, P.turm, P.cumin, P.card, P.saff, 0x8a3a5a][j % 6]; C(g, 0.045, 0.045, tall, c, x0 + j * dx, y + tall / 2, z, 8); C(g, 0.048, 0.048, 0.03, P.brass, x0 + j * dx, y + tall + 0.015, z, 8); } };
   const tinsOnShelf = (g, x0, y, z, max, dx) => { const n = Math.min(max, Object.keys(state.tins || {}).length); for (let j = 0; j < n; j++) { C(g, 0.06, 0.06, 0.12, 0xc8641e, x0 + j * dx, y + 0.06, z, 10); C(g, 0.062, 0.062, 0.025, P.brass, x0 + j * dx, y + 0.13, z, 10); } };
+  // ---- Het Hok's own bedroom furniture (2026-12-25, Tristan: "more in line with a normal house. It needs to be small though"):
+  // a single oak bed, a nightstand with a lamp, a white two-door wardrobe, a small desk with the catalogue and phone, a dresser
+  // with family photos, and photo frames on the wall. One bevelled mesh per piece (js/meubel.js), so a piece can be picked up whole.
+  const OAK = 0xb98552, OAKD = 0x8a5a32, WHITE = 0xece6d8, LINEN = 0xf6f2e8;
+  const mk = (g, fn) => { if (!deps.kit) return; const K = meubelKit(deps.kit()); fn(K); const m = K.build(); if (m) { m.castShadow = true; m.receiveShadow = true; g.add(m); } };
+  const photoTex = (seed) => canvasTex(64, 80, (c, w, h) => { // a little snapshot: sky or wall, one or two figures
+    const r = (k) => ((Math.sin(seed * 91.7 + k * 12.9) * 43758.5) % 1 + 1) % 1;
+    c.fillStyle = ['#9cc4e0', '#e8d6b0', '#b8d0a0', '#d8b8a0'][seed % 4]; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(80,110,60,.5)'; c.fillRect(0, h * 0.7, w, h * 0.3);
+    const n = 1 + (seed % 2); for (let i = 0; i < n; i++) { const x = w * (n === 1 ? 0.5 : 0.32 + i * 0.36); c.fillStyle = ['#2a3a6a', '#b83a1e', '#6a4a2a', '#e8a33d'][(seed + i) % 4]; c.fillRect(x - 9, h * 0.48, 18, h * 0.4); c.fillStyle = '#d8a07a'; c.beginPath(); c.arc(x, h * 0.4, 8, 0, 7); c.fill(); c.fillStyle = r(i) < 0.5 ? '#2a1a10' : '#e8e4dc'; c.fillRect(x - 8, h * 0.3, 16, 4); }
+  });
+  const frame = (g, w, h, x, y, z, seed, col = OAKD, stand = false) => { // a framed photo: on the wall, or standing on a top
+    B(g, w, h, 0.03, col, x, y, z, false); const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.78, h * 0.78), lam({ map: photoTex(seed) })); m.position.set(x, y, z + 0.017); g.add(m);
+    if (stand) { const s2 = B(g, 0.02, h * 0.8, 0.02, col, x, y - h * 0.1, z - 0.06, false); s2.rotation.x = -0.35; }
+  };
+  const HOKD = {
+    bed(g) { // head against the wall at -x, 2.0 x 0.95
+      mk(g, (K) => {
+        K.box(2.0, 0.24, 0.96, OAK, 0, 0.24, 0, 0, 0, 0, WOOD);
+        for (const sx of [-0.94, 0.94]) for (const sz of [-0.42, 0.42]) K.box(0.07, 0.14, 0.07, OAKD, sx, 0.07, sz, 0, 0, 0, WOOD);
+        K.box(0.07, 0.98, 1.0, OAK, -0.985, 0.6, 0, 0, 0, 0, WOOD); K.box(0.09, 0.06, 1.04, OAKD, -0.985, 1.11, 0, 0, 0, 0, WOOD); // headboard
+        K.box(0.06, 0.52, 1.0, OAK, 0.98, 0.38, 0, 0, 0, 0, WOOD); // footboard
+        K.box(1.88, 0.16, 0.9, LINEN, 0, 0.44, 0, 0, 0, 0, CLOTH); // mattress
+        K.box(1.32, 0.09, 0.95, 0xd99a3e, 0.28, 0.54, 0, 0, 0, 0, CLOTH); K.box(0.22, 0.1, 0.96, 0xf2e8d2, -0.33, 0.55, 0, 0, 0, 0, CLOTH); // saffron duvet, turned-down sheet
+        for (const sz of [-0.2, 0.2]) K.box(0.16, 0.012, 0.18, 0xc0802e, 0.28 + sz * 2.2, 0.59, sz, 0, 0, 0, PLAIN); // the duvet's pattern
+        K.box(0.38, 0.13, 0.66, 0xfdfaf2, -0.7, 0.58, 0, 0, 0, 0.12, CLOTH); // pillow, leaning on the headboard
+        K.box(0.3, 0.07, 0.92, 0x7f8f4e, 0.78, 0.62, 0, 0, 0, 0, CLOTH); // the folded green blanket at the foot
+      });
+      return [2.0, 1.0];
+    },
+    nacht(g) { // nightstand: a drawer, the lamp, an alarm clock, a glass of water
+      mk(g, (K) => {
+        K.box(0.46, 0.52, 0.4, OAK, 0, 0.26, 0, 0, 0, 0, WOOD); K.box(0.4, 0.16, 0.02, OAKD, 0, 0.4, 0.2, 0, 0, 0, WOOD); K.cyl(0.02, 0.02, 0.03, 0xd8b040, 0, 0.4, 0.22, 8, Math.PI / 2);
+        K.cyl(0.07, 0.08, 0.03, 0x6a4a2a, -0.08, 0.535, -0.04, 12); K.cyl(0.012, 0.012, 0.24, 0xd8b040, -0.08, 0.66, -0.04, 6); K.cyl(0.09, 0.14, 0.17, 0xf2e2b8, -0.08, 0.84, -0.04, 14, 0, 0, 0, CLOTH);
+        K.box(0.1, 0.07, 0.05, 0xb83a1e, 0.12, 0.56, 0.06); K.box(0.07, 0.05, 0.005, 0xf2ead8, 0.12, 0.565, 0.088, 0, 0, 0, PLAIN);
+      });
+      C(g, 0.028, 0.025, 0.1, lam({ color: 0xcfe6ee, transparent: true, opacity: 0.55 }), 0.14, 0.57, -0.1, 10);
+      const glowL = C(g, 0.085, 0.13, 0.15, lam({ color: 0xffe8b0, emissive: 0xc89040, transparent: true, opacity: 0.35 }), -0.08, 0.84, -0.04, 12); glowL.castShadow = false;
+      return [0.46, 0.4];
+    },
+    ward(g) { // a white two-door wardrobe with a suitcase on top
+      mk(g, (K) => {
+        K.box(1.0, 1.86, 0.56, WHITE, 0, 1.0, 0, 0, 0, 0, PLAIN); K.box(0.96, 0.08, 0.52, OAKD, 0, 0.04, 0, 0, 0, 0, WOOD);
+        K.box(1.04, 0.05, 0.6, WHITE, 0, 1.955, 0, 0, 0, 0, PLAIN);
+        K.box(0.012, 1.74, 0.012, 0xa8a298, 0, 1.0, 0.285, 0, 0, 0, PLAIN); for (const sx of [-0.05, 0.05]) K.box(0.02, 0.2, 0.03, 0xb8b8b0, sx, 1.08, 0.3, 0, 0, 0, PLAIN);
+        for (const sx of [-0.25, 0.25]) K.box(0.38, 0.6, 0.01, 0xe2dccc, sx, 1.45, 0.283, 0, 0, 0, PLAIN); // door panels
+        K.box(0.66, 0.2, 0.42, 0x6a4a2a, 0.04, 2.08, 0, 0, 0, 0, PLAIN); K.box(0.2, 0.03, 0.04, 0x3a2412, 0.04, 2.2, 0.2, 0, 0, 0, PLAIN); // suitcase
+      });
+      return [1.0, 0.56];
+    },
+    cat(g) { // a little desk with the phone and the furniture catalogues, and its chair (order furniture here)
+      mk(g, (K) => {
+        K.box(1.0, 0.04, 0.5, OAK, 0, 0.74, -0.22, 0, 0, 0, WOOD); for (const sx of [-0.46, 0.46]) for (const sz of [-0.43, -0.01]) K.box(0.04, 0.72, 0.04, OAKD, sx, 0.36, sz, 0, 0, 0, WOOD);
+        K.box(0.3, 0.16, 0.44, OAK, 0.32, 0.64, -0.22, 0, 0, 0, WOOD); K.box(0.26, 0.012, 0.02, OAKD, 0.32, 0.64, 0.005, 0, 0, 0, WOOD); // drawer
+        K.box(0.2, 0.07, 0.16, 0xb83a1e, -0.3, 0.795, -0.3); K.box(0.22, 0.03, 0.05, 0xa8301a, -0.3, 0.845, -0.3); // the red phone
+        K.box(0.24, 0.03, 0.32, 0xe8a33d, 0.05, 0.775, -0.2, 0.15, 0, 0, PLAIN); K.box(0.24, 0.025, 0.32, 0x6a9ac8, 0.06, 0.8, -0.22, -0.1, 0, 0, PLAIN); // catalogues
+        K.cyl(0.04, 0.04, 0.09, 0xf2ead8, 0.36, 0.805, -0.34, 10); // mug
+        K.box(0.42, 0.04, 0.42, OAK, 0, 0.45, 0.28, 0, 0, 0, WOOD); for (const sx of [-0.18, 0.18]) for (const sz of [0.1, 0.46]) K.box(0.035, 0.45, 0.035, OAKD, sx, 0.225, sz, 0, 0, 0, WOOD); // chair
+        K.box(0.42, 0.4, 0.035, OAK, 0, 0.7, 0.48, 0, -0.08, 0, WOOD); K.box(0.36, 0.05, 0.36, 0x7f8f4e, 0, 0.485, 0.28, 0, 0, 0, CLOTH);
+      });
+      return [1.0, 1.0];
+    },
+    kast(g) { // a low dresser: three drawers, Pa and Mama in frames, a plant, a bowl for the keys
+      mk(g, (K) => {
+        K.box(0.92, 0.78, 0.46, OAK, 0, 0.42, 0, 0, 0, 0, WOOD); for (const sx of [-0.4, 0.4]) for (const sz of [-0.19, 0.19]) K.box(0.05, 0.04, 0.05, OAKD, sx, 0.02, sz, 0, 0, 0, WOOD);
+        for (let k = 0; k < 3; k++) { K.box(0.84, 0.21, 0.02, 0xc8945e, 0, 0.2 + k * 0.235 + 0.04, 0.23, 0, 0, 0, WOOD); K.box(0.14, 0.025, 0.03, 0xd8b040, 0, 0.27 + k * 0.235, 0.25, 0, 0, 0, PLAIN); }
+        K.cyl(0.07, 0.055, 0.12, 0xb8602a, 0.32, 0.87, -0.06, 10); K.cyl(0.11, 0.03, 0.18, 0x5a8a3a, 0.32, 1.01, -0.06, 8, 0, 0, 0, PLAIN); // plant
+        K.cyl(0.08, 0.05, 0.04, 0x6a9ac8, -0.32, 0.83, 0.08, 12); K.box(0.06, 0.01, 0.03, 0xd8b040, -0.32, 0.856, 0.08, 0.4); // key bowl
+      });
+      frame(g, 0.22, 0.28, -0.1, 0.96, -0.08, 1, 0xd8b040, true); frame(g, 0.18, 0.22, 0.12, 0.93, -0.12, 2, OAKD, true);
+      return [0.92, 0.46];
+    },
+    foto(g) { // photo frames on the wall: family, the old snackbar, Pa in 1987
+      frame(g, 0.4, 0.5, -0.3, 1.62, 0.02, 3); frame(g, 0.32, 0.26, 0.15, 1.75, 0.02, 4); frame(g, 0.3, 0.38, 0.2, 1.38, 0.02, 5); frame(g, 0.24, 0.3, -0.62, 1.55, 0.02, 6);
+      return 0;
+    },
+  };
   const DRAW = {
+    nacht: (g) => HOKD.nacht(g), kast: (g) => HOKD.kast(g), foto: (g) => HOKD.foto(g),
     bed(g, t) {
-      if (t === 0) { B(g, 1.95, 0.08, 0.8, 0x5a6a3a, 0, 0.42, 0); for (const sx of [-0.85, 0.85]) for (const sz of [-0.32, 0.32]) B(g, 0.05, 0.4, 0.05, 0x3a3a34, sx, 0.2, sz); B(g, 0.4, 0.1, 0.55, P.cream, -0.7, 0.51, 0); B(g, 1.0, 0.05, 0.78, 0x6a5a3a, 0.35, 0.48, 0); return [2, 0.85]; }
+      if (t === 0) return HOKD.bed(g);
+      if (false) { B(g, 1.95, 0.08, 0.8, 0x5a6a3a, 0, 0.42, 0); for (const sx of [-0.85, 0.85]) for (const sz of [-0.32, 0.32]) B(g, 0.05, 0.4, 0.05, 0x3a3a34, sx, 0.2, sz); B(g, 0.4, 0.1, 0.55, P.cream, -0.7, 0.51, 0); B(g, 1.0, 0.05, 0.78, 0x6a5a3a, 0.35, 0.48, 0); return [2, 0.85]; }
       const W2 = t === 1 ? 1.5 : 1.9, L2 = 2.1;
       B(g, L2, 0.32, W2, P.wood, 0, 0.2, 0); B(g, L2 - 0.1, 0.18, W2 - 0.1, P.cream, 0, 0.45, 0); B(g, 0.12, 1.0, W2 + 0.05, t === 2 ? P.dark : P.wood, -L2 / 2, 0.5, 0);
       for (const sz of [-W2 / 4, W2 / 4]) B(g, 0.35, 0.12, W2 / 2 - 0.12, 0xfff8ea, -L2 / 2 + 0.3, 0.6, sz);
@@ -231,11 +328,13 @@ export function createWoning(deps) {
       return [L2, W2];
     },
     ward(g, t) {
-      if (t === 0) { B(g, 1.0, 0.04, 0.04, 0x8a8a84, 0, 1.6, 0); for (const sx of [-0.5, 0.5]) B(g, 0.04, 1.6, 0.04, 0x8a8a84, sx, 0.8, 0); for (let k = 0; k < 4; k++) B(g, 0.06, 0.6, 0.35, [0x86acdf, P.turm, P.cream, P.papr][k], -0.33 + k * 0.22, 1.25, 0); return [1.05, 0.4]; }
+      if (t === 0) return HOKD.ward(g);
+      if (false) { B(g, 1.0, 0.04, 0.04, 0x8a8a84, 0, 1.6, 0); for (const sx of [-0.5, 0.5]) B(g, 0.04, 1.6, 0.04, 0x8a8a84, sx, 0.8, 0); for (let k = 0; k < 4; k++) B(g, 0.06, 0.6, 0.35, [0x86acdf, P.turm, P.cream, P.papr][k], -0.33 + k * 0.22, 1.25, 0); return [1.05, 0.4]; }
       B(g, 1.2, 2.0, 0.55, t === 2 ? P.dark : P.wood, 0, 1.0, 0); B(g, 0.02, 1.8, 0.02, P.brass, 0, 1.0, 0.29); for (const sx of [-0.08, 0.08]) B(g, 0.03, 0.18, 0.03, P.brass, sx, 1.05, 0.29);
       if (t === 2) B(g, 1.24, 0.1, 0.58, P.saff, 0, 2.02, 0); return [1.2, 0.55];
     },
-    cat(g) { // the catalogue: a crate with the phone and a pile of folders (order furniture here)
+    cat(g, t) { // the catalogue: a crate with the phone and a pile of folders (order furniture here); Het Hok: a little desk and chair
+      if (t === 0) return HOKD.cat(g);
       B(g, 0.6, 0.55, 0.5, P.wood, 0, 0.27, 0); B(g, 0.22, 0.08, 0.16, 0x2a2a2a, -0.1, 0.59, 0); B(g, 0.2, 0.04, 0.05, 0x2a2a2a, -0.1, 0.65, 0); B(g, 0.22, 0.05, 0.3, P.saff, 0.15, 0.58, 0.02); B(g, 0.22, 0.04, 0.3, P.papr, 0.16, 0.62, -0.02);
       return [0.6, 0.5];
     },
@@ -404,19 +503,81 @@ export function createWoning(deps) {
   const tail = B(kat, 0.3, 0.04, 0.04, 0xd8782a, -0.28, 0.34, 0); tail.rotation.z = -0.7;
   kat.userData = { tx: 0, tz: 0, wait: 1, phase: 0 };
 
+  // ---- where each piece stands. Eddy can move his furniture (2026-12-25, Tristan: "Make that you can move furniture around"):
+  // a moved piece keeps its spot in state.eddy.place[home][piece]; a new piece goes to its usual spot, or the nearest free one.
+  let mv = null; // move-the-furniture mode (below): { tier, carry, from, hud }
+  const KLUIS = [[2.62, 1.85], [4.12, 2.75], [5.62, 3.7], [6.6, 4.1]]; // De Kluis per home (room-local); it stays put, furniture goes round it
+  const BASE = ['bed', 'ward', 'cat', 'nacht', 'kast', 'foto']; // always there (Het Hok's own pieces have slots only in Het Hok)
+  const slot = (key, tier) => { const p = ensure().place[tier] && ensure().place[tier][key]; return Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) ? p : S[key] && S[key][tier]; };
+  const NAMES = { bed: 'Bed', ward: 'Wardrobe', cat: 'Desk & catalogue', nacht: 'Nightstand', kast: 'Dresser', foto: 'Photo frames' };
+  const pieceName = (key, tier) => { if (NAMES[key]) return NAMES[key]; const it = FURN.find((f) => f.k === key), row = it && itemFor(it, tier); return row ? row[0] : key; };
+  // a box (room-local) turned by a quarter-turn multiple
+  const turnBox = (b, rot) => { const c = Math.round(Math.cos(rot)), sn = Math.round(Math.sin(rot)); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const x of [b.x0, b.x1]) for (const z of [b.z0, b.z1]) { const X = x * c + z * sn, Z = -x * sn + z * c; x0 = Math.min(x0, X); x1 = Math.max(x1, X); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z); }
+    return { x0, x1, z0, z1, y0: b.y0, y1: b.y1 }; };
+  const at = (b, x, z) => ({ x0: b.x0 + x, x1: b.x1 + x, z0: b.z0 + z, z1: b.z1 + z, y0: b.y0, y1: b.y1 });
+  const hits = (a, b, m = 0.01) => a.x0 < b.x1 - m && a.x1 > b.x0 + m && a.z0 < b.z1 - m && a.z1 > b.z0 + m && a.y0 < b.y1 - m && a.y1 > b.y0 + m;
+  function fixed(tier) { // what furniture can't go through: windows, the radiator, the way in, De Kluis
+    const r = rooms[tier], W = r.W, D = r.D, o = [], nW = tier === 0 ? 1 : tier === 1 ? 2 : tier === 2 ? 3 : 4;
+    for (let k = 0; k < nW; k++) { const wx = (k - (nW - 1) / 2) * (W / nW) + (tier === 0 ? 0.8 : 0); o.push({ x0: wx - 0.6, x1: wx + 0.6, z0: -D / 2, z1: -D / 2 + 0.14, y0: 0.95, y1: 2.4, win: 1 }); }
+    if (tier === 0) { o.push({ x0: 0.3, x1: 1.3, z0: -D / 2, z1: -D / 2 + 0.16, y0: 0, y1: 0.78 }); o.push({ x0: -W / 2, x1: -W / 2 + 1.0, z0: HOK_DOOR - 0.65, z1: D / 2, y0: 0, y1: 2.3 }); }
+    else { const dx = r.door.x - r.ox; o.push({ x0: dx - 0.75, x1: dx + 0.75, z0: D / 2 - 1.5, z1: D / 2, y0: 0, y1: 2.3 }); }
+    const kl = KLUIS[tier]; if (kl) o.push({ x0: kl[0] - 0.4, x1: kl[0] + 0.4, z0: kl[1] - 0.7, z1: kl[1] + 0.7, y0: 0, y1: 2.2 });
+    return o;
+  }
+  const kindOf = (key, fp) => (key === 'rug' ? 'rug' : fp ? 'floor' : 'wall');
+  // a wall piece hangs on the back, left or right wall (the front is the cut-away side): its turn follows the wall
+  const WALLS = [{ rot: 0 }, { rot: Math.PI / 2 }, { rot: -Math.PI / 2 }];
+  function onWall(pc, r, x, z, wi) { // snap a wall piece at (x, z) onto wall wi: back against it, centred on x/z along it
+    const w = WALLS[wi], b = turnBox(pc.lb, w.rot);
+    if (wi === 0) { const px = Math.max(-r.W / 2 - b.x0 + 0.02, Math.min(r.W / 2 - b.x1 - 0.02, x)); return [px, -r.D / 2 + 0.005 - b.z0, w.rot]; }
+    const pz = Math.max(-r.D / 2 - b.z0 + 0.02, Math.min(r.D / 2 - b.z1 - 0.3, z));
+    return wi === 1 ? [(r.lw != null ? r.lw : -r.W / 2) + 0.005 - b.x0, pz, w.rot] : [r.W / 2 - 0.005 - b.x1, pz, w.rot]; // (Het Hok's left wall is the shed's, papered a little further out: r.lw)
+  }
+  const wallOf = (rot) => { const i = WALLS.findIndex((w) => Math.cos(w.rot - rot) > 0.9); return i < 0 ? 0 : i; };
+  const nearWall = (r, x, z) => { const d = [Math.abs(z + r.D / 2), Math.abs(x + r.W / 2), Math.abs(x - r.W / 2)]; return d.indexOf(Math.min(...d)); };
+  function clampIn(pc, r, x, z, rot) { const b = turnBox(pc.lb, rot); return [Math.max(-r.W / 2 - b.x0 + 0.02, Math.min(r.W / 2 - b.x1 - 0.02, x)), Math.max(-r.D / 2 - b.z0 + 0.02, Math.min(r.D / 2 - b.z1 - 0.05, z))]; }
+  function fits(tier, key, x, z, rot, me) { // free spot? (rugs lie under everything)
+    const r = rooms[tier], pc = r.pieces[key]; if (!pc || pc.kind === 'rug') return true;
+    const a = at(turnBox(pc.lb, rot), x, z);
+    if (a.x0 < (r.lw != null ? r.lw : -r.W / 2) - 0.03 || a.x1 > r.W / 2 + 0.03 || a.z0 < -r.D / 2 - 0.03 || a.z1 > r.D / 2 + 0.03) return false;
+    for (const f of r.fixed) if (!(f.win && key === 'plants') && hits(a, f)) return false;
+    for (const [k, q] of Object.entries(r.pieces)) if (k !== key && q.kind !== 'rug' && q.placed && hits(a, q.box)) return false;
+    if (me && pc.fp) { const px = me.x - r.ox, pz = me.z - r.oz, cx = Math.max(a.x0, Math.min(a.x1, px)), cz = Math.max(a.z0, Math.min(a.z1, pz)); if (Math.hypot(px - cx, pz - cz) < 0.3) return false; } // not on Eddy's feet
+    return true;
+  }
+  function freeSpot(tier, key, x0, z0, rot0) { // the nearest spot where a new piece fits
+    const r = rooms[tier], pc = r.pieces[key], c = [];
+    if (pc.kind === 'wall') { for (let wi = 0; wi < 3; wi++) for (let t = -(wi ? r.D : r.W) / 2; t <= (wi ? r.D : r.W) / 2; t += 0.2) c.push(onWall(pc, r, t, t, wi)); }
+    else for (const rot of [rot0, rot0 + Math.PI / 2, rot0 + Math.PI, rot0 - Math.PI / 2]) for (let x = -r.W / 2; x <= r.W / 2; x += 0.25) for (let z = -r.D / 2; z <= r.D / 2; z += 0.25) { const [cx, cz] = clampIn(pc, r, x, z, rot); c.push([cx, cz, rot]); }
+    c.sort((a, b) => Math.hypot(a[0] - x0, a[1] - z0) + (a[2] === rot0 ? 0 : 0.6) - Math.hypot(b[0] - x0, b[1] - z0) - (b[2] === rot0 ? 0 : 0.6));
+    return c.find((q) => fits(tier, key, q[0], q[1], q[2])) || null;
+  }
+  const lbOf = (g) => { const b = new THREE.Box3().setFromObject(g); return { x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, y0: Math.max(0, b.min.y), y1: b.max.y }; };
+  function setSolid(tier, key) { // the piece's walk-blocking footprint (as before: the size its drawing gives, turned)
+    const r = rooms[tier], pc = r.pieces[key]; if (pc.sol) { const i = deps.solids.indexOf(pc.sol); if (i >= 0) deps.solids.splice(i, 1); const j = r.furnSol.indexOf(pc.sol); if (j >= 0) r.furnSol.splice(j, 1); pc.sol = null; }
+    const fp = pc.fp; if (!fp) return;
+    const [x, z, rot] = pc.at, turned = Math.abs(Math.sin(rot)) > 0.5, w = turned ? fp[1] : fp[0], d = turned ? fp[0] : fp[1];
+    pc.sol = solid(r.ox + x - w / 2, r.ox + x + w / 2, r.oz + z - d / 2, r.oz + z + d / 2); if (tier === 0 && ensure().homes.some((i) => i > 0)) pc.sol.off = true; // (Het Hok as storage: hokLook turns them off too) r.furnSol.push(pc.sol);
+  }
+  function spotsOf(r) { r.spots = Object.values(r.pieces).filter((q) => q.fp && q.placed).map((q) => { const b = q.box; return [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2 + 0.25, (b.z1 - b.z0) / 2 + 0.25]; }); }
   function furnish(tier) {
     const r = rooms[tier], e = ensure();
     for (const s of r.furnSol) { const i = deps.solids.indexOf(s); if (i >= 0) deps.solids.splice(i, 1); }
-    r.furnSol = []; r.spots = [];
+    r.furnSol = []; r.spots = []; r.pieces = {}; r.fixed = fixed(tier);
     while (r.fg.children.length) { const o = r.fg.children.pop(); o.traverse((c) => { if (c.geometry) c.geometry.dispose(); }); }
-    const put = (k, key) => {
-      const sl = S[key || k][tier]; if (!sl) return;
-      const g = new THREE.Group(); g.position.set(sl[0], 0, sl[1]); g.rotation.y = sl[2]; r.fg.add(g);
-      const fp = DRAW[key || k](g, ST(tier));
-      if (fp) { const rot = Math.abs(Math.sin(sl[2])) > 0.5, w = rot ? fp[1] : fp[0], d = rot ? fp[0] : fp[1]; r.furnSol.push(solid(r.ox + sl[0] - w / 2, r.ox + sl[0] + w / 2, r.oz + sl[1] - d / 2, r.oz + sl[1] + d / 2)); r.spots.push([sl[0], sl[1], w / 2 + 0.25, d / 2 + 0.25]); }
-    };
-    put('bed'); put('ward'); put('cat');
-    for (const it of FURN) if (!it.global && e.furn[tier][it.k] && DRAW[it.k]) put(it.k);
+    const keys = [...BASE.filter((k) => S[k] && S[k][tier]), ...FURN.filter((it) => !it.global && e.furn[tier][it.k] && DRAW[it.k] && S[it.k] && S[it.k][tier]).map((it) => it.k)];
+    for (const key of keys) {
+      const g = new THREE.Group(), fp = DRAW[key](g, ST(tier)), pc = { key, g, fp: fp || null, kind: kindOf(key, fp), lb: lbOf(g), placed: false };
+      r.pieces[key] = pc; r.fg.add(g);
+      const saved = e.place[tier] && e.place[tier][key], def = S[key][tier]; let q = slot(key, tier);
+      if (pc.kind === 'wall' && !saved) q = onWall(pc, r, def[0], def[1], wallOf(def[2])); // flat against its wall, whatever its drawing's depth
+      if (!saved && !fits(tier, key, q[0], q[1], q[2])) { const f = freeSpot(tier, key, q[0], q[1], q[2]); if (f) { q = f; (e.place[tier] || (e.place[tier] = {}))[key] = f.map((v) => Math.round(v * 100) / 100); } } // a new piece where the room is full: the nearest free spot (kept)
+      pc.at = q.slice(); pc.box = at(turnBox(pc.lb, q[2]), q[0], q[1]); pc.placed = true;
+      g.position.set(q[0], 0, q[1]); g.rotation.y = q[2]; setSolid(tier, key);
+    }
+    spotsOf(r);
+    if (mv && mv.tier === tier) mv.carry = null;
   }
   rooms.forEach((r, i) => furnish(i));
 
@@ -435,7 +596,7 @@ export function createWoning(deps) {
     rooms.forEach((r, i) => { r.g.visible = i === tier || i === 0; r.light.intensity = i === tier ? 2.4 : 0; });
     rooms[0].hi.visible = rooms[0].roofG.visible = tier !== 0; // walking into Het Hok lifts its roof, like the shed's
     kat.visible = tier >= 0 && !!ensure().glob.kat;
-    if (kat.visible) { const r = rooms[tier], sl = S.rug[tier]; kat.position.set(r.ox + sl[0] + 0.6, 0, r.oz + sl[1] - 0.3); kat.userData.wait = 1.5; }
+    if (kat.visible) { const r = rooms[tier], sl = slot('rug', tier); kat.position.set(r.ox + sl[0] + 0.6, 0, r.oz + sl[1] - 0.3); kat.userData.wait = 1.5; }
   }
   function enterHome(tier, now = false) { // now: already behind a loading card (the villa, straight off the A9 drive)
     const e = ensure(); if (!e.homes.includes(tier)) return;
@@ -492,7 +653,7 @@ export function createWoning(deps) {
     act: () => { if (ensure().homes.includes(i)) enterHome(i); else deps.toast('TE KOOP', `${HOMES[i].name}, ${fmt(HOMES[i].price)}. Buy it on the Kaasdows PC (Woning), then come back with the key.`, 4); },
   }); });
   // inside: the door, the bed, the wardrobe, the catalogue, the radio
-  const here = (key) => () => { const r = rooms[inHome], sl = S[key][inHome]; return new THREE.Vector3(r.ox + sl[0], 0, r.oz + sl[1]); };
+  const here = (key) => () => { const r = rooms[inHome], pc = r.pieces[key]; if (pc && pc.box) { const b = pc.box; return new THREE.Vector3(r.ox + (b.x0 + b.x1) / 2, 0, r.oz + (b.z0 + b.z1) / 2); } const sl = slot(key, inHome); return new THREE.Vector3(r.ox + sl[0], 0, r.oz + sl[1]); };
   addInteract({ pos: () => (inHome >= 0 ? new THREE.Vector3(rooms[inHome].door.x, 0, rooms[inHome].door.z + 0.3) : new THREE.Vector3(0, -99, 0)), r: 1.0, enabled: () => inHome > 0, label: () => 'Go outside · back to the Oofmobiel', act: leaveHome });
   // Krant voor het Kaasvolk on the doormat every morning (js/kaasweer.js); Het Hok has no letterbox, the PC has the paper there
   const papers = rooms.map((r, i) => {
@@ -503,17 +664,17 @@ export function createWoning(deps) {
   });
   addInteract({ pos: () => (inHome > 0 ? new THREE.Vector3(rooms[inHome].door.x, 0, rooms[inHome].door.z - 0.8) : new THREE.Vector3(0, -99, 0)), r: 0.9, enabled: () => inHome > 0 && !!deps.paper && deps.paper.ok(),
     label: () => `Krant voor het Kaasvolk · on the mat${deps.paper.unread() ? ' (new)' : ''}`, act: () => deps.paper.open() });
-  addInteract({ pos: () => (inHome >= 0 ? here('bed')() : new THREE.Vector3(0, -99, 0)), r: 1.7, enabled: () => inHome >= 0, label: () => (deps.endDay && deps.state.step === 'free' ? `Sleep · end day ${econ.ensure().day}` : ensure().mornDay !== econ.ensure().day ? 'Sleep (somebody may knock in the morning)' : 'Take a nap'), act: sleep });
-  addInteract({ pos: () => (inHome >= 0 ? here('ward')() : new THREE.Vector3(0, -99, 0)), r: 1.4, enabled: () => inHome >= 0, label: () => `Wardrobe · ${OUTFITS[ensure().outfit].name}`, act: wardrobe });
-  addInteract({ pos: () => (inHome >= 0 ? here('cat')() : new THREE.Vector3(0, -99, 0)), r: 1.3, enabled: () => inHome >= 0, label: () => 'Catalogue & phone · order furniture', act: () => deps.openPC('woning') });
-  addInteract({ pos: () => (inHome >= 0 ? here('radio')() : new THREE.Vector3(0, -99, 0)), r: 1.3, enabled: () => inHome >= 0 && owned('radio', inHome), label: () => `Radio · ${STATIONS[ensure().station].name} · change station`, act: nextStation });
+  addInteract({ pos: () => (inHome >= 0 ? here('bed')() : new THREE.Vector3(0, -99, 0)), r: 1.7, enabled: () => inHome >= 0 && !mv, label: () => (deps.endDay && deps.state.step === 'free' ? `Sleep · end day ${econ.ensure().day}` : ensure().mornDay !== econ.ensure().day ? 'Sleep (somebody may knock in the morning)' : 'Take a nap'), act: sleep });
+  addInteract({ pos: () => (inHome >= 0 ? here('ward')() : new THREE.Vector3(0, -99, 0)), r: 1.4, enabled: () => inHome >= 0 && !mv, label: () => `Wardrobe · ${OUTFITS[ensure().outfit].name}`, act: wardrobe });
+  addInteract({ pos: () => (inHome >= 0 ? here('cat')() : new THREE.Vector3(0, -99, 0)), r: 1.3, enabled: () => inHome >= 0 && !mv, label: () => 'Catalogue & phone · order or move furniture', act: catalogue });
+  addInteract({ pos: () => (inHome >= 0 ? here('radio')() : new THREE.Vector3(0, -99, 0)), r: 1.3, enabled: () => inHome >= 0 && !mv && owned('radio', inHome), label: () => `Radio · ${STATIONS[ensure().station].name} · change station`, act: nextStation });
 
   // ---- using Eddy's things: E next to a piece that has a use
   const TV_LINES = ['Kaasland Journaal: "The Lampas deny everything. Also the sawdust."', 'Koken met Oma Zahra: "Komijn is not a garnish, it is a lifestyle."', 'Weather: rain. Tomorrow: rain. The weekend: you guessed it.', 'Advert: "Frituur Het Gouden Frietje. Now with 10% less grease!"', 'Kaasland Got Talent: a man juggles three wheels of Gouda. The jury cries.', 'Late film: "De Gouden Mix III: Kardemom Rising". You fall asleep at the good part.', 'Police report: "a large man in a blue shirt" seen near a Lampas den. Eddy changes the channel.'];
   const usable = () => {
-    if (inHome < 0) return null; const r = rooms[inHome]; let best = null, bd = 1.6;
+    if (inHome < 0 || mv) return null; const r = rooms[inHome]; let best = null, bd = 1.6;
     for (const it of FURN) {
-      if (!it.use || it.global || !owned(it.k, inHome) || !itemFor(it, inHome)) continue; const sl = S[it.k] && S[it.k][inHome]; if (!sl) continue;
+      if (!it.use || it.global || !owned(it.k, inHome) || !itemFor(it, inHome)) continue; const pc = r.pieces[it.k]; if (!pc || !pc.box) continue; const sl = [(pc.box.x0 + pc.box.x1) / 2, (pc.box.z0 + pc.box.z1) / 2];
       const d = Math.hypot(r.ox + sl[0] - player.position.x, r.oz + sl[1] - player.position.z); if (d < bd) { bd = d; best = { it, row: itemFor(it, inHome), pos: new THREE.Vector3(r.ox + sl[0], 0, r.oz + sl[1]) }; }
     }
     return best;
@@ -533,6 +694,100 @@ export function createWoning(deps) {
     else if (u.it.use === 'water') deps.toast('GIETER', pick(['The plants say thank you. Quietly.', 'One chilli is ripe. You eat it. Your eyes water for ten minutes.', 'Saffie knocks a pot over. You blame the cat. The cat blames you.', 'They grow. Slowly. Like your empire.']), 3);
   }
   addInteract({ pos: () => { const u = usable(); return u ? u.pos : new THREE.Vector3(0, -99, 0); }, r: 1.6, enabled: () => !!usable(), label: () => useLabel(usable()), act: () => { const u = usable(); if (u) useItem(u); } });
+  // ================================================================== moving the furniture (2026-12-25, Tristan: "Make that you can move furniture around and stuff")
+  // At the desk/catalogue: "Move my furniture around". Walk to a piece, E picks it up, it goes where Eddy walks and faces;
+  // R (Q the other way) turns it, E puts it down where it fits (green), Esc puts it back. Wall pieces slide along the walls.
+  // The spots are kept per home in state.eddy.place, and "Put it all back" undoes the lot.
+  const OFF = new THREE.Vector3(0, -99, 0);
+  const ghost = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x5ad06a, transparent: true, opacity: 0.38, depthWrite: false }));
+  ghost.rotation.x = -Math.PI / 2; ghost.visible = false; ghost.renderOrder = 2;
+  const hud = document.createElement('div'); hud.id = 'inrichten';
+  hud.style.cssText = 'position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:72;display:none;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(236,242,246,.82));border:1px solid rgba(94,156,198,.85);box-shadow:0 4px 18px rgba(0,30,60,.28),inset 0 1px 0 #fff;color:#0d2c46;font:600 14px/1.3 Selawik,"Segoe UI",Arial,sans-serif;max-width:min(94vw,600px);flex-wrap:wrap;justify-content:center';
+  hud.innerHTML = '<b style="color:#a85a10;letter-spacing:.06em">INRICHTEN</b><span data-m="tip"></span><button class="b95" data-m="turn">Turn (R)</button><button class="b95" data-m="back">Put back (Esc)</button><button class="b95" data-m="reset">Put it all back</button><button class="b95" data-m="done">Done (Esc)</button>';
+  document.body.appendChild(hud);
+  const hudTip = hud.querySelector('[data-m="tip"]');
+  hud.querySelector('[data-m="turn"]').onclick = () => turnPiece(1);
+  hud.querySelector('[data-m="back"]').onclick = () => { if (mv && mv.carry) dropBack(); };
+  hud.querySelector('[data-m="reset"]').onclick = () => resetRoom();
+  hud.querySelector('[data-m="done"]').onclick = () => stopMove();
+  const touchy = () => document.body.classList.contains('touch');
+  function hudText() {
+    if (!mv) return; const c = mv.carry, r = rooms[mv.tier], pc = c && r.pieces[c.key];
+    hudTip.textContent = c ? `${pieceName(c.key, mv.tier)}: walk to where it goes, ${touchy() ? 'ACTIE' : 'E'} puts it down${pc.kind === 'wall' ? ' (it slides along the walls)' : ''}` : `Walk to a piece, ${touchy() ? 'ACTIE' : 'E'} picks it up`;
+    hud.querySelector('[data-m="turn"]').style.display = c && pc.kind !== 'wall' ? '' : 'none'; hud.querySelector('[data-m="back"]').style.display = c ? '' : 'none';
+    hud.querySelector('[data-m="reset"]').style.display = c ? 'none' : '';
+    const small = touchy() && innerHeight < 560; hud.style.font = small ? '600 12px/1.2 Selawik,"Segoe UI",Arial,sans-serif' : '600 14px/1.3 Selawik,"Segoe UI",Arial,sans-serif'; hud.style.padding = small ? '4px 8px' : '8px 12px'; hud.style.gap = small ? '6px' : '10px'; hud.style.flexWrap = small ? 'nowrap' : 'wrap'; hudTip.style.display = small ? 'none' : ''; // a phone on its side: one slim row of buttons, the prompt on ACTIE says the rest hud.querySelector('[data-m="done"]').textContent = touchy() ? 'Done' : 'Done (Esc)';
+    hud.querySelector('[data-m="turn"]').textContent = touchy() ? 'Turn' : 'Turn (R)'; hud.querySelector('[data-m="back"]').textContent = touchy() ? 'Put back' : 'Put back (Esc)'; hud.querySelector('[data-m="done"]').textContent = touchy() ? 'Done' : 'Done (Esc)';
+  }
+  function catalogue() {
+    deps.choice('Eddy Jr.', 'The furniture catalogue and the phone. Order something new, or shove the old stuff around?', ['Order furniture (Kaasdows)', 'Move my furniture around', 'Never mind'], (i) => { if (i === 0) deps.openPC('woning'); else if (i === 1) startMove(); });
+  }
+  function startMove() {
+    if (inHome < 0 || mv) return;
+    mv = { tier: inHome, carry: null }; rooms[inHome].g.add(ghost); hud.style.display = 'flex'; hudText();
+    deps.beep(520, 0.06, 'triangle', 0.04);
+  }
+  function stopMove() {
+    if (!mv) return; if (mv.carry) dropBack();
+    mv = null; ghost.visible = false; if (ghost.parent) ghost.parent.remove(ghost); hud.style.display = 'none'; deps.save();
+  }
+  function nearestPiece() {
+    if (!mv || mv.carry) return null; const r = rooms[mv.tier], px = player.position.x - r.ox, pz = player.position.z - r.oz, fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
+    let best = null, bs = 1e9;
+    for (const pc of Object.values(r.pieces)) {
+      const b = pc.box; if (!b) continue; const cx = Math.max(b.x0, Math.min(b.x1, px)), cz = Math.max(b.z0, Math.min(b.z1, pz)), d = Math.hypot(cx - px, cz - pz);
+      if (d > 1.1) continue; const mx = (b.x0 + b.x1) / 2 - px, mz = (b.z0 + b.z1) / 2 - pz, ml = Math.hypot(mx, mz) || 1;
+      const sc = d - (mx * fx + mz * fz) / ml * 0.35 + (pc.kind === 'rug' ? 0.6 : 0); // the one Eddy faces; a rug under his feet gives way
+      if (sc < bs) { bs = sc; best = pc; }
+    }
+    return best;
+  }
+  function pickUp(pc) {
+    mv.carry = { key: pc.key, rot: pc.at[2], from: pc.at.slice(), q: pc.at.slice(), ok: true };
+    if (pc.sol) pc.sol.off = true; deps.beep(380, 0.06, 'triangle', 0.04); hudText();
+  }
+  function settle(pc, q) { const r = rooms[mv.tier]; pc.at = q.slice(); pc.box = at(turnBox(pc.lb, q[2]), q[0], q[1]); pc.g.position.set(q[0], 0, q[1]); pc.g.rotation.y = q[2]; setSolid(mv.tier, pc.key); spotsOf(r); }
+  function dropBack() { const c = mv.carry, pc = rooms[mv.tier].pieces[c.key]; mv.carry = null; ghost.visible = false; if (pc) settle(pc, c.from); hudText(); }
+  function putDown() {
+    const c = mv.carry, r = rooms[mv.tier], pc = r.pieces[c.key]; if (!pc) { mv.carry = null; return; }
+    if (!c.ok) { deps.beep(160, 0.12, 'square', 0.03); deps.toast('PAST NIET', `The ${pieceName(c.key, mv.tier).toLowerCase()} doesn't fit there: it bumps into something.`, 2); return; }
+    const q = c.q.map((v) => Math.round(v * 100) / 100), e = ensure(); (e.place[mv.tier] || (e.place[mv.tier] = {}))[c.key] = q;
+    mv.carry = null; ghost.visible = false; settle(pc, q); deps.beep(300, 0.08, 'triangle', 0.05); hudText(); deps.save();
+  }
+  function turnPiece(dir) {
+    if (!mv) return; const c = mv.carry; if (!c) { deps.toast('INRICHTEN', 'Pick something up first.', 1.4); return; }
+    if (rooms[mv.tier].pieces[c.key].kind === 'wall') return; c.rot = ((c.rot + dir * Math.PI / 2) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); deps.beep(640, 0.04, 'triangle', 0.03);
+  }
+  function resetRoom() {
+    if (!mv) return; const t = mv.tier; mv.carry = null; delete ensure().place[t]; ghost.visible = false; furnish(t); rooms[t].g.add(ghost); hudText();
+    deps.toast('INRICHTEN', 'Everything back where it stood.', 1.8); deps.save();
+  }
+  let hudT = 0;
+  function mvUpdate(dt = 0) {
+    if (!mv) return;
+    if ((hudT -= dt) <= 0) { hudT = 0.5; hudText(); } // the labels follow keyboard / touch as the player switches
+    if (inHome !== mv.tier) { stopMove(); return; }
+    const c = mv.carry; if (!c) { ghost.visible = false; return; }
+    const r = rooms[mv.tier], pc = r.pieces[c.key]; if (!pc) { mv.carry = null; return; }
+    const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y), px = player.position.x - r.ox, pz = player.position.z - r.oz;
+    let q;
+    if (pc.kind === 'wall') { const ax = px + fx * 0.9, az = pz + fz * 0.9; q = onWall(pc, r, ax, az, nearWall(r, ax, az)); }
+    else { const b = turnBox(pc.lb, c.rot), reach = 0.4 + Math.abs(fx) * (b.x1 - b.x0) / 2 + Math.abs(fz) * (b.z1 - b.z0) / 2;
+      const [x, z] = clampIn(pc, r, Math.round((px + fx * reach) * 10) / 10, Math.round((pz + fz * reach) * 10) / 10, c.rot); q = [x, z, c.rot]; }
+    c.q = q; c.ok = fits(mv.tier, c.key, q[0], q[1], q[2], player.position);
+    pc.g.position.set(q[0], pc.kind === 'wall' ? 0.03 : 0.08, q[1]); pc.g.rotation.y = q[2];
+    const bb = at(turnBox(pc.lb, q[2]), q[0], q[1]); ghost.visible = true; ghost.position.set((bb.x0 + bb.x1) / 2, 0.035, (bb.z0 + bb.z1) / 2); ghost.scale.set(Math.max(0.2, bb.x1 - bb.x0), Math.max(0.2, bb.z1 - bb.z0), 1);
+    ghost.material.color.setHex(c.ok ? 0x5ad06a : 0xe0503a);
+  }
+  addInteract({ pos: () => { if (!mv) return OFF; if (mv.carry) return player.position.clone(); const pc = nearestPiece(); if (!pc) return OFF; const r = rooms[mv.tier], b = pc.box; return new THREE.Vector3(r.ox + (b.x0 + b.x1) / 2, 0, r.oz + (b.z0 + b.z1) / 2); },
+    r: 2.4, enabled: () => !!mv && !deps.busy() && (!!mv.carry || !!nearestPiece()),
+    label: () => { if (mv.carry) return mv.carry.ok ? `Put down · ${pieceName(mv.carry.key, mv.tier)}` : `${pieceName(mv.carry.key, mv.tier)} · doesn't fit here`; const pc = nearestPiece(); return pc ? `Pick up · ${pieceName(pc.key, mv.tier)}` : ''; },
+    act: () => { if (!mv) return; if (mv.carry) putDown(); else { const pc = nearestPiece(); if (pc) pickUp(pc); } } });
+  addEventListener('keydown', (ev) => {
+    if (!mv || deps.busy()) return;
+    if (ev.code === 'KeyR' || ev.code === 'KeyQ') { turnPiece(ev.code === 'KeyR' ? 1 : -1); ev.preventDefault(); }
+    else if (ev.code === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); if (mv.carry) dropBack(); else stopMove(); }
+  }, true);
   function nextStation() {
     const e = ensure(); e.station = (e.station + 1) % STATIONS.length; applyStation(); deps.beep(900, 0.04, 'square', 0.03);
     deps.toast('ON THE RADIO', STATIONS[e.station].name + (deps.music.on ? '' : ' · (music is off: M)'), 2.2); deps.save();
@@ -605,8 +860,9 @@ export function createWoning(deps) {
 
   // ================================================================== per frame
   // De Kluis stands in the room Eddy lives in: Het Hok at first, his house after the move (Tristan 2026-11-23)
-  const KLUIS = [[2.62, 1.85], [4.12, 2.75], [5.62, 3.7], [6.6, 4.1]]; let kluisIn = -1;
+  let kluisIn = -1;
   function update(dt) {
+    mvUpdate(dt);
     if (inHome > 0 && papers[inHome]) papers[inHome].visible = !!deps.paper && deps.paper.ok() && deps.paper.unread(); // read papers go in the recycling
     if (deps.placeKluis && kluisIn !== ensure().home) { kluisIn = ensure().home; const r = rooms[kluisIn], k = KLUIS[kluisIn]; deps.placeKluis(r.ox + k[0], r.oz + k[1]); }
     if (inHome === 0 && !inHok(player.position)) { inHome = -1; show(-1); } // walked out of Het Hok (or a mission took Eddy away)
@@ -650,7 +906,7 @@ export function createWoning(deps) {
   }
   function html() {
     const e = ensure(), tier = e.home, ro = ['', 'I', 'II', 'III'];
-    let h = `<div class="well" style="margin-bottom:8px"><b>Woning · Eddy's homes</b><br>You live in <b>${HOMES[tier].name}</b>. Furniture stands in the home you buy it for, and most of it gives a small knack while you live there. Sleep in your bed: somebody may knock in the morning.</div>`;
+    let h = `<div class="well" style="margin-bottom:8px"><b>Woning · Eddy's homes</b><br>You live in <b>${HOMES[tier].name}</b>. Furniture stands in the home you buy it for, and most of it gives a small knack while you live there. Sleep in your bed: somebody may knock in the morning. To move your furniture around, press E at the desk (catalogue) at home.</div>`;
     h += '<table class="list"><tr><th>Home</th><th></th></tr>';
     HOMES.forEach((x, i) => {
       const mine = e.homes.includes(i), why = buyWhy(i);
@@ -685,5 +941,5 @@ export function createWoning(deps) {
   function loaded() { ensure(); rooms.forEach((r, i) => furnish(i)); refreshPlates(); applyOutfit(); applyStation(); }
   const camFocus = (p) => { const r = rooms[inHome]; return new THREE.Vector3(r.ox * 0.55 + p.x * 0.45, 0, (r.oz - 0.6) * 0.55 + p.z * 0.45); };
   const camHeight = () => rooms[Math.max(0, inHome)].D * 1.1 + 4.2; // bigger rooms: the camera goes up a bit
-  return { VILLA, outOfHome, villaOwned: () => ensure().homes.includes(VILLA), hokStorage, driveHome, vanHomes, camHeight, camFocus, ensure, perk, update, html, bind, loaded, applyOutfit, inside: () => inHome >= 0, home: () => inHome, enterHome, leaveHome, pending, knackLevel, comfort, rooms, sleep, wear, buyHome, buyFurn };
+  return { startMove, stopMove, moving: () => mv, VILLA, outOfHome, villaOwned: () => ensure().homes.includes(VILLA), hokStorage, driveHome, vanHomes, camHeight, camFocus, ensure, perk, update, html, bind, loaded, applyOutfit, inside: () => inHome >= 0, home: () => inHome, enterHome, leaveHome, pending, knackLevel, comfort, rooms, sleep, wear, buyHome, buyFurn };
 }

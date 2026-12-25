@@ -419,6 +419,12 @@ export function createSchiptagat(C) {
     return (LAP = { V: LV, A: LA, kr0: stopAt(LV, xOf(KR.u0 + 8), xOf(KR.u1)), sv0: stopAt(LA, xOf(T0 + 4), xOf(T1)) });
   }
 
+  // the lanes, for the arrows on the road (js/rijstrook.js): in off the afrit, left up to Vertrek or right to Aankomst, and out over the flyover or round again
+  const lanes = () => { const split = [0, ZG - 6 - ZR - 21], late = [14, 1e9]; return [{ p: AF.P }, { p: [[XE, ZR + 21], [XE, ZS]], open: split, w: 1.02 }, { p: [[XWL, ZR + 21], [XWL, ZS]], open: split, w: 1.02 }, // over to your side before the solid line under the gantry
+    { p: [...VK.P, [xOf(30), ZV - 2.2], [xOf(V3 + 4), ZV - 2.2], ...VX.P], y: yVert, open: late }, { p: [[xOf(KR.u0 - 14), ZV - 2.2], [xOf(KR.u0), KR.z], [xOf(KR.u1), KR.z], [xOf(KR.u1 + 14), ZV - 2.2]], y: yVert },
+    { p: [...AK.P, [XWL - 30, ZA - 2.2], [xOf(V3), ZA - 2.2], ...AX.P.slice(3)], open: late }, { p: [[XW - 1.75, ZX], [XW - 1.75, ZR + 18]] }, { p: [[XW + 1.75, ZX], [XW + 1.75, ZR + 18]], w: 1.1 }, // the weefvak: left for the A4 early
+    { p: [...CR.P, ...RM.P] }, { p: FLY.P, y: (x, z) => yF(flyNear(x, z).s) }]; };
+
   // ---- the ground: the deck, then nothing but flat polder
   function setFly(on) { R.flyUp = on; for (const q of flyUp) q.off = !on; for (const q of flyLow) q.off = on; if (C.crossOff) C.crossOff(on); }
   function flyGround(x, z) { if (overDeck(x, z)) return R.flyUp && Math.abs(x - XF) < 3.4 ? FUP : 0; const n = flyNear(x, z), y0 = yF(n.s); if (y0 <= 0) return 0; const end = n.s <= 0.01 || n.s >= FLY.L - 0.01, d = end ? n.q : Math.abs(n.d); return d <= 3.0 ? y0 : Math.max(0, y0 - (d - 3.0) / 1.6); }
@@ -568,5 +574,5 @@ export function createSchiptagat(C) {
     return `Schiptagat · one way round · <b>A4 oprit</b> ${Math.max(0, Math.round(Math.abs(OPRIT.x - B.x) + Math.abs(OPRIT.z - B.z)))} m`;
   }
   const bounds = () => ({ x1: EX + 30, z1: TZ + 2 });
-  return { lines: () => ({ AF, RM, AK, VK, CR, VL, FLY, FS, ...laps() }), XF, FLYZ, build, show, start, update, ground, hud, bounds, get on() { return !!(g && g.visible); }, OPRIT, P1, KR, SV, ZA, ZV, ZR, ZS, EX, XA, XW, KERB, TZ, DOORS, xOf, cars, boas, walkers, _fig: fig };
+  return { lanes, lines: () => ({ AF, RM, AK, VK, CR, VL, FLY, FS, ...laps() }), XF, FLYZ, build, show, start, update, ground, hud, bounds, get on() { return !!(g && g.visible); }, OPRIT, P1, KR, SV, ZA, ZV, ZR, ZS, EX, XA, XW, KERB, TZ, DOORS, xOf, cars, boas, walkers, _fig: fig };
 }

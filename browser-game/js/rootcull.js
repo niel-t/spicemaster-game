@@ -47,7 +47,8 @@ export function createRootCull(scene, camera, sun, renderer) {
       const o = lods[i], g = o.geometry, L = g.userData.lod; if (!L) continue;
       let b = lodBox.get(o); if (!b || b.g !== g) { if (!g.boundingBox) g.computeBoundingBox(); o.updateWorldMatrix(true, false); b = g.boundingBox.clone().applyMatrix4(o.matrixWorld); b.g = g; lodBox.set(o, b); } // kits are static
       let d = 0; if (lodOn) { if (L[4]) { if (!g.boundingSphere) g.computeBoundingSphere(); ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); d = ball.center.distanceTo(v) - ball.radius; } else d = b.distanceToPoint(v); } // L[4]: a car's trim (js/vehicles.js farTyre), it moves
-      if (!b.far && d > FAR_M) { b.far = true; g.setDrawRange(L[2], L[3]); } else if (b.far && d < FAR_M - 3) { b.far = false; g.setDrawRange(L[0], L[1]); } // 3 m of hysteresis: no flicker at the line
+      const far = L[5] || FAR_M; // L[5]: a kit's own distance (js/richtex.js detail)
+      if (!b.far && d > far) { b.far = true; g.setDrawRange(L[2], L[3]); } else if (b.far && d < far - 3) { b.far = false; g.setDrawRange(L[0], L[1]); } // 3 m of hysteresis: no flicker at the line
     }
   }
   // call right before renderer.render(scene, camera); `end` right after

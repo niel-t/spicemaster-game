@@ -91,6 +91,8 @@ On phones the page can't zoom or scroll, it respects notches (safe areas) and th
 | `js/music.js` | Procedural upbeat WebAudio soundtrack |
 | `vendor/three.module.min.js` | three.js r170 (MIT, see `three-LICENSE.txt`) |
 | `js/hoekhuis.js` + `js/badkaasdorp.js` | Eddy's own house beside afrit 3 of the A9 with the flat across the street, and Badkaasdorp round it: the S108 and S109 down to the A10 (`js/ringweg.js` exits with `buiten`, `js/rit.js` `leaveBy`), the link road, the mall KAASHART, 471 row houses, all built in blocks as the van comes near. The street pattern is based on open map data: © OpenStreetMap contributors (ODbL), via Overture Maps |
+| `js/balkon.js` + `assets/balkon.webp` | The neighbours on the balconies of the flat across the street: flat pictures that turn with the camera, real people only close by. `dev/balkon.html` (not deployed) draws the picture sheet again after a change to their looks |
+| `js/rijstrook.js` + `js/routeguide.js` | The yellow arrows on the road and the lanes they follow: every place that can be driven hands in its lanes as lines with a direction, the network finds the way over them (turns, lane changes, roundabouts). On the A10 and its 80 roads `js/ringweg.js` `path()` does it |
 | `assets/*.jpg` | CC0 PBR textures (ambientCG) + `_n` normal maps, dialogue face photos |
 | `assets/kaasland_map.jpg` + `map_labels.json` | Map shown on the PC; label boxes/dots are read from the JSON |
 | `tools/build_map.py` | Rebuilds the map (upscale, territory splits, label plates) and writes `map_labels.json` |
