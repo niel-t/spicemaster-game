@@ -86,35 +86,40 @@ export function createBadkaasdorp(g) {
   const frame = (b) => { const ca = Math.cos(b.a), sa = Math.sin(b.a), ox = b.x - (b.w / 2) * ca - (b.d / 2) * sa, oz = b.z + (b.w / 2) * sa - (b.d / 2) * ca; return { a: b.a, ox, oz, at: (u, v) => [ox + u * ca + v * sa, oz - u * sa + v * ca] }; };
   const LOT = [1788, 1843, 733, 773], GAR = { x: 1892, z: 756, w: 56, d: 22, a: T6 };
 
-  let rows = null, cars = null, posts = null, flats = null;
-  function plan() {
+  let rows = null, cars = null, posts = null, flats = null, planJob = null, planned = false;
+  const prep = () => { if (planned) return false; planJob = planJob || planning(); if (planJob.next().done) { planned = true; planJob = null; } return true; }; // a piece of the plan (a frame's worth), while the van is still on the A10; false: it was done
+  const plan = () => { while (prep()); };
+  function* planning() {
     roadG = new Uint32Array(GW * GD); full = new Uint8Array(GW * GD); rows = []; cars = []; posts = []; flats = [];
     // (31 bits are enough: the side streets share theirs in groups that never meet)
     const bit = {}; SK.forEach((k, i) => { bit[k] = 1 << (i % 12); }); MK.forEach((k, i) => { bit[k] = 1 << (12 + i); });
     const mark = (k, Q, r, wide) => { for (const [x, z] of Q.P) { disc(x, z, r, (c) => { roadG[c] |= bit[k]; }); disc(x, z, wide, (c) => { full[c] = 1; }); } };
-    for (const k of SK) mark(k, S[k], HW + 0.3, 4.6); for (const k of MK) mark(k, M[k], WID[k] + 0.3, WID[k] + 2.2);
-    for (let x = 1900; x < GX + GW; x += 2) for (let z = GZ; z < 830; z += 2) if (groundRoad(x, z) > 0.03) disc(x, z, 2.5, (c) => { full[c] = 1; });
+    for (const k of SK) mark(k, S[k], HW + 0.3, 4.6); yield; for (const k of MK) { mark(k, M[k], WID[k] + 0.3, WID[k] + 2.2); yield; }
+    for (let x = 1900; x < GX + GW; x += 2) { if (x % 40 === 0) yield; for (let z = GZ; z < 830; z += 2) if (groundRoad(x, z) > 0.03) disc(x, z, 2.5, (c) => { full[c] = 1; }); }
+    yield;
     taken(1959, 1975, 631, 673); taken(1966, 1988, 620, 639); taken(1985, 2029, 622, 645); taken(1981, 2002, 644, 656); taken(1937, 1960, 636, 672); // the flat, the paving, Eddy's row and the view of it, the big trees
     taken(1165, 1230, 600, 640); taken(1780, 1864, 630, 662); taken(LOT[0] - 2, LOT[1] + 2, LOT[2] - 3, LOT[3] + 3); taken(1605, 1766, 684, 700); taken(1902, 1914, 662, 720); taken(1756, 1787, 722, 782); taken(1782, 1846, 776, 790); // the mall's square and its paving
     for (const b of [...BLOCKS, GAR]) take(frame(b).at, b.w, -2, b.d + 2);
     for (const P of WATER) for (const [x, z] of smooth(P).P) disc(x, z, 7, (c) => { full[c] = 1; });
     for (const [x, z, r] of Object.values(ROT)) disc(x, z, r, (c) => { full[c] = 1; });
+    yield;
     // walk along a street; where a straight row of n houses fits beside it, facing it, put one
     const along = (k, side, from = 0, to = 1e9) => { const Q = S[k]; for (let s = from; s < Math.min(to, Q.L) - 14;) { let n = 7;
       for (; n >= 2; n--) { const W = n * 7; if (s + W > Math.min(to, Q.L)) continue; const e0 = rampAt(Q, s), e1 = rampAt(Q, s + W); if (e0.tx * e1.tx + e0.tz * e1.tz < 0.985) continue;
         const f = beside(Q, s, W, SET, side); if (!free(f.at, W, -1.8, D + 3)) continue; take(f.at, W, -1.8, D + 4); rows.push({ ...f, n, W, tone: Math.floor(rnd() * 3) }); s += W + 2.5; break; }
       if (n < 2) s += 2; } };
-    along('P', -1); along('P', 1, 50, 108); along('F', -1); for (const k of ['A', 'B', 'C']) { along(k, 1); along(k, -1); } along('D', -1); along('D', 1); along('E', 1); along('E', -1);
-    for (const k of ['A2', 'B2', 'C2', 'U', 'V', 'H', 'I', 'J', 'K', 'L', 'O']) { along(k, 1); along(k, -1); }
+    along('P', -1); along('P', 1, 50, 108); along('F', -1); yield; for (const k of ['A', 'B', 'C']) { along(k, 1); along(k, -1); yield; } along('D', -1); along('D', 1); along('E', 1); along('E', -1); yield;
+    for (const k of ['A2', 'B2', 'C2', 'U', 'V', 'H', 'I', 'J', 'K', 'L', 'O']) { along(k, 1); along(k, -1); yield; }
     // blocks of flats along the big roads, end on or side on, set back behind the trees
     for (const [k, side] of [['X1', 1], ['X1', -1], ['X2', 1], ['X2', -1], ['X3', 1], ['X3', -1], ['T', 1], ['T', -1], ['S1', 1], ['S0', -1], ['M3', 1], ['M2', -1], ['M5', 1], ['M4', -1], ['N', 1], ['N', -1]]) { const Q = M[k];
-      for (let s = 8; s < Q.L - 24;) { const W = 24 + Math.floor(rnd() * 4) * 6, DD = 12 + Math.floor(rnd() * 2) * 4, f = beside(Q, s, W, 14, side); if (s + W < Q.L && free(f.at, W, -3, DD + 3)) { take(f.at, W, -3, DD + 3); flats.push({ ...f, W, D: DD, h: 9 + Math.floor(rnd() * 3) * 3, tone: Math.floor(rnd() * 3) }); s += W + 10; } else s += 5; } }
+      for (let s = 8; s < Q.L - 24;) { const W = 24 + Math.floor(rnd() * 4) * 6, DD = 12 + Math.floor(rnd() * 2) * 4, f = beside(Q, s, W, 14, side); if (s + W < Q.L && free(f.at, W, -3, DD + 3)) { take(f.at, W, -3, DD + 3); flats.push({ ...f, W, D: DD, h: 9 + Math.floor(rnd() * 3) * 3, tone: Math.floor(rnd() * 3) }); s += W + 10; } else s += 5; } yield; }
     // parked cars, trees and lamps along the kerbs, clear of every corner
-    SK.forEach((k, i) => { const Q = S[k], clear = (s) => { for (const d of [-7, -3.5, 0, 3.5, 7]) { const p = rampAt(Q, s + d); for (const o of [-5, 0, 5]) { const c = cell(p.x + p.tz * o, p.z - p.tx * o); if (c >= 0 && roadG[c] & ~bit[k]) return false; } } return s > 9 && s < Q.L - 9; };
+    for (const [i, k] of SK.entries()) { const Q = S[k], clear = (s) => { for (const d of [-7, -3.5, 0, 3.5, 7]) { const p = rampAt(Q, s + d); for (const o of [-5, 0, 5]) { const c = cell(p.x + p.tz * o, p.z - p.tx * o); if (c >= 0 && roadG[c] & ~bit[k]) return false; } } return s > 9 && s < Q.L - 9; };
       for (let s = 10; s < Q.L - 8; s += 6.2) for (const side of [1, -1]) { if (!clear(s) || rnd() > (k === 'P' ? 0.18 : 0.36)) continue; const p = rampAt(Q, s), x = p.x + p.tz * 3.75 * side, z = p.z - p.tx * 3.75 * side; if (groundRoad(x, z) > 0.03 || (k === 'A' && s < 12) || cars.some((c) => c.k === k && c.side !== side && Math.abs(c.s - s) < 9)) continue; cars.push({ k, s, side, x, z, a: Math.atan2(p.tx, p.tz) + (side > 0 ? 0 : Math.PI), c: Math.floor(rnd() * 9) }); } // never two opposite each other
-      for (let s = 14, j = 0; s < Q.L - 10; s += 12, j++) { if (!clear(s)) continue; const side = j % 2 ? 1 : -1, p = rampAt(Q, s), x = p.x + p.tz * 5.3 * side, z = p.z - p.tx * 5.3 * side; if (cars.some((c) => Math.hypot(c.x - x, c.z - z) < 2.6) || groundRoad(x, z) > 0.03) continue; posts.push({ x, z, kind: j % 3 === 0 ? 'lamp' : 'boom', i: j + i }); } });
+      for (let s = 14, j = 0; s < Q.L - 10; s += 12, j++) { if (!clear(s)) continue; const side = j % 2 ? 1 : -1, p = rampAt(Q, s), x = p.x + p.tz * 5.3 * side, z = p.z - p.tx * 5.3 * side; if (cars.some((c) => Math.hypot(c.x - x, c.z - z) < 2.6) || groundRoad(x, z) > 0.03) continue; posts.push({ x, z, kind: j % 3 === 0 ? 'lamp' : 'boom', i: j + i }); } if (i % 4 === 3) yield; }
+    yield;
     // the big roads: tall lamps and big trees on both sides, on what is still free
-    for (const k of MK) if (!ROT[k]) { const Q = M[k]; for (let s = 16, j = 0; s < Q.L - 10; s += 15, j++) for (const side of [1, -1]) { const p = rampAt(Q, s), o = WID[k] + (j % 3 ? 4.4 : 2.7), x = p.x + p.tz * o * side, z = p.z - p.tx * o * side, c = cell(x, z); if (c < 0 || (full[c] && j % 3) || roadG[c] || groundRoad(x, z) > 0.03) continue; let ok = true; disc(x, z, j % 3 ? 2.4 : 1, (q) => { if (roadG[q] || (j % 3 && full[q])) ok = false; }); if (!ok || (z < 670 && x > 1900) || posts.some((q) => Math.hypot(q.x - x, q.z - z) < 6)) continue; posts.push({ x, z, kind: j % 3 ? 'tree' : 'mast', i: j, a: Math.atan2(-p.tz * side, p.tx * side) }); } }
+    for (const k of MK) if (!ROT[k]) { const Q = M[k]; for (let s = 16, j = 0; s < Q.L - 10; s += 15, j++) for (const side of [1, -1]) { const p = rampAt(Q, s), o = WID[k] + (j % 3 ? 4.4 : 2.7), x = p.x + p.tz * o * side, z = p.z - p.tx * o * side, c = cell(x, z); if (c < 0 || (full[c] && j % 3) || roadG[c] || groundRoad(x, z) > 0.03) continue; let ok = true; disc(x, z, j % 3 ? 2.4 : 1, (q) => { if (roadG[q] || (j % 3 && full[q])) ok = false; }); if (!ok || (z < 670 && x > 1900) || posts.some((q) => Math.hypot(q.x - x, q.z - z) < 6)) continue; posts.push({ x, z, kind: j % 3 ? 'tree' : 'mast', i: j, a: Math.atan2(-p.tz * side, p.tx * side) }); } yield; }
     // the mall's car park: two double rows of bays, a good half taken
     for (let i = 0; i < 17; i++) for (const z of [737, 750.4, 755.6, 769]) if (rnd() < 0.55 && !(z === 737 && i > 6 && i < 10) && !(z > 750 && z < 756 && (i === 5 || i === 8 || i === 11))) cars.push({ x: LOT[0] + 4 + i * 2.95, z, a: rnd() < 0.5 ? 0 : Math.PI, c: Math.floor(rnd() * 9) });
     for (let i = 0; i < 7; i++) if (i !== 3) cars.push({ x: 1910.6, z: 667 + i * 7.2, a: i % 2 ? 0 : Math.PI, c: (i * 4 + 1) % 9 });
@@ -168,7 +173,7 @@ export function createBadkaasdorp(g) {
   const teeth = (Q, s, dir, half = 2.6) => { const p = rampAt(Q, s); for (let v = -half; v <= half; v += 0.7) haai(p.x + p.tz * v, groundRoad(p.x, p.z) + 0.1, p.z - p.tx * v, p.tx * dir, p.tz * dir); }; // dir 1: for who drives along Q, -1: for who comes the other way
   let brickM = null, paveM = null, tarM = null, lineM = null, waterM = null;
   function roads(add, ground) {
-    if (!rows) plan();
+    plan();
     brickM = brickM || surface(klinker('red'), 1, 1, { rough: 0.92, macroAmt: 0.16 }); tarM = tarM || surface(asphalt('grey'), 1, 1, { rough: 0.95, macroAmt: 0.2 }); paveM = paveM || lam({ color: 0xb0aaa0 }); lineM = lineM || lam({ color: 0xf4f2ec }); waterM = waterM || lam({ color: 0x5a8a9a });
     { const m = new THREE.Mesh(new THREE.PlaneGeometry(1500, 560), lam({ color: ground })); m.rotation.x = -Math.PI / 2; m.position.set(1600, 0, 1180); m.receiveShadow = true; add(m); } // the land south of the strip's own
     const L = SK.map((k) => S[k]);
@@ -189,7 +194,7 @@ export function createBadkaasdorp(g) {
   let chunks = new Map(), grp = null, job = null, fleet = null, bank = [], bx = 1e9, bz = 1e9, fronts = [];
   const put = (x, z, r, fn) => { const k = Math.floor(x / 90) + ',' + Math.floor(z / 90); let c = chunks.get(k); if (!c) chunks.set(k, c = { x: (Math.floor(x / 90) + 0.5) * 90, z: (Math.floor(z / 90) + 0.5) * 90, r: 0, list: [], mesh: null }); c.r = Math.max(c.r, r); c.list.push(fn); return c; };
   function build(K, sign, kit) {
-    if (!rows) plan(); rects.length = 0; chunks = new Map(); job = null; fleet = null; grp = new THREE.Group(); bank = []; bx = 1e9; fronts = [];
+    plan(); rects.length = 0; chunks = new Map(); job = null; fleet = null; grp = new THREE.Group(); bank = []; bx = 1e9; fronts = [];
     build.kit = kit; for (let i = 0; i < 170; i++) { const q = solid(9e5, 9e5 + 1, 9e5, 9e5 + 1); sols.push(q); bank.push(q); } // the nearest of rects, moved along with the van
     for (const r of rows) { const [x, z] = r.at(r.W / 2, D / 2); put(x, z, r.W / 2, (k) => row(k, r)); for (let i = 0; i < r.n; i++) { const c = [r.at(i * 7, 0), r.at(i * 7 + 7, 0), r.at(i * 7, D), r.at(i * 7 + 7, D)], xs = c.map((q) => q[0]), zs = c.map((q) => q[1]); rects.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]); } }
     for (const c of cars) { put(c.x, c.z, 2, (k) => car(k, c)); const w = Math.abs(Math.cos(c.a)) * 0.8 + Math.abs(Math.sin(c.a)) * 2, d = Math.abs(Math.cos(c.a)) * 2 + Math.abs(Math.sin(c.a)) * 0.8; rects.push([c.x - w, c.x + w, c.z - d, c.z + d]); }
@@ -254,7 +259,7 @@ export function createBadkaasdorp(g) {
 
   function tick(dt, B, all) {
     if (!grp) return; const dist = (c) => Math.hypot(c.x - B.x, c.z - B.z) - c.r;
-    const make = (c, steps) => { const K = build.kit(); for (const f of c.list) f(K); const b = K.buildSteps(steps); return { c, b, i: 0, n: steps }; }, done = (j) => { j.c.mesh = j.b.mesh(); if (j.c.mesh) { j.c.mesh.matrixAutoUpdate = false; grp.add(j.c.mesh); } j.c.busy = false; };
+    const make = (c, steps) => { const K = build.kit().detail(); for (const f of c.list) f(K); const b = K.buildSteps(steps); return { c, b, i: 0, n: steps }; }, done = (j) => { j.c.mesh = j.b.mesh(); if (j.c.mesh) { j.c.mesh.matrixAutoUpdate = false; grp.add(j.c.mesh); } j.c.busy = false; };
     if (all) for (const c of chunks.values()) if (!c.mesh && dist(c) < 170) { const j = make(c, 1); j.b.steps[0](); done(j); }
     if (job) { job.b.steps[job.i++](); if (job.i >= job.n) { done(job); job = null; } }
     else { let best = null, bd = 235; for (const c of chunks.values()) { if (c.mesh) continue; const d = dist(c); if (d < bd) { bd = d; best = c; } } if (best) { best.busy = true; job = make(best, 5); } } // one block at a time, a slice a frame
@@ -274,5 +279,5 @@ export function createBadkaasdorp(g) {
   // where the van is, for the HUD: an S-road, the mall or the streets; and the end of an S-road, where the A10 takes over
   const where = (x, z) => { const on = (K, m) => K.some((k) => nearQ(M[k], x, z) < m); return on(['M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'R1', 'R2'], 7) ? 'S108' : on(['S0', 'S1'], 7) ? 'S109' : on(['N', 'G'], 9) || (x > 1600 && x < 1860 && z > 690 && z < 790) ? 'KAASHART' : ''; };
   const portal = (B) => (B.z > PORT && Math.cos(B.h) * Math.sign(B.v || 1) > 0 ? (B.x > 1700 ? 'S108' : 'S109') : null);
-  return { build, roads, tick, where, portal, wayAt, extra, S, M, rects, get rows() { return rows; }, get cars() { return cars; }, get chunks() { return chunks; }, get fleet() { return fleet; }, get flats() { return flats; } };
+  return { build, roads, tick, prep, where, portal, wayAt, extra, S, M, rects, get rows() { return rows; }, get cars() { return cars; }, get chunks() { return chunks; }, get fleet() { return fleet; }, get flats() { return flats; } };
 }

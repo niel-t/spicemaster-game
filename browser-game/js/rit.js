@@ -59,6 +59,7 @@ const RAMP_N = mkRamp([XC - RW2, ZJN], [XC - RW2 - 90, ZJN], [RX0 + 40, RZN], [R
 // a point on a ramp at arc length s: position and unit direction
 function rampAt(R, s) { const { P, cum } = R; s = Math.max(0, Math.min(R.L, s)); let i = 1; while (i < P.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), [ax, az] = P[i - 1], [bx, bz] = P[i], l = Math.hypot(bx - ax, bz - az) || 1; return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, tx: (bx - ax) / l, tz: (bz - az) / l }; }
 // the nearest point of a ramp: arc length s and the signed distance d (+ is left of the direction of travel)
+function rampBox(R) { const b = [1e9, -1e9, 1e9, -1e9]; for (const [x, z] of R.P) { b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], z); b[3] = Math.max(b[3], z); } const m = 7 + UP * 1.6; return [b[0] - m, b[1] + m, b[2] - m, b[3] + m]; } // where a ramp and its bank can be: nothing to look up outside it
 function rampNear(R, x, z) { const { P, cum } = R; let best = 1e9, bs = 0, bd = 0; for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], dx = bx - ax, dz = bz - az, ll = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / ll)), px = ax + dx * t, pz = az + dz * t, q = Math.hypot(x - px, z - pz);
   if (q < best) { best = q; bs = cum[i] + t * Math.sqrt(ll); const l = Math.sqrt(ll); bd = ((x - px) * (dz / l) + (z - pz) * (-dx / l)); } } return { s: bs, d: bd, q: best }; }
 // paved width either side of the ramp's lane (left +): a 3.5 m lane, a narrow left shoulder, a wider right one, and on the
@@ -79,7 +80,7 @@ const ZTOP0 = ZJN - 9, ZTOP1 = ZJ + 7, ZFAR = ZJN - 90, ZLOW = PARK.z + 24;
 const yCross = (z) => (z < ZTOP0 ? UP * ss((z - ZFAR) / (ZTOP0 - ZFAR)) : z <= ZTOP1 ? UP : UP * (1 - ss((z - ZTOP1) / (ZEND - ZTOP1))));
 // the ground under a raised road: the road itself, then the bank falling away at 1 : 1.6
 const onBank = (y0, d, half) => (d <= half + 0.4 ? y0 : Math.max(0, y0 - (d - half - 0.4) / 1.6));
-function rampGround(R, PR, x, z) { if (x < RX0 - 2) return 0; const n = rampNear(R, x, z), y0 = PR.y(n.s); if (y0 <= 0) return 0; const end = n.s <= 0.01 || n.s >= R.L - 0.01; return onBank(y0, end ? n.q : Math.abs(n.d), end ? padL(R, n.s) : n.d > 0 ? padL(R, n.s) : padR(R, n.s)); }
+function rampGround(R, PR, x, z) { const b = R.box || (R.box = rampBox(R)); if (x < RX0 - 2 || x < b[0] || x > b[1] || z < b[2] || z > b[3]) return 0; const n = rampNear(R, x, z), y0 = PR.y(n.s); if (y0 <= 0) return 0; const end = n.s <= 0.01 || n.s >= R.L - 0.01; return onBank(y0, end ? n.q : Math.abs(n.d), end ? padL(R, n.s) : n.d > 0 ? padL(R, n.s) : padR(R, n.s)); }
 const BEGRENZER = 155 / 3.6, TURBO_MIN = 56, TURBO_MAX = 60; // m/s on the motorway: the limiter without Mo's turbo; with it, ~190 km/u and up (the politie: 160)
 const W_ = 0xf4f2ec;
 const TURN_X = X0 + 420; // driving back the other way: the knooppunt where you turn round (or go home)
@@ -387,7 +388,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   // ---- the motorway: built once, signed and dressed per trip
   function buildStrip() {
     strip = new THREE.Group(); scene.add(strip); strip.userData.backdrop = makeBackdrop(THREE); strip.add(strip.userData.backdrop);
-    const K = deps.kit(), cx = X0 + LEN / 2, L = LEN + 120;
+    const K = deps.kit().detail(), cx = X0 + LEN / 2, L = LEN + 120;
     const road = new THREE.Mesh(new THREE.PlaneGeometry(L, SEDGE - NEDGE), deps.roadMat); { const uv = road.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) { uv.setX(i, uv.getX(i) * L / 200); uv.setY(i, uv.getY(i) * 2.2); } }
     road.rotation.x = -Math.PI / 2; road.position.set(cx, 0.02, (NEDGE + SEDGE) / 2); road.receiveShadow = true; strip.add(road);
     // the uitvoegstrook takes the place of the vluchtstrook and is a little wider: the extra tarmac outside it, taper and all
@@ -408,7 +409,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     K.box(L, 0.32, 0.08, 0xb8bcc2, cx, 0.62, NEDGE - 0.9); for (let x = X0 - 48; x < X0 + LEN + 50; x += 4) K.box(0.1, 0.7, 0.1, 0x8a8e94, x, 0.35, NEDGE - 0.84); K.box(L, 0.9, 0.5, 0x3e6a3a, cx, 0.55, NEDGE - 0.3);
     for (const z of [NEDGE - 4.85, NEDGE - 8.15]) for (let x = X0 - 50; x < X0 + LEN + 50; x += 12) K.box(3, 0.01, 0.15, W_, x, 0.035, z); K.box(L, 0.01, 0.2, W_, cx, 0.035, NEDGE - 1.6); K.box(RX0 - 150 - X0 + 60, 0.01, 0.2, W_, (X0 - 60 + RX0 - 150) / 2, 0.035, NEDGE - 11.4); K.box(X0 + LEN + 60 - RX0, 0.01, 0.2, W_, (RX0 + X0 + LEN + 60) / 2, 0.035, NEDGE - 11.4); // (open along the invoegstrook)
     K.box(EXIT0 + 60, 0.02, 2.5, 0x5a5c60, X0 + EXIT0 / 2 - 30, 0.024, SEDGE - 1.3); for (let x = X0 - 40; x < X0 + EXIT0; x += 0.9) K.box(0.3, 0.012, 0.12, 0x3a3c40, x, 0.04, Z0 + LW * 1.5 + 0.35); // the vluchtstrook is a paler tarmac, with a ribbelstrook along the line
-    const km = K.build(); if (km) strip.add(km);
+    strip.add(...K.buildBlocks());
     ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.85, fog: false })); ring.position.set(PARK.x, 0.06, PARK.z); strip.add(ring);
     flash = new THREE.Mesh(new THREE.PlaneGeometry(26, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false })); flash.position.set(X0 + 520, 0.08, Z0); strip.add(flash);
     // traffic, all going Eddy's way: trucks, a tanker, a container, a caravan and a coach on the right and in the middle, fast cars on the left
@@ -486,7 +487,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       K.box(Math.hypot(l, yb - ya) + 0.06, 0.32, 0.07, 0xb8bcc2, (ax + bx) / 2, (ya + yb) / 2 + 0.62, (az + bz) / 2, -Math.atan2(bz - az, bx - ax), 0, Math.atan2(yb - ya, l)); K.box(0.1, 0.72, 0.1, 0x8a8e94, ax, ya + 0.36, az); }
   }
   function buildRamps() {
-    const K = deps.kit(), CON = 0xb4afa4, roadM = deps.roadMat;
+    const K = deps.kit().detail(), CON = 0xb4afa4, roadM = deps.roadMat;
     const yS = (s) => PROF_S.y(s), yN = (s) => PROF_N.y(s), y0 = () => 0;
     // the two ramps: tarmac on a grass bank, the right edge line, a guard rail on both sides once they are up off the ground
     for (const [Q, yOf, PR] of [[RAMP_S, yS, PROF_S], [RAMP_N, yN, PROF_N]]) {
@@ -546,7 +547,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       for (const [x0, zz] of [[a.x, SEDGE + 0.35], [b.x, FEDGE - 0.35]]) { rail(K, lineOf([[x0, zz], [X0 + LEN + 40, zz]]), y0, () => 0);
         sols.push(deps.solid(x0, XC - RW2 - 1, zz - 0.25, zz + 0.25), deps.solid(XC + RW2 + 1, X0 + LEN + 60, zz - 0.25, zz + 0.25)); lowSols.push(deps.solid(XC - RW2 - 1, XC + RW2 + 1, zz - 0.25, zz + 0.25)); } }
     { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(paintPos, 3)); const nn = new Float32Array(paintPos.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); K.geo(g, W_, 0, 0, 0); paintPos.length = 0; }
-    const km = K.build(); if (km) { km.castShadow = true; km.receiveShadow = true; strip.add(km); }
+    strip.add(...K.buildBlocks());
     // what keeps the van on the viaduct while it is up there, and what keeps it out of the gap in the middenberm rail while it is down
     for (const sd of [-1, 1]) upSols.push(deps.solid(XC + sd * (RW2 + 0.2), XC + sd * (RW2 + 0.6), DECKA - 0.5, DECKB + 0.5));
     lowSols.push(deps.solid(XC - RW2 - 0.6, XC + RW2 + 0.6, NEDGE - 1, NEDGE + 0.2));
@@ -605,7 +606,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (scenery) { strip.remove(scenery); scenery.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
     scenery = new THREE.Group(); strip.add(scenery); spinners.length = 0;
     if (hoek) hoek.show(false);
-    const T = R.route, o = R.opts, K = deps.kit(), to = String(o.to), AIRW = isAir() ? schip().XW - 20 : 1e9, XFL = isAir() ? schip().XF : -1e9; let s = 11 + key.length * 17; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    const T = R.route, o = R.opts, K = deps.kit().detail(), to = String(o.to), AIRW = isAir() ? schip().XW - 20 : 1e9, XFL = isAir() ? schip().XF : -1e9; let s = 11 + key.length * 17; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
     const gr = new THREE.Mesh(new THREE.PlaneGeometry(LEN + 300, 440), deps.lam({ color: T.ground })); gr.rotation.x = -Math.PI / 2; gr.position.set(X0 + LEN / 2, 0, Z0 + 80); gr.receiveShadow = true; scenery.add(gr);
     // the signs: the ring, the knooppunt, the afrit
     if ((R.off || 0) < 300) { // the ring signs (js/kaasgeo.js): the A10 the way you are going round, then the next exit you pass on the right
@@ -670,7 +671,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     // sound barriers behind the far carriageway, and lamp masts in the middenberm
     for (let x = X0 - 40, i = 0; x < RX0 - 12; x += 8, i++) if (x + 8 < XFL - 182 || x > XFL + 8) K.box(7.8, 3.6, 0.3, i % 2 ? 0x5a8a6a : 0x4a7a5a, x + 4, 1.8, FEDGE - 1.0);
     for (let x = X0 + 20; x < X0 + LEN; x += 45) { if (Math.abs(x - XFL) < 9) continue; K.cyl(0.1, 0.18, 12, 0x8a8e94, x, 6, NEDGE - 0.6, 8); for (const s of [1, -1]) { K.box(0.2, 0.12, 3.6, 0x8a8e94, x, 11.9, NEDGE - 0.6 + s * 1.7, 0, s * -0.12, 0); K.box(0.5, 0.12, 0.9, 0xfff4d0, x, 11.95, NEDGE - 0.6 + s * 3.5); } } // double-armed masts, one arm over each carriageway
-    const m = K.build(); if (m) { m.castShadow = true; m.receiveShadow = true; scenery.add(m); }
+    scenery.add(...K.buildBlocks());
   }
   function layout() { // a different motorway every trip: where the works are and how the traffic is spread
     const o = R.opts; let s = ((state.raids | 0) * 7 + (deps.day ? deps.day() : 1) * 13 + String(o.to).length) % 2147483647 || 3; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
@@ -920,6 +921,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
         bump: (rel, car) => { if (car && R.kp && R.kp.core && R.kp.core.civ(rel)) deps.toast('112', 'A hard hit on a civilian car: someone else called it in too. The police clock: −10 s.', 2.2); if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.1); crashSound(rel);
           if (car && car.ring && rel > 10 && !R.over && !(R.kpo && R.kp && !R.kp.politie)) hardHit(); } } }); // (a kaping has its 112 clock for that, until it has run out)
       if (res) { reached(res); hud(); btnState(); return; }
+      if (!R.prep && R.t > 3 && villaBound() && (R.beat = (R.beat | 0) + 1) % 3 === 0) R.prep = !hoekhuis().prep(); // on his way to the house: its neighbourhood and the neighbours, a piece every third frame, so there is nothing left to wait for when he gets there
       bananas(dt); if (rantT > 0 && (rantT -= dt) <= 0) rantEl.style.display = 'none';
       if (R.kpo && R.kp) pol.state.push = R.kp.carried ? KAPING_PUSH : 0;
       ringPol().tick(dt, rpCtx); if (R.over) return;
