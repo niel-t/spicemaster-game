@@ -64,16 +64,8 @@ body.riding #dstrip{display:none!important}
   document.head.appendChild(css);
 
   // ================================================================ Geld: why the Wilders moved
-  const ledger = []; let lastToast = null;
-  function noteMoney(n, why) {
-    const t = performance.now(), L = ledger[0];
-    if (!why && lastToast && t - lastToast.t < 700) why = lastToast.title;
-    if (L && L.why && L.why === why && t - L.t < 60000 && Math.sign(L.n) === Math.sign(n)) { L.n += n; L.k++; L.t = t; L.day = day(); return; }
-    ledger.unshift({ n, why: why || '', t, k: 1, day: day() }); if (ledger.length > 60) ledger.length = 60;
-    const e = ledger[0]; if (!e.why) setTimeout(() => { if (!e.why && lastToast && lastToast.t >= e.t - 50) e.why = lastToast.title; if (!e.why) e.why = guess(); }, 700);
-  }
-  const guess = () => (deps.inPCTab && deps.inPCTab()) || (state.naknik ? 'Naknikim, sales' : 'Kipkruidenkwartier');
-  function noteToast(title) { lastToast = { title: strip(title).slice(0, 48), t: performance.now() }; const e = ledger[0]; if (e && !e.why && performance.now() - e.t < 700) e.why = lastToast.title; }
+  // (2026-12-25) the list moved to js/kasboek.js, saved with the game and shared with My Wilders and Rekeningen
+  const noteMoney = () => {}; const noteToast = (t) => { if (deps.kas) deps.kas.noteToast(t); };
   const day = () => econ.ensure().day;
 
   // ================================================================ Overzicht
@@ -108,10 +100,7 @@ body.riding #dstrip{display:none!important}
     }
     if (t === 'verhaal') return deps.verhaal && deps.verhaal() ? deps.verhaal().html() : '';
     if (t === 'zijklus') return deps.verhaal && deps.verhaal() ? deps.verhaal().sideHTML() : '';
-    if (t === 'geld') {
-      const rows = ledger.filter((l) => l.n);
-      return `<div class="well"><b>${fmt(state.money)}</b> in the bank. Where it came from and where it went lately:</div><table class="list" style="margin-top:8px"><tr><th>Day</th><th>What</th><th style="text-align:right">Wilders</th></tr>${rows.map((l) => `<tr><td>${l.day}</td><td>${esc(l.why || 'other')}${l.k > 1 ? ` <small>(${l.k}×)</small>` : ''}</td><td style="text-align:right" class="${l.n >= 0 ? 'pos' : 'neg'}">${l.n >= 0 ? '+' : '−'}${fmt(Math.abs(l.n))}</td></tr>`).join('') || '<tr><td colspan="3"><small>Nothing yet this session.</small></td></tr>'}</table>`;
-    }
+    if (t === 'geld') return deps.kas ? deps.kas.geldHTML() : '';
     if (t === 'voorraad') {
       const e = econ.ensure(), bl = Object.entries(e.blends || {}).filter(([, b]) => b.kg > 0.05), ing = {};
       for (const [k, v] of Object.entries(e.stock || {})) { const [id, g] = k.split(':'); (ing[id] = ing[id] || {})[g] = v; }
@@ -200,5 +189,5 @@ body.riding #dstrip{display:none!important}
   function update(dt) { arrow(); t += dt; if (t < 0.25) return; t = 0; strip_(); nextCard(); }
   const isOpen = () => open || !!ncOpen;
   function escape() { if (ncOpen) { done(false); return true; } if (open) { close(); return true; } return false; }
-  return { show, close, toggle, isOpen, escape, update, noteMoney, noteToast, unlocked, goTo, ledger, el: ov };
+  return { show, close, toggle, isOpen, escape, update, noteMoney, noteToast, unlocked, goTo, el: ov };
 }

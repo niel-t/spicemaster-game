@@ -630,7 +630,7 @@ export function createEconomy(deps) {
       }
     }
     paid += deps.tender ? deps.tender('post', rows) : 0; // 'clients first' tenders take the rest; the deadline is settled here
-    if (paid) { deps.addMoney(paid); addRep(paid / (20 * M) / salesDim()); } // rep per Wilder stays where it was (the money is x M now): W 200 a point; trade with no client (Groothandel, Potjes) gets half, REP_TRADE
+    if (paid) { deps.addMoney(paid, null, 'verkoop|Night deliveries to clients'); addRep(paid / (20 * M) / salesDim()); } // rep per Wilder stays where it was (the money is x M now): W 200 a point; trade with no client (Groothandel, Potjes) gets half, REP_TRADE
     return { day: e.day, rows, paid, missed, short, shortKg, courier: Math.round(cut), visit, remix: t.plan === 'raid' && !!t.remix, heist: t.heist || null, wacht: wacht.length ? wacht : null };
   }
   // who Eddy can call on with the delivery run's sales visit: the clients and key accounts buying now (gameplay audit T7)
@@ -689,7 +689,7 @@ export function createEconomy(deps) {
   const harbourFee = () => { const r = ensure().report || {}; return Math.max(100 * M, Math.round(((r.paid || 0) + (r.sales || 0)) * PRESSURE.block.fee / 10) * 10); };
   function payFee(el) {
     const e = ensure(), fee = harbourFee(); if (!blocked()) return 'The harbour is open.'; if (!e.press.some((p) => p.kind === 'block' && !p.late)) return 'No fee this time: the Abdavissies want a raid on a Dokken joint.'; if (state.money < fee) return `The harbour fee is ${fmt(fee)}.`; // late: a Tegenzet Haven dicht left unanswered, its Pay was the card's (js/tegenzet.js)
-    deps.addMoney(-fee, el); lost(fee); e.press = e.press.filter((p) => p.kind !== 'block' || p.late); if (deps.save) deps.save(); return null;
+    deps.addMoney(-fee, el, 'bende'); lost(fee); e.press = e.press.filter((p) => p.kind !== 'block' || p.late); if (deps.save) deps.save(); return null;
   }
   function pressLines(btn) { // the campaigns running now, each with its answer
     const e = ensure(), P = PRESSURE;
@@ -761,10 +761,10 @@ export function createEconomy(deps) {
         if (pool.length) { const id = pick(pool); e.bombed[id] = 4; out.push(`Noshgey influencers review-bombed ${jointName(id)}: ${pick(REVIEWS)} They pay ${Math.round((1 - P.bomb) * 100)}% less for 4 days, or until you raid ${isAcct(id) ? `a joint in ${DISTRICT_NAME[buyerOf(id).group]}` : 'there'}.`); }
       }
       if (f.id === 'paravim' && L.paravim >= 50 && state.money > 300 * M && Math.random() < 0.4) { // debt collectors: "drie zendingen!"
-        const cut = Math.min(1500 * M, Math.round(state.money * (L.paravim >= 80 ? 0.08 : 0.04) / 10) * 10); deps.addMoney(-cut);
+        const cut = Math.min(1500 * M, Math.round(state.money * (L.paravim >= 80 ? 0.08 : 0.04) / 10) * 10); deps.addMoney(-cut, null, 'bende');
         out.push(`Paravim debt collectors stood in the warehouse door shouting "DRIE ZENDINGEN!" until you paid W ${cut}. Interest, they said.`);
       }
-      if (f.id === 'abdavissies' && L.abdavissies >= 80 && trade > 0 && Math.random() < P.toll.chance) { const cut = Math.min(state.money, Math.round(trade * P.toll.share / 10) * 10); if (cut > 0) { deps.addMoney(-cut); lost(cut); out.push(`An Abdavissies "harbour fee" collector took ${fmt(cut)} from your till: their cut of yesterday's trade.`); } } // grows with the trade (T3), was 5% of the bank (W 10.000 at most) on a third of the days
+      if (f.id === 'abdavissies' && L.abdavissies >= 80 && trade > 0 && Math.random() < P.toll.chance) { const cut = Math.min(state.money, Math.round(trade * P.toll.share / 10) * 10); if (cut > 0) { deps.addMoney(-cut, null, 'bende'); lost(cut); out.push(`An Abdavissies "harbour fee" collector took ${fmt(cut)} from your till: their cut of yesterday's trade.`); } } // grows with the trade (T3), was 5% of the bank (W 10.000 at most) on a third of the days
       if (f.id === 'abdavissies' && L.abdavissies >= 50 && Math.random() < 0.35) {
         const big = Object.entries(e.stock).sort((a, b) => b[1] - a[1])[0];
         if (big) { const take = Math.max(1, Math.floor(big[1] * 0.2)); e.stock[big[0]] = +(big[1] - take).toFixed(2); if (e.stock[big[0]] <= 0.001) delete e.stock[big[0]]; out.push(`Smuggler toll: the Abdavissies helped themselves to ${take} kg of your ${INGREDIENTS.find((g) => g.id === big[0].split(':')[0])?.name.toLowerCase() || 'stock'}.`); }
@@ -808,7 +808,7 @@ export function createEconomy(deps) {
     if (deps.onSiege) deps.onSiege(win, sg); // a Tegenzet Belegering (js/tegenzet.js): the grudge
     if (win) { // what each faction leaves behind (per-act extras)
       const [ing, gr, kg, txt] = f === 'noshgey' ? ['paprika', 'bio', 15 * K, '150 kg of Bio paprika fell off their cargo bikes'] : f === 'abdavissies' ? ['kardemom', 'std', 10 * K, 'they left 100 kg of smuggled kardemom and W 6.000 in a sports bag'] : ['paprika', 'lampas', 20 * K, 'they left 200 kg of Lampas paprika behind'];
-      e.heat[f] = clamp((e.heat[f] || 0) - 30, 0, 100); const k = key(ing, gr); e.stock[k] = +((e.stock[k] || 0) + kg).toFixed(2); if (f === 'abdavissies' && deps.addMoney) deps.addMoney(600 * M);
+      e.heat[f] = clamp((e.heat[f] || 0) - 30, 0, 100); const k = key(ing, gr); e.stock[k] = +((e.stock[k] || 0) + kg).toFixed(2); if (f === 'abdavissies' && deps.addMoney) deps.addMoney(600 * M, null, 'buit');
       if (deps.save) deps.save(); return `Heat -30, and ${txt}.`; }
     const g = guarded(), keep = 1 - (g ? 0.1 : 0.3) * (boost().keep || 1); for (const k of Object.keys(e.stock)) { e.stock[k] = Math.floor(e.stock[k] * keep); if (!e.stock[k]) delete e.stock[k]; }
     e.heat[f] = 60; if (deps.save) deps.save();
@@ -824,14 +824,14 @@ export function createEconomy(deps) {
     if (h1 >= 40 && h0 < 40) return 'Price war tomorrow. Cheap junk on your turf.';
     return h1 >= 40 ? 'Same as today. Angry, but nothing new.' : 'Quiet. The boss is at his mother\'s.';
   }
-  function bribeKevin(el) { const e = ensure(); if (e.kevinBribe) return 'Already paid, bro.'; if (state.money < 300 * M) return 'W 3.000, bro. Not less.'; deps.addMoney(-300 * M, el); e.kevinBribe = true; if (deps.save) deps.save(); return null; }
+  function bribeKevin(el) { const e = ensure(); if (e.kevinBribe) return 'Already paid, bro.'; if (state.money < 300 * M) return 'W 3.000, bro. Not less.'; deps.addMoney(-300 * M, el, 'bende'); e.kevinBribe = true; if (deps.save) deps.save(); return null; }
   function retakeMod() { const e = ensure(); if (!e.kevinBribe) return null; e.kevinBribe = false; return 'rustig'; }
   const tributeCost = (f = 'lampas') => Math.round((ensure().heat[f] || 0) * 40 * M * (f === 'lampas' ? 1 : 1 + districtJoints().length / PRESSURE.tribute) / 10) * 10; // Acts 2-3: grows with the empire (T3)
   function tribute(el, f = 'lampas') {
     const e = ensure(), h = e.heat[f] || 0, cost = tributeCost(f), who = f === 'lampas' ? 'The Lampas are' : `The ${(RIVALS.find((r) => r.id === f) || {}).name} are`;
     if (h < 10) return `${who} calm. Keep your Wilders.`;
     if (state.money < cost) return `Tribute costs ${fmt(cost)}.`;
-    deps.addMoney(-cost, el); e.heat[f] = clamp(h - 30, 0, 100); e.press = e.press.filter((p) => p.f !== f); if (f === 'noshgey') e.bombed = {}; if (deps.save) deps.save(); // and they call off their campaigns
+    deps.addMoney(-cost, el, 'bende'); e.heat[f] = clamp(h - 30, 0, 100); e.press = e.press.filter((p) => p.f !== f); if (f === 'noshgey') e.bombed = {}; if (deps.save) deps.save(); // and they call off their campaigns
     return null;
   }
   function turfHTML(short) {
@@ -870,7 +870,7 @@ export function createEconomy(deps) {
     const e = ensure(), m = MACHINES.find((x) => x.id === id), cost = Math.round(m.used * 0.3 / 10) * 10 + MO_FEE;
     if (machineCount() + e.repairs.length >= mcap()) return `Your warehouses hold ${mcap()} machines.`;
     if (state.money < cost) return `Not enough Wilders (${fmt(cost)}).`;
-    deps.addMoney(-cost, el); e.repairs.push({ id, days: 1 }); if (deps.save) deps.save();
+    deps.addMoney(-cost, el, 'loods'); e.repairs.push({ id, days: 1 }); if (deps.save) deps.save();
     return null;
   }
   function buyMachine(id, used, el, offerN) {
@@ -879,7 +879,7 @@ export function createEconomy(deps) {
     if (machineCount() >= mcap()) return `Your warehouses hold ${mcap()} machines. Sell one first.`;
     const cost = used ? off.price : m.new;
     if (state.money < cost) return `Not enough Wilders (${fmt(cost)}).`;
-    deps.addMoney(-cost, el); e.machines[id] = (e.machines[id] || 0) + 1; if (off) off.sold = true;
+    deps.addMoney(-cost, el, 'loods'); e.machines[id] = (e.machines[id] || 0) + 1; if (off) off.sold = true;
     if (deps.save) deps.save(); return null;
   }
   function installMachine(id, cid, el) { // sell a machine to a client joint: they pay, order more, and like you more
@@ -887,7 +887,7 @@ export function createEconomy(deps) {
     if (!(e.machines[id] > 0)) return 'No such machine in the warehouse.';
     const inst = e.installed[cid] || []; if (inst.includes(id)) return 'They already have one.';
     e.machines[id]--; if (!e.machines[id]) delete e.machines[id];
-    e.installed[cid] = [...inst, id]; deps.addMoney(m.sell, el); addTrust(cid, 10); addControl(cid, 10);
+    e.installed[cid] = [...inst, id]; deps.addMoney(m.sell, el, 'handel'); addTrust(cid, 10); addControl(cid, 10);
     if (deps.save) deps.save(); return null;
   }
   // the machine trade opens with Act 2 (2026-11-29); a save that already traded keeps it
@@ -896,7 +896,7 @@ export function createEconomy(deps) {
     const e = ensure(), m = MACHINES.find((x) => x.id === id);
     if (!(e.machines[id] > 0)) return 'No such machine in the warehouse.';
     e.machines[id]--; if (!e.machines[id]) delete e.machines[id];
-    deps.addMoney(m.used, el); if (deps.save) deps.save(); return null;
+    deps.addMoney(m.used, el, 'handel'); if (deps.save) deps.save(); return null;
   }
   function machinesHTML() {
     if (!machinesOpen()) return '';
@@ -958,7 +958,7 @@ export function createEconomy(deps) {
     if (r() < 0.35) { const ev = rp(EVENTS), bl = rp(BLENDS.filter(blendOpen)); e.event = { id: ev.id, text: ev.text(bl), vol: ev.vol, pay: ev.pay, only: ev.only, blend: ev.pay ? bl.id : null }; }
   }
   function finishJob(j, el) {
-    j.done = true; if (j.reward) deps.addMoney(j.reward, el); addRep(60);
+    j.done = true; if (j.reward) deps.addMoney(j.reward, el, 'buit'); addRep(60);
     if (j.kind === 'debt') { const e = ensure(), nm = j.who || CLIENTS.find((c) => c.id === j.level)?.name; e.owed = e.owed.filter((o) => o.name !== nm); } // the whole tab
     if (deps.toast) deps.toast('JOB DONE', `${j.title}${j.reward ? `: +${fmt(j.reward)}` : ''}.`, 3);
     if (deps.save) deps.save();
@@ -1148,7 +1148,7 @@ export function createEconomy(deps) {
     if (kg <= 0) return { ok: false, why: cur.kg <= 0 ? 'Nothing in stock.' : 'The Groothandel has bought enough for today.' };
     const pay = Math.round(wholesalePrice(id) * kg);
     cur.kg -= kg; e.wholesaleLeft -= kg; if (cur.kg <= 0) delete e.blends[id]; else e.blends[id] = cur; if (deps.onKg) deps.onKg(kg); // the Kaasland Top 10 counts kilos sold (js/top10.js)
-    deps.addMoney(pay, el); earned('sales', pay); addRep(pay / REP_TRADE / salesDim()); if (deps.save) deps.save(); // the Groothandel gives rep too, at half the client rate (T3 S: spare kilos in stretch 2 had no buyer that counted)
+    deps.addMoney(pay, el, 'handel'); earned('sales', pay); addRep(pay / REP_TRADE / salesDim()); if (deps.save) deps.save(); // the Groothandel gives rep too, at half the client rate (T3 S: spare kilos in stretch 2 had no buyer that counted)
     return { ok: true, kg, pay };
   }
   // ---- warehouses (home + bought ones). A Pand in a territory Eddy doesn't hold (the Lampas retook it, or New Game+ gave it back
@@ -1173,7 +1173,7 @@ export function createEconomy(deps) {
     if (e.wh[id]) return 'You already own it.';
     if (!ownedClients().some((c) => c.id === id) || e.retaken[id]) return 'You need to hold that territory first.';
     if (state.money < w.cost) return `Not enough Wilders (${fmt(w.cost)}).`;
-    deps.addMoney(-w.cost, el); e.wh[id] = { naknik: 0, guard: false }; addControl(id, 10); if (deps.save) deps.save(); return null;
+    deps.addMoney(-w.cost, el, 'loods'); e.wh[id] = { naknik: 0, guard: false }; addControl(id, 10); if (deps.save) deps.save(); return null;
   }
   const regulars = () => (state.naknik || 0) - (deps.temps ? deps.temps() : 0); // temps don't count against the rank's cap (js/contracten.js)
   const whNaknik = () => Object.values(ensure().wh || {}).reduce((a, h) => a + (h.naknik || 0), 0);
@@ -1182,7 +1182,7 @@ export function createEconomy(deps) {
     if (!h) return null; if (h.naknik >= w.slots) return 'No more room there.';
     const rk = rank(), rc = NAK_BY_RANK[rk.i]; if (rc !== undefined && regulars() + whNaknik() >= rc) return `The agency wants a bigger name first: a ${rk.name} gets ${rc} Naknik${rc > 1 ? 'im' : ''} in all, here and at home. ${RANKS[rk.i + 1][1]} gets more.`;
     if (state.money < WH_NAKNIK_COST) return `Not enough Wilders (${fmt(WH_NAKNIK_COST)}).`;
-    deps.addMoney(-WH_NAKNIK_COST, el); h.naknik++; if (deps.save) deps.save(); return null;
+    deps.addMoney(-WH_NAKNIK_COST, el, 'personeel'); h.naknik++; if (deps.save) deps.save(); return null;
   }
   function propertyHTML() {
     const e = ensure();
@@ -1232,7 +1232,7 @@ export function createEconomy(deps) {
     if (kg <= 0) return { ok: false };
     const pay = Math.round(price(id, gradeId, true) * 0.7 * kg);
     e.stock[key(id, gradeId)] -= kg; if (!e.stock[key(id, gradeId)]) delete e.stock[key(id, gradeId)];
-    deps.addMoney(pay, el); if (deps.save) deps.save();
+    deps.addMoney(pay, el, 'handel'); if (deps.save) deps.save();
     return { ok: true, kg, pay };
   }
   function unpackCrates(el) { // Lampas loot crates become Lampas-grade stock (a random open-market spice each)
