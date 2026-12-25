@@ -37,6 +37,7 @@ import { setPlaces as setMapPlaces } from './kaasgeo.js';
 import { createKaasMap } from './kaasmap.js'; // the Map of Kaasland: aerial view + place list (PC + Oofmobiel)
 import { createJohan } from './johan.js';
 import { createStations, INKOOP_PC_COST, WILLEM_COST } from './stations.js';
+import { boxHit, share, ease, shoveVan, slideAlong, MASS } from './botsing.js'; // two vehicles that touch
 import { createRamming } from './ramming.js';
 import { createDents } from './dents.js'; // dents, cracked glass, flying bits and smoke on crashed cars // GTA-style hits: people fly (ragdoll), cars get shoved, the agent te voet gives chase // the repair table with Werkplaats-chef Henk, the inkoop computer with Willem de Inkoper
 import { createVenues } from './venues.js'; // the street's two new ends: Club Monique (west) and Tryshtahn Auto (east) // Johan, the childhood friend with The Letter: a Miata on the road, a forklift in the hall
@@ -4030,16 +4031,6 @@ function updateCanal(dt) {
 function footOf(obj, half, width) { return footInto({}, obj, half, width); }
 function footInto(o, obj, half, width) { const a = obj.rotation.y, ux = Math.cos(a), uz = -Math.sin(a), h = half, w = width / 2;
   o.obj = obj; o.x = obj.position.x; o.z = obj.position.z; o.ux = ux; o.uz = uz; o.h = h; o.w = w; o.ex = Math.abs(ux) * h + Math.abs(uz) * w; o.ez = Math.abs(uz) * h + Math.abs(ux) * w; return o; }
-function boxHit(A, B) { // separating axes of two boxes on the ground: null, or { d: overlap, nx, nz: pushes A out of B }
-  const axes = [[A.ux, A.uz], [-A.uz, A.ux], [B.ux, B.uz], [-B.uz, B.ux]], dx = A.x - B.x, dz = A.z - B.z;
-  let best = null;
-  for (const [ax, az] of axes) {
-    const ra = A.h * Math.abs(A.ux * ax + A.uz * az) + A.w * Math.abs(-A.uz * ax + A.ux * az), rb = B.h * Math.abs(B.ux * ax + B.uz * az) + B.w * Math.abs(-B.uz * ax + B.ux * az);
-    const c = dx * ax + dz * az, o = ra + rb - Math.abs(c); if (o <= 0) return null;
-    if (!best || o < best.d) best = { d: o, nx: ax * (Math.sign(c) || 1), nz: az * (Math.sign(c) || 1) };
-  }
-  return best;
-}
 // the cars standing or driving about that are not traffic: borrowed cars, Eddy's own wheels, the Oofmobiel
 // one reused list and one reused entry per fleet car, refilled on every call: it is asked ~3 times per traffic car a frame,
 // and building fresh objects for every parked car each time was the street's biggest garbage (~260 KB a frame). Callers
@@ -4057,15 +4048,12 @@ function carCrash(c, ob, hitN, power) { // traffic car c ran into ob (a roadCars
   u.v = 0; u.crashT = 1.6; c.position.x += hitN.nx * hitN.d; // it does not go through
   if (power < 1.8) return;
   carCrash2(power, Math.hypot(px - player.position.x, pz - player.position.z)); // metal on metal (js/carsound.js)
-  if (ob.eddy) streetCrashed(px, pz);
   ob.obj.userData.half = ob.obj.userData.half || ob.h;
   dents.hit(c, P, new THREE.Vector3(hitN.nx, 0, hitN.nz), power); dents.hit(ob.obj, P, new THREE.Vector3(-hitN.nx, 0, -hitN.nz), power);
-  if (ob.eddy) { // Eddy's car gets punted
-    const B = fiets.state, k = Math.min(1.4, power * 0.14); B.x -= hitN.nx * k; B.z -= hitN.nz * k; B.v *= 0.3; B.h += (Math.random() - 0.5) * Math.min(0.6, power * 0.05);
-    camPos.y += Math.min(0.5, power * 0.05); if (stats) stats.add('crashes', 1);
-  } else if (ramming && !ob.v.quiet) ramming.shove({ obj: ob.obj, half: ob.h, width: ob.w * 2, kind: 'parked', solid: ob.v.solid }, -hitN.nx, -hitN.nz, power, 0.7);
-  honk(); say(u.bubble, ob.eddy ? ['Rij ik jou aan of hoe zit het?!', 'MIJN BUMPER!', 'Dat gaat je geld kosten, vriend!', 'Verzekering! Nu!'][Math.floor(Math.random() * 4)] : ['Wie parkeert er nou OP de weg?!', 'Mijn lease-auto!', 'Wat doet die auto hier?!'][Math.floor(Math.random() * 3)]);
+  if (ramming && !ob.v.quiet) ramming.shove({ obj: ob.obj, half: ob.h, width: ob.w * 2, kind: 'parked', solid: ob.v.solid }, -hitN.nx, -hitN.nz, power, 0.7);
+  honk(); say(u.bubble, ['Wie parkeert er nou OP de weg?!', 'Mijn lease-auto!', 'Wat doet die auto hier?!'][Math.floor(Math.random() * 3)]);
 }
+const CRASH_SAY = ['Rij ik jou aan of hoe zit het?!', 'MIJN BUMPER!', 'Dat gaat je geld kosten, vriend!', 'Verzekering! Nu!'];
 
 // (2026-12-05) the kade's drivers react to Eddy: a horn with its own pitch, louder close by; a line in the balloon, not every frame
 function streetHorn(c, long, why = 'block') { const u = c.userData; if (!u.hz) u.hz = 0.86 + Math.random() * 0.28; return aiHorn(beep, Math.hypot(c.position.x - player.position.x, c.position.z - player.position.z), long, u.hz, why); } // rare: js/verkeer.js mayHonk
@@ -4099,8 +4087,8 @@ let WALL = null; // set by wallAhead(): the road car that limits the room, or nu
 function wallAhead(c, u, obs, free) { WALL = null; for (const ob of obs) { if (Math.abs(ob.z - c.position.z) > ob.ez + (c.userData.width || 1.8) / 2) continue; const d = (ob.x - c.position.x) * u.dir - u.half - ob.ex; if (d > -1.5 && d < free) { free = d; WALL = ob; } } return free; }
 const TOUCH_FOOT = new WeakMap(); // a reused footprint per traffic car (not in userData: it points back at the car)
 function trafficTouch(c, u) { let me = TOUCH_FOOT.get(c); if (!me) TOUCH_FOOT.set(c, (me = {})); footInto(me, c, u.half, (c.userData.width || 1.8) + 0.06);
-  for (const ob of roadCars()) { if (Math.abs(ob.x - c.position.x) > ob.ex + u.half + 1 || Math.abs(ob.z - c.position.z) > ob.ez + 1.5) continue; const h = boxHit(me, ob); if (!h) continue; if (ob.eddy && (ob.x - c.position.x) * u.dir < 0) continue; // Eddy's car on our tail is his to bump (js/bikes.js stops him): not a crash that halts us (playtest 2026-11-30)
-    const pw = Math.abs(u.v) + (ob.eddy ? Math.abs(fiets.state.v) * 0.6 : 0); if (u.crashT > 0 && pw < 1.8) { c.position.x += h.nx * h.d; continue; } carCrash(c, ob, h, Math.max(pw, u.v)); me.x = c.position.x; } }
+  for (const ob of roadCars()) { if (Math.abs(ob.x - c.position.x) > ob.ex + u.half + 1 || Math.abs(ob.z - c.position.z) > ob.ez + 1.5) continue; if (ob.eddy) continue; /* Eddy at the wheel: both sides of that touch are in vanTouch() */ const h = boxHit(me, ob); if (!h) continue;
+    const pw = Math.abs(u.v); if (u.crashT > 0 && pw < 1.8) { c.position.x += h.nx * h.d; continue; } carCrash(c, ob, h, Math.max(pw, u.v)); me.x = c.position.x; } }
 function bikeLaneFree(b, u, free) { for (const o of cyclists) if (o !== b && o.userData.dir === u.dir) { const d = (o.position.x - b.position.x) * u.dir - u.len - o.userData.len - 0.6; if (d > -1) free = Math.min(free, d); } return free; }
 const SEEN_FR = new THREE.Frustum(), SEEN_M = new THREE.Matrix4(), SEEN_S = new THREE.Sphere(new THREE.Vector3(), 3.2);
 function streetSeen(x, z) { SEEN_S.center.set(x, 0.8, z); return SEEN_FR.intersectsSphere(SEEN_S); } // is the camera on this spot (SEEN_FR is set at the top of updateStreet)
@@ -5114,8 +5102,47 @@ function remountCyclist(r) {
   c.add(r); if (ru.seat) { r.position.copy(ru.seat.pos); r.rotation.copy(ru.seat.rot); r.scale.y = ru.seat.sy; } r.position.y = ru.seat ? ru.seat.pos.y : r.position.y;
   if (u.crash && u.crash.n <= 0) { c.position.x = u.crash.x; c.rotation.x = 0; u.crash = null; }
 }
-// the car Eddy just drove into (js/bikes.js onCrash): the nearest one in front of his nose gets shoved (js/ramming.js)
+// Eddy's vehicle against another one, in the streets (2026-12-25, js/botsing.js: "crashes cause a bumping of both vehicles"). Asked by
+// js/bikes.js every frame he drives, with where he is about to be (p): each car he touches shares its speed with his by weight and is
+// then pushed along for as long as he keeps his foot down. Who drove into whom does not matter for that. The crash itself (dents, noise,
+// the driver's opinion, the bystanders) is told once. Returns the boxes of the cars he touches: they are not walls to him this frame.
+const VT_ME = {}, VT_OB = {}, VT_LAST = new WeakMap(), VT_OUT = [];
+function vanTouch(v, p, dt) {
+  VT_OUT.length = 0; const B = v.B, half = v.half || 2, wid = v.width || 1.8, now = performance.now() / 1000;
+  const one = (obj, oh, ow, kind, ctl, sol) => {
+    if (!obj.visible || obj === v.obj) return; const dx = obj.position.x - p.x, dz = obj.position.z - p.z, far = half + oh + 1; if (dx > far || dx < -far || dz > far || dz < -far) return;
+    const a = B.h - Math.PI / 2; VT_ME.x = p.x; VT_ME.z = p.z; VT_ME.ux = Math.cos(a); VT_ME.uz = -Math.sin(a); VT_ME.h = half; VT_ME.w = wid / 2;
+    const q = boxHit(VT_ME, footInto(VT_OB, obj, oh, ow)); if (!q) return; if (sol && !sol.off) { sol.off = true; VT_OUT.push(sol); }
+    const sh = ramming ? ramming.speedOf(obj) : null, ox = sh ? sh.vx : ctl ? (ctl.v || 0) * (ctl.dir || 1) : 0, oz = sh ? sh.vz : 0, sl = B.sl || 0, hh = B.vh != null ? B.vh : B.h, fx = Math.sin(B.h), fz = Math.cos(B.h);
+    const ex = Math.sin(hh) * B.v + sl * fz, ez = Math.cos(hh) * B.v - sl * fx, close = -((ex - ox) * q.nx + (ez - oz) * q.nz), mine = -(ex * q.nx + ez * q.nz), L = VT_LAST.get(obj) || VT_LAST.set(obj, { t: -9 }).get(obj), first = now - L.t > 0.7; L.t = now;
+    // is it to be moved? a knock moves it, and what is already sliding or rolling on; leaning against a car that stands there does not
+    const side = Math.abs(q.nx * fx + q.nz * fz) < 0.5, roll = !sh && ctl && -q.nx * (ctl.dir || 1) > 0.8 && close < 4 && ctl.v > 0.3, go = (!!sh || roll || close > 1.2) && !(ramming && ramming.still()), part = side ? 0.7 : 0, w = share(close + part, MASS.van, go ? (kind === 'parked' ? 1.1 : MASS.car) : 1e4);
+    if (close + part > 0) { shoveVan(B, q.nx * w.a, q.nz * w.a);
+      if (roll) ctl.v += w.b; // a nudge in the back of a car that drives on: it gets a push, nobody stops
+      else if (go && ramming && close > 0) { const lever = -q.nx * (obj.position.z - p.z) + q.nz * (obj.position.x - p.x); ramming.push({ obj, half: oh, width: ow, kind, ctl, solid: sol }, -q.nx * w.b, -q.nz * w.b, first ? Math.max(-1.4, Math.min(1.4, lever)) * Math.min(1.3, w.b * 0.13) : 0, first ? close : 0); } }
+    if (side) { slideAlong(B, Math.atan2(-q.nz, q.nx), dt); B.v *= 1 - Math.min(0.4, dt * 0.15); }
+    const e = ease(q.d, dt); p.x += q.nx * e; p.z += q.nz * e;
+    if (first && close > 2.2) vanCrashed(v, { obj, kind, ctl, half: oh }, q, close, mine);
+  };
+  for (const c of traffic) one(c, c.userData.half, c.userData.width || 1.8, 'traffic', c.userData, c.userData.solid);
+  if (leven && leven.on) for (const c of leven.cars) if (c.on) one(c.g, c.half, c.hw * 2, 'leven', c, c.sol);
+  for (const f of fiets.fleet) if (f.kind === 'car' && f !== v && !f.quiet) one(f.obj, f.half || 2, f.width || 1.8, 'parked', null, f.solid);
+  return VT_OUT.length ? VT_OUT : null;
+}
+// the way the road runs under Eddy's wheels, for js/stuur.js: the snelweg knows its own (js/rit.js), the streets run along x and z
+const STREET_DIR = { h: 0, k: 0 };
+function roadDir(v, B) { const r = oofDrive.active && v === oofDrive.vehicle() && oofDrive.roadDir ? oofDrive.roadDir(B) : null; if (r) return r; STREET_DIR.h = Math.round(B.h / (Math.PI / 2)) * Math.PI / 2; return STREET_DIR; }
+function vanCrashed(v, e, q, close, mine) { // one crash: metal, dents on both, who says what. mine: how much of it was Eddy's own speed
+  const B = v.B, px = (B.x + e.obj.position.x) / 2, pz = (B.z + e.obj.position.z) / 2, P = new THREE.Vector3(px, 0.65, pz);
+  carCrash2(close, 0); if (close > 4) streetCrashed(px, pz); if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(close); if (autobestel) autobestel.onCrash(v, close); if (stats) stats.add('crashes', 1);
+  camPos.y += Math.min(0.35, close * 0.03);
+  v.obj.userData.half = v.obj.userData.half || v.half; e.obj.userData.half = e.obj.userData.half || e.half;
+  dents.hit(v.obj, P, new THREE.Vector3(q.nx, 0, q.nz), close * 0.85); dents.hit(e.obj, P, new THREE.Vector3(-q.nx, 0, -q.nz), close);
+  if (e.ctl) { e.ctl.crashT = 1.6; if (mine < close * 0.5) { honk(); if (e.obj.userData.bubble) say(e.obj.userData.bubble, CRASH_SAY[Math.floor(Math.random() * CRASH_SAY.length)]); } }
+}
+// the car Eddy just rode into on a bike (js/bikes.js onCrash): the nearest one in front of his nose gets shoved (js/ramming.js)
 function shoveCarAhead(v, sp) {
+  if (v.kind === 'car') { const now = performance.now(); if (now - (v.dentT || 0) < 400) return; v.dentT = now; const B = fiets.state, fx = Math.sin(B.h), fz = Math.cos(B.h); v.obj.userData.half = v.obj.userData.half || v.half; dents.hit(v.obj, new THREE.Vector3(B.x + fx * ((v.half || 2) + 0.1), 0.6, B.z + fz * ((v.half || 2) + 0.1)), new THREE.Vector3(-fx, 0, -fz), sp * 0.6); return; } // a car into something that stands (a wall, a lamp post): his own bonnet; other cars are vanTouch()'s
   const B = fiets.state, fx = Math.sin(B.h), fz = Math.cos(B.h), reach = (v.half || 0.9) + 1.2, nx = B.x + fx * reach, nz = B.z + fz * reach;
   const cands = [...traffic.map((c) => ({ obj: c, half: c.userData.half, width: c.userData.width || 1.8, kind: 'traffic', ctl: c.userData })),
     ...(leven && leven.on ? leven.cars.filter((c) => c.on).map((c) => ({ obj: c.g, half: c.half, width: c.hw * 2, kind: 'leven', ctl: c })) : []),
@@ -5133,6 +5160,7 @@ function shoveCarAhead(v, sp) {
 }
 fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (oofDrive.active) oofDrive.honked(); else streetHonked({ x: fiets.state.x, z: fiets.state.z, h: fiets.state.h, v: fiets.state.v }); }, onBorrow: (v) => { v.obj.userData.moved = true; if (v.solid) v.solid.moved = true; if (v.kind === 'car') { stats.add('borrowed'); if (!(autobestel && autobestel.onBorrow(v))) politie.witness('theft', v.obj.position.x, v.obj.position.z); } },
   onLeave: (v) => { if (seamSwap || (oofDrive && v === oofDrive.vehicle())) return; if (autobestel) autobestel.onLeave(v); if (parkeren && !oofDrive.active) parkeren.onLeave(v); }, onMount: (v) => { if (parkeren && !seamSwap) parkeren.onMount(v); }, camToggle: () => toggleDriveCam(),
+  touch: (v, p, dt) => vanTouch(v, p, dt), roadDir: (v, B) => roadDir(v, B),
   onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3) ramSweep(v, sp); },
   THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: -0.5, z: -6.55, h: Math.PI / 2 }, // against the loods front, east of the roller door (Tristan 2026-12-06: not in the PRIVÉ drive)
   onCrash: (v, sp) => { if (!oofDrive.active && v.kind === 'car' && sp > 4) streetCrashed(fiets.state.x, fiets.state.z); if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
@@ -5404,7 +5432,7 @@ function openDriveTick(dt) {
 }
 // ================================================================== AANRIJDINGEN (js/ramming.js): ragdolls, shoved cars, the agent te voet
 dents = createDents({ THREE, scene, beep }); // (a dent splits only the panel it hits now: nothing to prepare ahead, gameplay audit F1)
-ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep, animate,
+ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep, animate, inVan: (o, x, z, ry, half, w) => { const v = fiets.current; if (!v || v.kind !== 'car') return false; const a = { x, z, ux: Math.cos(ry), uz: -Math.sin(ry), h: half + 0.15, w: w / 2 + 0.15 }; return !!boxHit(a, footInto(VT_ME, v.obj, v.half || 2, v.width || 1.8)); }, // Eddy is in the way of a car that wants back into its lane
   bubble: (p, t, c) => personBubble(p, t, c, p.userData.walk && p.userData.walk.police ? 'Politie' : ''), thump: (k) => { camPos.y += k; }, honk: () => honk(),
   carShout: (o, t) => { if (o.userData && o.userData.bubble) say(o.userData.bubble, t); },
   cops: () => [...walkers.filter((w) => w.userData.walk && w.userData.walk.police && !w.userData.walk.home), ...(leven && leven.on ? leven.folk.filter((f) => f.on && f.police).map((f) => f.p) : [])],

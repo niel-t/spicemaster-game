@@ -2,6 +2,7 @@
 // DOM and no sound, so one set of rules drives the straight strip (the A4/A6 of js/rit.js) and the bends of the A10 (js/ringweg.js),
 // and scratch/perf/pol-sim.cjs can step a thousand chases in node. s: metres along the road, d: metres across it (+ right), v: m/s.
 // Who draws it: js/snelpolitie.js; who puts the road under it: js/rit.js (the strip) and js/ringpolitie.js (the A10).
+import { share, ease, MASS } from './botsing.js';
 export const VPOL = 160 / 3.6, ACC = 8.5; // electric: a brutal launch, then the limiter
 export const ARREST = 1.6; // s stopped with a police car alongside
 // G, the road: { mid: the middle lane, lw, vs: the vluchtstrook's middle, limit (km/u), s0: where the road starts (null: a ring), ring }
@@ -91,10 +92,12 @@ export function polKern(h, half = 2.42) {
       const hc = cars.find((c) => !c.wreck && hb(u.s, u.d, u.half, 0.95, c.s, c.d, c.half, 1.0));
       if (hc) { if (u.v - hc.v > 7 && u.s < hc.s && u.grace <= 0) { out(u, hc.truck ? 'truck' : 'car'); hc.v *= 0.6; continue; } if (u.s < hc.s) { u.v = Math.min(u.v, hc.v - 1); u.s = Math.min(u.s, hc.s - hc.half - u.half - 0.1); } else { hc.v = Math.min(hc.v, ring ? Math.max(0, u.v - 1) : u.v - 1); hc.s = Math.min(hc.s, u.s - hc.half - u.half - 0.1); } }
       if (!ctx.up && hb(u.s, u.d, u.half, 0.95, van.s, van.d, 2.3, 1.0)) { // (not while Eddy crosses over them on the viaduct)
-        const behind = van.s < u.s - 1.5, beside = Math.abs(van.d - u.d) > 1.3;
-        if (beside) { van.d += Math.sign(van.d - u.d) * 7 * dt; u.d -= Math.sign(van.d - u.d) * 3 * dt; if (u.duw > 0) { u.duw = 0; ctx.damage(4); ctx.crash(7); if (h.shoved) h.shoved(u); } }
-        else if (behind) { const rel = van.v - u.v; if (rel > 7) { ctx.damage(3); h.rammed(u); trigger('ram', at); if (h.kiss) h.kiss(); } van.v = Math.min(van.v, u.v - 0.5); van.s = Math.min(van.s, u.s - u.half - 2.35); }
-        else { if (u.v - van.v > (S.push && u.bumpT <= 0 ? 1.2 : 3)) { u.bumpT = Math.max(u.bumpT, S.push ? 2.5 : -9); ctx.damage(4); ctx.crash(7); if (h.shoved) h.shoved(u); } u.v = Math.min(u.v, van.v - 1); u.s = Math.min(u.s, van.s - u.half - 2.35); van.v += 0.6; }
+        // (2026-12-25, js/botsing.js) speed shared by weight, the overlap eased out: a shove is a shove, not a rattle. van.kick: his slide to the side
+        const behind = van.s < u.s - 1.5, beside = Math.abs(van.d - u.d) > 1.3, kick = (w) => { if (van.kick) van.kick(w); else van.d += w * 0.2; };
+        if (beside) { const sg = Math.sign(van.d - u.d) || 1, e = ease(1.95 - Math.abs(van.d - u.d), dt); van.d += sg * e * 0.6; u.d -= sg * e * 0.4;
+          if (u.duw > 0) { u.duw = 0; kick(sg * 3.4); ctx.damage(4); ctx.crash(7); if (h.shoved) h.shoved(u); } else if (van.w && van.w * sg < 0) kick(-van.w); } // he leans into them: he slides along, he does not go through
+        else if (behind) { const rel = van.v - u.v, q = share(rel, MASS.van, stopping ? 1.8 : MASS.police); if (rel > 7) { ctx.damage(3); h.rammed(u); trigger('ram', at); if (h.kiss) h.kiss(); } van.v -= q.a; u.v += q.b; van.s -= ease(van.s + 2.35 + u.half - u.s, dt); }
+        else { const rel = u.v - van.v, q = share(rel, MASS.van, MASS.police); if (rel > (S.push && u.bumpT <= 0 ? 1.2 : 3)) { u.bumpT = Math.max(u.bumpT, S.push ? 2.5 : -9); ctx.damage(4); ctx.crash(7); if (h.shoved) h.shoved(u); } van.v += Math.min(3, q.a); u.v -= q.b; u.s -= ease(u.s + u.half + 2.35 - van.s, dt); }
       }
     }
   }

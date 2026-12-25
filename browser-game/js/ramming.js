@@ -96,6 +96,15 @@ export function createRamming(deps) {
     crashSound(speed); // metal on metal (js/carsound.js)
     if (speed > 4) { deps.thump(Math.min(0.45, speed * 0.035)); setTimeout(() => { if (deps.honk) deps.honk(); if (deps.carShout) deps.carShout(o, SHOUT[Math.floor(Math.random() * SHOUT.length)]); }, 350); }
   }
+  // (2026-12-25, js/botsing.js) Eddy's van against a car: it takes on the speed the touch gives it, spins as far as it was hit off-centre,
+  // and rolls out from there. speed: how hard, on the first touch only (the noise and the shouting)
+  function push(e, dvx, dvz, spin, speed) {
+    const o = e.obj, t0 = towed.get(o); let s = shoved.get(o);
+    if (!s) { s = { x0: t0 ? t0.x0 : o.position.x, z0: t0 ? t0.z0 : (e.ctl && e.ctl.z0 !== undefined && e.kind === 'traffic' ? e.ctl.z0 : o.position.z), ry0: t0 ? t0.ry0 : o.rotation.y, vx: e.ctl ? (e.ctl.v || 0) * (e.ctl.dir || 1) : 0, vz: 0, spin: 0, t: 0, kind: e.kind, e, ctl: e.ctl, sol: e.solid || (e.ctl && (e.ctl.solid || e.ctl.sol)), soft: true }; shoved.set(o, s); towed.delete(o); }
+    s.vx += dvx; s.vz += dvz; s.spin += spin; s.t = 0; s.back = 0; if (e.ctl) { if ('v' in e.ctl) e.ctl.v = 0; e.ctl.shoved = true; }
+    if (speed > 4) { deps.thump(Math.min(0.3, speed * 0.025)); setTimeout(() => { if (deps.honk) deps.honk(); if (deps.carShout) deps.carShout(o, SHOUT[Math.floor(Math.random() * SHOUT.length)]); }, 350); }
+  }
+  const speedOf = (o) => shoved.get(o) || null; // { vx, vz } of a car that was hit, or null
   function done(o, s) { shoved.delete(o); if (s.ctl) s.ctl.shoved = false; }
   function fitSol(o, s) { if (!s.sol) return; const sd = s.sol, hx = s.e.half || 2, hz = (s.e.width || 1.8) / 2, c = Math.abs(Math.cos(o.rotation.y)), sn = Math.abs(Math.sin(o.rotation.y)), ex = hx * c + hz * sn, ez = hx * sn + hz * c; Object.assign(sd, { minx: o.position.x - ex, maxx: o.position.x + ex, minz: o.position.z - ez, maxz: o.position.z + ez }); }
   // (playtest 2026-12-11 D5) a shoved parked car stood across the lane for good: once Eddy is well away (out of the camera's
@@ -125,6 +134,7 @@ export function createRamming(deps) {
     if (s.kind === 'parked') { done(o, s); towed.set(o, { x0: s.x0, z0: s.z0, ry0: s.ry0, s }); return; } // parked: it stays where it ended up, until it is out of sight (towTick)
     // in traffic: the driver straightens out and steers back into the lane
     s.back = Math.min(1, s.back + dt * 0.6);
+    if (deps.inVan && deps.inVan(o, o.position.x, o.position.z + (s.z0 - o.position.z) * Math.min(1, dt * 1.4), o.rotation.y, s.e.half || 2, s.e.width || 1.8)) return; // not through Eddy: it waits till he is out of the way
     o.position.z += (s.z0 - o.position.z) * Math.min(1, dt * 1.4); o.rotation.y += Math.atan2(Math.sin(s.ry0 - o.rotation.y), Math.cos(s.ry0 - o.rotation.y)) * Math.min(1, dt * 2);
     if (Math.abs(o.position.z - s.z0) < 0.03 && Math.abs(Math.atan2(Math.sin(s.ry0 - o.rotation.y), Math.cos(s.ry0 - o.rotation.y))) < 0.01) { o.position.z = s.z0; o.rotation.y = s.ry0; done(o, s); }
   }
@@ -182,5 +192,5 @@ export function createRamming(deps) {
     for (const [o, s] of [...shoved]) { if (!o.visible) { done(o, s); continue; } carTick(o, s, dt); }
     copTick(dt); if (towed.size) towTick();
   }
-  return { fling, shove, seen, update, isDown, chasing: () => !!cop, copOf: () => (cop ? cop.p : null), stand };
+  return { fling, shove, push, speedOf, still: () => !!(deps.paused && deps.paused()), seen, update, isDown, chasing: () => !!cop, copOf: () => (cop ? cop.p : null), stand };
 }

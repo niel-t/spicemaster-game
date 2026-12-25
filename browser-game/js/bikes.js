@@ -1,3 +1,4 @@
+import { steer, curve } from './stuur.js'; import { slideAlong } from './botsing.js';
 import { crash as crashSound } from './carsound.js'; // the crunch when Eddy drives into something
 // Dutch bikes (2026-11-20). Two parts:
 //  · makeBikeModel(): the street's bikes rebuilt with real bike parts: round tubes, tyres on silver rims with wire spokes,
@@ -226,11 +227,11 @@ export function createFiets(deps) {
   pedal('ftsBell', () => ring());
   pedal('ftsOff', () => dismount());
   pedal('ftsCam', () => { if (deps.camToggle) deps.camToggle(); }); // the driving camera: turns with the van, or stays north-up (js/main.js)
-  const steerAt = (e) => { const r = $('ftsSteer').getBoundingClientRect(); if (!r.width) return; /* a hidden bar measures 0 wide: k would be NaN and stick in tp.steer (playtest 2026-12-11 section 5) */ const k = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.3); tp.steer = -Math.max(-1, Math.min(1, Math.abs(k) < 0.12 ? 0 : k)); };
+  const steerAt = (e) => { const r = $('ftsSteer').getBoundingClientRect(); if (!r.width) return; /* a hidden bar measures 0 wide: k would be NaN and stick in tp.steer (playtest 2026-12-11 section 5) */ const k = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.3); tp.steer = -curve(Math.max(-1, Math.min(1, Math.sign(k) * Math.max(0, Math.abs(k) - 0.12) / 0.88))); }; // (the dead middle scaled out, and fine near it: js/stuur.js)
   pedal('ftsSteer', steerAt, () => { tp.steer = 0; }); $('ftsSteer')._move = steerAt;
   function padInput() {
     let gps = []; try { gps = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return null; }
-    for (const g of gps) { if (!g || !g.connected) continue; const v = (i) => { const b = g.buttons[i]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; }, ax = g.axes[0] || 0; return { thr: v(7) - v(6), st: Math.abs(ax) > 0.15 ? -Math.sign(ax) * (Math.abs(ax) - 0.15) / 0.85 : 0 }; } // the deadzone scaled out: the wheel starts at 0 past it, not at 15% (controller pass)
+    for (const g of gps) { if (!g || !g.connected) continue; const v = (i) => { const b = g.buttons[i]; return b ? Math.max(b.value || 0, b.pressed ? 1 : 0) : 0; }, ax = g.axes[0] || 0; return { thr: v(7) - v(6), st: Math.abs(ax) > 0.15 ? -curve(Math.sign(ax) * Math.min(1, (Math.abs(ax) - 0.15) / 0.85)) : 0 }; } // the deadzone scaled out: the wheel starts at 0 past it, not at 15% (controller pass)
     return null;
   }
 
@@ -331,24 +332,10 @@ export function createFiets(deps) {
     else B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (car ? 3.2 : 1.1) * dt); // roll out (a car: engine braking, 2026-11-30, so it stops where you lift off)
     let pvx = 0, pvz = 0, vh = B.h;
     if (car) {
-      // (2026-12-08, "driving is tricky": the steering model from Tristan's Redline 72, game/scripts/arcade_car.gd) the front wheels
-      // have an angle that turns at a steering rate (winds on at 3.2 rad/s, self-centres at 4.5, quicker at speed), the lock comes
-      // down with speed (lock / (1 + v/22)), and the van turns round its rear axle like a bicycle model: yaw = v tan(angle) / wheelbase.
-      // That yaw is capped at what the tyres can hold (grip x g / speed), so at 60 the van sweeps through a bend instead of
-      // snapping round, the tyres take a moment to build up (no twitch on a tap of A/D), and the way it travels trails its nose
-      // by a few degrees (more on a wet road), which reads as weight. Bikes keep their own simple steering below.
-      const H = cur.hd || (cur.hd = handling(cur, k)), av = Math.abs(B.v);
-      if (B.hp !== B.h || B.vh == null) { B.vh = B.h; B.yr = 0; } // put down by a trip, a ramp or a crash: start straight
-      // (2026-12-08 round 2, "twitchy in the district") the wheel winds on in ~0.4 s to whatever lock the speed allows, so a tap of A/D
-      // is a nudge and only a held key turns hard; it still self-centres quickly
-      const lock = H.lock / (1 + av / 22), rate = (Math.abs(st) > 0.05 && st * B.sa >= 0 ? Math.max(0.6, lock * 2.4) : 4.5 * (1 + Math.min(1, av / 40) * 0.5)) * dt;
-      B.sa = (B.sa || 0) + Math.max(-rate, Math.min(rate, st * lock - (B.sa || 0)));
-      const kin = B.v * Math.tan(B.sa) / H.wb, lim = H.mu * (1 + Math.max(0, av - 12) / 28) * (0.6 + 0.4 * gm) * 9.81 / Math.max(av, 3), want = Math.sign(kin) * Math.min(Math.abs(kin), lim);
-      B.yr += (want - B.yr) * (1 - Math.exp(-dt * H.resp * (0.5 + 0.5 * gm) * (1 + 2 * Math.max(0, 1 - av / 6)))); // at parking pace the tyres don't slip: the nose follows the wheel at once
-      const h0 = B.h; B.h += B.yr * dt; B.hp = B.h;
-      { const a = H.wb / 2; pvx = a * (Math.sin(B.h) - Math.sin(h0)); pvz = a * (Math.cos(B.h) - Math.cos(h0)); } // round the rear axle: backing into a bay the tail tracks in and the nose swings
-      const d = Math.atan2(Math.sin(B.h - B.vh), Math.cos(B.h - B.vh)), kv = H.hold * (0.5 + 0.5 * gm) * (1 + Math.max(0, av - 15) / 20); // the travel direction trails the nose (gm < 1: a wet or frozen road lets it run on)
-      B.vh = av < 1 ? B.h : B.h - Math.max(-0.5, Math.min(0.5, d * Math.exp(-dt * kv)));
+      // the steering is js/stuur.js: a tap is a nudge, holding it turns hard, and the van straightens up along the road by itself.
+      // Bikes keep their own simple steering below. B.sl: the slide a knock from the side leaves (js/botsing.js)
+      const o = steer(B, cur.hd || (cur.hd = handling(cur, k)), st, dt, gm, deps.roadDir ? deps.roadDir(cur, B) : null); pvx = o.x; pvz = o.z;
+      if (B.sl) { pvx += B.sl * Math.cos(B.h) * dt; pvz -= B.sl * Math.sin(B.h) * dt; B.sl *= Math.exp(-dt * 5); if (Math.abs(B.sl) < 0.02) B.sl = 0; }
       vh = B.vh; slide = 0;
     } else {
       B.h += st * k.turn * (0.45 + 0.55 * gm) * Math.min(1, Math.abs(B.v) / k.grip) * Math.sign(B.v || 1) * dt;
@@ -356,6 +343,7 @@ export function createFiets(deps) {
     }
     const fx = Math.sin(B.h), fz = Math.cos(B.h), mx = Math.sin(vh), mz = Math.cos(vh), p = new THREE.Vector3(B.x + (mx * B.v - fz * slide) * dt + pvx, 0, B.z + (mz * B.v + fx * slide) * dt + pvz);
     const before = p.clone(), gd = B.gx == null ? -1 : Math.hypot(B.x - B.gx, B.z - B.gz); B.gx = B.x; B.gz = B.z; const gdt = B.gdt || dt; B.gdt = dt; // gd: where the van really got to since the last frame, after whatever moved it back after this update (js/ringweg.js rails and road ends, a town's kerb clamp), not just this update's own push-outs
+    const eased = car && deps.touch ? deps.touch(cur, p, dt) : null; if (eased) before.copy(p); // other vehicles: speed shared, the overlap eased out (main.js vanTouch, js/botsing.js); their boxes are not walls to him this frame
     if (car) { // (2026-11-30) the car's own footprint: a row of circles as wide as the body, end to end along its real length, instead of
       // one fat circle and two nose points (a Daf was a 4.5 m blob, a Volvo 245 lost its bumpers, and the sides let things in)
       const hw = (cur.width || 1.8) / 2, L = cur.half || 2.3, span = Math.max(0, L - hw), n = Math.max(2, Math.ceil(span / (hw * 0.7)) + 1), F = new THREE.Vector3(fx, 0, fz);
@@ -365,8 +353,9 @@ export function createFiets(deps) {
         for (const a of [-1, 1]) for (const c of [-1, 1]) { const q = p.clone().addScaledVector(F, a * (L - rc)).addScaledVector(Sd, c * (hw - rc)), q0 = q.clone(); deps.collide(q, rc); p.add(q.sub(q0)); }
       }
     } else { deps.collide(p, k.r); const nose = p.clone().addScaledVector(new THREE.Vector3(fx, 0, fz), k.nose), n0 = nose.clone(); deps.collide(nose, 0.3); p.add(nose.sub(n0)); }
+    if (eased) for (const q of eased) q.off = false;
     const push = p.clone().sub(before), hit = push.length(), head = hit > 0 ? Math.abs(push.x * fx + push.z * fz) / hit : 1; // head: how much of the push is against the nose or tail (1) rather than the side (0)
-    if (car && hit > 0.02 && head < 0.6) B.v *= 1 - Math.min(0.5, dt * 0.8); // brushing along a car or a wall: a scrape, not a dead stop (2026-11-30)
+    if (car && hit > 0.02 && head < 0.6) { B.v *= 1 - Math.min(0.5, dt * 0.8); if (Math.abs(B.v) > 3) slideAlong(B, Math.atan2(-push.z, push.x), dt, 5); } // brushing along a car or a wall: a scrape, not a dead stop (2026-11-30)
     else if (hit > 0.02 && Math.abs(B.v) > 3) { if (car) crashSound(Math.abs(B.v)); else if (deps.beep) deps.beep(90, 0.08, 'square', 0.05); if (deps.onCrash) deps.onCrash(cur, Math.abs(B.v)); B.v *= car ? 0.25 : 0.35; } else if (hit > 0.02) B.v *= 0.7;
     const moved = Math.hypot(p.x - B.x, p.z - B.z); B.x = p.x; B.z = p.z;
     if (deps.onMove && moved > 0) deps.onMove(cur, moved, Math.abs(B.v));

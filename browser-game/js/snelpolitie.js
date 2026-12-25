@@ -1,3 +1,4 @@
+import { shoveVan } from './botsing.js';
 import { crash as crashSound } from './carsound.js';
 // De snelwegpolitie (2026-11-27): police chases on the motorway of js/rit.js. Kaasland's police drive electric cars,
 // the Kaasla K, and the gemeente had them capped at 160 km/u ("veiligheid, en de lease"). They come when Eddy gives
@@ -120,7 +121,7 @@ export function createSnelPolitie(d) {
     shout: (dt, gap) => { if ((rantT -= dt) <= 0 && gap < 60) { rantT = 9 + Math.random() * 5; d.rant({ nl: SEE_NL, he: SEE_HE }); } },
   }), S = K0.S;
   // ---- the strip as a road: s is x, d is z (the A4/A6 of js/rit.js, straight east)
-  const sv = { B: null, fwd: true, get s() { return this.B.x; }, set s(x) { this.B.x = x; }, get d() { return this.B.z; }, set d(z) { this.B.z = z; }, get v() { return this.B.v; }, set v(v) { this.B.v = v; } };
+  const sv = { B: null, fwd: true, get s() { return this.B.x; }, set s(x) { this.B.x = x; }, get d() { return this.B.z; }, set d(z) { this.B.z = z; }, get v() { return this.B.v; }, set v(v) { this.B.v = v; }, get w() { return Math.cos(this.B.h) * this.B.v - (this.B.sl || 0) * Math.sin(this.B.h); }, kick(w) { shoveVan(this.B, 0, w); } };
   const wrapped = new WeakMap(), wrapCar = (c) => { let w = wrapped.get(c); if (!w) wrapped.set(c, (w = { half: c.half, truck: c.truck, get wreck() { return c.wreck; }, get s() { return c.g.position.x; }, set s(x) { c.g.position.x = x; }, get d() { return c.g.position.z; }, get v() { return c.vv; }, set v(v) { c.vv = v; } })); return w; };
   const wrapWork = (w) => ({ s: w.g.position.x, d: w.g.position.z });
   const strip = { id: 'strip', parent: null, G: { mid: Z0, lw: LW, vs: SEDGE - 1.3, limit: 120, s0: d.X0, ring: false }, van: (B) => { sv.B = B; return sv; }, cars: () => (d.cars ? d.cars() : []).map(wrapCar), place: (u) => { u.g.position.set(u.s, 0, u.d); u.g.rotation.y = u.ry; } };
