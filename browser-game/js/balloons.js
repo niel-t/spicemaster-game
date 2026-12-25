@@ -10,28 +10,30 @@ import * as THREE from '../vendor/three.module.min.js';
 
 const CSS = `
 #balloons { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; contain: strict; }
-.abal { position: absolute; left: 0; top: 0; box-sizing: border-box; max-width: min(250px, 64vw); padding: 7px 14px 8px; border-radius: 17px;
-  font: 600 15px/1.25 "Segoe UI", Tahoma, "Rubik", Arial, sans-serif; color: #07304f; text-align: center; letter-spacing: .1px; overflow-wrap: anywhere;
-  background: linear-gradient(180deg, rgba(255,255,255,.97) 0%, rgba(238,249,255,.94) 46%, rgba(196,234,255,.92) 54%, rgba(222,245,255,.95) 100%);
+.abal { position: absolute; left: 0; top: 0; box-sizing: border-box; max-width: min(220px, 52vw); padding: 5px 11px 6px; border-radius: 14px;
+  font: 600 14px/1.22 "Segoe UI", Tahoma, "Rubik", Arial, sans-serif; color: #07304f; text-align: center; letter-spacing: .1px; overflow-wrap: anywhere;
+  background: linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(238,249,255,.86) 46%, rgba(196,234,255,.82) 54%, rgba(222,245,255,.88) 100%);
   border: 1px solid color-mix(in srgb, var(--c) 65%, #ffffff);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 42%, transparent), 0 6px 16px rgba(0,40,80,.34), inset 0 1px 0 #fff,
-    inset 0 -7px 12px color-mix(in srgb, var(--c) 16%, transparent);
-  -webkit-backdrop-filter: blur(6px) saturate(1.5); backdrop-filter: blur(6px) saturate(1.5); will-change: transform, opacity; }
-.abal::before { content: ""; position: absolute; left: 7px; right: 7px; top: 2px; height: 46%; border-radius: 13px 13px 50% 50% / 13px 13px 9px 9px;
-  background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.12)); pointer-events: none; }
-.abal .bt { position: relative; display: block; white-space: pre-line; unicode-bidi: plaintext; } /* a Hebrew line + its transliteration (js/activists.js) */
-.abal .nm { position: relative; display: block; margin: -1px 0 1px; font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 38%, transparent), 0 3px 9px rgba(0,40,80,.26), inset 0 1px 0 #fff,
+    inset 0 -5px 9px color-mix(in srgb, var(--c) 14%, transparent);
+  -webkit-backdrop-filter: blur(5px) saturate(1.4); backdrop-filter: blur(5px) saturate(1.4); will-change: transform, opacity; transform-origin: 50% 100%; }
+.abal::before { content: ""; position: absolute; left: 6px; right: 6px; top: 2px; height: 44%; border-radius: 11px 11px 50% 50% / 11px 11px 8px 8px;
+  background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,.08)); pointer-events: none; }
+/* a Hebrew line + its transliteration (js/activists.js). At most 3 lines: a long rant ends in "..." instead of covering half a phone (2026-12-25) */
+.abal .bt { position: relative; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; unicode-bidi: plaintext; }
+.abal .nm { position: relative; display: block; margin: -1px 0 0; font-size: 10px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase;
   color: color-mix(in srgb, var(--c) 60%, #0a3a60); }
-.abal .tl { position: absolute; bottom: -8px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); border-radius: 0 0 4px 0;
-  background: linear-gradient(135deg, rgba(200,236,255,.0) 50%, rgba(214,242,255,.97) 50%);
+.abal .tl { position: absolute; bottom: -6px; width: 11px; height: 11px; margin-left: -5.5px; transform: rotate(45deg); border-radius: 0 0 3px 0;
+  background: linear-gradient(135deg, rgba(200,236,255,.0) 50%, rgba(214,242,255,.9) 50%);
   border-right: 1px solid color-mix(in srgb, var(--c) 65%, #ffffff); border-bottom: 1px solid color-mix(in srgb, var(--c) 65%, #ffffff);
-  box-shadow: 2px 2px 0 0 color-mix(in srgb, var(--c) 42%, transparent); }
-.abal.loud { font-weight: 800; font-size: 17px; padding: 6px 15px 7px; }
+  box-shadow: 1.5px 1.5px 0 0 color-mix(in srgb, var(--c) 38%, transparent); }
+.abal.loud { font-weight: 800; font-size: 15px; padding: 4px 12px 5px; }
 .abal.long { text-align: left; }
 @media (max-width: 700px), (max-height: 500px) {
-  .abal { font-size: 13px; max-width: min(210px, 58vw); padding: 6px 11px 7px; border-radius: 14px; }
-  .abal.loud { font-size: 14px; }
-  .abal .nm { font-size: 10px; }
+  .abal { font-size: 12px; max-width: min(170px, 40vw); padding: 4px 9px 5px; border-radius: 12px; }
+  .abal.loud { font-size: 13px; }
+  .abal .nm { font-size: 9px; }
+  .abal .bt { -webkit-line-clamp: 2; }
 }`;
 
 export function createBalloons() {
@@ -54,8 +56,9 @@ export function createBalloons() {
     const now = performance.now(); if (now - topsAt < 500) return tops; topsAt = now; tops = [];
     for (const id of ['nvBanner', 'nvBoss']) { const e = document.getElementById(id); if (!e) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || +cs.opacity < 0.1) continue;
       const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.bottom < innerHeight / 2) tops.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8, 1]); } // 1: step below only
-    // the HUD corners (objective/steps, hearts and guns, the score pill): a foe balloon clamped to the screen edge sat on the left column (pt14 s2 #8)
-    for (const id of ['objective', 'nvHud', 'nvScore']) { const e = document.getElementById(id); if (!e) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.1) continue;
+    // the HUD corners (objective/steps, hearts and guns, the score pill): a foe balloon clamped to the screen edge sat on the left column (pt14 s2 #8).
+    // Also the minimap, the money pill, Shooki's tip and the guide: a street balloon sat on the minimap (2026-12-25)
+    for (const id of ['objective', 'nvHud', 'nvScore', 'smeMini', 'money', 'aeroMoney', 'shookitip', 'guide']) { const e = document.getElementById(id); if (!e) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.1) continue;
       const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) tops.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8]); }
     return tops;
   }
@@ -105,9 +108,9 @@ export function createBalloons() {
     d.classList.toggle('loud', t.length <= 18 && letters.length > 2 && letters === letters.toUpperCase());
     d.classList.toggle('long', t.length > 70);
     d.style.display = 'block'; u.w = d.offsetWidth; u.h = d.offsetHeight; // measured once per line, not per frame
-    u.life = Math.max(life, 0.8 + t.length * 0.06); u.op = 1; a.visible = true;
+    u.life = Math.max(life, 0.8 + Math.min(t.length, 90) * 0.05); u.op = 1; a.visible = true; u.at = performance.now(); u.on = false; // u.on: holds a street slot (sync)
   }
-  function hide(a) { const u = a.userData; if (u.el && u.el.style.display !== 'none') u.el.style.display = 'none'; }
+  function hide(a) { const u = a.userData; u.on = false; if (u.el && u.el.style.display !== 'none') u.el.style.display = 'none'; }
   function rootOf(o) { for (let n = o; n; n = n.parent) { if (!n.visible) return null; if (n.isScene) return n; } return null; }
 
   // Where a balloon goes when its spot is taken (playtest 2026-12-11 R2: an arguing pair 1.3 m apart printed both lines on one spot, and
@@ -139,6 +142,22 @@ export function createBalloons() {
       if (v.z > 1 || x < -W * 0.25 || x > W * 1.25 || y < -H * 0.25 || y > H * 1.25) { hide(a); continue; } // behind the camera or far off-screen
       show.push([a, x, y]);
     }
+    // A busy street had 6-9 balloons up at once on a phone, over the minimap and each other (Tristan 2026-12-25: "sometimes the screen is
+    // completely filled"). Only STREET_CAP show at a time (raid foes have their own three crowd slots, see crowdSlot). Eddy's own line always
+    // shows; then a balloon already up keeps its slot until its line ends (no flicker); then the speaker nearest Eddy (the screen centre).
+    // A line still waiting when a slot frees shows if it has over a second left; speakers far from Eddy (FAR_PX on screen) wait until he walks closer.
+    const cap = (W < 760 || H < 520) ? 2 : 3, farPx = Math.hypot(W, H) * 0.42, cx = W / 2, cy = H / 2;
+    let used = 0; const want = [];
+    for (const s of show) { const u = s[0].userData; s[3] = Math.hypot(s[1] - cx, s[2] - cy);
+      if (hero && rootIs(s[0], hero)) { u.on = true; continue; }
+      if (u.crowd) continue; if (u.on) used++; else want.push(s); }
+    want.sort((p, q) => p[3] - q[3]);
+    for (const s of want) { const u = s[0].userData, fresh = performance.now() - u.at < 300;
+      if (used >= cap && fresh && s[3] < Math.min(W, H) * 0.22) { // someone right next to Eddy (who he talks to) takes the slot of the farthest balloon
+        let far = null; for (const o of show) if (o[0].userData.on && !o[0].userData.crowd && !(hero && rootIs(o[0], hero)) && (!far || o[3] > far[3])) far = o;
+        if (far && far[3] > s[3]) { far[0].userData.life = 0; hide(far[0]); used--; } }
+      if (used < cap && s[3] < farPx && (u.life > 1 || fresh)) { u.on = true; used++; } }
+    for (let i = show.length - 1; i >= 0; i--) { const a = show[i][0], u = a.userData; if (!u.crowd && !u.on) { hide(a); show.splice(i, 1); } }
     show.sort((p, q) => q[2] - p[2]); // nearest the bottom first; later ones stack above if they overlap
     for (const [a, x, y] of show) {
       const u = a.userData, d = u.el, w = u.w, h = u.h;
@@ -151,5 +170,8 @@ export function createBalloons() {
       tl.style.left = tx + 'px'; tl.style.display = below ? 'block' : 'none';
     }
   }
-  return { anchor, say, sync, hide };
+  // the player: his anchor never waits for a street slot
+  let hero = null; const setHero = (o) => { hero = o; };
+  function rootIs(a, o) { for (let n = a.parent; n; n = n.parent) if (n === o) return true; return false; }
+  return { anchor, say, sync, hide, setHero };
 }
