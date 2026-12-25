@@ -8,6 +8,7 @@
 //   X     the link road in the south, S109 to S108; T and W: the next block down
 // and the side streets with rows of houses in between. No real names. js/hoekhuis.js builds it, only on trips to or from the house.
 // Everything that stands there is built in blocks of 90 m as the van comes near, and thrown away again far behind it.
+import { createKaashart } from './kaashart.js';
 import { asphalt, blobGeo, klinker, surface } from './richtex.js';
 
 const LINES = { // the brick side streets, centre lines, [x, z]
@@ -76,8 +77,8 @@ export function createBadkaasdorp(g) {
   const beside = (Q, s, W, set, side) => { const p = rampAt(Q, s + W / 2), nx = p.tz * side, nz = -p.tx * side, a = Math.atan2(nx, nz), ca = Math.cos(a), sa = Math.sin(a), ox = p.x + nx * set - (W / 2) * ca, oz = p.z + nz * set + (W / 2) * sa; return { a, ox, oz, at: (u, v) => [ox + u * ca + v * sa, oz - u * sa + v * ca] }; };
   // the big buildings: a middle, width, depth, height, colour, turn (the mall road runs 6 degrees off the snelweg)
   const T6 = -0.105, BLOCKS = [
-    { x: 1684, z: 731, w: 146, d: 62, h: 14, c: 0xc8b8a0, a: T6, mall: 1 }, { x: 1700, z: 799, w: 76, d: 42, h: 12, c: 0xa87058, a: T6 }, { x: 1843, z: 808, w: 126, d: 32, h: 13, c: 0xc8c0b4, a: T6, mall: 2 },
-    { x: 1884, z: 689, w: 36, d: 54, h: 13, c: 0x9a7460, a: 0, mall: 3 }, { x: 1828, z: 692, w: 54, d: 28, h: 10, c: 0xc8c0b4, a: 0 },
+    { x: 1684, z: 731, w: 146, d: 62, h: 14, c: 0xeadfc8, a: T6, mall: 1 }, { x: 1700, z: 799, w: 76, d: 42, h: 12, c: 0xa87058, a: T6 }, { x: 1843, z: 808, w: 126, d: 32, h: 13, c: 0xeadfc8, a: T6, mall: 2 },
+    { x: 1884, z: 689, w: 36, d: 54, h: 13, c: 0xa8604a, a: 0, mall: 3 }, { x: 1828, z: 692, w: 54, d: 28, h: 10, c: 0xc8c0b4, a: 0 },
     { x: 1418, z: 688, w: 80, d: 44, h: 17, c: 0x8a9aa4, a: T6 }, { x: 1512, z: 706, w: 56, d: 48, h: 22, c: 0x9a7460, a: T6 },
     { x: 1440, z: 630, w: 46, d: 20, h: 20, c: 0xb8b0a4, a: T6 }, { x: 1532, z: 636, w: 48, d: 22, h: 24, c: 0x8a9aa4, a: T6 }, { x: 1632, z: 646, w: 50, d: 22, h: 18, c: 0xa87058, a: T6 }, { x: 1722, z: 654, w: 44, d: 22, h: 21, c: 0xb8b0a4, a: T6 }, { x: 1300, z: 650, w: 60, d: 46, h: 19, c: 0x9a7460, a: T6 },
     { x: 1276, z: 758, w: 34, d: 46, h: 16, c: 0x8a9aa4, a: T6 }, { x: 1330, z: 775, w: 40, d: 40, h: 13, c: 0xa87058, a: T6 }, { x: 1408, z: 848, w: 44, d: 52, h: 18, c: 0xb8b0a4, a: T6 }, { x: 1468, z: 858, w: 44, d: 52, h: 18, c: 0xb8b0a4, a: T6 }, { x: 1522, z: 788, w: 44, d: 50, h: 14, c: 0x9a7460, a: T6 }, { x: 1300, z: 868, w: 26, d: 60, h: 25, c: 0x8a9aa4, a: T6 } ];
@@ -93,7 +94,7 @@ export function createBadkaasdorp(g) {
     for (const k of SK) mark(k, S[k], HW + 0.3, 4.6); for (const k of MK) mark(k, M[k], WID[k] + 0.3, WID[k] + 2.2);
     for (let x = 1900; x < GX + GW; x += 2) for (let z = GZ; z < 830; z += 2) if (groundRoad(x, z) > 0.03) disc(x, z, 2.5, (c) => { full[c] = 1; });
     taken(1959, 1975, 631, 673); taken(1966, 1988, 620, 639); taken(1985, 2029, 622, 645); taken(1981, 2002, 644, 656); taken(1937, 1960, 636, 672); // the flat, the paving, Eddy's row and the view of it, the big trees
-    taken(1165, 1230, 600, 640); taken(1780, 1864, 630, 662); taken(LOT[0] - 2, LOT[1] + 2, LOT[2] - 3, LOT[3] + 3); taken(1605, 1766, 684, 700); taken(1902, 1914, 662, 720);
+    taken(1165, 1230, 600, 640); taken(1780, 1864, 630, 662); taken(LOT[0] - 2, LOT[1] + 2, LOT[2] - 3, LOT[3] + 3); taken(1605, 1766, 684, 700); taken(1902, 1914, 662, 720); taken(1756, 1787, 722, 782); taken(1782, 1846, 776, 790); // the mall's square and its paving
     for (const b of [...BLOCKS, GAR]) take(frame(b).at, b.w, -2, b.d + 2);
     for (const P of WATER) for (const [x, z] of smooth(P).P) disc(x, z, 7, (c) => { full[c] = 1; });
     for (const [x, z, r] of Object.values(ROT)) disc(x, z, r, (c) => { full[c] = 1; });
@@ -114,7 +115,7 @@ export function createBadkaasdorp(g) {
     // the big roads: tall lamps and big trees on both sides, on what is still free
     for (const k of MK) if (!ROT[k]) { const Q = M[k]; for (let s = 16, j = 0; s < Q.L - 10; s += 15, j++) for (const side of [1, -1]) { const p = rampAt(Q, s), o = WID[k] + (j % 3 ? 4.4 : 2.7), x = p.x + p.tz * o * side, z = p.z - p.tx * o * side, c = cell(x, z); if (c < 0 || (full[c] && j % 3) || roadG[c] || groundRoad(x, z) > 0.03) continue; let ok = true; disc(x, z, j % 3 ? 2.4 : 1, (q) => { if (roadG[q] || (j % 3 && full[q])) ok = false; }); if (!ok || (z < 670 && x > 1900) || posts.some((q) => Math.hypot(q.x - x, q.z - z) < 6)) continue; posts.push({ x, z, kind: j % 3 ? 'tree' : 'mast', i: j, a: Math.atan2(-p.tz * side, p.tx * side) }); } }
     // the mall's car park: two double rows of bays, a good half taken
-    for (let i = 0; i < 17; i++) for (const z of [737, 750.4, 755.6, 769]) if (rnd() < 0.55 && !(z === 737 && i > 6 && i < 10)) cars.push({ x: LOT[0] + 4 + i * 2.95, z, a: rnd() < 0.5 ? 0 : Math.PI, c: Math.floor(rnd() * 9) });
+    for (let i = 0; i < 17; i++) for (const z of [737, 750.4, 755.6, 769]) if (rnd() < 0.55 && !(z === 737 && i > 6 && i < 10) && !(z > 750 && z < 756 && (i === 5 || i === 8 || i === 11))) cars.push({ x: LOT[0] + 4 + i * 2.95, z, a: rnd() < 0.5 ? 0 : Math.PI, c: Math.floor(rnd() * 9) });
     for (let i = 0; i < 7; i++) if (i !== 3) cars.push({ x: 1910.6, z: 667 + i * 7.2, a: i % 2 ? 0 : Math.PI, c: (i * 4 + 1) % 9 });
     full = null;
   }
@@ -142,15 +143,13 @@ export function createBadkaasdorp(g) {
     for (const s of [-1, 1]) { K.box(0.36, 0.16, 0.06, 0xfff4d0, s * 0.62, 0.72, 2.1); K.box(0.36, 0.16, 0.06, 0xc81e1e, s * 0.62, 0.76, -2.1); for (const z of [-1.3, 1.3]) K.cyl(0.32, 0.32, 0.2, 0x16161a, s * 0.82, 0.32, z, 10, 0, 0, Math.PI / 2); } }
 
   const boxSolid = (at, W, DD) => { const n = Math.max(1, Math.ceil(W / 9)); for (let i = 0; i < n; i++) { const c = [at(W * i / n, 0), at(W * (i + 1) / n, 0), at(W * i / n, DD), at(W * (i + 1) / n, DD)], xs = c.map((q) => q[0]), zs = c.map((q) => q[1]); rects.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]); } };
-  // an office, a shop hall: bands of glass between piers, a white roof edge; mall: awnings and lit windows at street level (1: along its north side, 3: along its east side)
+  // an office: bands of glass between piers, a white roof edge; the halls of the mall get their fronts from js/kaashart.js
   function block(K0, b) { const f = frame(b), K = turned(K0, f.ox, f.oz, f.a), { w, d, h, c } = b; K.box(w, h, d, c, w / 2, h / 2, d / 2); K.box(w + 0.6, 0.5, d + 0.6, FR, w / 2, h + 0.1, d / 2);
-    for (let y = b.mall ? 6 : 2; y < h - 1.5; y += 3.4) { K.box(w - 3, 1.9, d + 0.12, GLS, w / 2, y, d / 2); K.box(w + 0.12, 1.9, d - 3, GLS, w / 2, y, d / 2); } for (let x = 3; x < w; x += b.mall ? 9 : 4.5) K.box(0.5, h - 1, d + 0.3, c, x, h / 2, d / 2); for (let z = 3; z < d; z += b.mall ? 9 : 4.5) K.box(w + 0.3, h - 1, 0.5, c, w / 2, h / 2, z);
+    if (b.mall) { for (let y = 6; y < h - 1.5; y += 3.4) K.box(w - 3, 1.9, 0.12, GLS, w / 2, y, d); for (let x = 3; x < w; x += 9) K.box(0.5, h - 1, 0.3, 0xd8c6a4, x, h / 2, d); K.box(w + 0.2, 0.6, d + 0.2, 0x6a5a4a, w / 2, 0.3, d / 2); } // (only the back is plain)
+    else { for (let y = 2; y < h - 1.5; y += 3.4) { K.box(w - 3, 1.9, d + 0.12, GLS, w / 2, y, d / 2); K.box(w + 0.12, 1.9, d - 3, GLS, w / 2, y, d / 2); } for (let x = 3; x < w; x += 4.5) K.box(0.5, h - 1, d + 0.3, c, x, h / 2, d / 2); for (let z = 3; z < d; z += 4.5) K.box(w + 0.3, h - 1, 0.5, c, w / 2, h / 2, z); }
     for (let i = 0; i < 3; i++) K.box(5, 1.8, 4, 0x9aa0a4, w * (0.2 + i * 0.28), h + 1.1, d * 0.45); // the machines on the roof
-    if (!b.mall) return; const AW = [0xb8322e, 0x3a6a54, 0xe0a020, 0x2a4a7a], shops = (n, put) => { for (let i = 0; i < n; i++) put(i, AW[i % 4], i % 2 ? 0xf0d898 : 0xe8c878); };
-    if (b.mall === 1) shops(Math.floor(w / 7), (i, a, l) => { const x = 4 + i * 7; if (Math.abs(x - w / 2) < 9) return; K.box(6, 2.9, 0.2, FR, x, 1.6, -0.12); K.box(5.4, 2.4, 0.2, l, x, 1.5, -0.2); K.box(6.2, 0.8, 0.2, a, x, 3.6, -0.24); for (let k = 0; k < 5; k++) K.box(1.24, 0.08, 1.7, k % 2 ? FR : a, x - 2.48 + k * 1.24, 3.05, -1.1, 0, -0.35); });
-    if (b.mall === 1) { K.box(17, 11, 1.4, FR, w / 2, 5.5, -0.5); K.box(14, 9.4, 0.3, 0x9ac0d0, w / 2, 5, -1.2); for (let k = -3; k <= 3; k++) K.box(0.16, 9.4, 0.2, FR, w / 2 + k * 2.2, 5, -1.4); K.box(14, 0.16, 0.2, FR, w / 2, 3, -1.4); K.box(19, 0.3, 4, 0xe0a020, w / 2, 3.3, -2.8); for (const x of [-8.6, 8.6]) K.cyl(0.14, 0.14, 3.2, FR, w / 2 + x, 1.6, -4.4, 8); K.box(6, 2.6, 0.2, 0xf0d898, w / 2, 1.35, -1.45); } // the main entrance: a glass front under a canopy
-    if (b.mall === 2) shops(Math.floor(w / 8), (i, a, l) => { const x = 5 + i * 8; K.box(6.6, 3, 0.2, l, x, 1.6, -0.14); K.box(7, 0.9, 0.24, a, x, 3.7, -0.2); });
-    if (b.mall === 3) shops(8, (i, a, l) => { const z = 4 + i * 6.4; K.box(0.2, 2.7, 5, FR, w + 0.1, 1.5, z); K.box(0.2, 2.3, 4.5, l, w + 0.2, 1.4, z); K.box(0.2, 0.7, 5.2, a, w + 0.3, 3.3, z); for (let k = 0; k < 5; k++) K.box(1.6, 0.08, 1.04, k % 2 ? FR : a, w + 1.1, 2.85, z - 2.08 + k * 1.04, 0, 0, -0.35); }); }
+  }
+  const mall = createKaashart({ THREE, lam, tree, turned, frame, blobGeo, low, rects });
   function garage(K0) { const f = frame(GAR), K = turned(K0, f.ox, f.oz, f.a), { w, d } = GAR; for (let k = 0; k < 4; k++) { const y = 0.2 + k * 3; K.box(w, 0.35, d, 0xb8b4aa, w / 2, y, d / 2); if (k) { K.box(w + 0.1, 0.9, 0.16, k % 2 ? 0xe0a020 : FR, w / 2, y + 0.5, 0); K.box(w + 0.1, 0.9, 0.16, k % 2 ? 0xe0a020 : FR, w / 2, y + 0.5, d); for (const x of [0, w]) K.box(0.16, 0.9, d, FR, x, y + 0.5, d / 2); } if (k < 3) K.box(w - 5, 2.6, d - 5, 0x2a2e32, w / 2, y + 1.6, d / 2); }
     for (let x = 0.4; x <= w; x += 6.9) for (const z of [0.4, d - 0.4]) K.box(0.5, 9.2, 0.5, 0xa8a49a, x, 4.6, z); for (let i = 0; i < 12; i++) { const p = PAINT[(i * 5) % 9], x = 4 + (i * 4.3) % (w - 8), z = i % 2 ? 3.4 : d - 3.4, y = 3.4 + (i % 3) * 3; K.box(1.7, 0.6, 4, p, x, y + 0.6, z); K.box(1.5, 0.5, 2.1, 0x26303a, x, y + 1.1, z); }
     K.box(5, 13, 5, 0x9a7460, w - 2.5, 6.5, d / 2); }
@@ -186,10 +185,10 @@ export function createBadkaasdorp(g) {
   }
 
   // ---- the scenery, in blocks of 90 m
-  let chunks = new Map(), grp = null, job = null, fleet = null, bank = [], bx = 1e9, bz = 1e9;
+  let chunks = new Map(), grp = null, job = null, fleet = null, bank = [], bx = 1e9, bz = 1e9, fronts = [];
   const put = (x, z, r, fn) => { const k = Math.floor(x / 90) + ',' + Math.floor(z / 90); let c = chunks.get(k); if (!c) chunks.set(k, c = { x: (Math.floor(x / 90) + 0.5) * 90, z: (Math.floor(z / 90) + 0.5) * 90, r: 0, list: [], mesh: null }); c.r = Math.max(c.r, r); c.list.push(fn); };
   function build(K, sign, kit) {
-    if (!rows) plan(); rects.length = 0; chunks = new Map(); job = null; fleet = null; grp = new THREE.Group(); bank = []; bx = 1e9;
+    if (!rows) plan(); rects.length = 0; chunks = new Map(); job = null; fleet = null; grp = new THREE.Group(); bank = []; bx = 1e9; fronts = [];
     build.kit = kit; for (let i = 0; i < 170; i++) { const q = solid(9e5, 9e5 + 1, 9e5, 9e5 + 1); sols.push(q); bank.push(q); } // the nearest of rects, moved along with the van
     for (const r of rows) { const [x, z] = r.at(r.W / 2, D / 2); put(x, z, r.W / 2, (k) => row(k, r)); for (let i = 0; i < r.n; i++) { const c = [r.at(i * 7, 0), r.at(i * 7 + 7, 0), r.at(i * 7, D), r.at(i * 7 + 7, D)], xs = c.map((q) => q[0]), zs = c.map((q) => q[1]); rects.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]); } }
     for (const c of cars) { put(c.x, c.z, 2, (k) => car(k, c)); const w = Math.abs(Math.cos(c.a)) * 0.8 + Math.abs(Math.sin(c.a)) * 2, d = Math.abs(Math.cos(c.a)) * 2 + Math.abs(Math.sin(c.a)) * 0.8; rects.push([c.x - w, c.x + w, c.z - d, c.z + d]); }
@@ -206,7 +205,7 @@ export function createBadkaasdorp(g) {
     for (const [x, z] of [[1911, 730], [1945, 746], [1213, 696], [1250, 712], [1212, 941], [1192, 926]]) put(x, z, 1, (K) => { K.cyl(0.07, 0.09, 3.4, 0x3a4a44, x, 1.7, z, 8); K.box(0.36, 1.05, 0.36, 0x1a1c1e, x, 3.3, z); for (const [y, c] of [[3.62, 0x4a1a1a], [3.3, 0xffb020], [2.98, 0x1a3a22]]) for (const s of [-1, 1]) { K.box(0.2, 0.2, 0.05, c, x, y, z + s * 0.19); K.box(0.05, 0.2, 0.2, c, x + s * 0.19, y, z); } });
     // the old trees and the pond by the snelweg, the paving in front of the shops, the park beyond the crossing road
     put(1822, 645, 40, (K) => { K.geo(new THREE.CylinderGeometry(1, 1, 0.02, 22), 0x6a9048, 1822, 0.014, 645, 0, 0, 0, 36, 1, 11); K.geo(new THREE.CylinderGeometry(1, 1, 0.02, 22), 0x5a8a9a, 1822, 0.03, 645, 0, 0, 0, 30, 1, 7.5); for (let i = 0; i < 6; i++) tree(K, 1792 + i * 12, 656 + (i % 2) * 3, 9 + (i % 3) * 2, 3, i); }); rects.push([1794, 1850, 639, 652]);
-    put(1908, 690, 30, (K) => K.box(12, 0.03, 60, 0xb0aaa0, 1908, 0.014, 689)); put(1684, 696, 75, (K) => K.box(146, 0.03, 14, 0xb8b0a4, 1684, 0.013, 695, T6));
+    
     put(2200, 730, 40, (K) => { for (let i = 0; i < 7; i++) tree(K, 2182 + (i % 3) * 13, 690 + i * 14, 9 + (i % 3) * 2, 3.2, i); K.geo(new THREE.CylinderGeometry(1, 1, 0.02, 20), 0x5a8a9a, 2206, 0.03, 745, 0, 0, 0, 9, 1, 26); });
     // the S109's viaduct over the A9 is up, of course
     barriers(K, 1216, 668, 1244, 668); barriers(K, 1218, 641, 1244, 641);
@@ -217,7 +216,7 @@ export function createBadkaasdorp(g) {
     board([['KAASHART P ↑', 60, Y], ['S108 · A9 ↑', 46]], 3.6, 1.6, 1262, 2.7, 714, -Math.PI / 2); board([['KAASHART →', 60, Y], ['S109 afgesloten ↑', 40]], 3.6, 1.6, 1236, 2.7, 748, 0); board([['S109 → A10', 60, Y], ['Ring Amsterkaas', 40]], 3.8, 1.6, 1243.5, 2.8, 1218, Math.PI);
     board([['S109', 60, Y], ['A10 ←', 46], ['KAASHART →', 46]], 3.4, 2, 1258, 2.9, 935, Math.PI / 2); board([['S108', 60, Y], ['A10 →', 46], ['A9 · KAASHART ←', 46]], 3.4, 2, 1978, 2.9, 1000, -Math.PI / 2);
     board([['P', 96], ['KAASHART', 40, Y]], 1.8, 2.2, 1806, 2.8, 729, Math.PI, '#1a52b8'); board([['P garage', 60], ['← 412 vrij', 44, Y]], 2.6, 1.6, 1856.5, 2.6, 730.8, -Math.PI / 2, '#1a52b8');
-    const big = (w, h, x, y, z, ry) => sign([['KAASHART', 96, '#ffffff'], ['winkelcentrum', 48, Y]], w, h, x, y, z, ry, '#b8441e'); big(13, 4, 1884, 15.6, 661.6, Math.PI); big(13, 4, 1902.4, 15.6, 680, Math.PI / 2); { const f = frame(BLOCKS[0]), [x, z] = f.at(73, -1.6), [x2, z2] = f.at(20, -0.3); big(16, 4.8, x, 13.6, z, Math.PI + T6); big(11, 3.4, x2, 11.6, z2, Math.PI + T6); } { const [x, z] = frame(BLOCKS[2]).at(63, -0.4); big(12, 3.6, x, 10.6, z, Math.PI + T6); } { const [x, z] = frame(GAR).at(GAR.w - 2.5, 0); sign([['P', 96]], 3, 3, x, 11, z + 8.2, Math.PI + T6, '#1a52b8'); }
+    for (const m of mall.build(put, { H1: BLOCKS[0], H2: BLOCKS[2], H3: BLOCKS[3], GAR, LOT })) { grp.add(m); fronts.push(m); } // KAASHART's fronts, its square and its flags
     tick(0, { x: 1978, z: 640, h: 0, v: 0 }, true); return grp;
   }
 
@@ -250,6 +249,7 @@ export function createBadkaasdorp(g) {
     if (job) { job.b.steps[job.i++](); if (job.i >= job.n) { done(job); job = null; } }
     else { let best = null, bd = 235; for (const c of chunks.values()) { if (c.mesh) continue; const d = dist(c); if (d < bd) { bd = d; best = c; } } if (best) { best.busy = true; job = make(best, 5); } } // one block at a time, a slice a frame
     for (const c of chunks.values()) if (c.mesh) { const d = dist(c); c.mesh.visible = d < 215; if (d > 420) { c.mesh.removeFromParent(); c.mesh.geometry.dispose(); c.mesh = null; } }
+    for (const m of fronts) { const q = m.geometry.boundingSphere; m.visible = Math.hypot(q.center.x - B.x, q.center.z - B.z) - q.radius < 215; }
     if (Math.hypot(B.x - bx, B.z - bz) > 8) { bx = B.x; bz = B.z; const near = []; for (const r of rects) { const d = Math.max(r[0] - bx, bx - r[1], r[2] - bz, bz - r[3]); if (d < 45) near.push([d, r]); } near.sort((a, b) => a[0] - b[0]); bank.forEach((q, i) => { const r = near[i] ? near[i][1] : [9e5, 9e5 + 1, 9e5, 9e5 + 1]; q.minx = r[0]; q.maxx = r[1]; q.minz = r[2]; q.maxz = r[3]; }); }
     if (dt && B.z > 612) traffic(dt, B); else if (fleet) for (const c of fleet) { c.on = false; c.m.visible = false; }
   }
