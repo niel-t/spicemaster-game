@@ -25,7 +25,8 @@ const JOINT_AREA = { nosh: ['joppiehaven', 'frikandelhaven', 'havermelkhaven', '
 const KG_COST = 2; // W per kg of blend mixed: stukloon, blue bags, power
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
-// deps: state, econ, garage, loods(), naam(), woning(), crew, rank(), addMoney(n, el), toast(t, txt, s), tip(k), save(), eligible(), dayName(d)
+// deps: state, econ, garage, loods(), naam(), woning(), crew, rank(), addMoney(n, el, post), toast(t, txt, s), tip(k), save(), eligible(), dayName(d),
+//       kas (js/kasboek.js: the Kaasbank statement; the bills are booked on it line by line, and the toasts say how the week went)
 export function createBills(deps) {
   const { state, econ } = deps;
   function ensure() {
@@ -70,8 +71,10 @@ export function createBills(deps) {
     if (!deps.eligible || !deps.eligible()) { b.from = null; return; }
     if (!b.from) { b.from = d; b.week = weekOf(d); b.fuel = 0; b.kg = 0; return; } // the clock starts once the business does
     b.kg += (econ.ensure().lastMix || {}).kg || 0; // last night's mix goes on this week's stukloon (T2)
+    if (deps.kas) { const y = deps.kas.dayTotals(d - 1); if (y.in || y.out) note(`Kaasbank, day ${d - 1}: +${fmt(y.in)} in, −${fmt(y.out)} out. Balance ${fmt(state.money)}.`); } // yesterday on the statement, on the Dagrapport
     if (b.debt.length && state.money >= debtSum()) payDebt(null, true); // the bank collects open bills the first morning it covers them, before the incasso and the new week (playtest 2026-12-10 B3: week 10 still open on day 144 with W 298k)
     for (const x of b.debt) if (!x.late && weekOf(d) > x.week + 1) { x.late = true; x.total = Math.round(x.total * 1.1 / 5) * 5; } // another week unpaid: incasso
+    if ((d - 1) % 7 === 6 && d - b.from >= 6 && deps.kas) { const f = deps.kas.forecast(); if (f && f.short) { note(`Tomorrow's bills: about ${fmt(f.take)}. You have ${fmt(state.money)}: ${fmt(-f.after)} short.`, true); if (deps.toast) deps.toast('MORGEN REKENINGEN', `Maandag the bank takes about ${fmt(f.take)} for the week's bills${f.owe ? ' and the open ones' : ''}. You have ${fmt(state.money)}: <b>${fmt(-f.after)} short</b>. Sell today, or the Naknikim go unpaid. <i>(My Wilders on the PC)</i>`, 6); } } // Zondag: a warning while there is still a day to sell
     if ((d - 1) % 7 !== 0 || weekOf(d) <= (b.week || 0)) return;
     const wk = weekOf(d) - 1; b.week = weekOf(d);
     const list = items(), sum = total(list); b.fuel = 0; b.kg = 0; b.park = [];
@@ -82,8 +85,9 @@ export function createBills(deps) {
     }
     if (!sum) return;
     if (state.money >= sum) {
-      deps.addMoney(-sum); b.last = { week: wk, total: sum, items: list, paid: true }; note(`Weekrekeningen week ${wk}: −${fmt(sum)}, paid.`);
-      if (deps.toast) deps.toast('WEEKREKENINGEN BETAALD', `${list.map((x) => `${x.label} ${fmt(x.amt)}`).join(' · ')}. Total −${fmt(sum)}.`, 5);
+      deps.addMoney(-sum, null, { p: 'rekening', items: list.map((x) => ({ label: `${x.label} · week ${wk}`, amt: x.amt })) }); b.last = { week: wk, total: sum, items: list, paid: true }; note(`Weekrekeningen week ${wk}: −${fmt(sum)}, paid.`);
+      const wl = deps.kas ? deps.kas.weekLine(wk, sum) : ''; if (wl) note(wl);
+      if (deps.toast) deps.toast('WEEKREKENINGEN BETAALD', `${list.map((x) => `${x.label} ${fmt(x.amt)}`).join(' · ')}. Total −${fmt(sum)}.${wl ? `<br>${wl} Balance now ${fmt(state.money)}.` : ''}`, 6);
     } else {
       b.debt.push({ week: wk, total: sum, items: list, late: false }); b.last = { week: wk, total: sum, items: list, paid: false }; note(`Weekrekeningen week ${wk}: ${fmt(sum)} not paid, short on Wilders. The bank takes it the first morning you have it.`, true);
       sulk();
@@ -98,7 +102,7 @@ export function createBills(deps) {
     const b = ensure(), sum = debtSum(); if (!sum) return true;
     if (state.money < sum) { if (deps.toast) deps.toast('REKENINGEN', `You need ${fmt(sum)} to clear the open bills.`, 2.5); return false; }
     const wks = b.debt.map((x) => x.week).join(', ');
-    deps.addMoney(-sum, el); b.debt = []; if (b.last && b.last.paid === false) b.last.paid = true;
+    deps.addMoney(-sum, el, { p: 'rekening', items: b.debt.map((x) => ({ label: `Open bills week ${x.week}${x.late ? ' + 10% incasso' : ''}`, amt: x.total })) }); b.debt = []; if (b.last && b.last.paid === false) b.last.paid = true;
     if (deps.crew) for (const m of deps.crew.ensure()) m.mood = Math.min(100, (m.mood | 0) + 15);
     if (auto) note(`Open bills (week ${wks}) collected: −${fmt(sum)}.`);
     if (deps.toast) deps.toast('REKENINGEN BETAALD', `${auto ? `The bank collected the open bills (week ${wks}): ` : ''}−${fmt(sum)}. The gemeente is quiet again and the Naknikim count their money twice.`, auto ? 5 : 3.5);
@@ -115,6 +119,7 @@ export function createBills(deps) {
     const on = !!(deps.eligible && deps.eligible());
     const row = (x) => `<tr><td><b>${x.label}</b><br><small>${x.note}</small></td><td style="text-align:right">${fmt(x.amt)}</td></tr>`;
     let h = `<div class="well"><b>Weekrekeningen</b> · paid every <b>Maandag</b> morning from your Wilders. ${on ? `Next: <b>day ${nextMonday()}</b>${deps.dayName ? ` (${deps.dayName(nextMonday())})` : ''}.` : 'They start once the mixing table is running.'}${rentMult() < 1 ? ` <small>Starter discount on rent: ${Math.round((1 - rentMult()) * 100)}% while you're a ${rentMult() < 0.7 ? 'Hulpje' : 'Mengmeester'}.</small>` : ''}</div>`;
+    if (deps.kas) h += deps.kas.billsHTML(); // the balance, what Maandag leaves of it, and last week against its income
     if (owe) h += `<div class="well" style="margin-top:8px;background:#fff0f0"><b style="color:#a00">Open: ${fmt(owe)}</b> ${b.debt.map((d) => `(week ${d.week}${d.late ? ', +10% incasso' : ''})`).join(' ')}. <small>Unpaid Naknikim are grumpy and nap at the table.</small> <button class="b95" data-billpay="1">Pay ${fmt(owe)}</button></div>`;
     h += `<table class="list" style="margin-top:8px"><tr><th>This week so far</th><th style="text-align:right">Bill</th></tr>${now.map(row).join('') || '<tr><td colspan="2"><small>Nothing yet.</small></td></tr>'}<tr><td><b>Total on Maandag</b></td><td style="text-align:right"><b>${fmt(sum)}</b></td></tr></table>`;
     if (b.last) h += `<div class="well" style="margin-top:8px"><small>Last week (${b.last.week}): ${fmt(b.last.total)} · ${b.last.paid === 'pa' ? 'paid by Pa' : b.last.paid ? 'paid' : '<b style="color:#a00">not paid</b>'}</small></div>`;

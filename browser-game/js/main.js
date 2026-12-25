@@ -79,6 +79,7 @@ import { STYLE_OF } from './mapstyle.js'; // one look for every map (2026-12-06)
 import { createPlattegrond } from './plattegrond.js'; // the big district map with every venue, by colour // the other districts as open streets, at the end of the snelweg
 import { createRoam, CROSS, KRING, ROT_Z, KOMIJN_RING, BZ, YARD_GATE } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
 import { createVerhaal } from './verhaal.js'; // story mode: the main storyline De Gouden Mix, chapter cards, side quests (Zijklussen)
+import { createKasboek } from './kasboek.js'; // the Kaasbank statement: every Wilder in or out with its post (My Wilders, Rekeningen, Overzicht Geld)
 import { createHub } from './hub.js'; // Overzicht (Tab), the day strip, where the Wilders went, NEW cards, route arrow
 import { createVandaag } from './vandaag.js'; // Shooki's three goals for today
 import { createBuurtRep } from './buurtrep.js'; // what each neighbourhood thinks of Eddy
@@ -2133,11 +2134,16 @@ function toastClear() {
   T.style.removeProperty('left'); T.style.removeProperty('top');
   if (k) T.style.setProperty(k[0] === 'l' ? 'left' : 'top', k.slice(1) + 'px', 'important');
 }
-function showToast(big, small, t) { if (hub) hub.noteToast(big); ui.toast.innerHTML = big + (small ? `<small>${small}</small>` : ''); ui.toast.style.display = 'block'; ui.toast.dataset.inWin = document.body.classList.contains('ui-modal') ? '1' : ''; /* fired from inside a window (a PC button's result): it stays visible there (js/mobileui.js) */ toastT = t; toastAt = performance.now(); toastLong = t >= 4; }
-function addMoney(n, fromEl) {
+function showToast(big, small, t) { kas.noteToast(big); ui.toast.innerHTML = big + (small ? `<small>${small}</small>` : ''); ui.toast.style.display = 'block'; ui.toast.dataset.inWin = document.body.classList.contains('ui-modal') ? '1' : ''; /* fired from inside a window (a PC button's result): it stays visible there (js/mobileui.js) */ toastT = t; toastAt = performance.now(); toastLong = t >= 4; }
+// post: the Kaasbank post (js/kasboek.js POSTS) this change is booked under; the modules get theirs from mny() below.
+// { p, items: [{ label, amt }] } books one line per item (the Maandag bills).
+const kas = createKasboek({ state, day: () => ((state.econ && state.econ.day) | 0) || 1, bills: () => bills, guess: () => (state.inPC && pcTab ? (icons.find(([id]) => id === pcTab) || [, , ''])[2] : '') });  // else the row shows its post
+const mny = (inP, outP) => (n, el, p) => addMoney(n, el, p || (n >= 0 ? inP : outP)); // a module's addMoney with its own posts
+function addMoney(n, fromEl, post) {
   if (stats) stats.money(n);
-  if (hub) hub.noteMoney(n, fromEl && fromEl.textContent ? fromEl.textContent.replace(/\s+/g, ' ').replace(/\(.*$/, '').trim().slice(0, 40) : (state.inPC && pcTab && $('pc').style.display === 'block' ? (icons.find(([id]) => id === pcTab) || [, , ''])[2] : ''));
-  state.money += n; beep(880, 0.08); setTimeout(() => beep(1320, 0.1), 90);
+  const why = fromEl && fromEl.textContent ? fromEl.textContent.replace(/\s+/g, ' ').replace(/\(.*$/, '').trim().slice(0, 40) : (state.inPC && pcTab && $('pc').style.display === 'block' ? (icons.find(([id]) => id === pcTab) || [, , ''])[2] : '');
+  if (post && typeof post === 'object' && Array.isArray(post.items)) { let b = state.money; for (const x of post.items) { b -= x.amt; kas.add(-x.amt, post.p, x.label, b); } }
+  state.money += n; if (!(post && typeof post === 'object')) kas.add(n, post, why); beep(880, 0.08); setTimeout(() => beep(1320, 0.1), 90);
   const f = document.createElement('div'); f.className = 'fly'; f.textContent = (n >= 0 ? '+W ' : '-W ') + Math.abs(n);
   const r = fromEl ? fromEl.getBoundingClientRect() : { left: innerWidth - 220, top: 70 };
   f.style.left = r.left + 'px'; f.style.top = r.top + 'px'; document.body.appendChild(f);
@@ -2203,11 +2209,11 @@ let blokaas = null; // js/blokaas.js, set up after the activists
 let vbel = null; // js/voorraadbel.js: low-stock calls from the Naknikim
 let npcs = null; // js/npcs.js, set up once the street and the mission engine exist
 let phone = null; // js/phone.js, Hakan's kipkraud calls
-const econ = createEconomy({ kaping: (j) => kapingGo(j), crew: () => crew, tender: (ph, rows) => (contracten ? contracten.deliver(ph, rows) : 0), tenderKg: () => (contracten ? contracten.wantKg() : null), reportExtra: () => { crew.catchUp(); return crew.rotaHTML() + (contracten ? contracten.reportHTML() : ''); }, /* the rest rota's line (js/crew.js, playtest 2026-12-11 T8) */ temps: () => (contracten ? contracten.temps() : 0), onMixed: (m) => (potjes ? potjes.preFill(m) : null), regularsKg: () => (stam ? stam.expectKg() : null), repair: () => (stations ? stations.repair() : null), inkoopLine: () => (stations ? stations.inkoopLine() : null), onUnlock: (o) => onUnlock(o), onKg: (kg) => { if (top10) top10.sold(kg); }, onBuy: (id, kg) => { if (blokaas) blokaas.onOrder(id, kg); }, wacht: (cid, g) => (brep ? brep.wacht(cid, g) : null), onSale: (cid, ok) => brep && brep.sale(cid, ok), onGroup: (n, ok) => brep && brep.group(n, ok), sellBias: (cid) => (brep ? brep.sellBias(cid) : 1) * (blokaas ? blokaas.sellBias(cid) : 1) * (top10 ? top10.sellBias() : 1), groupBias: (n) => (brep ? brep.groupBias(n) : 1), heatBias: (f) => (brep ? brep.heatBias(f) : 0), homeCrew: () => (Array.isArray(state.crew) ? state.crew : []).filter((m, i) => m && !m.away && !(naknikim[i] && naknikim[i].userData.jar)).map((m) => ({ tempo: m.tempo, skill: m.skill, nap: m.mood < 25 })), /* the vullers at the jar line (js/potjes.js) don't mix bulk */ helpKg: () => (prod ? prod.helpKg() : 0), boost: () => { const b = loods ? loods.boost() : {}; if (woning && woning.hokStorage()) b.cap = (b.cap || 0) + 80; return b; }, state, addMoney, toast, tip: (k) => { tips.show(k); if (k === 'order' && vandaag) vandaag.note('order'); }, endDay: () => endDay(), onPlan: () => { updateObjective(); }, spoed: (j, el) => (spoed ? spoed.offer(j, el) : null), holdArrivals: () => !!goederen && state.step === 'free' && !(state.tut && !state.tut.done), onDay: (d) => { if (cjibPost) cjibPost.onDay(d); if (stations) stations.onDay(d); if (klok) klok.newDay(); if (goederen) goederen.onDay(d); if (spoed) spoed.onDay(d); if (brep) brep.onDay(d); if (bills) { bills.onDay(d); if (stats && (d - 1) % 7 === 0 && state.bills.last && state.bills.last.paid === true && state.bills.last.week === bills.weekOf(d) - 1) stats.add('billsPaid'); } if (winkels) winkels.onDay(d); if (binnen) binnen.onDay(d); if (stam) stam.onDay(d); if (top10) top10.onDay(d); if (potjes) potjes.onDay(d); if (contracten) contracten.onDay(d); if (naam) naam.onDay(d); if (stats) stats.onDay(d); if (tegenzet) tegenzet.onDay(d); if (ui.obj) updateObjective(); }, reportTop: () => (tegenzet ? tegenzet.cardHTML() : ''), reportTopBind: (b, rr) => { if (tegenzet) tegenzet.bind(b, rr); }, daily: () => { const d = dailyChallenge(); return d && { date: d.date, name: JOINTS.find(([, id]) => id === d.id)[0], mod: mission.REMIX_MODS[d.remix.mod].name, best: state.daily && state.daily.date === d.date ? state.daily.best : 0 }; }, save: () => writeSave(), siege: true, away: () => { const cr = Array.isArray(state.crew) ? state.crew : []; let n = cr.filter((c, i) => c && c.away && !(naknikim[i] && naknikim[i].userData.jar)).length; for (const m of naknikim) if (m.userData.jar) n++; return n; }, /* away on errands, and the vullers at the jar line (js/potjes.js), don't mix bulk */ extraJobs: () => (state.ws && state.ws.pc && state.ws.pc.ram ? 1 : 0), joints: () => ['schmatzel', ...JOINTS.filter(([, id]) => owns(id)).map(([, id]) => id)], discount: () => d1Owned() * 0.03 + (state.district1 ? 0.06 : 0),
+const econ = createEconomy({ kaping: (j) => kapingGo(j), crew: () => crew, tender: (ph, rows) => (contracten ? contracten.deliver(ph, rows) : 0), tenderKg: () => (contracten ? contracten.wantKg() : null), reportExtra: () => { crew.catchUp(); return crew.rotaHTML() + (contracten ? contracten.reportHTML() : ''); }, /* the rest rota's line (js/crew.js, playtest 2026-12-11 T8) */ temps: () => (contracten ? contracten.temps() : 0), onMixed: (m) => (potjes ? potjes.preFill(m) : null), regularsKg: () => (stam ? stam.expectKg() : null), repair: () => (stations ? stations.repair() : null), inkoopLine: () => (stations ? stations.inkoopLine() : null), onUnlock: (o) => onUnlock(o), onKg: (kg) => { if (top10) top10.sold(kg); }, onBuy: (id, kg) => { if (blokaas) blokaas.onOrder(id, kg); }, wacht: (cid, g) => (brep ? brep.wacht(cid, g) : null), onSale: (cid, ok) => brep && brep.sale(cid, ok), onGroup: (n, ok) => brep && brep.group(n, ok), sellBias: (cid) => (brep ? brep.sellBias(cid) : 1) * (blokaas ? blokaas.sellBias(cid) : 1) * (top10 ? top10.sellBias() : 1), groupBias: (n) => (brep ? brep.groupBias(n) : 1), heatBias: (f) => (brep ? brep.heatBias(f) : 0), homeCrew: () => (Array.isArray(state.crew) ? state.crew : []).filter((m, i) => m && !m.away && !(naknikim[i] && naknikim[i].userData.jar)).map((m) => ({ tempo: m.tempo, skill: m.skill, nap: m.mood < 25 })), /* the vullers at the jar line (js/potjes.js) don't mix bulk */ helpKg: () => (prod ? prod.helpKg() : 0), boost: () => { const b = loods ? loods.boost() : {}; if (woning && woning.hokStorage()) b.cap = (b.cap || 0) + 80; return b; }, state, addMoney: mny('verkoop', 'inkoop'), toast, tip: (k) => { tips.show(k); if (k === 'order' && vandaag) vandaag.note('order'); }, endDay: () => endDay(), onPlan: () => { updateObjective(); }, spoed: (j, el) => (spoed ? spoed.offer(j, el) : null), holdArrivals: () => !!goederen && state.step === 'free' && !(state.tut && !state.tut.done), onDay: (d) => { if (cjibPost) cjibPost.onDay(d); if (stations) stations.onDay(d); if (klok) klok.newDay(); if (goederen) goederen.onDay(d); if (spoed) spoed.onDay(d); if (brep) brep.onDay(d); if (bills) { bills.onDay(d); if (stats && (d - 1) % 7 === 0 && state.bills.last && state.bills.last.paid === true && state.bills.last.week === bills.weekOf(d) - 1) stats.add('billsPaid'); } if (winkels) winkels.onDay(d); if (binnen) binnen.onDay(d); if (stam) stam.onDay(d); if (top10) top10.onDay(d); if (potjes) potjes.onDay(d); if (contracten) contracten.onDay(d); if (naam) naam.onDay(d); if (stats) stats.onDay(d); if (tegenzet) tegenzet.onDay(d); if (ui.obj) updateObjective(); }, reportTop: () => (tegenzet ? tegenzet.cardHTML() : ''), reportTopBind: (b, rr) => { if (tegenzet) tegenzet.bind(b, rr); }, daily: () => { const d = dailyChallenge(); return d && { date: d.date, name: JOINTS.find(([, id]) => id === d.id)[0], mod: mission.REMIX_MODS[d.remix.mod].name, best: state.daily && state.daily.date === d.date ? state.daily.best : 0 }; }, save: () => writeSave(), siege: true, away: () => { const cr = Array.isArray(state.crew) ? state.crew : []; let n = cr.filter((c, i) => c && c.away && !(naknikim[i] && naknikim[i].userData.jar)).length; for (const m of naknikim) if (m.userData.jar) n++; return n; }, /* away on errands, and the vullers at the jar line (js/potjes.js), don't mix bulk */ extraJobs: () => (state.ws && state.ws.pc && state.ws.pc.ram ? 1 : 0), joints: () => ['schmatzel', ...JOINTS.filter(([, id]) => owns(id)).map(([, id]) => id)], discount: () => d1Owned() * 0.03 + (state.district1 ? 0.06 : 0),
   demand: (d) => (world ? world.demand(d) : 1), priceBias: (id, d) => (world ? world.priceBias(id, d) : 1), truckLate: (d) => !!(world && world.truckLate(d)), weatherName: () => (world ? world.weather().name : 'Bad weather'), // Kaasland leeft (js/kaasweer.js)
   dayLine: () => (world ? `${world.weather().icon} ${world.cal().wdName}, ${world.weather().name.toLowerCase()} ${world.weather().temp}°${world.cal().holi ? `, ${world.cal().holi.name}` : ''}. ` : ''),
   onSiege: (win, sg) => { if (tegenzet) tegenzet.siege(win, sg); }, onRaid: (r) => { if (tegenzet) tegenzet.raid(r); if (world) world.note('raid', { id: r.id, name: (JOINTS.find(([, id]) => id === r.id) || [r.id])[0], grade: r.grade, remix: !!r.remix }); }, onStrikes: (s) => { if (world) world.note('strike', { text: s.join(' ') }); } });
-tegenzet = createTegenzet({ state, econ, addMoney, toast, save: () => writeSave(), crew: () => crew, leave: (name) => crewLeave(name), /* Weggekaapt: one named Naknik goes, the figures re-spawn on their spots (as dropTemps) */ joints: () => JOINTS.filter(([, id]) => owns(id)).map(([, id]) => id), jointName: (id) => (JOINTS.find(([, j]) => j === id) || [id])[0], weekday: (d) => (world ? world.cal(d).wd : -1), note: (k, d) => { if (world) world.note(k, d); },
+tegenzet = createTegenzet({ state, econ, addMoney: mny('buit', 'bende'), toast, save: () => writeSave(), crew: () => crew, leave: (name) => crewLeave(name), /* Weggekaapt: one named Naknik goes, the figures re-spawn on their spots (as dropTemps) */ joints: () => JOINTS.filter(([, id]) => owns(id)).map(([, id]) => id), jointName: (id) => (JOINTS.find(([, j]) => j === id) || [id])[0], weekday: (d) => (world ? world.cal(d).wd : -1), note: (k, d) => { if (world) world.note(k, d); },
   hold: () => !!econ.siegeDue() || !!(verhaal && verhaal.isOpen()), way: (id) => { if (raidBlock()) { toast('NOT TODAY', `${raidBlock()} ${econ.NEXT_DAY}`, 4); return; } closePC(); wayToJoint(id); } }); // the Dagrapport's Raid button: the route, as the map's Wijs de weg
 brep = createBuurtRep({ state, econ, toast, save: () => writeSave() });
 const haggle = createHaggle({ onDeal: (who, how) => (how === 'deal' && stats && stats.add('haggles'), how === 'deal' && vandaag && vandaag.note('haggle'), brep.add('kade', how === 'caught' ? -3 : 1, how === 'caught' ? `caught telling ${who} a story` : null)), state, day: () => econ.ensure().day, toast, beep, save: () => writeSave() });
@@ -2216,7 +2222,7 @@ ffocus = createFightFocus({ state });
 const RAID_TIPS = ['mission', 'shield', 'remix', 'heist', 'siege', 'nv', 'nade', 'plate', 'park', 'parking', 'clamp']; // tips that belong in a raid; the rest wait until Eddy is back on the street
 const tips = createTips({ state, beep, save: () => writeSave(), held: (k) => !!(guide && guide.on() && guide.script && GUIDE_TIPS.includes(k)), busy: () => !!(guide && guide.showing()), hold: (k) => { try { return !!(ffocus && ffocus.on && k !== 'mission' && k !== 'shield') || /* the first raid's controls come before the fight, not after it (gameplay audit G4) */ !!(mission.active && !RAID_TIPS.includes(k)) || !!(oofDrive.active && oofDrive.pol.on) || (k === 'drive' && !oofDrive.active); } catch (e) { return false; } }, noKrant: () => !UNLOCK.krant.ok(), away: () => { try { return !!(state.inDialogue || choiceOpen || (mission.invOpen && mission.invOpen()) || (hub && hub.isOpen())); } catch (e) { return false; } } }); // a dialogue or choice is up, or the Inventory / Overzicht (the tip opened over them: playtest U5): the tip card waits (choiceOpen is declared further down)
 const tutorial = createTutorial({ state, econ, toast, beep, save: () => writeSave(), dialogue, choice, objective: () => updateObjective(), guided: () => !!(guide && guide.on()), refresh: () => { if (state.inPC && pcMode === 'pc' && $('pc').style.display === 'block') renderPC(); } });
-const stall = createSpiceStall({ state, econ, haggle, addMoney, toast, save: () => writeSave() });
+const stall = createSpiceStall({ state, econ, haggle, addMoney: mny('verkoop', 'inkoop'), toast, save: () => writeSave() });
 const rankNow = () => econ.rank().i; // the story-gated rank (T1 A3): every rank gate reads this one
 // the slow hustle: the new PC tabs open along the way, not all at the start
 const UNLOCK = {
@@ -2242,15 +2248,15 @@ const LATER = {
 };
 const onDesk = (id) => !LATER[id] || !!state.ngp || (Array.isArray(state.seenTabs) && state.seenTabs.includes(id)) || LATER[id]();
 const canDo = (k) => (k === 'rank1' ? rankNow() >= 1 : k === 'heist' ? !!(state.heists && state.heists.done && state.heists.done.tutorial) : UNLOCK[k] ? UNLOCK[k].ok() : true);
-const ws = createWorkshop({ actOpen: (n) => actOpen(n), rank: rankNow, state, econ, addMoney, toast, beep, haggle, save: () => writeSave() });
+const ws = createWorkshop({ actOpen: (n) => actOpen(n), rank: rankNow, state, econ, addMoney: mny('handel', 'loods'), toast, beep, haggle, save: () => writeSave() });
 const actOpen = (n) => (n === 2 ? econ.feat('a2parts') : n === 3 ? econ.feat('a3parts') : true); // per-act extras: a first joint in that act (milestones a2in / a3in, js/economy.js)
 const actNights = (f) => (f === 'noshgey' ? econ.feat('a2nights') : f === 'abdavissies' ? econ.feat('a3nights') : true); // their night targets and sieges: halfway through the act
-const garage = createGarage({ books: () => henk, bills: () => bills, tip: (k) => tips.show(k), actOpen, rank: rankNow, state, econ, addMoney, toast, save: () => writeSave(), onPaint: (c) => paintVan(c), phone: () => phone, livery: () => liveryNow() });
-const crew = createCrew({ can: canDo, state, econ, ws, addMoney, toast, save: () => writeSave() });
-bills = createBills({ naam: () => naam, state, econ, garage, crew, loods: () => loods, woning: () => woning, rank: () => rankNow(), addMoney, toast, tip: (k) => tips.show(k), save: () => writeSave(),
+const garage = createGarage({ books: () => henk, bills: () => bills, tip: (k) => tips.show(k), actOpen, rank: rankNow, state, econ, addMoney: mny('overig', 'auto'), toast, save: () => writeSave(), onPaint: (c) => paintVan(c), phone: () => phone, livery: () => liveryNow() });
+const crew = createCrew({ can: canDo, state, econ, ws, addMoney: mny('overig', 'personeel'), toast, save: () => writeSave() });
+bills = createBills({ kas, naam: () => naam, state, econ, garage, crew, loods: () => loods, woning: () => woning, rank: () => rankNow(), addMoney: mny('overig', 'rekening'), toast, tip: (k) => tips.show(k), save: () => writeSave(),
   eligible: () => !!state.table && state.step === 'free' && !tutorial.active(), dayName: (d) => (world ? world.cal(d).wdName : '') });
-naam = createNaam({ state, econ, rank: () => rankNow(), addMoney, toast, beep, save: () => writeSave(), endCard: (c) => verhaal && verhaal.chapterCard(null, null, c), fact: (k, d) => world && world.note(k, d) }); // endCard: the Nalatenschap ending (T1 B1); fact: the Kaasland fonds in the Krant (P5)
-const heists = createHeists({ covered: () => transit.busy, nightsOpen: (f) => actNights(f), extraTarget: () => (blokaas ? blokaas.heistTarget() : null), rank: rankNow, state, econ, garage, addMoney, toast, save: () => writeSave(), closePC: () => closePC(),
+naam = createNaam({ state, econ, rank: () => rankNow(), addMoney: mny('overig', 'naam'), toast, beep, save: () => writeSave(), endCard: (c) => verhaal && verhaal.chapterCard(null, null, c), fact: (k, d) => world && world.note(k, d) }); // endCard: the Nalatenschap ending (T1 B1); fact: the Kaasland fonds in the Krant (P5)
+const heists = createHeists({ covered: () => transit.busy, nightsOpen: (f) => actNights(f), extraTarget: () => (blokaas ? blokaas.heistTarget() : null), rank: rankNow, state, econ, garage, addMoney: mny('buit', 'wapens'), toast, save: () => writeSave(), closePC: () => closePC(),
   levels: () => JOINTS.map(([name, id, , ok]) => ({ id, name, faction: NOSH.some((j) => j[1] === id) ? 'noshgey' : ABD.some((j) => j[1] === id) ? 'abdavissies' : PARA.some((j) => j[1] === id) ? 'paravim' : 'lampas', owned: owns(id), unlocked: typeof ok === 'function' ? !!ok() : id === 'spekbuurt' || owns('spekbuurt') })),
   go: function heistGo(id, h) { // drive there first, park round the corner, then the night begins
     if (mission.active || tripOn()) return; if (!econ.canRaid()) { raidRefused(); return; }
@@ -2331,7 +2337,7 @@ function renderPCInner() {
     if (state.table) h += econ.machinesHTML(); // Dad's old trade: machines for the joints
     body.innerHTML = h; econ.machinesBind(body, renderPC);
     body.querySelectorAll('[data-sell]').forEach((b) => b.onclick = () => sellItem(b.dataset.sell, b));
-    const sl = $('sellLoot'); if (sl) sl.onclick = () => { addMoney(state.loot * LOOT_PRICE, sl); toast('SOLD', `${state.loot} crate(s) of Lampas spice. Kees doesn't ask questions.`, 2); state.loot = 0; writeSave(); renderPC(); };
+    const sl = $('sellLoot'); if (sl) sl.onclick = () => { addMoney(state.loot * LOOT_PRICE, sl, 'buit'); toast('SOLD', `${state.loot} crate(s) of Lampas spice. Kees doesn't ask questions.`, 2); state.loot = 0; writeSave(); renderPC(); };
   } else if (pcTab === 'hire') {
     title.textContent = 'Naknik Uitzendbureau · "They get it done. Mostly."';
     body.innerHTML = (stations ? stations.hireHTML() : '') + (contracten && state.step === 'free' && (rankNow() >= 1 || !tutorial.active()) ? contracten.tempHTML() : '') + solli.html(); solli.bind(body, renderPC); if (stations) stations.bind(body, renderPC); if (contracten) contracten.tempBind(body, renderPC); /* no temps box (W 6.900) above Chapter 0's W 2.500 candidates or during the tour: rank 1 or the tour done (playtest 2026-12-11 D4) */ // Henk and Willem on top, then the day's candidates with a name, a face, stats and a work ethic (js/sollicitanten.js)
@@ -2403,7 +2409,7 @@ function renderPCInner() {
     title.textContent = 'Kaasdows Mediaspeler'; body.innerHTML = media.html(); media.bind(body);
   } else if (pcTab === 'bank') {
     title.textContent = 'My Wilders · Kaasbank';
-    body.innerHTML = `<div class="well">Balance: <b data-bal>${fmt(state.money)}</b><br>Mixing: <b>${econ.dayKg()} kg</b> a market day<br>Naknikim employed: <b>${(state.naknik || 0) + econ.whNaknik()}</b>${econ.whNaknik() ? ` (${state.naknik || 0} at home, ${econ.whNaknik()} at the Panden${((n) => (n ? `, ${n} of them waiting at shut Panden` : ''))(econ.whShut ? econ.whShut().reduce((a, w) => a + ((econ.ensure().wh[w.id] || {}).naknik || 0), 0) : 0)}; the Mengkamer counts who mixes tonight, without days off and guards)` : ''}<br>Market day: <b>${econ.ensure().day}</b> · Spice in stock: <b>${econ.stockTotal()} kg</b><br>Territories: <b>${1 + JOINTS.filter(([, id]) => owns(id)).length}</b> (Kipkruidenkwartier${JOINTS.filter(([, id]) => owns(id)).map(([n]) => ', ' + n).join('')})<br><br><i>"Whoever holds the spice, holds Kaasland." · Freddy Sr.</i></div>${econ.rankHTML()}${naam ? naam.html() : ''}${tegenzet ? tegenzet.bankHTML() : ''}${state.table ? econ.propertyHTML() : ''}`;  // employed: home and Panden, as the Mengkamer counts them (playtest 2026-12-12 P7)
+    body.innerHTML = `<div class="well">Balance: <b data-bal>${fmt(state.money)}</b><br>Mixing: <b>${econ.dayKg()} kg</b> a market day<br>Naknikim employed: <b>${(state.naknik || 0) + econ.whNaknik()}</b>${econ.whNaknik() ? ` (${state.naknik || 0} at home, ${econ.whNaknik()} at the Panden${((n) => (n ? `, ${n} of them waiting at shut Panden` : ''))(econ.whShut ? econ.whShut().reduce((a, w) => a + ((econ.ensure().wh[w.id] || {}).naknik || 0), 0) : 0)}; the Mengkamer counts who mixes tonight, without days off and guards)` : ''}<br>Market day: <b>${econ.ensure().day}</b> · Spice in stock: <b>${econ.stockTotal()} kg</b><br>Territories: <b>${1 + JOINTS.filter(([, id]) => owns(id)).length}</b> (Kipkruidenkwartier${JOINTS.filter(([, id]) => owns(id)).map(([n]) => ', ' + n).join('')})<br><br><i>"Whoever holds the spice, holds Kaasland." · Freddy Sr.</i></div>${kas.bankHTML()}${econ.rankHTML()}${naam ? naam.html() : ''}${tegenzet ? tegenzet.bankHTML() : ''}${state.table ? econ.propertyHTML() : ''}`;  // employed: home and Panden, as the Mengkamer counts them (playtest 2026-12-12 P7)
     econ.propertyBind(body, renderPC); if (naam) naam.bind(body, renderPC); if (tegenzet) tegenzet.bankBind(body, renderPC);
   }
 }
@@ -2449,7 +2455,7 @@ const ACT1_BONUS = 10000 * M;
 const FINALE_BONUS = 50000 * M;
 function checkFinale() { // De Gouden Mix is Eddy's: the end of the story, and New Game+ opens
   if (state.finale || !owns('goudenmolen') || (mission && mission.active)) return false;
-  state.finale = true; addMoney(FINALE_BONUS); if (verhaal) verhaal.closing('molen');
+  state.finale = true; addMoney(FINALE_BONUS, null, 'buit'); if (verhaal) verhaal.closing('molen');
   toast('DE GOUDEN MIX IS YOURS', `Kaasland is yours, jongen. Bonus: W ${FINALE_BONUS.toLocaleString('nl-NL')}. Thank you for playing Spice Master Eddy. New Game+ waits on the map, at De Gouden Molen.`, 12);
   [523, 659, 784, 1046, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'triangle', 0.07), i * 140));
   writeSave(); return true;
@@ -2467,7 +2473,7 @@ const paraNote = () => (state.paravim ? '<span style="color:#6ed36e">De Zandwijk
 const PARA_BONUS = 25000 * M;
 function checkPara() { // Kasbah al Gara has fallen: the Paravim are settled (no more Paravim heat), and they trade with Eddy now
   if (state.paravim || !owns('kasbahalgara') || (mission && mission.active)) return false;
-  state.paravim = true; addMoney(PARA_BONUS);
+  state.paravim = true; addMoney(PARA_BONUS, null, 'buit');
   toast('THE PARAVIM ARE SETTLED', `De Zandwijk is yours. Bonus: W ${PARA_BONUS.toLocaleString('nl-NL')}. The ledger proved it: Dad paid every shipment, Oom Gerrit kept the money for the last three. Ras al Gara swears at Gerrit now, not at you, and his men will be at De Gouden Molen. The Paravim caravans sell you ras el hanout, sumak, za’atar and harissa on the Kruidenbeurs: mix Woestijn Shoarma for the joints in De Zandwijk.`, 13);
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
@@ -2475,7 +2481,7 @@ function checkPara() { // Kasbah al Gara has fallen: the Paravim are settled (no
 const ACT3_BONUS = 20000 * M;
 function checkAct3() { // Kardemomdok has fallen: the Abdavissies are finished; De Abdavis's files point to De Gouden Molen
   if (state.act3 || !owns('kardemomdok') || (mission && mission.active)) return false;
-  state.act3 = true; addMoney(ACT3_BONUS); if (verhaal) verhaal.closing('abd'); econ.rankCheck(true); // banked rep: Spice Master lands today (T1 A3)
+  state.act3 = true; addMoney(ACT3_BONUS, null, 'buit'); if (verhaal) verhaal.closing('abd'); econ.rankCheck(true); // banked rep: Spice Master lands today (T1 A3)
   toast('THE ABDAVISSIES ARE FINISHED', `De Duistere Dokken are yours. Bonus: W ${ACT3_BONUS.toLocaleString('nl-NL')}. De Abdavis's files: he bought Dad's empire through the Lampas and the Noshgey, and the recipe was never his. It's in a windmill on an island in the river. Next: De Gouden Molen.`, 11);
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
@@ -2483,7 +2489,7 @@ function checkAct3() { // Kardemomdok has fallen: the Abdavissies are finished; 
 const ACT2_BONUS = 15000 * M;
 function checkAct2() { // the Commune has fallen: the Noshgey Kariot are finished, and Eddy holds his dad's first notebook page
   if (state.act2 || !owns('speltpolder') || (mission && mission.active)) return false;
-  state.act2 = true; addMoney(ACT2_BONUS); if (verhaal) verhaal.closing('nosh'); econ.rankCheck(true); // banked rep: Kruidenbaron lands today (T1 A3)
+  state.act2 = true; addMoney(ACT2_BONUS, null, 'buit'); if (verhaal) verhaal.closing('nosh'); econ.rankCheck(true); // banked rep: Kruidenbaron lands today (T1 A3)
   if (!state.rasCall && phone) { state.rasCall = 1; phone.callRas(); } // the Paravim want their money: De Zandwijk opens
   toast('THE NOSHGEY KARIOT ARE FINISHED', `Hipsterheuvel is yours. Bonus: W ${ACT2_BONUS.toLocaleString('nl-NL')}. In the chest: a page from Dad's notebook. "De Gouden Mix begint waar de schepen aanleggen." Next: the Abdavissies in De Duistere Dokken.`, 10);
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
@@ -2511,7 +2517,7 @@ function onUnlock(o) { // js/economy.js checkUnlocks (Tristan 2026-11-29): a new
 }
 function checkAct1() { // Fort Pindasaus has fallen: the Lampas are finished (no more Lampas heat, retakes or raids)
   if (state.act1 || !owns('pindasausplein') || (mission && mission.active)) return false;
-  state.act1 = true; addMoney(ACT1_BONUS); if (verhaal) verhaal.closing('lampas'); setTimeout(() => tips.show('potjesgoal'), 12000); // the money's goal from here on (gameplay audit T2)
+  state.act1 = true; addMoney(ACT1_BONUS, null, 'buit'); if (verhaal) verhaal.closing('lampas'); setTimeout(() => tips.show('potjesgoal'), 12000); // the money's goal from here on (gameplay audit T2)
   toast('THE LAMPAS ARE FINISHED', `Oude Kaaswijk is yours. Bonus: W ${ACT1_BONUS.toLocaleString('nl-NL')}. No more Lampas heat. Next: the Noshgey Kariot on Hipsterheuvel.`, 8);
   [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
@@ -2521,7 +2527,7 @@ const owns = (id) => !!(state.owned && state.owned[id]) || (id === 'spekbuurt' &
 const d1Owned = () => D1.filter(([, id]) => owns(id)).length;
 function checkDistrict() { // all three owned: the district is yours, once
   if (state.district1 || d1Owned() < D1.length || (mission && mission.active)) return false;
-  state.district1 = true; addMoney(DISTRICT_BONUS);
+  state.district1 = true; addMoney(DISTRICT_BONUS, null, 'buit');
   toast('KIPKRUIDENKWARTIER IS YOURS', `All three territories are yours. Bonus: W ${DISTRICT_BONUS.toLocaleString('nl-NL')}. Next: Oude Kaaswijk, Lampas heartland.`, 7);
   [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
@@ -2629,7 +2635,7 @@ function bindMap() {
 function sellItem(id, btn) {
   const d = junkDefs.find((j) => j.id === id); if (!d || state.sold.has(id)) return;
   const b = bidFor(d);
-  state.sold.add(id); addMoney(b.amount, btn);
+  state.sold.add(id); addMoney(b.amount, btn, 'verkoop');
   d.solid.off = true; poof(d.group);
   if (state.sold.size === junkDefs.length) {
     setTimeout(() => { toast('ALL SOLD!', 'The warehouse is empty. Time to start mixing.'); }, 300);
@@ -2639,7 +2645,7 @@ function sellItem(id, btn) {
 }
 function buyTable() {
   if (state.table || state.money < TABLE_COST) return;
-  addMoney(-TABLE_COST, $('tableBtn')); state.table = true; mixTable.visible = true;
+  addMoney(-TABLE_COST, $('tableBtn'), 'loods'); state.table = true; mixTable.visible = true;
   mixSolid = mixSolids();
   updateObjective(); renderPC(); writeSave();
 }
@@ -2711,7 +2717,7 @@ function firstSaleSchmatzel() {
     ['Schmatzel', `*sniffs the bag* That is Freddy's Kip. I would know it blind. I take all of it, at your father's price: W ${econ.BLENDS.find((b) => b.id === 'kip').value} a kilo.`],
     ['Schmatzel', 'And from now on I order every market day. Your Naknik mixes at night, I collect in the morning. Like the old days, jongen.'],
   ], () => {
-    state.firstSale.sold = true; addMoney(pay);
+    state.firstSale.sold = true; addMoney(pay, null, 'verkoop');
     toast('FIRST SALE', `${FIRST_KG} kg Kip Shoarma to Shoarma Schmatzel: +W ${pay.toLocaleString('nl-NL')}. Spice in, the Naknik mixes, the client pays: that is the trade.`, 5.5);
     updateObjective(); writeSave();
   });
@@ -2786,7 +2792,7 @@ const SHOP = [
 const RU_SAY = ['Everything is quality. Everything is cash.', 'No receipts, no questions, no refunds.', 'Your father bought his first knife here. He still owes me for the sharpening.', 'Dolphins are smartest animal. After me.'];
 // The Russian's shop is Neon Vice's catalogue now (js/gunshop.js): every gun, attachment, ammo, armour, selling back
 let gunShop = null;
-function shopUI() { return gunShop || (gunShop = createGunShop({ mission, state, $, addMoney, beep, save: () => writeSave(), kitText: () => kitText(), onClose: afterShop })); }
+function shopUI() { return gunShop || (gunShop = createGunShop({ mission, state, $, addMoney: mny('overig', 'wapens'), beep, save: () => writeSave(), kitText: () => kitText(), onClose: afterShop })); }
 function openShop() { shopUI().open(); tips.show('shop'); }
 function closeShop() { shopUI().close(); }
 function afterShop() {
@@ -3337,12 +3343,12 @@ world = createKaasweer({ stories: (y, d) => [...(tegenzet ? tegenzet.stories(y) 
 buurt = createBuurt({ far: FAR, bridges: BRIDGES, canal: [CZ - 3.75, CZ + 3.75], THREE, scene, state, player, world: () => world, z: ROAD.walk1 - 0.6, rc: RC, walk: WALK, houses: () => streetHouses, solid, addInteract, choice, toast, beep, tip: (k) => tips.show(k),
   riding: () => !!(fiets && fiets.riding()), busy: () => !!mission.active, indoors: () => isInside(player.position) || !!(winkels && winkels.inside()) || !!(binnen && binnen.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()) });
 bfolk = createBuurtFolk({ openNow: (id, days, wd) => (klok ? klok.openNow(id, days, wd) : true), serve: (f) => { if (vandaag) vandaag.note('talk'); return winkels ? winkels.serve(f) : false; }, scene, player, far: FAR, world: () => world, addInteract, dialogue, makePerson: (look, scale) => makePerson({ ps2: look, scale }), animate: (p, dt) => animate(p, 0, dt), busy: () => !!(mission.active || tripOn()) });
-regulars = createRegulars({ THREE, scene, player, state, box, cyl, lam, signTex, solid, sit, addInteract, dialogue, choice, toast, beep, addMoney, save: () => writeSave(), world: () => world,
+regulars = createRegulars({ THREE, scene, player, state, box, cyl, lam, signTex, solid, sit, addInteract, dialogue, choice, toast, beep, addMoney: mny('verkoop', 'uit'), save: () => writeSave(), world: () => world,
   makePerson: (look, scale) => makePerson({ ps2: look, scale }), animate: (p, dt) => animate(p, 0, dt), busy: () => !!(mission.active || tripOn()), levels: () => mission.LEVELS,
   nextJoint: () => ['spekbuurt', 'kroketkade', 'uitjesbuurt', ...ACT_JOINTS.filter((j) => j[3]()).map((j) => j[1])].find((id) => !owns(id)),
   shopSpots: () => bfolk.folk.filter((f) => f.p.visible).map((f) => ({ name: f.name, x: f.p.position.x, z: f.p.position.z })),
   point: (x, z, n) => buurt.setPoint(x, z, n), clearPoint: () => buurt.clearRoute(), rep: (d, why) => brep.add('kade', d, why), music: () => media.play() });
-winkels = createWinkels({ openNow: (id, days, wd) => (klok ? klok.openNow(id, days, wd) : true), hoursText: (id) => (klok ? klok.hoursText(id) : ''), THREE, scene, player, state, econ, world: () => world, bfolk: () => bfolk, BIZ, box, cyl, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney,
+winkels = createWinkels({ openNow: (id, days, wd) => (klok ? klok.openNow(id, days, wd) : true), hoursText: (id) => (klok ? klok.hoursText(id) : ''), THREE, scene, player, state, econ, world: () => world, bfolk: () => bfolk, BIZ, box, cyl, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney: mny('buit', 'uit'),
   save: () => writeSave(), busy: () => !!(mission.active || tripOn()), setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), chat: (f) => bfolk.chat(f),
   doorAt: (id) => { const b = BIZ.find((x) => x.id === id), w = b.x1 - b.x0, look = SHOPLOOK[id] || {}, dx = look.door === 'c' ? 0 : (look.door === 'l' ? -1 : 1) * (w * 0.9 / 2 - 0.72); return { x: (b.x0 + b.x1) / 2 - dx, z: FAR.front }; },
   onJob: (biz, kind) => { const k = bfolk.folk.find((f) => f.biz === biz), nm = k ? k.name : biz; if (stats && kind !== 'miss') stats.add(kind === 'job' ? 'klusjes' : 'vaste'); if (kind === 'job' && vandaag) vandaag.note('klus'); brep.add('kade', kind === 'job' ? 6 : kind === 'order' ? 1 : -2, kind === 'job' ? `helped ${nm}` : kind === 'miss' ? `${nm}'s order missed` : null); } });
@@ -3772,7 +3778,7 @@ function updateInspector(dt) {
 
 // ================================================================== THE MABOOTA IN PUBLIC (js/maboota.js)
 // Out on the street people notice a drawn truncheon and call it in; Wijkagent Bakker comes by the next morning.
-const law = createMabootaLaw({ fine: (n) => scaleFine(n, rankNow()), callMult: () => brep.callMult(), pardon: () => brep.pardon(), onReport: (how) => { if (politie && how !== 'search' && state.cops && state.cops.reports.filter((r) => r.day === econ.ensure().day && r.how !== 'search').length >= 3) politie.witness('maboota', player.position.x, player.position.z); return brep.add('kade', how === 'search' ? -6 : how === 'hit' ? -5 : -3, how === 'search' ? 'a huiszoeking at your warehouse' : how === 'hit' ? 'hit someone with the Maboota' : 'waving the Maboota around'); }, state, walkers, player, personBubble, toast, beep, econ, tips, dialogue, choice, addMoney, equip, scene, animate,
+const law = createMabootaLaw({ fine: (n) => scaleFine(n, rankNow()), callMult: () => brep.callMult(), pardon: () => brep.pardon(), onReport: (how) => { if (politie && how !== 'search' && state.cops && state.cops.reports.filter((r) => r.day === econ.ensure().day && r.how !== 'search').length >= 3) politie.witness('maboota', player.position.x, player.position.z); return brep.add('kade', how === 'search' ? -6 : how === 'hit' ? -5 : -3, how === 'search' ? 'a huiszoeking at your warehouse' : how === 'hit' ? 'hit someone with the Maboota' : 'waving the Maboota around'); }, state, walkers, player, personBubble, toast, beep, econ, tips, dialogue, choice, addMoney: mny('overig', 'boete'), equip, scene, animate,
   isPublic: () => !(activists && activists.heat()) && state.step !== 'title' && !(mission && mission.active) && !tripOn() && !(woning && woning.inside()) && !(winkels && winkels.inside()) && !(binnen && binnen.inside()) && !isInside(player.position) && !isInShop(player.position) && !(venues && venues.inside()) && !(henk && henk.inside()) && !(pahuis && pahuis.inside()) && !(kaaskorf && kaaskorf.inside()) && !(kaassan && kaassan.inside()),
   atHome: () => !!(woning && woning.inside()),
   busy: () => choiceOpen || !!inspector || !!(mission && mission.active) || tripOn() || !!(phone && phone.isOpen) || isPaused(),
@@ -4499,7 +4505,7 @@ function tick(ts) {
 }
 camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0], CAM_H[1])); camLook.copy(player.position);
 updateObjective();
-mission = initMission({ heard: (k, v) => heard(k, v), tod: () => (klok ? klok.tod() : null), joint: (id) => { for (const [T, act, gang] of [[LAMPAS, 1, 'lampas'], [NOSH, 2, 'noshgey'], [ABD, 3, 'abdavissies'], [PARA, 'P', 'paravim'], [FINAL, 4, 'final']]) { const j = T.find((x) => x[1] === id); if (j) return { act, k: j[2], gang }; } return null; }, /* the joint's place in its act: the gang ramp in js/specialists.js (gameplay audit R10); District 1 is in no act */ onEvent: (t, x) => { if (freddy) freddy.onMission(t, x); if (t === 'results' && stats) { stats.add('raids'); stats.add('kos', (x && x.kills) || 0); if (x && /^S/.test(x.grade || '')) stats.add('sGrades'); } if (t === 'results' && vandaag) vandaag.note('raid', x && x.grade); if (t === 'results' && state.lastRaid && brep) brep.raid(state.lastRaid.id, x && x.grade, { vettenburg: LAMPAS.map((j) => j[1]), hipster: NOSH.map((j) => j[1]), dokken: ABD.map((j) => j[1]), zandwijk: PARA.map((j) => j[1]) }); }, score, musicOn: () => music.on, perk: (k) => (woning ? woning.perk(k) : 0) + (k === 'medic' && regulars && regulars.haringOn() ? 2 : 0) /* a broodje haring (js/regulars.js): faster healing this raid */, THREE, scene, camera, player, state, box, cyl, lam, solid, solids, collide, makePerson, animate, toast: (a, b, t, o) => toast(a, b, t, { raid: true, ...(o || {}) }), bannerControls: () => ffocus.bannerControls(), beep, addMoney,
+mission = initMission({ heard: (k, v) => heard(k, v), tod: () => (klok ? klok.tod() : null), joint: (id) => { for (const [T, act, gang] of [[LAMPAS, 1, 'lampas'], [NOSH, 2, 'noshgey'], [ABD, 3, 'abdavissies'], [PARA, 'P', 'paravim'], [FINAL, 4, 'final']]) { const j = T.find((x) => x[1] === id); if (j) return { act, k: j[2], gang }; } return null; }, /* the joint's place in its act: the gang ramp in js/specialists.js (gameplay audit R10); District 1 is in no act */ onEvent: (t, x) => { if (freddy) freddy.onMission(t, x); if (t === 'results' && stats) { stats.add('raids'); stats.add('kos', (x && x.kills) || 0); if (x && /^S/.test(x.grade || '')) stats.add('sGrades'); } if (t === 'results' && vandaag) vandaag.note('raid', x && x.grade); if (t === 'results' && state.lastRaid && brep) brep.raid(state.lastRaid.id, x && x.grade, { vettenburg: LAMPAS.map((j) => j[1]), hipster: NOSH.map((j) => j[1]), dokken: ABD.map((j) => j[1]), zandwijk: PARA.map((j) => j[1]) }); }, score, musicOn: () => music.on, perk: (k) => (woning ? woning.perk(k) : 0) + (k === 'medic' && regulars && regulars.haringOn() ? 2 : 0) /* a broodje haring (js/regulars.js): faster healing this raid */, THREE, scene, camera, player, state, box, cyl, lam, solid, solids, collide, makePerson, animate, toast: (a, b, t, o) => toast(a, b, t, { raid: true, ...(o || {}) }), bannerControls: () => ffocus.bannerControls(), beep, addMoney: mny('buit', 'wapens'),
   neonTube, neonRect, signTex, canvasTex, car, $, maboota, equip, swing, thwack: (pw) => thwack(actx, pw), bubble, say, addInteract, clearPlayerSplats, sun, hemi, canvas,
   tip: (k) => tips.show(k), dialogue: (lines, done) => dialogue(lines, done), choiceOpen: () => choiceOpen, interacting: () => current, // the [E] prompt on screen (the van, a task): E acts on it instead of throwing the weapon // Shooki's tips; the clamp choice must not lose its keys to the mission
   parkTicket: () => garage.addTicket(mission.levelName()), clampVan: () => writeSave(), parkDone: () => garage.parkingDone(), // paid bays (js/garage.js)
@@ -4515,14 +4521,14 @@ initMobileUI({ state });
 function onSnelPolitie(kind, data) {
   if (kind === 'chase') { if (stats) stats.add('chases'); if (garage.chased()) setTimeout(() => toast('GARAGE MO', rankNow() >= 2 ? '"Heard the stekkerpolitie had you on the snelweg. Come by the garage: I\'ve got something with a turbo."' : '"Heard the politie had you on the snelweg. When you\'re a Kruidenhandelaar, come and see me. I\'ve got something with a turbo."', 6), 14000); }
   else if (kind === 'escape') { if (stats) stats.add('escapes'); }
-  else if (kind === 'arrest') { if (cjibPost) cjibPost.issue('arrest', data.fine | 0, `Aanhouding op de snelweg (${data.stars || 1} ★)`); else addMoney(-Math.min(state.money, data.fine | 0)); if (stats) stats.add('arrests'); if (brep) brep.add('kade', -3, 'arrested on the snelweg'); }
+  else if (kind === 'arrest') { if (cjibPost) cjibPost.issue('arrest', data.fine | 0, `Aanhouding op de snelweg (${data.stars || 1} ★)`); else addMoney(-Math.min(state.money, data.fine | 0), null, 'boete'); if (stats) stats.add('arrests'); if (brep) brep.add('kade', -3, 'arrested on the snelweg'); }
 }
 // a flitsboete from the snelweg (js/rit.js): the CJIB takes it from the wallet on the spot. A second one within a week costs
 // half again, a third and more double; what the wallet can't cover goes to the deurwaarder (lost all the same)
 function onFlitsboete(base, kind, F) {
   const v = state.cjib || (state.cjib = { n: 0, day: 0 }), d = econ.ensure().day; if (d - v.day > 7) v.n = 0; v.n++; v.day = d;
   const mul = v.n >= 3 ? 2 : v.n === 2 ? 1.5 : 1, amt = scaleFine(base * mul, rankNow()), paid = amt;
-  if (cjibPost) cjibPost.issue('flits', amt, `${F && F.over ? F.over + ' km/u te hard' : 'Te hard'} · ${kind === 'bus' ? 'flitsbus' : 'flitspaal'}, snelweg`); else { addMoney(-Math.min(state.money, amt)); if (stats) stats.add('fines', amt); } if (brep && amt >= 600) brep.add('kade', -1, 'a huge flitsboete'); writeSave(); // (2026-12-05) a letter, not the wallet (js/cjibpost.js)
+  if (cjibPost) cjibPost.issue('flits', amt, `${F && F.over ? F.over + ' km/u te hard' : 'Te hard'} · ${kind === 'bus' ? 'flitsbus' : 'flitspaal'}, snelweg`); else { addMoney(-Math.min(state.money, amt), null, 'boete'); if (stats) stats.add('fines', amt); } if (brep && amt >= 600) brep.add('kade', -1, 'a huge flitsboete'); writeSave(); // (2026-12-05) a letter, not the wallet (js/cjibpost.js)
   return { amt, paid, mul, n: v.n };
 }
 const oofDrive = createRit({ smoke: (g, k) => dents.smoke(g, k), towFee: (k) => garage.towFee(k), failW: () => garage.wearW(garage.FAIL_WEAR), dentW: (n) => garage.wearW(n * garage.DENT_WEAR), tow: (n, why) => garage.tow(n, why), homeDents: (n) => garage.homeDents(n), insured: () => garage.insured(), fineMul: () => fineMul(rankNow()), makeHandhaver: () => makeHandhaver(), personSay: (q, t, c, n) => personBubble(q, t, c, n || 'BOA'), cjib: (amt, label) => { if (cjibPost) cjibPost.issue('parkeer', amt, label); else bills.parkFine(amt, label); }, onPolice: onSnelPolitie, onFine: onFlitsboete, makePa: () => makePa(), dialogue: (l, cb) => dialogue(l, cb), pay: (n) => { if (state.money < n) return false; addMoney(-n); return true; }, home: () => arriveHome(), villaOpen: () => !!(woning && woning.villaOwned()), villaArrive: () => villaArrive(), villaDone: (res) => villaDone(res), airJob: () => (freddy ? freddy.airJob() : null), nightK: () => (klok ? klok.tod().n : 0), onHonk: () => { if (stats) stats.add('flitsers'); }, THREE, scene, player, state, kit, lam, signTex, solid, toast, beep, choice, RC, roadMat: ST.road, isPaused, day: () => econ.ensure().day,
@@ -4593,7 +4599,7 @@ function afterDrive(res, id = null, k = 'lampas') {
   if (res.cancelled) return; // another route was set before Eddy reached the oprit
   if (res.free && res.seam) { writeSave(); updateObjective(); return; } // (2026-12-09) just a drive, no destination: Eddy is wherever he rolled into
   if (res.arrived) {
-    if (res.pay) addMoney(res.pay); state.drives = state.drives || {};
+    if (res.pay) addMoney(res.pay, null, 'verkoop'); state.drives = state.drives || {};
     state.drives.oudvettenburg = Math.min(state.drives.oudvettenburg ?? 1e9, Math.round(res.time));
     econ.driveDone(true);
     if (res.paid && econ.earnVisit()) setTimeout(() => toast('SALES VISIT', `The delivery run took Eddy past the buyers: tonight one of them pays ${Math.round(econ.VISIT_PAY * 100)}% more or takes ${Math.round(econ.VISIT_KG * 100)}% more. Pick one on the Dagrapport, or Eddy calls on the biggest.`, 5), 4800); // a work day sells (gameplay audit T7)
@@ -4609,14 +4615,14 @@ function afterDrive(res, id = null, k = 'lampas') {
   writeSave(); updateObjective();
 }
 deviceHints();
-npcs = initNpcs({ tutorial, THREE, scene, makePerson: (o) => makePS2Person(lookFromPerson(o, HEADS), { scale: o.scale, scene }), addInteract, dialogue, choice, toast, state, econ, player, addMoney, animate, solid, owns, mission, sit, save: () => writeSave(), debrief: (w) => !!(activists && activists.debrief(w)) || !!(blokaas && blokaas.debrief(w)) });
+npcs = initNpcs({ tutorial, THREE, scene, makePerson: (o) => makePS2Person(lookFromPerson(o, HEADS), { scale: o.scale, scene }), addInteract, dialogue, choice, toast, state, econ, player, addMoney: mny('overig', 'overig'), animate, solid, owns, mission, sit, save: () => writeSave(), debrief: (w) => !!(activists && activists.debrief(w)) || !!(blokaas && blokaas.debrief(w)) });
 // the kantoor's koffieautomaat (2026-12-06): E for a cup. No crew mood (that is the koffiehoek's, after De Hal); Shooki has an opinion
 { const SHOOKI_COFFEE = ['Bro, the yellow mug is mine. Since 2019.', 'Douwe Kaasberts. Real coffee for real businessmen.', 'Two sugars, bro. Life is bitter enough with the Lampas.', 'Take the blue one, the red one has a crack. I sold the good ones.', 'You make one for me too? Respect. Family.'];
   let cd = 0;
   addInteract({ pos: () => new THREE.Vector3(WH.x0 + 1.15, 0, -18.15), r: 1.1, enabled: () => isInside(player.position) && !state.inDialogue && !mission.active, label: () => 'Koffie · Douwe Kaasberts',
     act: () => { beep(520, 0.12, 'sine', 0.04); setTimeout(() => beep(390, 0.5, 'sawtooth', 0.015), 160); toast('KOFFIE', 'The machine grinds, hisses and gives you a mug of something black and very hot.', 2.4);
       const c = npcs && npcs.CAST.find((q) => q.id === 'shooki'); if (c && c.sat && c.p.visible && performance.now() > cd) { cd = performance.now() + 20000; setTimeout(() => personBubble(c.p, SHOOKI_COFFEE[Math.floor(Math.random() * SHOOKI_COFFEE.length)], '#f2c31a', 'Shooki'), 900); } } }); }
-loods = createLoods({ forkExtra: (t, F) => (johan ? johan.forkExtra(t, F) : null), layoutEff: () => (inricht ? inricht.eff() : 1), floorKg: () => (prod ? prod.floorKg() : null), rackLoads: () => (prod ? prod.rackLoads() : null), dressPallet: (g, l) => prod && prod.dressPallet(g, l), tip: (k) => tips.show(k), makeDriver: () => makePerson({ ps2: LOOKS.naknik, headKind: 'nak', shirt: 0xec7d2c, front: 'nak', pants: 0xc45e1a, shoes: 0x3a2a1a, belly: 0.8, skin: 0xe8b890, scale: 0.68, rolled: true }), THREE, scene, box, cyl, lam, canvasTex, signTex, solid, collide, addInteract, player, state, econ, rank: rankNow, addMoney, toast, beep, keys, virt, glyph,
+loods = createLoods({ forkExtra: (t, F) => (johan ? johan.forkExtra(t, F) : null), layoutEff: () => (inricht ? inricht.eff() : 1), floorKg: () => (prod ? prod.floorKg() : null), rackLoads: () => (prod ? prod.rackLoads() : null), dressPallet: (g, l) => prod && prod.dressPallet(g, l), tip: (k) => tips.show(k), makeDriver: () => makePerson({ ps2: LOOKS.naknik, headKind: 'nak', shirt: 0xec7d2c, front: 'nak', pants: 0xc45e1a, shoes: 0x3a2a1a, belly: 0.8, skin: 0xe8b890, scale: 0.68, rolled: true }), THREE, scene, box, cyl, lam, canvasTex, signTex, solid, collide, addInteract, player, state, econ, rank: rankNow, addMoney: mny('overig', 'loods'), toast, beep, keys, virt, glyph,
   save: () => writeSave(), setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), shutter,
   junkDone: () => state.sold.size === junkDefs.length, inWarehouse: () => isInside(player.position), blocked: () => mission.active || tripOn(),
   away: () => mission.active || tripOn(), frozen: () => state.inDialogue || state.inPC || choiceOpen || !!(phone && phone.isOpen),
@@ -4628,25 +4634,25 @@ johan = createJohan({ THREE, scene, state, dialogue, toast, beep, save: () => wr
 { const st = oofDrive.start; oofDrive.start = (o) => st({ ...o, johan: johan.driveCue() }); }
 // ================================================================== STATIONS (js/stations.js): Henk's repair table, Willem's inkoop computer
 stations = createStations({ THREE, scene, box, cyl, lam, solid, signTex, addInteract, makePerson, naknikLook, drawFace, animate, sit, faces, player, camera, state, econ, loods: () => loods,
-  addMoney, toast, beep, dialogue, choice, openPC: (t) => openPC(t), busy: () => !!(mission.active || tripOn()), save: () => writeSave() });
+  addMoney: mny('overig', 'loods'), toast, beep, dialogue, choice, openPC: (t) => openPC(t), busy: () => !!(mission.active || tripOn()), save: () => writeSave() });
 { const st = oofDrive.start; oofDrive.start = (o) => { const ev0 = o.onEvent; // diesel on the Maandag bill and wear on the van (js/bills.js, js/garage.js)
   return st({ ...o, onEvent: (t, x) => { if (ev0) ev0(t, x);
     if (t === 'start') bills.drove();
     else if (t === 'arrive') garage.addWear(2 + ((x && x.dents) || 0) * 0.12);
     else if (t === 'fail') { if (x && x.kaping) garage.addWear(2); else if (!(x && x.towed)) garage.failWear(); } // towed home: no drive back to wear it (s3 E4); off the A10 after a kaping: a drive home like any other (design 2)
-    else if (t === 'canal') { garage.addWear(8); if (!garage.insured() && state.money >= 450) { addMoney(-450); toast('SLEEPDIENST', 'The tow truck wants W 450 for fishing the Oofmobiel out. Van insurance at Garage Mo covers that.', 3); } }
+    else if (t === 'canal') { garage.addWear(8); if (!garage.insured() && state.money >= 450) { addMoney(-450, null, 'auto'); toast('SLEEPDIENST', 'The tow truck wants W 450 for fishing the Oofmobiel out. Van insurance at Garage Mo covers that.', 3); } }
   } }); }; } // Johan may cut the Oofmobiel off, early game
-venues = createVenues({ renderer, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, dialogue, choice, toast, beep, addMoney, save: () => writeSave(),
+venues = createVenues({ renderer, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, dialogue, choice, toast, beep, addMoney: mny('overig', 'uit'), save: () => writeSave(),
   day: () => econ.ensure().day, makePerson: (look, scale) => makePerson({ ps2: look, scale }), makeNaknik: () => makePerson({ ps2: LOOKS.naknik, headKind: 'nak', shirt: 0xec7d2c, front: 'nak', pants: 0xc45e1a, shoes: 0x3a2a1a, belly: 0.8, skin: 0xe8b890, scale: 0.68, rolled: true }), sit, animate: (p, dt, v) => animate(p, v || 0, dt), passerBy: (seed) => passerBy(seed), makeCar: (o) => makeCar(THREE, canvasTex, o), orders: () => autobestel,
   fiets: () => fiets, politie: () => politie, rank: () => rankNow(), chats: () => chats, stats: () => stats, refresh: () => updateObjective(), busy: () => mission.active || tripOn() || !!(phone && phone.isOpen) }); // the last six: Tryshtahn's story (js/tryshtahn.js)
 // the production line in the shed: pallets of vaten, the mixer, the packing table (js/productie.js)
 prod = createProductie({ rank: () => rankNow(), goods: () => goederen, THREE, scene, box, cyl, lam, canvasTex, signTex, solid, addInteract, player, state, econ, loods, toast, beep, glyph, save: () => writeSave(),
   away: () => mission.active || tripOn() || state.step === 'title', pep: (k) => { for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + k); } });
-potjes = createPotjes({ state, econ, loods, rank: rankNow, addMoney, toast, save: () => writeSave(), day: () => econ.ensure().day, cal: (d) => (world ? world.cal(d) : null), onKg: (kg) => { if (top10) top10.sold(kg); },
+potjes = createPotjes({ state, econ, loods, rank: rankNow, addMoney: mny('handel', 'loods'), toast, save: () => writeSave(), day: () => econ.ensure().day, cal: (d) => (world ? world.cal(d) : null), onKg: (kg) => { if (top10) top10.sold(kg); },
   vullers: () => naknikim.map((n, i) => (n.userData.jar ? i : -1)).filter((i) => i >= 0).map((i) => { const m = crew.info(i); return m && !m.away ? { tempo: m.tempo || 3, nap: crew.napping(i) } : null; }).filter(Boolean),
   THREE, scene, kit, box, cyl, lam, canvasTex, signTex, solid, hour: () => (klok ? klok.hour() : 12) });
-solli = createSollicitanten({ locals: () => brep.applicants(), fire: (i) => letGo(i), extra: () => brep.hireExtra(), state, day: () => econ.ensure().day, rank: rankNow, cap: nakCap, rankCap: () => NAK_BY_RANK[rankNow()] ?? Infinity, homeCap: () => loods.naknikCap(), canHire: () => !!state.table, perNaknik: () => econ.perNaknik(), addMoney, onHire, fmt: (n) => 'W ' + Math.round(n).toLocaleString('nl-NL'), save: () => writeSave() });
-contracten = createContracten({ state, econ, rank: rankNow, addMoney, addRep: (n) => econ.addRep(n), toast, save: () => writeSave(), buurt: (id, d, why) => { if (brep) brep.add(id, d, why); }, canHire: () => !!state.table, onTemp, dropTemps, open: (t) => { if (pcPrograms().some((p) => p.id === t)) kd.open(t); } }); // (T3 option L)
+solli = createSollicitanten({ locals: () => brep.applicants(), fire: (i) => letGo(i), extra: () => brep.hireExtra(), state, day: () => econ.ensure().day, rank: rankNow, cap: nakCap, rankCap: () => NAK_BY_RANK[rankNow()] ?? Infinity, homeCap: () => loods.naknikCap(), canHire: () => !!state.table, perNaknik: () => econ.perNaknik(), addMoney: mny('overig', 'personeel'), onHire, fmt: (n) => 'W ' + Math.round(n).toLocaleString('nl-NL'), save: () => writeSave() });
+contracten = createContracten({ state, econ, rank: rankNow, addMoney: mny('verkoop', 'personeel'), addRep: (n) => econ.addRep(n), toast, save: () => writeSave(), buurt: (id, d, why) => { if (brep) brep.add(id, d, why); }, canHire: () => !!state.table, onTemp, dropTemps, open: (t) => { if (pcPrograms().some((p) => p.id === t)) kd.open(t); } }); // (T3 option L)
 // the Naknikim at work around the shed, the hall and the tent (js/naknikwork.js)
 // where the kruidenketels stood (2026-12-06): the weeg- en zeefhoek in the old döner corner, and one by the shed door in De Hal
 const weegzeef = createWeegZeef({ scene, solid, spots: [{ x: -13.0, z: -8.4, ry: 0, area: 'shed', on: () => state.table && state.sold.has('doner') }, { x: -1.7, z: loods.hallAt[1] + loods.HALL.z1 - 0.85, ry: Math.PI / 2, area: 'hall', on: () => loods.has('hal') }] });
@@ -4679,7 +4685,7 @@ addInteract({ pos: () => (inricht.active() ? new THREE.Vector3(0, -99, 0) : lood
 HOME_DOORS[1] = { x: -38.5, z: -60.42, facade: true, stand: { x: -38.5, z: -59.7 }, face: 0 };
 HOME_DOORS[2] = { x: -262, z: -6.42, facade: true, stand: { x: -262, z: -5.7 }, face: 0 };
 woning = createWoning({ villaOut: () => villaOut(), paper: { ok: () => UNLOCK.krant.ok(), unread: () => world.unread(), open: () => openPC('krant') }, placeKluis: (x, z) => mission.placeKluis(x, z), endDay: () => endDay(), hokDoor: (open) => { hokDoorSolid.off = open; hokDoor.leaf.visible = !open; hokDoor.pl.material.map = open ? hokDoor.plOpen : hokDoor.plShut; hokDoor.pl.material.needsUpdate = true; },
-  vanStand: () => ({ x: oof.position.x, z: oof.position.z + 1.9 }), THREE, scene, box, cyl, lam, canvasTex, signTex, solid, solids, addInteract, player, state, econ, addMoney, toast, dialogue, choice, beep, music, repaint,
+  vanStand: () => ({ x: oof.position.x, z: oof.position.z + 1.9 }), THREE, scene, box, cyl, lam, canvasTex, signTex, solid, solids, addInteract, player, state, econ, addMoney: mny('overig', 'woning'), toast, dialogue, choice, beep, music, repaint,
   save: () => writeSave(), setBounds: (b) => { BOUNDS.cur = b; }, openPC: (tab) => openPC(tab), doors: HOME_DOORS,
   snapCam: () => { const inH = roomCam(), k = inH ? [inH.camHeight(), inH.camHeight() * 0.43] : [CAM_H[0], CAM_H[1]], f = inH ? inH.camFocus(player.position) : player.position.clone(); camPos.copy(f).add(new THREE.Vector3(0, k[0] * zoom, k[1] * zoom)); camLook.copy(f).setY(0.8); }, inWarehouse: () => isInside(player.position), blocked: () => mission.active,
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen),
@@ -4687,32 +4693,32 @@ woning = createWoning({ villaOut: () => villaOut(), paper: { ok: () => UNLOCK.kr
 woning.loaded();
 { const start0 = oofDrive.start; oofDrive.start = (o) => { const ev0 = o.onEvent; o = { ...o, onEvent: (t, x) => { if (ev0) ev0(t, x); if (freddy) freddy.driveEvent(t, x); } }; const r = start0(o); /* Pa in the passenger seat */ setTimeout(() => tips.show('drive'), 1200); if (oofDrive.active) { $('area').textContent = `KAASLAND · ${o.free || !o.to ? 'ONDERWEG' : 'NAAR ' + String(o.to).toUpperCase()}`; tripArea = true; } return r; }; } // out of a town over its seam nothing renamed the label: "DE PEPERPIJP" on the S110 by home (playtest 2026-12-14 s4 D2)
 const wk = createWhatsKaas({ state, beep });
-phone = initPhone({ wk, chatItem: (id) => chats.wkItem(id), onRazimText: (k) => chats && chats.razimTopic(k), razWin: () => razWin(), razWeekend: () => razWeekend(), meet: { asked: () => (razmeet ? razmeet.asked() : null), answer: (k) => (razmeet ? razmeet.answer(k) : null), calm: () => !!(razmeet && razmeet.calm()) }, clock: () => (klok ? klok.label() : ''), henkContact: () => (henk ? henk.contact() : null), extraContacts: () => [...(chats ? chats.extraContacts() : []), ...(mcwey ? mcwey.extraContacts() : []), ...(blokaas ? blokaas.extraContacts() : []), ...(cjibPost ? cjibPost.extraContacts() : [])], extraScreens: (ctx) => ({ kaasmeister: () => cjibPost.phoneScreen(ctx), ...(henk ? henk.screens(ctx) : {}), blokaas: () => blokaas.phoneScreen(ctx), blokaasSms: () => blokaas.smsScreen(ctx), ...(mcwey ? mcwey.screens(ctx) : {}), ...(chats ? chats.screens(ctx) : {}) }), freddyCall: () => freddy && freddy.onCall(), freddyMissed: () => freddy && freddy.onMissed(), freddyBack: () => !!(freddy && freddy.back()), freddyChat: () => freddy && freddy.chat(), tip: (k) => tips.show(k), state, econ, dialogue, choice, toast, beep, addMoney, busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', met: (id) => npcs.met(id), inspectorFine: () => garage.inspectorFine(), hasLuik: () => garage.has('luik'), save: () => writeSave() });
+phone = initPhone({ wk, chatItem: (id) => chats.wkItem(id), onRazimText: (k) => chats && chats.razimTopic(k), razWin: () => razWin(), razWeekend: () => razWeekend(), meet: { asked: () => (razmeet ? razmeet.asked() : null), answer: (k) => (razmeet ? razmeet.answer(k) : null), calm: () => !!(razmeet && razmeet.calm()) }, clock: () => (klok ? klok.label() : ''), henkContact: () => (henk ? henk.contact() : null), extraContacts: () => [...(chats ? chats.extraContacts() : []), ...(mcwey ? mcwey.extraContacts() : []), ...(blokaas ? blokaas.extraContacts() : []), ...(cjibPost ? cjibPost.extraContacts() : [])], extraScreens: (ctx) => ({ kaasmeister: () => cjibPost.phoneScreen(ctx), ...(henk ? henk.screens(ctx) : {}), blokaas: () => blokaas.phoneScreen(ctx), blokaasSms: () => blokaas.smsScreen(ctx), ...(mcwey ? mcwey.screens(ctx) : {}), ...(chats ? chats.screens(ctx) : {}) }), freddyCall: () => freddy && freddy.onCall(), freddyMissed: () => freddy && freddy.onMissed(), freddyBack: () => !!(freddy && freddy.back()), freddyChat: () => freddy && freddy.chat(), tip: (k) => tips.show(k), state, econ, dialogue, choice, toast, beep, addMoney: mny('overig', 'boete'), busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', met: (id) => npcs.met(id), inspectorFine: () => garage.inspectorFine(), hasLuik: () => garage.has('luik'), save: () => writeSave() });
 vbel = createVoorraadbel({ state, econ, crew, phone: () => phone, dialogue, choice, toast, faces, drawFace, openPC: (t) => openPC(t, 'pc'), busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', save: () => writeSave() });
 mcwey = initMcwey({ wk, hour: () => (klok ? klok.hour() : 12) % 24, clock: () => (klok ? klok.label() : ''), state, econ, dialogue, choice, toast, beep, busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', met: (id) => npcs.met(id), phone: () => phone, pass: (h) => klok && klok.pass(h), tip: (k) => tips.show(k), save: () => writeSave() });
 chats = createChats({ state, econ, wk, beep, toast, met: (id) => npcs.met(id), phone: () => phone, clock: () => (klok ? klok.label() : ''), save: () => writeSave(),
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title', razimText: (l) => phone.razimText(l), razWin: () => razWin(), meet: (k) => (razmeet ? razmeet.answer(k) : null),
   freddyBack: () => !!(freddy && freddy.back()), freddyChat: () => freddy && freddy.chat(), nabilLine: () => (nabilStory ? nabilStory.phoneLine() : ''),
   order: () => { const e = econ.ensure(); if (e.phoneOrder || e.phoneDay === e.day) return null; const kg = [5, 6, 8, 10][Math.floor(Math.random() * 4)]; econ.phoneOrder(kg); e.phoneDay = e.day; return `${kg} kg Kip Shoarma for Hakan. Shooki drops it off at the next market day: keep enough in stock (Dagrapport).`; } });
-nabilStory = createNabil({ state, econ, klok: () => klok, phone: () => phone, chats: () => chats, dialogue, choice, toast, beep, addMoney, save: () => writeSave(), route: () => { if (buurt) buurt.setPoint((JS.doorX0 + JS.doorX1) / 2, JS.z1 + 0.4, 'Shoarma Schmatzel'); },
+nabilStory = createNabil({ state, econ, klok: () => klok, phone: () => phone, chats: () => chats, dialogue, choice, toast, beep, addMoney: mny('lening', 'lening'), save: () => writeSave(), route: () => { if (buurt) buurt.setPoint((JS.doorX0 + JS.doorX1) / 2, JS.z1 + 0.4, 'Shoarma Schmatzel'); },
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || isPaused() || !!(hub && hub.isOpen()) });
 if (faces) { faces[MCW_NAME] = null; const im = new Image(); im.onload = () => { faces[MCW_NAME] = MCW_IMG; }; im.src = MCW_IMG; }
-freddy = createFreddy({ airport: (job) => !!(wijk && job && wijk.enter('air', { job, drive: true })), paHouse: () => { if (buurt) buurt.setPoint(PA_DOOR.x, PA_DOOR.z, "Pa's huis"); }, state, econ, dad, dadSolid, player, animate, dialogue, choice, toast, beep, addMoney, save: () => writeSave(), objective: () => updateObjective(), phone: () => phone, drive: () => oofDrive, van: () => garage.stats(), afterDrive: () => { clearPlayerSplats(); clock.getDelta(); },
+freddy = createFreddy({ airport: (job) => !!(wijk && job && wijk.enter('air', { job, drive: true })), paHouse: () => { if (buurt) buurt.setPoint(PA_DOOR.x, PA_DOOR.z, "Pa's huis"); }, state, econ, dad, dadSolid, player, animate, dialogue, choice, toast, beep, addMoney: mny('overig', 'overig'), save: () => writeSave(), objective: () => updateObjective(), phone: () => phone, drive: () => oofDrive, van: () => garage.stats(), afterDrive: () => { clearPlayerSplats(); clock.getDelta(); },
   klok: () => klok, weather: () => (world ? world.weather() : null), // (2026-12-07) Pa at home talks about the hour and the weather
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) || isPaused(),
   hidden: () => state.step === 'title' || mission.active || tripOn() || !!(woning && woning.inside()) || !!(pahuis && pahuis.inside()) || !!(henk && henk.inside()) });
 activists = createActivists({ keepOut, bell: ringBell, knock: (vx, vz, up) => bump(vx, vz, up), indoors: () => isInside(player.position) || !!(loods && loods.inside()) || !!(woning && woning.inside()),
-  money: () => state.money, addMoney, pass: (h) => klok && klok.pass(h), rep: (n, why) => brep && brep.add('kade', n, why), fact: (k, data) => world && world.note(k, data),
+  money: () => state.money, addMoney: mny('overig', 'boete'), pass: (h) => klok && klok.pass(h), rep: (n, why) => brep && brep.add('kade', n, why), fact: (k, data) => world && world.note(k, data),
   flash: () => { const f = $('hitFlash') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'hitFlash' }); f.style.cssText = 'position:fixed;inset:0;background:radial-gradient(transparent 45%, rgba(200,20,20,.55));opacity:1;pointer-events:none;transition:opacity .45s;z-index:39'; requestAnimationFrame(() => requestAnimationFrame(() => { f.style.opacity = '0'; })); },
   scene, lam, box, passerBy, personBubble, animate, player, dad, state, econ, folk, addInteract, dialogue, choice, toast, beep, save: () => writeSave(),
   freddy: () => freddy, phone: () => phone, metShooki: () => npcs.met('shooki'), inspectorDue: () => garage.inspectorDue(),
   ready: () => state.step === 'free' && !(state.tut && !state.tut.done),
   busy: () => state.inDialogue || state.inPC || choiceOpen || mission.active || transit.busy || tripOn() || state.step === 'title' || !!(phone && phone.isOpen) || isPaused(), // nothing new on the pavement behind a loading cover: it would land in the raid
   hidden: () => state.step === 'title' || mission.active || tripOn() || !!(woning && woning.inside()) });
-cjibPost = createCjibPost({ THREE, scene, state, day: () => econ.ensure().day, addMoney: (n) => addMoney(n), toast: (t, h, d) => toast(t, h, d), beep, dialogue: (l, cb) => dialogue(l, cb), choice: (w, l, o, cb, c) => choice(w, l, o, cb, c), addInteract, save: () => writeSave(),
+cjibPost = createCjibPost({ THREE, scene, state, day: () => econ.ensure().day, addMoney: mny('overig', 'boete'), toast: (t, h, d) => toast(t, h, d), beep, dialogue: (l, cb) => dialogue(l, cb), choice: (w, l, o, cb, c) => choice(w, l, o, cb, c), addInteract, save: () => writeSave(),
   stats: (amt) => { if (stats) stats.add('fines', amt); }, weekday: (d) => (world ? world.cal(d).wdName : 'dag ' + d), busy: () => state.inDialogue || choiceOpen || mission.active || tripOn() });
 blokaas = createBlokaas({ letter: (n, l) => cjibPost && cjibPost.issue('blokaas', n, l), fine: (n) => scaleFine(n, rankNow()), scene, lam, box, passerBy, personBubble, animate, player, dad, state, econ, folk, addInteract, dialogue, choice, toast, beep, signTex, save: () => writeSave(),
-  solid, addMoney, money: () => state.money, rank: () => rankNow(), fact: (k, data) => world && world.note(k, data), wijk: () => wijk,
+  solid, addMoney: mny('buit', 'boete'), money: () => state.money, rank: () => rankNow(), fact: (k, data) => world && world.note(k, data), wijk: () => wijk,
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
   busyAway: () => state.inDialogue || state.inPC || choiceOpen || mission.active || !!(phone && phone.isOpen) || isPaused(), // in a district (tripOn) Eddy can still talk
   freddy: () => freddy, phone: () => phone, metShooki: () => npcs.met('shooki'), inspectorDue: () => garage.inspectorDue(), activistsHere: () => !!(activists && activists.state().here && !activists.state().gone),
@@ -4754,7 +4760,7 @@ blokaas = createBlokaas({ letter: (n, l) => cjibPost && cjibPost.issue('blokaas'
 const startLevel = (id) => { if (!['russian', 'free'].includes(state.step)) state.step = 'free'; if (!state.kit.includes('maboota')) giveMaboota(); closePC(); mission.enter(id); };
 const ownTerritories = (...ids) => { for (const id of ids) mission.setOwned(id); updateObjective(); writeSave(); };
 vandaag = createVandaag({ potjes: () => potjes, state, econ, rank: () => rankNow(), tutorial: () => tutorial.active(), unlocked: (t) => (UNLOCK[t] ? UNLOCK[t].ok() : true) && onDesk(t), klusOpen: () => !!winkels && Object.keys(winkels.JOBS).some((b) => !((state.winkels || {}).jobs || {})[b]),
-  rep: (id) => brep.get(id), wear: () => garage.ensure().wear, owing: () => bills.owing(), addMoney, addRep: (n) => { econ.addRep(n); /* through addRep: the rank-up toast and the story gate (T1 A3; it wrote e.rep directly) */ if (n === 5 && stats) stats.add('goals'); }, toast, beep, save: () => writeSave(),
+  rep: (id) => brep.get(id), wear: () => garage.ensure().wear, owing: () => bills.owing(), addMoney: mny('buit', 'overig'), addRep: (n) => { econ.addRep(n); /* through addRep: the rank-up toast and the story gate (T1 A3; it wrote e.rep directly) */ if (n === 5 && stats) stats.add('goals'); }, toast, beep, save: () => writeSave(),
   isTouch: () => document.body.classList.contains('touch'), extra: () => (verhaal ? `<div class="vd-story">${verhaal.line(true)}</div>` : '') + (top10 ? top10.vandaagHTML() : ''),
   hidden: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || (buurt && buurt.isOpen()) });
 const TAB_NEW = { potjes: "Eddy's Potjes: put your blends in jars and get them onto the shelves of Kaasland's supermarkets. Build the Potjeslijn in De Overkapping first.", wijzer: 'The Wegwijzer: how the whole trade fits together, with your own numbers, and what to do next.', garage: 'Garage Mo: trade up the Oofmobiel, fit add-ons, and get the wear fixed.', werk: 'The Werkplaats: buy broken machines, fix them up and sell them on.', krant: 'Krant voor het Kaasvolk: the weather, the market and the street, every morning.',
@@ -4842,22 +4848,22 @@ hux = createHudLayout({ state, day: () => econ.ensure().day, busy: () => !!(stat
   tabs: () => state.step === "free" && !tutorial.active() && !mission.active && !tripOn(), main: () => (verhaal ? verhaal.line() : ''), storyGo: () => verhaal && verhaal.go(), storyCard: () => (verhaal ? verhaal.cardHTML() : ''), todo: () => (autobestel && autobestel.objective() ? [] : pcHelp ? pcHelp.todo() : []), // driving Tryshtahn's order car: the card shows only the delivery
   vandaag: () => { if (!vandaag) return null; const v = vandaag.ensure(); return { goals: (v.goals || []).map((g) => ({ id: g.id, done: !!g.done, label: vandaag.labelOf(g) })), note: vandaag.weekNote() }; },
   goTo: (id) => hub && hub.goTo(id), toPC: () => hub && hub.goTo("order") });
-hub = createHub({ verhaal: () => verhaal, THREE, state, econ, world: () => world, bills: () => bills, brep: () => brep, vandaag: () => vandaag, winkels: () => winkels, buurt: () => buurt, openPC: (t) => { if (pcHelp && TAB_NEW[t]) pcHelp.pulseNext(t); openPC(t); }, camera, player, toast, beep, save: () => writeSave(),
+hub = createHub({ kas, verhaal: () => verhaal, THREE, state, econ, world: () => world, bills: () => bills, brep: () => brep, vandaag: () => vandaag, winkels: () => winkels, buurt: () => buurt, openPC: (t) => { if (pcHelp && TAB_NEW[t]) pcHelp.pulseNext(t); openPC(t); }, camera, player, toast, beep, save: () => writeSave(),
   blocked: () => state.step === 'title' || state.inDialogue || choiceOpen || mission.active || tripOn() || isPaused() || (state.inPC && !hub.isOpen()),
   busy: () => state.inDialogue || choiceOpen || state.inPC || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen),
   indoors: () => isInside(player.position) || !!(winkels && winkels.inside()) || !!(binnen && binnen.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()),
   stam: () => stam, stats: () => stats, top10: () => top10, time: () => (klok ? klok.label() : ''), arrowOk: () => tripOn(), goalSpot, dueToday, tabLabel: (id) => (icons.find(([i]) => i === id) || [, , id])[2], isTouch: () => document.body.classList.contains('touch'),
   inPCTab: () => (state.inPC && pcTab ? (icons.find(([id]) => id === pcTab) || [, , ''])[2] : '') });
 ui.money.addEventListener('click', (e) => { e.stopPropagation(); if (hub.show('geld')) beep(700, 0.03, 'triangle', 0.02); });
-stats = createStats({ state, econ, addMoney, toast, beep, save: () => writeSave(), jobsDone: () => Object.values((state.winkels || {}).jobs || {}).filter((j) => j && j.done).length, maxHearts: () => (stam ? stam.maxHearts() : 0), maxRep: () => (brep ? Math.max(...brep.BUURTEN.map((b) => brep.get(b.id))) : 0) });
+stats = createStats({ state, econ, addMoney: mny('buit', 'overig'), toast, beep, save: () => writeSave(), jobsDone: () => Object.values((state.winkels || {}).jobs || {}).filter((j) => j && j.done).length, maxHearts: () => (stam ? stam.maxHearts() : 0), maxRep: () => (brep ? Math.max(...brep.BUURTEN.map((b) => brep.get(b.id))) : 0) });
 top10 = createTop10({ state, econ, stats: () => stats, world: () => world, rank: () => rankNow(), rankName: () => econ.rank().name, owns, blokaas: () => state.blokaas, owing: () => (bills ? bills.owing() : 0),
   held: (g) => (g === 'lampas' ? [...D1, ...LAMPAS] : g === 'noshgey' ? NOSH : g === 'abdavissies' ? ABD : g === 'paravim' ? PARA : []).filter(([, id]) => owns(id)).length,
   brepAvg: () => { const L = brep.BUURTEN.filter((b) => !b.show || b.show(state)); return L.reduce((a, b) => a + brep.get(b.id), 0) / Math.max(1, L.length); },
-  addMoney, addRep: (n) => econ.addRep(n), toast, beep, save: () => writeSave(), eligible: () => !!state.table && state.step === 'free' && !tutorial.active(),
+  addMoney: mny('buit', 'overig'), addRep: (n) => econ.addRep(n), toast, beep, save: () => writeSave(), eligible: () => !!state.table && state.step === 'free' && !tutorial.active(),
   busy: () => state.inDialogue || choiceOpen || state.inPC || pcShown() || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()), openKrant: () => openPC('krant') });
-stam = createStamklanten({ state, econ, addMoney, toast, save: () => writeSave(), onServed: (n) => stats.add('stam', n), onHappy: () => brep.add('kade', 0.3) });
+stam = createStamklanten({ state, econ, addMoney: mny('verkoop', 'uit'), toast, save: () => writeSave(), onServed: (n) => stats.add('stam', n), onHappy: () => brep.add('kade', 0.3) });
 klok = createKlok({ state, toast, save: () => writeSave(), running: () => !mission.active && !tripOn() && !state.inPC && !state.inDialogue && !choiceOpen && !isPaused(), onTime: (t) => { if (world) world.setTime(t); } });
-politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie', n, l), fine: (n) => scaleFine(n, rankNow()), THREE, scene, player, state, lam, RC, lifeWin, toast, beep, dialogue, addMoney, makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }),
+politie = createPolitie({ letter: (n, l) => cjibPost && cjibPost.issue('politie', n, l), fine: (n) => scaleFine(n, rankNow()), THREE, scene, player, state, lam, RC, lifeWin, toast, beep, dialogue, addMoney: mny('overig', 'boete'), makeCar: (o) => makeCar(THREE, canvasTex, { ...o, rand: crand }),
   reachable: () => player.position.z < CZ - 3.2, indoors: () => isInside(player.position) || isInShop(player.position) || !!(winkels && winkels.inside()) || !!(binnen && binnen.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()),
   paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(), busy: () => !!(mission.active || tripOn()) || state.step !== 'free', riding: () => fiets.current, dismount: () => fiets.dismount(), speedOf: () => (fiets.current ? Math.abs(fiets.state.v) : 0),
   near: (x, z, r) => walkers.some((w) => w.visible && !(w.userData.walk && w.userData.walk.home) && Math.hypot(w.position.x - x, w.position.z - z) < r),
@@ -4883,14 +4889,14 @@ function wlevenHere() {
   return roam.townAt(player.position.x, player.position.z);
 }
 // the venues behind the district shop signs and the locals on their pavements (js/wijkleven.js); wijk.js calls venue() and locals() as it builds a town
-wleven = createWijkLeven({ solids, enterRoom: (v) => { if (!binnen) return false; binnen.enter(v); return true; }, initTex: (tx) => { try { renderer.initTexture(tx); } catch (e) { /* uploads on first draw instead */ } }, THREE, scene, player, state, econ, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
+wleven = createWijkLeven({ solids, enterRoom: (v) => { if (!binnen) return false; binnen.enter(v); return true; }, initTex: (tx) => { try { renderer.initTexture(tx); } catch (e) { /* uploads on first draw instead */ } }, THREE, scene, player, state, econ, addInteract, dialogue, choice, toast, beep, addMoney: mny('overig', 'uit'), low: IS_PHONE, save: () => writeSave(),
   makePerson: (look, scale, lazy) => makePerson({ ps2: look, scale, lazy }), animate: (p, dt, v) => animate(p, v || 0, dt), day: () => econ.ensure().day, hour: () => (klok ? klok.hour() : 12),
   here: () => wlevenHere(), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), levels: () => mission.LEVELS,
   rep: (id, d, why) => brep.add(id, d, why), repOf: (key) => (brep && REP_OF[key] ? brep.get(REP_OF[key]) : 0), perks: (id) => brep.perks(id), favour: (id) => brep.favour(id), hired: (id) => (state.crew || []).some((m) => m && m.local === id), van: () => { const v = wijk && wijk.active ? wijk.vehicle() : oof.visible ? oofVeh : null; return (v && v.B) || null; }, landmark: (t) => t.lm || null, route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
   nextJointIn: (key) => { const rc = roam && roam.chunks.find((c) => c.id === key); if (rc) return owns(rc.joint) ? null : rc.joint; const j = ACT_JOINTS.find((q) => wijkOf(q[1]) === key && q[3]() && !owns(q[1])); return j ? j[1] : null; } });
 // (2026-12-07, Tristan: "enter ALL shops in the open world and interact inside") a room behind every shop door: the district and
 // buurt venues above, and the six shops on Eddy's own street that only had a keeper at the door (js/binnen.js)
-binnen = createBinnen({ scene, player, state, econ, kit, addInteract, dialogue, choice, toast, beep, addMoney, solid, low: IS_PHONE, save: () => writeSave(), wl: wleven.api,
+binnen = createBinnen({ scene, player, state, econ, kit, addInteract, dialogue, choice, toast, beep, addMoney: mny('verkoop', 'uit'), solid, low: IS_PHONE, save: () => writeSave(), wl: wleven.api,
   makePerson: (look) => makePerson({ ps2: look }), sit: (p, y) => sit(p, y), animate: (p, v, dt) => animate(p, v, dt), busy: () => !!(mission.active || state.inDialogue || choiceOpen),
   setBounds: (b) => { BOUNDS.cur = b; }, bounds: () => BOUNDS.cur, snapCam: () => window.__sme.snapCam(), hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day | 0, wd: () => (world ? world.cal().wd : 0),
   woning: () => woning, crewN: () => crew.ensure().filter((m) => m && !m.away).length, pep: (k) => { for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + k); },
@@ -4906,29 +4912,29 @@ for (const id of ['hotel', 'bitterbal', 'kapsalon', 'avond', 'fiets', 'bakker'])
     act: () => { if (!open()) return toast('GESLOTEN', `${b.name} is closed now. Open ${klok ? klok.hoursText(id) : b.hours}.`, 2.5); binnen.enter(room()); } });
 }
 // (2026-12-06) benches at the cafés and snack places, who sits there by weather and hour, and stokrozen against the house fronts (js/stoep.js)
-stoep = createStoep({ THREE, scene, player, state, kit, addInteract, dialogue, toast, addMoney, low: IS_PHONE, save: () => writeSave(),
+stoep = createStoep({ THREE, scene, player, state, kit, addInteract, dialogue, toast, addMoney: mny('overig', 'uit'), low: IS_PHONE, save: () => writeSave(),
   makePerson: (look) => makePerson({ ps2: look }), sit: (p, y) => sit(p, y), animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), busy: () => !!(mission.active || state.inDialogue || choiceOpen),
   hour: () => (klok ? klok.hour() : 12), weather: () => (world ? world.weather() : { id: 'bewolkt', out: 1, wet: 0 }), season: () => (world ? world.cal().season.id : 'zomer'), day: () => econ.ensure().day | 0, hidden: () => !!mission.active,
   rep: (key, d, why) => { const r = REP_OF[key]; if (r && brep) brep.add(r, d, why); } });
 for (const [id, side] of [['bitterbal', 1], ['habibi', -1]]) { const b = BIZ.find((q) => q.id === id); if (b && b.x0 != null) stoep.add({ id: 'home:' + id, kind: 'eten', key: 'komijn', name: b.name, x: side > 0 ? b.x1 - 1.2 : b.x0 + 1.2, z: side > 0 ? -5.9 : FAR.front - 0.7 }, side); } // the home street's two snack places
 // (2026-12-06) the Zaterdagmarkt on the far quay with Eddy's own kraam for hire, and the holidays dressed in the street (js/markt.js)
-markt = createMarkt({ THREE, scene, player, state, kit, econ, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(), FAR, BRIDGES,
+markt = createMarkt({ THREE, scene, player, state, kit, econ, addInteract, dialogue, choice, toast, beep, addMoney: mny('verkoop', 'uit'), low: IS_PHONE, save: () => writeSave(), FAR, BRIDGES,
   makePerson: (look) => makePerson({ ps2: look }), animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), busy: () => !!(mission.active || state.inDialogue || choiceOpen),
   hour: () => (klok ? klok.hour() : 12), cal: () => (world ? world.cal() : { wd: 0 }), day: () => econ.ensure().day | 0, night: () => (klok ? klok.tod().n : 0), hidden: () => !!(mission.active || tripOn() || state.step !== 'free'),
   rep: (d, why) => { if (brep) brep.add('kade', d, why); } });
 // (2026-12-06) De Kaaskorf on the plein in Oude Kaaswijk: four floors of glasses, suits, watches and gold, lunch on the roof (js/kaaskorf.js)
-kaaskorf = createKaaskorf({ THREE, scene, player, state, econ, kit, lam, signTex, canvasTex, solid, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
+kaaskorf = createKaaskorf({ THREE, scene, player, state, econ, kit, lam, signTex, canvasTex, solid, addInteract, dialogue, choice, toast, beep, addMoney: mny('overig', 'uit'), low: IS_PHONE, save: () => writeSave(),
   makePerson: (look) => makePerson({ ps2: look }), sit: (p, y) => sit(p, y), animate: (p, v, dt) => animate(p, v, dt), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current),
   here: () => (wijk && wijk.active && !mission.active ? wijk.town : null), setBounds: (b) => { BOUNDS.cur = b; }, bounds: () => BOUNDS.cur, snapCam: () => window.__sme.snapCam(),
   hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day | 0, rank: () => rankNow(), addRep: (n) => econ.addRep && econ.addRep(n), woning: () => woning });
 kaaskorf.applyAcc();
 // (2026-12-06) Kaassan Diamonds on the far quay past the white bridge: big watches, rings, iced pendants, the free slijperij tour (js/kaassan.js)
-kaassan = createKaassan({ camera, say: (p, t, c) => personBubble(p, t, c), abriZ: ROAD.walk1 - 0.75, THREE, scene, player, state, kit, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(), FAR, fadeables,
+kaassan = createKaassan({ camera, say: (p, t, c) => personBubble(p, t, c), abriZ: ROAD.walk1 - 0.75, THREE, scene, player, state, kit, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney: mny('overig', 'uit'), low: IS_PHONE, save: () => writeSave(), FAR, fadeables,
   makePerson: (look) => makePerson({ ps2: look }), animate: (p, v, dt) => animate(p, v, dt), busy: () => !!(mission.active || state.inDialogue || choiceOpen), away: () => !!(tripOn() || (wijk && wijk.active) || state.step === 'title'),
   setBounds: (b) => { BOUNDS.cur = b; }, bounds: () => BOUNDS.cur, snapCam: () => window.__sme.snapCam(), hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day | 0, rank: () => rankNow(),
   addRep: (n) => econ.addRep && econ.addRep(n), kadeRep: (n, why) => { if (brep) brep.add('kade', n, why); }, kaaskorf: () => kaaskorf, woning: () => woning });
 // (2026-12-06) walk into a joint that buys from Eddy & Zn and talk to its owner (js/zaak.js)
-zaak = createZaak({ THREE, scene, player, state, econ, kit, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
+zaak = createZaak({ THREE, scene, player, state, econ, kit, addInteract, dialogue, choice, toast, beep, addMoney: mny('verkoop', 'uit'), low: IS_PHONE, save: () => writeSave(),
   visit: (j, o) => { if (mission.active || !mission.LEVELS[j.id]) return false; mission.enter(j.id, { onFoot: true, inStreet: j.apply ? { apply: j.apply } : null, visit: o }); return true; }, // (2026-12-07) Eddy's own joint: the raid's own level, on the spot, nobody to fight (js/mission.js VISIT)
   reserved: (j) => (razmeet ? razmeet.reserved(j) : []), onEnter: (j, room) => !!(razmeet && razmeet.onEnter(j, room)), onLeave: () => razmeet && razmeet.onLeave(),
   makePerson: (look) => makePerson({ ps2: look }), sit: (p, y) => sit(p, y), animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), busy: () => !!(mission.active || state.inDialogue || choiceOpen),
@@ -4938,7 +4944,7 @@ zaak = createZaak({ THREE, scene, player, state, econ, kit, addInteract, dialogu
 const razWeekend = () => !!world && world.cal().wd >= 5;
 function razWin() { const h = klok ? klok.hour() : 12; if (razWeekend()) return h >= 12 && h < 18 ? 1 : h >= 18 && h < 23 ? 0.2 : 0; return h >= 19 ? 1 : 0; }
 // (2026-12-06) Razim texts that he is already at one of Eddy's kade joints: say yes, walk there, sit with him (js/razmeet.js)
-razmeet = createRazMeet({ win: () => razWin(), bail: () => (phone ? phone.razimBail() : null), THREE, state, econ, player, addInteract, dialogue, choice, toast, beep, addMoney, low: IS_PHONE, save: () => writeSave(),
+razmeet = createRazMeet({ win: () => razWin(), bail: () => (phone ? phone.razimBail() : null), THREE, state, econ, player, addInteract, dialogue, choice, toast, beep, addMoney: mny('overig', 'uit'), low: IS_PHONE, save: () => writeSave(),
   makeRazim: () => makePS2Person(lookFromPerson(RAZIM_LOOK, HEADS), { scene }), sit: (p, y) => sit(p, y), unsit: (p) => { const u = p.userData; u.seated = false; u.body.position.y = 0; u.legs.forEach((l) => { l.rotation.x = 0; }); },
   animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), money: () => state.money, hour: () => (klok ? klok.hour() : 12), day: () => econ.ensure().day | 0,
   busy: () => !!(mission.active || state.inDialogue || choiceOpen || state.inPC || tripOn()), free: () => state.step === 'free' && !!npcs && npcs.met('shooki') && !(state.tut && !state.tut.done) && !(wijk && wijk.active),
@@ -4965,18 +4971,18 @@ wijk = createWijk({ track: townRegs, forget: (t) => { if (parkKey === t) parkKey
 pahuis = createPaHuis({ THREE, scene, player, state, box, cyl, lam, canvasTex, signTex, solid, addInteract, dialogue, toast, beep, makePa, animate: (p, v, dt) => animate(p, v, dt), door: PA_DOOR,
   setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), busy: () => !!mission.active || tripOn() || state.inDialogue || choiceOpen, open: () => !!(freddy && freddy.houseOpen()),
   paHere: () => !!(freddy && freddy.paHome()), away: () => !!(freddy && freddy.abroad()), talkPa: () => freddy && freddy.homeTalk(), greet: () => freddy && freddy.homeGreet(), // (2026-12-07) visit Pa / sleep there while he is away
-  endDay: () => endDay(), day: () => econ.ensure().day, addMoney: (n) => addMoney(n), save: () => writeSave(),
+  endDay: () => endDay(), day: () => econ.ensure().day, addMoney: mny('overig', 'woning'), save: () => writeSave(),
   onFirst: () => { if (buurt && buurt.route && buurt.route.name === "Pa's huis") buurt.clearRoute(); if (freddy) freddy.welcome(); } });
 { // his nameplate, a red doormat and two geraniums on the Komijnstraat, so the door can be found
   const K = kit(), x = PA_DOOR.x, z = PA_DOOR.z - 0.55; K.box(1.3, 0.03, 0.7, 0xa01828, x, 0.03, z + 0.5); for (const s of [-1, 1]) { K.cyl(0.2, 0.15, 0.34, 0xb0542a, x + s * 1.0, 0.17, z + 0.35, 10); K.geo(new THREE.SphereGeometry(0.26, 8, 6), 0xd8202a, x + s * 1.0, 0.52, z + 0.35); }
   const m = K.build(); if (m) scene.add(m);
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.5), lam({ map: signTex([{ t: 'FREDDY SR.', size: 70 }, { t: 'niet storen · bed draait', size: 34 }], '#2a1a10', '#d8b040', 384, 128) })); sg.position.set(x, 2.75, z + 0.12); scene.add(sg);
 }
-henk = createHenk({ THREE, scene, player, state, econ, box, cyl, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney, sit, garage,
+henk = createHenk({ THREE, scene, player, state, econ, box, cyl, lam, canvasTex, signTex, solid, addInteract, dialogue, choice, toast, beep, addMoney: mny('overig', 'boete'), sit, garage,
   makePerson: (o) => makePS2Person(lookFromPerson(o, HEADS), { scale: o.scale, scene }), setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(),
   busy: () => !!mission.active || tripOn() || state.inDialogue || choiceOpen || state.inPC, phone: () => phone, met: (id) => npcs.met(id), meet: (id) => npcs.meet(id),
   buurt: () => buurt, bills: () => bills, stock: () => econ.stockTotal(), ready: () => state.step === 'free' && !tutorial.active(), tip: (k) => tips.show(k), save: () => writeSave() });
-goederen = createGoederen({ THREE, scene, player, state, econ, klok, kit, lam, signTex, canvasTex, solid, addInteract, toast, beep, addMoney, dialogue, phone: () => phone, save: () => writeSave(),
+goederen = createGoederen({ THREE, scene, player, state, econ, klok, kit, lam, signTex, canvasTex, solid, addInteract, toast, beep, addMoney: mny('overig', 'auto'), dialogue, phone: () => phone, save: () => writeSave(),
   naknik: () => state.naknik | 0, hal: () => !!(loods && loods.has('hal')), inHall: () => !!(loods && loods.inside()), front: { x: -3.0, z: RC - 4 }, dock: { x: 11, z: -26.6 },
   openDoor: () => { if (shutterTarget < 1) openShutter(); }, setHaul: (ids) => prod.setHaul(ids),
   haulSpots: (k, hall) => { // where the Naknikim wheel the truck's pallets to (inbound) or fetch them from (outbound)
@@ -4995,7 +5001,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
     const n = state.naknik | 0; if (n && state.money < 12) return toast('KOFFIE', 'Not even W 12 for coffee. Sell something first.', 2.6);
     state.koffie = d; beep(260, 0.3, 'sine', 0.04); setTimeout(() => beep(420, 0.18, 'triangle', 0.04), 260);
     if (!n) { toast('KOFFIE', 'Eddy drinks a coffee alone at the little table. Once there is a crew, this round is for them.', 3); writeSave(); return; }
-    addMoney(-12); for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + 4);
+    addMoney(-12, null, 'personeel'); for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + 4);
     toast('KOFFIE VOOR DE PLOEG', `Eddy pours ${n} mug${n > 1 ? 's' : ''} at the koffiehoek. −W 12, crew mood up.`, 3.2); writeSave(); } });
 // the minimap (js/minimap.js): what is around Eddy in the street, a district, Schiptagat or Almere
 { const RW4 = 4, home = { ground: '#c9bc9c', water: [{ x0: -420, x1: 320, z0: 10.6 + RC, z1: FAR.edge }], bridges: BRIDGES.map((b) => ({ x0: b.x0, x1: b.x1, z0: 10.6 + RC, z1: FAR.edge })),
@@ -5026,7 +5032,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
       return { ...home, marks, route, oprit: { x: opritX(), z: RC + 1.5, label: 'A10' }, van: B && oof.visible ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== oofVeh } : null };
     } }); }
 plat = createPlattegrond({ solids, player, toast, layout: () => (minimap && wijk && wijk.active ? minimap.layout() : null), setOpen: (o) => { state.inPC = o; }, route: (x, z, label) => { if (buurt) buurt.setPoint(x, z, label); } });
-spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex, addInteract, toast, beep, choice, dialogue, addMoney, save: () => writeSave(), objective: () => updateObjective(),
+spoed = createSpoed({ THREE, scene, player, state, econ, klok, kit, lam, signTex, addInteract, toast, beep, choice, dialogue, addMoney: mny('verkoop', 'auto'), save: () => writeSave(), objective: () => updateObjective(),
   oof, oofSolid, kangoo, goederen, hal: () => !!(loods && loods.has('hal')), inHall: () => !!(loods && loods.inside()),
   fade: (fn) => transit.go(fn),
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
@@ -5342,7 +5348,7 @@ const planKey = (o) => (o.airport ? 'air' : /kipkruiden/i.test(String(o.to)) ? '
 const snelQuote = (P) => (P && P.o ? snel.quote(planKey(P.o), 'home') : null);
 function snelPay(q) {
   if (state.money < q.w) { toast('TE DUUR', `Mo's chauffeur wants W ${q.w.toLocaleString('nl-NL')} for ${Math.round(q.km)} km. You have W ${Math.max(0, Math.round(state.money)).toLocaleString('nl-NL')}. Drive it yourself: that only costs diesel.`, 4.5); return false; }
-  addMoney(-q.w); if (klok) klok.pass(q.h); if (stats) try { stats.add('snelreis'); } catch (e) { /* no such stat yet */ }
+  addMoney(-q.w, null, 'auto'); if (klok) klok.pass(q.h); if (stats) try { stats.add('snelreis'); } catch (e) { /* no such stat yet */ }
   return true;
 }
 function snelreisPlan(sure = false) { // the planned trip from home, chauffeur-driven: from the oprit, the PC map or the oprit's list
@@ -5441,12 +5447,12 @@ ramming = createRamming({ THREE, player, collide: (p, r) => collide(p, r), beep,
   indoors: () => isInside(player.position) || isInShop(player.position) || !!(winkels && winkels.inside()) || !!(binnen && binnen.inside()) || !!(woning && woning.inside()) || !!(venues && venues.inside()) || !!(loods && loods.inside()),
   busy: () => !!(mission.active || tripOn()) || state.step !== 'free', paused: () => state.inDialogue || choiceOpen || state.inPC || isPaused(),
   witness: (k, x, z) => politie && politie.witness(k, x, z), arrest: () => !!(politie && politie.arrestNow()),
-  fine: (n, line) => { const paid = Math.min(state.money, n); if (paid) addMoney(-paid); stats.add('fines', paid); brep.add('kade', -2, 'fined on the street');
+  fine: (n, line) => { const paid = Math.min(state.money, n); if (paid) addMoney(-paid, null, 'boete'); stats.add('fines', paid); brep.add('kade', -2, 'fined on the street');
     dialogue([line, ['Eddy Jr.', '...Hij liep zomaar in de weg.'], [line[0], `W ${n.toLocaleString('nl-NL')} boete.${paid < n ? ' U heeft niet genoeg bij u. De rest komt per post.' : ''} En gedraagt u zich.`]]); },
   onUp: (p) => { const u = p.userData; if (u.cyclist) { remountCyclist(p); personBubble(p, ['Mijn knie...', 'Ik bel mijn advocaat!', 'Lekker dan.', 'Gestoorde automobilist!'][Math.floor(Math.random() * 4)], '#e8a33d'); return; } if (u.walk && !u.walk.police) { u.walk.flee = true; u.walk.dir = Math.sign(p.position.x - player.position.x) || 1; } personBubble(p, ['Ik bel de politie!', 'Gek! Gestoorde gek!', 'Mijn moeder hoort hiervan!', 'Dit pik ik niet!', 'Ik ga naar De Telegraaf!', 'Mijn rug...'][Math.floor(Math.random() * 6)], '#e8a33d'); } });
 for (const [g, kind] of lendQ) adoptRide(g, kind); lendQ.length = 0;
 autobestel = createAutoBestel({ THREE, scene, player, state, day: () => econ.ensure().day, rank: () => rankNow(), roam: () => roam, fiets: () => fiets, politie: () => politie,
-  makeCar: (o) => makeCar(THREE, canvasTex, o), solid, canvasTex, RC, dialogue, choice, toast, beep, addMoney, stats: () => stats, save: () => writeSave(), refresh: () => updateObjective() });
+  makeCar: (o) => makeCar(THREE, canvasTex, o), solid, canvasTex, RC, dialogue, choice, toast, beep, addMoney: mny('overig', 'auto'), stats: () => stats, save: () => writeSave(), refresh: () => updateObjective() });
 if (IS_PHONE) { // phones: the shadow pass was three quarters of the home street's draw calls, most of it small street furniture.
   // Anything under a metre across that is not a person, an animal or a vehicle stops casting; houses, trees, cars and people keep their shadows.
   for (const c of scene.children) { if (Object.keys(c.userData).some((k) => k !== 'merged' && k !== 'fade')) continue;
