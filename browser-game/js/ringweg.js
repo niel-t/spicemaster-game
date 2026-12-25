@@ -346,26 +346,37 @@ export function createRingweg(deps) {
       else if (!rp.weave) { const sb = far + side * 60, [x, z] = cPos(sb, side * (outer(sb, side) + 1.5)); plate('v100', [{ t: String(A10_MAX), size: 100, color: '#1a1a1a' }], '#ffffff', '#d8202a', 1.3, 1.3, x, 2.6, z, fx, fz); post(x, 0, z, 2.0); } // back up to speed after the oprit
     }
     // on the crossing roads: arrows in each lane and a solid lane line on the way to every stop line; on the afrit: arrows, B6, and no-entry on its mouth
-    const arrow = (x, y, z, hx, hz, turn0) => { const ry = Math.atan2(hx, hz), rx = -hz, rz = hx, tipX = x + hx * 1.9, tipZ = z + hz * 1.9; K.box(0.2, 0.02, 3.2, WHT, x + hx * 0.2, y, z + hz * 0.2, ry);
-      for (const sd of [-1, 1]) K.box(0.2, 0.02, 1.1, WHT, tipX - hx * 0.45 + rx * sd * 0.3, y, tipZ - hz * 0.45 + rz * sd * 0.3, ry + sd * 0.62);
-      for (const turn of (turn0 === 2 ? [-1, 1] : turn0 ? [turn0] : [])) { const bx = x - hx * 0.4 + rx * turn * 0.7, bz = z - hz * 0.4 + rz * turn * 0.7; K.box(1.4, 0.02, 0.2, WHT, bx, y, bz, ry); for (const sd of [-1, 1]) K.box(0.18, 0.02, 0.8, WHT, bx + rx * turn * 0.55 - hx * sd * 0.22, y, bz + rz * turn * 0.55 - hz * sd * 0.22, ry + Math.PI / 2 * turn + sd * 0.62 * turn); } };
+    // (2026-12-25, Tristan with a phone screenshot of the S110 Eddylaan: "fix these intersections") the arrows are flat paint drawn over
+    // the tarmac (arrowPaint, below), not thin boxes: on the afrit's raised end the ramp's tarmac drew over the boxes and ate their heads.
+    // only: a turn arrow with no straight on (the afrit's opstelvak: left lane left, right lane right)
+    const AP = [], AG = { x: 0, z: 0, y: 0, hx: 0, hz: 1, gr: 0 }; // gr: the road's grade along the arrow, so a flat arrow on a climbing ramp does not sink into it
+    const flat = (w, d, x, y, z, ry) => { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); g.rotateY(ry); g.translate(x, y, z); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, AG.y + AG.gr * ((p.getX(i) - AG.x) * AG.hx + (p.getZ(i) - AG.z) * AG.hz)); AP.push(g); };
+    const grade = (r, s, way = 1) => (at(r, s + way).y - at(r, s - way).y) / 2;
+    const arrow = (x, y, z, hx, hz, turn0, only = false, gr = 0) => { Object.assign(AG, { x, y, z, hx, hz, gr }); const ry = Math.atan2(hx, hz), rx = -hz, rz = hx, tipX = x + hx * 1.9, tipZ = z + hz * 1.9;
+      if (only) flat(0.2, 2.4, x - hx * 0.4, y, z - hz * 0.4, ry); // the shaft up to the bend
+      else { flat(0.2, 3.2, x + hx * 0.2, y, z + hz * 0.2, ry); for (const sd of [-1, 1]) flat(0.2, 1.1, tipX - hx * 0.45 + rx * sd * 0.3, y, tipZ - hz * 0.45 + rz * sd * 0.3, ry + sd * 0.62); }
+      for (const turn of (turn0 === 2 ? [-1, 1] : turn0 ? [turn0] : [])) { const at0 = only ? 0.7 : -0.4, bx = x + hx * at0 + rx * turn * 0.7, bz = z + hz * at0 + rz * turn * 0.7; flat(1.6, 0.2, bx + rx * turn * 0.1, y, bz + rz * turn * 0.1, ry); for (const sd of [-1, 1]) flat(0.18, 0.8, bx + rx * turn * 0.55 - hx * sd * 0.22, y, bz + rz * turn * 0.55 - hz * sd * 0.22, ry + Math.PI / 2 * turn + sd * 0.62 * turn); } };
     for (const X of EXITS) for (const dir of [1, -1]) { const r = X.K, sj = X.sJ[dir];
       for (const way of [1, -1]) { const stop = sj - way * 11.5; if (stop < 6 || stop > r.L - 6) continue;
-        const a = Math.min(stop, stop - way * 34), b = Math.max(stop, stop - way * 34); if (a > 2 && b < r.L - 2) { const d = way * (KLANE + 0.2), [A, B] = rows(r, Math.min(d - 0.08, d + 0.08), Math.max(d - 0.08, d + 0.08), 0.062, a, b); paint.push(strip(A, B)); }
-        for (const back of [9, 26]) { const sA = stop - way * back; if (sA < 4 || sA > r.L - 4) continue; const q = at(r, sA), hx = q.tx * way, hz = q.tz * way; for (const lane of [0, 1]) { const d = way * (KLANE / 2 + 0.25 + lane * KLANE); arrow(q.x - q.tz * d, q.y + 0.065, q.z + q.tx * d, hx, hz, lane ? 1 : -1); } } }
+        // the oprit leaves on one side of this junction and the afrit comes in on the other, so a lane may only turn toward the oprit: the
+        // right-hand lane right when it lies to the right, else the left-hand lane left (the lanes the route guide picks, guide0 to())
+        const oq = at(X.ramps['oprit' + dir], KHW + 3), opR = near(r, oq.x, oq.z, null).d * way > 0;
+        const a = Math.min(stop, stop - way * 34), b = Math.max(stop, stop - way * 34); if (a > 2 && b < r.L - 2) { const d = way * (KLANE + 0.1), [A, B] = rows(r, Math.min(d - 0.08, d + 0.08), Math.max(d - 0.08, d + 0.08), 0.062, a, b); paint.push(strip(A, B)); }
+        for (const back of [9, 26]) { const sA = stop - way * back; if (sA < 4 || sA > r.L - 4) continue; const q = at(r, sA), hx = q.tx * way, hz = q.tz * way; for (const lane of [0, 1]) { const d = way * (KLANE / 2 + 0.25 + lane * KLANE); arrow(q.x - q.tz * d, q.y + 0.065, q.z + q.tx * d, hx, hz, lane ? (opR ? 1 : 0) : (opR ? 0 : -1), false, grade(r, sA, way)); } } }
       const rp = X.ramps['afrit' + dir], e = at(rp, rp.L - KHW - 4.5), hx = e.tx, hz = e.tz, rx = -hz, rz = hx;
       { const sL = rp.L - KHW - 4.5; // the opstelvak: two lanes, the left one turns left, the right one right; solid between them for the last 20 m, dashed before
-        for (const back of [9, 27]) { const q = at(rp, sL - back), qx = q.tx, qz = q.tz; for (const sd of [-1, 1]) arrow(q.x - qz * sd * LANE / 2, q.y + 0.065, q.z + qx * sd * LANE / 2, qx, qz, sd); }
+        for (const back of [9, 27]) { const q = at(rp, sL - back), qx = q.tx, qz = q.tz; for (const sd of [-1, 1]) arrow(q.x - qz * sd * LANE / 2, q.y + 0.065, q.z + qx * sd * LANE / 2, qx, qz, sd, true, grade(rp, sL - back)); }
         { const [A, B] = rows(rp, -0.08, 0.08, 0.064, sL - 20, sL - 0.4); paint.push(strip(A, B)); }
         for (let s0 = sL - 23; s0 > sL - 48; s0 -= 6) { if (profAt(rp, s0).w < LANE * 1.7) break; const [A, B] = rows(rp, -0.07, 0.07, 0.064, s0 - 3, s0); paint.push(strip(A, B)); } }
       for (const sd of [-1, 1]) { plate('b6', [{ t: '▽', size: 190, color: '#d8202a' }], '#ffffff', '#ffffff', 0.95, 0.95, e.x + rx * sd * 4.6 - hx * 0.25, e.y + 1.75, e.z + rz * sd * 4.6 - hz * 0.25, -hx, -hz); }
       for (let i = -3; i <= 3; i++) { const cx = e.x + rx * i * 1.0, cz = e.z + rz * i * 1.0, y = e.y + 0.064, ap = [cx - hx * 1.55, y, cz - hz * 1.55]; paint.push(strip([ap, [cx - hx * 0.8 - rx * 0.28, y, cz - hz * 0.8 - rz * 0.28]], [ap, [cx - hx * 0.8 + rx * 0.28, y, cz - hz * 0.8 + rz * 0.28]])); } // haaientanden, points toward whoever comes down the afrit
       { const m = at(rp, rp.L - 3); for (const sd of [-1, 1]) { const x = m.x + rx * sd * (rp.Wd[rp.n - 1] - 0.6), z = m.z + rz * sd * (rp.Wd[rp.n - 1] - 0.6); plate('c2', [{ t: '▬', size: 150, color: '#ffffff' }], '#d8202a', '#ffffff', 0.9, 0.9, x, m.y + 2.3, z, hx, hz); post(x, m.y, z, 1.9); } } // no entry: this is where the afrit comes out
       // the oprit: a blue "this way" arrow where it leaves the junction, an edge-to-edge dashed line across its mouth
-      { const op = X.ramps['oprit' + dir], o = at(op, KHW + 3), ox = o.tx, oz = o.tz; plate('d4', [{ t: '↑', size: 170, color: '#ffffff' }], '#1f4fa0', '#ffffff', 0.9, 0.9, o.x - oz * 4.4, o.y + 2.2, o.z + ox * 4.4, -ox, -oz); post(o.x - oz * 4.4, o.y, o.z + ox * 4.4, 1.8); arrow(o.x, o.y + 0.065, o.z, ox, oz, 0); }
+      { const op = X.ramps['oprit' + dir], o = at(op, KHW + 3), ox = o.tx, oz = o.tz; plate('d4', [{ t: '↑', size: 170, color: '#ffffff' }], '#1f4fa0', '#ffffff', 0.9, 0.9, o.x - oz * 4.4, o.y + 2.2, o.z + ox * 4.4, -ox, -oz); post(o.x - oz * 4.4, o.y, o.z + ox * 4.4, 1.8); arrow(o.x, o.y + 0.065, o.z, ox, oz, 0, false, grade(op, KHW + 3)); }
     }
     if (paint.length) root.add(new THREE.Mesh(merge(paint), lam({ color: WHT })));
     for (const P of plates.values()) root.add(new THREE.Mesh(merge(P.geos), lam({ map: P.tex, emissive: 0x141414 })));
+    if (AP.length) root.add(new THREE.Mesh(merge(AP), lam({ color: WHT, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })));
     const km = K.build(); if (km) root.add(km); }
 
   // ---- (2026-12-09) bermpaaltjes along every ramp (white, a black band with its reflector) and a green hectometer bordje every 100 m on
@@ -377,6 +388,7 @@ export function createRingweg(deps) {
     const paal = [], hm = [];
     for (const r of roads) { if (r.kind !== 'afrit' && r.kind !== 'oprit') continue;
       for (let s0 = 6; s0 < r.L - 14; s0 += 25) { const q = profAt(r, s0), a = at(r, s0), gap = q.li - EL, ry = Math.atan2(a.tx, a.tz); if (gap < 3) continue; // (not while the lane still runs beside the snelweg)
+        if (backAt(r, s0) < 24) continue; // (2026-12-25) nor in the ramp's flared mouth at the junction, where they stood on the tarmac
         for (const sd of [1, -1]) { const d = sd * (q.w / 2 + (sd > 0 ? SHO : 0.6) + 0.5); paal.push([a.x - a.tz * d, a.y, a.z + a.tx * d, ry]); } } }
     for (let s0 = 0; s0 < C.L; s0 += 100) for (const side of [1, -1]) { if (EXITS.some((X) => Math.abs(wrap(s0 - X.s + C.L / 2) - C.L / 2) < KHW + 6)) continue; const a = cAt(s0), [x, z] = cPos(s0, side * (outer(s0, side) + 1.2)); hm.push([x, 0, z, Math.atan2(a.rx, a.rz)]); }
     inst(K1.build(), paal); inst(K2.build(), hm); }
@@ -384,19 +396,21 @@ export function createRingweg(deps) {
   // One clock for the whole city; six lamp materials (crossing road / afrit x red, amber, green) lit and dimmed by it.
   const CYCLE = 26, lightOf = (t) => { const u = ((t % CYCLE) + CYCLE) % CYCLE; return { k: u < 13 ? 'g' : u < 15 ? 'a' : 'r', r: u >= 16.5 && u < 23 ? 'g' : u >= 23 && u < 24.5 ? 'a' : 'r' }; };
   const LAMP = {}; let lampKey = '';
-  { const K = deps.kit(), spots = { k: { r: [], a: [], g: [] }, r: { r: [], a: [], g: [] } }, WHT = 0xf2f0e8;
-    const head = (grp, x, y, z, fx, fz) => { K.box(0.16, y + 0.2, 0.16, 0x3a3e44, x, (y + 0.2) / 2, z); K.box(0.42, 1.25, 0.36, 0x1a1c20, x, y + 0.75, z, Math.atan2(fx, fz)); ['r', 'a', 'g'].forEach((c, i) => spots[grp][c].push([x + fx * 0.2, y + 1.14 - i * 0.39, z + fz * 0.2])); };
+  { const K = deps.kit(), spots = { k: { r: [], a: [], g: [] }, r: { r: [], a: [], g: [] } }, WHT = 0xf2f0e8, KIN0 = KLANE / 2 + 0.25;
+    const head = (grp, x, y, z, fx, fz, base = null) => { if (base != null) K.box(0.16, y + 0.2 - base, 0.16, 0x3a3e44, x, (y + 0.2 + base) / 2, z); // base: the ground under its own pole (none: it hangs from a mast's arm)
+      K.box(0.42, 1.25, 0.36, 0x1a1c20, x, y + 0.75, z, Math.atan2(fx, fz)); ['r', 'a', 'g'].forEach((c, i) => spots[grp][c].push([x + fx * 0.2, y + 1.14 - i * 0.39, z + fz * 0.2])); };
     for (const X of EXITS) for (const dir of [1, -1]) { const r = X.K, sj = X.sJ[dir];
       for (const way of [1, -1]) { // the crossing road, coming from either side: a stop line across its own two lanes, a light on the right and one over the road
         const ss0 = sj - way * 11.5; if (ss0 < 4 || ss0 > r.L - 4) continue; const b = at(r, ss0), hx = b.tx * way, hz = b.tz * way, rx = -hz, rz = hx;
-        head('k', b.x + rx * (KHW + 0.9), b.y + 2.3, b.z + rz * (KHW + 0.9), -hx, -hz); head('k', b.x + rx * 0.2, b.y + 4.6, b.z + rz * 0.2, -hx, -hz);
-        K.box(0.14, 0.14, KHW + 0.9, 0x3a3e44, b.x + rx * (KHW + 0.9) / 2 + rx * 0.2, b.y + 5.9, b.z + rz * (KHW + 0.9) / 2 + rz * 0.2, Math.atan2(rx, rz)); K.box(0.16, 6.0, 0.16, 0x3a3e44, b.x + rx * (KHW + 1.1), b.y + 3.0, b.z + rz * (KHW + 1.1));
+        // (2026-12-25) the head over the road hangs from the mast's arm above the left-hand lane: it used to stand on its own pole on the centre line
+        head('k', b.x + rx * (KHW + 0.9), b.y + 2.3, b.z + rz * (KHW + 0.9), -hx, -hz, b.y); head('k', b.x + rx * KIN0, b.y + 4.6, b.z + rz * KIN0, -hx, -hz);
+        K.box(0.14, 0.14, KHW + 1.1 - KIN0 + 0.2, 0x3a3e44, b.x + rx * (KHW + 1.1 + KIN0 - 0.2) / 2, b.y + 5.9, b.z + rz * (KHW + 1.1 + KIN0 - 0.2) / 2, Math.atan2(rx, rz)); K.box(0.16, 6.0, 0.16, 0x3a3e44, b.x + rx * (KHW + 1.1), b.y + 3.0, b.z + rz * (KHW + 1.1));
         K.box(0.45, 0.02, 2 * KLANE + 0.2, WHT, b.x + rx * (KLANE + 0.3), b.y + 0.06, b.z + rz * (KLANE + 0.3), Math.atan2(rx, rz));
         // the priority road: a yellow diamond on the way to the lights
         const sp = sj - way * 46; if (sp > 6 && sp < r.L - 6) { const q = at(r, sp), px = q.x - q.tz * way * (KHW + 1.3), pz = q.z + q.tx * way * (KHW + 1.3), ry = Math.atan2(-hx, -hz); K.box(0.1, 2.4, 0.1, 0x8a8e94, px, q.y + 1.2, pz); K.box(0.86, 0.86, 0.05, 0xf4f2ec, px, q.y + 2.6, pz, ry, 0, Math.PI / 4); K.box(0.62, 0.62, 0.07, 0xf2c31a, px, q.y + 2.6, pz, ry, 0, Math.PI / 4); } }
       // the afrit: a light at its end, a stop line and haaientanden
       const rp = X.ramps['afrit' + dir], e = at(rp, rp.L - KHW - 4.5), hx = e.tx, hz = e.tz, rx = -hz, rz = hx;
-      head('r', e.x + rx * 4.6, e.y + 2.3, e.z + rz * 4.6, -hx, -hz); head('r', e.x - rx * 4.6, e.y + 2.3, e.z - rz * 4.6, -hx, -hz);
+      head('r', e.x + rx * 4.6, e.y + 2.3, e.z + rz * 4.6, -hx, -hz, e.y); head('r', e.x - rx * 4.6, e.y + 2.3, e.z - rz * 4.6, -hx, -hz, e.y);
       K.box(0.45, 0.02, 2 * LANE + 0.2, WHT, e.x, e.y + 0.06, e.z, Math.atan2(rx, rz)); // across both lanes of the opstelvak
     }
     const m = K.build(); if (m) root.add(m);
