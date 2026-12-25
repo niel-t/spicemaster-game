@@ -141,7 +141,7 @@ body.riding #dstrip{display:none!important}
   ds.addEventListener('click', (e) => { e.stopPropagation(); show('vandaag'); });
   let dsKey = '';
   function strip_() {
-    const W = deps.world(), on = state.step === 'free' && !deps.blocked() && !state.inPC && W;
+    const W = deps.world(), on = state.step === 'free' && (!deps.blocked() || (deps.inTown && deps.inTown())) && !state.inPC && W; // in another district too: the clock runs there now (js/klok.js)
     if (!on) { if (ds.style.display !== 'none') ds.style.display = 'none'; return; }
     const c = W.cal(), w = W.weather(), due = deps.dueToday().slice(0, 3);
     const h = `<div class="d1">${w.icon} <b>${c.wdName}${deps.time ? ' ' + deps.time() : ''}</b> · day ${c.d} <span class="dend">ends when you sleep</span> · ${w.name} ${w.temp}° · ${c.season.name || c.season.id}${c.holi ? ` · <b>${c.holi.name}</b>` : ''}</div>${due.length ? `<div class="d2">${due.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}`;
@@ -159,7 +159,7 @@ body.riding #dstrip{display:none!important}
   ['pointerdown', 'mousedown', 'touchstart'].forEach((ev) => nc.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
   function unlocked(id, what, icon) { if (queue.some((q) => q.id === id) || (ncOpen && ncOpen.id === id)) return; queue.push({ id, what, icon }); }
   function nextCard() {
-    if (ncOpen || !queue.length || deps.busy()) return;
+    if (ncOpen || !queue.length || deps.busy() || (deps.calm && !deps.calm())) return; // two new programs in one morning: the second one comes later (js/ochtend.js)
     const q = ncOpen = queue.shift();
     nc.innerHTML = `<div class="nc-h">${q.icon || ''}<div><div class="nc-k">Nieuw op je pc</div><div class="nc-t">${esc(deps.tabLabel(q.id))}</div></div></div><div class="nc-x">${q.what}</div><div class="nc-b"><button class="later">Later</button><button class="go">Laat zien</button></div>`;
     nc.style.display = 'block'; state.inPC = true; deps.beep && deps.beep(990, 0.06, 'triangle', 0.04);

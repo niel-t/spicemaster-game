@@ -131,7 +131,7 @@ export function initMobileUI({ state }) {
   const st = document.createElement('style'); st.id = 'mobileui-css'; st.textContent = CSS; document.head.appendChild(st);
   const B = document.body;
   const shown = (id) => { const e = document.getElementById(id); if (!e) return false; const s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden'; };
-  const MODALS = ['ovz', 'bzov', 'shop', 'nieuwcard', 'smePause', 'shmokia', 'inricht', 't10card'];
+  const MODALS = ['ovz', 'bzov', 'shop', 'nieuwcard', 'ochtend', 'smePause', 'shmokia', 'inricht', 't10card'];
   function tick() {
     const pc = shown('pc');
     const modal = pc || MODALS.some(shown);

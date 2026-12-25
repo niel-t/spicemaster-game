@@ -30,7 +30,7 @@ export const TIPS = {
   'tab:map': ['Map of Kaasland', 'Every district, who holds what, what\'s next. You drive there from the <b>Oofmobiel</b> out front.'],
   'tab:woning': ['Woning', 'Your own place upstairs. Furniture is not just pretty, bro: every piece gives a little perk.'],
   'tab:bank': ['My Wilders', 'Your money, your <b>rank</b> and your property. Rank comes from reputation: clients paying, raids, Klusbord jobs, and at half rate the Groothandel and Potjes. Higher rank, better gear and better parts.'],
-  mission: ['First raid', '<b>Mouse</b> aims, <b>click</b> or <b>F</b> attacks. <b>1 2 3</b> weapons, <b>R</b> reload, <b>E</b> grab and throw, or from behind an unaware one a quiet takedown. Three hits and you\'re down: <b>Backspace</b> tries again. Clear the floor and the joint is yours.'], // the takedown too: the tour teaches E for it (playtest 2026-12-14 s1 #5)
+  mission: ['First raid', '<b>Mouse</b> aims, <b>click</b> or <b>F</b> attacks. <b>1 2 3</b> weapons, <b>R</b> reload, <b>E</b> grab and throw, or from behind an unaware one a quiet takedown. Stay out of the faint cones on the floor. Three hits and you\'re down: <b>Backspace</b> tries again. Clear the floor and the joint is yours.'], // the takedown too: the tour teaches E for it (playtest 2026-12-14 s1 #5)
   shield: ['Tray shields', 'Bro, see the guy with the <b>copper tray</b>? It stops bullets from the front, until it buckles. He turns slow: <b>walk round him</b> and shoot his side or back. Or a <b>grenade</b>, or the Maboota: one hit and he reels, two and the tray goes flying.'], // gameplay audit R10
   remix: ['Remix raid', 'A joint you already own, but tonight it\'s different: other rules, other score. Stash jobs on the Klusbord pay for these.'],
   heist: ['Nachtklus', 'Stay out of the light and the sight cones. Walking is quiet, <b>Shift</b> is loud, shots are very loud. <b>N</b> for night vision if you have it. Full bag? Back to the van.'],
@@ -130,7 +130,9 @@ body.touch #shookitip .st-ok,body.touch #shookitip .st-off{min-height:44px} /* 4
   // fades by itself; while a dialogue or choice is up the card steps aside and its reading time waits (it used to run out
   // behind the dialogue box, so a tip that popped up mid-conversation was gone before anyone could read it)
   let away = false;
+  let raidOn = false; // the raid's controls go when the raid is over: "First raid" was still up at home (playtest 2026-12-25)
   function update(dt) {
+    const inR = !!(d.inRaid && d.inRaid()); if (raidOn && !inR && (cur === 'mission' || cur === 'shield')) { raidOn = false; away = false; close(); return; } raidOn = inR;
     if (cur && d.away && (d.away() || (d.hold && d.hold(cur)))) { if (!away) { away = true; el.style.display = 'none'; } return; }
     if (away) { away = false; if (cur) { el.style.display = 'flex'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } }
     if (cur) { const bt = bottomNow() + 'px'; if (el.style.bottom !== bt) el.style.bottom = bt; } // the raid HUD comes and goes under it

@@ -89,7 +89,7 @@ const HOLI_MUTTER = { sint: ['Heb jij al een surprise?', 'Pepernoten in mijn jas
 
 export function createKaasweer(deps) {
   const { THREE, state, scene } = deps;
-  const S = () => { const w = state.weer && typeof state.weer === 'object' ? state.weer : (state.weer = {}); if (!w.seed) w.seed = 1 + Math.floor(Math.random() * 1e9); if (!Array.isArray(w.facts)) w.facts = []; return w; };
+  const S = () => { const w = state.weer && typeof state.weer === 'object' ? state.weer : (state.weer = {}); if (!w.seed) { w.seed = 1 + Math.floor(Math.random() * 1e9); w.sun1 = 1; } if (!Array.isArray(w.facts)) w.facts = []; return w; };
   const day = () => deps.day();
 
   // ---- calendar
@@ -110,6 +110,7 @@ export function createKaasweer(deps) {
       let id;
       if (k > 1 && r() < STAY[prev] && odds[IDS.indexOf(prev)] > 0) id = prev;
       else { let tot = 0; for (const o of odds) tot += o; let x = r() * tot; id = IDS[IDS.length - 1]; for (let i = 0; i < IDS.length; i++) { x -= odds[i]; if (x <= 0) { id = IDS[i]; break; } } }
+      if (k === 1 && S().sun1) id = 'zon'; // a new game opens in the sun, not in a grey mist (playtest 2026-12-25); older saves keep the weather they had
       if (c.holi && c.holi.id === 'koning' && (id === 'storm' || id === 'sneeuw')) id = 'bewolkt'; // the king gets his parade
       const temp = Math.round(c.season.t + TEMP[id] + (r() * 2 - 1) * 3);
       out = { id, ...WEATHER[id], temp: id === 'vorst' ? Math.min(temp, -1) : id === 'sneeuw' ? Math.min(temp, 1) : id === 'hitte' ? Math.max(temp, 29) : temp };

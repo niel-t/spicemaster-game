@@ -111,7 +111,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
 
   // ------------------------------------------------------------------ the call from Costa del Kaas, and the pick-up
   let callWait = 25;
-  function canCall() { return state.step === 'free' && !!state.district1 && !F().called && !F().away && !(F().trips | 0) && !(state.tut && !state.tut.done) && !d.busy(); } // (the first call only: after a weekend away Pa rings through landed())
+  function canCall() { return state.step === 'free' && !!state.district1 && !F().called && !F().away && !(F().trips | 0) && !(state.tut && !state.tut.done) && !(F().missDay === d.econ.ensure().day && F().missN >= 2) && !d.busy(); } // (twice a market day at most: he rang every minute until somebody picked up, playtest 2026-12-25) (the first call only: after a weekend away Pa rings through landed())
   function onCall() {
     dialogue([
       ['Freddy Sr. (telefoon)', 'Eddy? EDDY. It is your father. Can you hear me? I am calling from the hotel, it costs four Wilders a minute.'],
@@ -123,7 +123,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
       ['Freddy Sr. (telefoon)', 'I land at Schiptagat. Come and get me with the Oofmobiel. And bring a broodje from Schmatzel. Gold, not that airport chara. Freddy\'s Rule Number One: never eat where you park.'],
     ], () => { F().called = true; F().day = d.econ.ensure().day; d.save(); d.objective(); toast('PICK UP PA', 'Freddy Sr. lands at Schiptagat. Get in the Oofmobiel and pick Schiptagat on the map.', 5); });
   }
-  function onMissed() { callWait = 45; toast('GEMISTE OPROEP', 'Pa (Freddy Sr.). "Eddy, pick up! It is four Wilders a minute! Do not make me a Frayer!"', 3); }
+  function onMissed() { const f = F(), dd = d.econ.ensure().day; if (f.missDay !== dd) { f.missDay = dd; f.missN = 0; } f.missN++; callWait = 240; toast('GEMISTE OPROEP', 'Pa (Freddy Sr.). "Eddy, pick up! It is four Wilders a minute! Do not make me a Frayer!"', 3); }
   function objective() { return due() ? '<b style="color:#ffd36b">Pa is coming home.</b> Freddy Sr. lands at <b>Schiptagat</b>. Get in the <b>Oofmobiel</b> and pick the airport on the map.' : null; }
   // the drive to the airport: no ambush, no pay, Pa on the kiss & ride with two suitcases and a sombrero
   // Pa is fetched for real: the A4 afrit ends on the Schiptagat forecourt (js/wijk.js buildAir), Eddy drives up to Aankomst,

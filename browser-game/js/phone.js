@@ -446,8 +446,9 @@ export function initPhone(d) {
 
   let laterGap = 1.5, smsHeld = 0;
   const later = []; // calls that came in during a fight, a menu or a conversation ring once Eddy is free (2026-11-26)
+  const calm = () => !d.calm || d.calm(); // not right after the morning card, a talk or another call (js/ochtend.js)
   function ring(id = 'hakan') {
-    if (busy()) { if (!later.includes(id)) later.push(id); return true; }
+    if (busy() || !calm()) { if (!later.includes(id)) later.push(id); return true; }
     if (ringing || isOpen) return false;
     const c = CALLERS[id]; who = id; ringing = id === 'henk' || id === 'ras' ? 20 : 12; buzz = 0;
     el.querySelector('.ph-name').innerHTML = c.name;
@@ -507,7 +508,7 @@ export function initPhone(d) {
       if (ringing <= 0) { const id = who; stop(); CALLERS[id].missed(); }
       return;
     }
-    if (busy()) return;
+    if (busy() || !calm()) return;
     if (later.length) { if ((laterGap -= dt) <= 0) { laterGap = 2.5; ring(later.shift()); } return; }
     if (henkDue) { henkWait -= dt; if (henkWait <= 0 && ring('henk')) henkDue = false; return; }
     if (rasDue) { rasWait -= dt; if (rasWait <= 0 && ring('ras')) rasDue = false; return; }

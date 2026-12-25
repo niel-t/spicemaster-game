@@ -314,6 +314,7 @@ export function createEconomy(deps) {
   function advance(why) {
     const e = ensure(), dayT = e.today || {}; // the day that ends: its blend sales and raid pay go in the summary (gameplay audit G3)
     receive(); // whatever still stood on a truck is in by nightfall
+    foremanPick(); // with everything on the shelves (and today's orders known)
     const made = mix(); // the Naknikim mix overnight with what's on the shelves
     if (deps.onMixed) deps.onMixed(made); // the Potjes share goes into jars before the clients' orders (js/potjes.js preFill, playtest 2026-12-10 T2)
     if (dayT.visit && !dayT.visit.id) { const t = visitTargets().sort((a, b) => b.kg - a.kg)[0]; if (t) dayT.visit = { id: t.id, kind: 'price', auto: true }; } // a sales visit nobody picked: Eddy calls on the biggest buyer
@@ -348,11 +349,14 @@ export function createEconomy(deps) {
     for (const g of INGREDIENTS) { e.hist[g.id].push(effMult(g.id)); if (e.hist[g.id].length > HISTORY) e.hist[g.id].shift(); }
     const mixLine = made ? (made.kg ? `${made.solo ? 'You' : 'Naknikim'} mixed ${mixWords(made)}${made.help && !made.solo ? ` (${made.help} kg thanks to your own hands)` : ''}. ` : `Naknikim couldn't mix ${made.name}: ${made.why} `) : '';
     const payLine = rep.rows.length || rep.raid || rep.sales ? `${tradeLine(rep)}${rep.missed ? `, ${rep.missed} order(s) missed` : ''}${rep.short ? `, ${rep.short} short by ${rep.shortKg} kg` : ''}${rep.lost > 0 ? `, rivals cost ${fmt(rep.lost)}` : ''}${e.cards.length ? ', a client wants a word (Dagrapport)' : ''}. ${rep.courier ? capFirst(courierLine(rep)) + '. ' : ''}${rep.visit ? visitLine(rep) + '. ' : ''}${rep.raid ? capFirst(raidLine(rep)) + '. ' : ''}${rep.heist ? rep.heist + '. ' : ''}` : '';
+    foremanPick(); // tonight's blends on the board in the morning
     if (deps.onDay) deps.onDay(e.day); // before the strike toast returns early: a strike night is still a new day (bills, Cijfers, the Top 10)
-    if (rep.wacht && deps.toast) deps.toast('BUURTWACHT', `The neighbours stood at the door last night: ${rep.wacht.join(', ')}.`, 5);
-    if (strikes.length && deps.toast) { deps.toast(state.act1 ? 'THEY STRIKE BACK' : 'THE LAMPAS STRIKE BACK', strikes.join(' '), 6); return e.day; }
+    const wachtLine = rep.wacht ? `The neighbours stood at the door last night: ${rep.wacht.join(', ')}.` : '', newsLine = headline ? `Kruidenbeurs: ${headline.text}.` : '';
     const lateLine = late.held.length ? `${deps.weatherName ? deps.weatherName() : 'Bad weather'}: the truck is stuck on the A-Kaas, ${late.held.reduce((a, o) => a + o.kg, 0)} kg comes tomorrow. ` : '';
     const cameLine = lateLine + (came.length ? `${deps.holdArrivals && deps.holdArrivals() ? 'On the truck, at the door from 09:00:' : 'The truck dropped'} ${came.map((o) => `${Math.round(o.kg)} kg ${INGREDIENTS.find((g) => g.id === o.id).name}`).join(', ')}. ` : '');
+    if (deps.morning && deps.morning({ title: `MARKET DAY ${e.day}`, who: state.act1 ? 'They strike back' : 'The Lampas strike back', strikes: strikes.join(' '), mix: mixLine.trim(), pay: payLine.trim(), truck: cameLine.trim(), news: newsLine, wacht: wachtLine })) return e.day; // one morning card instead of a row of toasts (js/ochtend.js)
+    if (wachtLine && deps.toast) deps.toast('BUURTWACHT', wachtLine, 5);
+    if (strikes.length && deps.toast) { deps.toast(state.act1 ? 'THEY STRIKE BACK' : 'THE LAMPAS STRIKE BACK', strikes.join(' '), 6); return e.day; }
     if (deps.toast) deps.toast(`MARKET DAY ${e.day}`, (deps.dayLine ? deps.dayLine() : '') + mixLine + payLine + cameLine + (headline ? `Kruidenbeurs: ${headline.text}.` : `Spice prices moved${why ? ' while you were ' + why : ''}.`), mixLine || payLine || cameLine ? 5 : 3);
     return e.day;
   }
@@ -415,7 +419,7 @@ export function createEconomy(deps) {
   }
   // ---- spice orders on their way
   const dockIn = () => { const e = ensure(); return Array.isArray(e.dockIn) ? e.dockIn : (e.dockIn = []); };
-  function receive() { const e = ensure(), d = dockIn(); let kg = 0; for (const o of d) { e.stock[key(o.id, o.grade)] = +(stockOf(o.id, o.grade) + o.kg).toFixed(2); kg += o.kg; } e.dockIn = []; return kg; } // the truck is unloaded
+  function receive() { const e = ensure(), d = dockIn(); let kg = 0; for (const o of d) { e.stock[key(o.id, o.grade)] = +(stockOf(o.id, o.grade) + o.kg).toFixed(2); kg += o.kg; } e.dockIn = []; if (kg) foremanPick(); return kg; } // the truck is unloaded
   const inboundKg = () => ensure().inbound.reduce((a, o) => a + o.kg, 0) + dockIn().reduce((a, o) => a + o.kg, 0);
   const orderRoom = () => cap() - stockTotal() - inboundKg();
   function order(id, gradeId, kg, express) { // paid now, on the shelves ORDER_DAYS (express 1) mornings later
@@ -500,13 +504,28 @@ export function createEconomy(deps) {
   const order2 = () => { const e = ensure(), b = e.order2 && e.order2 !== e.order && rankI() >= MIX2_RANK ? BLENDS.find((x) => x.id === e.order2) : null; return b && blendOpen(b) ? b : null; };
   const split = () => (MIX2_SPLITS.includes(ensure().split) ? ensure().split : 0.5);
   const shortOf = (b) => `not enough ${Object.keys(b.mix).filter((id) => have(id) * 10 / b.mix[id] < 1).map((id) => INGREDIENTS.find((g) => g.id === id).name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
-  function mixPlan(all) { // kilos tonight: [[blend, kg], ...] on paper (shared spices counted once), for mix() and the capacity line
-    const e = ensure(), b = BLENDS.find((x) => x.id === e.order) || BLENDS[0], b2 = order2(), left = {}, hv = (id) => (left[id] ?? (left[id] = have(id)));
+  function mixPlan(all, o = null) { // kilos tonight: [[blend, kg], ...] on paper (shared spices counted once), for mix() and the capacity line; o: { a, b, s } another pair than the chosen one (bestMix)
+    const e = ensure(), b = o ? o.a : BLENDS.find((x) => x.id === e.order) || BLENDS[0], b2 = o ? o.b : order2(), left = {}, hv = (id) => (left[id] ?? (left[id] = have(id)));
     const take = (x, kg) => { for (const [id, w] of Object.entries(x.mix)) kg = Math.min(kg, Math.floor(hv(id) * 10 / w)); kg = Math.max(0, kg); for (const [id, w] of Object.entries(x.mix)) left[id] = hv(id) - kg * w / 10; return kg; };
     if (!b) return [];
     if (!b2) return [[b, take(b, all)]];
-    const k1 = take(b, Math.round(all * split())), k2 = take(b2, all - k1);
+    const k1 = take(b, Math.round(all * (o ? o.s : split()))), k2 = take(b2, all - k1);
     return [[b, k1 + take(b, all - k1 - k2)], [b2, k2]];
+  }
+  // The voorman's choice (js/stations.js, playtest 2026-12-25): late in the game clients want seven blends and the crew mixes two a night, so the
+  // Mengkamer asked for the same puzzle every morning. He tries every pair and split the shelves allow and weighs what each kilo is
+  // for: tomorrow's orders count in full, a second and a third night's worth less and less, a kilo nobody ordered nothing.
+  function bestMix() {
+    const W = wants(), all = dayKg(), ids = BLENDS.filter((b) => blendOpen(b) && W[b.id] > 0); if (!all || !ids.length) return null;
+    const val = (pl) => pl.reduce((s, [b, kg]) => { const w = W[b.id] || 0, h = blendOf(b.id).kg || 0, f = (k) => Math.min(k, w) + 0.45 * Math.min(Math.max(0, k - w), w) + 0.15 * Math.min(Math.max(0, k - 2 * w), w); return s + b.value * (f(h + kg) - f(h)); }, 0);
+    let best = null; const tryOne = (o) => { const v = val(mixPlan(all, o)); if (v > 0 && (!best || v > best.v * 1.001)) best = { ...o, v }; };
+    for (const a of ids) { tryOne({ a, b: null, s: 0.5 }); if (rankI() >= MIX2_RANK) for (const b of ids) if (b !== a) for (const s of MIX2_SPLITS) tryOne({ a, b, s }); }
+    return best;
+  }
+  function foremanPick() { // he sets the Mengkamer, unless the player chose tonight's blend himself
+    if (!(deps.foreman && deps.foreman())) return false;
+    const o = bestMix(); if (!o) return false; const e = ensure();
+    e.order = o.a.id; e.order2 = o.b ? o.b.id : null; e.split = o.s; return true;
   }
   function useSpice(b, kg) { // takes the spice for kg of blend off the shelves; returns the average stars that went in
     const e = ensure(), order = e.policy === 'best' ? GRADES.slice().reverse() : GRADES;
@@ -1085,7 +1104,7 @@ export function createEconomy(deps) {
     const need = Object.entries(want).reduce((a, [id, k]) => a + Math.max(0, k - Math.floor(blendOf(id).kg || 0)), 0), rc = NAK_BY_RANK[rankI()], nx = RANKS[rankI() + 1], capped = rc !== undefined && regulars() + whNaknik() >= rc;
     const pct = (k) => Math.max(0, Math.min(100, Math.round(k / total * 100)));
     const lim = capped && nx ? `a ${RANKS[rankI()][1]} may have ${rc} Naknikim in all, Panden included: a ${nx[1]} may hire more (${Math.max(0, nx[0] - Math.round(e.rep))} rep to go)` : 'hire more at the Uitzendbureau, build mixers on the Loods tab, or hire at a Pand', thin = need > crew ? ` And the crew mixes ${crew} of the ${need} kg wanted a day: ${lim}.` : '';
-    const why = !crew ? 'No Naknikim mixing: hire one at the Uitzendbureau.' : short <= 0 ? 'You keep up. Spare blend goes to the Groothandel in the Mengkamer.' : spice < crew && left.some(([id]) => plan.some(([x]) => x.id === id)) ? `Spice runs out first: your Naknikim could mix ${crew} kg, the shelves hold enough ${names} spice for ${spice} kg. Order on the Kruidenbeurs.` : offN ? `${rankI() < MIX2_RANK ? `The Naknikim mix one blend a night and it isn't ${offS}: switch tonight's blend in the Mengkamer (spare keeps on the shelves), or mix two a night from ${RANKS[MIX2_RANK][1]}.` : two ? `${offS} ${offN > 1 ? "aren't" : "isn't"} in tonight's two blends: switch one in the Mengkamer.` : `${offS} ${offN > 1 ? "aren't" : "isn't"} in tonight's mix: pick one with + Second in the Mengkamer.`}${thin}` : need > crew ? `Your Naknikim are the limit: ${lim}.` : 'The crew split is the limit: give the short blend a bigger share in the Mengkamer.';
+    const why = !crew ? 'No Naknikim mixing: hire one at the Uitzendbureau.' : short <= 0 ? 'You keep up. Spare blend goes to the Groothandel in the Mengkamer.' : spice < crew && left.some(([id]) => plan.some(([x]) => x.id === id)) ? `Spice runs out first: your Naknikim could mix ${crew} kg, the shelves hold enough ${names} spice for ${spice} kg. Order on the Kruidenbeurs.` : offN && deps.foreman && deps.foreman() ? `The voorman can't fit ${offS} in tonight: he takes ${offN > 1 ? 'them' : 'it'} on another night.${thin}` : offN ? `${rankI() < MIX2_RANK ? `The Naknikim mix one blend a night and it isn't ${offS}: switch tonight's blend in the Mengkamer (spare keeps on the shelves), or mix two a night from ${RANKS[MIX2_RANK][1]}.` : two ? `${offS} ${offN > 1 ? "aren't" : "isn't"} in tonight's two blends: switch one in the Mengkamer.` : `${offS} ${offN > 1 ? "aren't" : "isn't"} in tonight's mix: pick one with + Second in the Mengkamer.`}${thin}` : need > crew ? `Your Naknikim are the limit: ${lim}.` : 'The crew split is the limit: give the short blend a bigger share in the Mengkamer.';
     const per = Object.entries(want).map(([id, k]) => `${(BLENDS.find((x) => x.id === id) || { name: id }).name} ${k} kg`).join(' · ');
     return `<div class="well" style="margin-bottom:8px"><b>Capacity · tonight against tomorrow's orders</b><br>
       You mix <b>${what}</b> tonight${shelf ? ` and have <b>${shelf} kg</b> on the shelves` : ''}. Clients want <b>${total} kg</b> a day${Object.keys(want).length > 1 ? ` (${per}; ${two ? 'the Naknikim mix two blends a night' : rankI() >= MIX2_RANK ? 'pick a second blend in the Mengkamer' : 'the Naknikim mix one blend a night'})` : ''}.
@@ -1335,6 +1354,7 @@ export function createEconomy(deps) {
     if (deps.crew && deps.crew()) h += deps.crew().moodHTML(); // who naps at the table (js/crew.js moodHTML, playtest 2026-12-10 T1)
     const two = rankI() >= MIX2_RANK, b2 = order2(); // a Kruidenbaron splits the crew over a second recipe
     h += two ? `<div style="margin-bottom:6px">Second blend: ${b2 ? `<b>${b2.name}</b> · crew split ${MIX2_SPLITS.map((x) => `<button class="b95" data-split="${x}" ${on(split() === x)}>${Math.round(x * 100)}/${Math.round((1 - x) * 100)}</button>`).join(' ')} <button class="b95" data-order2="">One blend</button>` : 'none: pick one with <b>+ Second</b> below and the crew splits its kilos over both'}</div>` : `<div style="margin-bottom:6px;color:#777"><small>A second blend each night opens at rank Kruidenbaron.</small></div>`;
+    if (deps.foremanHTML) h = h + deps.foremanHTML();
     if (e.lastMix) h += `<div class="well" style="margin-bottom:8px;background:#ffffe0"><b>Last night:</b> ${e.lastMix.kg ? mixWords(e.lastMix) : `no ${e.lastMix.name}, ${e.lastMix.why}`}${e.lastMix.oops ? `<br><i>Naknik: "${e.lastMix.oops}"</i>` : ''}</div>`;
     h += `<div style="margin-bottom:6px">Grades: <button class="b95" data-pol="cheap" ${on(e.policy === 'cheap')}>Cheapest first</button> <button class="b95" data-pol="best" ${on(e.policy === 'best')}>Best first</button> <button class="b95" data-pol="spread" ${on(e.policy === 'spread')} title="Every grade in proportion to your stock: the same stars every night">Spread evenly</button></div>`;
     h += '<table class="list"><tr><th>Blend</th><th>Per 10 kg</th><th>Can mix now</th><th>Who buys it</th><th>Order</th></tr>';
@@ -1362,16 +1382,17 @@ export function createEconomy(deps) {
     return h;
   }
   function mixBind(body, rerender) {
-    const e = ensure(); if (deps.crew && deps.crew()) deps.crew().moodBind(body, rerender);
+    const e = ensure(); if (deps.crew && deps.crew()) deps.crew().moodBind(body, rerender); if (deps.foremanBind) deps.foremanBind(body, rerender);
+    const own = () => { if (deps.foremanOwn) deps.foremanOwn(); }; // the player picks: the voorman leaves tonight alone
     body.querySelectorAll('[data-pol]').forEach((b) => b.onclick = () => { e.policy = b.dataset.pol; if (deps.save) deps.save(); rerender(); });
-    body.querySelectorAll('[data-order]').forEach((b) => b.onclick = () => { if (e.order2 === b.dataset.order) e.order2 = e.order; e.order = b.dataset.order; if (deps.save) deps.save(); rerender(); }); // the second blend picked as the first: they swap
-    body.querySelectorAll('[data-order2]').forEach((b) => b.onclick = () => { e.order2 = b.dataset.order2 || null; if (deps.save) deps.save(); rerender(); });
-    body.querySelectorAll('[data-split]').forEach((b) => b.onclick = () => { e.split = +b.dataset.split; if (deps.save) deps.save(); rerender(); });
+    body.querySelectorAll('[data-order]').forEach((b) => b.onclick = () => { own(); if (e.order2 === b.dataset.order) e.order2 = e.order; e.order = b.dataset.order; if (deps.save) deps.save(); rerender(); }); // the second blend picked as the first: they swap
+    body.querySelectorAll('[data-order2]').forEach((b) => b.onclick = () => { own(); e.order2 = b.dataset.order2 || null; if (deps.save) deps.save(); rerender(); });
+    body.querySelectorAll('[data-split]').forEach((b) => b.onclick = () => { own(); e.split = +b.dataset.split; if (deps.save) deps.save(); rerender(); });
     body.querySelectorAll('[data-sellbl]').forEach((b) => b.onclick = () => { const [id, kg] = b.dataset.sellbl.split(':'); const r = sellBlend(id, +kg, b); if (!r.ok && deps.toast) deps.toast('GROOTHANDEL', r.why, 2); rerender(); });
   }
 
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { scouting, raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, workWhy, campaignAhead, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, harbourFee, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, addTrust, rollDay, doJob, jobFor, driveDone, kapingDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, whShut, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
+  return { scouting, raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, bestMix, foremanPick, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, workWhy, campaignAhead, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, harbourFee, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, addTrust, rollDay, doJob, jobFor, driveDone, kapingDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, whShut, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, COURIER_CUT, VISIT_PAY, VISIT_KG };
 }

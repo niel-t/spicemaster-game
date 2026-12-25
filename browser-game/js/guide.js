@@ -227,10 +227,10 @@ export function lessons(c) {
       { pc: true, at: () => c.icon('mixing table'), wait: () => state.table || c.tab('shop'), doing: 'Open it', say: 'First a <b>mixing table</b>. No table, no spice. Click <b>Buy mixing table</b> on the desktop.' },
       { pc: true, at: '#tableBtn', wait: () => state.table, doing: 'Buy the table', say: 'Steel table, bowls, sacks. W 6.000. Buy it.' },
       { pc: true, at: () => c.icon('Naknik'), wait: () => state.naknik > 0 || c.tab('hire'), doing: 'Open it', say: 'Now somebody to mix. Open the <b>Naknik Uitzendbureau</b>.' },
-      { pc: true, at: '#hireBtn', wait: () => state.naknik > 0, doing: 'Hire one', say: 'Pick one, bro. Every <b>Naknik</b> who climbed the stairs today has a face of their own, and their own <b>Mengen</b>, <b>Tempo</b> and <b>Werkethiek</b>. They tip vaten into the mixer and fill blue bags: about 100 kg of blend a night. You can lend a hand yourself. More Naknikim come when you have a bigger name.' },
+      { pc: true, at: '#hireBtn', wait: () => state.naknik > 0, doing: 'Hire one', say: 'Pick one, bro. Every <b>Naknik</b> who climbed the stairs today has a face of their own, and their own <b>Mengen</b>, <b>Tempo</b> and <b>Werkethiek</b>. They tip vaten into the mixer and fill blue bags: 80 to 120 kg of blend a night, each at their own pace. You can lend a hand yourself. More Naknikim come when you have a bigger name.' },
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'That\'s the PC for now. Log off with the red button bottom right, or press <b>Esc</b>.' },
       // the first sale (playtest 2026-12-06): see spice turn into Wilders before the long walk; saves already past it skip these
-      { world: () => c.pos.naknik() || c.pos.desk(), skip: () => !state.firstSale, wait: () => state.firstSale.mixed, doing: 'Talk to your Naknik', say: 'Your Naknik is at the table, and the table came with three sacks. Talk to him (<b>E</b>): first batch, bro.' },
+      { world: () => c.pos.naknik() || c.pos.desk(), skip: () => !state.firstSale, wait: () => state.firstSale.mixed, doing: 'Talk to your Naknik', say: 'Your Naknik is at the table, and the table came with three sacks. Walk up and press <b>E</b>: first batch, bro.' },
       { world: () => (c.isInJoint && c.isInJoint() ? c.pos.schmatzel() : c.pos.jointDoor()), skip: () => !state.firstSale, wait: () => state.firstSale.sold, doing: 'Bring it to Schmatzel', say: 'Smell that? Take the bag next door to <b>Shoarma Schmatzel</b>. Walk into his joint, press <b>E</b>. He was Dad\'s first client.' },
       { skip: () => !state.firstSale, say: () => `That\'s the whole trade, bro: <b>spice in</b>, your <b>Naknik mixes</b>, the <b>client pays</b>. ${W()} now. From tomorrow Schmatzel orders every market day by himself. Now say goodbye to your dad.` },
       { world: c.pos.dad, wait: () => state.step === 'russian', doing: 'Talk to Dad', say: 'Your dad wants a last word before he goes. Talk to him.' },
@@ -256,8 +256,8 @@ export function lessons(c) {
     ],
     'tour:raid': [
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'Enough reading. Time for work. Log off.' },
-      { world: c.pos.oof, wait: () => (c.inVan && c.inVan()) || !tut.at('raid'), doing: 'Get in the van', say: 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). <b>Spekbuurt</b> is a Lampas butcher west along the kade, full of Lampas. Don\'t run in swinging: stay out of the faint cones on the floor (a small mark over a head means he has nearly seen you), creep up behind one and press <b>E</b> for a quiet takedown. Take it, and they buy your spice.' },
-      { wait: () => !tut.at('raid'), doing: 'Take Spekbuurt', say: 'Drive <b>west</b> along the kade to <b>Spekbuurt</b> (follow the arrow). Park by the butcher, get out (<b>E</b>) and kick the door in. A raid takes the whole day: when you get back, the market day turns.' },
+      { world: c.pos.oof, wait: () => (c.inVan && c.inVan()) || !tut.at('raid'), doing: 'Get in the van', say: 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). First job: <b>Spekbuurt</b>, a butcher west along the kade, full of Lampas. Take it, and they buy your spice.' },
+      { wait: () => !tut.at('raid'), doing: 'Take Spekbuurt', say: 'Drive <b>west</b> along the kade to <b>Spekbuurt</b> (follow the arrow). Park by the butcher, get out (<b>E</b>), kick the door in. Inside: creep up behind them, <b>E</b> is a quiet takedown.' },
     ],
     'tour:rapport': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'Spekbuurt is yours! Respect. A market day went by while you were out. To the PC: see who paid.' },
