@@ -119,15 +119,20 @@ export function createKasboek(deps) {
     return `<table class="list" style="margin-top:6px"><tr><th>Day</th><th>What</th><th style="text-align:right">Wilders</th><th style="text-align:right">Balance</th></tr>${rows.map((r) => `<tr><td>${WD[(r.d - 1) % 7]} ${r.d}</td><td>${esc(r.w || POSTS[r.p])}${r.k > 1 ? ` <small>(${r.k}×)</small>` : ''}<br><small>${POSTS[r.p] || ''}</small></td><td style="text-align:right;${r.n >= 0 ? POS : NEG}">${sgn(r.n)}</td><td style="text-align:right"><small>${fmt(r.b)}</small></td></tr>`).join('') || '<tr><td colspan="4"><small>Nothing booked yet.</small></td></tr>'}</table>`;
   }
 
-  // the Kaasbank statement on the My Wilders tab
-  function bankHTML() {
+  // the Kaasbank statement on the My Wilders tab, in parts for its sub-tabs (js/pcnav.js)
+  function weeksHTML() {
     const d = day(), w = weekOf(d), cur = week(w), since = startDay();
-    let h = forecastHTML();
-    h += `<div class="well" style="margin-top:8px"><b>Kaasbank · this week</b> (week ${w}, day ${weekDays(w)[0]}-${weekDays(w)[1]})${weekTable(cur, 'Post')}</div>`;
-    if (w > 1 && weekDays(w - 1)[1] >= since) h += `<div class="well" style="margin-top:8px"><b>Last week</b> (week ${w - 1})${weekTable(week(w - 1), 'Post')}</div>`;
-    h += `<div class="well" style="margin-top:8px"><b>Afschrift</b> · the latest lines, newest first${rowsHTML(30)}${since > 1 ? `<small>The statement runs from day ${since}.</small>` : ''}</div>`;
+    let h = `<div class="well" data-nav="This week"><b>Kaasbank · this week</b> (week ${w}, day ${weekDays(w)[0]}-${weekDays(w)[1]})${weekTable(cur, 'Post')}</div>`;
+    if (w > 1 && weekDays(w - 1)[1] >= since) h += `<div class="well" style="margin-top:8px" data-nav="Last week"><b>Last week</b> (week ${w - 1})${weekTable(week(w - 1), 'Post')}</div>`;
     return h;
   }
+  function afschriftHTML() { const since = startDay(); return `<div class="well"><b>Afschrift</b> · the latest lines, newest first${rowsHTML(40)}${since > 1 ? `<small>The statement runs from day ${since}.</small>` : ''}</div>`; }
+  // one well for the first tab: this week in a line, with a button to the details
+  function summaryHTML() {
+    const d = day(), cur = week(weekOf(d));
+    return `<div class="well" style="margin-top:8px"><b>This week</b>: <span style="${POS}">+${fmt(cur.in)}</span> in · <span style="${NEG}">−${fmt(cur.out)}</span> out${cur.bill ? ` · bills so far <span style="${NEG}">−${fmt(cur.bill)}</span>` : ''} · net <b style="${cur.net >= 0 ? POS : NEG}">${sgn(cur.net)}</b> <button class="b95" data-sub-go="week">Per post</button> <button class="b95" data-sub-go="afschrift">Afschrift</button></div>`;
+  }
+  const bankHTML = () => forecastHTML() + weeksHTML() + afschriftHTML();
   // the Overzicht Geld tab
   function geldHTML() {
     const d = day(), cur = week(weekOf(d)), f = forecast();
@@ -148,5 +153,5 @@ export function createKasboek(deps) {
   }
   const dayTotals = (d) => sum(d, d);
 
-  return { ensure, add, noteToast, week, sum, forecast, forecastHTML, bankHTML, geldHTML, billsHTML, weekLine, dayTotals, rows: () => ensure().rows, POSTS };
+  return { ensure, add, noteToast, week, sum, forecast, forecastHTML, bankHTML, weeksHTML, afschriftHTML, summaryHTML, geldHTML, billsHTML, weekLine, dayTotals, rows: () => ensure().rows, POSTS };
 }

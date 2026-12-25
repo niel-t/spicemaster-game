@@ -204,7 +204,7 @@ export function createPcHelp(deps) {
   function decorate(body, tab, keep) { // keep: the open state of this tab's bar before a re-render (a sale on Kaasplaats): not a new visit, and the table under it doesn't jump (playtest 2026-12-06)
     if (!body || !APP[tab] || tab === 'wijzer' || tab === 'media') return;
     if (body.firstElementChild && body.firstElementChild.classList.contains('pch') && body.firstElementChild.dataset.t === tab) { refreshBar(body.firstElementChild, tab); return; }
-    const h = H(), quiet = deps.quiet && deps.quiet(), seen = quiet || keep != null ? (h.seen[tab] || 0) : (h.seen[tab] = (h.seen[tab] || 0) + 1), open = h.pulse === tab || (h.open[tab] !== undefined ? h.open[tab] : keep != null ? keep : !quiet && seen <= 3); // open for the first three visits (Shooki's tour does the talking while it runs)
+    const h = H(), quiet = deps.quiet && deps.quiet(), seen = quiet || keep != null ? (h.seen[tab] || 0) : (h.seen[tab] = (h.seen[tab] || 0) + 1), open = h.pulse === tab || (h.open[tab] !== undefined ? h.open[tab] : keep != null ? keep : !quiet && seen <= 1); // (2026-12-25: first visit only, it pushed the page down; was three) open for the first three visits (Shooki's tour does the talking while it runs)
     const [doe, nodig, go] = app(tab);
     const el = document.createElement('div'); el.className = 'pch' + (open ? ' open' : '') + (h.pulse === tab ? ' pulse' : ''); el.dataset.t = tab; if (h.pulse === tab) h.pulse = null;
     el.innerHTML = `<div class="pch-top"><span class="i">i</span><span class="d"><b>Wat kan ik hier?</b> ${doe.split(/(?<=\.)\s/)[0]}</span><span class="lv"></span><span class="tg">${open ? 'minder ▴' : 'meer ▾'}</span></div>

@@ -79,7 +79,8 @@ import { STYLE_OF } from './mapstyle.js'; // one look for every map (2026-12-06)
 import { createPlattegrond } from './plattegrond.js'; // the big district map with every venue, by colour // the other districts as open streets, at the end of the snelweg
 import { createRoam, CROSS, KRING, ROT_Z, KOMIJN_RING, BZ, YARD_GATE } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
 import { createVerhaal } from './verhaal.js'; // story mode: the main storyline De Gouden Mix, chapter cards, side quests (Zijklussen)
-import { createKasboek } from './kasboek.js'; // the Kaasbank statement: every Wilder in or out with its post (My Wilders, Rekeningen, Overzicht Geld)
+import { createKasboek } from './kasboek.js';
+import * as pcnav from './pcnav.js'; // sub-tabs (My Wilders) and the "Ga naar" bar on long PC programs // the Kaasbank statement: every Wilder in or out with its post (My Wilders, Rekeningen, Overzicht Geld)
 import { createHub } from './hub.js'; // Overzicht (Tab), the day strip, where the Wilders went, NEW cards, route arrow
 import { createVandaag } from './vandaag.js'; // Shooki's three goals for today
 import { createBuurtRep } from './buurtrep.js'; // what each neighbourhood thinks of Eddy
@@ -2301,6 +2302,7 @@ const PC_TITLE = { wijzer: 'Wegwijzer · how it all fits together', buurt: 'Buur
 function renderPC() {
   const bar = $('winbody') && $('winbody').firstElementChild, keep = bar && bar.classList.contains('pch') && bar.dataset.t === pcTab ? bar.classList.contains('open') : null; // the same program re-rendering keeps its help bar as it was
   renderPCInner(); if (pcMode === 'pc' && kd.winOpen && pcHelp) pcHelp.decorate($('winbody'), pcTab, keep);
+  if (pcMode === 'pc' && kd.winOpen) pcnav.decorate($('winbody')); // a long program gets a "Ga naar" bar to its sections
 }
 function renderPCInner() {
   kd.setTab(pcTab);
@@ -2409,7 +2411,17 @@ function renderPCInner() {
     title.textContent = 'Kaasdows Mediaspeler'; body.innerHTML = media.html(); media.bind(body);
   } else if (pcTab === 'bank') {
     title.textContent = 'My Wilders · Kaasbank';
-    body.innerHTML = `<div class="well">Balance: <b data-bal>${fmt(state.money)}</b><br>Mixing: <b>${econ.dayKg()} kg</b> a market day<br>Naknikim employed: <b>${(state.naknik || 0) + econ.whNaknik()}</b>${econ.whNaknik() ? ` (${state.naknik || 0} at home, ${econ.whNaknik()} at the Panden${((n) => (n ? `, ${n} of them waiting at shut Panden` : ''))(econ.whShut ? econ.whShut().reduce((a, w) => a + ((econ.ensure().wh[w.id] || {}).naknik || 0), 0) : 0)}; the Mengkamer counts who mixes tonight, without days off and guards)` : ''}<br>Market day: <b>${econ.ensure().day}</b> · Spice in stock: <b>${econ.stockTotal()} kg</b><br>Territories: <b>${1 + JOINTS.filter(([, id]) => owns(id)).length}</b> (Kipkruidenkwartier${JOINTS.filter(([, id]) => owns(id)).map(([n]) => ', ' + n).join('')})<br><br><i>"Whoever holds the spice, holds Kaasland." · Freddy Sr.</i></div>${kas.bankHTML()}${econ.rankHTML()}${naam ? naam.html() : ''}${tegenzet ? tegenzet.bankHTML() : ''}${state.table ? econ.propertyHTML() : ''}`;  // employed: home and Panden, as the Mengkamer counts them (playtest 2026-12-12 P7)
+    // (2026-12-25) sub-tabs instead of one long page (js/pcnav.js); a red dot on Saldo when Maandag's bills won't fit
+    const fc = kas.forecast(), naamH = naam ? naam.html() : '', prop = state.table ? econ.propertyHTML() : '';
+    body.innerHTML = pcnav.tabs('bank', [
+      { id: 'saldo', label: 'Saldo', alert: !!(fc && fc.short && !fc.firstWeek), html: `<div class="well">Balance: <b data-bal>${fmt(state.money)}</b><br>Mixing: <b>${econ.dayKg()} kg</b> a market day<br>Naknikim employed: <b>${(state.naknik || 0) + econ.whNaknik()}</b>${econ.whNaknik() ? ` (${state.naknik || 0} at home, ${econ.whNaknik()} at the Panden${((n) => (n ? `, ${n} of them waiting at shut Panden` : ''))(econ.whShut ? econ.whShut().reduce((a, w) => a + ((econ.ensure().wh[w.id] || {}).naknik || 0), 0) : 0)}; the Mengkamer counts who mixes tonight, without days off and guards)` : ''}<br>Market day: <b>${econ.ensure().day}</b> · Spice in stock: <b>${econ.stockTotal()} kg</b><br>Territories: <b>${1 + JOINTS.filter(([, id]) => owns(id)).length}</b> (Kipkruidenkwartier${JOINTS.filter(([, id]) => owns(id)).map(([n]) => ', ' + n).join('')})<br><br><i>"Whoever holds the spice, holds Kaasland." · Freddy Sr.</i></div>` + kas.forecastHTML() + kas.summaryHTML() + (tegenzet ? tegenzet.bankHTML() : '') },
+      { id: 'week', label: 'Deze week', html: kas.weeksHTML() },
+      { id: 'afschrift', label: 'Afschrift', html: kas.afschriftHTML() },
+      { id: 'rang', label: 'Rang', html: econ.rankHTML() },
+      { id: 'naam', label: 'Naam maken', html: naamH },
+      { id: 'panden', label: 'Panden', html: prop },
+    ]);  // employed: home and Panden, as the Mengkamer counts them (playtest 2026-12-12 P7)
+    pcnav.bindTabs(body, renderPC); body.querySelectorAll('[data-sub-go]').forEach((b) => b.onclick = () => { pcnav.pick('bank', b.dataset.subGo); renderPC(); body.scrollTop = 0; });
     econ.propertyBind(body, renderPC); if (naam) naam.bind(body, renderPC); if (tegenzet) tegenzet.bankBind(body, renderPC);
   }
 }
