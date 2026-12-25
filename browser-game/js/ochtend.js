@@ -13,7 +13,7 @@ const FREE_S = 1.2;    // Eddy stands free this long before the card opens
 const MISS_S = 25;     // no card by then (he drove straight off): the lines go out as before
 const GUARD_MS = 350;  // a tap or key meant for the scene before it does not close the card
 
-const ICON = [[/^(POST|DEURWAARDER|BOETE)/, '✉️'], [/^PRESTATIE/, '🏅'], [/^(VANDAAG|ALLEBEI|HATTRICK|ALLE )/, '🎯'], [/^(NEW|RECIPE|NIEUW)/, '✨'], [/^BUURTWACHT/, '🛡️'], [/STRIKE|TEGENZET|KAPING|HIJACK|WATCHING/, '⚠️'], [/^(UITZEND|NAKNIKIM)/, '👷'], [/^POTJES/, '🫙'], [/^DAGDOEL/, '🎯'], [/YOURS|KAMPIOEN|TOP 10/, '🏆'], [/BELASTING|MAANDAG|REKENING|BILLS/, '🧾']];
+const ICON = [[/KROON|👑/, '👑'], [/^(POST|DEURWAARDER|BOETE)/, '✉️'], [/^PRESTATIE/, '🏅'], [/^(VANDAAG|ALLEBEI|HATTRICK|ALLE )/, '🎯'], [/^(NEW|RECIPE|NIEUW)/, '✨'], [/^BUURTWACHT/, '🛡️'], [/STRIKE|TEGENZET|KAPING|HIJACK|WATCHING/, '⚠️'], [/^(UITZEND|NAKNIKIM)/, '👷'], [/^POTJES/, '🫙'], [/^DAGDOEL/, '🎯'], [/YOURS|KAMPIOEN|TOP 10/, '🏆'], [/BELASTING|MAANDAG|REKENING|BILLS/, '🧾']];
 const plain = (s) => String(s || '').replace(/<[^>]*>/g, '').trim();
 const key = (big) => plain(big).replace(/[^a-z]/gi, '').slice(0, 7).toUpperCase();
 
@@ -47,7 +47,7 @@ export function createOchtend(d) {
     const out = [], n = night || {}, add = (icon, title, text, bad) => { if (plain(title) || plain(text)) out.push({ icon, title, text, bad }); };
     if (n.strikes) add('⚠️', n.who || '', n.strikes, true);
     const late = [];
-    for (const l of lines) { const p = plain(l.big), ic = (ICON.find(([re]) => re.test(p.toUpperCase())) || [, '•'])[1]; if (ic === '🏆') add(ic, l.big, l.small); else late.push([ic, l.big, l.small]); } // a district that fell comes first
+    for (const l of lines) { const p = plain(l.big), ic = (ICON.find(([re]) => re.test(p.toUpperCase())) || [, '•'])[1]; if (ic === '🏆' || ic === '👑') add(ic, String(l.big).replace(/^👑 /, ''), l.small); else late.push([ic, l.big, l.small]); } // a district that fell, or De Kroon's Maandag, comes first
     if (n.mix) add('🥣', '', n.mix); if (n.pay) add('💰', '', n.pay); if (n.truck) add('🚚', '', n.truck); if (n.news) add('📈', '', n.news); if (n.wacht) add('🛡️', '', n.wacht);
     for (const [ic, b, s] of late) add(ic, b, s);
     return out;

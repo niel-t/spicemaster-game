@@ -160,6 +160,7 @@ export function createTegenzet(deps) {
   function onDay(d) {
     const t = S(); if (!t) return;
     for (const o of opens(t)) if (--o.left <= 0) ignore(t, o);
+    if (deps.season && deps.season()) { t.due = false; return; } // a season of De Kroon: the gangs work for Kemal, one threat a week (js/kroon.js)
     if (deps.weekday(d) === 1) {
       if (t.quiet) { t.quiet = false; t.due = false; deps.note('tegenzet', { head: 'De straat is stil', body: 'No gang made a move on Eddy this week. "They cross the street when his van comes by," says a regular. "Even the Lampas."' }); if (deps.save) deps.save(); return; } // Ontzag: the week passes, the grudges stay where they are
       for (const f of Object.keys(GANGS)) t.wrok[f] = clamp(t.wrok[f] + TZ.week + TZ.ngpWeek * ngp(), 0, 100); t.due = true; // Dinsdag

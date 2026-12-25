@@ -28,7 +28,7 @@ for (const g of TOOLS) g.price *= M; for (const k in JOBS) if (JOBS[k].pay) JOBS
 const RANK_NAMES = ['Hulpje', 'Mengmeester', 'Kruidenhandelaar', 'Kruidenbaron', 'Spice Master'];
 const PLAN_COST = 150 * M, HOT_DAYS = 3, FENCE = 75 * M;
 // what a stolen crate is, per faction: what The Russian pays now, and what it becomes once it cools down
-const LOOT = { lampas: { name: 'Lampas spice', fence: 75, cool: null }, noshgey: { name: 'Bio spice', fence: 120, cool: ['paprika', 'bio', 8] }, abdavissies: { name: 'dock spice', fence: 150, cool: ['kardemom', 'std', 4] } };
+const LOOT = { lampas: { name: 'Lampas spice', fence: 75, cool: null }, noshgey: { name: 'Bio spice', fence: 120, cool: ['paprika', 'bio', 8] }, abdavissies: { name: 'dock spice', fence: 150, cool: ['kardemom', 'std', 4] }, kemal: { name: "Kemal's spice", fence: 120, cool: ['paprika', 'std', 10] } };
 for (const L of Object.values(LOOT)) { L.fence *= M; if (L.cool) L.cool[2] *= K; } // (2026-12-06) the rescale scaled FENCE but this table is what pays
 const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
