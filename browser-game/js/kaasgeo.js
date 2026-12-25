@@ -94,6 +94,7 @@ export const RING_LEN = A10_CUM[A10.length]; // map units round the ring
 export function ringAt(sv) { sv = ((sv % RING_LEN) + RING_LEN) % RING_LEN; let i = 1; while (A10_CUM[i] < sv) i++; const p = A10[i - 1], q = A10[i % A10.length], f = (sv - A10_CUM[i - 1]) / (A10_CUM[i] - A10_CUM[i - 1]); return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; }
 export function ringS(x, y) { let best = 1e9, bs = 0; for (let i = 1; i <= A10.length; i++) { const p = A10[i - 1], q = A10[i % A10.length], dx = q[0] - p[0], dy = q[1] - p[1], ll = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / ll)), d = (p[0] + dx * t - x) ** 2 + (p[1] + dy * t - y) ** 2; if (d < best) { best = d; bs = A10_CUM[i - 1] + t * Math.sqrt(ll); } } return bs; }
 const gate = (key) => { const P = planOf(key), g = toMap(key, P.gate.x, P.gate.z); return g; };
+// buiten: the S-road also runs on outside the ring, to there (js/ringweg.js, js/rit.js leaveBy).
 // kind 'S': an afrit with its stadsroute (road: the 80 km/u road from the ring to the quarter's gate, in map units; the gate is
 // where the quarter's first street begins); 'K': a knooppunt (hw: the motorway that leaves). dest: the trips that leave here.
 export const RING_EXITS = [
@@ -103,8 +104,8 @@ export const RING_EXITS = [
   { id: 'Kp. Watergraafskaas', kind: 'K', hw: 'A1', name: 'Knooppunt Watergraafskaas', at: [1192, 470], dest: ['almere'] },
   { id: 'Kp. Amstelkaas', kind: 'K', hw: 'A2', name: 'Knooppunt Amstelkaas', at: [955, 726] },
   { id: 'S106', kind: 'S', name: 'Dokken', to: NAMES.docks, dest: ['docks'], at: [800, 736], street: 'Dokweg', road: [[800, 690], [806, 630], [820, 582], gate('docks')] },
-  { id: 'S108', kind: 'S', name: 'Centrum', to: NAMES.lampas, dest: ['lampas'], at: [655, 700], street: 'Mayolaan', road: [[648, 650], [612, 602], [600, 560], [600, 474], [562, 442], [508, 406], [499, 366], gate('lampas')] },
-  { id: 'S109', kind: 'S', name: 'Kaas-Zuid', to: NAMES.pijp, dest: ['pijp'], at: [505, 692], street: 'Kuiplaan', road: [[492, 668], [474, 645], [474, 620], gate('pijp')] },
+  { id: 'S108', kind: 'S', name: 'Centrum', to: NAMES.lampas, dest: ['lampas'], at: [655, 700], street: 'Mayolaan', buiten: 'Badkaasdorp', road: [[648, 650], [612, 602], [600, 560], [600, 474], [562, 442], [508, 406], [499, 366], gate('lampas')] },
+  { id: 'S109', kind: 'S', name: 'Kaas-Zuid', to: NAMES.pijp, dest: ['pijp'], at: [505, 692], street: 'Kuiplaan', buiten: 'Badkaasdorp', road: [[492, 668], [474, 645], [474, 620], gate('pijp')] },
   { id: 'S110', kind: 'S', name: 'Kipkruidenkwartier', to: NAMES.home, dest: ['home'], home: true, at: [365, 704], street: 'Eddylaan', road: [[378, 668], [410, 642], [426, 616], gate('home')] },
   { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [222, 719], dest: ['air', 'villa'] },
   { id: 'S113', kind: 'S', name: 'Zandwijk', to: NAMES.sand, dest: ['sand'], at: [27, 470], street: 'Duinlaan', road: [[72, 468], [116, 452], gate('sand')] },
@@ -152,6 +153,8 @@ const R = (name, pts, o = {}) => ({ name, pts, ...o });
 export const ROADS = [
   R('Ringweg', arc(178, 150, RING_R, 4), { ring: 1 }), R('Ringweg', arc(150, 90, RING_R, 4), { ring: 1 }), R('Ringweg', arc(90, 30, RING_R, 4), { ring: 1 }), R('Ringweg', arc(30, 2, RING_R, 4), { ring: 1 }),
   ...RING_EXITS.filter((e) => e.road).map((e) => R(e.street, [e.at, ...e.road], { s80: e.id })),
+  // (2026-12-25) the S108 and the S109 run on south of the ring as well, to Badkaasdorp and Eddy's house off the A9 (js/badkaasdorp.js)
+  R('Badkaaslaan', [RING_EXITS.find((e) => e.id === 'S108').at, [650, 738], [560, 756], [400, 750]], { s80: 'S108' }), R('Badkaasbaan', [RING_EXITS.find((e) => e.id === 'S109').at, [500, 728], [400, 750], [280, 752], [205, 727], [140, 722]], { s80: 'S109' }),
   R('Kaaswijkerweg', [homeN, [322, 520], rsw]), R('Duinweg', [homeW, [138, 540], [146, 472], west('sand'), s3]), R('Kasbahkade', [s3, rw]), R('Sumaklaan', [east('sand'), [332, 446], rsw]),
   R('Frietkade', [rw, wbs]), R('Sauslaan', [wbs, ow]), R('Frietstraat', [rsw, ow, west('lampas')]), R('Mayolaan', [os, lamS]), R('Bitterbalstraat', [rse, oe, east('lampas')]), R('Kuipstraat', [east('pijp'), [663, 589]]),
   R('Westerbrug', [wbs, nwb], { bridge: 1 }), R('Kaasbrug', [lamN, nc], { bridge: 1 }), R('Oosterbrug', [re, neb], { bridge: 1 }),
