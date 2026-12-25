@@ -324,7 +324,8 @@ export function createRingweg(deps) {
         const o = at(r, s0 - 4), x3 = o.x + o.tz * (KHW + 1.4), z3 = o.z - o.tx * (KHW + 1.4); board([['A10', 40, '#ff6a7a'], ['80', 40]], 2.2, 1.5, x3, 2.6, z3, o.tx, o.tz); K.box(0.12, 2.0, 0.12, 0x8a8e94, x3, 1.0, z3); } // and leaving it: the snelweg ahead
       const g = at(r, r.L - 14); for (const side of [-1, 1]) { const x = g.x - g.tz * side * (KHW + 2), z = g.z + g.tx * side * (KHW + 2); K.box(0.3, 5.2, 0.3, 0x8a8e94, x, 2.6, z); }
       board([[X.e.to || X.e.name, 54, '#ffe14a'], ['welkom', 30]], 2 * KHW + 3, 2.4, g.x, 5.4, g.z, -g.tx, -g.tz);
-      { const h = at(r, 1.2), ry = Math.atan2(-h.tz, h.tx); for (let i = -4; i <= 3; i++) K.box(0.08, 0.32, 2 * KHW / 8, i % 2 ? 0xd8202a : 0xf4f2ec, h.x - h.tz * (i + 0.5) * KHW / 4, h.y + 0.95, h.z + h.tx * (i + 0.5) * KHW / 4, ry); for (const sd of [-1, 1]) K.box(0.1, 1.1, 0.1, 0x8a8e94, h.x - h.tz * sd * KHW, h.y + 0.55, h.z + h.tx * sd * KHW); } // the hek where the outer side stops
+      if (!r.X.e.buiten) { const h = at(r, 1.2), ry = Math.atan2(-h.tz, h.tx); for (let i = -4; i <= 3; i++) K.box(0.08, 0.32, 2 * KHW / 8, i % 2 ? 0xd8202a : 0xf4f2ec, h.x - h.tz * (i + 0.5) * KHW / 4, h.y + 0.95, h.z + h.tx * (i + 0.5) * KHW / 4, ry); for (const sd of [-1, 1]) K.box(0.1, 1.1, 0.1, 0x8a8e94, h.x - h.tz * sd * KHW, h.y + 0.55, h.z + h.tx * sd * KHW); } // the hek where the outer side stops
+      else { const h = at(r, 34), x = h.x + h.tz * (KHW + 1.5), z = h.z - h.tx * (KHW + 1.5); board([[X.e.id, 34, '#ffe14a'], [X.e.buiten, 40], ['A9 · winkelcentrum KAASHART', 24]], 4.4, 2.2, x, h.y + 3, z, h.tx, h.tz); K.box(0.14, 3 + h.y, 0.14, 0x8a8e94, x, (3 + h.y) / 2 - 0.6, z); } // (2026-12-25) or on to Badkaasdorp
     }
     const m = K.build(); if (m) { m.castShadow = true; root.add(m); } }
 
@@ -450,7 +451,7 @@ export function createRingweg(deps) {
   const lanePos = (r, s, way, lane = 1) => pos(r, s, way * (KLANE / 2 + 0.25 + lane * KLANE));
   // put the van at an exit: at the gate of its quarter (or the far end of its motorway), heading for the ring
   function start(o) {
-    const X = EXITS.find((q) => q.e === o.from) || EXITS[0], K = X.K, inner = X.e.kind !== 'K', way = inner ? -1 : 1; let s = inner ? K.L - 30 : 30, d0 = 0;
+    const X = EXITS.find((q) => q.e === o.from) || EXITS[0], K = X.K, inner = X.e.kind !== 'K', way = inner && !o.outer ? -1 : 1; let s = way < 0 ? K.L - 30 : o.outer ? 16 : 30, d0 = 0; // (outer: from Badkaasdorp, up the S-road's outer side)
     if (o.at) { const [lx, lz] = lOf(o.at.x, o.at.z), q = near(K, lx, lz, null); s = q.s; d0 = q.d; } // (2026-12-09, js/naad.js) rolling on from where the van already is: out of its quarter, past the gate
     const p = o.at ? pos(K, s, d0) : lanePos(K, s, way), a = at(K, s);
     R.on = true; R.cur = K; R.s = s; R.d = d0; R.y = p[2]; R.i = null; R.prevS = null; R.prevRoad = null; R.trip = o.trip || null; R.aimCar = R.aimT = null; root.visible = true;
@@ -525,7 +526,7 @@ export function createRingweg(deps) {
     if (vr.kind === 'afrit' && R.prevRoad === vr && LT.r === 'r' && R.prevS < vr.L - KHW - 4.5 && R.s >= vr.L - KHW - 4.5 && hooks.red) hooks.red();
     R.prevS = R.s; R.prevRoad = vr;
     // what the van reached: the gate of a quarter, or the end of a motorway
-    if (vr.kind === 'cross') { const X = vr.X, a = at(vr, R.s), out = Math.sin(B.h) * a.tx + Math.cos(B.h) * a.tz < 0; /* facing away from the gate: just out of a quarter (js/naad.js gateAt) */ if (X.e.road && R.s > vr.L - (deps.gateAt ? deps.gateAt(X.e, out) : 9)) { R.on = false; return { type: 'gate', exit: X.e }; } if (X.e.kind === 'K' && R.s < 12) { R.on = false; return { type: 'motorway', exit: X.e }; } }
+    if (vr.kind === 'cross') { const X = vr.X, a = at(vr, R.s), out = Math.sin(B.h) * a.tx + Math.cos(B.h) * a.tz < 0; /* facing away from the gate: just out of a quarter (js/naad.js gateAt) */ if (X.e.road && R.s > vr.L - (deps.gateAt ? deps.gateAt(X.e, out) : 9)) { R.on = false; return { type: 'gate', exit: X.e }; } if (X.e.buiten && out && R.s < 9) { R.on = false; return { type: 'buiten', exit: X.e }; } if (X.e.kind === 'K' && R.s < 12) { R.on = false; return { type: 'motorway', exit: X.e }; } }
     return null;
   }
   // ---- where to next (the yellow light, the HUD, and the test autopilot): the end of the stretch the van is on

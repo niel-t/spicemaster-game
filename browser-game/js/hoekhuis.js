@@ -134,20 +134,20 @@ export function createHoekhuis(g) {
   function show(on, parent) { if (on && !folk && SPOTS.length) { folk = people(); } if (!folk) return; if (on && folk.grp.parent !== parent) parent.add(folk.grp); folk.grp.visible = on; folk.on = on; if (on) { folk.n = 0; folk.say = 1.2; } }
   // B: the van; leaving: Eddy drives off from home. Heads follow the van near the house, else the house itself
   function tick(dt, B, leaving) {
-    if (!folk || !folk.on) return; const F = folk, dv = Math.hypot(B.x - 1974, B.z - 640); F.t += dt; F.grp.visible = dv < 190; if (dv > 190) return; // too small to see further off: not drawn
+    buurt.tick(dt, B); if (!folk || !folk.on) return; const F = folk, dv = Math.hypot(B.x - 1974, B.z - 640); F.t += dt; F.grp.visible = dv < 190; if (dv > 190) return; // too small to see further off: not drawn
     const near = dv < 60, tx = near ? B.x : HOUSE[0], tz = near ? B.z : HOUSE[1], turn = (o, w) => { let a = Math.atan2(tx - o.q[0], tz - o.q[2]) - o.q[3]; a = Math.atan2(Math.sin(a), Math.cos(a)); a = o.q[3] + Math.max(-1.35, Math.min(1.35, a)) + w; let d = a - o.h; d = Math.atan2(Math.sin(d), Math.cos(d)); o.h += d * Math.min(1, dt * 2.5); };
     for (const S of F.sets) { S.list.forEach((o, i) => { turn(o, Math.sin(F.t * 0.5 + o.ph) * 0.1); QT.setFromAxisAngle(UP, o.h); M4.compose(PV.set(o.q[0], o.q[1], o.q[2]), QT, SV.set(o.k, o.k * (1 + Math.sin(F.t * 1.9 + o.ph) * 0.006), o.k)); for (const m of S.meshes) m.setMatrixAt(i, M4); }); for (const m of S.meshes) m.instanceMatrix.needsUpdate = true; }
     for (const o of F.L) { turn(o, 0); o.p.rotation.y = o.h; const a = o.p.userData.arms[0]; if (o.wave > 0) { o.wave -= dt; a.rotation.x = 0.03; a.rotation.z = -2.35 + Math.sin(F.t * 11) * 0.3; } else a.rotation.x = a.rotation.z = 0; }
     if (dv < 48 && (F.say -= dt) <= 0 && F.L.length) { const T = leaving ? BYE : HI, o = F.L[F.n % F.L.length], i = (F.start = F.start ?? Math.floor(Math.random() * T.length)) + F.n; F.n++; F.say = 2.6; o.wave = 1.8; if (F.n <= 6 && g.deps.personSay) g.deps.personSay(o.p, T[i % T.length], '#e8a33d', o.name); else F.say = 9; }
   }
 
-  const buurt = createBadkaasdorp({ THREE, lineOf, rampAt, band, stripe, haai, groundRoad: (x, z) => groundRoad(x, z), roadMat, lam: g.deps.lam, tree, lamp, barriers, prism, solid, sols }); // the streets round it
+  const buurt = createBadkaasdorp({ THREE, lineOf, rampAt, haai, groundRoad: (x, z) => groundRoad(x, z), lam: g.deps.lam, tree, barriers, prism, solid, sols, low: !!g.deps.low, bump: g.bump }); // the streets round it, the S-roads and the mall
 
   // roads: a mesh each, and their paint (the caller flushes the paint into the kit)
-  function roads(add) {
+  function roads(add, ground0) { // ground0: the colour of the land
     const y0 = () => 0.03;
     const island = (s) => { if (s > 60) return 3.1; const a = rampAt(FORK, s), b = rampAt(RAMP_S, a.x - 1908); return Math.max(3.1, (a.z - b.z - 2.2) / Math.max(0.5, a.tx)); }; // tarmac under the hatching, up to the ramp's edge
-    add(band(FORK, y0, island, () => 3.1, roadMat)); buurt.roads(add);
+    add(band(FORK, y0, island, () => 3.1, roadMat)); buurt.roads(add, ground0);
     stripe(FORK, y0, () => -2.85, 0.13, 6, FORK.L); stripe(FORK, y0, () => 2.85, 0.13, 30, FORK.L);
     // the mouth onto the afrit: shark teeth for whoever comes from the house, and the hatched island between the two
     { const p = rampAt(FORK, 26); for (let v = -2.4; v <= 2.4; v += 0.7) haai(p.x + p.tz * v, 0.09, p.z - p.tx * v, -p.tx, -p.tz); }
@@ -157,13 +157,13 @@ export function createHoekhuis(g) {
   const ground = (x, z) => { const t = Math.max(0, Math.min(1, (x - 2142) / 11)); return t > 0 && x < 2156 && z > 746.5 && z < 757.5 ? groundAt(2156, z) * t * t * (3 - 2 * t) : 0; }; // also under the wheels (js/rit.js groundAt)
   const groundRoad = (x, z) => Math.max(0, groundAt(x, z), ground(x, z));
 
-  function build(K, sign) {
+  function build(K, sign, add) {
     sols.length = 0; used = 0;
     // ---- the ground: rough grass and sand in the verge, klinkers beside the gable
     for (const [x, z, rx, rz, c, y] of [[1955, 633, 11, 5.5, 0xb8a47c, 0.010], [1944, 634, 9, 4, 0xb8a47c, 0.013], [1950, 631, 5, 2, 0x8aa05a, 0.017], [1961, 636, 5, 2.6, 0x7a9450, 0.02], [1952, 638, 5, 1.8, 0x93a866, 0.022]]) K.geo(new THREE.CylinderGeometry(1, 1, 0.012, 14), c, x, y, z, 0, 0.1, 0, rx, 1, rz);
     K.box(19, 0.05, 16, 0x8e8a84, 1977.5, 0.012, 630); for (let k = 0; k < 16; k++) K.box(19, 0.012, 0.05, 0x6e6a64, 1977.5, 0.04, 622.5 + k); for (let k = 0; k < 19; k++) K.box(0.04, 0.012, 16, 0x7a766f, 1968.5 + k, 0.039, 630); // klinkers
     // ---- the row: Eddy's end house, four neighbours; more of the same behind it
-    row(K, 1991, [7.2, 7, 7, 7, 7], 630.5, true); buurt.build(K, sign);
+    row(K, 1991, [7.2, 7, 7, 7, 7], 630.5, true); add(buurt.build(K, sign, g.deps.kit));
     // the gardens: a dark mesh fence round Eddy's, low hedges next door
     const BLK = 0x2a3230, fx = 1987.2, zN = 625.2, zS = 644; const mesh = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), ry = -Math.atan2(z1 - z0, x1 - x0), n = Math.round(l / 2.4); K.box(l, 1.7, 0.05, BLK, (x0 + x1) / 2, 0.88, (z0 + z1) / 2, ry); for (let i = 0; i <= n; i++) K.box(0.08, 1.9, 0.08, 0x161c1a, x0 + (x1 - x0) * i / n, 0.95, z0 + (z1 - z0) * i / n); };
     mesh(fx, zN, fx, 627.4); mesh(fx, 632.8, fx, zS); mesh(fx, zN, 1998, zN + 1.4); mesh(fx, zS, 2026, zS);

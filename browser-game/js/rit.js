@@ -24,7 +24,7 @@ import { createSnelPolitie } from './snelpolitie.js';
 import { transit } from './transit.js';
 import { WIJKEN } from './wijk.js';
 import { createSchiptagat } from './schiptagat.js';
-import { createHoekhuis, VPARK } from './hoekhuis.js'; import { WAY, SOUTH } from './badkaasdorp.js'; // (2026-12-24) Eddy's house beside the A9 slip road
+import { createHoekhuis, VPARK } from './hoekhuis.js'; import { FROM, WAY, SOUTH, outWay } from './badkaasdorp.js'; // (2026-12-24) Eddy's house beside the A9 slip road
 import { ringTrip, exitFor } from './kaasgeo.js';
 import { createRingPolitie } from './ringpolitie.js'; // (slice 3) the politie and the flitsers of the A10
 import { createKapingRun } from './kaping.js'; // (design 2) the kaping op de A10: a Lampas truck to ram, stop and unload
@@ -127,12 +127,16 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
   const ladenEl = document.createElement('div'); ladenEl.id = 'kpLaden'; document.body.appendChild(ladenEl); // the LADEN ring (js/kaping.js)
   hudEl.addEventListener('click', (e) => { if (e.target.closest('button')) { e.stopPropagation(); giveUp(); } });
   let hudKey = '';
+  const badkaas = () => { const B = veh.B, w = hoek.buurt.where(B.x, B.z), t = (id) => `<span class="an" style="background:#14499a">${id}</span>`, A = '<span class="an">A10</span>'; // (2026-12-25) somewhere in Badkaasdorp
+    const far = `${Math.max(0, Math.round((1254 - B.z) / 10) * 10)} m`, go = R.villaBack ? 'naar huis' : 'your house is north, by the <span class="an">A9</span>';
+    return w === 'S108' || w === 'S109' ? `${t(w)} · ${A} south ${far} · ${go}` : w ? `<b>${w}</b> · ${t('S109')} west · ${t('S108')} east · ${go}` : `Badkaasdorp · ${t('S108')} · ${go}`; };
   function hud() {
     const o = R.opts, rt = R.route, kmh = Math.round((veh.B.ms ?? Math.abs(veh.B.v)) * 3.6); // ground speed (js/bikes.js B.ms, playtest 2026-12-11 D7)
     const where = R.phase === 'aring' && rw ? rw.hud()
       : R.phase === 'street' ? `oprit <span class="an">A10</span> ${Math.max(0, Math.round(deps.exit.x - veh.B.x))} m`
       : R.west ? `<span class="an">${rt.a}</span> the other way · knooppunt ${Math.max(0, Math.round(veh.B.x - turnX()))} m`
       : R.airIn && sch ? sch.hud()
+      : isVilla() && hoek && !(R.up && veh.B.z < ZJ + 8) && (veh.B.z > 775 || (veh.B.z > 640 && veh.B.x < 1915)) ? badkaas()
       : isVilla() && R.villaBack && veh.B.z > SEDGE + 1 && !(R.up && veh.B.z < ZJ + 8) ? 'past the flat, <b>left</b> at the cross street, then <b>left</b> up to the <span class="an">A9</span>'
       : isVilla() && !R.villaBack && !R.up && veh.B.z > SEDGE + 1 ? `keep <b>right</b>: <b>${o.to}</b>, beside the slip road · ${Math.round(Math.hypot(VPARK.x - veh.B.x, VPARK.z - veh.B.z))} m`
       : isVilla() && !R.villaBack && R.up ? `too far: at the top <b>right</b>, down, then the first street on the <b>right</b> to ${o.to}`
@@ -594,7 +598,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     hub.add(kb.build()); hub.position.set(x - 1.7, 44.6, z); scenery.add(hub); spinners.push(hub); }
   // ---- Eddy's house off the A9 (js/hoekhuis.js): right beside the slip road, only built and solid on a trip to or from it
   let hoek = null; const isVilla = () => !!(R.route && R.route.props === 'villa'), parkAt = () => (isVilla() ? VPARK : PARK);
-  const hoekhuis = () => hoek || (hoek = createHoekhuis({ THREE, RAMP_S, PROF_S, deps, rampAt, padR, lineOf, bez, band, stripe, dashes, flatLine, arrow, haai, solid: deps.solid, roadMat: deps.roadMat,
+  const hoekhuis = () => hoek || (hoek = createHoekhuis({ bump: (rel) => { crashSound(rel); crash(rel); }, THREE, RAMP_S, PROF_S, deps, rampAt, padR, lineOf, bez, band, stripe, dashes, flatLine, arrow, haai, solid: deps.solid, roadMat: deps.roadMat,
     groundAt: (x, z) => Math.max(z > ZFAR && z < ZLOW && Math.abs(x - XC) < RW2 + 14 ? onBank(yCross(z), Math.abs(x - XC), RW2) : 0, z > SEDGE ? rampGround(RAMP_S, PROF_S, x, z) : 0) }));
   function dress(key) {
     if (scenery) { strip.remove(scenery); scenery.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
@@ -616,12 +620,12 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     // at the top of the afrit: right to the town, left over the snelweg and back the other way
     sign([['↓ ' + (isAir() ? 'Den Kaas (afgesloten)' : to), 34, '#ffe14a'], ['↑ ' + T.a + ' ← terug', 34]], 5.4, 2.0, XC + RW2 + 1.6, UP + 2.6, ZJ, -Math.PI / 2); for (const dz of [-0.9, 0.9]) K.box(0.14, 2.0, 0.14, 0x8a8e94, XC + RW2 + 1.62, UP + 1.0, ZJ + dz);
     sign([[T.a, 40, '#ff5a6a'], ['← oprit · terug', 30]], 3.0, 1.3, XC - RW2 - 2.2, UP + 2.3, ZJN - 4, 0); K.box(0.14, 1.8, 0.14, 0x8a8e94, XC - RW2 - 2.2, UP + 0.9, ZJN - 4.06);
-    if (T.props === 'villa') { hoekhuis().build(K, sign); hoek.roads((m) => scenery.add(m)); flushPaint(K); hoek.show(true, strip); } else { sign([['P', 70], [isAir() ? 'Den Kaas' : to, 30]], 3, 2.2, PARK.x + 6, 2.6, PARK.z - 2, Math.PI); K.box(0.14, 1.6, 0.14, 0x8a8e94, PARK.x + 6, 0.8, PARK.z - 1.9); }
+    if (T.props === 'villa') { hoekhuis().build(K, sign, (m) => scenery.add(m)); hoek.roads((m) => scenery.add(m), T.ground); flushPaint(K); hoek.show(true, strip); } else { sign([['P', 70], [isAir() ? 'Den Kaas' : to, 30]], 3, 2.2, PARK.x + 6, 2.6, PARK.z - 2, Math.PI); K.box(0.14, 1.6, 0.14, 0x8a8e94, PARK.x + 6, 0.8, PARK.z - 1.9); }
     sign([['KNOOPPUNT', 34, '#ffe14a'], ['keren · of naar huis', 28]], 4.6, 1.8, TURN_X + 60, 3.0, FEDGE - 1.2, Math.PI / 2); K.box(0.16, 2.2, 0.16, 0x8a8e94, TURN_X + 60, 1.1, FEDGE - 1.2);
     // the land beside the road
     for (let x = X0 - 30; x < X0 + LEN + 40; ) {
       const w = 8 + rnd() * 10, cx = x + w / 2, far = cx > X0 + EXIT0 - 10, zz = far ? SEDGE + 34 + rnd() * 8 : SEDGE + 7 + rnd() * 10;
-      if (cx > AIRW || (far && (Math.abs(cx - XC) < w / 2 + 16 || (cx > RX0 && zz < SEDGE + 50) || (T.props === 'villa' && cx > X0 + EXIT0 + 60)))) { x += w; continue; } // the afrit and the exit road run through here
+      if (cx > AIRW || (far && (Math.abs(cx - XC) < w / 2 + 16 || (cx > RX0 && zz < SEDGE + 50) || (T.props === 'villa' && cx > X0 + 165)))) { x += w; continue; } // the afrit and the exit road run through here
       if (T.props === 'brick') { const h = 7 + rnd() * 7, c = [0x8a4a3a, 0x9a5a44, 0x6a3a30, 0xb08a6a][Math.floor(rnd() * 4)]; K.box(w - 0.6, h, 9, c, cx, h / 2, zz + 4.5); for (let wx = cx - w / 2 + 1.2; wx < cx + w / 2 - 0.8; wx += 1.8) for (let wy = 2.2; wy < h - 1; wy += 2.4) K.box(0.9, 1.2, 0.1, 0xf2e6c0, wx, wy, zz - 0.03); K.box(w - 0.3, 0.5, 9.4, 0x3a2a24, cx, h + 0.25, zz + 4.5); }
       else if (T.props === 'hip') { const h = 3 + rnd() * 4, c = [0xff8fb8, 0x5ac8c0, 0xf2c14e, 0x9ad06a, 0xff7a3a][Math.floor(rnd() * 5)]; K.box(w - 2, h, 6, c, cx, h / 2, zz + 3); K.box(w - 1.6, 0.2, 6.6, W_, cx, h + 0.1, zz + 3); K.cyl(0.14, 0.18, 2.6, 0x5e4636, cx + w / 2, 1.3, zz - 2, 8); K.cyl(1.5, 1.1, 2.0, 0x4f8a3c, cx + w / 2, 3.4, zz - 2, 8); }
       else if (T.props === 'docks') { const n = 1 + Math.floor(rnd() * 3); for (let k = 0; k < n; k++) K.box(w - 1, 2.6, 2.6, [0xc8402a, 0x2a5a9a, 0xe8a020, 0x3a7a4a, 0x8a8a8a][Math.floor(rnd() * 5)], cx, 1.3 + k * 2.65, zz + 2); if (rnd() < 0.22) { K.box(0.7, 22, 0.7, 0xf2c31a, cx, 11, zz + 9); K.box(0.7, 0.7, 18, 0xf2c31a, cx, 21.5, zz + 2); } }
@@ -724,7 +728,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     return true;
   }
   function fromVilla() { // the way back from the villa: the street behind the house, left up the crossing road, over the viaduct, down the oprit onto the A9 the other way, the knooppunt, home
-    const B = veh.B; B.x = VPARK.x - 2; B.z = VPARK.z; B.h = 0; B.v = 0; veh.gnd = null; van.position.set(B.x, 0, B.z); van.rotation.y = B.h - Math.PI / 2; R.vWay = 0;
+    const B = veh.B; B.x = VPARK.x - 2; B.z = VPARK.z; B.h = 0; B.v = 0; veh.gnd = null; van.position.set(B.x, 0, B.z); van.rotation.y = B.h - Math.PI / 2; R.vWay = 0; R.south = '';
     Object.assign(veh.k, { vmax: vBase, turn: 1.5, grip: 4.5 }); setLevel(false);
     const Bu = deps.buurt(); if (Bu) Bu.setPoint(...WAY[0]); deps.snapCam();
     deps.toast('A9 · NAAR HUIS', 'Down the street past the flat, <b>left</b> at the cross street, and at the end <b>left</b> up and over the viaduct. Then the <b>oprit</b> down onto the A9 towards the A10. At the knooppunt the van knows the way home.', 5);
@@ -736,8 +740,9 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   const ringweg = () => rw || (rw = createRingweg({ gateAt: (e, out) => (deps.gateAt ? deps.gateAt(e, out) : 9), THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar, heavy: (k, i) => (k === 'coach' ? makeCoach() : k === 'caravan' ? makeCaravanCombo() : makeTruck(k, i)) }));
   const ringPol = () => rp || (rp = createRingPolitie({ THREE, rw: ringweg(), pol, paal: makeFlitspaal, bus: makeFlitsbus, B: () => veh.B }));
   const exitName = (e) => (e.kind === 'K' ? `${e.name} (${e.hw})` : `afrit ${e.id} ${e.to || e.name}`);
-  function placeOnRing(from, sm) { // at an exit's gate (or the far end of its motorway), nose to the ring; sm: or just where the van already is (js/naad.js)
-    const W = ringweg(), p = W.start({ from, trip: R.trip, at: sm || null }), o = R.opts;
+  function placeOnRing(from, sm, outer) { // outer: up the S-road from Badkaasdorp, outside the ring
+    // at an exit's gate (or the far end of its motorway), nose to the ring; sm: or just where the van already is (js/naad.js)
+    const W = ringweg(), p = W.start({ from, trip: R.trip, at: sm || null, outer }), o = R.opts;
     if (strip) { strip.visible = false; solidsOff(true); } ringPol().start(!!R.route && R.route.a !== 'A10');
     Object.assign(veh.k, { vmax: hwTop(), acc: o.van && o.van.turbo ? 11 : 7.5, curve: 3, turn: 1.05, grip: 9 });
     if (sm) { Object.assign(veh.B, { x: sm.x, z: sm.z, h: sm.h, hp: sm.h, v: sm.v || 0, vh: sm.vh ?? sm.h, yr: sm.yr || 0, sa: sm.sa || 0 }); veh.gnd = null; van.position.set(sm.x, p.y, sm.z); van.rotation.set(0, sm.h - Math.PI / 2, 0); }
@@ -750,10 +755,20 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     const fs = t.from.street ? `the <b>${t.from.street}</b> (80) to the A10` : `the <b>${t.from.hw}</b> to the A10`, ts = t.exit.street ? `then the <b>${t.exit.street}</b> (80) into ${R.opts.to}` : `then the <b>${t.exit.hw}</b>`;
     deps.toast(`${R.opts.from} → ${R.opts.to}`, `${fs}, ${t.dir > 0 ? 'with the clock' : 'against the clock'} to <b>${exitName(t.exit)}</b>, ${ts}. Follow the yellow light. Every afrit on the map is real: take a wrong one and you drive back.`, 6);
   }
+  // (2026-12-25) Badkaasdorp lies on the S108 and the S109 too: at the south end of either the A10 takes over, home or (with the
+  // house still to reach) round to the A9; and who takes either afrit on his way to the house and turns away from the city rolls in there
+  function leaveBy(id) { const key = id === 'S109' ? 'pijp' : 'lampas', back = R.villaBack, e = exitFor(key); R.phase = 'fade'; pol.reset();
+    R.trip = ringTrip(back ? 'home' : 'villa', key); R.villaBack = false; R.off = EXIT0 - 200;
+    fadeTo(() => { placeOnRing(e, null, true); deps.toast(`${id} → A10`, `Over the viaduct and onto the ring, ${R.trip.dir > 0 ? 'with the clock' : 'against the clock'} to <b>${exitName(R.trip.exit)}</b>. Follow the yellow light.`, 5); },
+      { kicker: `${id} · Badkaasdorp uit`, title: 'A10', sub: back ? 'naar huis, Kipkruidenkwartier' : `rondje om, terug naar ${VILLA_NAME}`, theme: 'snelweg', art: `A10|${id}`, tips: 'drive' }); }
+  const villaBound = () => (R.trip ? R.villa && !(R.opts && R.opts.villaOut) : !!(deps.villaOpen && deps.villaOpen()));
   function reached(ev) { // the end of a road: a quarter's gate, or where a motorway leaves the map
     const o = R.opts, t = R.trip, e = ev.exit;
     if (ev.type === 'gate' && deps.seamGate) { const key = deps.seamGate(e); if (key) { seamOut(e, key); return; } } // (2026-12-09) a quarter stitched onto its gate: roll on in (js/naad.js)
-    if (!t && ev.type !== 'gate' && e.dest && e.dest.includes('villa') && deps.villaOpen && deps.villaOpen()) { // (2026-12-24) just driving, onto the A4 with a house on the A9: home to the villa
+    if (ev.type === 'buiten' && villaBound()) { R.phase = 'fade'; if (!t) { R.villa = true; R.opts = { ...o, to: VILLA_NAME, theme: 'villa', noPay: true }; R.route = ROUTES.villa; }
+      fadeTo(() => { if (rw) rw.stop(); enterRing(e.id); }, { ...roadCard(R.opts, R.route), kicker: `${e.id} · Badkaasdorp in` }); return; }
+    if (ev.type === 'buiten') { R.phase = 'fade'; deps.beep(220, 0.12, 'square', 0.04); fadeTo(() => { placeOnRing(e, null, true); deps.toast('OMGEKEERD', `The ${e.id} runs on to Badkaasdorp, and Eddy has no business there now. Turned round: back to the A10.`, 4); }, { kicker: `${e.id} · omkeren`, title: 'Badkaasdorp', sub: 'terug naar de A10', theme: 'snelweg', art: `A10|${e.id}`, tips: 'drive' }); return; }
+    if (!t && ev.type !== 'gate' && ev.type !== 'buiten' && e.dest && e.dest.includes('villa') && deps.villaOpen && deps.villaOpen()) { // (2026-12-24) just driving, onto the A4 with a house on the A9: home to the villa
       R.phase = 'fade'; R.villa = true; R.opts = { ...o, to: VILLA_NAME, theme: 'villa', noPay: true }; R.route = ROUTES.villa; fadeTo(() => { if (rw) rw.stop(); enterRing(); }, roadCard(R.opts, R.route)); return; }
     if (!t) { R.phase = 'fade'; deps.beep(220, 0.12, 'square', 0.04); // just driving, and this road goes nowhere Eddy can go yet: turned round
       fadeTo(() => { placeOnRing(e); deps.toast('AFGESLOTEN', `${ev.type === 'gate' ? `${e.to || e.name} is not open to Eddy yet` : `The ${e.hw} leaves Kaasland here`}. Turned round: back to the A10.`, 4); }, { kicker: `${ev.type === 'gate' ? e.id + ' ' + e.street : e.hw} · omkeren`, title: ev.type === 'gate' ? e.to : e.name, sub: 'terug naar de A10', theme: 'snelweg', art: `A10|${e.name}`, tips: 'drive' }); return; }
@@ -764,7 +779,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     fadeTo(() => { placeOnRing(e); deps.toast('VERKEERD GEREDEN', `${what}. Turned round: back to the A10, <b>${exitName(t.exit)}</b>.`, 4.5); },
       { kicker: `${ev.type === 'gate' ? e.id + ' ' + e.street : e.hw} · omkeren`, title: ev.type === 'gate' ? e.to : e.name, sub: `terug naar de A10, richting ${exitName(t.exit)}`, theme: 'snelweg', art: `A10|${e.name}`, tips: 'drive' });
   }
-  function enterRing() {
+  function enterRing(via) { // via: over the S108 or the S109 into Badkaasdorp, instead of along the A9
     {
       pol.use(null); if (rp) rp.stop(); // the Kaasla's back on the strip
       const o = R.opts; dress(o.airport ? 'air' : o.theme || 'lampas'); layout(); strip.visible = true; solidsOff(false);
@@ -773,7 +788,9 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       const air = isAir(); airShow(air); R.job = air ? (o.job || (deps.airJob && deps.airJob()) || null) : null; R.airIn = false; if (air) schip().start(R.job);
       deps.setBounds({ x0: X0 - 6, x1: X0 + LEN + 19, z0: air ? Math.min(ZJN - 6, schip().FLYZ - 10) : ZJN - 6, z1: air ? Math.max(PARK.z + 4, schip().TZ + 2) : o.theme === 'villa' ? SOUTH : PARK.z + 4 }); R.up = false; R.west = false; R.asking = false; setLevel(false);
       const B = deps.buurt(); if (B) { if (air) B.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); else B.setPoint(parkAt().x, parkAt().z, o.to); } ring.position.set(parkAt().x, 0.08, parkAt().z);
+      R.vWay = 0; R.via = via || null; if (via) { const F = FROM[via], q = veh.B; q.x = F.at[0]; q.z = F.at[1]; q.h = F.at[2]; q.v = 13; if (q.vh != null) q.vh = q.h; veh.gnd = null; van.position.set(q.x, 0, q.z); van.rotation.y = q.h - Math.PI / 2; Object.assign(veh.k, { vmax: vBase, turn: 1.5, grip: 4.5 }); if (B) B.setPoint(...F.way[0]); hoek.tick(0, q, false); hoek.buurt.tick(0, q, true); }
       R.phase = 'ring'; deps.snapCam();
+      if (via) deps.toast(`A10 → ${via}`, via === 'S108' ? 'Badkaasdorp from the south: straight on over the two roundabouts, past KAASHART, then <b>right</b> into the cross street and <b>left</b> along the flat.' : 'Badkaasdorp from the west: up the S109, <b>right</b> past KAASHART, straight over the S108 and <b>left</b> along the flat.', 5.5); else
       if (R.villa && !R.villaBack) deps.toast('A10 → A4 → A9', `Knooppunt Badkaasdorp behind you: the <b>A9</b>. Afrit <b>3 Badkaasdorp</b> on the right at the end. Before the ramp climbs, keep <b>right</b>: your house is the one beside the slip road.`, 5); else
       if (air) deps.toast('A10 → A4', `Schiptagat: afrit ${R.route.afrit}, on the right at the end. Keep <b>right</b> where the afrit splits and you roll straight into the airport. Trucks keep right, the works close a lane, and there is a flitspaal at 120.`, 4.4); else deps.toast(R.route.a === 'A10' ? 'A10 RING' : `A10 → ${R.route.a}`, `${o.to}: afrit ${R.route.afrit}, on the right at the end. Up the ramp, then right for the town (left takes you over the snelweg and back). Trucks keep right, the works close a lane, and there is a flitspaal at 120.`, 4);
     }
@@ -975,10 +992,13 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     }
     if (B.x > X0 + LEN + 12 && B.z < SEDGE) { R.t += 25; pol.shift(X0 + EXIT0 - 260 - B.x); B.x = X0 + EXIT0 - 260; if (!pol.on) { B.z = Z0 + LW; B.v = 20; } deps.toast('AFRIT GEMIST', `That was afrit ${R.route.afrit}. The next one and back: 25 seconds gone.`, 3); deps.snapCam(); }
     if (sch && sch.on) { if (sch.update(dt, veh, van)) return; hud(); btnState(); return; } // Schiptagat: the forecourt instead of the car park
+    if (isVilla() && hoek && B.z > 1200) { const id = hoek.buurt.portal(B); if (id) { leaveBy(id); return; } }
+    if (R.via && !R.villaBack) { const F = FROM[R.via].way, n = R.vWay, Bu = deps.buurt(); if (Bu && n < F.length && Math.hypot(B.x - F[n][0], B.z - F[n][1]) < 16) { R.vWay++; if (F[n + 1]) Bu.setPoint(...F[n + 1]); else Bu.setPoint(VPARK.x, VPARK.z, VILLA_NAME); } }
     ring.material.opacity = 0.6 + Math.sin(R.t * 5) * 0.25; if (hoek && isVilla()) hoek.tick(dt, B, R.villaBack);
     if (R.villaBack) { /* from the villa: its drive is where he started, home is the other way */
-      const Bu = deps.buurt(), n = R.vWay; if (Bu && n <= WAY.length && Math.abs(B.x - XC) < 6 && B.z < WAY[2][1] + 8) { R.vWay = 9; Bu.setPoint(XC - RW2, ZJN - 6, 'A9 · richting A10'); }
-      else if (Bu && n < WAY.length - 1 && (Math.hypot(B.x - WAY[n][0], B.z - WAY[n][1]) < 13 || (B.z > 690 && B.x > WAY[n][0] + 8))) Bu.setPoint(...WAY[++R.vWay]); } else
+      { const Bs = deps.buurt(), W = B.z > 810 && Bs ? outWay(B.x, B.z) : null, id = W ? W[0] + W[2] : ''; if (Bs && id !== (R.south || '')) { R.south = id; if (W) Bs.setPoint(...W); else if (R.vWay < 9) Bs.setPoint(...WAY[Math.min(R.vWay, WAY.length - 1)]); } } // (2026-12-25) gone south instead: the S-road home
+      const Bu = deps.buurt(), n = R.vWay; if (Bu && !R.south && n <= WAY.length && Math.abs(B.x - XC) < 6 && B.z < WAY[2][1] + 8) { R.vWay = 9; Bu.setPoint(XC - RW2, ZJN - 6, 'A9 · richting A10'); }
+      else if (Bu && !R.south && n < WAY.length - 1 && (Math.hypot(B.x - WAY[n][0], B.z - WAY[n][1]) < 13 || (B.z > 690 && B.x > WAY[n][0] + 8))) Bu.setPoint(...WAY[++R.vWay]); } else
     if (Math.hypot(B.x - parkAt().x, B.z - parkAt().z) < 4.2 && sp < 9) { if (!pol.close(B)) { finish(true); return; } if (!R.parkWarn) { R.parkWarn = true; deps.toast('NIET NU', 'Park with the politie right behind you? Shake them off first.', 2.6); } }
     hud(); btnState();
   }
