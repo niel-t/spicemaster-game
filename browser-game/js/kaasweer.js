@@ -163,17 +163,18 @@ export function createKaasweer(deps) {
   let applied = -1, cur = null, tod = null; // tod: { n: night 0..1, dusk 0..1 } from js/klok.js
   const NIGHT = new THREE.Color(0x0b1430), DUSK = new THREE.Color(0xff9a5a), sunBase = deps.sun.color.clone();
   function setTime(t) { tod = t; apply(true); }
+  let fairDay = false; const fair = (on) => { fairDay = !!on; apply(true); }; // a scene that always plays on a clear day (js/kroondam.js)
   function apply(force) {
     const d = day(); if (!force && applied === d) return;
     if (deps.busy()) return; // a mission keeps its own sky; the street catches up afterwards
-    applied = d; const w = cur = weather(d), c = cal(d);
+    applied = d; const w = cur = fairDay ? WEATHER.zon : weather(d), c = cal(d);
     const sky = new THREE.Color(w.sky[0]);
     let k = w.sky[1];
     scene.background.copy(base.bg).lerp(sky, k); scene.fog.color.copy(base.fog).lerp(sky, Math.min(1, k + 0.1));
     scene.fog.near = w.fog[0]; scene.fog.far = w.fog[1];
     deps.hemi.intensity = base.hemi * hemiK(w); deps.sun.intensity = base.sun * Math.pow(w.light, 1.6);
     deps.sun.castShadow = w.light >= 0.6; // no hard shadows under storm clouds
-    const nt = tod ? tod.n : 0, du = tod ? tod.dusk : 0;
+    const nt = tod && !fairDay ? tod.n : 0, du = tod && !fairDay ? tod.dusk : 0;
     if (nt > 0 || du > 0) { // evening and night on top of the weather: an orange hour, then dark blue, lamps and windows carry the street
       scene.background.lerp(DUSK, du * 0.45 * (1 - nt)).lerp(NIGHT, nt * 0.94); scene.fog.color.lerp(DUSK, du * 0.35 * (1 - nt)).lerp(NIGHT, nt * 0.92);
       deps.hemi.intensity *= 1 - 0.66 * nt; deps.sun.intensity *= (1 - 0.93 * nt) * (1 - 0.25 * du); if (nt > 0.55) deps.sun.castShadow = false;
@@ -373,5 +374,5 @@ export function createKaasweer(deps) {
   }
 
   function debugSet(id, d = day()) { const w = weather(d); memo.set(d, { temp: w.temp, id, ...WEATHER[id] }); for (const k of [...memo.keys()]) if (k > d) memo.delete(k); applied = -1; apply(); }
-  return { setTime, debugSet, cal, weather, forecast, demand, demandWhy, truckLate, priceBias, grip, note, apply, update, hud, mutter, paper, paperHTML, unread, forecastDays, crowd, get current() { return cur; }, ensure: S };
+  return { setTime, fair, debugSet, cal, weather, forecast, demand, demandWhy, truckLate, priceBias, grip, note, apply, update, hud, mutter, paper, paperHTML, unread, forecastDays, crowd, get current() { return cur; }, ensure: S };
 }

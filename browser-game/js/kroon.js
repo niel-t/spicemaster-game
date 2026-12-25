@@ -190,5 +190,5 @@ export function createKroon(deps) {
   }, true);
   function update() { if (open && !state.inPC) close(true); } // something else took the screen over
 
-  return { onDay, raid, kaping, gunst, cut, begin, skip, sold, groupSold, bias, groupBias, noSticker, cardHTML, bind, todo, side, map, note, stories, due, show, close, update, on, isOpen: () => open, ensure: S, KR, DIST };
+  return { onDay, raid, kaping, gunst, cut, begin, skip, sold, groupSold, bias, groupBias, noSticker, cardHTML, bind, todo, side, map, note, stories, due, show, close, update, on, isOpen: () => open, ensure: S, distOf, KR, DIST };
 }
