@@ -80,6 +80,10 @@ export function paintShirt(cv, S) {
   }
   if (S.police) { x.fillStyle = '#d8b040'; x.beginPath(); x.arc(fx(-0.09), ty(1.33), 7, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '900 22px Arial'; x.textAlign = 'center'; x.fillText('POLITIE', 0, ty(1.3)); x.fillText('POLITIE', 512, ty(1.3)); x.fillStyle = '#111'; x.fillRect(0, ty(1.0), 512, 12); }
   if (S.controle) { x.fillStyle = '#ffd23a'; x.fillRect(0, ty(1.2), 512, 16); x.fillStyle = '#fff'; x.font = '900 20px Arial'; x.textAlign = 'center'; x.fillText('CONTROLE', 0, ty(1.33)); x.fillText('CONTROLE', 512, ty(1.33)); }
+  if (S.boa) { // BOA Wesley (js/scanauto.js): a hi-vis band with two silver stripes, HANDHAVING on the back, a sheriff's star he ordered himself
+    x.fillStyle = '#d8f03a'; x.fillRect(0, ty(1.24), 512, 26); x.fillStyle = '#e8ecf0'; x.fillRect(0, ty(1.24) + 5, 512, 4); x.fillRect(0, ty(1.24) + 17, 512, 4);
+    x.fillStyle = '#fff'; x.font = '900 17px Arial'; x.textAlign = 'center'; x.fillText('HANDHAVING', 0, ty(1.33)); x.fillText('HANDHAVING', 512, ty(1.33));
+    const cx = fx(-0.09), cy = ty(1.38); x.fillStyle = '#f2c230'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 6 : 14, a = -Math.PI / 2 + i * Math.PI / 5; x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r); } x.closePath(); x.fill(); x.fillStyle = '#7a4a10'; x.font = '900 7px Arial'; x.fillText('BOA', cx, cy + 3); x.fillStyle = '#111'; x.fillRect(0, ty(1.0), 512, 14); }
   if (S.badge) S.badge(x, fx, ty);
   if (S.tracksuit) { // Lampas tracksuit: zip, two white stripes down the sleeves and trouser legs (drawn after the sleeves below)
     x.strokeStyle = 'rgba(30,30,30,.6)'; x.lineWidth = 3; x.beginPath(); x.moveTo(256, 0); x.lineTo(256, ROWT); x.stroke(); x.fillStyle = '#ddd'; x.fillRect(252, 28, 8, 14);
@@ -840,7 +844,7 @@ export function lookFromPerson(o, HEADS = {}) {
   L.shirtPaint = {
     shirt: h255(shirt), pants: h255(pants), skin: h255(skin), belt: o.belt ? h255(css(o.belt)) : [30, 24, 20],
     tuck: !!o.belt, neck: o.mandarin || fl.includes('p') ? 'crew' : fem || !o.belt ? 'crew' : 'v', sleeves: o.rolled ? 'rolled' : 'long', buttons: !!o.belt,
-    skirt: fem && o.skirt ? h255(css(o.skirt)) : null, stripes: fl.includes('s'), apron: fl.includes('a'), police: fl.includes('p'), controle: fl.includes('c'),
+    skirt: fem && o.skirt ? h255(css(o.skirt)) : null, stripes: fl.includes('s'), apron: fl.includes('a'), police: fl.includes('p'), controle: fl.includes('c'), boa: fl.includes('b'),
     crewChain: !!o.chain, chain: !!o.chain, apronC: o.apron ? h255(css(o.apron)) : null,
   };
   if (o.knit) Object.assign(L.shirtPaint, { knit: o.knit, under: o.under ? h255(css(o.under)) : null, buttons: false, neck: 'v' }); // 2026-12-08 sweaters (Henk, Razim)

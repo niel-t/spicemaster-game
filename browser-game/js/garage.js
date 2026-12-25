@@ -104,10 +104,17 @@ export function createGarage(deps) {
 
   // ---- parking tickets: the scan car in a level with a paid bay (js/mission.js parking). Two open ones: the handhaver clamps.
   function addTicket(where) {
-    const v = ensure(); v.tickets.push({ amt: TICKETf(), day: econ.ensure().day, where: where || '' });
-    const clamp = !v.clamp && v.tickets.length >= CLAMP_AT; if (clamp) v.clamp = true;
+    const v = ensure(); const id = (v.ticketNo = (v.ticketNo | 0) + 1); v.tickets.push({ amt: TICKETf(), day: econ.ensure().day, where: where || '', id });
+    const clamp = !v.clamp && v.tickets.length >= CLAMP_AT; if (clamp) { v.clamp = true; v.clampBy = id; }
     if (deps.save) deps.save();
-    return { fine: TICKETf(), n: v.tickets.length, clamp };
+    return { fine: TICKETf(), n: v.tickets.length, clamp, id };
+  }
+  // (2026-12-25, js/scanauto.js) loket 9 withdraws a ticket: off the pile, and the clamp it brought comes off with it
+  const ticketOpen = (id) => ensure().tickets.some((t) => t.id === id);
+  function dropTicket(id) {
+    const v = ensure(), t = v.tickets.find((q) => q.id === id); if (!t) return null;
+    v.tickets = v.tickets.filter((q) => q !== t); const unclamped = !!(v.clamp && v.clampBy === id); if (unclamped) { v.clamp = false; v.clampBy = 0; }
+    if (deps.save) deps.save(); return { amt: t.amt || TICKETf(), unclamped };
   }
   const ticketSum = () => ensure().tickets.reduce((a, t) => a + (t.amt || TICKETf()), 0);
   function payTickets(el) {
@@ -201,5 +208,5 @@ export function createGarage(deps) {
   }
   // the snelweg politie had a go (js/snelpolitie.js via main): Mo hears about it and gets the turbo in
   function chased() { const v = ensure(), first = !v.chased; v.chased = (v.chased | 0) + 1; if (deps.save) deps.save(); return first; }
-  return { chased, towFee, tow, homeDents, failWear, wearW, FAIL_WEAR, DENT_WEAR, addWear, repair, repairCost, insured, ensure, stats, has, buyVan, buyMod, afterMission, unclamp, addTicket, payTickets, ticketSum, parkingDone, get TICKET() { return TICKETf(); }, onMarketDay, dayCheck, inspectorDue, inspectorFine, settleInspector, html, bind, get CLAMP_FINE() { return CLAMPf(); }, MO_CLAMP };
+  return { chased, towFee, tow, homeDents, failWear, wearW, FAIL_WEAR, DENT_WEAR, addWear, repair, repairCost, insured, ensure, stats, has, buyVan, buyMod, afterMission, unclamp, addTicket, ticketOpen, dropTicket, payTickets, ticketSum, parkingDone, get TICKET() { return TICKETf(); }, onMarketDay, dayCheck, inspectorDue, inspectorFine, settleInspector, html, bind, get CLAMP_FINE() { return CLAMPf(); }, MO_CLAMP };
 }

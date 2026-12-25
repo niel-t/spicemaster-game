@@ -13,7 +13,7 @@
 //   addInteract(o), insideShed(p), player, save(), stats(), weekday(d) -> 'Maandag', busy()
 const ADMIN = 9, PAY_DAYS = 7, DW_COSTS = 45;
 const MAT = { x: -4.6, z: -7.85 }; // just inside the shed door, where Eddy walks in
-const KIND = { flits: 'Snelheidsovertreding', arrest: 'Aanhouding op de snelweg', parkeer: 'Parkeerovertreding', politie: 'Aanhouding in de wijk', blokaas: 'Aangifte: huisvredebreuk (Almere)' };
+const KIND = { flits: 'Snelheidsovertreding', arrest: 'Aanhouding op de snelweg', parkeer: 'Parkeerovertreding', politie: 'Aanhouding in de wijk', vernieling: 'Beschadiging van een scanauto', blokaas: 'Aangifte: huisvredebreuk (Almere)' };
 const fmt = (n) => 'W ' + (Math.round(n * 100) / 100).toLocaleString('nl-NL', { minimumFractionDigits: n % 1 ? 2 : 0 });
 const pk = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -39,6 +39,11 @@ const QS = {
     ['Did they read you your rights?', [['No. Not a word about my rights.', 1], ['Yes, and I said "go ahead, arrest me, cowards".', -1], ['I wasn\'t really listening.', 0]]],
     ['Was the car yours, or borrowed?', [['A neighbour lent it to me. I can prove it.', 1], ['I took it. The door was open, so.', -1], ['Define "borrowed".', 0]]],
     ['Did anyone get hurt?', [['Nobody. Only the agents\' pride.', 1], ['A man, a bike and a fruit stall. In that order.', -1], ['Hard to say, I didn\'t look back.', 0]]],
+  ],
+  vernieling: [ // (2026-12-25) BOA Wesley's fine for the scan car (js/scanauto.js)
+    ['Who exactly wrote this one up? Police?', [['A BOA. He was out of breath and he had it filled in before he spoke to me.', 1], ['A very fine officer. I called him "agent" all the time.', -1], ['A man in a vest. He saluted.', 0]]],
+    ['The scan car has cameras all round. Do they show you hitting it?', [['They sent a photo of the sky. The camera was not working at the time.', 1], ['Yes, from four sides. I look good on all of them.', -1], ['It shows my van. My van looks good too.', 0]]],
+    ['And the damage, was it there before?', [['That car has more dents than bays on the kade. Ask anybody.', 1], ['No, that one is mine. The round one.', -1], ['Which damage? The camera or the driver?', 0]]],
   ],
   blokaas: [
     ['Do they have any proof it was you in their hall?', [['A blurry camera and a man who writes everything down. That is not proof.', 1], ['Probably. I waved at the camera.', -1], ['Who are "they"?', 0]]],
@@ -87,6 +92,8 @@ export function createCjibPost(d) {
     d.addMoney(-t); c.st = 'paid'; c.paid = t; if (d.stats) d.stats(t); if (d.beep) d.beep(660, 0.08, 'triangle', 0.04);
     if (d.toast) d.toast('BETAALD', `${fmt(t)} to the CJIB, kenmerk ${kenmerk(c)}. Case closed.`, 2.6); if (d.save) d.save(); return true;
   }
+  // (2026-12-25, js/scanauto.js) the gemeente takes a fine back before the letter is even opened
+  function withdraw(id) { const c = caseOf(id); if (!c || c.st !== 'open') return null; const amt = total(c); c.st = 'waived'; c.paid = 0; S().mail = S().mail.filter((m) => m.id !== id || m.read); if (d.save) d.save(); return { amt }; }
   const kenmerk = (c) => `${String(4100000 + c.id * 7919).slice(0, 7)}`;
 
   // ---- the envelope and the letter (an overlay)
@@ -134,7 +141,7 @@ export function createCjibPost(d) {
     el.innerHTML = `<div class="letter"><div class="lh"><div class="c">${crestSvg(30)}</div><div class="t">Centraal Justitieel Incassobureau<small>Postbus 1800 · Kaaswaarden · Kaasland</small></div></div>
       <div class="meta">Kenmerk ${kenmerk(c)} · dag ${c.day} · Eddy &amp; Zn Kruidenhandel</div>
       <h3>${titles[type] || titles.look}</h3>
-      <div>Geachte heer Eddy Jr.,<br>${type === 'deurwaarder' ? 'You did not pay after two reminders. The deurwaarder has collected the amount below from you, with his costs.' : `You are being fined for the violation below${c.kind === 'flits' ? ', measured by a camera' : c.kind === 'parkeer' ? ', recorded by a handhaver of the gemeente' : ''}. Please pay before <b>${wd(c.due)} (dag ${c.due})</b>.`}</div>
+      <div>Geachte heer Eddy Jr.,<br>${type === 'deurwaarder' ? 'You did not pay after two reminders. The deurwaarder has collected the amount below from you, with his costs.' : `You are being fined for the violation below${c.kind === 'flits' ? ', measured by a camera' : c.kind === 'parkeer' ? ', recorded by a handhaver of the gemeente' : c.kind === 'vernieling' ? ', reported by BOA Wesley, in capital letters' : ''}. Please pay before <b>${wd(c.due)} (dag ${c.due})</b>.`}</div>
       <table>${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}<tr class="tot"><td>Totaal</td><td>${fmt(total(c))}</td></tr></table>
       ${warn}<div class="meta">Not agreeing? You can object (bezwaar) within six weeks. Paying is not admitting anything. Probably.</div>
       <div class="btns">${c.st === 'open' ? `<button class="p" data-a="pay">Betalen ${fmt(total(c))}</button>${c.km ? '' : '<button data-a="km">Kaasmeister bellen</button>'}` : ''}<button data-a="later">${c.st === 'open' ? 'Later' : 'Sluiten'}</button></div></div>`;
@@ -205,5 +212,5 @@ export function createCjibPost(d) {
       ...os.map((c) => ({ l: `${c.label.slice(0, 18)}${c.label.length > 18 ? '…' : ''}`, r: fmt(total(c)), act: () => { ctx.close(); setTimeout(() => (c.km ? showLetter(c, 'look') : callKaasmeister(c)), 250); } })),
     ], foot: 'No cure, no pay · boetes aanvechten' };
   }
-  return { issue, onDay, tick, pay, open, total, extraContacts, phoneScreen, showList, call: callKaasmeister, state: S, onMat, ADMIN, get showing() { return el.style.display === 'flex'; } };
+  return { issue, withdraw, isOpen: (id) => { const c = caseOf(id); return !!c && c.st === 'open'; }, onDay, tick, pay, open, total, extraContacts, phoneScreen, showList, call: callKaasmeister, state: S, onMat, ADMIN, get showing() { return el.style.display === 'flex'; } };
 }
