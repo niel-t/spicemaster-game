@@ -123,7 +123,8 @@ html.aero #rit{background:linear-gradient(180deg,rgba(120,80,48,.62),rgba(70,42,
 body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #fts .spd,body.ritting #kit,body.ritting #weapon,body.ritting #income{display:none!important}
 #rit .kp{margin-top:6px;padding-top:5px;border-top:1px solid rgba(255,226,170,.35)}#rit .kp b{color:#f2c14e}#rit .kpc{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:9px;font-weight:800;color:#fff;background:#c8102e}#rit .kpt{color:#ffb14a;font-weight:800}#rit .cam{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:9px;font-weight:800;color:#2a1a04;background:#ffd36b;text-shadow:none}
 #kpLaden{position:fixed;left:50%;top:38%;z-index:9;display:none;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;pointer-events:none;font:800 15px/120px Rubik,Arial,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 3px #000}#kpLaden::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#ffd23a var(--p),rgba(0,0,0,.45) 0);-webkit-mask:radial-gradient(circle,transparent 46px,#000 47px);mask:radial-gradient(circle,transparent 46px,#000 47px)}#kpLaden span{position:relative}
-@media (max-width:820px),(max-height:500px){#rit{left:8px;top:8px;min-width:0;font-size:11.5px;padding:6px 9px}}`;
+@media (max-width:820px),(max-height:500px){#rit{left:8px;top:8px;min-width:0;font-size:11.5px;padding:6px 9px}}
+@media (max-width:480px){#rit{top:calc(46px + env(safe-area-inset-top));right:8px}} /* an upright phone: below the money, which sat on the route line (Tristan's screenshot 2026-12-25) */`;
   document.head.appendChild(css);
   const hudEl = document.createElement('div'); hudEl.id = 'rit'; document.body.appendChild(hudEl);
   const ladenEl = document.createElement('div'); ladenEl.id = 'kpLaden'; document.body.appendChild(ladenEl); // the LADEN ring (js/kaping.js)
