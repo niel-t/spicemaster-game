@@ -116,6 +116,9 @@ front wheels turn at a steering rate (3.2 rad/s in, 4.5 back), the lock comes do
 at what the tyres hold (grip x g / speed, less on a wet road), the tyres take a moment to build up, and the way the van travels trails its
 nose by a few degrees. Per car: `handling()` from its length and name, or `k.wb / lock / mu / resp / hold`. In town the camera turns with the
 car (`driveCam` in `js/main.js`, saved as `sme-drivecam`), so W is always up the screen.
+(2026-12-25) `js/stuur.js` is what the driver's hands do: the lock is never more than the tyres hold at that speed, a key winds the wheel on
+(a tap is a nudge, holding it a full lock), and with the hands off the wheel the van straightens up along the road (`roadDir`). `js/botsing.js` is what happens when
+two cars touch: they share their speed by weight, once a crash, and then push along together. A car hit from behind on the A10 or the snelweg pulls into the next lane.
 Every trip in the Oofmobiel (a raid, the day's delivery run, a drive to a district or to Schiptagat) is driven in 3D, in the
 same world as the borrowed cars (`js/rit.js`, which replaced the old top-down `js/drive.js`). Pick the trip on the van map
 or the PC map; that only **plans the route**. Then:

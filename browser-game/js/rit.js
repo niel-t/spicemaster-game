@@ -1,3 +1,4 @@
+import { meet, shoveVan, slideAlong, MASS } from './botsing.js';
 import { crash as crashSound } from './carsound.js'; // car-into-car crunches
 import { trackEngine } from './enginesound.js'; // the trucks and the coach rumble (cars are tracked by vehicles.js)
 import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
@@ -674,7 +675,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   function layout() { // a different motorway every trip: where the works are and how the traffic is spread
     const o = R.opts; let s = ((state.raids | 0) * 7 + (deps.day ? deps.day() : 1) * 13 + String(o.to).length) % 2147483647 || 3; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
     works.forEach((w) => { const x = (R.off || 0) > 200 ? X0 - 400 : X0 + 470 + rnd() * 16, /* a short hop round the ring joins past the works */ z = Z0 + LW; w.g.position.set(x, 0, z); box2(w.sol, x + 18.5, z, 14.5, 1.5); box2(w.sol2, x + 0.4, z, 4.2, 1.2); w.sol.off = w.sol2.off = false; });
-    cars.forEach((c) => { c.g.position.set(X0 + (R.off || 0) + 60 + rnd() * (LEN - 200 - (R.off || 0)), 0, Z0 + c.lane * LW); c.g.rotation.y = 0; c.wreck = false; c.vv = c.v; });
+    cars.forEach((c) => { c.w = c.push = 0; c.lane = c.lane0 ?? (c.lane0 = c.lane); c.g.position.set(X0 + (R.off || 0) + 60 + rnd() * (LEN - 200 - (R.off || 0)), 0, Z0 + c.lane * LW); c.g.rotation.y = 0; c.wreck = false; c.vv = c.v; });
     gang.forEach((g) => { g.on = false; g.dead = false; g.g.visible = false; if (g.g.userData.paint) g.g.userData.paint.color.setHex(0xff7a1a); });
     flash.material.opacity = 0;
     const cx = [X0 + 270 + rnd() * 30, X0 + 560 + rnd() * 30, X0 + 90 + rnd() * 30, X0 + 640 + rnd() * 40]; // two palen, two flitsbussen
@@ -889,6 +890,19 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (!F.fine) return; const base = F.fine + (c.kind === 'bus' ? 30 : 0), r = deps.onFine ? deps.onFine(base, c.kind, F) : { amt: base, paid: 0, mul: 1 }; R.smart += r.amt; R.bumped++; zap(); deps.beep(1400, 0.05, 'square', 0.05);
     deps.toast(F.ovj ? 'FLITS! OFFICIER VAN JUSTITIE' : 'FLITS!', `Gemeten ${Math.round(kmh)}, gecorrigeerd ${F.c} km/u: ${F.over} te hard${max !== 120 ? ` (max ${max})` : ''}. The CJIB will send W ${r.amt}${r.mul > 1 ? ` (×${r.mul}: your ${r.n === 2 ? 'second' : r.n === 3 ? 'third' : r.n + 'th'} this week)` : ''}, plus W 9 administratiekosten.${F.ovj ? ' Fifty over: that is not a boete any more, that is a court date.' : ''}`, 4.2);
     if (!pol.on && F.over > 30) polLater('flits', 1200); }
+  // the van against another vehicle on the last stretch, which runs along x (js/botsing.js): c remembers the pair, o is the other one
+  const TA = { s: 0, d: 0, v: 0, w: 0 };
+  function touch(c, o, B, dt, dims, opt) { const sn = Math.sin(B.h), cs = Math.cos(B.h), sl = B.sl || 0, ex = Math.max(0, Math.abs(cs) - 0.2); TA.s = B.x; TA.d = B.z; TA.v = sn * B.v + sl * cs; TA.w = cs * B.v - sl * sn; const v0 = TA.v, w0 = TA.w;
+    const m = meet(c, TA, o, { ha: 2.35 * Math.abs(sn) + ex, wa: Math.abs(sn) + 2.35 * ex, wb: 1, ...dims }, dt, opt); if (!m) return null;
+    if (TA.v !== v0 || TA.w !== w0) shoveVan(B, TA.v - v0, TA.w - w0); B.x = TA.s; B.z = TA.d; if (m.side) { slideAlong(B, Math.PI / 2, dt); B.v *= 1 - Math.min(0.3, dt * 0.08); } return m; }
+  // which way the road runs under the van (js/stuur.js): the snelweg along x, the ramps their own way, the streets behind them along x and z (Badkaasdorp's bend: js/badkaasdorp.js wayAt)
+  const DIR = { h: 0, k: 0 };
+  function roadDir(B) {
+    if (R.phase === 'aring') return rw ? rw.wayAt(B) : null; if (R.phase !== 'ring') return null;
+    let be = 9; const take = (h, k) => { const e = Math.abs(Math.asin(Math.max(-1, Math.min(1, Math.sin(h - B.h))))); if (e < be) { be = e; DIR.h = h; DIR.k = k; } };
+    if (!R.up && B.z > FEDGE - 1 && B.z < SEDGE + 1) take(Math.PI / 2, 0); else { const W = hoek && isVilla() ? hoek.buurt.wayAt(B) : null; if (W) { take(W.h, W.k); if (Math.abs(B.x - XC) < RW2) take(0, 0); } else { take(Math.PI / 2, 0); take(0, 0); } }
+    if (B.x > RX0 - 4) for (const Q of [RAMP_S, RAMP_N]) { const n = rampNear(Q, B.x, B.z); if (n.q > 6 || n.s < 0.5 || n.s > Q.L - 0.5) continue; const p = rampAt(Q, n.s - 7), q = rampAt(Q, n.s + 7); take(Math.atan2(p.tx + q.tx, p.tz + q.tz), Math.atan2(p.tz * q.tx - p.tx * q.tz, p.tx * q.tx + p.tz * q.tz) / 14); }
+    return DIR; }
   const hitBox = (ax, az, ahx, ahz, bx, bz, bhx, bhz) => Math.abs(ax - bx) < ahx + bhx && Math.abs(az - bz) < ahz + bhz;
   function update(dt) {
     if (!R.active || R.over || R.phase === 'fade' || !veh || deps.fiets.current !== veh) return;
@@ -902,7 +916,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       hud(); btnState(); return;
     }
     if (R.phase === 'aring') { // on the A10 itself (js/ringweg.js)
-      const res = rw.update(dt, B, { red: () => { if (R.t - (R.redT || -9) > 6) { R.redT = R.t; deps.toast('DOOR ROOD', 'That light was red. Nobody saw it. This time.', 2.4); deps.beep(300, 0.12, 'square', 0.04); } }, scrape: (s) => { if (R.t - crashT > 0.8) { crashT = R.t; damage(Math.max(0, s - 12) * 0.12); } },
+      const res = rw.update(dt, B, { red: () => { if (R.t - (R.redT || -9) > 6) { R.redT = R.t; deps.toast('DOOR ROOD', 'That light was red. Nobody saw it. This time.', 2.4); deps.beep(300, 0.12, 'square', 0.04); } }, knock: (rel) => { if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; crashSound(rel); } }, scrape: (s) => { if (R.t - crashT > 0.8) { crashT = R.t; damage(Math.max(0, s - 12) * 0.12); } },
         bump: (rel, car) => { if (car && R.kp && R.kp.core && R.kp.core.civ(rel)) deps.toast('112', 'A hard hit on a civilian car: someone else called it in too. The police clock: −10 s.', 2.2); if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.1); crashSound(rel);
           if (car && car.ring && rel > 10 && !R.over && !(R.kpo && R.kp && !R.kp.politie)) hardHit(); } } }); // (a kaping has its 112 clock for that, until it has run out)
       if (res) { reached(res); hud(); btnState(); return; }
@@ -914,26 +928,30 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if ((R.gt = (R.gt || 0) - dt) <= 0) { R.gt = 0.25; const g = rw.guide(), Bu = deps.buurt(); if (g && Bu && g.label + '|' + Math.round(g.x) !== R.gl) { R.gl = g.label + '|' + Math.round(g.x); Bu.setPoint(g.x, g.z, g.label, true, rw.groundAt(g.x, g.z)); } } // the sat-nav: the yellow light stands at the next turn
       hud(); btnState(); return;
     }
+    // hit from behind he gets out of the way: the lane on the right first, if there is room and no roadworks in it, else the left one
+    function makeWay(c) { const x = c.g.position.x; for (const l of [c.lane + 1, c.lane - 1]) { if (l < -1 || l > 1) continue; const z = Z0 + l * LW, near1 = (q, h) => Math.abs(q.z - z) < 2.2 && Math.abs(q.x - x) < c.half + h + 7;
+      if (cars.some((o) => o !== c && near1(o.g.position, o.half)) || pol.units.some((u) => u.mode !== 'off' && near1(u.g.position, u.half)) || (l === 1 && works.some((w) => { const d = w.g.position.x - x; return d > -50 && d < 200; }))) continue; c.lane = l; c.push = 2; return; } }
     // traffic: everybody keeps their lane and their speed, brakes for what is in front, and stays within sight of the van
     for (const c of cars) {
       const p = c.g.position; if (c.wreck) { if (p.x < B.x - 140) { c.wreck = false; p.x = B.x + 230; } continue; }
-      let want = c.v;
+      let want = c.push > 0 ? Math.max(c.v, Math.min(B.v + 1.5, c.truck ? c.v + 3 : 99)) : c.v; const free = want, pz = p.z, to = (z) => { p.z += Math.max(-3, Math.min(3, (z - p.z) * 1.5)) * Math.min(dt, 0.1); }; if (c.push > 0) c.push -= dt; // hit from behind: he puts his foot down
       const look = 12 + c.vv * 1.3; // (2026-12-05) far enough ahead to stop from 120 for a van standing on the road, not 12 m
       for (const q of cars) if (q !== c && Math.abs(q.g.position.z - p.z) < 1.5 && q.g.position.x > p.x && q.g.position.x - p.x < c.half + q.half + look) want = Math.min(want, (q.wreck ? 0 : q.vv) - 1 - Math.max(0, c.half + q.half + 6 - (q.g.position.x - p.x)));
-      if (c.lane === 1) { let tz = Z0 + LW; for (const w of works) { const d = w.g.position.x - p.x; if (d > -40 && d < 110) tz = Z0; } p.z += (tz - p.z) * Math.min(1, dt * 1.5); } // round the works and back
+      if (c.lane === 1) { let tz = Z0 + LW; for (const w of works) { const d = w.g.position.x - p.x; if (d > -40 && d < 110) tz = Z0; } to(tz); } // round the works and back
       if (!R.up && Math.abs(B.z - p.z) < 1.6 && B.x > p.x && B.x - p.x < c.half + 2.6 + look) want = Math.min(want, B.v - 1 - Math.max(0, c.half + 2.6 + 6 - (B.x - p.x))); // and for Eddy (and back off when too close)
       for (const u of pol.units) if (u.mode !== 'off' && Math.abs(u.g.position.z - p.z) < 1.6 && u.g.position.x > p.x && u.g.position.x - p.x < c.half + u.half + 12) want = Math.min(want, u.v - 1); // and for the politie
-      c.vv += Math.max(-14 * dt, Math.min(4 * dt, Math.max(0, want) - c.vv)); p.x += c.vv * dt;
+      c.vv += Math.max((want === free ? -4 : -14) * dt, Math.min(4 * dt, Math.max(0, want) - c.vv)); p.x += c.vv * dt;
       if (p.x < B.x - 150) { p.x = B.x + 210 + Math.random() * 60; p.z = Z0 + c.lane * LW; } else if (p.x > B.x + 290) { const nx = B.x - 120 - Math.random() * 20; p.x = pol.units.some((u) => u.mode !== 'off' && Math.abs(u.g.position.x - nx) < 45) ? B.x + 210 + Math.random() * 60 : nx; p.z = Z0 + c.lane * LW; } // never drop a car on top of a police car
-      if (!R.up && hitBox(p.x, p.z, c.half, 1.0, B.x, B.z, 2.3, 1.0)) { // a touch: what counts is the difference in speed
-        const rel = Math.abs(B.v - c.vv), behind = B.x < p.x;
-        if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.6); crashSound(rel);
-          // (2026-12-09) only Eddy's nose into somebody's tail counts: a car that merges or brakes into him, or a scrape along
-          // the side, is not his doing. Two such rear-ends within half a minute and they call it in.
-          const mine = behind && Math.abs(B.z - p.z) < 1.25 && B.v - c.vv > 10;
-          if (mine && !R.over) hardHit(); }
-        if (Math.abs(B.z - p.z) > 1.2) B.z += Math.sign(B.z - p.z) * 6 * dt; else if (behind) { B.v = Math.min(B.v, c.vv - 1.5); B.x = Math.min(B.x, p.x - c.half - 2.35); } else { c.vv = Math.min(c.vv, B.v - 1.5); p.x = Math.min(p.x, B.x - c.half - 2.35); }
+      if (c.w) { p.z += c.w * dt; c.w *= Math.exp(-3 * dt); if (Math.abs(c.w) < 0.03) c.w = 0; } if (c.lane !== 1) to(Z0 + c.lane * LW); // knocked aside: back into its lane
+      if (!R.up && Math.abs(p.x - B.x) < c.half + 4 && Math.abs(p.z - B.z) < 4.5) { // a touch: what counts is the difference in speed
+        const behind = B.x < p.x, dv = B.v - c.vv, near1 = Math.abs(B.z - p.z) < 1.25, o = { s: p.x, d: p.z, v: c.vv, w: c.w || 0 }, m = touch(c.ct || (c.ct = {}), o, B, dt, { hb: c.half, mb: c.half > 4 ? MASS.heavy : MASS.car });
+        if (m) { p.x = o.s; p.z = o.d; c.vv = Math.max(0, o.v); c.w = o.w; if (behind && !m.side) { c.push = 1.4; if (m.first && !c.truck) makeWay(c); }
+          if (m.first && m.rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (m.rel > 8) ev('crash'); damage((m.rel - 2) * 1.6); crashSound(m.rel);
+            // (2026-12-09) only Eddy's nose into somebody's tail counts: a car that merges or brakes into him, or a scrape along
+            // the side, is not his doing. Two such rear-ends within half a minute and they call it in.
+            if (behind && !m.side && near1 && dv > 10 && !R.over) hardHit(); } }
       }
+      if (dt > 0) c.g.rotation.y += (Math.max(-0.2, Math.min(0.2, (pz - p.z) / dt / Math.max(9, c.vv))) - c.g.rotation.y) * Math.min(1, dt * 8); // his nose follows
     }
     // the flitsers: Eddy sees one and says so; too fast past it and it flashes
     if (!R.airIn) for (const c of cams) { const d = c.x - B.x;
@@ -946,7 +964,9 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       for (const f of far) { const q = f.g.position; let v = f.v;
         if (R.west && !R.up && Math.abs(q.z - B.z) < 1.7 && q.x > B.x && q.x - B.x < 16) v = Math.min(v, Math.max(0, -vx - 1));
         f.vv = (f.vv ?? f.v) + Math.max(-14 * dt, Math.min(4 * dt, v - (f.vv ?? f.v))); q.x -= f.vv * dt;
-        if (R.west && !R.up && hitBox(q.x, q.z, 2.2, 1.0, B.x, B.z, 2.3, 1.0)) { const rel = Math.abs(-vx - f.vv); if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; damage((rel - 2) * 1.6); crashSound(rel); } q.x = Math.max(q.x, B.x + 4.6); f.vv = Math.min(f.vv, Math.max(0, -vx)); }
+        if (f.z0 === undefined) f.z0 = q.z; if (f.w) { q.z += f.w * dt; f.w *= Math.exp(-3 * dt); if (Math.abs(f.w) < 0.03) f.w = 0; } q.z += (f.z0 - q.z) * Math.min(1, dt * 1.5);
+        if (R.west && !R.up && Math.abs(q.x - B.x) < 7 && Math.abs(q.z - B.z) < 4.5) { const o = { s: q.x, d: q.z, v: -f.vv, w: f.w || 0 }, m = touch(f.ct || (f.ct = {}), o, B, dt, { hb: 2.2 });
+          if (m) { q.x = o.s; q.z = o.d; f.vv = Math.max(0, -o.v); f.w = o.w; if (m.first && m.rel > 2 && R.t - crashT > 0.6) { crashT = R.t; damage((m.rel - 2) * 1.6); crashSound(m.rel); } } }
         if (q.x < B.x - 160) { q.x = B.x + 330 + Math.random() * 120; f.vv = f.v; } else if (q.x > B.x + 520) q.x = B.x + 300; } }
     for (const h of spinners) h.rotation.x += dt * 1.1;
     { const on = Math.floor(R.t * 2.2) % 2 === 0; for (const q of blinkA) q.visible = on; for (const q of blinkB) q.visible = !on; } // amber, left right left right
@@ -966,7 +986,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       const hitWork = works.some((w) => hitBox(p.x, p.z, 2.1, 0.9, w.g.position.x + 18.5, w.g.position.z, 14.5, 1.4) || hitBox(p.x, p.z, 2.1, 0.9, w.g.position.x + 0.4, w.g.position.z, 4.2, 1.2)), hitCar = cars.find((c) => !c.wreck && hitBox(p.x, p.z, 2.1, 0.9, c.g.position.x, c.g.position.z, c.half, 1.0) && g.v - c.vv > 4);
       if (hitWork || hitCar) { g.dead = true; if (g.g.userData.paint) g.g.userData.paint.color.setHex(0x3a2a20); R.wrecked++; ev('wreck'); deps.toast('WRAK!', `One of theirs is done. +W ${BOUNTY}.`, 1.8); deps.beep(90, 0.3, 'sawtooth', 0.07);
         continue; } // (2026-12-09) the gang's own wreck is theirs: it no longer brings the politie after Eddy
-      if (!R.up && hitBox(p.x, p.z, 2.1, 0.9, B.x, B.z, 2.3, 1.0)) { damage(8); ev('crash'); B.v = Math.min(veh.k.vmax, B.v + 2.5); g.cool = 2.4; p.x -= 5; crashSound(10); }
+      if (!R.up) { const o = { s: p.x, d: p.z, v: g.v, w: 0 }, m = touch(g.ct || (g.ct = {}), o, B, dt, { hb: 2.1, wb: 0.9 }); if (m) { p.x = o.s; p.z = o.d; g.v = Math.max(0, o.v); if (m.first && !(g.cool > 0)) { damage(8); ev('crash'); g.cool = 2.4; crashSound(10); } } }
       if (p.x < B.x - 90) p.x = B.x - 50;
     }
     // the snelweg politie: chasing, debating, arresting
@@ -1003,5 +1023,5 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     hud(); btnState();
   }
   const prebuild = () => { if (!strip) buildStrip(); ringPol(); }; // (2026-12-09) build both snelwegen at a quiet moment, so no trip has to wait behind a card (js/naad.js)
-  return { get hoek() { return hoek; }, _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
+  return { get hoek() { return hoek; }, _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, roadDir, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
 }

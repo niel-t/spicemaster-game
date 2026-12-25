@@ -142,6 +142,7 @@ export function createHoekhuis(g) {
   }
 
   const buurt = createBadkaasdorp({ THREE, lineOf, rampAt, haai, groundRoad: (x, z) => groundRoad(x, z), lam: g.deps.lam, tree, barriers, prism, solid, sols, low: !!g.deps.low, bump: g.bump }); // the streets round it, the S-roads and the mall
+  buurt.extra.push([FORK, 3]);
 
   // roads: a mesh each, and their paint (the caller flushes the paint into the kit)
   function roads(add, ground0) { // ground0: the colour of the land

@@ -8,6 +8,7 @@
 // ch: the chasers (slice 2), one per entry, joining once the truck's HP drops under that share (1: at the first hit); paint: theirs;
 // liv: the made-up livery on the box (512 px, js/main.js signTex lines, bg, fg). The clocks: design 2 had 50 and 45 s, but in
 // scratch/perf/kp2-sim.cjs (with the getaway to an afrit) only 14% and 4% of the scripted chases got away in those, against 42% for the Lampas: 60 s for all three (27% and 18%); the HP and the escort make them harder
+import { ease, shoveVan, slideAlong } from './botsing.js';
 export const TRUCKS = {
   lampas: { id: 'lampas', name: 'Lampas Logistiek', gang: 'Lampas', f: 'lampas', who: 'Kevin', hp: 100, crates: 8, clock: 60, fence: 75, ch: [], liv: [[{ t: 'LAMPAS LOGISTIEK', size: 58 }, { t: 'Kruiden · Sauzen · Kaasland', size: 24, color: '#f3e6c8' }], '#1a0e08', '#f2c14e'] },
   noshgey: { id: 'noshgey', name: 'Haverhaven', gang: 'Noshgey', f: 'noshgey', who: 'Shooki', hp: 140, crates: 10, clock: 60, fence: 120, ch: [0.5], paint: 0x7d9a4a, liv: [[{ t: 'haverhaven', size: 72 }, { t: 'oat · bio · slow spice · sinds 2019', size: 24, color: '#6d8a42' }], '#f1e8d4', '#2f3b24'] },
@@ -58,21 +59,22 @@ export function kapingCore(o) {
       const q = q2(me); if (q && q.gap < look) { want = Math.min(want, q.v - 0.5); if (laneOf(dW) === me) for (const k of [me - 1, me + 1]) { if (k < 0 || k >= L.length) continue; const f = q2(k); if (!f || f.gap > look) { dW = L[k]; break; } } } }
     dW = Math.max(L[0] - 0.4, Math.min(o.shoulder, dW));
     { const k = Math.max(-CH.lat * dt, Math.min(CH.lat * dt, dW - C.d)); C.d += k; C.vd = k / Math.max(1e-4, dt); }
+    if (C.sl) { C.d += C.sl * dt; C.sl *= Math.exp(-5 * dt); if (Math.abs(C.sl) < 0.05) C.sl = 0; } // knocked aside
     C.v += Math.max(-8 * dt, Math.min(5 * dt, want - C.v)); C.v = Math.max(0, C.v); C.s += C.v * dt;
     if (off) return;
     // the touch, as the truck's
     const ds = C.s - van.s, dx = van.d - C.d, pl = CH.half + VH - Math.abs(ds), pw = CH.w + VW - Math.abs(dx); if (!(pl > 0 && pw > 0)) return;
     const gate = van.t - (van.hitT ?? -9) > KP.gate;
     if (pw >= pl) {
-      if (ds > 0) { const rel = van.v - C.v; van.s = C.s - CH.half - VH; if (rel > 0) { C.v += rel * 0.6; van.v -= rel * 0.4; } // Eddy into its back
+      if (ds > 0) { const rel = van.v - C.v; van.s -= ease(pl, dt); if (rel > 0) { C.v += rel * 0.6; van.v -= rel * 0.4; } // Eddy into its back
         if (rel > 2 && gate) { van.hitT = van.t; ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.ramDmg, rel, ch: C.i }); hurt(C, (rel - 2) * CH.rear, ev, 'rear'); } }
-      else { const rel = C.v - van.v; van.s = C.s + CH.half + VH; if (rel > 0) { van.v += rel * 0.15; C.v -= rel * 0.7; } // it rams him from behind (a shove, not a free tow)
+      else { const rel = C.v - van.v; van.s += ease(pl, dt); if (rel > 0) { van.v += rel * 0.15; C.v -= rel * 0.7; } // it rams him from behind (a shove, not a free tow)
         if (rel > 2 && gate) { van.hitT = van.t; ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.dmg, rel, ch: C.i, by: true }); hurt(C, (rel - 2) * 0.8, ev, 'nose'); C.back = CH.back; C.plan = 'block'; C.planT = 0; } } }
     else { const sg = Math.sign(dx) || 1, close = -van.vd * sg, theirs = C.vd * sg, rel = Math.abs(van.vd - C.vd) * KP.side + Math.abs(van.v - C.v) * 0.5, rear = ds > 0;
-      van.d = C.d + sg * (CH.w + VW); van.vd = 0;
+      van.d += sg * ease(pw, dt); if (close > 0) van.vd = 0; if (van.lean) van.lean(sg);
       if (rel > 2 && gate) { van.hitT = van.t;
-        if (close >= theirs) { ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.ramDmg, rel, ch: C.i }); C.d -= sg * 0.6; hurt(C, rear && rel > 5 ? C.hp : (rel - 2) * CH.rear * (rear ? CH.pit : 1), ev, rear ? 'pit' : 'side'); } // Eddy's doing: a PIT on its back half spins it out
-        else { ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.dmg, rel, ch: C.i, by: true }); van.d += sg * 0.5; van.v *= 0.92; C.back = CH.back * 0.6; } } } // it swiped him
+        if (close >= theirs) { ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.ramDmg, rel, ch: C.i }); C.sl = -sg * 3; hurt(C, rear && rel > 5 ? C.hp : (rel - 2) * CH.rear * (rear ? CH.pit : 1), ev, rear ? 'pit' : 'side'); } // Eddy's doing: a PIT on its back half spins it out
+        else { ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * CH.dmg, rel, ch: C.i, by: true }); if (van.kick) van.kick(sg * 2.8); else van.d += sg * 0.5; van.v *= 0.92; C.back = CH.back * 0.6; } } } // it swiped him
   }
   // van: { s, d, v (along the road), vd (across), t, hitT } — moved out of the truck here when they touch
   function step(dt, van, lead) {
@@ -107,11 +109,11 @@ export function kapingCore(o) {
     { const ds = T.s - van.s, dx = van.d - T.d, pl = HALF + VH - Math.abs(ds), pw = HW + VW - Math.abs(dx);
       if (pl > 0 && pw > 0) { const gate = van.t - (van.hitT ?? -9) > KP.gate;
         if (pw >= pl) { // nose to tail
-          if (ds > 0) { const rel = van.v - T.v; van.s = T.s - HALF - VH; van.v = Math.min(van.v, Math.max(0, T.v - 0.5));
+          if (ds > 0) { const rel = van.v - T.v; van.s -= ease(pl, dt); van.v = Math.min(van.v, Math.max(0, T.v)); // (as fast as the truck, not slower: he stays on its tail instead of bouncing off it)
             if (rel > 2 && gate) { van.hitT = van.t; const bc = T.brake > 0; ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg * (bc ? KP.bcDmg : 1), rel, bc }); hitTruck(Math.min(KP.cap, (rel - 2) * KP.rear), ev, 'rear'); } }
-          else { const rel = T.v - van.v; van.s = T.s + HALF + VH; van.v = Math.max(van.v, T.v); if (rel > 2 && gate) { van.hitT = van.t; ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg, rel }); } } } // it reversed... or Eddy cut in and braked
+          else { const rel = T.v - van.v; van.s += ease(pl, dt); van.v = Math.max(van.v, T.v); if (rel > 2 && gate) { van.hitT = van.t; ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg, rel }); } } } // it reversed... or Eddy cut in and braked
         else { const sg = Math.sign(dx) || 1, close = -van.vd * sg, theirs = T.vd * sg, rel = Math.abs(van.vd - T.vd) * KP.side + Math.abs(van.v - T.v) * 0.5; // a side touch
-          van.d = T.d + sg * (HW + VW); van.vd = 0; van.v *= 0.94;
+          van.d += sg * ease(pw, dt); if (close > 0) van.vd = 0; if (van.lean) van.lean(sg); van.v *= gate ? 0.94 : Math.exp(-0.9 * dt); // steering into its side: he slides along it
           if (rel > 2 && gate) { van.hitT = van.t; const rear = ds > 0;
             if (close >= theirs) { if (rear && T.hp > 0) { T.dWant = Math.max(L[0], Math.min(o.shoulder, T.d - sg * KP.push)); T.lat = 4.5; } ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg, rel }); hitTruck(Math.min(KP.cap, (rel - 2) * KP.rear * (rear ? KP.pit : KP.front)), ev, rear ? 'pit' : 'side'); } // Eddy's doing: a PIT on the rear half
             else ev.push({ type: 'van', n: (rel - 2) * KP.vanDmg, rel }); } } } } // the truck swerved into him
@@ -178,7 +180,7 @@ export function createKapingRun(o) {
     // the van on the truck's carriageway, measured on it (js/ringweg.js may call the road under the van a ramp or a weefvak alongside)
     const T = core.T, an = rw.anchor, [lx, lz] = rw.lOf(B.x, B.z), q = rw.near(road, lx, lz, qi, 20); qi = q.i; const onRoad = Math.abs(q.d) < road.hw + 3 && Math.abs(q.y - R.y) < 1.6, a = rw.at(road, q.s), h = B.h - (an ? an.d : 0), cs = Math.sin(h) * a.tx + Math.cos(h) * a.tz;
     const vd = prevD == null || !onRoad ? 0 : (q.d - prevD) / Math.max(1e-3, dt); prevD = onRoad ? q.d : null;
-    const van = onRoad ? { s: T.s - rw.ahead(road, q.s, car ? car.s : mod(T.s, road.L)), d: q.d, v: B.v * cs, vd, t: ctx.t, hitT: ctx.hitT } : { s: -1e9, d: 99, v: 0, vd: 0, t: ctx.t, hitT: ctx.hitT };
+    const van = onRoad ? { s: T.s - rw.ahead(road, q.s, car ? car.s : mod(T.s, road.L)), d: q.d, v: B.v * cs, vd, t: ctx.t, hitT: ctx.hitT, kick: (w) => shoveVan(B, (-a.tz * Math.cos(an ? an.d : 0) + a.tx * Math.sin(an ? an.d : 0)) * w, (a.tx * Math.cos(an ? an.d : 0) + a.tz * Math.sin(an ? an.d : 0)) * w), lean: () => slideAlong(B, Math.atan2(a.tx, a.tz) + (an ? an.d : 0), dt) } : { s: -1e9, d: 99, v: 0, vd: 0, t: ctx.t, hitT: ctx.hitT };
     dbg.onRoad = onRoad; dbg.qd = q.d; dbg.vv = van.v; // (for debug.state)
     const s0 = van.s, d0 = van.d, v0 = van.v, evs = [...pend.splice(0), ...core.step(dt, van, lead)];
     if (onRoad && (van.s !== s0 || van.d !== d0)) { const p = rw.pos(road, mod(q.s + van.s - s0, road.L), van.d), [wx, wz] = rw.wOf(p[0], p[1]); B.x = wx; B.z = wz; if (R.cur === road) { R.d = van.d; R.s = mod(q.s + van.s - s0, road.L); } prevD = van.d; }

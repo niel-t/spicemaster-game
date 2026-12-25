@@ -35,7 +35,8 @@ released under **CC0 1.0**. The file is Freesound's HQ preview, used as is. js/c
 
 `engines/*.wav` are seamless loops (and one start) cut from Freesound HQ previews, all released under **CC0 1.0**,
 mono 32 kHz, rms-normalised. js/enginesound.js crossfades and pitches them by the revs. Cut by `tools/engines/extract.js`
-(spec in `tools/engines/spec.json`). Picked 2026-12-07 after Tristan asked for real recordings.
+(spec in `tools/engines/spec.json`). Picked 2026-12-07 after Tristan asked for real recordings. van_3700 and sport_rev were cut from an
+engine that was speeding up; `tools/engines/flatten.py` takes that climb out (2026-12-25).
 
 | File | Used for | Recording |
 | --- | --- | --- |

@@ -11,6 +11,11 @@
 // Cars are found through trackEngine(obj, type), which vehicles.js / truck.js / rit.js call for every car they build: a car
 // that moved in the last 12 s idles, a parked one is silent. Only the nearest few play (3 on a phone, 6 elsewhere), quieter,
 // duller and doppler-shifted with distance and panned by where they are on screen.
+// (2026-12-25, "at full throttle it keeps playing the loop of the top speed acceleration") Three things made that: the high-rev recording
+// climbed 14% in its one second and jumped back (flattened now: tools/engines/flatten.py), the engine was on full load as long as the
+// pedal was down, and a loop came round on the beat. So the load now follows what the engine really does: hard work while the speed
+// rises, and once it can't go any faster it changes up if it can and hums along. And no loop plays twice the same way: every so often it
+// goes on from another place in the recording, faded over, with the revs wandering a hair like a real engine's.
 // Use: main.js calls bindEngines(getCtx) once and engines.update(dt, info) every frame; engines.silence() while paused.
 import { IS_PHONE } from './mobile.js';
 
@@ -55,7 +60,7 @@ const BOX = {
   ev: { idle: 0, max: 12000, r: [0, 250], rev: 250, up: [99999, 99999], down: 0 },
 };
 export function driveModel(type = 't5') {
-  const S = { type, gear: 0, rpm: 0, load: 0, shift: 0, shiftTo: 0, start: -1, on: false, roll: 0, flags: 0 };
+  const S = { type, gear: 0, rpm: 0, load: 0, shift: 0, shiftTo: 0, start: -1, on: false, roll: 0, flags: 0, acc: 0, pv: null, flat: 0, top: 0 }; // acc: how fast the speed rises (m/s2, smoothed), flat: seconds on the gas without getting faster, top: the speed that was (km/h)
   const box = () => BOX[S.type] || BOX.petrol4;
   return {
     S,
@@ -65,6 +70,9 @@ export function driveModel(type = 't5') {
     step(dt, v, thr) {
       const b = box(), kmh = Math.abs(v) * 3.6, ev = S.type === 'ev';
       S.roll = Math.abs(v); S.flags = 0;
+      if (dt > 0) { const a = S.pv == null ? 0 : Math.max(-12, Math.min(12, (Math.abs(v) - S.pv) / dt)); S.pv = Math.abs(v); S.acc += (a - S.acc) * Math.min(1, dt * 4);
+        if (thr < 0.1 || Math.abs(S.acc) > 1) S.flat = 0; else if (Math.abs(S.acc) < 0.45 && kmh > 25) S.flat += dt; if (S.flat > 0.7) S.top = kmh; else if (kmh < S.top - 5) S.top = 0; }
+      const flatOut = S.flat > 0.7; // this is as fast as it goes
       if (!S.on) { S.rpm += (0 - S.rpm) * Math.min(1, dt * 2.5); S.load = -0.2; return S; } // switched off: it shudders to a stop
       if (S.start >= 0 && !ev) { // the starter cranks for half a second, it catches, flares and settles
         S.start += dt; const t = S.start;
@@ -87,12 +95,14 @@ export function driveModel(type = 't5') {
       const g = S.gear, gr = kmh * b.r[g], pos = Math.max(0, thr);
       const up = b.up[0] + (b.up[1] - b.up[0]) * pos;
       if (g < b.r.length - 1 && gr > up && kmh > 8) { S.shift = 0.22 + 0.16 * pos + (S.type === 'truck' ? 0.3 : 0); S.shiftTo = g + 1; return this.step(0, v, thr); }
-      if (g > 1 && (gr < b.down || (pos > 0.85 && kmh * b.r[g - 1] < b.up[1] * 0.78 && gr < b.up[0] * 0.95))) { S.shift = 0.18; S.shiftTo = g - 1; return this.step(0, v, thr); }
+      if (flatOut && g < b.r.length - 1 && kmh * b.r[g + 1] > b.up[0] * 0.92) { S.shift = 0.34; S.shiftTo = g + 1; return this.step(0, v, thr); } // no faster than this: the next gear up, and the revs come down
+      if (g > 1 && (gr < b.down || (pos > 0.85 && !S.top && kmh * b.r[g - 1] < b.up[1] * 0.78 && gr < b.up[0] * 0.95))) { S.shift = 0.18; S.shiftTo = g - 1; return this.step(0, v, thr); }
       let rpm = gr;
       if (g === 1 && kmh < 14) rpm = Math.max(gr, b.idle + (pos > 0.02 ? (b.up[0] - b.idle) * (0.35 + 0.5 * pos) * Math.max(0, 1 - kmh / 14) : 0)); // pulling away: the clutch slips
       rpm = Math.max(b.idle, Math.min(b.max, rpm));
       S.rpm += (rpm - S.rpm) * Math.min(1, dt * 14);
-      S.load = thr > 0.02 ? 0.2 + 0.8 * thr : kmh > 4 ? -0.35 : 0.12; // gas / on the overrun (no fuel) / idling
+      const work = Math.max(0.25, Math.min(1, 0.25 + Math.max(0, S.acc) * 0.4)); // foot down and still speeding up: all of it; at its top speed: a quarter
+      S.load = thr > 0.02 ? 0.2 + 0.8 * thr * (kmh < 12 ? 1 : work) : kmh > 4 ? -0.35 : 0.12; // gas / on the overrun (no fuel) / idling
       if (rpm >= b.max - 1) S.load = 0.15 * Math.random(); // the limiter
       return S;
     },
@@ -102,10 +112,10 @@ export function driveModel(type = 't5') {
 
 // ---- the recordings: each loop with the revs it plays at speed 1.0 for that type (rate = rpm / at)
 const FILES = ['van_start', 'van_idle', 'van_1400', 'van_2900', 'van_3700', 'car_idle', 'car_idle2', 'sport_idle', 'sport_rev', 'truck_idle', 'truck_load', 'road'];
-const VAN = [['van_idle', 800], ['van_1400', 1130], ['van_2900', 2330], ['van_3700', 2940]]; // matched by firing pulses: the T5's five cylinders fire at rpm/24
+const VAN = [['van_idle', 800], ['van_1400', 1130], ['van_2900', 2330, 3150], ['van_3700', 2940, 3900]]; // matched by firing pulses: the T5's five cylinders fire at rpm/24. A third number: up to these revs it plays alone (the 2900 one is four seconds long and steady: the best one to cruise on)
 const PROF = {
   t5: { layers: VAN, start: 'van_start', vol: 1.0 },
-  diesel4: { layers: [['van_idle', 1000], ['van_1400', 1410], ['van_2900', 2910], ['van_3700', 3675]], start: 'van_start', vol: 0.85 },
+  diesel4: { layers: [['van_idle', 1000], ['van_1400', 1410], ['van_2900', 2910, 3300], ['van_3700', 3675, 4300]], start: 'van_start', vol: 0.85 },
   petrol4: { layers: [['car_idle2', 890]], vol: 0.6 },
   aircool: { layers: [['car_idle', 750]], vol: 0.9 },
   twin: { layers: [['car_idle2', 1780]], vol: 0.6 },
@@ -127,8 +137,15 @@ export function makeVoice(ac, B, type, dest) {
   const out = ac.createGain(), lp = ac.createBiquadFilter(), pan = ac.createStereoPanner ? ac.createStereoPanner() : null, tone = ac.createBiquadFilter();
   out.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 16000; lp.Q.value = 0.5; tone.type = 'lowpass'; tone.frequency.value = 6000; tone.Q.value = 0.6;
   tone.connect(lp); lp.connect(out); if (pan) { out.connect(pan); pan.connect(dest); } else out.connect(dest);
-  const mk = (name) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = B[name]; s.loop = true; g.gain.value = 0; s.connect(g); s.start(now, Math.random() * B[name].duration); return { s, g }; };
-  const layers = P.layers.map(([n, at]) => Object.assign(mk(n), { at }));
+  // a loop that never comes round the same way: now and then a second copy takes over from another place in the recording
+  const source = (name, rate, off) => { const s = ac.createBufferSource(), f = ac.createGain(); s.buffer = B[name]; s.loop = true; s.playbackRate.value = rate; s.connect(f); s.start(ac.currentTime, off); return { s, f }; };
+  const mk = (name) => { const g = ac.createGain(); g.gain.value = 0; const c = source(name, 1, Math.random() * B[name].duration); c.f.connect(g); return { name, g, cur: c, old: null, rate: 1, next: now + 0.5 + Math.random() * 0.6 * B[name].duration }; };
+  const FADE = 0.24, UP = new Float32Array(17).map((_, i) => Math.sin(i / 16 * Math.PI / 2)), DOWN = UP.slice().reverse();
+  const go = (L, rate, t, k) => { L.rate = rate; L.cur.s.playbackRate.setTargetAtTime(rate, t, k); if (L.old) L.old.s.playbackRate.setTargetAtTime(rate, t, k); };
+  const turn = (L, t) => { if (t < L.next) return; const d = B[L.name].duration, o = L.cur; L.next = t + FADE + Math.max(0.35, d * (0.35 + 0.45 * Math.random()));
+    const c = source(L.name, L.rate, Math.random() * d); c.f.gain.setValueCurveAtTime(UP, t, FADE); c.f.connect(L.g); o.f.gain.cancelScheduledValues(t); o.f.gain.setValueCurveAtTime(DOWN, t, FADE); o.s.stop(t + FADE + 0.02); o.s.onended = () => { try { o.f.disconnect(); } catch (e) { /* gone */ } if (L.old === o) L.old = null; }; L.old = o; L.cur = c; };
+  const layers = P.layers.map(([n, at, to]) => Object.assign(mk(n), { at, from: at, to: to || at })), wob = Math.random() * 9;
+  for (let i = 1; i < layers.length; i++) if (layers[i].to !== layers[i].at) layers[i].from = Math.max(layers[i].at, i === layers.length - 1 ? layers[i].to : 0); // (the top one comes in fully only up there)
   const road = mk('road'); road.g.connect(lp); // tyres and wind skip the engine's tone filter
   for (const l of layers) l.g.connect(tone);
   let dead = false;
@@ -137,26 +154,27 @@ export function makeVoice(ac, B, type, dest) {
     // rpm, load (-1..1), gain, pan (-1..1), dist lowpass Hz, roll speed m/s, dop (pitch factor)
     set(rpm, load, gain, pn, lpHz, roll, dop = 1) {
       if (dead) return; const t = ac.currentTime, k = 0.045;
+      if (rpm > 500) rpm *= 1 + 0.005 * Math.sin(t * 1.9 + wob) + 0.004 * Math.sin(t * 5.3 + wob * 2) + 0.0025 * Math.sin(t * 13.7); // no engine turns like a clock
       const n = layers.length, w = new Array(n).fill(0);
       if (!n) { /* electric: tyres and the motor (the road layer) only */ }
-      else if (n === 1 || rpm <= layers[0].at) w[0] = 1;
-      else if (rpm >= layers[n - 1].at) w[n - 1] = 1;
-      else { let i = 0; while (rpm > layers[i + 1].at) i++; const x = Math.log(rpm / layers[i].at) / Math.log(layers[i + 1].at / layers[i].at); w[i] = Math.cos(x * Math.PI / 2); w[i + 1] = Math.sin(x * Math.PI / 2); }
+      else if (n === 1 || rpm <= layers[0].to) w[0] = 1;
+      else if (rpm >= layers[n - 1].from) w[n - 1] = 1;
+      else { let i = 0; while (rpm > layers[i + 1].from) i++; const x = Math.max(0, Math.log(rpm / layers[i].to) / Math.log(layers[i + 1].from / layers[i].to)); w[i] = Math.cos(x * Math.PI / 2); w[i + 1] = Math.sin(x * Math.PI / 2); }
       for (let j = 0; j < n; j++) {
         const L = layers[j];
         L.g.gain.setTargetAtTime(w[j], t, k);
-        L.s.playbackRate.setTargetAtTime(Math.max(0.45, Math.min(2.6, rpm / L.at * dop)), t, k);
+        go(L, Math.max(0.45, Math.min(2.6, rpm / L.at * dop)), t, k); if (w[j] > 0.02) turn(L, t);
       }
       const pl = Math.max(0, load);
       tone.frequency.setTargetAtTime(load < 0 ? 1300 : 2600 + 9000 * pl, t, 0.06);
-      road.g.gain.setTargetAtTime(Math.min(1.2, Math.pow(roll / 25, 1.4)) * (type === 'ev' ? 1.4 : 0.55), t, 0.08);
-      road.s.playbackRate.setTargetAtTime(Math.max(0.6, Math.min(1.5, (0.7 + roll / 60) * dop)), t, 0.08);
+      turn(road, t); road.g.gain.setTargetAtTime(Math.min(1.2, Math.pow(roll / 25, 1.4)) * (1 + 0.1 * Math.sin(t * 0.9 + wob) + 0.06 * Math.sin(t * 2.3)) * (type === 'ev' ? 1.4 : 0.55), t, 0.08);
+      go(road, Math.max(0.6, Math.min(1.5, (0.7 + roll / 60) * dop)), t, 0.08);
       out.gain.setTargetAtTime(gain * P.vol * (load < 0 ? 0.62 : 0.8 + 0.35 * pl), t, 0.06);
       lp.frequency.setTargetAtTime(Math.max(300, Math.min(16000, lpHz)), t, 0.08);
       if (pan) pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pn)), t, 0.06);
     },
     start() { if (!P.start || !B[P.start]) return 0; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = B[P.start]; g.gain.value = P.vol * 0.9; s.connect(g).connect(lp); s.start(); return B[P.start].duration; },
-    kill(fade = 0.15) { if (dead) return; dead = true; const t = ac.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, fade / 3); for (const x of [...layers, road]) { try { x.s.stop(t + fade + 0.05); } catch (e) { /* stopped */ } } setTimeout(() => { try { out.disconnect(); } catch (e) { /* gone */ } }, (fade + 0.2) * 1000); },
+    kill(fade = 0.15) { if (dead) return; dead = true; const t = ac.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, fade / 3); for (const x of [...layers, road]) for (const c of [x.cur, x.old]) { if (c) try { c.s.stop(t + fade + 0.05); } catch (e) { /* stopped */ } } setTimeout(() => { try { out.disconnect(); } catch (e) { /* gone */ } }, (fade + 0.2) * 1000); },
   };
 }
 

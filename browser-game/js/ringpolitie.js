@@ -4,10 +4,12 @@
 // there is room to see it coming. Off the A10 they can't follow, so any afrit ends a chase.
 // d: { THREE, rw, pol, paal(), bus(), B() }
 const ODDS = [['paal', 0.35], ['bus', 0.15], ['patrol', 0.12]], ROOM = 700; // what a trip meets if it has ROOM m of A10 in it (Oude Kaaswijk is 450 m down the ring: none)
+import { shoveVan } from './botsing.js';
 export function createRingPolitie(d) {
   const { THREE, rw, pol } = d, R = rw.state, mod = (s, L) => ((s % L) + L) % L, LANES = [0, 1, 2].map((i) => rw.laneD({ ring: true, lane: i })), VS = LANES[2] + 3.0;
-  let road = null, s0 = 0, sm = 0, cos = 1, rolled = false, warm = 0, warmed = false, kap = null, far = false; // s0: the van along the road, counted on past the closing point; sm: the same on the road (0..L)
-  const van = { s: 0, d: 0, v: 0, fwd: true, on: false }, brake = [];
+  let roadH = 0; let road = null, s0 = 0, sm = 0, cos = 1, rolled = false, warm = 0, warmed = false, kap = null, far = false; // s0: the van along the road, counted on past the closing point; sm: the same on the road (0..L)
+  const van = { s: 0, d: 0, v: 0, w: 0, fwd: true, on: false, kick(w) { const h = roadH + (rw.anchor ? rw.anchor.d : 0); shoveVan(d.B(), -Math.cos(h) * w, Math.sin(h) * w); } }, // (w: across the road, + right; kick: a knock that way)
+    brake = [];
   // ---- the traffic as js/polkern.js wants it; the kaping truck and its escort keep driving themselves (js/kaping.js)
   const all = rw.cars.filter((c) => c.ring).map((c) => ({ half: c.half, truck: c.heavy, get wreck() { return c.r !== road || !c.g.visible; }, get s() { return s0 + rw.ahead(road, sm, c.s); }, set s(x) { if (!c.tgt) c.s = mod(sm + x - s0, road.L); }, get d() { return rw.laneD(c); }, get v() { return c.vv; }, set v(v) { if (!c.tgt) c.vv = v; } }));
   // ---- the flitsers: one of each kind, moved to where this trip has it
@@ -22,7 +24,7 @@ export function createRingPolitie(d) {
     if (!road) return false;
     const [lx, lz] = rw.lOf(B.x, B.z), q = rw.near(road, lx, lz, R.cur === road ? R.i : null, 20), a = rw.at(road, q.s), h = B.h - (rw.anchor ? rw.anchor.d : 0);
     s0 += rw.ahead(road, sm, q.s); sm = q.s; cos = Math.sin(h) * a.tx + Math.cos(h) * a.tz;
-    van.on = Math.abs(q.d) < road.hw + 3 && Math.abs(q.y - R.y) < 1.6; van.off = Math.abs(q.d) > road.hw + 4.5 || Math.abs(q.y - R.y) > 1.6; van.s = s0; van.d = q.d; van.v = B.v * cos; van.fwd = cos > 0.5;
+    van.on = Math.abs(q.d) < road.hw + 3 && Math.abs(q.y - R.y) < 1.6; van.off = Math.abs(q.d) > road.hw + 4.5 || Math.abs(q.y - R.y) > 1.6; van.s = s0; van.d = q.d; van.v = B.v * cos; roadH = Math.atan2(a.tx, a.tz); van.w = B.v * (Math.cos(h) * a.tx - Math.sin(h) * a.tz) - (B.sl || 0) * cos; van.fwd = cos > 0.5;
     return true;
   }
   // the touches moved him: back into the world

@@ -8,6 +8,7 @@
 //   X     the link road in the south, S109 to S108; T and W: the next block down
 // and the side streets with rows of houses in between. No real names. js/hoekhuis.js builds it, only on trips to or from the house.
 // Everything that stands there is built in blocks of 90 m as the van comes near, and thrown away again far behind it.
+import { MASS, boxHit, ease, share, shoveVan, slideAlong } from './botsing.js';
 import { createKaashart } from './kaashart.js';
 import { asphalt, blobGeo, klinker, surface } from './richtex.js';
 
@@ -235,12 +236,21 @@ export function createBadkaasdorp(g) {
       const p = c.p, n = rampAt(c.Q, (c.s + 9) % c.Q.L), bend = p.tx * n.tx + p.tz * n.tz; let want = bend < 0.93 ? Math.min(c.top, 5.5) : c.top;
       const dx = B.x - p.x, dz = B.z - p.z, ax = dx * p.tx + dz * p.tz, l0 = dx * p.tz - dz * p.tx, face = fx * p.tx + fz * p.tz < 0.3; c.o = c.o || 0; c.o += Math.max(-1.6 * dt, Math.min(1.6 * dt, (face && ax > -7 && ax < 32 && l0 > -1 && l0 < 3.2 ? Math.min(2.6, Math.max(0, 2.3 - l0)) : 0) - c.o)); const la = Math.abs(l0 + c.o); // l0: how far left of its lane Eddy is; o: over to the right for him when he comes the other way in the middle of the road
       if (ax > 0 && ax < 8 + c.v * 1.5 && la < 2.15) { want = Math.min(want, Math.max(0, (ax - 6.5) * 0.7)); if (c.v < 0.4) c.wait = (c.wait || 0) + dt; } else c.wait = 0; // Eddy is in front: brake
-      if (c.wait > 2.5) { c.wait = 0; c.back = 3; } if (c.back > 0) { c.back -= dt; want = -2.4; } // nose to nose for too long: they give up and back off, so nobody is ever stuck
+      if (c.wait > 2.5) { c.wait = 0; c.back = 3; } if (c.push > 0) { c.push -= dt; want = Math.max(want, Math.min(14, B.v + 1.5)); } if (c.back > 0) { c.back -= dt; want = -2.4; } // nose to nose for too long: they give up and back off, so nobody is ever stuck
       for (const o of fleet) { if (o === c || !o.on) continue; const ex = o.p.x - p.x, ez = o.p.z - p.z, a = ex * p.tx + ez * p.tz, l = Math.abs(ex * p.tz - ez * p.tx); if (a > 0 && a < 7 + c.v && l < 2.2 && (o.Q === c.Q || o.i < c.i)) want = Math.min(want, Math.max(0, o.Q === c.Q ? o.v - 1 : 0, (a - 6) * 0.6)); }
       c.v += Math.max(-9 * dt, Math.min(3 * dt, want - c.v)); c.s = (c.s + c.v * dt + c.Q.L) % c.Q.L; c.p = rampAt(c.Q, c.s); c.hit -= dt;
       const h = Math.atan2(c.p.tx, c.p.tz); let t = h - c.m.rotation.y; t = Math.atan2(Math.sin(t), Math.cos(t)); c.m.position.set(c.p.x - c.p.tz * c.o, 0.05, c.p.z + c.p.tx * c.o); c.m.rotation.y += d > 160 ? t : t * Math.min(1, dt * 8);
-      if (Math.abs(ax) < 4.4 && la < 1.85) { const into = (-dx * fx - dz * fz) * Math.sign(B.v || 1) > 0, rel = Math.abs(B.v - c.v * (fx * p.tx + fz * p.tz)); if (!(c.back > 0)) c.v = Math.min(c.v, Math.max(0, Math.abs(B.v) - 1)); if (into && Math.abs(B.v) > 0.4) { if (!(c.hit > 0) && g.bump && rel > 2) g.bump(rel); c.hit = 1.2; B.v *= -0.15; } } } // a touch
+      if (c.ow) { c.o = Math.max(-1.2, Math.min(2.8, c.o + c.ow * dt)); c.ow *= Math.exp(-4 * dt); if (Math.abs(c.ow) < 0.05) c.ow = 0; } if (d < 9) touch(c, B, dt); }
   }
+
+  // Eddy's van against one of them (js/botsing.js): they share their speed once and push along together. The car keeps to its line, so
+  // it takes what lies along it as speed and the rest as a step aside (o, to its right)
+  const TV = { h: 2.5, w: 1 }, TC = { h: 2.1, w: 0.88 };
+  function touch(c, B, dt) { const p = c.p, sn = Math.sin(B.h), cs = Math.cos(B.h), sl = B.sl || 0; TV.x = B.x; TV.z = B.z; TV.ux = sn; TV.uz = cs; TC.x = c.m.position.x; TC.z = c.m.position.z; TC.ux = p.tx; TC.uz = p.tz;
+    const q = boxHit(TV, TC); if (!q) return; const al = q.nx * p.tx + q.nz * p.tz, side = Math.abs(al) < 0.5, close = -((sn * B.v + sl * cs - p.tx * c.v) * q.nx + (cs * B.v - sl * sn - p.tz * c.v) * q.nz), part = side ? 0.7 : 0, w = share(close + part, MASS.van, MASS.car), first = !(c.hit > 0); c.hit = 0.7;
+    if (close + part > 0) { shoveVan(B, q.nx * w.a, q.nz * w.a); c.v -= al * w.b; c.ow = (c.ow || 0) + (q.nx * p.tz - q.nz * p.tx) * w.b; }
+    if (side) slideAlong(B, Math.atan2(p.tx, p.tz), dt); else if (al < 0 && sn * p.tx + cs * p.tz > 0.7) c.push = 1.4; // hit from behind: he puts his foot down
+    const e = ease(q.d, dt); B.x += q.nx * e; B.z += q.nz * e; if (first && close > 2 && g.bump) g.bump(close); }
 
   function tick(dt, B, all) {
     if (!grp) return; const dist = (c) => Math.hypot(c.x - B.x, c.z - B.z) - c.r;
@@ -253,9 +263,16 @@ export function createBadkaasdorp(g) {
     if (Math.hypot(B.x - bx, B.z - bz) > 8) { bx = B.x; bz = B.z; const near = []; for (const r of rects) { const d = Math.max(r[0] - bx, bx - r[1], r[2] - bz, bz - r[3]); if (d < 45) near.push([d, r]); } near.sort((a, b) => a[0] - b[0]); bank.forEach((q, i) => { const r = near[i] ? near[i][1] : [9e5, 9e5 + 1, 9e5, 9e5 + 1]; q.minx = r[0]; q.maxx = r[1]; q.minz = r[2]; q.maxz = r[3]; }); }
     if (dt && B.z > 612) traffic(dt, B); else if (fleet) for (const c of fleet) { c.on = false; c.m.visible = false; }
   }
+  // which way the road runs under the van, for its steering (js/stuur.js): heading h and bend k, or null off the roads. The few lines
+  // near him are looked up again every 6 m; extra: roads that are not in this file (the lane off the afrit)
+  const ALL = [...SK.map((k) => [S[k], HW]), ...MK.map((k) => [ROT[k] ? lineOf(Array.from({ length: 57 }, (_, i) => [ROT[k][0] + Math.cos((i - 4) / 24 * Math.PI) * ROT[k][2], ROT[k][1] + Math.sin((i - 4) / 24 * Math.PI) * ROT[k][2]])) : M[k], WID[k]])], extra = [], DIR = { h: 0, k: 0 }; let cand = [], cx = 1e9, cz = 1e9;
+  function wayAt(B) { if (Math.hypot(B.x - cx, B.z - cz) > 6) { cx = B.x; cz = B.z; cand = []; for (const [Q, w] of [...ALL, ...extra]) { let bd = 1e9, bi = 0; for (let i = 0; i < Q.P.length; i++) { const d = Math.hypot(Q.P[i][0] - cx, Q.P[i][1] - cz); if (d < bd) { bd = d; bi = i; } } if (bd < w + 9) cand.push([Q, w, bi]); } }
+    let be = 9; for (const [Q, w, at] of cand) { let bd = 1e9, bi = 0; for (let i = Math.max(0, at - 9); i <= Math.min(Q.P.length - 1, at + 9); i++) { const d = Math.hypot(Q.P[i][0] - B.x, Q.P[i][1] - B.z); if (d < bd) { bd = d; bi = i; } } if (bd > w + 0.8 || bi === 0 || bi === Q.P.length - 1) continue;
+      const s = Q.cum[bi], p = rampAt(Q, s - 5), q = rampAt(Q, s + 5), h = Math.atan2(p.tx + q.tx, p.tz + q.tz), e = Math.abs(Math.asin(Math.max(-1, Math.min(1, Math.sin(h - B.h))))); if (e < be) { be = e; DIR.h = h; DIR.k = Math.atan2(p.tz * q.tx - p.tx * q.tz, p.tx * q.tx + p.tz * q.tz) / Math.max(4, Math.min(Q.L, s + 5) - Math.max(0, s - 5)); } }
+    return be < 9 ? DIR : null; }
   const nearQ = (Q, x, z) => { let d = 1e9; for (let i = 0; i < Q.P.length; i += 2) d = Math.min(d, Math.hypot(Q.P[i][0] - x, Q.P[i][1] - z)); return d; };
   // where the van is, for the HUD: an S-road, the mall or the streets; and the end of an S-road, where the A10 takes over
   const where = (x, z) => { const on = (K, m) => K.some((k) => nearQ(M[k], x, z) < m); return on(['M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'R1', 'R2'], 7) ? 'S108' : on(['S0', 'S1'], 7) ? 'S109' : on(['N', 'G'], 9) || (x > 1600 && x < 1860 && z > 690 && z < 790) ? 'KAASHART' : ''; };
   const portal = (B) => (B.z > PORT && Math.cos(B.h) * Math.sign(B.v || 1) > 0 ? (B.x > 1700 ? 'S108' : 'S109') : null);
-  return { build, roads, tick, where, portal, S, M, rects, get rows() { return rows; }, get cars() { return cars; }, get chunks() { return chunks; }, get fleet() { return fleet; }, get flats() { return flats; } };
+  return { build, roads, tick, where, portal, wayAt, extra, S, M, rects, get rows() { return rows; }, get cars() { return cars; }, get chunks() { return chunks; }, get fleet() { return fleet; }, get flats() { return flats; } };
 }
