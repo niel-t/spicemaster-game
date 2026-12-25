@@ -4,15 +4,24 @@
 // (js/kaasaerial.js), the map itself (js/kaasmap.js) and the drivable road network (js/ringweg.js) all read it, so what the map
 // shows is what is built.
 //   - the district towns (js/wijk.js build): three long streets (z 0, 46, 92) of 8 m, a dwarsstraat every 76 m, the plein in the
-//     second block of the first strip, house rows 9 m deep. A town is as long as its joints need (blocksOf).
+//     second block of the first strip, house rows 9 m deep. A town is as long as its joints need (blocksOf). Oude Kaaswijk's streets
+//     are 17 m wide, with a tram line down the middle (gridOf).
 //   - Eddy's own quarter (js/main.js, js/roam.js): the Kruidenstraat with the warehouse, the Kipkruidengracht and the far quay,
 //     the Komijnstraat one block north, five dwarsstraten.
-// These numbers are copied from the builders, not shared with them (the builders are old and careful); dev check: the
-// plattegrond of a built town drawn over townPlan() must line up.
+// The measurements of a town's streets (gridOf) are shared with js/wijk.js since 2026-12-25; the rest of these numbers are copied
+// from the builders. Dev check: the plattegrond of a built town drawn over townPlan() must line up.
 import { IS_PHONE } from './mobile.js';
 
 export const TS = 2; // metres per map unit inside a quarter: a 316 m town is 158 map units long
-const SZ = [0, 46, 92], RW = 4, PV = 2.5, HZ = 11, HD = 4.5, STEP = 76, GAP = 13, DW = 3;
+const HD = 4.5, STEP = 76, GAP = 13;
+// the streets of a town, in metres from the middle of the street (z grows southwards). SZ: the long streets, RW: half the road, PV: the
+// pavement, HZ: the middle of the house rows, DW: half a dwarsstraat, bay: the lanes start here (the parking bays lie north of it),
+// mid: the line between the two lanes, lanes: the middle of the lane west and of the lane east
+const GRID = { SZ: [0, 46, 92], RW: 4, PV: 2.5, HZ: 11, DW: 3, bay: -2, mid: 1, lanes: [-0.5, 2.5], tram: null };
+// (2026-12-25, Tristan: "in Centrum make the lanes bigger and also make room for the middle line where trams drive") Oude Kaaswijk: lanes
+// of 4.2 m instead of 3, and between them a bed of 6.4 m with two tracks (js/tram.js). bed: its edges, tracks: the line west and the line east
+const GRIDS = { lampas: { SZ: [0, 56, 112], RW: 8.5, PV: 3, HZ: 16, DW: 3.8, bay: -6.4, mid: 1, lanes: [-4.3, 6.35], tram: { bed: [-2.2, 4.2], tracks: [-0.6, 2.6] } } };
+export const gridOf = (key) => GRIDS[key] ? { ...GRID, ...GRIDS[key] } : GRID;
 // the joints of each district, in the order js/main.js hands them to the town builder (LAMPAS, NOSH, ABD + the finale, PARA)
 export const TOWN_JOINTS = {
   lampas: [['Frietwijk', 'frietwijk'], ['Sauzenbuurt', 'sauzenbuurt'], ['Knoflooksteeg', 'knoflooksteeg'], ['Mayonaisemarkt', 'mayonaisemarkt'], ['Loempialaan', 'loempialaan'], ['Halve Kip Plein', 'halvekipplein'], ['Bitterbalbuurt', 'bitterbalbuurt'], ['Pindasausplein', 'pindasausplein']],
@@ -36,8 +45,8 @@ const R = (x0, x1, z0, z1, o = {}) => ({ x0, x1, z0, z1, ...o });
 const planCache = {};
 export function townPlan(key, low = IS_PHONE) {
   const ck = key + (low ? 'L' : ''); if (planCache[ck]) return planCache[ck];
-  const nB = blocksOf(key, low), XS = Array.from({ length: nB + 1 }, (q, i) => i * STEP), XE = XS[nB], X0 = -6, X1 = XE + 6, ZN = SZ[SZ.length - 1];
-  const BLK = XS.slice(1).map((x, i) => [XS[i] + 6, x - 6]), ROT = XS.slice(1, -1), RING = ROT.filter((X, i) => i % 2 === 0), isPlein = (si, bi) => si === 0 && bi === 1;
+  const { SZ, RW, PV, HZ, DW, tram } = gridOf(key), nB = blocksOf(key, low), XS = Array.from({ length: nB + 1 }, (q, i) => i * STEP), XE = XS[nB], X0 = -6, X1 = XE + 6, ZN = SZ[SZ.length - 1];
+  const BLK = XS.slice(1).map((x, i) => [XS[i] + 6, x - 6]), ROT = XS.slice(1, -1), RING = tram ? [] : ROT.filter((X, i) => i % 2 === 0), isPlein = (si, bi) => si === 0 && bi === 1;
   const roads = [...SZ.map((zs, i) => R(X0, X1, zs - RW, zs + RW, { main: i === 0, name: ['Lange straat', 'Middenstraat', 'Achterstraat'][i] }))];
   for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) roads.push(R(X - DW, X + DW, SZ[si] + RW, SZ[si + 1] - RW, { cross: true }));
   const rows = [], gardens = [], jrows = [];
@@ -49,8 +58,8 @@ export function townPlan(key, low = IS_PHONE) {
     gardens.push(R(a, b, SZ[si] + HZ + HD, SZ[si + 1] - HZ - HD)); });
   rows.push(R(X0, X1, ZN + HZ - HD, ZN + HZ + HD));
   jrows.sort((p, q) => (p[0] + Math.max(0, p[2]) * 0.9) - (q[0] + Math.max(0, q[2]) * 0.9));
-  return (planCache[ck] = { key, nB, XS, XE, SZ, roads, rows, gardens, jrows, plein: R(BLK[1][0], BLK[1][1], SZ[0] + RW + PV, SZ[1] - RW - PV), rings: RING.map((X) => ({ x: X, z: 0 })),
-    lights: ROT.map((X) => ({ x: X, z: SZ[1] })), rot: ROT, gate: { x: X0, z: 0 }, oprit: { x: -2.6, z: -1.6 }, east: { x: X1, z: 0 }, box: R(X0, X1, -HZ - HD, ZN + HZ + HD), style: STYLE[key], name: NAMES[key] });
+  return (planCache[ck] = { key, nB, XS, XE, SZ, roads, rows, gardens, jrows, tram: tram && SZ.map((zs) => ({ x0: 12, x1: XE - 12, z: tram.tracks.map((q) => zs + q) })), DW, RW, plein: R(BLK[1][0], BLK[1][1], SZ[0] + RW + PV, SZ[1] - RW - PV), rings: RING.map((X) => ({ x: X, z: 0 })),
+    lights: (tram ? SZ : [SZ[1]]).flatMap((z) => ROT.map((X) => ({ x: X, z }))), rot: ROT, gate: { x: X0, z: 0 }, oprit: { x: -2.6, z: -1.6 }, east: { x: X1, z: 0 }, box: R(X0, X1, -HZ - HD, ZN + HZ + HD), style: STYLE[key], name: NAMES[key] });
 }
 // where each joint's door is: one row of shops per joint, spread over the rows from the afrit on, its door where the level's
 // front door is (js/wijk.js). size(id) -> { W, sx } is the joint's own width and door offset; without it the door is mid-row.

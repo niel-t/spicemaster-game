@@ -160,7 +160,7 @@ export function createStraatLeven(deps) {
       if (!R.swerve && still && gap < 4 && c.v < 1 && !B && !c.shoved) {
         R.wait += dt;
         if (R.wait > (still.eddy && !still.own ? 3.2 : 1.8)) {
-          const oz = c.s.lanes[c.dir > 0 ? 0 : 1] - c.z0; let clear = true;
+          const oz = c.s.pass ? c.s.pass[c.dir > 0 ? 1 : 0] : c.s.lanes[c.dir > 0 ? 0 : 1] - c.z0; let clear = !c.s.free || c.s.free(p.x - 26, p.x + 26); // (2026-12-25) in a street with trams: over the tram bed, when no tram is near (js/tram.js)
           for (const o of cars) if (o !== c && o.on && o.s === c.s && o.dir !== c.dir) { const d = (o.g.position.x - p.x) * c.dir; if (d > -6 && d < 16 + o.v * 4.5) clear = false; }
           for (const b of BL) if (Math.abs(b.x - still.x) > 0.5 && Math.abs(b.z - (c.z0 + oz)) < b.ez + c.hw) { const d = (b.x - p.x) * c.dir; if (d > -4 && d < gap + 2 * (still.ex + c.half) + 6) clear = false; } // (D1) and nothing standing in the way over there
           if (clear && Math.abs(E.z - (c.z0 + oz)) > 1.6 + E.r || clear && Math.abs((E.x - p.x) * c.dir) > 14 + Math.abs(E.v || 0) * 4.5) { R.swerve = { oz, bx: still.x, ex: still.ex, past: still.x + c.dir * (still.ex + c.half + 2.5) }; R.wait = 0; shout(c, LINES.swerve); }
@@ -186,7 +186,7 @@ export function createStraatLeven(deps) {
       if (!c.shoved) { const b = c.s.rings && c.s.ring ? bend(c.s.rings, p.x, c.z0, c.s.ring.car, c.s.ring.L) : null, lat = Math.abs(dOff) > 0.02 && c.v > 0.3 ? Math.sign(dOff) * Math.min(1.9, Math.abs(dOff) * 4) : 0;
         p.z = (b ? b.z : c.z0) + c.off; c.g.rotation.y = Math.atan2(-(b ? b.slope : 0) * c.dir, c.dir) - c.dir * Math.atan2(lat, Math.max(c.v, 1.5)); c.g.rotation.z = c.pitch || 0; c.g.rotation.x = (b ? b.slope : 0) * 0.04; } // the body dips on the brakes, leans into the rotonde, and noses out round a stopped van
       if (!c.shoved) Object.assign(c.sol, { minx: p.x - c.half, maxx: p.x + c.half, minz: p.z - c.hw, maxz: p.z + c.hw, off: false }); // its own width (2026-11-30). (rammed: js/ramming.js moves its box)
-      if (p.x < c.s.x0 || p.x > c.s.x1 || Math.abs(p.x - px) > 100 || Math.abs(p.z - pz) > 95) hide(c, true);
+      if (p.x < (c.s.cx0 ?? c.s.x0) || p.x > (c.s.cx1 ?? c.s.x1) || Math.abs(p.x - px) > 100 || Math.abs(p.z - pz) > 95) hide(c, true);
     }
     for (const f of folk) {
       if (!f.on) { f.wait = (f.wait || 0) - dt; if (f.wait <= 0) drop(f, false); continue; }

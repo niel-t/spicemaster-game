@@ -186,13 +186,14 @@ function art(K, r, D, low, THREE) {
     bed(low ? 8 : 16, D.ri - 0.4, 0.36, [0xf2c31a, 0xff7a3a]); }
 }
 // a plain T-junction where a side street meets the main road: one row of haaientanden across the incoming lane and one
-// B6 sign on the right. list: [{ x, z, a: 'e'|'w'|'n'|'s', u: the stop line's distance from (x, z) out along the arm, hw }]
+// B6 sign on the right. list: [{ x, z, a: 'e'|'w'|'n'|'s', u: the stop line's distance from (x, z) out along the arm, hw,
+// r: the corner is rounded (js/kruising.js), so the sign stands a little further back }]
 export function buildGiveWays(deps, list, parent) {
   const { THREE } = deps, K = deps.kit(), SG = [], WH = 0xf4f2ec, out = [];
   for (const j of list) { const r = { x: j.x, z: j.z }, th = ARM[j.a], P = (u, v) => armPoint(r, j.a, u, v);
     for (let v = 0.35; v < j.hw - 0.15; v += 0.62) { const [x, z] = P(j.u, v), sh = new THREE.Shape(); sh.moveTo(-0.24, 0); sh.lineTo(0.24, 0); sh.lineTo(0, 0.5); sh.closePath();
       K.geo(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), WH, x, 0.052, z, 0, th - Math.PI / 2, 0); }
-    const [x, z] = P(j.u + 0.4, j.hw + 0.7); K.cyl(0.045, 0.045, 2.3, 0x8a8e94, x, 1.15, z, 6); quad(SG, THREE, x, 2.0, z, 0.68, 0.6, th + Math.PI / 2, 1); }
+    const [x, z] = j.r ? P(j.u + 1.2, j.hw + 0.95) : P(j.u + 0.4, j.hw + 0.7); K.cyl(0.045, 0.045, 2.3, 0x8a8e94, x, 1.15, z, 6); quad(SG, THREE, x, 2.0, z, 0.68, 0.6, th + Math.PI / 2, 1); }
   const km = K.build(); if (km) { parent.add(km); out.push(km); }
   if (SG.length) { const sm = new THREE.Mesh(merge(THREE, SG), signMat(THREE)); sm.renderOrder = 2; parent.add(sm); out.push(sm); }
   return out;

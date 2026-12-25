@@ -21,11 +21,12 @@ export function phaseAt(t, axis) {
 export const now = () => performance.now() / 1000;
 export const phase = (axis) => phaseAt(now(), axis);
 
-// deps: THREE, kit; list: [{ x, z }] crossroads centres; hwM / hwS: half widths of the long street and the dwarsstraat;
-// stopM: how far from the centre the long street's stop line lies (outside the zebras)
+// deps: THREE, kit; list: [{ x, z, n, s }] junctions, with a dwarsstraat to the north and / or the south. dims, from the middle of the long
+// street: n, s: the kerbs at its lanes, west, east: [z0, z1] of the lane that way; hwS: half the dwarsstraat; stopM: how far from the
+// centre the long street's stop lines lie, stopS: how far from the lanes the dwarsstraat's (both behind the zebras)
 export function buildLights(deps, list, dims, parent) {
   const { THREE } = deps, K = deps.kit(), low = deps.low, WH = 0xf4f2ec, POLE = 0x3a3e44, HEAD = 0x15171a;
-  const { hwM, hwS, stopM } = dims, mats = {}, geos = {};
+  const { n, s, west, east, hwS, stopM, stopS } = dims, mats = {}, geos = {};
   for (const a of ['main', 'side']) for (const c of ['red', 'amber', 'green']) { mats[a + c] = new THREE.MeshBasicMaterial({ color: OFF[c] }); geos[a + c] = []; }
   const lampDisc = (axis, col, x, y, z, ry, r) => { const g = new THREE.CircleGeometry(r, low ? 10 : 16); g.rotateY(ry).translate(x, y, z); geos[axis + col].push(g.toNonIndexed()); };
   // one light: the mast at (x, z), the head facing direction ry (the way the light shines, towards the oncoming driver)
@@ -49,11 +50,11 @@ export function buildLights(deps, list, dims, parent) {
   for (const J of list) {
     const { x, z } = J;
     // the long street: eastbound traffic keeps to the south half (z > centre), westbound to the north half
-    light('main', x - stopM + 0.4, z + hwM + 0.7, -Math.PI / 2); stopLine(x - stopM, z + hwM / 2, hwM - 0.3, true);
-    light('main', x + stopM - 0.4, z - hwM - 0.7, Math.PI / 2); stopLine(x + stopM, z - hwM / 2, hwM - 0.3, true);
+    light('main', x - stopM + 0.4, z + s + 0.7, -Math.PI / 2); stopLine(x - stopM, z + (east[0] + east[1]) / 2, east[1] - east[0] - 0.3, true);
+    light('main', x + stopM - 0.4, z + n - 0.7, Math.PI / 2); stopLine(x + stopM, z + (west[0] + west[1]) / 2, west[1] - west[0] - 0.3, true);
     // the dwarsstraat: southbound keeps west (x < centre), northbound east
-    light('side', x - hwS - 0.7, z - hwM - 1.1, Math.PI); stopLine(x - hwS / 2, z - hwM - 0.5, hwS - 0.3, false);
-    light('side', x + hwS + 0.7, z + hwM + 1.1, 0); stopLine(x + hwS / 2, z + hwM + 0.5, hwS - 0.3, false);
+    if (J.n) { light('side', x - hwS - 0.7, z + n - stopS + 0.4, Math.PI); stopLine(x - hwS / 2, z + n - stopS, hwS - 0.3, false); }
+    if (J.s) { light('side', x + hwS + 0.7, z + s + stopS - 0.4, 0); stopLine(x + hwS / 2, z + s + stopS, hwS - 0.3, false); }
   }
   const out = [];
   const km = K.build(); if (km) { km.castShadow = !low; parent.add(km); out.push(km); }

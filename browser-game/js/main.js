@@ -77,6 +77,7 @@ import { createBinnen } from './binnen.js'; // (2026-12-07) a room behind every 
 import { createMinimap } from './minimap.js'; // the round street radar
 import { STYLE_OF } from './mapstyle.js'; // one look for every map (2026-12-06)
 import { createPlattegrond } from './plattegrond.js'; // the big district map with every venue, by colour // the other districts as open streets, at the end of the snelweg
+import { createSurface, bayStrip, baysOf, bayIn, KR } from './kruising.js'; // (2026-12-25) the kade's side streets are real intersections
 import { createRoam, CROSS, KRING, ROT_Z, KOMIJN_RING, BZ, YARD_GATE } from './roam.js'; // free roaming, step 1: the street runs on into Spekbuurt, Uitjesbuurt and Kroketkade
 import { createVerhaal } from './verhaal.js'; // story mode: the main storyline De Gouden Mix, chapter cards, side quests (Zijklussen)
 import { createHub } from './hub.js'; // Overzicht (Tab), the day strip, where the Wilders went, NEW cards, route arrow
@@ -438,19 +439,20 @@ const wetMats = []; // tarmac, klinkers and kerbs that go dark and shiny in the 
 wetMats.push(strip(RC - ROAD.lane, RC + ROAD.lane, roadWear(surface(asphaltTex('grey'), 22 * SXK, 0.94, { color: 0xc4c2c0, rough: 0.88, nscale: 0.6, macroAmt: 0.12 }))).material); // + wheel paths and gutters (roadWear) // aggregate, tar-sealed cracks, patches (js/richtex.js)
 // parking bays: grey klinkers in herringbone (like the Drive street photos) with white bay lines
 const bayMat = surface(klinker('grey'), 70 * SXK, 1, { rough: 0.9, nscale: 1.1, macroAmt: 0.16 });
-strip(ROAD.pN, RC - ROAD.lane, bayMat, 0.022); strip(RC + ROAD.lane, ROAD.pS, bayMat, 0.022); wetMats.push(bayMat);
+wetMats.push(bayMat);
+const KADE_BAYS = baysOf(-SX, SX, -SX + 4.8, CROSS); // [[-95.2, 95.2]]: at both ends the pavement comes forward to the dwarsstraat round the corner (js/kruising.js)
 for (let x = -SX + 4.8; x < SX - 4; x += 5.6) for (const z of [RC - 4, RC + 4]) box(0.1, 0.01, 1.9, mat.white, x, 0.032, z, scene, false);
-for (const z of [RC - ROAD.lane, RC + ROAD.lane]) box(SX * 2, 0.01, 0.1, mat.white, 0, 0.032, z, scene, false);
+for (const z of [RC - ROAD.lane, RC + ROAD.lane]) for (const [p, q] of KADE_BAYS) box(q - p, 0.01, 0.1, mat.white, (p + q) / 2, 0.032, z, scene, false);
 // centre line (dashed, Dutch style) — skipped at the zebra
 for (let x = -SX + 4; x < SX - 4; x += 4) if (Math.abs(x + 18) > 3) box(2, 0.01, 0.14, mat.white, x, 0.035, RC, scene, false);
 // zebra crossing spans the lanes and the bays
 for (let i = 0; i < 10; i++) box(3.2, 0.012, 0.5, mat.white, -18, 0.036, RC - 4.3 + i * 0.96, scene, false);
 // kerbs
 const kerbMat = surface(hardsteen(), 70 * SXK, 0.25, { color: 0xd8d4cc, rough: 0.8, nscale: 0.6 }); // bluestone kerbs
-for (const z of [RC - 5.1, RC + 5.1]) box(SX * 2, 0.16, 0.18, kerbMat, 0, 0.08, z, scene, false);
 wetMats.push(kerbMat);
 // pavements
 for (const [z0, z1] of [[-7, RC - 5.2], [ROAD.bike1, ROAD.walk1]]) wetMats.push(strip(z0, z1, macro(pbr('tiles_stone.jpg', 46 * SXK, (z1 - z0) / 3, 0xd2d4d6, 0.85, 0.6), 0.15, 0.1), 0.012).material);
+{ const F = createSurface(THREE); for (const s of [-1, 1]) bayStrip(F, -SX, SX, RC + s * ROAD.lane, RC + s * 5, KADE_BAYS, { back: s > 0 }); F.build(scene, { bay: bayMat, kerb: kerbMat, pave: wetMats[3] }); } // the bays, their kerbs and the bulbs at either end
 // fietspad: red asphalt with a dashed white centre line and bike symbols
 wetMats.push(strip(ROAD.bike0, ROAD.bike1, surface(asphaltTex('red'), 28 * SXK, 0.6, { color: 0xb89488, rough: 0.85, nscale: 0.5, macroAmt: 0.1 }), 0.016).material);
 for (let x = -SX + 4; x < SX - 4; x += 3) box(1.2, 0.01, 0.1, mat.white, x, 0.03, (ROAD.bike0 + ROAD.bike1) / 2, scene, false);
@@ -1482,7 +1484,7 @@ if (!RICH_LOW) for (let x = -SX + 2.4; x <= SX - 2.4; x += 2.4) {
   } else bollard(x, RC - 5.42, clutterKit);
 }
 // flat street decals: drain gullies by both kerbs, manholes on the lanes, oil under the parked cars (batched per texture)
-for (let x = -SX + 4, k = 0; x < SX - 4; x += 11, k++) for (const z of [RC - 4.9, RC + 4.9]) decals.push(['gully', x + (k % 2) * 3, z, 0.95, 0]);
+for (let x = -SX + 4, k = 0; x < SX - 4; x += 11, k++) for (const z of [RC - 4.9, RC + 4.9]) if (Math.abs(x + (k % 2) * 3) < 95) decals.push(['gully', x + (k % 2) * 3, z, 0.95, 0]);
 for (const [x, z] of [[-44, RC - 1.5], [-26, RC + 1.4], [-4, RC - 1.5], [24, RC + 1.4], [41, RC - 1.5], [58, RC + 1.5]]) decals.push(['manhole', x, z, 0.9, x]);
 { const r = rng(5); for (let x = -SX + 4; x < SX - 4; x += 5.6) for (const z of [RC - 4, RC + 4]) if (r() < 0.45) decals.push(['oil', x + 2.8 + (r() - 0.5), z + (r() - 0.5) * 0.4, 1.3 + r() * 0.9, r() * 6]); }
 { const r = rng(17); for (let x = -SX + 6; x < SX - 6; x += 4 + r() * 9) { const z = RC + (r() - 0.5) * 4.6; decals.push([r() < 0.4 ? 'patch' : 'crack', x, z, 1.6 + r() * 1.8, r() < 0.5 ? r() * 0.3 : Math.PI / 2 + (r() - 0.5) * 0.3]); } } // road wear at random, never in a repeating tile
@@ -1523,19 +1525,19 @@ function streetPieceParts(g, K, T, a, b) {
   const pl = (z0, z1, m, y) => { const p = new THREE.Mesh(scaleU(new THREE.PlaneGeometry(L, z1 - z0)), m); p.rotation.x = -Math.PI / 2; p.position.set(cx, y, (z0 + z1) / 2); p.receiveShadow = true; g.add(p); return p; };
   const bx = (w, h, d, m, y, z) => { const q = new THREE.Mesh(scaleU(new THREE.BoxGeometry(w, h, d)), m); q.position.set(cx, y, z); q.receiveShadow = true; g.add(q); };
   pl(-70, CZ - 3.75, groundMat, 0); pl(CZ + 3.75, 70, groundMat, 0);
-  pl(RC - ROAD.lane, RC + ROAD.lane, ST.road, 0.02); pl(ROAD.pN, RC - ROAD.lane, ST.bay, 0.022); pl(RC + ROAD.lane, ROAD.pS, ST.bay, 0.022);
+  pl(RC - ROAD.lane, RC + ROAD.lane, ST.road, 0.02);
+  const segs = baysOf(a, b, a, CROSS), M = CROSS.filter((X) => X > a && X < b), F = createSurface(THREE), off = (x, m) => CROSS.every((X) => Math.abs(x - X) > m); // (2026-12-25) the bays stop at the dwarsstraten, the kerb goes round the corner
+  bayStrip(F, a, b, RC - ROAD.lane, RC - 5, segs, { mouths: M, up: 7 + RC - 5 }); bayStrip(F, a, b, RC + ROAD.lane, RC + 5, segs, { back: true }); F.build(g, { road: ST.road, bay: ST.bay, pave: ST.paveN, kerb: kerbMat });
   pl(-7, RC - 5.2, ST.paveN, 0.012); pl(ROAD.bike1, ROAD.walk1, ST.paveS, 0.012); pl(ROAD.bike0, ROAD.bike1, ST.bike, 0.016); pl(FAR.edge, FAR.front, ST.far, 0.022);
-  for (const z of [RC - 5.1, RC + 5.1]) bx(L, 0.16, 0.18, kerbMat, 0.08, z);
   bx(L, 0.08, 0.12, kerbMat, 0.04, ROAD.bike1); bx(L, 0.14, 0.4, ST.coping, 0.07, CZ - 3.9); bx(L, 0.14, 0.4, kerbMat, 0.07, FAR.edge + 0.15);
   const w = new THREE.Mesh(scaleU(new THREE.PlaneGeometry(L, 7.5)), water.material); w.rotation.x = -Math.PI / 2; w.position.set(cx, -1.1, CZ); w.renderOrder = 10; g.add(w);
   for (const [z, ry] of [[CZ - 3.74, 0], [CZ + 3.74, Math.PI]]) { const q = new THREE.Mesh(scaleU(new THREE.PlaneGeometry(L, 1.2)), quayMat); q.position.set(cx, -0.55, z); q.rotation.y = ry; g.add(q); }
   const W = 0xf4f2ec;
-  for (let x = a; x < b; x += 5.6) for (const z of [RC - 4, RC + 4]) K.box(0.1, 0.01, 1.9, W, x, 0.032, z);
-  for (const z of [RC - ROAD.lane, RC + ROAD.lane]) K.box(L, 0.01, 0.1, W, cx, 0.032, z);
-  for (let x = a + 2; x < b; x += 4) K.box(2, 0.01, 0.14, W, x, 0.035, RC);
+  for (const [p, q] of segs) for (const z of [RC - 4, RC + 4]) { for (let x = p; x < q + 0.05; x += KR.bay) K.box(0.1, 0.01, 1.9, W, x, 0.032, z); K.box(q - p, 0.01, 0.1, W, (p + q) / 2, 0.032, z < RC ? RC - ROAD.lane : RC + ROAD.lane); }
+  for (let x = a + 2; x < b; x += 4) if (off(x, 5)) K.box(2, 0.01, 0.14, W, x, 0.035, RC);
   for (let x = a + 1.5; x < b; x += 3) K.box(1.2, 0.01, 0.1, W, x, 0.03, (ROAD.bike0 + ROAD.bike1) / 2);
   for (let x = a + 1.3; x < b; x += 2.6) { bollard(x, ROAD.walk1 + 0.05, K); bollard(x, FAR.edge + 0.6, K); }
-  for (let x = a + 6; x < b; x += 12) { lamp(x, RC - 5.3, K); lamp(x + 6 < b ? x + 6 : x, ROAD.bike1 + 0.2, K); }
+  for (let x = a + 6; x < b; x += 12) { const X = CROSS.find((q) => Math.abs(x - q) < 5); lamp(X === undefined ? x : X + (x < X ? -5.2 : 5.2), RC - 5.3, K); /* never in the mouth of a dwarsstraat */ lamp(x + 6 < b ? x + 6 : x, ROAD.bike1 + 0.2, K); }
   for (let x = a + 12; x < b; x += 24) { lamp(x, FAR.edge + 0.9, K); tree(x + 11 < b ? x + 11 : x - 5, FAR.edge + 1.5, 0.9, T); }
   for (let x = a + 3; x < b; x += 12) tree(x, ROAD.bike1 + 0.45, 0.9, T);
 }
@@ -1569,7 +1571,7 @@ const CAR_COLS = [0xb8b2a2, 0x6a1e22, 0x2a4a6a, 0xcfcfc8, 0x2d2d2d, 0x8a8f3a, 0x
   for (let x = -SX + 4.8; x < SX - 4; x += 5.6) for (const z of [RC - 4, RC + 4]) {
     if (z < RC && ((x > DEALER.x0 && x < DEALER.x1) || Math.abs(x - (CLUB.x0 + CLUB.x1) / 2) < 4)) continue; // keep the club door and the showroom drive clear
     k++;
-    if (Math.abs(x + 18) < 4) continue;
+    if (Math.abs(x + 18) < 4 || !bayIn(KADE_BAYS, x + 2.8)) continue;
     if (z < RC && x > -13 && x < 11) continue;
     if (z < RC && x > PS.doorX0 - 3.5 && x < PS.doorX1 + 2.5) continue;
     if (z < RC && Math.abs(x + 2.8 - HENK_CAR.x) < 4.6) continue; // Henk's Porsjee has this bay (js/henk.js)
@@ -4951,7 +4953,9 @@ imperium = createImperium({ THREE, scene, player, state, econ, addInteract, dial
   rep: (jid, d, why) => { const r = repOfJoint(jid); if (r && brep) brep.add(r, d, why); }, logo: () => logoImages().then((m) => m.eddy || null) });
 shoarmawijk = createShoarmaWijk({ THREE, scene, player, makePerson: (look) => makePerson({ ps2: look }), animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), addInteract, dialogue,
   hour: () => (klok ? klok.hour() : 12), here: () => (wijk && wijk.active && !mission.active && !(zaak && zaak.inside()) && !(binnen && binnen.inside()) && state.step === 'free' ? wijk.town : null), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), low: IS_PHONE, eddySay: (t) => personBubble(player, t, '#e8c46a') });
-wijk = createWijk({ track: townRegs, forget: (t) => { if (parkKey === t) parkKey = parkDefs = null; if (wleven.forget) wleven.forget(t.key); if (kaaskorf && kaaskorf.forget) kaaskorf.forget(t); }, extras: (t, spots) => kaassan && kaassan.townAbris(spots), storeBuild: (t, a) => kaaskorf && kaaskorf.buildFront(t, a), blobGeo, enterJoint: (j) => zaak && zaak.enter(j), venue: (t, sign, at) => { const v = wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, 1, 1.2); if (v && shoarmawijk) shoarmawijk.add(v, t); return v; }, locals: (t, spots) => wleven.locals(t, spots), jointSize: (id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }, prebuild: (id) => mission.prebuild(id), shiftCam: (dx, dz) => { camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz; }, onEnter: (t) => { if (spoed) spoed.onEnter(t); if (blokaas) blokaas.onEnter(t); }, shopBuild: (key, nm, h) => !!(blokaas && blokaas.shopBuild(key, nm, h)), makePa, animate: (p, v, dt) => animate(p, v, dt), beep, airJob: () => (freddy ? freddy.airJob() : null), lampPool, THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat, signTex, addInteract, toast, dialogue, choice,
+const eddyAt = () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: fiets.current.kind === 'car' ? 1.6 : 0.8, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 });
+const TRAM_CARS = []; // what a tram brakes for: every car on wheels in the street, parked, driving, or with Eddy in it (js/tram.js)
+wijk = createWijk({ tram: { beep: (...a) => beep(...a), eddy: eddyAt, gold: () => ((state.naam && state.naam.fonds) | 0) >= 5, cars: () => { TRAM_CARS.length = 0; for (const c of roadCars()) TRAM_CARS.push(c); if (leven && leven.on) for (const c of leven.cars) if (c.on) TRAM_CARS.push({ x: c.g.position.x, z: c.g.position.z, ex: c.half, ez: c.hw }); return TRAM_CARS; } }, track: townRegs, forget: (t) => { if (parkKey === t) parkKey = parkDefs = null; if (wleven.forget) wleven.forget(t.key); if (kaaskorf && kaaskorf.forget) kaaskorf.forget(t); }, extras: (t, spots) => kaassan && kaassan.townAbris(spots), storeBuild: (t, a) => kaaskorf && kaaskorf.buildFront(t, a), blobGeo, enterJoint: (j) => zaak && zaak.enter(j), venue: (t, sign, at) => { const v = wleven.venue(t, sign, at); if (v && stoep) stoep.add(v, 1, 1.2); if (v && shoarmawijk) shoarmawijk.add(v, t); return v; }, locals: (t, spots) => wleven.locals(t, spots), jointSize: (id) => { const d = mission.LEVELS[id]; return d ? { W: d.W, sx: d.start[0] } : null; }, prebuild: (id) => mission.prebuild(id), shiftCam: (dx, dz) => { camPos.x += dx; camPos.z += dz; camLook.x += dx; camLook.z += dz; }, onEnter: (t) => { if (spoed) spoed.onEnter(t); if (blokaas) blokaas.onEnter(t); }, shopBuild: (key, nm, h) => !!(blokaas && blokaas.shopBuild(key, nm, h)), makePa, animate: (p, v, dt) => animate(p, v, dt), beep, airJob: () => (freddy ? freddy.airJob() : null), lampPool, THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat, signTex, addInteract, toast, dialogue, choice,
   setBounds: (b) => { BOUNDS.cur = b; }, snapCam: () => window.__sme.snapCam(), setArea: (t) => { $('area').textContent = t; }, makeVan: () => oof.clone(true), low: IS_PHONE,
   fadeTo: (fn, hold, card) => transit.go(fn, { hold, card }),
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
@@ -4998,7 +5002,7 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
     addMoney(-12); for (const m of crew.ensure()) if (!m.away) m.mood = Math.min(100, m.mood + 4);
     toast('KOFFIE VOOR DE PLOEG', `Eddy pours ${n} mug${n > 1 ? 's' : ''} at the koffiehoek. −W 12, crew mood up.`, 3.2); writeSave(); } });
 // the minimap (js/minimap.js): what is around Eddy in the street, a district, Schiptagat or Almere
-{ const RW4 = 4, home = { ground: '#c9bc9c', water: [{ x0: -420, x1: 320, z0: 10.6 + RC, z1: FAR.edge }], bridges: BRIDGES.map((b) => ({ x0: b.x0, x1: b.x1, z0: 10.6 + RC, z1: FAR.edge })),
+{ const home = { ground: '#c9bc9c', water: [{ x0: -420, x1: 320, z0: 10.6 + RC, z1: FAR.edge }], bridges: BRIDGES.map((b) => ({ x0: b.x0, x1: b.x1, z0: 10.6 + RC, z1: FAR.edge })),
     style: 'start', roads: [{ x0: -345, x1: 226, z0: RC - 5, z1: RC + 5, main: true }, { /* the Kruidenstraat is a yellow main road, as on the Map of Kaasland */ x0: -345, x1: 226, z0: -60.5, z1: -50 }, ...CROSS.map((x) => ({ x0: x - 4, x1: x + 4, z0: -60.5, z1: -7 }))] };
   const BIZK = { eten: 'eten', winkel: 'winkel', dienst: 'dienst', uit: 'gok', eddy: 'eddy' };
   const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -5008,14 +5012,14 @@ addInteract({ pos: () => (loods && loods.has('hal') && isInside(player.position)
       const route = buurt && buurt.route ? { x: buurt.route.x, z: buurt.route.z } : null;
       if (wijk && wijk.active) {
         const t = wijk.town, O = t.O, roads = [], marks = [];
-        if (t.XS) { const XS = t.XS, X0 = XS[0] - 6, X1 = XS[XS.length - 1] + 6, SZ = wijk.SZ; for (const zs of SZ) roads.push({ x0: O.x + X0, x1: O.x + X1, z0: O.z + zs - RW4, z1: O.z + zs + RW4 }); for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) roads.push({ x0: O.x + X - 3, x1: O.x + X + 3, z0: O.z + SZ[si] + RW4, z1: O.z + SZ[si + 1] - RW4 }); }
+        if (t.XS) { const XS = t.XS, X0 = XS[0] - 6, X1 = XS[XS.length - 1] + 6, { SZ, RW, DW } = t.M; for (const zs of SZ) roads.push({ x0: O.x + X0, x1: O.x + X1, z0: O.z + zs - RW, z1: O.z + zs + RW }); for (let si = 0; si < SZ.length - 1; si++) for (const X of XS) roads.push({ x0: O.x + X - DW, x1: O.x + X + DW, z0: O.z + SZ[si] + RW, z1: O.z + SZ[si + 1] - RW }); }
         else if (t.rect) roads.push({ x0: O.x + t.rect.x0, x1: O.x + t.rect.x1, z0: O.z - 4.2, z1: O.z + 4.2 });
         for (const d of t.doors || []) marks.push({ x: d.x, z: d.z, kind: d.j.owned() && !d.j.retaken() ? 'jointOwned' : 'joint', name: d.j.name, note: d.j.owned() && !d.j.retaken() ? 'your client' : d.j.open() ? 'raid' : 'locked' });
         for (const [nm, q] of Object.entries(t.shops || {})) if (q && q.door) marks.push({ x: q.door.x, z: q.door.z, kind: 'shop', name: nm });
         if (t.lm) marks.push({ x: t.lm.x, z: t.lm.z, kind: 'plaque', name: t.lm.name });
         if (wleven) marks.push(...wleven.marks(t.key));
         const v = wijk.vehicle(), B = v && v.B;
-        return { style: STYLE_OF[t.key] || 'start', title: t.W.name, sub: [t.W.real, t.W.gang && !['customers', 'airport'].includes(t.W.gang) ? `${t.W.gang} turf` : ''].filter(Boolean).join(' · '), ground: t.W.ground ? hex(t.W.ground) : '#c9bc9c', roads, marks, route, oprit: t.oprit ? { x: O.x + t.oprit.x, z: O.z + t.oprit.z, label: t.W.custom ? 'A4' : t.W.road || 'A10' } : null, van: B ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== v } : null };
+        return { style: STYLE_OF[t.key] || 'start', title: t.W.name, sub: [t.W.real, t.W.gang && !['customers', 'airport'].includes(t.W.gang) ? `${t.W.gang} turf` : ''].filter(Boolean).join(' · '), ground: t.W.ground ? hex(t.W.ground) : '#c9bc9c', roads, trams: t.XS && t.M.tram ? t.M.SZ.map((zs) => ({ x0: O.x + 12, x1: O.x + t.XS[t.XS.length - 1] - 12, z: t.M.tram.tracks.map((q) => O.z + zs + q) })) : null, marks, route, oprit: t.oprit ? { x: O.x + t.oprit.x, z: O.z + t.oprit.z, label: t.W.custom ? 'A4' : t.W.road || 'A10' } : null, van: B ? { x: B.x, z: B.z, h: B.h, show: fiets.current !== v } : null };
       }
       const marks = [];
       for (const b of BIZ) if (b.x0 != null && b.x1 != null) marks.push({ x: (b.x0 + b.x1) / 2, z: b.side === 'n' ? -6.2 : FAR.front - 1.2, kind: BIZK[b.kind] || 'shop' });
@@ -5378,7 +5382,7 @@ function wayToJoint(id) { // "Wijs de weg" to a joint: down the A10 to its distr
 // ================================================================== PARKEREN (2026-12-05): the bays of every street Eddy can drive, for
 // js/parkeren.js. The kade and the Komijnstraat at home (their white lines start at each streamed chunk), the three streets of a
 // district; Eddy's own lot and the shops' loading bays are free. Nothing on the snelweg, at Schiptagat or in Almere.
-const KADE_SEGS = [[-340, -220, -340], [-220, -100, -220], [-96, 96, -95.2], [100, 220, 100]];
+const KADE_SEGS = [[-340, -220, -340], [-220, -100, -220], [-100, 100, -95.2], [100, 220, 100]].flatMap(([a, b, ph]) => baysOf(a, b, ph, CROSS).filter(([p, q]) => q - p > 5.5).map(([p, q]) => [p, q, ph])); // (js/kruising.js: none in or opposite a dwarsstraat)
 let parkDefs = null, parkKey = null;
 function parkStreets() {
   const T = wijk && wijk.active ? wijk.town : null, key = T || 'home';
@@ -5387,15 +5391,15 @@ function parkStreets() {
   parkKey = key;
   if (T) {
     if (!T.XS || !T.oprit) return (parkDefs = []);
-    const O = T.O, X0 = O.x + T.XS[0] - 6, X1 = O.x + T.oprit.x + 6, nm = (T.W && T.W.name) || 'the district';
-    parkDefs = wijk.SZ.map((zs) => { const z = O.z + zs; return { name: nm, x0: X0, x1: X1, rate: 3, lanes: [z - 2, z + 4], bays: [{ z0: z - 4, z1: z - 2, road: 1, segs: [[X0, X1, X0]], skip: (x) => T.XS.some((X) => Math.abs(x - (O.x + X)) < 7) }], paves: [[z - 6.5, z - 4, 'stoep'], [z + 4, z + 6.5, 'stoep']], walk: [z - 5.2, z + 5.2] }; });
+    const O = T.O, X0 = O.x + T.XS[0] - 6, X1 = O.x + T.XS[T.XS.length - 1] + 6 /* (the oprit moved to the west end on 12-07: from then on this range was empty, so nobody ever checked parking in the districts) */, nm = (T.W && T.W.name) || 'the district';
+    const { RW, PV, bay } = T.M; // (2026-12-25) the bays stop short of the junctions, the pavement comes forward there (js/wijk.js t.bays)
+    parkDefs = T.bays.map((B) => { const z = O.z + B.zs; return { name: nm, x0: X0, x1: X1, rate: 3, lanes: [z + bay, z + RW], bays: [{ z0: O.z + B.z0, z1: O.z + B.z1, road: 1, segs: B.segs.map(([a, b]) => [O.x + a, O.x + b, O.x + a]) }], paves: [[z - RW - PV, z + bay, 'stoep'], [z + RW, z + RW + PV, 'stoep']], walk: [z - RW - 1.2, z + RW + 1.2] }; });
     return parkDefs;
   }
-  const mouth = (x) => CROSS.some((X) => Math.abs(x - X) < 6);
   parkDefs = [
     { name: 'the Kipkruidenkade', x0: -340, x1: 220, rate: 2.5, lanes: [RC - 3, RC + 3], zebras: [[-19.6, -16.4]], walk: [RC - 6.2, RC + 9.4],
-      bays: [{ z0: RC - 5, z1: RC - 3, road: 1, segs: KADE_SEGS, skip: mouth }, { z0: RC + 3, z1: RC + 5, road: -1, segs: KADE_SEGS }],
-      paves: [[-7, RC - 5.1, 'stoep'], [RC + 5.15, RC + 7.6, 'fietspad'], [RC + 7.6, RC + 10.9, 'stoep']] },
+      bays: [{ z0: RC - 5, z1: RC - 3, road: 1, segs: KADE_SEGS }, { z0: RC + 3, z1: RC + 5, road: -1, segs: KADE_SEGS }],
+      paves: [[-7, RC - 5.1, 'stoep'], [RC - 5.1, RC - 3.1, 'stoep'], [RC + 3.1, RC + 5.15, 'stoep'], [RC + 5.15, RC + 7.6, 'fietspad'], [RC + 7.6, RC + 10.9, 'stoep']] },
     { name: 'the Komijnstraat', x0: -334, x1: 214, rate: 1.5, lanes: [BZ.road, BZ.pS], walk: [-59.3, -48.8],
       bays: [{ z0: BZ.bay, z1: BZ.road, road: 1, segs: [[-340, -220, -340], [-220, -100, -220], [-100, 100, -100], [100, 220, 100]], skip: (x) => CROSS.some((X) => Math.abs(x - X) < 10) }],
       paves: [[BZ.pN, BZ.bay, 'stoep'], [BZ.pS, BZ.wall, 'stoep']] },

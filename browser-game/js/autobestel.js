@@ -1,3 +1,4 @@
+import { baysOf, bayIn } from './kruising.js'; // the bays stop at the dwarsstraten
 import { M } from './schaal.js'; // (2026-12-06) fixed money x M: order pay (the rescale missed this file)
 // Tryshtahn's bestellingen (Tristan 2026-11-29): the car man at the east end of the kade has a side business. Once Eddy
 // is a Kruidenhandelaar, Tryshtahn asks him for specific cars: a model, a colour, and where he saw it parked. Eddy finds
@@ -29,7 +30,7 @@ for (const t of TIERS) if (t) t.local *= M;
 const COLS = [['red', 0xc8102e, 'rode'], ['cream', 0xf2e8c8, 'crème'], ['blue', 0x1f4fa0, 'blauwe'], ['green', 0x2f6a3a, 'groene'], ['yellow', 0xe8b020, 'gele'], ['black', 0x1a1a1a, 'zwarte'], ['orange', 0xff7a3a, 'oranje'], ['pink', 0xff8fb8, 'roze'], ['silver', 0xd8d8d8, 'zilveren'], ['purple', 0x7a2a5a, 'paarse']];
 const CLIENTS = ['a dentist from Amstelveen', 'a hockey dad from Het Gooi', 'a Belgian, do not ask', 'an influencer from Oud-Zuid', 'a man who only gives me his first name', 'a film student, he needs it for one scene', 'a collector in Wassenaar, very particular', 'my cousin. Do not tell him I charge him'];
 const KADE = [['uitjesbuurt', 'Uitjesbuurt', -340, -220], ['spekbuurt', 'Spekbuurt', -220, -100], ['kroketkade', 'Kroketkade', 100, 220]];
-const CROSS = [-330, -224, -104, 104, 210];
+const CROSS = [-330, -224, -104, 104, 210]; // (js/roam.js)
 const KOMIJN_Z = -57; // the Komijnstraat parking strip (js/roam.js BZ: (bay + road) / 2)
 const BOX = { x0: 72.2, x1: 77.2, z0: -12.2, z1: -7.4 }; // the AFLEVEREN box just inside the werkplaats roll door (js/tryshtahn.js, since 2026-11-30)
 
@@ -42,7 +43,7 @@ export function createAutoBestel(deps) {
   // ---- the spots: free bays on the kade (south side, never across a joint door) and on the Komijnstraat
   function spots(back) {
     const out = [];
-    for (const [, name, a, b] of KADE) for (let x = a + 2.8; x < b - 3; x += 5.6) if (x > a + 8 && x < b - 8 && CROSS.every((X) => Math.abs(x - X) > 8)) out.push({ x, z: deps.RC + 4, where: `on the kade in the ${name}`, area: name });
+    for (const [, name, a, b] of KADE) for (let x = a + 2.8; x < b - 3; x += 5.6) if (x > a + 8 && x < b - 8 && bayIn(baysOf(a, b, a, CROSS), x)) out.push({ x, z: deps.RC + 4, where: `on the kade in the ${name}`, area: name });
     if (back) for (const [a, b, name] of [[-340, -220, 'Uitjesbuurt'], [-220, -100, 'Spekbuurt'], [-100, 100, 'Kipkruidenkwartier'], [100, 220, 'Kroketkade']]) for (let x = a + 2.8; x < b - 3; x += 5.6) if (CROSS.every((X) => Math.abs(x - X) > 11.5)) out.push({ x, z: KOMIJN_Z, where: name === 'Kipkruidenkwartier' ? 'in the Komijnstraat, right behind your own street' : `in the Komijnstraat behind the ${name}`, area: name });
     return out;
   }

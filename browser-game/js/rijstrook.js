@@ -7,6 +7,7 @@
 //
 // lane: { p: [[x, z], ...] in driving order, y: height (number or (x, z) => m),
 //         fast: a motorway lane (changing lanes takes FAR metres), open: [s0, s1] the only part where you may cross into or out of it,
+//         reach: how far a turn may reach from this lane (a wide street with a tram line in the middle),
 //         w: how much dearer this lane is (1.02: keep right), loop: a roundabout, turn: you may turn round here (a street, not a motorway) }
 import { DIMS } from './rotonde.js';
 
@@ -30,12 +31,12 @@ export function* laneNetting(lanes) {
   for (let p = 0; p < N; p++) { if (p % 350 === 349) yield; const li = LN[p], l = lanes[li], end = p === last[li];
     if (!end) IN[p + 1].push(p, Math.hypot(X[p + 1] - X[p], Z[p + 1] - Z[p]) * (l.w || 1)); else if (l.loop) { const q = first[li]; IN[q].push(p, Math.hypot(X[q] - X[p], Z[q] - Z[p])); }
     if (!end && !open(p)) continue;
-    near(X[p], Z[p], l.fast ? FAR + 6 : REACH, (q, d) => { const lq = LN[q], m = lanes[lq]; if (d < 0.3 && lq !== li) { if (end && q === first[lq] && ang(TX[p], TZ[p], TX[q], TZ[q]) < 0.5) IN[q].push(p, 0.1); return; } // one lane runs straight on into the next
+    const far = l.reach || REACH; near(X[p], Z[p], l.fast ? FAR + 6 : far, (q, d) => { const lq = LN[q], m = lanes[lq]; if (d < 0.3 && lq !== li) { if (end && q === first[lq] && ang(TX[p], TZ[p], TX[q], TZ[q]) < 0.5) IN[q].push(p, 0.1); return; } // one lane runs straight on into the next
       if (lq === li || Math.abs(Y[q] - Y[p]) > 1.4 || (q !== first[lq] && !open(q))) return;
       const dx = (X[q] - X[p]) / d, dz = (Z[q] - Z[p]) / d, a = ang(TX[p], TZ[p], dx, dz), b = ang(dx, dz, TX[q], TZ[q]);
       if (l.fast && m.fast && !end) { if (d < FAR - 4 || a > 0.13 || b > 0.13) return; IN[q].push(p, d + 25); return; } // changing lanes on the motorway: long and gentle
       if (end && q === first[lq] && l.turn && m.turn && d < 4.5 && ang(TX[p], TZ[p], TX[q], TZ[q]) > 2.6) { IN[q].push(p, 45); return; } // the end of a dead-end street: turn round
-      if (d > REACH || a > STEER || b > STEER || (!end && !!l.fast !== !!m.fast)) return; // (on and off a motorway only where a lane ends)
+      if (d > far || a > STEER || b > STEER || (!end && !!l.fast !== !!m.fast)) return; // (on and off a motorway only where a lane ends)
       IN[q].push(p, d * (1 + 0.35 * (a * a + b * b)) + (end && q === first[lq] ? 0 : 4)); }); }
 
   // the way to the goals from every point at once: worked out backwards, the last goal first, once a set of goals. Passing a goal costs

@@ -148,7 +148,7 @@ export const SIGHTS = [
 const rs = ring(90), rsw = ring(150), rse = ring(30), rw = ring(178), re = ring(2), ow = polar(150, 170), os = polar(90, 150), oe = polar(30, 170);
 const east = (key) => { const P = planOf(key); return toMap(key, P.east.x, P.east.z); }, west = (key) => gate(key);
 const wbs = [400, 318], nwb = [400, 218], nc = [600, 232], neb = [878, 196], n1 = [150, 192], n3 = [600, 168], n4 = [800, 158], n5 = [960, 128], n6 = [1080, 82], n7 = [578, 60], d1 = [895, 392], d3 = [1165, 525], d4 = [1080, 690], s3 = [140, 360];
-const lamS = toMap('lampas', 152, 107.5), lamN = toMap('lampas', 152, -15.5), homeW = toMap('home', -345, 1.6), homeN = toMap('home', 0, -60);
+const LB = planOf('lampas').box, lamS = toMap('lampas', 152, LB.z1), lamN = toMap('lampas', 152, LB.z0), homeW = toMap('home', -345, 1.6), homeN = toMap('home', 0, -60);
 const R = (name, pts, o = {}) => ({ name, pts, ...o });
 export const ROADS = [
   R('Ringweg', arc(178, 150, RING_R, 4), { ring: 1 }), R('Ringweg', arc(150, 90, RING_R, 4), { ring: 1 }), R('Ringweg', arc(90, 30, RING_R, 4), { ring: 1 }), R('Ringweg', arc(30, 2, RING_R, 4), { ring: 1 }),
