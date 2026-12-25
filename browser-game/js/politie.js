@@ -3,16 +3,18 @@
 // It can only follow the road: get across a bridge to the far quay, or indoors (the warehouse, a shop, home), or
 // simply out-drive it, and after ten seconds without contact they give up ("Kwijt!"). If the car stops next to Eddy
 // he is arrested: a fine per star (more in a borrowed car), two hours gone, and the buurt talks.
+// One incident is one star and one punishment (2026-12-25): what is seen within INCIDENT seconds of the last star belongs to it, and an
+// arrest settles the day's Maboota reports and calls off the agent te voet (onArrest in js/main.js).
 // Nothing is saved: a new day starts clean. The wijkagent (js/maboota.js) still does his own rounds.
-const SPEED = [0, 11, 13.5, 16.5];
+const SPEED = [0, 11, 13.5, 16.5], INCIDENT = 5;
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
 // deps: THREE, scene, player, state, makeCar(opts), lam, RC, lifeWin(), reachable() (Eddy is on the street side the car can get to),
 //       indoors(), busy(), riding() -> vehicle | null, dismount(), near(x, z, r) -> a witness walks there, toast, beep, dialogue,
-//       addMoney, onArrest(fine), onEscape(), onChase(), passTime(h), speedOf() (Eddy's speed, m/s)
+//       addMoney, onArrest(fine, stars, kinds: a Set of what they were after him for), onEscape(), onChase(), passTime(h), speedOf() (Eddy's speed, m/s)
 export function createPolitie(deps) {
   const { THREE, scene, player, state } = deps;
-  let W = 0, car = null, lightL = null, lightR = null, dir = 1, v = 0, lost = 0, hold = 0, sirenT = 0, blink = 0, coolT = 0, on = false, leaving = false;
+  let W = 0, car = null, lightL = null, lightR = null, dir = 1, v = 0, lost = 0, hold = 0, sirenT = 0, blink = 0, coolT = 0, on = false, leaving = false, clk = 0, starT = -99; const kinds = new Set();
   const el = document.createElement('div'); el.id = 'wanted';
   const css = document.createElement('style');
   css.textContent = `#wanted{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:13;display:none;padding:4px 14px;border-radius:14px;font:800 14px Rubik,"Segoe UI",Arial,sans-serif;color:#fff;letter-spacing:.06em;text-shadow:0 1px 2px #000;background:linear-gradient(90deg,rgba(30,70,200,.85),rgba(200,30,40,.85));border:1px solid rgba(255,255,255,.7);box-shadow:0 4px 14px rgba(0,0,0,.4);animation:wtd .7s steps(2) infinite}
@@ -41,7 +43,9 @@ body.riding #wanted{top:98px}@media (max-height:500px){body.riding #wanted{top:9
     if (state.step !== 'free' || deps.busy()) return false;
     if (kind === 'theft' && !deps.near(x, z, 15) && Math.random() > 0.3) return false; // nobody saw it
     if (coolT > 0 && kind !== 'hit' && kind !== 'alarm') return false;
-    W = Math.min(3, W + 1); lost = 0;
+    if (!on) kinds.clear(); kinds.add(kind);
+    if (on && clk - starT < INCIDENT) { lost = 0; return true; } // the same incident: a swing that floors two people, a hit that is also the day's third report
+    W = Math.min(3, W + 1); lost = 0; starT = clk;
     if (!on) start(); else deps.toast('POLITIE ' + '★'.repeat(W), kind === 'hit' ? 'You hit somebody. They are not letting this one go.' : kind === 'alarm' ? 'That alarm is still going. More calls coming in.' : 'More calls coming in.', 2.5);
     hud(); return true;
   }
@@ -54,12 +58,12 @@ body.riding #wanted{top:98px}@media (max-height:500px){body.riding #wanted{top:9
     const veh = deps.riding(), stolen = !!(veh && veh.kind === 'car' && !veh.own), fine = deps.fine ? deps.fine(120 * W + (stolen ? 80 : 0)) : 120 * W + (stolen ? 80 : 0), stars = W;
     if (veh) deps.dismount();
     const letter = !!deps.letter; let paid = fine; if (letter) deps.letter(fine, stolen ? 'Aanhouding: joyriding in een andermans auto' : 'Aanhouding in de wijk'); else { paid = Math.min(state.money, fine); if (paid) deps.addMoney(-paid); } // (2026-12-05) the CJIB sends a letter (js/cjibpost.js)
-    end('arrest'); if (deps.onArrest) deps.onArrest(paid, stars); if (deps.passTime) deps.passTime(2);
+    end('arrest'); if (deps.onArrest) deps.onArrest(paid, stars, kinds); if (deps.passTime) deps.passTime(2);
     deps.dialogue([['Agent De Vries', stolen ? 'Uitstappen, meneer. Dat is niet uw auto. Dat weet u, dat weet ik, en de eigenaar weet het ook.' : 'Meneer. Blijft u even staan. We hebben meldingen.'], ['Eddy Jr.', '...Het was heel even.'], ['Agent De Vries', `${fmt(fine)} boete${letter ? ', die krijgt u thuis van het CJIB' : paid < fine ? `. U heeft ${fmt(paid)}? Dan nemen we dat` : ''}. En twee uur op het bureau voor de papieren. Fijne dag verder.`]]);
   }
   function update(dt) {
     if (deps.paused && deps.paused()) return; // a conversation, the PC, the pause menu: the chase waits
-    if (coolT > 0) coolT -= dt;
+    clk += dt; if (coolT > 0) coolT -= dt;
     if (!car) return;
     blink += dt; if (lightL) { const b = Math.floor(blink * 5) % 2; lightL.visible = on && !!b; lightR.visible = on && !b; }
     if (deps.busy()) { if (on) { on = false; W = 0; hud(); } car.visible = false; return; }

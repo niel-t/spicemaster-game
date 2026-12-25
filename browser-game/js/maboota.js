@@ -4,9 +4,12 @@
 // The morning after a report, Wijkagent Bakker comes to Eddy's door. The first two visits are a chat and a warning.
 // From the third on it costs: a fine, or deny everything and risk a huiszoeking (they take stock, the search eats
 // the day's plan so no raid today, and word gets around to the gangs: heat +10).
-// state.cops = { reports: [{ day, how }], visits, lastVisit } is saved with the game.
+// (2026-12-25) One incident, one punishment: calls within SAME seconds of each other are one report, and a fine or an arrest on the street
+// (js/politie.js, js/ramming.js, BOA Wesley) settles the day's reports, so Bakker does not come for them as well: settle().
+// On touch SLAAN draws it, so Eddy puts it away himself HOLSTER seconds after the last swing, and nobody calls before TOUCH_CALL.
+// state.cops = { reports: [{ day, how, paid? }], visits, lastVisit } is saved with the game.
 
-const NOTICE = 0.8, CALL = 3.0, COP_CALL = 2.2, SEE_R = 8.5; // seconds of exposure before a bubble / a phone call; metres
+const NOTICE = 0.8, CALL = 3.0, COP_CALL = 2.2, SEE_R = 8.5, SAME = 6, HOLSTER = 1, TOUCH_CALL = 3.5; // seconds of exposure before a bubble / a phone call; metres; seconds
 const STARTLED = ['Is dat een knuppel?!', 'Hé... wat heeft die vent vast?', 'Mama, die meneer heeft een stok!', 'Doe dat ding weg, man!', 'Is dat een wapenstok?'];
 const CALLING = ['Hallo, politie? Er loopt hier een man met een knuppel!', 'Ik bel 112, hoor!', 'Ja, politie? Een grote man, blauw shirt, met een stok.', 'Ik heb je gefilmd! Politie komt eraan!'];
 const COP_SEE = ['Meneer! Dat ding weg. Nu.', 'Wapenstok? Wegstoppen, meneer.'];
@@ -17,18 +20,19 @@ const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 
 export function createMabootaLaw(deps) {
   const { state, walkers, player, personBubble, toast, beep } = deps;
-  let warnEl = null, idle = 0, cop = null, dayStart = -1, freeT = 0, toldToday = -1;
+  let warnEl = null, idle = 0, cop = null, dayStart = -1, freeT = 0, toldToday = -1, drawn = 0, lastT = -99;
 
   function S() { if (!state.cops || typeof state.cops !== 'object') state.cops = {}; const c = state.cops; if (!Array.isArray(c.reports)) c.reports = []; c.visits = c.visits || 0; if (c.lastVisit == null) c.lastVisit = -1; return c; }
   const day = () => deps.econ.ensure().day;
   const live = () => state.step === 'free'; // chapter 0 is the tutorial: the Russian hands it over in the street
-  const unvisited = () => S().reports.filter((r) => r.day > S().lastVisit);
+  const unvisited = () => S().reports.filter((r) => r.day > S().lastVisit && !r.paid);
 
   function report(how, by) {
     if (!live() || !deps.isPublic()) return false;
-    const c = S(), d = day();
+    const c = S(), d = day(), now = performance.now() / 1000, last = c.reports[c.reports.length - 1];
+    if (last && last.day === d && !last.paid && now - lastT < SAME) { if (how === 'hit' && last.how !== 'hit') { last.how = 'hit'; return false; } return true; } // the same incident (false: the hit itself still costs a little name)
     if (c.reports.filter((r) => r.day === d).length >= 4) return false; // one street can only call so often
-    c.reports.push({ day: d, how }); if (deps.onReport) deps.onReport(how); if (c.reports.length > 40) c.reports.splice(0, c.reports.length - 40);
+    c.reports.push({ day: d, how }); lastT = now; if (deps.onReport) deps.onReport(how, c.reports.filter((r) => r.day === d && !r.paid).length); if (c.reports.length > 40) c.reports.splice(0, c.reports.length - 40);
     if (toldToday !== d) {
       toldToday = d; deps.tips.show('maboota');
       const v = c.visits;
@@ -39,12 +43,21 @@ export function createMabootaLaw(deps) {
     return true;
   }
 
+  // Eddy was fined or arrested on the street: that was it for today's calls
+  function settle(how) { // how: only the calls of that kind ('seen')
+    const d = day(), open = S().reports.filter((r) => r.day === d && !r.paid && (!how || r.how === how)); if (!open.length) return 0;
+    for (const r of open) r.paid = true;
+    if (toldToday === d) { toldToday = -1; toast('ZAAK GESLOTEN', `The ${open.length > 1 ? 'calls' : 'call'} about the Maboota went into the same file. The wijkagent won't come for ${open.length > 1 ? 'them' : 'it'} tomorrow.`, 4); }
+    if (deps.save) deps.save(); return open.length;
+  }
+
   // ---------------------------------------------------------------- witnesses
   const fwd = { x: 0, z: 0 };
   function watch(dt) {
     const pub = deps.isPublic(), out = state.armed && pub && state.kit.includes('maboota');
-    showWarn(out);
-    if (out && deps.touch()) { idle += dt; if (idle > 6) { deps.equip(false); idle = 0; } } else idle = 0; // touch has no holster key: Eddy tucks it away himself
+    drawn = out ? drawn + dt : 0; const touch = deps.touch(), mayCall = !touch || drawn > TOUCH_CALL, talking = state.inDialogue || state.inPC;
+    showWarn(out && (!touch || drawn > 1.5)); // on touch a single smack is put away again before the line would help
+    if (out && touch) { idle = deps.swinging && deps.swinging() ? 0 : idle + dt; if (idle > HOLSTER) { deps.equip(false); idle = 0; } } else idle = 0; // touch has no holster key: Eddy tucks it away himself
     const now = performance.now() / 1000;
     for (const w of walkers) {
       const u = w.userData.walk; if (!u) continue;
@@ -56,9 +69,10 @@ export function createMabootaLaw(deps) {
       fwd.x = Math.sin(w.rotation.y); fwd.z = Math.cos(w.rotation.y);
       const sees = L < SEE_R && (L < 3 || (fwd.x * dx + fwd.z * dz) / (L || 1) > -0.25); // anything but a back turned
       if (!sees) { u.wit = Math.max(0, (u.wit || 0) - dt * 0.6); continue; }
+      if (talking) continue; // a conversation, the PC: the street waits
       u.wit = (u.wit || 0) + dt * (L < 4 ? 1.4 : 1);
       if (!u.witStage && u.wit >= NOTICE) { u.witStage = 1; personBubble(w, u.police ? rnd(COP_SEE) : rnd(STARTLED), u.police ? '#3a6aff' : '#e8a33d', u.police ? 'Politie' : ''); }
-      else if (u.witStage === 1 && u.wit >= (u.police ? COP_CALL : CALL * (deps.callMult ? deps.callMult() : 1))) {
+      else if (mayCall && u.witStage === 1 && u.wit >= (u.police ? COP_CALL : CALL * (deps.callMult ? deps.callMult() : 1))) {
         u.witStage = 2; u.witCd = now + 90;
         if (u.police) { personBubble(w, rnd(COP_NOTE), '#3a6aff', 'Politie'); report('cop', 'A police officer on patrol'); }
         else { personBubble(w, rnd(CALLING), '#ff7a1a'); u.flee = true; u.dir = Math.sign(w.position.x - player.position.x) || 1; report('seen'); }
@@ -157,5 +171,5 @@ export function createMabootaLaw(deps) {
 
   // a hit on someone in the street: the victim calls it in, no grace
   function onHit(civilian) { return report('hit', civilian ? 'Someone you knocked over' : 'The ticket inspector you knocked over'); }
-  return { update, onHit, report, state: S, get cop() { return cop; }, startVisit, visitDue: () => unvisited().length > 0 };
+  return { update, onHit, report, settle, state: S, get cop() { return cop; }, startVisit, visitDue: () => unvisited().length > 0 };
 }

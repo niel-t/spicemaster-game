@@ -180,6 +180,7 @@ export function createRamming(deps) {
     deps.fine(150, ['Agent Bakker', 'Meneer. Ik zag dat. Mishandeling op de openbare weg. Dat wordt een boete.']);
     if (p.visible) deps.bubble(p, 'Zo. Dat was dat.', '#3a6aff');
   }
+  const callOff = () => giveUp(true); // the patrol car already has Eddy: one arrest is enough
   function giveUp(quiet) {
     if (!cop) return; const p = cop.p; p.userData.chasing = false;
     if (!quiet) deps.bubble(p, COP_LOST[Math.floor(Math.random() * COP_LOST.length)], '#3a6aff');
@@ -192,5 +193,5 @@ export function createRamming(deps) {
     for (const [o, s] of [...shoved]) { if (!o.visible) { done(o, s); continue; } carTick(o, s, dt); }
     copTick(dt); if (towed.size) towTick();
   }
-  return { fling, shove, push, speedOf, still: () => !!(deps.paused && deps.paused()), seen, update, isDown, chasing: () => !!cop, copOf: () => (cop ? cop.p : null), stand };
+  return { fling, shove, push, speedOf, still: () => !!(deps.paused && deps.paused()), seen, update, isDown, callOff, chasing: () => !!cop, copOf: () => (cop ? cop.p : null), stand };
 }
