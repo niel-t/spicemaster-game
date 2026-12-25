@@ -82,7 +82,7 @@ export function createCjibPost(d) {
         if (d.toast) d.toast('DEURWAARDER', `Three letters about ${c.label.toLowerCase()} and none paid: the deurwaarder took ${fmt(paid)}${paid < want ? ' (all you had)' : ''}, his own costs included.`, 4.5); }
     }
     s.mail = s.mail.filter((m) => !m.read || dd - m.day < 30); // the read pile goes in the bin after a month
-    const n = onMat().length; if (n && d.toast) setTimeout(() => d.toast('POST', `${n === 1 ? 'An envelope' : `${n} envelopes`} from the CJIB on the doormat inside the shed door.`, 3.6), 5200);
+    const n = onMat().length; if (n && d.toast) d.toast('POST', `${n === 1 ? 'An envelope' : `${n} envelopes`} from the CJIB on the doormat inside the shed door.`, 3.6); // on the morning card (js/ochtend.js)
   }
 
   // ---- paying

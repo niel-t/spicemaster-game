@@ -12,7 +12,9 @@ export const HOURS = { kaassan: [9, 17], hotel: [0, 30], bitterbal: [12, 23], ka
 const pad = (n) => String(n).padStart(2, '0');
 export const hhmm = (h) => { const m = Math.round(h * 60) % 1440; return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
 
-// deps: state, running() (the street, nobody talking), onTime(tod), toast, tip(k), save()
+// (2026-12-25) in the other districts it runs too, at half speed (deps.rate): it used to stand still there, so it never got dark in
+// De Peperpijp and no shop there opened or closed, but a visit should not cost the whole working day either.
+// deps: rate() (1 at home), state, running() (the street, nobody talking), onTime(tod), toast, tip(k), save()
 export function createKlok(deps) {
   const { state } = deps;
   const S = () => { const k = state.klok && typeof state.klok === 'object' ? state.klok : (state.klok = {}); if (typeof k.h !== 'number' || !(k.h >= 0 && k.h <= END)) k.h = START; return k; };
@@ -30,7 +32,7 @@ export function createKlok(deps) {
   function push(force) { const b = Math.floor(hour() * 4); if (force || b !== bucket) { bucket = b; deps.onTime(tod()); } }
   function update(dt) {
     const k = S();
-    if (state.step === 'free' && deps.running() && k.h < END) { k.h = Math.min(END, k.h + dt / SEC_PER_HOUR); if (k.h >= END && !late) { late = true; deps.toast('03:00', 'Shooki: "Bro, even the Lampas are asleep. Go to bed." Sleep to start the next market day.', 4.5); } }
+    if (state.step === 'free' && deps.running() && k.h < END) { k.h = Math.min(END, k.h + dt * (deps.rate ? deps.rate() : 1) / SEC_PER_HOUR); if (k.h >= END && !late) { late = true; deps.toast('03:00', 'Shooki: "Bro, even the Lampas are asleep. Go to bed." Sleep to start the next market day.', 4.5); } }
     push(false);
   }
   function newDay() { S().h = START; late = false; push(true); }

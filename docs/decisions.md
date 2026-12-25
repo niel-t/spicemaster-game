@@ -12,6 +12,9 @@ Record each decision with a date and the reason. Newest at the top.
 - **The father is called Freddy Sr.** The game code uses Freddy Sr. (`browser-game/js/freddy.js` and the dialogue); the docs said Eddy Sr. Reason: one name, matching the game as built.
 - **The game starts action-first and turns into a trading game.** Early on Eddy wins territory through raids; as he grows, trade (buying, blending, selling spice) becomes the main way to make money and the focus of the game. Reason: settles the question raised in the lead designer's core-loop review (agent vault, PR #17); economy and balance work should follow this arc.
 - **Daily actions stay used after a reload.** Reloading the game no longer gives the day's shop visit, market stall, round, buurt chats or news again. Reason: reloading to repeat a daily action was a save bug, not a feature (fixed in the save PR).
+- **The clock runs in the other districts, at half speed.** It stood still there since the districts opened, so it never got dark in De Peperpijp and no shop opened or closed. Half speed (`rate()` in `js/klok.js`): evening falls, but a visit does not cost the working day. Drives on the A10 and raids still stop it. (playtest 2026-12-25)
+- **One voice at a time.** What happens overnight is told on one morning card; calls, encounters and cards nobody asked for wait for a quiet moment (`js/ochtend.js`). Something the player does himself never waits. (playtest 2026-12-25)
+- **Voorman Ab picks the blends** from rank Kruidenhandelaar (`js/stations.js`, the choice itself is `bestMix` in `js/economy.js`): the late game asked for the same blend puzzle every morning. The player can overrule him for a night. (playtest 2026-12-25)
 
 ## Open
 

@@ -589,7 +589,7 @@ export function createWijkLeven(deps) {
       return;
     }
     if (!here || deps.busy() || deps.riding() || errand || fav || here.W.custom) return;
-    encT -= dt; if (encT > 0) return;
+    encT -= dt; if (encT > 0 || (deps.calm && !deps.calm())) return;
     encT = 45 + Math.random() * 55;
     const gang = here.W.gang && !['customers', 'airport'].includes(here.W.gang) ? here.W.gang : null;
     const pool = ENC.filter((e) => (!e.news || newsOf(e.news)) && (!e.gang || (gang && HEAT_OF[here.key])) && (!e.at || e.at.includes(here.key)) && !used(`enc:${here.key}:${e.id}`) && chapter(e) && !(e.parts && used(`gag:${e.id}`)) && (!e.need || e.need(book().gag))), wt = (e) => e.w / (1 + (book().met[e.id] | 0)), tot = pool.reduce((a, e) => a + wt(e), 0); /* a new face before an old joke; a chapter a day */ if (!tot) return;

@@ -6,26 +6,34 @@
 //   · Het inkoopbureau (halfway Act 2, in De Hal): a second computer with Willem de Inkoper. Every market day he orders
 //     the spices for the blend the Naknikim mix (the Mengkamer choice), enough for the nights until the truck comes,
 //     in the grade and up to the daily budget Eddy set, for a small wage and 5% on what he buys.
-// State: state.stations = { repair: { table, henk, q: [{ id, left }] }, inkoop: { pc, willem, on, grade, max, skip, log } }
+//   · De voorman (rank Kruidenhandelaar, playtest 2026-12-25): Ab picks the blends in the Mengkamer. Clients end up wanting seven blends
+//     and the crew mixes two a night, so the same puzzle came back every morning (14 days in a late save: about W 85.000 a day with the
+//     blends left alone, W 144.000 with a sensible pick every day). The picking itself is economy.js bestMix; the player can overrule
+//     him for a night (any Mengkamer button) or switch him off.
+// State: state.stations = { voorman: { hired, on, own } (own: the day the player picks himself), repair: { table, henk, q: [{ id, left }] }, 
+//   inkoop: { pc, willem, on, grade, max, skip, log } }
 //
 // deps: THREE, scene, box, cyl, lam, solid, addInteract, makePerson, naknikLook, drawFace, animate, sit, faces, player,
 //       state, econ, loods(), addMoney, toast, beep, dialogue, choice, openPC(tab), busy() (a mission or drive is on), save()
 
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
+import { RANKS } from './economy.js';
 import { M } from './schaal.js'; // (2026-12-06) bulk trade: fixed money x M
-export const REPAIR_TABLE_COST = 1200 * M, INKOOP_PC_COST = 2000 * M, HENK_COST = 450 * M, WILLEM_COST = 450 * M, WAGE = 220, FEE = 0.05; // WAGE: a day, real money (was 40)
+export const REPAIR_TABLE_COST = 1200 * M, INKOOP_PC_COST = 2000 * M, HENK_COST = 450 * M, WILLEM_COST = 450 * M, WAGE = 220, FEE = 0.05, AB_COST = 1500 * M, AB_WAGE = 600, AB_RANK = 2; // WAGE: a day, real money (was 40)
 export const REPAIR_SECS = { snijder: 20, frituur: 22, oven: 25, grill: 30 };
 const QUEUE = 3; // broken machines waiting on the table at most
-export const HENK = 'Werkplaats-chef Henk', WILLEM = 'Willem de Inkoper';
+export const HENK = 'Werkplaats-chef Henk', WILLEM = 'Willem de Inkoper', AB = 'Voorman Ab';
 const WILLEM_BUDGETS = [5000, 20000, 60000, 150000]; // a day's spice budget: was 500-20.000, while three nights of spice for a 1.000 kg crew cost about W 45.000 (gameplay audit T12)
 const HENK_LOOK = { skin: 0xe0b090, hair: 0x9a9a94, hs: 'buzz', hat: 'ballcap', hatC: 0x2a5aa8, shirt: 0x2a5aa8, body: 'fat', stache: true, scale: 0.7 };
 const WILLEM_LOOK = { skin: 0xf0c8a8, hair: 0xd8b45a, hs: 'slick', hat: null, shirt: 0xf2ead8, body: 'normal', glasses: true, scale: 0.66 };
+const AB_LOOK = { skin: 0xd89a78, hair: 0x5a3a22, hs: 'buzz', hat: 'ballcap', hatC: 0xf2c31a, shirt: 0xe8862c, body: 'stocky', stache: true, scale: 0.7 };
+const AB_LINES = ['"Two pots, seven clients. I have had worse mornings."', '"Everybody wants Kip. Everybody gets Kip. But not every night."', '"I wrote it on the board. In chalk. Do not lean on the board."', '"You think it is spice. It is planning that smells nice."'];
 const HENK_LINES = ['"Rust is just metal that gave up. I talk it round."', '"Bring me broken. I give you working. That is the deal."', '"Never trust a wiper motor. Mo taught me that, and he was right."', '"Thirty seconds for a grill. Twenty if you stop watching."'];
 const WILLEM_LINES = ['"Paprika is up four percent. I am not worried. I am never worried."', '"I buy what the Naknikim need. Not one gram more."', '"Invoice, invoice, invoice. Lovely."', '"Express is for people who did not plan. We plan."'];
 // where they stand (world coords): the bench at the back of the shed, between the racking and the kruidenmolen, in front of
 // the kantoor's glass (moved 2.3 m west and 1.1 m forward when the kantoor became a room, 2026-12-06) (the old doner corner is the kruidenketel's); the desk in the west half of De Hal, clear of the pallet places,
 // the dock, the forklift's aisle and the tent opening
-const BENCH = { x: -10.6, z: -15.4 }, DESK = { x: -9.3, z: -29.2 };
+const AB_SPOT = { x: -7.7, z: -10.4 }, BENCH = { x: -10.6, z: -15.4 }, DESK = { x: -9.3, z: -29.2 };
 
 export function createStations(deps) {
   const { THREE, scene, box, cyl, lam, solid, state, econ } = deps;
@@ -34,16 +42,18 @@ export function createStations(deps) {
     const s = state.stations && typeof state.stations === 'object' ? state.stations : (state.stations = {});
     s.repair = s.repair || { table: false, henk: false, q: [] }; if (!Array.isArray(s.repair.q)) s.repair.q = [];
     s.inkoop = s.inkoop || { pc: false, willem: false, on: true, grade: 'std', max: 20000, skip: true, log: null };
+    s.voorman = s.voorman || { hired: false, on: true, own: 0 };
     return s;
   };
+  const V = () => S().voorman, abOpen = () => V().hired || econ.rank().i >= AB_RANK;
   const R = () => S().repair, K = () => S().inkoop;
   const repairOpen = () => econ.feat('repair'), inkoopOpen = () => econ.feat('inkoop');
   const hal = () => { const l = deps.loods(); return !!(l && l.has('hal')); };
 
   // ---------------------------------------------------------------- faces for the dialogue box and the hire cards
   function faceURL(look) { try { const cv = document.createElement('canvas'); cv.width = cv.height = 128; deps.drawFace(cv, look, 80); return cv.toDataURL(); } catch (e) { return null; } }
-  const henkFace = faceURL(HENK_LOOK), willemFace = faceURL(WILLEM_LOOK);
-  if (deps.faces) { deps.faces[HENK] = henkFace; deps.faces[WILLEM] = willemFace; }
+  const henkFace = faceURL(HENK_LOOK), willemFace = faceURL(WILLEM_LOOK), abFace = faceURL(AB_LOOK);
+  if (deps.faces) { deps.faces[HENK] = henkFace; deps.faces[WILLEM] = willemFace; deps.faces[AB] = abFace; }
   const nakPerson = (look) => deps.makePerson({ ps2: deps.naknikLook(look), headKind: 'nak', shirt: look.shirt, front: 'nak', pants: 0x2a3a5a, shoes: 0x3a2a1a, belly: 0.8, skin: look.skin, scale: look.scale, rolled: true });
 
   // ---------------------------------------------------------------- the repair table
@@ -139,6 +149,25 @@ export function createStations(deps) {
   try { deps.sit(willem, 0.5); } catch (e) { /* a figure without plain legs stands */ }
   deps.addInteract({ obj: desk, pos: () => new THREE.Vector3(DESK.x, 0, DESK.z + 1.3), r: 1.7, enabled: () => desk.visible && !deps.busy(), label: () => (willem.visible ? `${WILLEM}'s computer · what he buys` : 'The inkoop computer · hire Willem on the PC'), act: () => deps.openPC(willem.visible ? 'inkoop' : 'hire') });
 
+  // ---------------------------------------------------------------- Voorman Ab, with his clipboard by the mixing table
+  const ab = nakPerson(AB_LOOK); ab.position.set(AB_SPOT.x, 0, AB_SPOT.z); ab.rotation.y = Math.PI * 0.75; ab.visible = false; ab.userData.phase = 0; let abSol = null; scene.add(ab);
+  { const b = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.02), wood); b.position.set(0, -0.6, 0.12); b.rotation.x = -0.9; const s = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.022), lam({ color: 0xf4f2ec })); s.position.y = -0.01; s.position.z = 0.003; b.add(s); const arm = ab.userData.arms && ab.userData.arms[0]; if (arm) arm.add(b); }
+  const nm = (id) => (econ.BLENDS.find((x) => x.id === id) || { name: id }).name;
+  const foreman = () => { const v = V(); return !!(v.hired && v.on && v.own !== econ.ensure().day); };
+  const foremanOwn = () => { const v = V(); if (v.hired && v.on) v.own = econ.ensure().day; };
+  const tonight = () => { const p = econ.mixPlan(econ.dayKg()).filter(([, kg]) => kg > 0); return p.length ? p.map(([b, kg]) => `${b.name} ${kg} kg`).join(' and ') : 'nothing yet: no spice on the shelves'; };
+  deps.addInteract({ obj: ab, pos: () => ab.position, r: 1.7, enabled: () => ab.visible && !deps.busy(), label: () => `Talk to ${AB}`, act: () => {
+    const v = V(), W = Object.entries(econ.wants()).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([id, kg]) => `${nm(id)} ${kg} kg`).join(', ');
+    deps.dialogue([[AB, AB_LINES[econ.ensure().day % AB_LINES.length]], [AB, foreman() ? `Tonight: ${tonight()}.${W ? ` They want ${W} tomorrow. What I leave out tonight, I do on another night.` : ''}` : v.on ? `Tonight you picked it yourself, boss: ${tonight()}. Tomorrow I pick again.` : 'You told me to keep my chalk in my pocket. So I do.']]);
+  } });
+  function foremanHTML() {
+    const v = V(); if (!v.hired) return ''; const on = (y) => (y ? 'style="font-weight:bold;border-style:inset"' : ''), own = v.on && !foreman();
+    return `<div class="well" style="margin-bottom:8px;overflow:hidden"><img src="${abFace}" style="float:left;width:44px;height:44px;margin:0 8px 2px 0;border:1px solid #808080"><b>${AB}</b> picks the blends: <button class="b95" data-ab="on" ${on(v.on)}>On</button> <button class="b95" data-ab="off" ${on(!v.on)}>Off</button><br>${!v.on ? 'You pick the blends yourself.' : own ? `Tonight is your own choice (<b>${tonight()}</b>). Tomorrow he picks again. <button class="b95" data-ab="on">Let him pick tonight too</button>` : `Tonight: <b>${tonight()}</b>. What clients want and he leaves out, he mixes on another night. Pick a blend below and tonight is yours.`}</div>`;
+  }
+  function foremanBind(body, rerender) { body.querySelectorAll('[data-ab]').forEach((b) => b.onclick = () => { const v = V(); v.on = b.dataset.ab === 'on'; v.own = 0; if (v.on) econ.foremanPick(); deps.save(); rerender(); }); }
+  // "Wat nu?": worth hiring once the clients want more blends than one night can hold and he costs no more than a third of the money
+  const foremanAdvice = () => (!V().hired && abOpen() && (state.money || 0) >= AB_COST * 3 && Object.values(econ.wants()).filter((k) => k > econ.dayKg() * 0.05).length >= 3 ? { name: AB, cost: AB_COST } : null);
+
   // what the Naknikim need for the blend they mix, for the nights until an order lands (ORDER_DAYS + 1)
   const have = (id) => econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0);
   const coming = (id) => econ.ensure().inbound.filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0) + econ.dockIn().filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0);
@@ -204,7 +233,7 @@ export function createStations(deps) {
   }
   function onDay() { // a new market day: wages, then Willem's morning round
     const r = R(), k = K();
-    const wage = (r.henk ? WAGE : 0) + (k.willem ? WAGE : 0); if (wage) deps.addMoney(-Math.min(wage, Math.max(0, state.money)));
+    const wage = (r.henk ? WAGE : 0) + (k.willem ? WAGE : 0) + (V().hired ? AB_WAGE : 0); if (wage) deps.addMoney(-Math.min(wage, Math.max(0, state.money)));
     if (k.pc && k.willem && k.on) shop('morning');
   }
 
@@ -219,6 +248,7 @@ export function createStations(deps) {
     const s = S();
     if (who === 'henk') { if (!s.repair.table) return 'Buy the repair table first (Equipment).'; if (s.repair.henk) return null; if (state.money < HENK_COST) return `Not enough Wilders (${fmt(HENK_COST)}).`; deps.addMoney(-HENK_COST, el); s.repair.henk = true; deps.toast(`${HENK.toUpperCase()} HIRED`, '"Where is my table? Ah. Nice." Buy broken machines on Kaasplaats: he fixes them while you watch.', 4); }
     if (who === 'willem') { if (!s.inkoop.pc) return 'Buy the inkoop computer for De Hal first (Equipment).'; if (s.inkoop.willem) return null; if (state.money < WILLEM_COST) return `Not enough Wilders (${fmt(WILLEM_COST)}).`; deps.addMoney(-WILLEM_COST, el); s.inkoop.willem = true; deps.toast(`${WILLEM.toUpperCase()} HIRED`, '"I will need a stapler." From tomorrow morning he buys the spices for whatever the Naknikim mix. Settings: the Inkoop program.', 5); }
+    if (who === 'ab') { const v = V(); if (v.hired) return null; if (!abOpen()) return `${AB} works for a ${RANKS[AB_RANK][1]} or better.`; if (state.money < AB_COST) return `Not enough Wilders (${fmt(AB_COST)}).`; deps.addMoney(-AB_COST, el); v.hired = v.on = true; v.own = 0; econ.foremanPick(); deps.toast(`${AB.toUpperCase()} HIRED`, `"Give me the chalk." From tonight he picks the blends. Tonight: ${tonight()}. You can overrule him in the Mengkamer.`, 5); }
     apply(); deps.save(); return null;
   }
   const card = (face, title, body, btn) => `<div class="well" style="margin-bottom:8px;overflow:hidden"><img src="${face}" style="float:left;width:64px;height:64px;margin:0 8px 4px 0;border:1px solid #808080">${title}<br>${body}<br>${btn}</div>`;
@@ -230,6 +260,7 @@ export function createStations(deps) {
   }
   function hireHTML() { // special hires at the top of the Uitzendbureau
     const s = S(); let h = '';
+    if (abOpen()) h += card(abFace, `<b>${AB}</b> · picks the blends`, `Looks at the shelves and at what the clients want, and sets the Mengkamer every night, so you don't have to. You can always overrule him. Hire ${fmt(AB_COST)}, wage ${fmt(AB_WAGE)} a market day.`, `<button class="b95" data-sthire="ab" ${s.voorman.hired || state.money < AB_COST ? 'disabled' : ''}>${s.voorman.hired ? 'Working for you' : `Hire (${fmt(AB_COST)})`}</button>`);
     if (repairOpen()) h += card(henkFace, `<b>${HENK}</b> · repairs`, `Fixes broken machines on the repair table, one at a time: a slicer in 20 seconds, a grill in 30. Hire ${fmt(HENK_COST)}, wage ${fmt(WAGE)} a market day.${s.repair.table ? '' : ' <b>Needs the repair table (Equipment).</b>'}`, `<button class="b95" data-sthire="henk" ${s.repair.henk || !s.repair.table || state.money < HENK_COST ? 'disabled' : ''}>${s.repair.henk ? 'Working for you' : `Hire (${fmt(HENK_COST)})`}</button>`);
     if (inkoopOpen()) h += card(willemFace, `<b>${WILLEM}</b> · buys your spices`, `Orders the spices for the blend the Naknikim mix, every morning, so you don't have to. Hire ${fmt(WILLEM_COST)}, wage ${fmt(WAGE)} a market day + ${Math.round(FEE * 100)}% on what he buys.${s.inkoop.pc ? '' : ` <b>Needs the inkoop computer in De Hal (Equipment).</b>`}`, `<button class="b95" data-sthire="willem" ${s.inkoop.willem || !s.inkoop.pc || state.money < WILLEM_COST ? 'disabled' : ''}>${s.inkoop.willem ? 'Working for you' : `Hire (${fmt(WILLEM_COST)})`}</button>`);
     return h;
@@ -242,6 +273,7 @@ export function createStations(deps) {
   // the game tells you when they're ready to be hired (called with the unlock banners, and when De Hal goes up)
   function announce() {
     const s = S(); s.told = s.told || {};
+    if (foremanAdvice() && !s.told.ab) { s.told.ab = 1; deps.save(); return { title: 'NEW: VOORMAN AB', text: `Tired of picking blends? Ab does it for you, every night. Hire him at the Uitzendbureau (${fmt(AB_COST)}).` }; }
     if (repairOpen() && !s.told.repair && !s.repair.table) { s.told.repair = 1; deps.save(); return { title: 'NEW: THE REPAIR TABLE', text: 'Werkplaats-chef Henk wants to work for you. Buy a repair table on the PC (Equipment), hire him at the Uitzendbureau, then buy broken machines on Kaasplaats: he fixes them in half a minute.' }; }
     if (inkoopOpen() && !s.told.inkoop && !s.inkoop.pc) { if (!hal()) { if (!s.told.inkoopHal) { s.told.inkoopHal = 1; deps.save(); return { title: 'WILLEM DE INKOPER', text: 'A Naknik who buys your spices for you, if you give him a desk. Build De Hal (De Loods), then buy the inkoop computer on the PC (Equipment).' }; } return null; }
       s.told.inkoop = 1; deps.save(); return { title: 'NEW: WILLEM DE INKOPER', text: 'Willem buys the spices for whatever the Naknikim mix, every morning. Buy the inkoop computer for De Hal on the PC (Equipment), then hire him at the Uitzendbureau.' }; }
@@ -253,6 +285,7 @@ export function createStations(deps) {
     const s = S();
     bench.visible = !!s.repair.table; henk.visible = !!(s.repair.table && s.repair.henk);
     benchSign.visible = bench.visible;
+    ab.visible = !!s.voorman.hired; if (ab.visible && !abSol) abSol = solid(AB_SPOT.x - 0.28, AB_SPOT.x + 0.28, AB_SPOT.z - 0.28, AB_SPOT.z + 0.28); if (abSol) abSol.off = !ab.visible;
     if (bench.visible && !benchSol) benchSol = solid(BENCH.x - 0.8, BENCH.x + 0.8, BENCH.z - 0.55, BENCH.z + 0.55);
     if (benchSol) benchSol.off = !bench.visible;
     desk.visible = !!(s.inkoop.pc && hal()); willem.visible = desk.visible && !!s.inkoop.willem;
@@ -261,7 +294,7 @@ export function createStations(deps) {
   }
   function update(dt) {
     const now = performance.now(), wall = Math.min(900, (now - last) / 1000); last = now; // wall-clock: the table keeps going during a raid
-    tickRepair(wall);
+    tickRepair(wall); if (ab.visible) deps.animate(ab, 0, dt);
     if (!bench.visible) return;
     const r = R(), j = ready() && r.q[0], busyNow = !!(j && j.left > 0);
     for (const [id, g] of Object.entries(onTable)) g.visible = !!j && id === j.id;
@@ -283,5 +316,5 @@ export function createStations(deps) {
     if (willem.visible) { deps.animate(willem, 0, dt); try { deps.sit(willem, 0.5); } catch (e) { /* standing figure */ } }
   }
   apply();
-  return { apply, update, onDay, announce, inkoopLine, inkoopHTML, inkoopBind, equipmentHTML, hireHTML, bind, ensure: S, repair: () => ({ ready, buy, secs }), shop, needs, HENK, WILLEM };
+  return { apply, update, onDay, announce, inkoopLine, inkoopHTML, inkoopBind, equipmentHTML, hireHTML, bind, foreman, foremanOwn, foremanHTML, foremanBind, foremanAdvice, AB_COST, ensure: S, repair: () => ({ ready, buy, secs }), shop, needs, HENK, WILLEM };
 }

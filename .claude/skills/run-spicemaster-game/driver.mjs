@@ -258,6 +258,7 @@ async function run(p, step) {
       for (let i = 0; i < 40; i++) {
         const t = await p.evaluate((go) => {
           const vc = document.getElementById('vhcard'); if (vc && vc.style.display === 'flex') { const g = vc.querySelector('[data-vcgo]'), k = vc.querySelector('.vc-k'), n = vc.querySelector('.vc-t'); (g || vc).click(); return { story: (g ? 'ending: ' : 'chapter: ') + (k ? k.textContent : '?') + ' · ' + (n ? n.textContent : '?'), open: vc.style.display === 'flex' }; }
+          const oc = document.getElementById('ochtend'); if (oc && oc.style.display === 'flex') { const n = oc.querySelectorAll('.oc-r').length; oc.querySelector('.go').click(); return oc.style.display === 'flex' ? { story: 'morning', open: true } : { name: `morning card (${n} lines)` }; } // js/ochtend.js: its 0.35 s guard, then one click
           const nc = document.getElementById('nieuwcard'); if (!nc || nc.style.display !== 'block') return null; const t = nc.querySelector('.nc-t'), b = nc.querySelector(go ? '.go' : '.later'); const name = t ? t.textContent : '?'; b.click(); return { name };
         }, arg === 'go');
         if (t && t.story) { if (t.open) { await sleep(500); continue; } seen.push(t.story); await dialogue(p); idle = await gameT(p); } // still open: its 0.6 s guard, try again

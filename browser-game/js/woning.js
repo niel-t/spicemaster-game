@@ -879,7 +879,7 @@ export function createWoning(deps) {
       }
     }
     if (inHome >= 0) rooms[inHome].fg.traverse((o) => { if (o.userData.spin) o.rotation.y += dt * 1.5; else if (o.userData.spinX) o.rotation.x += dt * 0.8; });
-    if ((perkT -= dt) <= 0) { perkT = 1; if (!picking && pending() > 0 && !deps.busy()) offerKnack(); }
+    if ((perkT -= dt) <= 0) { perkT = 1; if (!picking && pending() > 0 && !deps.busy() && (!deps.calm || deps.calm())) offerKnack(); }
   }
 
   // ================================================================== Kaasdows: the Woning tab
