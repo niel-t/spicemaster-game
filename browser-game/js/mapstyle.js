@@ -78,7 +78,7 @@ export function you(g, x, y, ang, D = 1, s = 1) {
 // a blue snelweg sign box (A10, S109) as on the Map of Kaasland
 export function shield(g, text, x, y, D = 1, size = 9) { g.font = `900 ${size * D}px Arial,sans-serif`; const w = g.measureText(text).width + 9 * D, h = (size + 6) * D; g.fillStyle = '#fff'; g.fillRect(x - w / 2 - 1.4 * D, y - h / 2 - 1.4 * D, w + 2.8 * D, h + 2.8 * D); g.fillStyle = '#1f4fa0'; g.fillRect(x - w / 2, y - h / 2, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 0.5 * D); g.textBaseline = 'alphabetic'; }
 // the solids that read as buildings on a map (not lamp posts, not the huge invisible bounds)
-export const isBuilding = (q) => { if (q.off) return false; const w = q.maxx - q.minx, d = q.maxz - q.minz; return !((w < 1.6 && d < 1.6) || w > 400 || d > 400); };
+export const isBuilding = (q) => { if (q.off || q.tram) return false; const w = q.maxx - q.minx, d = q.maxz - q.minz; return !((w < 1.6 && d < 1.6) || w > 400 || d > 400); };
 // a big collision box (a whole bouwblok or a row of houses in js/wijk.js / main.js) drawn as the city map draws it:
 // separate houses of 4 to 7 m along every edge, and a green binnentuin with trees in the middle of a deep block
 const hsh = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
@@ -99,6 +99,9 @@ export function block(g, x0, z0, w, d, style, px) {
 // ---- a whole quarter from its street plan (js/stadsplan.js planOf), in the plan's own metres: the caller has translated and
 // scaled the context so one unit is one metre. The Map of Kaasland paints every quarter with this (small, in the city picture,
 // and again large for when you zoom in), so the map shows the streets that are really built. px: metres per pixel.
+// a tram line in the middle of a street: t = { x0, x1, z: [the middle of each track] }
+export function tramLine(g, t, px) { const z0 = Math.min(...t.z) - 1.4, z1 = Math.max(...t.z) + 1.4; g.fillStyle = PAL.path; g.fillRect(t.x0, z0, t.x1 - t.x0, z1 - z0); g.fillStyle = '#8a8f96';
+  for (const z of t.z) for (const s of px < 0.3 ? [-0.72, 0.72] : [0]) g.fillRect(t.x0, z + s - Math.max(0.12, px * 0.35), t.x1 - t.x0, Math.max(0.24, px * 0.7)); }
 export function paintQuarter(g, P, px, o = {}) {
   const st = P.style, b = P.box, m = o.margin ?? 3;
   g.fillStyle = PAL.ground[st] || PAL.ground.start; g.fillRect(b.x0 - m, b.z0 - m, b.x1 - b.x0 + 2 * m, b.z1 - b.z0 + 2 * m);
@@ -112,8 +115,9 @@ export function paintQuarter(g, P, px, o = {}) {
     else { g.fillStyle = 'rgba(70,52,34,.24)'; g.beginPath(); g.arc(cx + 0.6, cz + 0.8, 4.4, 0, 7); g.fill(); g.fillStyle = '#2e6a48'; g.beginPath(); g.arc(cx, cz, 4.4, 0, 7); g.fill(); g.fillStyle = '#d8b040'; g.beginPath(); g.arc(cx, cz, 0.9, 0, 7); g.fill(); } } // the muziektent
   for (const r of P.roads) road(g, r, px, r.main); for (const r of P.roads) roadTop(g, r, r.main);
   for (const r of P.bridges || []) bridge(g, r, px);
-  // the middle line of the long streets, and the rotondes
-  g.fillStyle = 'rgba(255,255,255,.9)'; for (const r of P.roads) if (!r.cross && px < 0.6) for (let x = r.x0 + 2; x < r.x1; x += 6) g.fillRect(x, (r.z0 + r.z1) / 2 - 0.1, 3, 0.2);
+  // the tram bed of Oude Kaaswijk with its two tracks (js/tram.js), the middle line of the other long streets, and the rotondes
+  for (const t of P.tram || []) tramLine(g, t, px);
+  g.fillStyle = 'rgba(255,255,255,.9)'; for (const r of P.roads) if (!r.cross && !P.tram && px < 0.6) for (let x = r.x0 + 2; x < r.x1; x += 6) g.fillRect(x, (r.z0 + r.z1) / 2 - 0.1, 3, 0.2);
   for (const c of P.rings || []) { g.fillStyle = PAL.streetCase; g.beginPath(); g.arc(c.x, c.z, 9.6, 0, 7); g.fill(); g.fillStyle = PAL.street; g.beginPath(); g.arc(c.x, c.z, 9, 0, 7); g.fill(); g.fillStyle = PAL.parkEdge; g.beginPath(); g.arc(c.x, c.z, 4.6, 0, 7); g.fill(); g.fillStyle = PAL.park; g.beginPath(); g.arc(c.x, c.z, 4, 0, 7); g.fill(); }
   if (P.parking) { const q = P.parking; g.fillStyle = PAL.street; g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); }
   for (const r of P.rows) { if (r.store) { house(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, '#d9c08a', px); continue; } row(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, true, st, px); }

@@ -10,6 +10,7 @@
 // The top-down drive, the missions and the saves are untouched: this only adds street.
 
 import { buildRotondes, buildGiveWays, DIMS } from './rotonde.js';
+import { createSurface, bayStrip, baysOf, bayIn } from './kruising.js'; // (2026-12-25) the kerb goes round the corner into every dwarsstraat, the bays stop short of it
 import { build as buildLandmark, LANDMARKS, KOMIJN_LANDMARKS } from './landmarks.js';
 import { tileMesh } from './tilesplit.js';
 
@@ -69,17 +70,20 @@ export function createRoam(deps) {
     const p = new THREE.Mesh(geo, m); p.rotation.x = -Math.PI / 2; if (alongZ) p.rotation.z = Math.PI / 2; p.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); p.receiveShadow = true; g.add(p); return p;
   };
   const cut = (a, b, half, min = 3, at = CROSS) => { let out = [[a, b]]; for (const X of at) out = out.flatMap(([p, q]) => (X + half <= p || X - half >= q ? [[p, q]] : [[p, X - half], [X + half, q]])); return out.filter(([p, q]) => q - p > min); };
-  const kerbCut = (a, b, south) => { let out = cut(a, b, DIMS.komijn.rf, 0.5, KRING); if (south) out = out.flatMap(([p, q]) => cut(p, q, 2.6, 0.5, CROSS.filter((X) => !KRING.includes(X)))); return out; }; // the north kerb opens only at a rotonde; the south one at every dwarsstraat
+  const KTEE = CROSS.filter((X) => !KRING.includes(X)), CR = 1.5; // the plain T-junctions of the Komijnstraat, and the radius of the corners of these narrow streets
   function backSteps(S, c) {
     const { a, b, seed } = c, L = b - a, cx = (a + b) / 2, low = deps.low, ST = deps.ST, W = 0xf4f2ec;
     S.push(() => { // the Komijnstraat itself: tarmac, a parking strip on the north side, klinker pavements
       const g = new THREE.Group(), K = deps.kit(), T = deps.kit();
       flat(g, a, b, -130, -70, deps.groundMat, 0);
-      flat(g, a, b, BZ.road, BZ.pS, ST.road, 0.02); flat(g, a, b, BZ.bay, BZ.road, ST.bay, 0.022); flat(g, a, b, BZ.pN, BZ.bay, ST.paveN, 0.012); flat(g, a, b, BZ.pS, BZ.wall, ST.paveN, 0.012);
-      for (const z of [BZ.bay - 0.1, BZ.pS + 0.1]) for (const [p, q2] of kerbCut(a, b, z > BZ.road)) { const q = new THREE.Mesh(new THREE.BoxGeometry(q2 - p, 0.16, 0.18), deps.kerbMat); q.position.set((p + q2) / 2, 0.08, z); q.receiveShadow = true; g.add(q); }
-      for (let x = a + 2; x < b; x += 4) if (KRING.every((X) => Math.abs(x - X) > DIMS.komijn.rf + 1)) K.box(2, 0.01, 0.12, W, x, 0.035, (BZ.road + BZ.pS) / 2);
-      for (const [p, q] of cut(a, b, DIMS.komijn.rf, 0.5, KRING)) K.box(q - p, 0.01, 0.1, W, (p + q) / 2, 0.032, BZ.road);
-      for (let x = a; x < b; x += 5.6) if (KRING.every((X) => Math.abs(x - X) > DIMS.komijn.rf + 1)) K.box(0.1, 0.01, 1.9, W, x, 0.032, (BZ.bay + BZ.road) / 2);
+      flat(g, a, b, BZ.road, BZ.pS, ST.road, 0.02); flat(g, a, b, BZ.pN, BZ.bay, ST.paveN, 0.012); flat(g, a, b, BZ.pS, BZ.wall, ST.paveN, 0.012);
+      const F = createSurface(THREE, undefined, low), segs = baysOf(a, b, a, KTEE), rf = DIMS.komijn.rf; // both kerbs open at a rotonde; opposite a T-junction the bays make way for pavement, and the south kerb goes round its corners
+      for (const [p, q] of cut(a, b, rf, 0.05, KRING)) { const at = segs.map(([u, v]) => [Math.max(u, p), Math.min(v, q)]).filter(([u, v]) => v - u > 0.05); bayStrip(F, p, q, BZ.road, BZ.bay, at); for (const [u, v] of cut(p, q, 2.5 + CR, 0.05, KTEE)) F.kerb([[u, BZ.pS + 0.09], [v, BZ.pS + 0.09]]); }
+      for (const X of KRING) F.rect('bay', Math.max(a, X - rf), Math.min(b, X + rf), BZ.bay, BZ.road, 0.022);
+      F.build(g, { bay: ST.bay, road: ST.road, pave: ST.paveN, kerb: deps.kerbMat });
+      for (let x = a + 2; x < b; x += 4) if (KRING.every((X) => Math.abs(x - X) > rf + 1) && KTEE.every((X) => Math.abs(x - X) > 5)) K.box(2, 0.01, 0.12, W, x, 0.035, (BZ.road + BZ.pS) / 2);
+      for (const [p, q] of segs.flatMap(([u, v]) => cut(u, v, rf, 0.5, KRING))) K.box(q - p, 0.01, 0.1, W, (p + q) / 2, 0.032, BZ.road);
+      for (let x = a; x < b; x += 5.6) if (KRING.every((X) => Math.abs(x - X) > rf + 1) && segs.some(([u, v]) => x > u - 0.05 && x < v + 0.05)) K.box(0.1, 0.01, 1.9, W, x, 0.032, (BZ.bay + BZ.road) / 2);
       const km = K.build(); if (km) g.add(km);
       { const pts = []; for (let x = a + 9; x < b; x += 18) if (CROSS.every((X) => Math.abs(x - X) > 10)) pts.push([x, BZ.bay + 0.6]); deps.lampPool(pts, g); } // light under the lamps at night
       scene.add(g);
@@ -124,8 +128,10 @@ export function createRoam(deps) {
     const ST = deps.ST, z0 = BZ.wall, z1 = -15.5;
     S.push(() => { // a dwarsstraat: one lane of klinkers between two narrow pavements, from the kade to the Komijnstraat
       const g = new THREE.Group(), K = deps.kit();
-      flat(g, X - 2.5, X + 2.5, BZ.pS, deps.RC - 5.0, ST.road, 0.024, true); // (2026-12-07: tarmac like the rest of the city, not klinkers)
-      for (const s of [-1, 1]) { flat(g, X + s * 3.25 - 0.75, X + s * 3.25 + 0.75, z0, -7, ST.paveN, 0.014, true); const q = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, -7 - z0), deps.kerbMat); q.position.set(X + s * 2.5, 0.08, (z0 - 7) / 2); g.add(q); }
+      const F = createSurface(THREE, undefined, low), tee = !KRING.includes(X); // (2026-12-25) from the lanes of the kade to the lanes of the Komijnstraat, the kerbs round the corners at either end
+      F.rect('road', X - 2.5, X + 2.5, BZ.pS - (tee ? 0.4 : 0), deps.RC - 2.6, 0.024, { alongZ: true }); // (2026-12-07: tarmac like the rest of the city, not klinkers)
+      for (const s of [-1, 1]) { flat(g, X + s * 3.25 - 0.75, X + s * 3.25 + 0.75, z0, -7, ST.paveN, 0.014, true); F.kerb([...(tee ? F.bend('road', X + s * 2.5, BZ.pS, s, 1, 0.027, CR) : [[X + s * 2.59, z0]]), [X + s * 2.59, -7]]); }
+      F.build(g, { road: ST.road, kerb: deps.kerbMat }); buildGiveWays(deps, [{ x: X, z: deps.RC, a: 'n', u: 3.35, hw: 2.5, r: true }], g); // whoever comes out of the dwarsstraat waits for the kade
       for (let z = z0 + 6; z < -9; z += 14) deps.lamp(X - 3.3, z, K);
       for (let z = z0 + 2; z < -8; z += 2.6) deps.bollard(X + 2.75, z, K);
       const km = K.build(); if (km) g.add(km); scene.add(g);
@@ -136,7 +142,7 @@ export function createRoam(deps) {
     S.push(() => { // the rotonde where it meets the Komijnstraat, the plein behind it and what stands there
       const g = new THREE.Group(), kind = KOMIJN_LANDMARKS[String(X)], LM = LANDMARKS[kind], zf = BZ.pN - 2.2; scene.add(g);
       if (KRING.includes(X)) buildRotondes(deps, [{ x: X, z: ROT_Z, arms: ['e', 'w', 's'], art: ['tulips', 'xxx', 'tree', 'tulips', 'xxx'][CROSS.indexOf(X)] }], DIMS.komijn, g);
-      else buildGiveWays(deps, [{ x: X, z: (BZ.road + BZ.pS) / 2, a: 's', u: (BZ.pS - BZ.road) / 2 + 0.35, hw: 2.5 }], g);
+      else buildGiveWays(deps, [{ x: X, z: (BZ.road + BZ.pS) / 2, a: 's', u: (BZ.pS - BZ.road) / 2 + 0.35, hw: 2.5, r: true }], g);
       flat(g, X - ROT_GAP, X + ROT_GAP, zf - 7, BZ.pN, ST.paveN, 0.011);
       const KP = deps.kit(), TP = deps.kit(); for (const s of [-1, 1]) deps.tree(X + s * 11.6, BZ.pN - 2.5, 0.8, TP);
       const pm = KP.build(), tm = TP.build(); if (pm) g.add(pm); if (tm) { tm.castShadow = !low; g.add(tm); }
@@ -193,7 +199,7 @@ export function createRoam(deps) {
     for (const h of south) { S.push(() => deps.house(h.x, deps.SROW + SZoff, h.w, 8, 9 + ((h.k + c.seed) % 4), Math.PI, h.k + c.seed + 3, c.far[h.k] || null)); if (c.far[h.k]) S.push(() => venueAt(c.town, c.far[h.k], h.x - (h.w * 0.9 / 2 - 0.72), deps.FAR.front - 0.7, -1)); }
     if (!low) { let x = c.a, i = 0; while (x < c.b) { const w = 5 + (i % 3), xx = x, ii = i; if (CROSS.every((X) => Math.abs(xx + w / 2 - X) > 13 + w / 2)) S.push(() => { deps.house(xx + w / 2, -25.5, w, 9, 10 + (ii % 4) * 1.2, 0, ii + c.seed, null, { simple: true }); }); x += w; i++; } }
     { // parked cars, thinner than on the home street; one car a step (all in one step was a 120 ms frame walking into a buurt)
-      let k = c.seed; for (let x = c.a + 2.8; x < c.b - 3; x += 5.6) for (const z of [deps.RC - 4, deps.RC + 4]) { k++; if ((k * 7) % (low ? 5 : 3) !== 0 || Math.abs(x - c.door.x) < 3.5 || (z < deps.RC && CROSS.some((X) => Math.abs(x - X) < 6))) continue; /* not across the mouth of a dwarsstraat */ const kk = k, xx = x; S.push(() => deps.car(xx, z, null, (kk % 2) * Math.PI, true)); }
+      const segs = baysOf(c.a, c.b, c.a, CROSS); let k = c.seed; for (let x = c.a + 2.8; x < c.b - 3; x += 5.6) for (const z of [deps.RC - 4, deps.RC + 4]) { k++; if ((k * 7) % (low ? 5 : 3) !== 0 || Math.abs(x - c.door.x) < 3.5 || !bayIn(segs, x)) continue; /* not in or opposite a dwarsstraat */ const kk = k, xx = x; S.push(() => deps.car(xx, z, null, (kk % 2) * Math.PI, true)); }
     }
     if (c.end) S.push(() => { // where the street stops for now: roadworks
       const x = c.end > 0 ? c.b - 3 : c.a + 3, K = deps.kit();

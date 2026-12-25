@@ -173,7 +173,7 @@ export const CART_SIGN = { sand: 'FALAFEL', docks: 'ROTI · BARA · POM', nosh: 
 export const BANNER = { sand: [['AHLAN WA SAHLAN', 46], ['أهلاً وسهلاً · WELKOM', 40]], docks: [['BON BINI · FA YU DE?', 44], ['WELKOM IN DE DOKKEN', 34]], nosh: [['WELKOM IN NOORD', 46], ['fiets · deel · ademhaal', 30]], lampas: [['WELKOM IN DE OUDE KAASWIJK', 40], ['sinds 1275 · gezellig', 30]] };
 const BANNER_COL = { sand: ['#1f4a5a', '#f2d68a'], docks: ['#377e3f', '#f4f2ec'], nosh: ['#f4ece0', '#2a2a2a'], lampas: ['#ae1c28', '#f4f2ec'] };
 
-function stretchStrings(d, key, K, Gl, x, z0, z1, k) {
+function stretchStrings(d, key, K, Gl, x, z0, z1, k, up = 0) { // up: higher, over the wires of the tram
   const { THREE, low } = d, L = LOOK[key]; if (!L) return; const n = low ? 14 : 20;
   if (L.strings === 'ramadan') { // warm lampjes, and every third one a gold crescent, a star or a lantern
     string(K, x, z0, z1, 5.7, 0.7, n, (t, sx, y, z, i) => { if (i === 0 || i === n) return; Gl.geo(sphere(THREE), 0xffe0a0, sx, y - 0.05, z, 0, 0, 0, 0.075, 0.075, 0.075);
@@ -186,7 +186,7 @@ function stretchStrings(d, key, K, Gl, x, z0, z1, k) {
     const nn = low ? 8 : 12; for (const dx of [-2.2, 2.2]) { string(K, x + dx, z0, z1, 5.4 + dx * 0.05, 1.0, nn, () => {}, 0x1a1a1a);
     for (let i = 1; i < nn; i++) { const t = i / nn, z = z0 + (z1 - z0) * t, y = 5.4 + dx * 0.05 - Math.sin(t * Math.PI) * 1.0; K.box(0.025, 0.14, 0.025, 0x1a1a1a, x + dx, y - 0.07, z); Gl.geo(sphere(THREE), 0xffd890, x + dx, y - 0.24, z, 0, 0, 0, 0.12, 0.15, 0.12); } } }
   else if (L.strings === 'nl') { const P = [C.nlR, C.nlW, C.nlB, C.oranje];
-    string(K, x, z0, z1, 5.6, 0.6, n, (t, sx, y, z, i) => { if (i < n) pennant(THREE, K, P[i % 4], sx, y, z + (z1 - z0) / n / 2, i); }); }
+    string(K, x, z0, z1, 5.6 + up, 0.6, n, (t, sx, y, z, i) => { if (i < n) pennant(THREE, K, P[i % 4], sx, y, z + (z1 - z0) / n / 2, i); }); }
 }
 // what hangs on one house front (x, w) at facade z F (dir: which way the front faces), h its height; r a seeded random
 function facade(d, key, K, Gl, x, w, F, dir, h, shop, r, NK) {
@@ -226,24 +226,24 @@ function stoepje(d, key, K, x, F, dir, r) {
 export function dressTown(d, key, P) {
   const { THREE, scene, low } = d; if (!LOOK[key]) return;
   blobGeoS = blob(THREE);
-  const { O, SZ, RW, PV, X0, X1, XS, rot, fronts } = P, clearX = (x, m) => XS.every((X) => Math.abs(x - X) > m) && rot.every((X) => Math.abs(x - X) > m + 7);
+  const { O, SZ, RW, PV, X0, X1, XS, rot, fronts } = P, HF = RW + PV /* the house fronts, from the middle of the street */, up = P.wire ? 1.5 : 0, clearX = (x, m) => XS.every((X) => Math.abs(x - X) > m) && rot.every((X) => Math.abs(x - X) > m + 7);
   for (let sa = X0; sa < X1; sa += 40) {
     const K = d.kit(), Gl = d.kit(), NK = key === 'nosh' ? d.kit() : null, inS = (x) => x >= sa && x < sa + 40, r = rng(sa * 7 + 13 + key.length * 101);
-    // over the streets: midway between two lamps (they stand every 18 m from X0 + 9), every other gap on a phone
-    SZ.forEach((zs, si) => { for (let x = X0 + 13.5, k = si; x < X1 - 4; x += low ? 18 : 9, k++) if (inS(x) && clearX(x, 9)) { // 4.5 m off the lamps (every 18 m from X0 + 9)
-      const pl = P.plein && P.plein(x, zs), za = pl === 'n' ? zs - RW - 0.6 : zs - 6.3, zb = pl === 's' ? zs + RW + 0.6 : zs + 6.3; // the plein side has no houses: the string ends on a pole at the kerb
-      if (pl) K.cyl(0.05, 0.07, 5.8, 0xf4f2ec, O.x + x, 2.9, O.z + (pl === 'n' ? za : zb), 6);
-      stretchStrings(d, key, K, Gl, O.x + x, O.z + za, O.z + zb, k); } });
+    // over the streets: midway between two lamps (js/wijk.js LAMPX, four to a block) and halfway to them, every other gap on a phone
+    SZ.forEach((zs, si) => { let k = si; for (const x of XS.slice(0, -1).flatMap((X) => (low ? [21.5, 39.5, 56] : [17, 26, 35, 44, 52.5, 59.5]).map((q) => X + q))) if (k++, inS(x) && clearX(x, 9)) { // 4 m or more off the lamps
+      const pl = P.plein && P.plein(x, zs), za = pl === 'n' ? zs - RW - 0.6 : zs - HF + 0.2, zb = pl === 's' ? zs + RW + 0.6 : zs + HF - 0.2; // the plein side has no houses: the string ends on a pole at the kerb
+      if (pl) K.cyl(0.05, 0.07, 5.8 + up, 0xf4f2ec, O.x + x, 2.9 + up / 2, O.z + (pl === 'n' ? za : zb), 6);
+      stretchStrings(d, key, K, Gl, O.x + x, O.z + za, O.z + zb, k, up); } });
     // the house fronts on the north side of each street (the ones that face the camera)
-    for (const f of fronts) { if (!inS(f.x)) continue; const rr = rng(Math.round(f.x * 13 + f.zs * 7) + key.length), Fz = O.z + f.zs - 6.5;
+    for (const f of fronts) { if (!inS(f.x)) continue; const rr = rng(Math.round(f.x * 13 + f.zs * 7) + key.length), Fz = O.z + f.zs - HF;
       facade(d, key, K, Gl, O.x + f.x, f.w, Fz, 1, f.h, f.shop, rr, NK);
       if (!f.shop && !low && f.w >= 4.5 && rr() < 0.75) { const px = O.x + f.x + (rr() - 0.5) * (f.w - 2.4), got = stoepje(d, key, K, px, Fz, 1, rr); if (got) d.solid(px - got[0], px + got[0], Fz, Fz + 0.2 + got[1] * 2); } }
     const km = K.build(), gm = Gl.build(basic(THREE)), nm = NK && NK.build(neonMat(THREE)); if (km) { km.castShadow = !low; scene.add(km); } if (gm) { gm.castShadow = false; scene.add(gm); } if (nm) { nm.castShadow = false; nm.receiveShadow = false; nm.renderOrder = 4; scene.add(nm); }
   }
   // the welcome banner, on the facade at the start of the first street (past the afrit)
   const b = BANNER[key], bc = BANNER_COL[key], fb = fronts.find((f) => f.zs === SZ[0] && f.x > 14 && f.w >= 5);
-  if (b && fb && d.signTex) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.1), d.lam({ map: d.signTex(b.map(([t, size]) => ({ t, size })), bc[0], bc[1], 640, 136) })); m.position.set(O.x + fb.x, 5.6, O.z + SZ[0] - 6.5 + 0.12); scene.add(m);
-    const K = d.kit(); for (const s of [-1, 1]) K.box(0.06, 0.06, 0.2, 0x2a2c30, O.x + fb.x + s * 2.5, 6.15, O.z + SZ[0] - 6.4); const km = K.build(); if (km) scene.add(km); }
+  if (b && fb && d.signTex) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.1), d.lam({ map: d.signTex(b.map(([t, size]) => ({ t, size })), bc[0], bc[1], 640, 136) })); m.position.set(O.x + fb.x, 5.6, O.z + SZ[0] - HF + 0.12); scene.add(m);
+    const K = d.kit(); for (const s of [-1, 1]) K.box(0.06, 0.06, 0.2, 0x2a2c30, O.x + fb.x + s * 2.5, 6.15, O.z + SZ[0] - HF + 0.1); const km = K.build(); if (km) scene.add(km); }
 }
 
 // ---------------------------------------------------------------- the middle of the plein (js/wijk.js): K the plein's kit, cx/cz its centre
