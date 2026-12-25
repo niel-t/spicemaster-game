@@ -266,7 +266,7 @@ function pollPad(dt) {
   if (edge(5)) press('KeyM');
   if (edge(8) && (inM || !padSkip())) press(inM ? 'Backspace' : 'KeyT'); // Back: a mission's restart; on the street the Shmokia
   if (edge(9)) setPaused(true);
-  if (edge(1)) press(live && tk && tk.park ? 'KeyB' : live && tk && tk.plate ? 'KeyH' : 'Escape'); // B: the parking app while the meter runs, else a spare plate, else back
+  if (edge(1)) press(live && tk && tk.park ? 'KeyB' : live && tk && tk.plate ? 'KeyH' : !inM && ctx.parkAsk && ctx.parkAsk() ? 'KeyB' : 'Escape'); // B: the parking app while the meter runs (on the street too, js/parkeren.js), else a spare plate, else back
   if (edge(11) && inM) press('KeyV'); // R3: night vision
   if (edge(14)) press('Digit1'); if (edge(12)) press('Digit2'); if (edge(15)) press('Digit3'); if (edge(13)) press('KeyI');
   if (!inM && Math.abs(ry) > 0.5 && rm > 0.5 && Math.abs(ry) > Math.abs(rx)) { if ((PAD.zoomT -= dt) <= 0) { PAD.zoomT = 0.18; dispatchEvent(new WheelEvent('wheel', { deltaY: ry > 0 ? 100 : -100 })); } } else PAD.zoomT = 0; // the street: the right stick zooms (the mouse wheel's steps)

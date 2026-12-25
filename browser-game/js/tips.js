@@ -57,6 +57,9 @@ export const TIPS = {
   wear: ['Slijtage', 'Bro, hear that knock? Every drive wears the Oofmobiel, and crashes wear it fast. Past 60% it rattles and loses speed. Mo fixes it, cheaper with van insurance.'],
   clamp: ['Wheel clamp', 'Parked like a tourist, bro. The parking office wants the fine <i>and</i> your open tickets. Mo cuts it off cheaper, but the tickets stay open.'],
   parking: ['Paid parking', 'Bro, that bay is <b>betaald parkeren</b>. The meter is cheap but it\'s right in front of their window. The app (<b>B</b>) costs a bit more. Skip it and the scan car writes you a ticket. Two open tickets and they clamp the van.'],
+  parkstreet: ['Betaald parkeren', 'Bro, those white lines cost money: <b>a few Wilders an hour</b>, nine to midnight. Press <b>B</b> when you get out and the app pays by itself until you drive off. Forget it, or park like a tourist, and the <b>scanauto</b> writes you a ticket. The lot behind the warehouse is free.'],
+  scanauto: ['De scanauto', 'See that little white car with the cameras? It scans every plate in the street. It drives slow, so you still have time to pay. And if it already got you... I heard the driver scares easy, and loket 9 sometimes <b>takes a fine back</b>. Not in front of the kids, bro.'],
+  boa: ['BOA', 'That is not police, bro. That is a <b>BOA</b>. He writes fines and he watches a lot of films. Pay him, talk to him, or run: he gets a stitch after five seconds. Don\'t hit him, then the <b>real</b> police come.'],
   inspector: ['Tax inspector', 'Van der Belasting. Pay, bribe, or offer him garlic sauce. A hidden compartment in the van keeps cash out of his sight.'],
 };
 const NOW = ['drive', 'dispute']; // about what Eddy is doing this minute: it goes before a tip already on screen (the dispute card is on the Dagrapport now, the Weather tip can wait)

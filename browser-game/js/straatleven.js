@@ -12,6 +12,8 @@
 // (2026-12-05) the drivers react to Eddy (js/verkeer.js): they brake when he cuts across or comes the wrong way, honk when
 // he blocks them and get angrier the longer it takes, steer round a van that isn't moving through the other lane when it
 // is free, answer his claxon and stop to gawk at a crash. honked(E) and crashed(x, z) are called by main.js.
+// (2026-12-25) guest(g): a car of somebody else's that drives along with the rest (the scan car, js/scanauto.js). It is never
+// dropped by itself: enter(c, x, z) puts it on the street nearest z, on its way to x; c.vmax is its speed, c.hold stops it.
 
 // (2026-12-06 rotonde revamp) giving way the Dutch way: a car coming up to a rotonde stops at the haaientanden for a walker on
 // the zebra, for a cyclist on the red fietspad ring (they have right of way), and for whoever is already on the ring coming
@@ -31,6 +33,19 @@ export function createStraatLeven(deps) {
     for (let i = 0; i < (deps.low ? 3 : 6); i++) { const g = trafficCar(deps.makeCar, rnd, 'wijk', { noFancy: i !== 4 }); g.visible = false; deps.scene.add(g); const c = { g, half: g.userData.half || 2.2, hw: (g.userData.width || 1.7) / 2 + 0.03, v: 0, dir: 1, s: null, sol: Object.assign(deps.solid(0, 0, 0, 0), { off: true }), on: false, off: 0, offT: 0, hz: 0.88 + (i % 5) * 0.06, R: fresh() };
       if (deps.bubble) { c.bub = deps.bubble(); g.add(c.bub); c.bub.position.set(0, 2.6, 0); } cars.push(c); }
     for (let i = 0; i < (deps.low ? 5 : 12); i++) { const police = i === 2; const p = deps.passerBy(140 + i * 3, police ? { police: true } : undefined); p.visible = false; folk.push({ p, v: police ? 1.0 : 1.0 + (i % 4) * 0.14, dir: 1, s: null, on: false, wait: 0, police }); } // one agent te voet on the district streets (js/ramming.js)
+    cars.push(...guests);
+  }
+  const guests = [];
+  function guest(g) { const c = { g, guest: true, half: g.userData.half || 2, hw: (g.userData.width || 1.7) / 2 + 0.03, v: 0, dir: 1, s: null, sol: Object.assign(deps.solid(0, 0, 0, 0), { off: true }), on: false, off: 0, offT: 0, hz: 1.1, vmax: 5, hold: false, bub: g.userData.bubble || null, R: fresh() }; guests.push(c); if (built) cars.push(c); return c; }
+  function enter(c, x, z) { // drive to (x, z) from out of sight; false when there is no room or no street there
+    if (!streets || !built) return false;
+    const mid = (s) => (s.lanes[0] + s.lanes[1]) / 2, s = streets.filter((q) => x > q.x0 && x < q.x1).sort((a, b) => Math.abs(mid(a) - z) - Math.abs(mid(b) - z))[0]; if (!s || Math.abs(mid(s) - z) > 11) return false;
+    const px = player.position.x, side = z < mid(s) ? -1 : 1, first = side < 0 ? -1 : 1; // the lane next to that kerb first (lanes[0] runs west), then the other one
+    for (const dir of [first, -first]) for (const far of [62, 50, 74, 40]) { const x1 = x - dir * far; if (x1 < s.x0 + 4 || x1 > s.x1 - 4 || Math.abs(x1 - px) < 36 || Math.abs(x1 - px) > 96) continue;
+      if (cars.some((o) => o !== c && o.on && o.s === s && o.dir === dir && Math.abs(o.g.position.x - x1) < 12)) continue;
+      if (s.free && !s.free(x1 - 6, x1 + 6)) continue;
+      c.s = s; c.dir = dir; c.on = true; c.z0 = s.lanes[dir > 0 ? 1 : 0]; c.g.position.set(x1, 0, c.z0); c.g.rotation.set(0, dir > 0 ? 0 : Math.PI, 0); c.g.visible = true; c.v = c.vmax; c.off = 0; c.hold = false; c.progX = undefined; c.stuckT = 0; c.R = fresh(); return true; }
+    return false;
   }
   const bikes = [];
   function buildBikes() { if (bikes.built) return; bikes.built = true; if (!deps.ringBike || deps.low) return;
@@ -40,7 +55,7 @@ export function createStraatLeven(deps) {
   const toot = (c, long, why = 'block') => { const E = deps.eddy(); return aiHorn(deps.beep, Math.hypot(c.g.position.x - E.x, c.g.position.z - E.z), long, c.hz, why); };
   function drop(e, isCar, anywhere) { // put it down on a street near Eddy, out of sight if it can be
     const px = player.position.x, pz = player.position.z;
-    if (streets.cap) { const L = isCar ? cars : folk, n = isCar ? streets.cap.cars : streets.cap.folk; let on = 0; for (const o of L) if (o !== e && o.on) on++; if (on >= n) { hide(e, isCar); return; } } // a town that wants fewer (js/wijk.js streets(): Almere)
+    if (streets.cap) { const L = isCar ? cars : folk, n = isCar ? streets.cap.cars : streets.cap.folk; let on = 0; for (const o of L) if (o !== e && o.on && !o.guest) on++; if (on >= n) { hide(e, isCar); return; } } // a town that wants fewer (js/wijk.js streets(): Almere)
     const near = streets.filter((s) => Math.abs((s.lanes[0] + s.lanes[1]) / 2 - pz) < 60), s = (near.length ? near : streets)[Math.floor(rnd() * (near.length || streets.length))];
     e.dir = rnd() < 0.5 ? 1 : -1;
     let x = anywhere ? px + (rnd() * 2 - 1) * 70 : px - e.dir * (46 + rnd() * 30); // ahead of the screen edge it will come in from
@@ -115,7 +130,7 @@ export function createStraatLeven(deps) {
   }
   // the same for the cars: deps.quarterCar(q, i) gives a car of the quarter's own, or null to keep the usual one
   function fleet(q) {
-    if (!cpools.base) cpools.base = cars.map((c) => c.g);
+    if (!cpools.base) cpools.base = cars.filter((c) => !c.guest).map((c) => c.g);
     if (!q || !deps.quarterCar) return cpools.base;
     if (!cpools[q]) cpools[q] = cpools.base.map((g0, i) => { const g = deps.quarterCar(q, i); if (!g) return g0; g.visible = false; deps.scene.add(g); return g; });
     return cpools[q];
@@ -127,16 +142,16 @@ export function createStraatLeven(deps) {
     for (const c of cars) hide(c, true); for (const f of folk) hide(f, false);
     const q = streets && streets.quarter && deps.quarterFolk ? streets.quarter : null;
     if (q !== quarter) { const ps = dress(q); let k = 0; for (const f of folk) if (!f.police) { f.p.visible = false; f.p = ps[k++]; }
-      const gs = fleet(q); cars.forEach((c, i) => { const g = gs[i]; if (g === c.g) return; c.g.visible = false; g.visible = false; c.g = g; c.half = g.userData.half || 2.2; c.hw = (g.userData.width || 1.7) / 2 + 0.03; if (c.bub) { g.add(c.bub); c.bub.position.set(0, 2.6, 0); } });
+      const gs = fleet(q); cars.forEach((c, i) => { const g = gs[i]; if (c.guest || g === c.g) return; c.g.visible = false; g.visible = false; c.g = g; c.half = g.userData.half || 2.2; c.hw = (g.userData.width || 1.7) / 2 + 0.03; if (c.bub) { g.add(c.bub); c.bub.position.set(0, 2.6, 0); } });
       quarter = q; }
-    if (streets) { for (const c of cars) drop(c, true, true); for (const f of folk) drop(f, false, true); }
+    if (streets) { for (const c of cars) if (!c.guest) drop(c, true, true); for (const f of folk) drop(f, false, true); }
   }
   function update(dt) {
     if (!streets || !built) return;
     updateBikes(dt);
     const E = deps.eddy(), px = player.position.x, pz = player.position.z, BL = deps.blockers ? deps.blockers() : []; // BL: cars standing in the road (main.js roadCars)
     for (const c of cars) {
-      if (!c.on) { c.wait = (c.wait || 0) - dt; if (c.wait <= 0) drop(c, true); continue; }
+      if (!c.on) { if (c.guest) continue; c.wait = (c.wait || 0) - dt; if (c.wait <= 0) drop(c, true); continue; }
       const p = c.g.position, R = c.R; R.sayT -= dt; R.honkT -= dt; R.hornT -= dt; R.warnT -= dt; R.nmT -= dt; R.rubber -= dt; R.hurry -= dt;
       // brake for Eddy (on foot or at the wheel), for the car in front, and for one coming the other way in our lane (a car
       // steering round something); who holds us up decides whether we honk at Eddy
@@ -148,7 +163,7 @@ export function createStraatLeven(deps) {
       if (cf.d < Infinity) { gap = Math.min(gap, cf.d - c.half - 2.5); if (R.warnT <= 0) { R.warnT = 3; if (cf.ghost || cf.d < 10) toot(c, cf.ghost, cf.ghost ? 'near' : 'cut'); shout(c, cf.ghost ? LINES.ghost : LINES.cut); } }
       // a near miss: Eddy's van flashing past a hand's width away
       if (E.car && Math.abs(E.v) > 7 && R.nmT <= 0 && Math.abs(E.x - p.x) < c.half + 2.6 && Math.abs(E.z - p.z) < c.hw + 1.45 && Math.abs(E.z - p.z) > c.hw + 0.6) { R.nmT = 6; toot(c, false, 'near'); shout(c, LINES.nearMiss); }
-      const B = c.s.rings && c.s.ring ? bend(c.s.rings, p.x + c.dir * 4, c.z0, c.s.ring.car, c.s.ring.L) : null, top = B ? 4.6 : 7.5; // slow into the rotonde
+      const B = c.s.rings && c.s.ring ? bend(c.s.rings, p.x + c.dir * 4, c.z0, c.s.ring.car, c.s.ring.L) : null, top = Math.min(c.vmax ?? 7.5, B ? 4.6 : 7.5); // slow into the rotonde
       { const gw = c.shoved ? Infinity : giveWay(c, p); if (gw < gap) { gap = gw; byE = false; still = null; } } // and give way where the rules say so
       // held up: a short toot after a moment, then louder and ruder the longer it lasts (a stopped Eddy, his van in the road)
       if (byE && gap < 3.5 && c.v < 1.2 && !c.shoved) {
@@ -177,11 +192,11 @@ export function createStraatLeven(deps) {
       if (R.swerve && Math.abs(dOff) > 0.4) want = Math.min(want, 2.2); // ease out round it, not full speed sideways
       if (R.rubber > 0) want = Math.min(want, 1.2); // gawking at a crash
       if (R.hurry > 0 && gap > 4) want = Math.max(want, Math.min(B ? 6 : 11, top + 3)); // Eddy honked: "jaha, ik ga al"
-      if (E.car && gap >= 9 && !c.shoved && -dE > 0 && -dE < 18 && Math.abs(E.z - p.z) < 1.7 && Math.sin(E.h) * c.dir > 0.7) { want = Math.max(want, Math.min(B ? 7 : 15, Math.abs(E.v) + 2)); c.hurry = 1; } else c.hurry = 0; // Eddy's van on our bumper (playtest 2026-11-30): speed up, don't get shoved down the street
+      if (E.car && gap >= 9 && !c.shoved && -dE > 0 && -dE < 18 && Math.abs(E.z - p.z) < 1.7 && Math.sin(E.h) * c.dir > 0.7) { want = Math.max(want, Math.min(B ? 7 : 15, Math.abs(E.v) + 2)); c.hurry = 1; } else c.hurry = 0; if (c.hold) want = 0; // Eddy's van on our bumper (playtest 2026-11-30): speed up, don't get shoved down the street
       { const v0 = c.v; c.v += (want - c.v) * Math.min(1, dt * (want < c.v ? (cf.d < Infinity ? 9 : 5) : c.hurry || R.hurry > 0 ? 3.5 : 1.6)); const a = (c.v - v0) / Math.max(dt, 1e-3); c.pitch = (c.pitch || 0) + (Math.max(-0.06, Math.min(0.03, a * 0.005)) - (c.pitch || 0)) * Math.min(1, dt * 8); }
       p.x += c.dir * c.v * dt;
       // (playtest 2026-12-10 D1) the safety net: 12 s without getting anywhere and out of sight (40 s in sight, unless it is waiting for Eddy): gone, and put down again elsewhere
-      if (c.progX === undefined || c.shoved || Math.abs(p.x - c.progX) > 1.5) { c.progX = p.x; c.stuckT = 0; } else c.stuckT += dt;
+      if (c.progX === undefined || c.shoved || c.hold || Math.abs(p.x - c.progX) > 1.5) { c.progX = p.x; c.stuckT = 0; } else c.stuckT += dt;
       if (c.stuckT > 12 && (Math.hypot(p.x - px, p.z - pz) > 40 || (c.stuckT > 40 && !byE))) { hide(c, true); continue; }
       if (!c.shoved) { const b = c.s.rings && c.s.ring ? bend(c.s.rings, p.x, c.z0, c.s.ring.car, c.s.ring.L) : null, lat = Math.abs(dOff) > 0.02 && c.v > 0.3 ? Math.sign(dOff) * Math.min(1.9, Math.abs(dOff) * 4) : 0;
         p.z = (b ? b.z : c.z0) + c.off; c.g.rotation.y = Math.atan2(-(b ? b.slope : 0) * c.dir, c.dir) - c.dir * Math.atan2(lat, Math.max(c.v, 1.5)); c.g.rotation.z = c.pitch || 0; c.g.rotation.x = (b ? b.slope : 0) * 0.04; } // the body dips on the brakes, leans into the rotonde, and noses out round a stopped van
@@ -236,5 +251,5 @@ export function createStraatLeven(deps) {
     let n = 0; for (const f of folk) { if (!f.on || f.p.userData.down > 0 || f.p.userData.chasing) continue; const p = f.p.position; if (!near(p.x, p.z, x, z, 18)) continue;
       f.startle = 2.5 + Math.random() * 2; f.p.rotation.y = Math.atan2(x - p.x, z - p.z); if (deps.personSay && n++ < 2) deps.personSay(f.p, pick(LINES.gawk), '#9a9a9a'); }
   }
-  return { set, update, honked, crashed, get cars() { return cars; }, get folk() { return folk; }, get bikes() { return bikes; }, get on() { return !!streets; } };
+  return { set, update, honked, crashed, guest, enter, leave: (c) => { if (c.on) hide(c, true); }, get cars() { return cars; }, get folk() { return folk; }, get bikes() { return bikes; }, get on() { return !!streets; } };
 }
