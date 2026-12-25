@@ -703,17 +703,21 @@ export function createWoning(deps) {
   ghost.rotation.x = -Math.PI / 2; ghost.visible = false; ghost.renderOrder = 2;
   const hud = document.createElement('div'); hud.id = 'inrichten';
   hud.style.cssText = 'position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:72;display:none;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(236,242,246,.82));border:1px solid rgba(94,156,198,.85);box-shadow:0 4px 18px rgba(0,30,60,.28),inset 0 1px 0 #fff;color:#0d2c46;font:600 14px/1.3 Selawik,"Segoe UI",Arial,sans-serif;max-width:min(94vw,600px);flex-wrap:wrap;justify-content:center';
-  hud.innerHTML = '<b style="color:#a85a10;letter-spacing:.06em">INRICHTEN</b><span data-m="tip"></span><button class="b95" data-m="turn">Turn (R)</button><button class="b95" data-m="reset">Put it all back</button><button class="b95" data-m="done">Done (Esc)</button>';
+  hud.innerHTML = '<b style="color:#a85a10;letter-spacing:.06em">INRICHTEN</b><span data-m="tip"></span><button class="b95" data-m="turn">Turn (R)</button><button class="b95" data-m="back">Put back (Esc)</button><button class="b95" data-m="reset">Put it all back</button><button class="b95" data-m="done">Done (Esc)</button>';
   document.body.appendChild(hud);
   const hudTip = hud.querySelector('[data-m="tip"]');
   hud.querySelector('[data-m="turn"]').onclick = () => turnPiece(1);
+  hud.querySelector('[data-m="back"]').onclick = () => { if (mv && mv.carry) dropBack(); };
   hud.querySelector('[data-m="reset"]').onclick = () => resetRoom();
   hud.querySelector('[data-m="done"]').onclick = () => stopMove();
   const touchy = () => document.body.classList.contains('touch');
   function hudText() {
     if (!mv) return; const c = mv.carry, r = rooms[mv.tier], pc = c && r.pieces[c.key];
-    hudTip.textContent = c ? `${pieceName(c.key, mv.tier)}: walk to where it goes, ${touchy() ? 'tap' : 'E'} to put it down${pc.kind === 'wall' ? ' (it slides along the walls)' : ''}` : `Walk to a piece and ${touchy() ? 'tap' : 'press E'} to pick it up`;
-    hud.querySelector('[data-m="turn"]').style.display = c && pc.kind !== 'wall' ? '' : 'none';
+    hudTip.textContent = c ? `${pieceName(c.key, mv.tier)}: walk to where it goes, ${touchy() ? 'ACTIE' : 'E'} puts it down${pc.kind === 'wall' ? ' (it slides along the walls)' : ''}` : `Walk to a piece, ${touchy() ? 'ACTIE' : 'E'} picks it up`;
+    hud.querySelector('[data-m="turn"]').style.display = c && pc.kind !== 'wall' ? '' : 'none'; hud.querySelector('[data-m="back"]').style.display = c ? '' : 'none';
+    hud.querySelector('[data-m="reset"]').style.display = c ? 'none' : '';
+    const small = touchy() && innerHeight < 560; hud.style.font = small ? '600 12px/1.2 Selawik,"Segoe UI",Arial,sans-serif' : '600 14px/1.3 Selawik,"Segoe UI",Arial,sans-serif'; hud.style.padding = small ? '4px 8px' : '8px 12px'; hud.style.gap = small ? '6px' : '10px'; hud.style.flexWrap = small ? 'nowrap' : 'wrap'; hudTip.style.display = small ? 'none' : ''; // a phone on its side: one slim row of buttons, the prompt on ACTIE says the rest hud.querySelector('[data-m="done"]').textContent = touchy() ? 'Done' : 'Done (Esc)';
+    hud.querySelector('[data-m="turn"]').textContent = touchy() ? 'Turn' : 'Turn (R)'; hud.querySelector('[data-m="back"]').textContent = touchy() ? 'Put back' : 'Put back (Esc)'; hud.querySelector('[data-m="done"]').textContent = touchy() ? 'Done' : 'Done (Esc)';
   }
   function catalogue() {
     deps.choice('Eddy Jr.', 'The furniture catalogue and the phone. Order something new, or shove the old stuff around?', ['Order furniture (Kaasdows)', 'Move my furniture around', 'Never mind'], (i) => { if (i === 0) deps.openPC('woning'); else if (i === 1) startMove(); });
@@ -758,8 +762,10 @@ export function createWoning(deps) {
     if (!mv) return; const t = mv.tier; mv.carry = null; delete ensure().place[t]; ghost.visible = false; furnish(t); rooms[t].g.add(ghost); hudText();
     deps.toast('INRICHTEN', 'Everything back where it stood.', 1.8); deps.save();
   }
-  function mvUpdate() {
+  let hudT = 0;
+  function mvUpdate(dt = 0) {
     if (!mv) return;
+    if ((hudT -= dt) <= 0) { hudT = 0.5; hudText(); } // the labels follow keyboard / touch as the player switches
     if (inHome !== mv.tier) { stopMove(); return; }
     const c = mv.carry; if (!c) { ghost.visible = false; return; }
     const r = rooms[mv.tier], pc = r.pieces[c.key]; if (!pc) { mv.carry = null; return; }
