@@ -262,7 +262,7 @@ export function createTop10(deps) {
     card.innerHTML = `<div class="t10-h"><div class="t10-k">Krant voor het Kaasvolk · Kaasland Top 10 · week ${r.wk}</div><div class="t10-t">${head}</div></div><div class="t10-b">
       ${listHTML(r.rows)}
       ${r.got.length ? `<div class="t10-got">${r.got.join(' · ')}</div>` : ''}
-      ${r.pos <= 10 ? `<div style="margin-top:6px;font-size:12px;color:#7a5020">Top 10 sticker on the van: clients pay <b>+${Math.round((stickerOf(r.pos) - 1) * 100)}%</b> this week.</div>` : `<div style="margin-top:6px;font-size:12px;color:#7a5020">Reach the Top 10 and the clients pay more for your spice.</div>`}
+      ${r.pos <= 10 && deps.noSticker && deps.noSticker() ? '<div style="margin-top:6px;font-size:12px;color:#7a5020">Kemal wears the crown: your Top 10 sticker does nothing for now.</div>' : r.pos <= 10 ? `<div style="margin-top:6px;font-size:12px;color:#7a5020">Top 10 sticker on the van: clients pay <b>+${Math.round((stickerOf(r.pos) - 1) * 100)}%</b> this week.</div>` : `<div style="margin-top:6px;font-size:12px;color:#7a5020">Reach the Top 10 and the clients pay more for your spice.</div>`}
       <div class="t10-say"><img src="./assets/face_shooki_sq.jpg" alt=""><div><b>SHOOKI</b>${c.sh}</div></div>
       <div class="t10-say"><img src="./assets/face_sr.jpg" alt=""><div><b>PA</b>${c.pa}</div></div>
       <div class="t10-bt"><button class="ok">Ok</button><button class="go">Lees de Krant</button></div></div>`;
@@ -308,7 +308,7 @@ export function createTop10(deps) {
     h += '</div>';
     if (s.table.length) h += `<div style="margin-top:8px"><b>Week ${s.week}</b> <small>(published day ${s.pub})</small>${listHTML(s.table, { why: true })}</div>`;
     else h += '<div class="well" style="margin-top:8px">The first list with your name in it comes out on Maandag.</div>';
-    const st = stickerOf(s.pos);
+    const st = sellBias();
     h += `<table class="list" style="margin-top:10px"><tr><th>Klimmen</th><th style="text-align:right"></th></tr>${MILES.map((M) => `<tr><td>${s.got[M.k] ? '★' : '☆'} <b>${M.name}</b> <small>(reach number ${M.pos})</small></td><td style="text-align:right">${s.got[M.k] ? `<small>week ${s.got[M.k]}</small>` : `${fmt(M.w)} + reputation`}</td></tr>`).join('')}
       <tr><td>Every place gained on Maandag</td><td style="text-align:right">${fmt(100 * M)}</td></tr><tr><td>In the Top 10: the sticker on the van</td><td style="text-align:right">${st > 1 ? `<b class="pos">clients +${Math.round((st - 1) * 100)}% now</b>` : '+2% to +6%'}</td></tr></table>`;
     if (s.hist.length > 1) h += `<div class="well" style="margin-top:8px"><small><b>Your weeks:</b> ${s.hist.map((x) => `wk ${x.w}: #${x.pos}`).join(' · ')}${s.best ? ` · best ever #${s.best}` : ''}</small></div>`;
@@ -327,7 +327,7 @@ export function createTop10(deps) {
     if (s.ddLate && !deps.busy()) { const L = s.ddLate; s.ddLate = null; deps.toast('DAGDOEL GEHAALD', `Last night's client deliveries did it: yesterday's Top 10 goal is in. +${fmt(L.w)}${s.hits.n > 1 ? ` · ${s.hits.n} this week` : ''}.`, 4); }
     if (pending && !cardOpen && !deps.busy()) showCard();
   }
-  const sellBias = () => (live() ? stickerOf(S().pos) : 1);
+  const sellBias = () => (live() && !(deps.noSticker && deps.noSticker()) ? stickerOf(S().pos) : 1); // Kemal wears the crown: no bonus (js/kroon.js)
   const isOpen = () => cardOpen;
   function escape() { if (cardOpen) { closeCard(false); return true; } return false; }
   return { ensure: S, sold, onDay, update, publish, projection, rollDD, settleDD, vandaagHTML, stories, paperBox, html, sellBias, isOpen, escape, defer, comments, RIVALS, get pending() { return pending; } };

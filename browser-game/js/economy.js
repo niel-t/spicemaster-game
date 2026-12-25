@@ -257,6 +257,7 @@ export const IDEAS = [
   { id: 'spion', who: 'Monteur Mo', name: 'Spy module', text: 'Hide a little module in a machine you sell: it tells you about the next place you rob (a free floor plan).', hint: 'Mo knows tricks with wires. Steal something back first.' },
   { id: 'lampastips', who: 'Kevin', name: 'Lampas-tips', text: 'Kevin warns you a day before the Lampas strike back, and for W 3.000 makes your next retake raid a quiet night.', hint: 'Not every Lampas loves his job. Wait till they get angry.' },
 ];
+const KAPING_ODDS_KROON = 1 / 2; // while a season of De Kroon runs
 const KAPING_ODDS = 1 / 3; // (design 2) a kaping on about 1 market day in 3; The Russian's price a crate is js/kaping.js TRUCKS fence (js/heist.js LOOT)
 const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -970,8 +971,9 @@ export function createEconomy(deps) {
     // (design 2, kaping op de A10) at most one, on about 1 market day in 3, from Mengmeester with Oude Kaaswijk taken; its own seed, so the rest of the board rolls as before
     // slice 2: whose truck rotates among the open ones (Lampas; Noshgey once their nights open halfway through Act 2; Abdavissies halfway through Act 3), on the same seed's second draw
     { const kr = rng32(hashStr(`kaping#${e.day}`)), open = [state.district1 && rankI() >= 1 && 'lampas', featOpen('a2nights', state) && 'noshgey', featOpen('a3nights', state) && 'abdavissies'].filter(Boolean);
-      if (open.length && kr() < KAPING_ODDS) { const T = KAPING_TRUCKS[open[Math.floor(kr() * open.length)]], esc = T.ch.length > 1 ? ' Two escort cars join at the first hit.' : T.ch.length ? ' Hurt it and they call a friend: a chaser car.' : '';
-        const say = { lampas: `Kevin: "A Lampas Logistiek truck is on the ring by Kipkruidenkwartier, 8 crates of spice."`, noshgey: `Shooki: "A Haverhaven truck, the Noshgey oat-milk lot, is on the ring. 10 crates of bio spice, bro."`, abdavissies: `De Fluisteraar: (whispers) "A Havenexpress truck leaves the docks today. 12 crates, nobody asked customs."` }[T.id];
+      const kk = !!(deps.kroonOn && deps.kroonOn()); // a season of De Kroon runs: every truck worth stopping is Kemal's, and there are more of them (js/kroon.js)
+      if (open.length && kr() < (kk ? KAPING_ODDS_KROON : KAPING_ODDS)) { const T = kk ? KAPING_TRUCKS.kemal : KAPING_TRUCKS[open[Math.floor(kr() * open.length)]], esc = T.ch.length > 1 ? ' Two escort cars join at the first hit.' : T.ch.length ? ' Hurt it and they call a friend: a chaser car.' : '';
+        const say = { lampas: `Kevin: "A Lampas Logistiek truck is on the ring by Kipkruidenkwartier, 8 crates of spice."`, noshgey: `Shooki: "A Haverhaven truck, the Noshgey oat-milk lot, is on the ring. 10 crates of bio spice, bro."`, abdavissies: `De Fluisteraar: (whispers) "A Havenexpress truck leaves the docks today. 12 crates, nobody asked customs."`, kemal: `Kevin: "Bro. A Kruidenkoning truck from Zaandam, 10 crates. Kemal's own. His vans can't push what they don't have."` }[T.id];
         e.jobs.push({ kind: 'kaping', f: T.id, truck: T.name, crates: T.crates, fence: T.fence * M, reward: 0, n: e.jobs.length, done: false, title: `Kaping: ${T.gang} truck on the A10`, desc: `${say} Ram it until the driver gives up, load up behind it on the vluchtstrook, and get off the A10 through any afrit. ${T.clock} s after the first hit the police join in: stop next to one and you are nicked, crates and all.${esc} Counts as today's delivery run.` }); } }
     e.event = null;
     if (r() < 0.35) { const ev = rp(EVENTS), bl = rp(BLENDS.filter(blendOpen)); e.event = { id: ev.id, text: ev.text(bl), vol: ev.vol, pay: ev.pay, only: ev.only, blend: ev.pay ? bl.id : null }; }
@@ -995,7 +997,7 @@ export function createEconomy(deps) {
   function kapingDone(n, day, k) {
     const e = ensure(), j = e.day === day ? (e.jobs || [])[n] : null; if (j && j.kind === 'kaping') { j.done = true; j.run = null; }
     if (!k || !k.spawned) { if (deps.save) deps.save(); return; }
-    const f = k.f || 'lampas'; if (k.crates && !k.seized) { addRep(100); e.heat[f] = clamp((e.heat[f] || 0) + 10, 0, 100); } else if (k.gone) e.heat[f] = clamp((e.heat[f] || 0) + 5, 0, 100);
+    const f = k.f || 'lampas'; if (f === 'kemal') { if (k.crates && !k.seized) { addRep(100); if (deps.onKaping) deps.onKaping(k); } } /* Zaandam holds no heat, his season does (js/kroon.js) */ else if (k.crates && !k.seized) { addRep(100); e.heat[f] = clamp((e.heat[f] || 0) + 10, 0, 100); } else if (k.gone) e.heat[f] = clamp((e.heat[f] || 0) + 5, 0, 100);
     if (e.day === day) work('kaping'); if (deps.save) deps.save();
   }
   const scouting = () => (ensure().jobs || []).some((j) => j.kind === 'scout' && !j.done); // the Lampas wait for him on the A10 today (js/rit.js)
