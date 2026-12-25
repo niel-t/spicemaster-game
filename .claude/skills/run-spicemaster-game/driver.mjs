@@ -2,7 +2,7 @@
 // Driver for Spice Master Eddy (browser-game/): serves the game, boots it in headless Chromium (Playwright),
 // loads a save (or a fresh game past the tutorial) and runs steps. Run from the repo root:
 //   node .claude/skills/run-spicemaster-game/driver.mjs [options] [step ...]
-// Options: --tablet (OnePlus Pad 3, 1203x860 touch) | --tesla (1920x1200 touch, Tesla UA) | --phone | default PC 1280x800; --hd (deviceScaleFactor 2, for screenshots a person sees);
+// Options: --tablet (OnePlus Pad 3, 1203x860 touch) | --tesla (1920x1200 touch, Tesla UA) | --phone | --phonep (portrait 412x800) | default PC 1280x800; --hd (deviceScaleFactor 2, for screenshots a person sees);
 //          --save <file|fresh|tutorial|none> (default browser-game/dev/saves/current-v2.json; tutorial = a new game at Chapter 0, nothing skipped); --out <dir> (default /tmp/sme-shots); --port <n>;
 //          --q <0-5> (lock the auto-quality step: S.autoQ.lock, else SwiftShader's low fps walks it down to 5 and post to 'simple').
 // Steps (in order): state · shot:NAME · wait:MS · gwait:SEC (game seconds) · key:CODE[:HOLDMS] · eval:JS (S = window.__sme) · ready · day[:N] ·
@@ -27,7 +27,7 @@ const ROOT = resolve(HERE, '../../..'), GAME = resolve(ROOT, 'browser-game');
 const argv = process.argv.slice(2), opt = { save: resolve(GAME, 'dev/saves/current-v2.json'), out: '/tmp/sme-shots', port: 0, view: 'pc', hd: false }, steps = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
-  if (a === '--tablet') opt.view = 'tablet'; else if (a === '--tesla') opt.view = 'tesla'; else if (a === '--phone') opt.view = 'phone'; else if (a === '--hd') opt.hd = true;
+  if (a === '--tablet') opt.view = 'tablet'; else if (a === '--tesla') opt.view = 'tesla'; else if (a === '--phone') opt.view = 'phone'; else if (a === '--phonep') opt.view = 'phonep'; else if (a === '--hd') opt.hd = true;
   else if (a === '--save') opt.save = argv[++i]; else if (a === '--out') opt.out = argv[++i]; else if (a === '--port') opt.port = +argv[++i]; else if (a === '--q') opt.q = +argv[++i];
   else steps.push(a);
 }
@@ -48,6 +48,8 @@ const VIEWS = {
   // a Tesla's centre screen (Model 3/Y, 1920x1200 landscape, touch), the in-car Chromium's UA shape (X11 Linux + a Tesla/ firmware token)
   tesla: { viewport: { width: 1920, height: 1200 }, hasTouch: true, userAgent: 'Mozilla/5.0 (X11; GNU/Linux) AppleWebKit/537.36 (KHTML, like Gecko) Chromium/136.0.7103.92 Chrome/136.0.7103.92 Safari/537.36 Tesla/2025.20.6-a2d1f5a9c6' },
   phone: { viewport: { width: 915, height: 412 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' },
+  // the same phone held upright (Tristan plays portrait in Chrome on Android: a 1080x2410 screen at ~2.6 dpr, minus the browser bars)
+  phonep: { viewport: { width: 412, height: 800 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' },
 };
 
 async function waitFor(p, fn, ms = 120000, arg) { await p.waitForFunction(fn, arg, { timeout: ms, polling: 250 }); }
