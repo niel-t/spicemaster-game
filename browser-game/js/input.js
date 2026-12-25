@@ -70,7 +70,7 @@ function overlay() {
   const st = ctx.state;
   if (st.step === 'title' && shown($('title'))) return $('title');
   const gd = $('guide'); if (shown(gd) && gd.classList.contains('ask')) return gd; // "Skip all of Shooki's lessons?": the D-pad picks Yes / Keep going (TUT-1)
-  for (const id of ['ochtend', 'nieuwcard', 'ovz', 'bzov', 'nvInv', 'shop', 'pc', 'shmokia', 'ksview', 'vhcard', 'cjibPost', 't10card', 'smePlat', 'inricht']) if (shown($(id))) return $(id); // the chapter / ending card, the CJIB letters, the Top 10, the plattegrond and Inrichten had no D-pad focus: their buttons could not be reached from a pad (controller pass)
+  for (const id of ['ochtend', 'kroonCard', 'nieuwcard', 'ovz', 'bzov', 'nvInv', 'shop', 'pc', 'shmokia', 'ksview', 'vhcard', 'cjibPost', 't10card', 'smePlat', 'inricht']) if (shown($(id))) return $(id); // the chapter / ending card, the CJIB letters, the Top 10, the plattegrond and Inrichten had no D-pad focus: their buttons could not be reached from a pad (controller pass)
   const dl = $('dialogue'); if (shown(dl) && dl.querySelector('button')) return dl; // a choice box
   return null;
 }
