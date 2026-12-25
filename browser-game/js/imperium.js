@@ -58,7 +58,7 @@ export function createImperium(deps) {
     const winW = Math.min(5, Math.max(1.2, winX1 - winX0));
     // ours: a sticker on the glass and a stoepbord on the pavement
     const ours = new THREE.Group(); g.add(ours);
-    const st = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), mats.sticker); st.position.set(winX1 - 0.45, 1.5, F + 0.06); ours.add(st);
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), mats.sticker); st.position.set(winX1 - 0.45, 1.5, (deps.glassZ ? deps.glassZ(j.x + winX1 - 0.45, 1.5, j.z) : F) + 0.03); ours.add(st);
     const bd = new THREE.Group(); bd.position.set(0.95, 0, -0.15); bd.rotation.y = -0.35; ours.add(bd);
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.86, 0.03), s > 0 ? mats.board : mats.frame); p.position.set(0, 0.43, s * 0.12); p.rotation.x = s * 0.16; bd.add(p); }
     { const face = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.78), mats.board); face.position.set(0, 0.44, 0.15); face.rotation.x = 0.16; bd.add(face); const back = face.clone(); back.position.z = -0.15; back.rotation.set(-0.16, Math.PI, 0); bd.add(back); }

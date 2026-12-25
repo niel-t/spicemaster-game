@@ -1,0 +1,28 @@
+// The crown of De Kroon van Kaasland as a thing (part 2, js/kroonstraat.js and js/kroondam.js): one gold mesh with a purple velvet
+// inside, on the roof of a van, over the door of the warehouse, on a cushion on the Dam and on whoever won. One geometry, one
+// material: a crown is one draw call wherever it sits. Its size: about 1 wide and 0.62 high, standing on y = 0.
+let geo = null, mat = null;
+export function crownMesh(THREE, size = 1) {
+  if (!geo) {
+    const P = [], N = [], C = [], GOLD = [1, 0.72, 0.16], GEM = [[0.75, 0.05, 0.08], [0.1, 0.45, 0.2], [0.12, 0.25, 0.7]], VEL = [0.3, 0.07, 0.36];
+    const add = (g, col, x = 0, y = 0, z = 0) => { const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals(); const p = q.attributes.position, n = q.attributes.normal; for (let i = 0; i < p.count; i++) { P.push(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(...col); } };
+    const PT = 8, S = PT * 2, r0 = 0.44, r1 = 0.52, band = 0.2, at = (i, r, y) => { const a = (i / S) * Math.PI * 2; return [Math.sin(a) * r, y, Math.cos(a) * r]; }; // the zigzag band: points out a little
+    const tri = [], T = (a, b, c) => { tri.push(...a, ...b, ...c); };
+    for (let i = 0; i < S; i++) { const t = (k) => (k % 2 ? [r0 + 0.03, 0.27] : [r1, 0.56]), [ra, ya] = t(i), [rb, yb] = t(i + 1), a = at(i, r0, 0), b = at(i + 1, r0, 0), c = at(i + 1, rb, yb), d = at(i, ra, ya); T(a, b, c); T(a, c, d); T(a, c, b); T(a, d, c); }
+    { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); add(g, GOLD); }
+    add(new THREE.TorusGeometry(r0 + 0.01, 0.035, 6, 24).rotateX(Math.PI / 2), GOLD, 0, 0.035, 0); add(new THREE.TorusGeometry(r0 + 0.025, 0.022, 6, 24).rotateX(Math.PI / 2), GOLD, 0, band, 0);
+    add(new THREE.SphereGeometry(r0 - 0.03, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1), VEL, 0, 0.02, 0);
+    for (let i = 0; i < PT; i++) { const [x, , z] = at(i * 2, r1, 0), [gx, , gz] = at(i * 2 + 1, r0 + 0.03, 0); add(new THREE.SphereGeometry(0.05, 8, 6), GOLD, x, 0.58, z); add(new THREE.SphereGeometry(0.04, 6, 5), GEM[i % 3], gx, 0.12, gz); }
+    geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.computeBoundingSphere();
+    mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.45, emissive: 0x4a2c00, emissiveIntensity: 0.55 }); // (a little glow of its own: it must read as gold at dusk too)
+  }
+  const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.name = 'kroon'; m.userData.crown = true; m.scale.setScalar(size); return m;
+}
+// put the crown on a thing, or take it off: at = { x, y, z, size }. A clone (oof.clone(true)) brings its own along; it is found by name.
+export function setCrown(THREE, obj, on, at) {
+  if (!obj) return; let m = obj.children.find((c) => c.name === 'kroon');
+  if (!m && !on) return; if (!m) { m = crownMesh(THREE, at.size); m.position.set(at.x || 0, at.y, at.z || 0); obj.add(m); }
+  m.visible = !!on;
+}
+// on a head (js/characters.js userData.head: its origin is the neck)
+export function crownHead(THREE, p) { const m = crownMesh(THREE, 0.3); m.position.set(0, 0.265, -0.01); m.rotation.x = -0.06; p.userData.head.add(m); return m; }

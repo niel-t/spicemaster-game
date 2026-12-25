@@ -278,8 +278,9 @@ export const VAN_LOD_M = 17; // camera distance (m) past which the coarse twin i
 export const VAN_LOD_CHASE_M = 11; // at the wheel the chase cam sits 14.7-15.9 m off, under VAN_LOD_M, so the 48k model was always drawn (63% of a snelweg frame): there the switch comes nearer (playtest 2026-12-12 F1)
 let lodM = VAN_LOD_M, lodHook = false;
 export function vanLodChase(on) { lodM = on ? VAN_LOD_CHASE_M : VAN_LOD_M; }
-function vanLOD(THREE, build) {
+function vanLOD(THREE, build, simple) { // simple: only ever the coarse one (street traffic: Kemal's vans)
   if (IS_PHONE) return build();
+  if (simple) { LO = true; try { return build(); } finally { LO = false; } }
   let hi, low; REC = []; RI = 0;
   try { hi = build(); LO = true; low = build(); } finally { LO = false; REC = null; }
   const L = new THREE.LOD(); L.addLevel(hi, 0); L.addLevel(low, VAN_LOD_M, 0.06);
@@ -585,7 +586,7 @@ function oofmobiel(THREE, canvasTex) {
 }
 
 // ---------------------------------------------------------------- Shooki's Renault Kangoo ("Kangoofie"): small white panel van
-export function makeKangoo(THREE, canvasTex, opts = {}) { return trackEngine(vanLOD(THREE, () => kangoo(THREE, canvasTex, opts)), 'diesel4'); } // a 1.5 dCi
+export function makeKangoo(THREE, canvasTex, opts = {}) { return trackEngine(vanLOD(THREE, () => kangoo(THREE, canvasTex, opts), opts.simple), 'diesel4'); } // a 1.5 dCi
 function kangoo(THREE, canvasTex, opts) {
   kit(THREE, canvasTex); const V = vanKit(THREE);
   const g = new THREE.Group(); // built nose +z like the Oofmobiel, then turned so its nose is +x like the street cars

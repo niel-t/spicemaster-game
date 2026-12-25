@@ -9,6 +9,7 @@ export const CREWS = {
   noshgey: { name: 'Noshgey Kariot', col: '#9ccc65', area: 'Hipsterheuvel' },
   abdavissies: { name: 'De Abdavissies', col: '#5fb3e6', area: 'De Duistere Dokken' },
   paravim: { name: 'De Paravim', col: '#ef6a45', area: 'De Zandwijk' },
+  kemal: { name: 'Kruidenkoning Kemal', col: '#c98ae0', area: 'De Kroon van Kaasland' },
   final: { name: 'Every crew at once', col: '#ffd36b', area: 'The finale' },
 };
 

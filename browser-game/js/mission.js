@@ -81,7 +81,11 @@ import warehouse from './levels/warehouse.js'; // the spice war: defend Eddy & Z
 import { NOSHGEY } from './levels/noshgey.js';
 import { ABDAVISSIES } from './levels/docks.js';
 import { poolSuspend, poolResume } from './lightpool.js';
-const SIEGE_LOOKS = { noshgey: NOSHGEY, abdavissies: ABDAVISSIES }; // a rival siege dresses the attackers in that faction's colours
+// Kruidenkoning Kemal's men stand in the joints of the district he pushes or holds (js/kroon.js; ctx.gang in main.js): purple tracksuits and gold caps
+const KEMAL = { faction: 'ZAANDAMMERS', factionName: 'Zaandammers', foeCap: 0xffd24a,
+  foeLooks: [{ front: '#5a2468', shirt: 0x5a2468, pants: 0x241a2a }, { front: '#ffd24a', shirt: 0xffd24a, pants: 0x5a2468 }, { front: '#f2efe6', shirt: 0xf2efe6, pants: 0x5a2468 }, { front: '#7a3a8c', shirt: 0x7a3a8c, pants: 0x1a1a22 }],
+  alertLines: ['Voor de koning!', 'Hé! Dit is Kemals tent!', 'Daar heb je Eddy Junior!', 'Zaandam! Zaandam!', 'Pak hem! De baas betaalt per blauwe plek!', 'Niet op de paprika schieten!', 'Bel Kemal! Nee, eerst schieten!'] };
+const SIEGE_LOOKS = { noshgey: NOSHGEY, abdavissies: ABDAVISSIES, kemal: KEMAL }; // a rival siege dresses the attackers in that faction's colours
 
 export const LEVELS = { blokaashal, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara };
 
@@ -582,6 +586,7 @@ export function initMission(ctx) {
     if (state.owned.spekbuurt) state.spekbuurt = true;
   }
   const ownsLevel = (id) => !!(state.owned && state.owned[id]);
+  const gangOf = (id) => { const g = ownsLevel(id) && ctx.gang ? ctx.gang(id) : null; return g && SIEGE_LOOKS[g] ? g : null; }; // another crew in a joint Eddy already owns (De Kroon van Kaasland)
   function setOwned(id, on = true) {
     migrateLevels(); if (on) state.owned[id] = true; else delete state.owned[id];
     if (id === 'spekbuurt') state.spekbuurt = on;
@@ -2079,7 +2084,7 @@ export function initMission(ctx) {
     return { k, off, note, day };
   }
   Object.defineProperty(M, 'crowd', { get: () => CROWD && { k: CROWD.k, off: CROWD.off.size }, enumerable: true });
-  M.prebuild = (id) => { if (!M.active && LEVELS[id] && (!LV || LV.id !== id || LV.looksKey)) buildLevel(LEVELS[id]); }; // at the joint's door: build while Eddy makes up his mind, so kicking it in has no wait
+  M.prebuild = (id) => { if (!M.active && LEVELS[id] && !gangOf(id) && (!LV || LV.id !== id || LV.looksKey)) buildLevel(LEVELS[id]); }; // at the joint's door: build while Eddy makes up his mind, so kicking it in has no wait
   M.REMIX_MODS = REMIX_MODS; M.remixFor = remixFor;
   M.freeLevel = () => freeLevel(root); /* test hook: frees the hidden level's GPU copies now */
   M.testExit = () => exit(); /* test hook (perf checks): leave the raid without walking back to the van */
@@ -2188,12 +2193,12 @@ export function initMission(ctx) {
     if (M.active || !LEVELS[id]) return;
     const inStreet = opts.inStreet && !opts.heist && !opts.defend ? opts.inStreet : null;
     closeInv(); // (in the street too: a blink as the door goes, it covers the moment the joint's shaders compile)
-    const fl0 = opts.defend && SIEGE_LOOKS[opts.defend.looks] ? opts.defend.looks : null, fresh = !LV || LV.id !== id || (LV.looksKey || null) !== fl0, tx = LEVELS[id].text || {};
+    const fl0 = opts.defend ? (SIEGE_LOOKS[opts.defend.looks] ? opts.defend.looks : null) : opts.visit || opts.heist ? null : gangOf(id), fresh = !LV || LV.id !== id || (LV.looksKey || null) !== fl0, tx = LEVELS[id].text || {};
     const visit = opts.visit && !opts.heist && !opts.defend ? opts.visit : null;
     const card = fresh ? { kicker: visit ? 'Naar binnen' : opts.heist ? 'Nachtklus' : opts.defend ? 'Spice war · the warehouse' : inStreet ? 'Through the door' : 'Raid', title: (tx.banner && tx.banner[0]) || id, sub: String(tx.area || '').split(' · ')[0].toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()), theme: 'raid', art: id, tip: visit ? 'Your own joint. The owner is in: walk up and talk. The way out is the door you came in by.' : touchWords(facTip(((t) => t[Math.floor(Math.random() * t.length)])([...TIPS, ...(tx.tips || [])]), LEVELS[id].factionName)) } : null; // a joint built for the first time gets the loading card (js/transit.js)
     transit.go(() => {
       const fl = fl0;
-      if (!LV || LV.id !== id || (LV.looksKey || null) !== fl) { buildLevel(fl ? { ...LEVELS[id], foeLooks: SIEGE_LOOKS[fl].foeLooks, foeCap: SIEGE_LOOKS[fl].foeCap, faction: SIEGE_LOOKS[fl].faction, factionName: SIEGE_LOOKS[fl].factionName, looksKey: fl } : LEVELS[id]); }
+      if (!LV || LV.id !== id || (LV.looksKey || null) !== fl) { buildLevel(fl ? { ...LEVELS[id], foeLooks: SIEGE_LOOKS[fl].foeLooks, foeCap: SIEGE_LOOKS[fl].foeCap, faction: SIEGE_LOOKS[fl].faction, factionName: SIEGE_LOOKS[fl].factionName, ...(SIEGE_LOOKS[fl].alertLines && !opts.defend ? { alertLines: SIEGE_LOOKS[fl].alertLines } : {}), looksKey: fl } : LEVELS[id]); }
       HEIST = opts.heist || null; DEF = opts.defend || null; VISIT = visit; JOINT = opts.joint || (ctx.joint ? ctx.joint(id) : null); ONFOOT = (!!opts.onFoot || !!VISIT) && !HEIST && !DEF; STREET = inStreet; outer.visible = !STREET;
       if (STREET) { STREET.p0 = player.position.clone(); STREET.r0 = player.rotation.y; } if (STREET) STREET.d = STREET.apply({ x0: OX, x1: OX + W, z0: Z0, z1: Math.max(LV.bounds[3], 0) + 2.5, door: { x: OX + LV.start[0], z: 0 } }); // walked up from the open world: no van pulling up
       REMIX = DEF || VISIT ? null : HEIST ? rollRemix({ seed: hashStr(`${id}#heist#${opts.heist.day || 0}`), mod: 'nacht' }) : opts.remix && ownsLevel(id) ? rollRemix(opts.remix) : null;
@@ -3373,7 +3378,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   introEl.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-skip]')) { e.preventDefault(); e.stopPropagation(); skipIntro(); } });
   const BOSS_SVG = '<svg viewBox="0 0 46 46"><circle cx="23" cy="17" r="8.5" fill="rgba(0,0,0,.75)"/><path d="M7 46c1-11 7-16 16-16s15 5 16 16z" fill="rgba(0,0,0,.75)"/><text x="23" y="21" text-anchor="middle" font-size="11" font-weight="900" fill="#fff" font-family="Rubik,Arial">?</text></svg>';
   function introCard(id, compact) {
-    const I = INTROS[id], C = CREWS[I.crew]; introEl.style.setProperty('--crew', C.col);
+    const I = INTROS[id], C = CREWS[LV.looksKey === 'kemal' ? 'kemal' : I.crew]; introEl.style.setProperty('--crew', C.col);
     const sub = REMIX ? `${REMIX.retake ? 'RETAKE' : REMIX.daily ? 'DAILY CHALLENGE' : 'REMIX'} · ${REMIX.m.name}` : I.area || C.area;
     introEl.innerHTML = `<div class="tag">DOSSIER · ${C.name.toUpperCase()}</div><div class="nm">${LV.text.banner[0]}</div><div class="ar">${sub}</div>` +
       `<div class="boss">${BOSS_SVG}<div><b>${I.boss}</b><span>${I.role}</span></div></div>` +

@@ -490,6 +490,8 @@ export function makePS2Person(look, opts = {}) {
   return root;
 }
 
+// out of the background queue and finished now: for a scene that starts with this figure in view (js/kroondam.js)
+export function finishNow(p) { const md = p.userData.ps2 && p.userData.ps2.md; if (!md || md.done) return; const i = queue.indexOf(md); if (i >= 0) queue.splice(i, 1); finishModel(md); }
 // called by animate() in main.js instead of swinging capsule limbs
 export function ps2Animate(p, speed, dt) {
   const u = p.userData, q = u.ps2;
