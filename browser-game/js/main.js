@@ -3112,7 +3112,7 @@ let titleCity = null; try { titleCity = createTitleCity($('title')); } catch (e)
 function leaveTitle() { $('title').style.display = 'none'; document.body.classList.remove('on-title'); if (titleCity) { titleCity.stop(); titleCity = null; } }
 // hints follow the last device used (keyboard / controller / touch)
 const HELP = {
-  mouse: 'WASD move · Shift run · E interact / click · Wheel zoom · M map · N music · I inventory · 1 Maboota · F / click attack · P pause · guns on missions only',
+  mouse: 'WASD move · Shift run · E interact / click · Wheel zoom · M map · N music · O objective · I inventory · 1 Maboota · F / click attack · P pause · guns on missions only',
   pad: 'Left stick move · LB run · A interact · RT attack · RB map · D-pad ▼ inventory · Start pause',
   touch: '',
 };
