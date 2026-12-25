@@ -34,6 +34,7 @@ export function* laneNetting(lanes) {
       if (lq === li || Math.abs(Y[q] - Y[p]) > 1.4 || (q !== first[lq] && !open(q))) return;
       const dx = (X[q] - X[p]) / d, dz = (Z[q] - Z[p]) / d, a = ang(TX[p], TZ[p], dx, dz), b = ang(dx, dz, TX[q], TZ[q]);
       if (l.fast && m.fast && !end) { if (d < FAR - 4 || a > 0.13 || b > 0.13) return; IN[q].push(p, d + 25); return; } // changing lanes on the motorway: long and gentle
+      if (end && q === first[lq] && l.turn && m.turn && d < 4.5 && ang(TX[p], TZ[p], TX[q], TZ[q]) > 2.6) { IN[q].push(p, 45); return; } // the end of a dead-end street: turn round
       if (d > REACH || a > STEER || b > STEER || (!end && !!l.fast !== !!m.fast)) return; // (on and off a motorway only where a lane ends)
       IN[q].push(p, d * (1 + 0.35 * (a * a + b * b)) + (end && q === first[lq] ? 0 : 4)); }); }
 
@@ -44,8 +45,8 @@ export function* laneNetting(lanes) {
     const nx = at + 1 < goals.length ? field(goals, at + 1) : null, [gx, gz] = goals[at], D = new Float32Array(N).fill(Infinity), NX = new Int32Array(N).fill(-1), LEN = new Float32Array(N), heap = [], done = new Uint8Array(N);
     const push = (q, c) => { let i = heap.length; heap.push(null); while (i) { const u = (i - 1) >> 1; if (heap[u][1] <= c) break; heap[i] = heap[u]; i = u; } heap[i] = [q, c]; };
     const pop = () => { const top = heap[0], e = heap.pop(), n = heap.length; if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && heap[c + 1][1] < heap[c][1]) c++; if (heap[c][1] >= e[1]) break; heap[i] = heap[c]; i = c; } heap[i] = e; } return top; };
-    const hit = []; let best = 1e9; for (const r of [14, 40, 90]) { near(gx, gz, r, (q, d) => { if (nx && nx.D[q] === Infinity) return; hit.push([q, d]); if (d < best) best = d; }); if (hit.length) break; }
-    for (const [q, d] of hit) if (d < best + 4) { D[q] = d * 3 + (nx ? nx.D[q] : 0); if (nx) LEN[q] = nx.LEN[q]; push(q, D[q]); }
+    let best = 1e9; for (const r of [14, 40, 90]) { near(gx, gz, r, (q, d) => { if (d < best && !(nx && nx.D[q] === Infinity)) best = d; }); if (best < 1e9) break; }
+    if (best < 1e9) near(gx, gz, best + 4, (q, d) => { if (nx && nx.D[q] === Infinity) return; D[q] = d * 3 + (nx ? nx.D[q] : 0); if (nx) LEN[q] = nx.LEN[q]; push(q, D[q]); }); // both sides of the street
     while (heap.length) { const [q] = pop(); if (done[q]) continue; done[q] = 1; const I = IN[q]; for (let i = 0; i < I.length; i += 2) { const p = I[i], c = D[q] + I[i + 1]; if (c < D[p]) { D[p] = c; NX[p] = q; LEN[p] = LEN[q] + Math.hypot(X[q] - X[p], Z[q] - Z[p]); push(p, c); } } }
     F = { D, NX, LEN, nx }; if (fields.size > 15) fields.delete(fields.keys().next().value); fields.set(id, F); return F; }
 
@@ -55,14 +56,15 @@ export function* laneNetting(lanes) {
   function curve(ax, az, ay, atx, atz, q, k, rem) { const d = Math.hypot(X[q] - ax, Z[q] - az), h = d * k, n = Math.max(2, Math.ceil(d / 2)), cx = ax + atx * h, cz = az + atz * h, ex = X[q] - TX[q] * h, ez = Z[q] - TZ[q] * h;
     for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t, A = u * u * u, B = 3 * u * u * t, C = 3 * u * t * t, E = t * t * t; OUT.push([A * ax + B * cx + C * ex + E * X[q], A * az + B * cz + C * ez + E * Z[q], ay + (Y[q] - ay) * t, rem + d * (1 - t)]); } }
   function path(van, goals, step = 5, max = 110) {
-    if (!goals.length || !N) return null; const F = field(goals, 0), fx = Math.sin(van.h), fz = Math.cos(van.h), y0 = van.y || 0; let s = -1, bc = Infinity, round = false, on = false;
+    if (!goals.length || !N) return null; let F = field(goals, 0); const fx = Math.sin(van.h), fz = Math.cos(van.h), y0 = van.y || 0; let s = -1, bc = Infinity, round = false, on = false;
     near(van.x, van.z, 5, (q) => { if (Math.abs(Y[q] - y0) < 2.2 && (lanes[LN[q]].turn || ang(fx, fz, TX[q], TZ[q]) < 1.2)) on = true; }); // on a lane: the way starts there, never on the next road over
-    for (const r of [17, 45]) { near(van.x, van.z, r, (q, d) => { if (Math.abs(Y[q] - y0) > 2.2) return; if (F.D[q] === Infinity) return;
+    for (; F; F = F.nx) { for (const r of [17, 45]) { near(van.x, van.z, r, (q, d) => { if (Math.abs(Y[q] - y0) > 2.2) return; if (F.D[q] === Infinity) return;
       const dx = X[q] - van.x, dz = Z[q] - van.z, f = dx * fx + dz * fz, off = Math.abs(dx * TZ[q] - dz * TX[q]), e = ang(fx, fz, TX[q], TZ[q]), back = e > 1.75, l = lanes[LN[q]];
-      if (r < 20 ? f < 5 : f < -20 || on) return; if (on && off > 7.5) return; if (back && !l.turn) return; if (!back && l.open && !open(q) && off > 2.4 && q !== first[LN[q]]) return;
-      const c = F.D[q] + d + off * (l.fast ? 14 : 6) + (back ? 50 : e * 9); if (c < bc) { bc = c; s = q; round = back; } }); if (s >= 0) break; }
+      if (r < 20 ? f < (back ? 5 : -0.5) : f < -20 || on) return; if (on && off > 7.5) return; if (back && !l.turn) return; if (!back && l.open && !open(q) && off > 2.4 && q !== first[LN[q]]) return;
+      const c = F.D[q] + d * 1.05 + off * (l.fast ? 14 : 6) + (back ? 50 : e * 9); if (c < bc) { bc = c; s = q; round = back; } }); if (s >= 0) break; } if (s >= 0 || !F.nx) break; } // (no way back to this goal: he is past it, on to the next)
     if (s < 0) return on ? [] : null; OUT.length = 0; // []: no way on from here (past the afrit), so no arrows; null: no lane anywhere near
-    let rem = F.LEN[s]; const d0 = Math.hypot(X[s] - van.x, Z[s] - van.z), full = rem + d0; OUT.push([van.x, van.z, y0, full]); curve(van.x, van.z, y0, round ? fx : (X[s] - van.x) / d0, round ? fz : (Z[s] - van.z) / d0, s, round ? 0.9 : 0.35, rem);
+    if (!round) while (F.NX[s] >= 0 && Math.hypot(X[s] - van.x, Z[s] - van.z) < 5.5) s = F.NX[s]; // the first point to steer for: on along the way, round the corner if that is where it goes
+    let rem = F.LEN[s]; const d0 = Math.hypot(X[s] - van.x, Z[s] - van.z), full = rem + d0; OUT.push([van.x, van.z, y0, full]); const bend = !round && (X[s] - van.x) * fx + (Z[s] - van.z) * fz > d0 * 0.4 && ang(fx, fz, TX[s], TZ[s]) > 0.5; curve(van.x, van.z, y0, round || bend ? fx : (X[s] - van.x) / (d0 || 1), round || bend ? fz : (Z[s] - van.z) / (d0 || 1), s, round ? 0.9 : 0.37, rem);
     let q = s, G = F; while (full - rem < max) { const n = G.NX[q]; if (n < 0) { G = G.nx; if (!G) break; continue; } // (past this goal: on to the next)
       rem = G.LEN[n]; if (LN[n] !== LN[q]) curve(X[q], Z[q], Y[q], TX[q], TZ[q], n, 0.39, rem); else OUT.push([X[n], Z[n], Y[n], rem]); q = n; }
     if (!G) { const g = goals[goals.length - 1], dx = g[0] - X[q], dz = g[1] - Z[q], d = Math.hypot(dx, dz); if (d > 0.5 && d < 13 && q === last[LN[q]] && ang(TX[q], TZ[q], dx, dz) < 0.7) OUT.push([g[0], g[1], Y[q], -d]); } // the last bit onto the ring, straight on where the lane stops

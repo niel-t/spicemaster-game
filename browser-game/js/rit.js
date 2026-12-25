@@ -915,9 +915,10 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       L.push({ p: pts(RAMP_S, 0, RAMP_S.L - 3), y: yS, open: [RAMP_S.L - 12, 1e9] }, { p: pts(RAMP_S, RAMP_S.L - 62, RAMP_S.L - 0.5, (s) => 3.5 * FLARE(RAMP_S, s)), y: yS, open: [54, 1e9] }, // up the afrit, and its lane for turning left
         { p: pts(RAMP_N, 0, RAMP_N.L), y: yN, open: [0, 8] }, { p: line(RX0, RZN, RX0 - 150, RZN), fast: true, open: [10, 105] }, // the oprit and its invoegstrook
         { p: line(XC - RW2 / 2, ZJN - 6, XC - RW2 / 2, ZLOW), y: (x, z) => yCross(z), turn: true }, { p: line(XC + RW2 / 2, ZLOW, XC + RW2 / 2, ZJN - 6), y: (x, z) => yCross(z), turn: true });
-      if (kind === 'villa') L.push({ p: hoekhuis().FORK.P }, ...hoekhuis().buurt.lanes()); }
+      if (kind === 'villa') L.push({ p: [...hoekhuis().FORK.P, [VPARK.x, VPARK.z]] }, ...hoekhuis().buurt.lanes()); }
     half[kind] = laneNetting(L); return piece ? true : net(); }
   function lanePath(rt, y = 0) { if (!R.active || !veh) return null; const B = veh.B; if (R.phase === 'aring') return rw ? rw.path(6, 110) : null; if (R.phase !== 'ring') return null;
+    const up = B.x < XC - RW2 - 4 && R.up ? rampNear(RAMP_N, B.x, B.z) : null; if (!R.west && ((up && up.q < 6) || (B.z < FEDGE + 3 && B.x < RX0 + 60 && Math.sin(B.h) < 0))) rt = { x: turnX(), z: NEDGE - 6.5 }; // on the oprit there is one way: down it and on to the knooppunt
     const G = [[rt.x, rt.z]], is = (q) => q && Math.abs(q[0] - rt.x) < 1 && Math.abs(q[1] - rt.z) < 1, then = (W) => { const i = W.findIndex(is); if (i >= 0) G.push(...W.slice(i + 1, i + 4)); }; // the points after this one, so that the van comes past it in the right lane
     if (isVilla()) { if (R.via && !R.villaBack) then([...FROM[R.via].way, [VPARK.x, VPARK.z]]); else if (R.villaBack && !R.west) { if (R.south) for (let q = outWay(rt.x, rt.z + 3), n = 0; n < 2 && !is(q); n++) { G.push(q); const o = outWay(q[0], q[1] + 3); if (o[1] === q[1]) break; q = o; } else then([...WAY, [XC - RW2, ZJN - 6], [turnX(), NEDGE - 6.5]]); } }
     const P = net().path({ x: B.x, z: B.z, y, h: B.h }, G.map(([x, z]) => [x, z]), 6, 110);
@@ -1038,7 +1039,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     ring.material.opacity = 0.6 + Math.sin(R.t * 5) * 0.25; if (hoek && isVilla()) hoek.tick(dt, B, R.villaBack);
     if (R.villaBack) { /* from the villa: its drive is where he started, home is the other way */
       { const Bs = deps.buurt(), W = B.z > 810 && Bs ? outWay(B.x, B.z) : null, id = W ? W[0] + W[2] : ''; if (Bs && id !== (R.south || '')) { R.south = id; if (W) Bs.setPoint(...W); else if (R.vWay < 9) Bs.setPoint(...WAY[Math.min(R.vWay, WAY.length - 1)]); } } // (2026-12-25) gone south instead: the S-road home
-      const Bu = deps.buurt(), n = R.vWay; if (Bu && !R.south && n <= WAY.length && Math.abs(B.x - XC) < 6 && B.z < WAY[2][1] + 8) { R.vWay = 9; Bu.setPoint(XC - RW2, ZJN - 6, 'A9 · richting A10'); }
+      const Bu = deps.buurt(), n = R.vWay; if (Bu && !R.south && n <= WAY.length && ((Math.abs(B.x - XC) < 6 && B.z < WAY[2][1] + 8) || (n === WAY.length - 1 && Math.hypot(B.x - WAY[n][0], B.z - WAY[n][1]) < 12))) { R.vWay = 9; Bu.setPoint(XC - RW2, ZJN - 6, 'A9 · richting A10'); }
       else if (Bu && !R.south && n < WAY.length - 1 && (Math.hypot(B.x - WAY[n][0], B.z - WAY[n][1]) < 13 || (B.z > 690 && B.x > WAY[n][0] + 8))) Bu.setPoint(...WAY[++R.vWay]); } else
     if (Math.hypot(B.x - parkAt().x, B.z - parkAt().z) < 4.2 && sp < 9) { if (!pol.close(B)) { finish(true); return; } if (!R.parkWarn) { R.parkWarn = true; deps.toast('NIET NU', 'Park with the politie right behind you? Shake them off first.', 2.6); } }
     hud(); btnState();

@@ -123,7 +123,7 @@ import { createPortraits } from './portrait.js'; // Freddy Sr. and Eddy Jr. phot
 import { fitFov, createAutoQuality, shadowSize, IS_PHONE, padWords } from './mobile.js';
 import { SAVE_VER, registerSave, readSave, writeSaveData, clearSaveData, snapshot, restore, saveFields, diffFields, SAVE_KEY, slotKey, activeSlot, setSlot, listSlots, lastSlot } from './save.js'; // the save key, version, saved fields and upgrades (js/save.js)
 import { initMobileUI } from './mobileui.js'; // phone and tablet layout fixes: tables as cards, tips out of the way, tap targets // phones and tablets: auto graphics, upright camera
-import { createRouteGuide } from './routeguide.js'; import { laneNet, gridLanes, line, RING_R } from './rijstrook.js'; // (2026-12-08) ground chevrons toward the route while driving (the floating arrow is hidden since round 2)
+import { createRouteGuide } from './routeguide.js'; import { laneNet, gridLanes, RING_R } from './rijstrook.js'; // (2026-12-08) ground chevrons toward the route while driving (the floating arrow is hidden since round 2)
 import { dressKade, dressKomijn, dressLoods } from './cultuur.js'; // (2026-12-24) Dutch flags and vlaggenlijnen in Kipkruidenkwartier (the districts dress themselves in js/wijk.js)
 import { createFreddy } from './freddy.js'; // Freddy Sr. comes home via Schiptagat and rides along
 import { initNpcs } from './npcs.js'; // the people of Kipkruidenkwartier who give Eddy ideas // spice market, stock (gang-wars economy layer)
@@ -5183,7 +5183,7 @@ let routeGuide = null, rgPathT = 0, rgPath = null;
 // (2026-12-25, js/rijstrook.js) the arrows keep to the lanes everywhere: the lanes of Eddy's own quarter, for a car and for a bike (the red fietspad along the quay)
 const homeNets = {}; function homeNet(bike) { const k = bike ? 'bike' : 'car'; if (homeNets[k]) return homeNets[k];
   const RX = [CROSS[0] - 5, CROSS[CROSS.length - 1] + 4], L = gridLanes([{ x0: -345, x1: 226, z: bike ? [ROAD.bike0 + 0.6, ROAD.bike1 - 0.6] : [RC - 1.5, RC + 1.5] }, { x0: RX[0], x1: RX[1], z: KOMIJN[0].lanes, rings: KRING.map((x) => ({ x, z: ROT_Z })) }],
-    CROSS.map((x) => ({ x, z0: ROT_Z + (KRING.includes(x) ? 8 : 4.5), z1: RC - 4, o: 1.3 })), RING_R.komijn, 8.5);
+    CROSS.map((x) => ({ x, z0: ROT_Z + (KRING.includes(x) ? 8 : 4.5), z1: bike ? ROAD.bike0 - 0.6 : RC - 4, o: 1.3 })), RING_R.komijn, 8.5);
   return (homeNets[k] = laneNet(L)); }
 function lanePathOf(B, rt, y) {
   if (oofDrive && oofDrive.active) return oofDrive.lanePath(rt, y); const van = { x: B.x, z: B.z, y, h: B.h };
