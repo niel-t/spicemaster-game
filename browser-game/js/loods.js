@@ -1,4 +1,5 @@
 import { transit } from './transit.js';
+import { mergeStatic } from './richtex.js';
 import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
 import { dressTable } from './weegzeef.js'; // the bench scale on the hall and tent mixing tables
 // De Loods: Eddy's warehouse grows in three stages, after the Drive concept art (02_Warehouse): Stage 01 is Dad's shed on the street,
@@ -106,6 +107,7 @@ export function createLoods(deps) {
     for (const sx of [-1.35, 1.35]) for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(brace, mt(C.blue)); b.position.set(sx, 0.8 + k * 1.3, 0); b.rotation.x = k % 2 ? 0.75 : -0.75; g.add(b); }
     for (const y of LEVELS.slice(1).concat([4.0])) for (const sz of [-0.5, 0.5]) { const b = new THREE.Mesh(beam, mt(C.orange)); b.position.set(0, y, sz); g.add(b); }
     for (const sz of [-0.5, 0.5]) { const b = new THREE.Mesh(beam, mt(C.orange)); b.position.set(0, 0.1, sz); b.scale.y = 0.6; g.add(b); }
+    g.children.forEach((c) => { c.castShadow = true; }); mergeStatic(g); // the frame: one blue mesh, one orange
     const slots = [];
     for (const y of LEVELS) for (const sx of [-0.66, 0.66]) { const p = pallet(C.paprika, g); p.position.set(sx, y - 0.02, 0); p.visible = false; slots.push(p); }
     // footprint (world AABB)

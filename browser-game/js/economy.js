@@ -421,7 +421,11 @@ export function createEconomy(deps) {
   }
   // ---- spice orders on their way
   const dockIn = () => { const e = ensure(); return Array.isArray(e.dockIn) ? e.dockIn : (e.dockIn = []); };
-  function receive() { const e = ensure(), d = dockIn(); let kg = 0; for (const o of d) { e.stock[key(o.id, o.grade)] = +(stockOf(o.id, o.grade) + o.kg).toFixed(2); kg += o.kg; } e.dockIn = []; if (kg) foremanPick(); return kg; } // the truck is unloaded
+  function receive(max = Infinity) { // the truck is unloaded: all of it, or the next pallet (max kg)
+    const e = ensure(), d = dockIn(); let kg = 0;
+    for (const o of d) { const n = Math.min(o.kg, max - kg); if (!(n > 0)) break; e.stock[key(o.id, o.grade)] = +(stockOf(o.id, o.grade) + n).toFixed(2); o.kg = +(o.kg - n).toFixed(2); kg += n; }
+    e.dockIn = d.filter((o) => o.kg > 0.005); if (kg && !e.dockIn.length) foremanPick(); return kg;
+  }
   const inboundKg = () => ensure().inbound.reduce((a, o) => a + o.kg, 0) + dockIn().reduce((a, o) => a + o.kg, 0);
   const orderRoom = () => cap() - stockTotal() - inboundKg();
   function order(id, gradeId, kg, express) { // paid now, on the shelves ORDER_DAYS (express 1) mornings later

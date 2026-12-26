@@ -172,11 +172,29 @@ export function createNaknikWork(deps) {
   const busy = new Map(); // station key -> Naknik
   // his place at the table: the spots along the long side step a little closer, so the scoop reaches the bowl
   const homeOf = (n) => {
+    const q = postOf(n); if (q) return q;
     const t = n.userData.target, f = n.userData.face, dx = f[0] - t.x, dz = f[1] - t.z, d = Math.hypot(dx, dz);
     const k = Math.abs(dz) > Math.abs(dx) && d > 1 ? 0.3 / d : 0;
     return { x: t.x + dx * k, z: t.z + dz * k };
   };
-  const bowlOf = (n) => new THREE.Vector3(n.userData.face[0], 1.3, n.userData.face[1]);
+  const bowlOf = (n) => { const q = postOf(n); return new THREE.Vector3(q ? q.fx : n.userData.face[0], 1.3, q ? q.fz : n.userData.face[1]); };
+  // De lijnploeg (late-game playtest 2026-12-26): while there is a batch to run in De Hal, up to three Naknikim stand at the big line
+  // itself instead of at a mixing table: one tips the vaten, one feeds the bag machine, one stacks the bags (js/productie.js linePosts).
+  // The tables nearest to it give them up first, and one Naknik always stays at a table. Before, everybody walked over from his table
+  // between two stints of stirring, and the jar line's seven counted as "out" for the whole hall, so the mixer stood deserted.
+  const posts = new Map(); let postT = 0;
+  const postOf = (n) => posts.get(n) || null;
+  function dealPosts() {
+    const L = deps.linePosts ? deps.linePosts() : [], G = L.length ? freshGrid() : null;
+    const crew = deps.list().filter((n) => n.visible && !n.userData.jar && !n.userData.walking && n.userData.work && !n.userData.work.nap), k = Math.min(L.length, Math.max(0, crew.length - 1)), rank = { hall: 0, tent: 1, shed: 2 };
+    for (const n of [...posts.keys()]) if (!crew.includes(n) || L.findIndex((q) => q.role === posts.get(n).role) < 0 || L.findIndex((q) => q.role === posts.get(n).role) >= k) posts.delete(n);
+    for (let i = 0; i < k; i++) {
+      const q = L[i], c = snap(G, q.x, q.z); if (!c) continue; const at = centre(G, c[0], c[1]);
+      let n = [...posts.keys()].find((m) => posts.get(m).role === q.role);
+      if (!n) n = crew.filter((m) => !posts.has(m) && !m.userData.work.plan.length).sort((a, b) => rank[a.userData.workArea] - rank[b.userData.workArea])[0];
+      if (n) posts.set(n, { role: q.role, x: at.x, z: at.z, fx: q.fx, fz: q.fz });
+    }
+  }
   function init(n) {
     const u = n.userData; if (u.work) return u.work;
     const W = u.work = { plan: [], step: null, path: null, t: rnd(2, 9), stir: 0, pp: { ...POSE.none }, pose: 'stir', sack: null, sackCol: pick(SPICE), tilt: 0, paddle: makePaddle(), ph: Math.random() * 6, keys: [] };
@@ -213,6 +231,7 @@ export function createNaknikWork(deps) {
   const hold = (W, kind) => { const kk = W.carry[kind] ? kind : 'sack'; W.floor = W.carry[kk].userData.floor || 0; for (const [k, m] of Object.entries(W.carry)) m.visible = k === kk; if (W.carry[kind] && W.carry[kind].userData.paint) W.carry[kind].userData.paint(); };
   const pace = (n) => (deps.pace ? deps.pace(n) : null) || { speed: 1, rest: 1 }; // Tempo and Werkethiek of this Naknik (js/crew.js)
   function release(W) { for (const k of W.keys) busy.delete(k); W.keys = []; }
+  const letGo = (W, key) => { if (key && !W.plan.some((q) => (q.s || q.go || {}).key === key)) { busy.delete(key); W.keys = W.keys.filter((k) => k !== key); } }; // done at this station: the next one can have it (two men at a tail lift used to hold it until they were home again)
   function reserve(W, n, key) { if (!key) return true; if (busy.has(key) && busy.get(key) !== n) return false; busy.set(key, n); W.keys.push(key); return true; }
 
   // what this Naknik could do now: { grab: [...], store: [...], pour: [...], line } from the sites near him
@@ -230,7 +249,7 @@ export function createNaknikWork(deps) {
     const W = n.userData.work, o = options(n), home = homeOf(n), bowl = bowlOf(n);
     const gs = gear.stations().filter((q) => Math.hypot(q.scale.x - home.x, q.scale.z - home.z) < 16), free = (st) => !(busy.has(st.key) && busy.get(st.key) !== n);
     const sieves = gs.map((q) => q.sieve).filter(free), scales = gs.map((q) => q.scale).filter(free);
-    const kinds = [];
+    const kinds = [], jar = !!n.userData.jar;
     if (o.grab.length && o.store.length) kinds.push('store', 'store');
     if (o.grab.length && o.drop.length) kinds.push('restock');
     if (o.grab.length && (o.pour.length || sieves.length)) kinds.push('feed', 'feed');
@@ -243,17 +262,28 @@ export function createNaknikWork(deps) {
     if (Ln.scoop && Ln.hopper) lk.push('l-feed', 'l-feed');
     if (Ln.belt && Ln.out) lk.push('l-belt', 'l-belt', 'l-belt');
     if (Ln.haulA && Ln.haulB) lk.push('l-haul');
-    const truck = !!(Ln.truckA && Ln.truckB); // a goods truck is in (js/goederen.js): the pallets come first
-    if (!force && (lk.length || truck) && (truck || Math.random() < 0.8 || !kinds.length)) {
-      const kd = truck && (Math.random() < 0.75 || lk.length === 0) ? 'l-truck' : pick(lk), one = (a) => a[Math.floor(Math.random() * a.length)];
+    const truck = !!(Ln.truckA && Ln.truckB), post = postOf(n); // a goods truck is in (js/goederen.js): the pallets come first
+    if (post) { // at the line: his own part of it; nothing to do there, then whatever keeps it going; and the truck if there is hardly anyone else
+      const own = { tip: ['l-vat'], feed: ['l-feed', 'l-pack'], stack: ['l-belt', 'l-pack'] }[post.role].filter((k) => lk.includes(k)), idle = (W.idle | 0) >= 4 ? lk.filter((k) => k !== 'l-haul') : [];
+      const others = truck ? deps.list().filter((m) => m.visible && !posts.has(m) && hauls(m)).length : 9, mine = others < 2 || (others < 4 && post.role === 'stack') ? ['l-truck'] : own.length ? own.slice(0, 1) : idle;
+      if (!mine.length) { W.idle = (W.idle | 0) + 1; return false; } lk.length = 0; lk.push(...mine);
+    } else if (posts.size) { // the line has its own men: the others keep out of their way, and haul
+      const R = new Set([...posts.values()].map((q) => q.role)), theirs = { 'l-vat': 'tip', 'l-feed': 'feed', 'l-pack': 'feed', 'l-belt': 'stack' };
+      for (let i = lk.length - 1; i >= 0; i--) if (R.has(theirs[lk[i]])) lk.splice(i, 1);
+    }
+    if (!force && !truck && hauls(n)) return false; // every spot at the lift is taken: he goes in a moment, not off on another job
+    if (jar) { lk.length = kinds.length = 0; if (!truck) return false; }
+    if (!force && (lk.length || truck) && (truck || post || Math.random() < 0.8 || !kinds.length)) {
+      const kd = post ? pick(lk) : truck ? 'l-truck' : pick(lk), one = (a) => a[Math.floor(Math.random() * a.length)];
       const steps = kd === 'l-vat' ? [[one(Ln.vat), 'grab'], [Ln.mixer[0], 'pour']] : kd === 'l-pack' ? [[Ln.scoop[0], 'grab'], [Ln.pack[0], 'pack'], [Ln.out[0], 'drop']] : kd === 'l-feed' ? [[Ln.scoop[0], 'grab'], [Ln.hopper[0], 'pour']] : kd === 'l-haul' ? [[one(Ln.haulA), 'grab'], [one(Ln.haulB), 'drop']] : kd === 'l-truck' ? [[one(Ln.truckA), 'grab'], [one(Ln.truckB), 'drop']] : [[Ln.belt[0], 'grab'], [Ln.out[0], 'drop']];
       if (steps.every(([s]) => reserve(W, n, s.key))) {
         const plan = []; for (const [s, act] of steps) plan.push({ go: s }, { act, s });
         plan.push({ go: { x: home.x, z: home.z, fx: bowl.x, fz: bowl.z, home: true } });
-        W.plan = plan; W.step = null; return true;
+        W.plan = plan; W.step = null; W.idle = 0; return true;
       }
-      release(W);
+      release(W); if (post) { W.idle = (W.idle | 0) + 1; return false; }
     }
+    if (post) return false;
     if (!kinds.length) return false;
     if (force && !kinds.includes(force)) return false;
     const kind = force || pick(kinds), plan = [];
@@ -279,10 +309,13 @@ export function createNaknikWork(deps) {
     return true;
   }
 
+  // a truck at the dock: the table crews carry, and the two of the jar line who rack the boxes (their part can wait)
+  const hauls = (n) => !!(deps.truckIn && deps.truckIn()) && !postOf(n) && !(n.userData.work && n.userData.work.nap) && (!n.userData.jar || n.userData.jarRole === 3);
   // at most half of a table's Naknikim (rounded up) are off on a job at once, so the bowl keeps turning
   function mayLeave(n) {
+    if (postOf(n) || (deps.truckIn && deps.truckIn())) return true; // the line and the trucks don't wait for the bowl
     let out = 0, all = 0;
-    for (const m of deps.list()) { if (!m.userData.work || m.userData.workArea !== n.userData.workArea) continue; all++; if (m.userData.work.plan.length) out++; }
+    for (const m of deps.list()) { if (!m.userData.work || m.userData.jar || posts.has(m) || m.userData.workArea !== n.userData.workArea) continue; /* (the vullers at the jar line have a chain of their own) */ all++; if (m.userData.work.plan.length) out++; }
     return out < Math.max(1, Math.ceil(all / 2));
   }
 
@@ -296,12 +329,38 @@ export function createNaknikWork(deps) {
     for (const key of KEYS) W.pp[key] += (T[key] - W.pp[key]) * k;
   }
 
+  // a stand with a queue (the tail lift): somebody nearer to it than he is? Then he waits a step back
+  function queued(n, g) {
+    const me = Math.hypot(n.position.x - g.x, n.position.z - g.z); if (me > 1.9 || me < 0.3) return false;
+    return deps.list().some((m) => { if (m === n || !m.visible) return false; const w = m.userData.work, d = Math.hypot(m.position.x - g.x, m.position.z - g.z); return d < 0.9 && d < me && !!(w && (w.plan.length || w.step)); });
+  }
+  // round a colleague instead of through him (late-game playtest 2026-12-26): whoever is close in front pushes him aside, to his own right
+  // when they meet head on, to the free side when the other one stands still. Only where the floor is free; if that gets him nowhere for a
+  // second and a half he squeezes past as before, so nobody is ever stuck.
+  const PASS = 0.68;
+  function passing(n, W, dx, dz, far, dt) {
+    const out = { x: dx, z: dz, hit: false }; if (W.squeeze > 0) { W.squeeze -= dt; return out; }
+    const R = Math.min(PASS, Math.max(0.3, far * 0.9)); let ax = 0, az = 0;
+    for (const m of deps.list()) {
+      if (m === n || !m.visible) continue; const ox = m.position.x - n.position.x, oz = m.position.z - n.position.z; if (Math.abs(ox) > R || Math.abs(oz) > R) continue;
+      const d = Math.hypot(ox, oz), ahead = ox * dx + oz * dz; if (d >= R || ahead < -0.05) continue;
+      const w = m.userData.work, walks = !!(w && w.step && w.step.go), side = ox * -dz + oz * dx, turn = walks && Math.abs(side) < 0.25 ? 1 : side > 0 ? -1 : 1, k = Math.min(1, (R - d) / R * 2.2); // side > 0: he is on my right
+      ax += -dz * turn * k * 1.5 - ox / (d || 1) * k * 0.7; az += dx * turn * k * 1.5 - oz / (d || 1) * k * 0.7; out.hit = true;
+    }
+    if (!out.hit) { W.jam = Math.max(0, (W.jam || 0) - dt); return out; }
+    W.jam = (W.jam || 0) + dt; if (W.jam > 1.5) { W.jam = 0; W.squeeze = 1; return { x: dx, z: dz, hit: false }; }
+    const G = grid, ok = (x, z) => { if (!G) return false; const c = cellOf(G, n.position.x + x * 0.3, n.position.z + z * 0.3); return free(G, c[0], c[1]); };
+    for (const s of [1, -1]) { const x = dx + ax * s, z = dz + az * s, l = Math.hypot(x, z) || 1; if (ok(x / l, z / l)) { out.x = x / l; out.z = z / l; return out; } }
+    out.x = dx * 0.25; out.z = dz * 0.25; return out; // no room on either side: slow down behind him
+  }
   // walk along W.path; returns true on arrival
   function walk(n, W, dt, speed) {
     const p = W.path; if (!p || !p.length) return true;
     const w = p[0], dx = w.x - n.position.x, dz = w.z - n.position.z, d = Math.hypot(dx, dz);
     if (d < 0.08) { p.shift(); if (!p.length) return true; }
-    const st = Math.min(d, speed * dt); n.position.x += dx / (d || 1) * st; n.position.z += dz / (d || 1) * st;
+    const g = W.step && W.step.go; if (g && g.q && queued(n, g)) { if ((W.wait = (W.wait || 0) + dt) < 8) { face(n, g.fx, g.fz, dt, 8); animate(n, 0, dt); return false; } } else W.wait = 0;
+    const st = Math.min(d, speed * dt), last = p.length === 1, far = last ? d : 9, v = passing(n, W, dx / (d || 1), dz / (d || 1), far, dt); if (v.hit && !last && d < 0.55) { p.shift(); return false; } // somebody stands on the corner: cut it
+    n.position.x += v.x * st; n.position.z += v.z * st;
     face(n, w.x, w.z, dt, 9);
     animate(n, speed, dt);
     return false;
@@ -309,7 +368,8 @@ export function createNaknikWork(deps) {
 
   function update(n, dt, napping) {
     const u = n.userData, W = init(n);
-    if (W.tub) { W.tub.visible = n.visible; if (n.visible) placeTub(n, W); }
+    W.nap = !!napping; const post = postOf(n);
+    if (W.tub) { W.tub.visible = n.visible && !post; if (W.tub.visible) placeTub(n, W); }
     if (!n.visible) { reset(n); return false; }
     if (deps.frozen && deps.frozen(n)) { animate(n, 0, dt); return false; } // Eddy is talking to him
     W.ph += dt * 5.5;
@@ -325,18 +385,19 @@ export function createNaknikWork(deps) {
         const run = !deps.jarRun || deps.jarRun();
         setPose(W, run ? (Math.sin(W.ph * 0.42 + (u.phase || 0)) > 0.15 ? 'pack' : 'mid') : 'none'); animate(n, 0, dt);
         W.t -= dt;
-        if (run && W.t <= 0 && !napping) { // his part of the chain: glass to the belt, bags into the hopper, jars into boxes, boxes onto the racking
+        if (W.t <= 0 && hauls(n) && planErrand(n)) { /* the truck first */ }
+        else if (run && W.t <= 0 && !napping) { // his part of the chain: glass to the belt, bags into the hopper, jars into boxes, boxes onto the racking
           const steps = deps.jarJob ? deps.jarJob(n) : null;
           if (steps && steps.every(([st]) => reserve(W, n, st.key))) { const plan = []; for (const [st, act] of steps) plan.push({ go: st }, { act, s: st }); plan.push({ go: { x: home.x, z: home.z, fx: u.face[0], fz: u.face[1], home: true } }); W.plan = plan; W.step = null; }
           else { release(W); W.t = rnd(1.5, 3); }
         }
       }
-      else { // stir at the table
-        face(n, u.face[0], u.face[1], dt);
-        setPose(W, 'stir'); animate(n, 0, dt);
+      else { // stir at the table, or ready at his post on the line
+        face(n, post ? post.fx : u.face[0], post ? post.fz : u.face[1], dt);
+        setPose(W, post ? 'none' : 'stir'); animate(n, 0, dt);
         W.t -= dt;
         if (W.t <= 0 && !napping) {
-          if (mayLeave(n) && planErrand(n)) { /* off he goes */ } else W.t = rnd(2, 5);
+          if (mayLeave(n) && planErrand(n)) { /* off he goes */ } else W.t = post || hauls(n) ? rnd(0.4, 0.9) : rnd(2, 5);
         }
       }
     }
@@ -352,11 +413,12 @@ export function createNaknikWork(deps) {
     const s = W.plan[0];
     if (!W.step) { W.step = s; W.st = 0; if (s.go) { W.path = findPath(n.position, s.go); if (!W.path) { abort(n, W); return; } } }
     W.st += dt;
-    const next = () => { W.plan.shift(); W.step = null; W.path = null; };
+    const next = () => { W.plan.shift(); W.step = null; W.path = null; }, done = (st) => { next(); letGo(W, st.key);
+      if (W.plan.length === 1 && W.plan[0].go && W.plan[0].go.home && hauls(n)) { const back = W.plan; W.plan = []; if (!planErrand(n)) W.plan = back; } }; // another pallet on the truck: straight back to it, not home first
     if (s.go) {
       setPose(W, W.sack.visible ? (W.floor ? 'push' : 'carry') : 'none');
-      if (walk(n, W, dt, (W.sack.visible ? (W.floor ? 1.25 : 1.5) : 1.9) * pace(n).speed)) {
-        if (face(n, s.go.fx, s.go.fz, dt, 8) < 0.15 || W.st > 30) { if (s.go.home) { release(W); W.t = n.userData.jar ? rnd(2, 6) * pace(n).rest : rnd(7, 18) * pace(n).rest * (deps.lineBusy && deps.lineBusy() ? 0.2 : 1); } next(); }
+      if (walk(n, W, dt, (W.sack.visible ? (W.floor ? (W.cargo && W.cargo.prod === 'truckA' ? 1.6 : 1.25) : 1.5) : 1.9) * pace(n).speed)) {
+        if (face(n, s.go.fx, s.go.fz, dt, 8) < 0.15 || W.st > 30) { if (s.go.home) { release(W); W.t = postOf(n) ? rnd(0.2, 0.8) * pace(n).rest : deps.truckIn && !n.userData.jar && deps.truckIn() ? rnd(0.3, 1.2) : n.userData.jar ? rnd(2, 6) * pace(n).rest : rnd(7, 18) * pace(n).rest * (deps.lineBusy && deps.lineBusy() ? 0.2 : 1); } next(); }
         else animate(n, 0, dt);
       }
       return;
@@ -366,17 +428,17 @@ export function createNaknikWork(deps) {
     const h = (s.act === 'grab' ? st.hg : st.hs) || st.h || 'mid';
     if (s.act === 'grab') {
       setPose(W, W.st < 0.85 ? h : W.floor ? 'push' : 'carry');
-      if (W.st > 0.5 && !W.sack.visible) { W.sack.visible = true; W.sackCol = st.col || pick(SPICE); if (st.onGrab) { const c = st.onGrab(W); if (c) W.sackCol = c; } hold(W, st.carry || 'sack'); }
-      if (W.st > 1.25) next();
+      if (W.st > 0.5 && !W.sack.visible) { if (st.canGrab && !st.canGrab()) { abort(n, W); return; } /* the last pallet went to somebody else */ W.sack.visible = true; W.cargo = st; W.sackCol = st.col || pick(SPICE); if (st.onGrab) { const c = st.onGrab(W); if (c) W.sackCol = c; } hold(W, st.carry || 'sack'); }
+      if (W.st > 1.25) done(st);
     } else if (s.act === 'store' || s.act === 'drop') {
       setPose(W, W.st < 0.75 ? h : 'none');
-      if (W.st > 0.6 && W.sack.visible) { W.sack.visible = false; if (s.act === 'store' && st.put) placeSack(st.put, n.rotation.y); if (st.onDrop) st.onDrop(n); }
-      if (W.st > 1.1) next();
+      if (W.st > 0.6 && W.sack.visible) { W.sack.visible = false; W.cargo = null; if (s.act === 'store' && st.put) placeSack(st.put, n.rotation.y); if (st.onDrop) st.onDrop(n); }
+      if (W.st > 1.1) done(st);
     } else if (s.act === 'pack') { // at the packing table: the bucket goes down, he scoops and weighs, and a labelled blue bag comes up
       setPose(W, W.st < 3.0 ? 'pack' : 'carry');
       if (W.st > 0.5 && W.st < 3.0) W.sack.visible = false;
       if (W.st >= 3.0 && !W.sack.visible) { W.sack.visible = true; hold(W, st.packCarry || 'zak'); if (st.onPack) st.onPack(n); }
-      if (W.st > 3.5) next();
+      if (W.st > 3.5) done(st);
     } else if (s.act === 'wait') { // reading the scale: a look at the indicator
       setPose(W, s.pose || 'mid'); if (W.st > s.dur) next();
     } else if (s.act === 'pour') {
@@ -385,21 +447,22 @@ export function createNaknikWork(deps) {
       W.tilt = W.st > 0.6 && W.st < 2.0 ? Math.min(1, (W.st - 0.6) * 3) : Math.max(0, W.tilt - dt * 4);
       if (W.st > 0.8 && W.st < 1.9 && !W.poured) { W.poured = true; tmp.copy(W.sack.position); n.localToWorld(tmp); pourStream(tmp.setY(tmp.y - 0.08), st.ty || 1.0, W.sackCol, 1.1); if (st.onPour) st.onPour(n); if (deps.onPour) deps.onPour(n, st); }
       if (W.st > 2.0 && W.sack.visible) W.sack.visible = false;
-      if (W.st > 2.4) { W.poured = false; W.tilt = 0; next(); }
+      if (W.st > 2.0) W.cargo = null;
+      if (W.st > 2.4) { W.poured = false; W.tilt = 0; done(st); }
     } else next();
   }
-  function drop(n, W) { W.sack.visible = false; W.tilt = 0; release(W); }
+  function drop(n, W) { const c = W.cargo; W.cargo = null; W.sack.visible = false; W.tilt = 0; release(W); if (c && c.onLost) c.onLost(W); } // (a pallet that never arrived goes back on the truck)
   function abort(n, W) { drop(n, W); W.plan = []; W.step = null; W.path = null; const home = homeOf(n); if (Math.hypot(n.position.x - home.x, n.position.z - home.z) > 0.12) { const p = findPath(n.position, home); if (p) { W.plan = [{ go: { ...home, fx: bowlOf(n).x, fz: bowlOf(n).z, home: true } }]; } else { n.position.set(home.x, 0, home.z); } } W.t = rnd(4, 8); }
   function reset(n) {
-    const W = n.userData.work; if (!W) return;
+    const W = n.userData.work; if (!W) return; posts.delete(n);
     drop(n, W); W.plan = []; W.step = null; W.path = null; W.pp = { ...POSE.none }; W.pose = 'stir';
-    const home = homeOf(n); n.position.set(home.x, 0, home.z); n.rotation.y = Math.atan2(n.userData.face[0] - home.x, n.userData.face[1] - home.z);
+    const home = homeOf(n); n.position.set(home.x, 0, home.z); n.rotation.y = Math.atan2(n.userData.face[0] - home.x, n.userData.face[1] - home.z); W.jam = W.squeeze = 0;
     W.paddle.visible = false; n.userData.body.position.y = 0; W.t = rnd(3, 9);
   }
 
   // the sack follows both fists; at the table the scoop works between his tub and the bowl
   function props(n, W, dt) {
-    const stirring = W.pose === 'stir' && !W.plan.length;
+    const stirring = W.pose === 'stir' && !W.plan.length && !postOf(n);
     if (!W.sack.visible && !stirring) { W.paddle.visible = false; return; }
     hands(n);
     if (W.sack.visible && W.floor) { W.sack.position.set(0, 0, W.floor); W.sack.rotation.set(0, 0, 0); W.sack.userData.set = false; } // it rolls on the floor in front of him
@@ -430,10 +493,10 @@ export function createNaknikWork(deps) {
 
   // per frame, once: the weeg- en zeefhoek, sacks left on the racks, pour streams
   function tick(dt) {
-    gear.update(dt);
+    gear.update(dt); if ((postT -= dt) <= 0) { postT = 0.8; dealPosts(); }
     for (const [n, t] of tubs) if (t.visible && !n.parent) t.visible = false;
     for (let i = placed.length - 1; i >= 0; i--) { placed[i].life -= dt; if (placed[i].life <= 0) { scene.remove(placed[i].s); placed.splice(i, 1); } }
     for (let i = streams.length - 1; i >= 0; i--) { const s = streams[i]; s.t -= dt; s.m.material.opacity = 0.8 * Math.min(1, s.t / 0.3); if (s.t <= 0) { scene.remove(s.m); s.m.material.dispose(); streams.splice(i, 1); } }
   }
-  return { errand: (n, kind) => { const W = init(n); if (W.plan.length) return false; return planErrand(n, kind); }, update, reset, tick, findPath, buildGrid, busy, placed };
+  return { errand: (n, kind) => { const W = init(n); if (W.plan.length) return false; return planErrand(n, kind); }, update, reset, tick, findPath, buildGrid, busy, placed, posts };
 }

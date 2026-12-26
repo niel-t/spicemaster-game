@@ -11,6 +11,9 @@ import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed
 // first-hour saves the clients paid W 3.500-3.800 a day with one Naknik and W 5.800-8.000 with two; 5 x W 250/300 = W 1.250/1.500.
 // Was [60, 120, 250, 400, 600], when all three paid W 6.000 at Mengmeester, more than the trade itself on day 3.
 export const RANK_PAY = [25, 30, 60, 100, 150].map((w) => w * M); // js/top10.js pays its Dagdoel from this too
+// (late-game playtest 2026-12-26) with millions in the bank W 1.000 was nothing: from W 1,5 million on a goal pays a thousandth of what
+// Eddy has, up to GOAL_MAX. Set once, when the day's goals are, so the card never changes its mind.
+export const GOAL_MAX = 10000, goalPay = (r, money) => Math.max(RANK_PAY[r], Math.min(GOAL_MAX, Math.round((money || 0) / 1000 / 500) * 500));
 // What tonight's mix and tomorrow's orders come to (gameplay audit G2, G3): tonight is what the crew can mix from the spice on the
 // shelves and the truck (nothing ordered today lands before the mix); spare means every order is covered.
 function supply(c) {
@@ -78,6 +81,7 @@ export function createVandaag(deps) {
   function roll(d) {
     const v = S(), r = rank(), R = rng(d * 7919 + (v.seed || (v.seed = 1 + Math.floor(Math.random() * 1e6))));
     if (v.day === d - 1) settle(); // last night's mix and this morning's deliveries
+    v.w = goalPay(r, state.money);
     if (v.g == null) v.g = v.day == null && !state.ngp ? 0 : GUIDED_DAYS; // a fresh game gets week one; an older save or New Game+ does not
     else if (v.g < GUIDED_DAYS && v.day !== d) v.g++; // (the same day again: a save with a retired goal re-rolls)
     const mk = (id) => { const G = GOALS[id], n = G.nOf ? safe(() => G.nOf(ctx), 0) : G.grow ? Math.ceil((Math.max(0, valOf(G)) + nFor(G)) / G.grow) * G.grow : nFor(G); return { id, n, base: G.kind === 'poll' && !G.abs ? valOf(G) : 0, prog: 0, done: false, ...(G.all && safe(() => G.all(ctx), false) ? { all: true } : {}) }; };
@@ -98,7 +102,8 @@ export function createVandaag(deps) {
     for (const g of v.goals) { const G = GOALS[g.id]; if (!G || G.kind !== 'night' || g.done) continue; g.prog = Math.min(g.n, safe(() => G.night(ctx), 0)); if (g.prog >= g.n) { g.done = true; w += pay(g, true); got.push(G.past(g.n, g)); } }
     if (got.length) { deps.toast('VANDAAG', `Shooki's goals, last night: ${got.join(', ')}. +${fmt(w)}`, 3.5); bonusCheck(); } // one toast: two of them would replace each other
   }
-  function bonusCheck() { const v = S(); if (!v.bonus && v.goals.length && v.goals.every((g) => g.done)) { v.bonus = true; v.streak++; const b = RANK_PAY[rank()] * 2; deps.addMoney(b); if (deps.addRep) deps.addRep(15); const n = v.goals.length; peekUntil = performance.now() + 7000; render(); deps.toast(n === 3 ? 'ALLE DRIE, CUZ!' : n === 2 ? 'ALLEBEI, CUZ!' : 'ALLES, CUZ!', `Shooki: "${n === 3 ? 'All three' : n === 2 ? 'Both' : 'All'} of my goals for today done, bro (${document.body.classList.contains('hux-tabs') ? 'the Vandaag tab, top left' : 'my card, top right'}). Pa would be proud. Don't tell him I said that." Bonus +${fmt(b)}${v.streak > 1 ? ` · ${v.streak} days in a row` : ''}.`, 5); } } // say what the goals were and where they are: "ALLE DRIE" came with nothing explaining the three (and week one has two) (playtest 2026-12-14 s1 #12)
+  const payNow = () => S().w || goalPay(rank(), state.money); // set when the day's goals are
+  function bonusCheck() { const v = S(); if (!v.bonus && v.goals.length && v.goals.every((g) => g.done)) { v.bonus = true; v.streak++; const b = payNow() * 2; deps.addMoney(b); if (deps.addRep) deps.addRep(15); const n = v.goals.length; peekUntil = performance.now() + 7000; render(); deps.toast(n === 3 ? 'ALLE DRIE, CUZ!' : n === 2 ? 'ALLEBEI, CUZ!' : 'ALLES, CUZ!', `Shooki: "${n === 3 ? 'All three' : n === 2 ? 'Both' : 'All'} of my goals for today done, bro (${document.body.classList.contains('hux-tabs') ? 'the Vandaag tab, top left' : 'my card, top right'}). Pa would be proud. Don't tell him I said that." Bonus +${fmt(b)}${v.streak > 1 ? ` · ${v.streak} days in a row` : ''}.`, 5); } } // say what the goals were and where they are: "ALLE DRIE" came with nothing explaining the three (and week one has two) (playtest 2026-12-14 s1 #12)
   function check() {
     if (!live()) return; const v = S(), d = econ.ensure().day;
     if (v.day !== d || v.goals.some((g) => !GOALS[g.id])) { roll(d); return; } // a goal that no longer exists (an older save): today's goals again
@@ -112,7 +117,7 @@ export function createVandaag(deps) {
     }
     if (changed) { bonusCheck(); render(); if (deps.save) deps.save(); }
   }
-  function pay(g, quiet) { const w = RANK_PAY[rank()]; deps.addMoney(w); if (deps.addRep) deps.addRep(5); deps.beep && deps.beep(880, 0.06, 'triangle', 0.04); if (!quiet) flash(g.id, w); return w; }
+  function pay(g, quiet) { const w = payNow(); deps.addMoney(w); if (deps.addRep) deps.addRep(5); deps.beep && deps.beep(880, 0.06, 'triangle', 0.04); if (!quiet) flash(g.id, w); return w; }
   function note(kind, data) {
     if (!live()) return; const v = S(); if (v.day !== econ.ensure().day) return;
     if (kind === 'raid') v.raid = v.day; // week one's "deliver or raid" counts any raid you come back from
@@ -154,7 +159,7 @@ body.touch #vandaag{top:auto;bottom:auto;top:calc(150px + env(safe-area-inset-to
     const v = S(), show = live() && v.goals.length && !deps.hidden();
     if (!show) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
     const gk = v.goals.map((g) => g.id).join(','); if (gk !== goalsKey) { if (goalsKey) peekUntil = performance.now() + 7000; goalsKey = gk; }
-    const done = v.goals.filter((g) => g.done).length, w = RANK_PAY[rank()];
+    const done = v.goals.filter((g) => g.done).length, w = payNow();
     const html = `<div class="vd-h"><img src="./assets/face_shooki_sq.jpg" alt=""><div class="vd-t">Shooki · vandaag<b>${done === v.goals.length ? 'Klaar voor vandaag!' : guided() ? `Week one · day ${v.g + 1} of ${GUIDED_DAYS}` : 'Three things for today'}</b></div><div class="vd-n">${done}/${v.goals.length}</div></div>
       <ul>${v.goals.map((g) => { const G = GOALS[g.id], cnt = G.kind === 'night' ? (g.done ? '' : ' <em>counts at the morning report</em>') : g.n > 1 && !g.done && !G.money ? ` <em>${G.abs ? Math.min(g.n, Math.max(0, valOf(G))) : g.prog}/${g.n}</em>` : ''; return `<li class="${g.done ? 'ok' : ''}${popId === g.id ? ' pop' : ''}"><i></i><span>${G.label(g.n, ctx, g)}${cnt}</span><small>${g.done ? '' : '+' + fmt(w)}</small></li>`; }).join('')}</ul>
       ${deps.extra ? deps.extra() : ''}

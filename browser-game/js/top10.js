@@ -1,5 +1,5 @@
 import { K, M } from './schaal.js'; // (2026-12-06) bulk trade: kilos x K, fixed money x M
-import { RANK_PAY } from './vandaag.js'; // Shooki's goal pay by rank: the Dagdoel is a multiple of it
+import { goalPay } from './vandaag.js'; // Shooki's goal pay by rank and by what is in the bank: the Dagdoel is a multiple of it
 // De Kaasland Top 10 (2026-11-28): a weekly league of the country's spice traders, printed in the Krant voor het Kaasvolk
 // every Maandag, next to the week's bills. Ranked on kilos sold (Tristan: "Top 10 should be based on kilos sold"): for
 // Eddy every kilo of blend that leaves the shelf for a buyer that week (clients, the district joints, Shooki's runs,
@@ -69,7 +69,7 @@ const MILES = [ // first time in: cash + rep
 for (const m of MILES) m.w *= M;
 // The Dagdoel pays DD_X of Shooki's goals (gameplay audit G3): it is a stretch (pass the trader above you), but the same night's
 // kilos also count for Shooki's Deliver goal. Was [60, 120, 250, 400, 600] x M (W 1.200 at Mengmeester), kept when the goals dropped to 25-150.
-const DD_X = 2, DD_PAY = RANK_PAY.map((w) => w * DD_X); // W 500 / 600 / 1.200 / 2.000 / 3.000; all seven in a week pay 5x
+const DD_X = 2; // W 500 / 600 / 1.200 / 2.000 / 3.000, and up to W 20.000 with millions in the bank; all seven in a week pay 5x
 const DD_MIN = [5, 10, 20, 35, 60].map((n) => n * K); // kg
 const stickerOf = (pos) => (!pos || pos > 10 ? 1 : pos === 1 ? 1.06 : pos <= 3 ? 1.04 : pos <= 5 ? 1.03 : 1.02);
 const WD_TAG = ['Krantendag', null, null, null, 'Vrijdag: the snackbars run flat out', 'Zaterdag: busiest day of the week', 'Zondag: the list closes tonight'];
@@ -156,7 +156,7 @@ export function createTop10(deps) {
     const got = [];
     for (const M of MILES) if (me.pos <= M.pos && !s.got[M.k]) { s.got[M.k] = wk; deps.addMoney(M.w); if (deps.addRep) deps.addRep(M.rep); got.push(`<b>${M.name}</b> +${fmt(M.w)}`); }
     if (was && me.pos < was) { const w = Math.min(10, was - me.pos) * 100 * M; deps.addMoney(w); got.push(`${was - me.pos} place${was - me.pos > 1 ? 's' : ''} up +${fmt(w)}`); }
-    if (s.hits.w === wk && s.hits.n >= 7) { const w = DD_PAY[rank()] * 5; deps.addMoney(w); got.push(`all seven Dagdoelen +${fmt(w)}`); }
+    if (s.hits.w === wk && s.hits.n >= 7) { const w = goalPay(rank(), state.money) * DD_X * 5; deps.addMoney(w); got.push(`all seven Dagdoelen +${fmt(w)}`); }
     const res = { wk, pos: me.pos, was, s: me.s, got, late: E.late, rows };
     s.card = res.wk; pending = res;
     if (deps.save) deps.save();
@@ -180,12 +180,12 @@ export function createTop10(deps) {
       else { n = avg * 1.2; label = `beat your average (${info(above.id).name} is ${kgf(above.s - mine)} ahead)`; }
     } else { const gap = below ? Math.max(0, below.s - mine) : 0; n = gap / left + avg * 0.3; rival = below ? below.id : null; label = `stay number one (${below ? info(below.id).name : 'nobody'} is chasing)`; }
     n = Math.max(DD_MIN[rank()], Math.ceil(n / 5) * 5);
-    s.dd = { day: d, n, rival, label, done: false };    if (deps.save) deps.save();
+    s.dd = { day: d, n, rival, label, done: false, w: goalPay(rank(), state.money) * DD_X };    if (deps.save) deps.save();
   }
   const ddProg = () => { const s = S(), k = s.kg; return s.dd && k && s.dd.day === k.day ? k.today : 0; }; // raw: onDay settles before the counter rolls over
   function settleDD(quiet) { // the clients pay at night, so a goal is settled when the next day starts as well
     const s = S(), dd = s.dd; if (!dd || dd.done || ddProg() < dd.n) return false;
-    dd.done = true; const w = DD_PAY[rank()]; deps.addMoney(w); if (deps.addRep) deps.addRep(3);
+    dd.done = true; const w = dd.w || goalPay(rank(), state.money) * DD_X; deps.addMoney(w); if (deps.addRep) deps.addRep(3);
     const wk = weekOf(dd.day); if (s.hits.w !== wk) s.hits = { w: wk, n: 0 }; s.hits.n++;
     if (deps.beep) deps.beep(988, 0.07, 'triangle', 0.04);
     if (!quiet) deps.toast('DAGDOEL GEHAALD', `${kgf(dd.n)} sold today: ${dd.label}. +${fmt(w)}${s.hits.n > 1 ? ` · ${s.hits.n} this week` : ''}.`, 4);
@@ -277,7 +277,7 @@ export function createTop10(deps) {
     const s = S(), dd = s.dd; if (!dd || dd.day !== day() || !live()) return '';
     const p = Math.min(dd.n, ddProg()), pct = Math.round(p / dd.n * 100), tag = WD_TAG[wd()];
     return `<div class="vd-t10${dd.done ? ' ok' : ''}"><div class="k"><span>Top 10 · dagdoel</span><span>${s.pos ? `#${s.pos}` : 'nieuw'}</span></div>
-      <div>${dd.done ? '✓ ' : ''}Sell <b>${kgf(dd.n)}</b> today: ${dd.label}</div>${dd.done ? '' : `<div class="bar"><i style="width:${pct}%"></i></div><small>${kgf(p)} so far${tag ? ` · ${tag}` : ''} · tonight's client deliveries count · +${fmt(DD_PAY[rank()])}</small>`}</div>`;
+      <div>${dd.done ? '✓ ' : ''}Sell <b>${kgf(dd.n)}</b> today: ${dd.label}</div>${dd.done ? '' : `<div class="bar"><i style="width:${pct}%"></i></div><small>${kgf(p)} so far${tag ? ` · ${tag}` : ''} · tonight's client deliveries count · +${fmt(dd.w || goalPay(rank(), state.money) * DD_X)}</small>`}</div>`;
   }
 
   // ---------------------------------------------------------------- the Krant
