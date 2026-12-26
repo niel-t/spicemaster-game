@@ -120,9 +120,9 @@ const ROAD_LABELS = (() => {
   return Object.entries(best).map(([n, v]) => [n, v.pts]);
 })();
 
-// a season of De Kroon (js/kroon.js map()): the district's bar, Eddy's share gold, Kemal's purple, the notch at 50
+// a season of De Kroon (js/kroon.js map()): the district's bar, Eddy's share gold, the challenger's own colour, the notch at 50
 const kroonBar = (o, r) => { const k = o.kroon && o.kroon[r]; if (!k) return ''; const w = 104, v = Math.max(0, Math.min(100, k.v));
-  return `<g class="km-kroon" transform="translate(${-w / 2},6)"><title>De Kroon: ${k.n} of 100 yours${k.tgt ? ', Kemal pushes here this week' : ''}</title><rect x="-2.5" y="-2.5" width="${w + 5}" height="15" rx="7.5" fill="${k.tgt ? '#b0201a' : '#fff'}"/><rect width="${w}" height="10" rx="5" fill="#6a2a78"/><rect width="${(w * v / 100).toFixed(1)}" height="10" rx="5" fill="#eda43a"/><rect x="${w / 2 - 1}" y="0" width="2" height="10" fill="#fff"/></g>`; };
+  return `<g class="km-kroon" transform="translate(${-w / 2},6)"><title>De Kroon: ${k.n} of 100 yours${k.tgt ? `, ${k.say} here this week` : ''}</title><rect x="-2.5" y="-2.5" width="${w + 5}" height="15" rx="7.5" fill="${k.tgt ? '#b0201a' : '#fff'}"/><rect width="${w}" height="10" rx="5" fill="${k.col}"/><rect width="${(w * v / 100).toFixed(1)}" height="10" rx="5" fill="#eda43a"/><rect x="${w / 2 - 1}" y="0" width="2" height="10" fill="#fff"/></g>`; };
 const kroonTag = (o, r) => { const k = o.kroon && o.kroon[r]; return k ? `<em class="km-kr" style="font-style:normal;font-weight:700;color:${k.v > 50 ? '#ffe08a' : '#ffb8a8'}">👑 ${k.n}${k.tgt ? ' ◀' : ''}</em> · ` : ''; };
 export function createKaasMap() {
   let cur = null, sel = null, view = null;

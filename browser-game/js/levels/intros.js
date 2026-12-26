@@ -4,16 +4,35 @@
 // crew: lampas | noshgey | abdavissies | paravim | final   ·   call: [who, line] pairs, who as in main.js faces
 const S = 'Shooki (telefoon)', E = 'Eddy Jr.', PA = 'Freddy Sr. (telefoon)';
 
+import { WIE } from '../kroonwie.js';
 export const CREWS = {
   lampas: { name: 'De Lampas', col: '#f2c14e', area: 'Oude Kaaswijk' },
   noshgey: { name: 'Noshgey Kariot', col: '#9ccc65', area: 'Hipsterheuvel' },
   abdavissies: { name: 'De Abdavissies', col: '#5fb3e6', area: 'De Duistere Dokken' },
   paravim: { name: 'De Paravim', col: '#ef6a45', area: 'De Zandwijk' },
-  kemal: { name: 'Kruidenkoning Kemal', col: '#c98ae0', area: 'De Kroon van Kaasland' },
+  ...Object.fromEntries(Object.values(WIE).map((c) => [c.id, { ...c.crew, area: 'De Kroon van Kaasland' }])), // the challengers
   final: { name: 'Every crew at once', col: '#ffd36b', area: 'The finale' },
 };
 
+const G = 'Oom Gerrit (telefoon)';
 export const INTROS = {
+  // ---- De Kroon van Kaasland: the challengers' own halls (js/levels/kroonhallen.js)
+  kemalhal: { crew: 'kemal', area: 'Zaandam', boss: 'Kruidenkoning Kemal', role: 'King of spice, according to his van, his door and his chair.',
+    inside: 'A cash & carry: tills in front, long aisles of racks behind, and a throne room at the back. Tubs of paprika everywhere.',
+    stake: 'His vans. All of them. No hall, no push until the count.',
+    call: [[G, '(dripping) Jongen. I am a businessman. Here is an address: the Cash & Carry in Zaandam, off the A8. The first one is free.'], [E, 'You sold him MY address, oom.'], [G, 'And now you have his. That is called balance. Mind the paprika.']] },
+  blokhal: { crew: 'blok', area: 'Almere', boss: 'Hans & Conny Blokaas', role: 'He counts, she suffers. Neither of them fights. Leave them be.',
+    inside: 'A grey hall with every light off that can be off. Pallets at exactly equal distances. The cheapest guards in Flevoland, by the dozen.',
+    stake: 'Three master price lists. Without them nobody at Blokaas knows what half of anything is.',
+    call: [[G, '(dripping) Almere, jongen. I took the bus. They charged me for the bag.'], [E, 'What am I looking for?'], [G, 'Paper. Hans types every price himself, on one machine, three copies. Shred all three. And do not listen to Conny. I listened for two hours.']] },
+  noothal: { crew: 'noot', area: 'Rotterdam', boss: 'Noot & Muskaat', role: 'Twins. One warehouse, one mother, no agreement on anything since 1997.',
+    inside: 'Everything twice: two doors, two offices, two sets of racks, and a line of yellow tape down the middle. The guards on the tape argue.',
+    stake: 'Both halves. Take only one and the other brother throws a party.',
+    call: [[G, '(dripping) Rotterdam. They each paid me to tell on the other, jongen. Best week of my life.'], [E, 'Which side do I start?'], [G, 'Whichever. The other one will be happy for about a minute.']] },
+  zenhal: { crew: 'zee', area: 'Hilversum', boss: 'Steven Zeegaal', role: 'Star, director, producer and catering of "Hard to Kruid 16".',
+    inside: 'A dojo in front, two film sets behind. Half the walls are painted canvas: you can hide behind them, and bullets do not care.',
+    stake: 'No studio, no free shows, no push. And the end of a very long series.',
+    call: [[G, '(dripping) Hilversum, jongen. I had a small part. "Wet man at bridge." He said I was too wet.'], [E, 'Is he any good? Really?'], [G, 'Up close he takes your gun off you before you have finished talking. So do not talk. And stay back.']] },
   // ---- Kipkruidenkwartier: the Lampas on Eddy's doorstep
   spekbuurt: { crew: 'lampas', area: 'Kipkruidenkwartier', boss: 'Manager Kees', role: 'Jan van Kaas\'s shift manager. Clipboard, gold chain, no sense of humour.',
     inside: 'A butcher\'s and shoarma grill in front, a prep room that links every room behind it. The doner is half spice, half sawdust.',
