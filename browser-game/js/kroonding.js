@@ -26,3 +26,10 @@ export function setCrown(THREE, obj, on, at) {
 }
 // on a head (js/characters.js userData.head: its origin is the neck)
 export function crownHead(THREE, p) { const m = crownMesh(THREE, 0.3); m.position.set(0, 0.265, -0.01); m.rotation.x = -0.06; p.userData.head.add(m); return m; }
+// the auction clock from De Kruidenveiling (js/kraak.js): the trophy on the back wall of the warehouse. One draw call.
+export function auctionClock(THREE, canvasTex) {
+  const t = canvasTex(256, 256, (g) => { g.fillStyle = '#7a5a2a'; g.beginPath(); g.arc(128, 128, 127, 0, 7); g.fill(); g.fillStyle = '#f4efdc'; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.fill(); g.strokeStyle = '#1f4a34'; g.lineWidth = 6; g.stroke();
+    g.fillStyle = '#1a1a1a'; g.font = 'bold 24px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; g.fillText(String(i * 10 || 100), 128 + Math.sin(a) * 86, 128 - Math.cos(a) * 86); }
+    g.fillStyle = '#c8241a'; g.font = 'bold 17px Arial'; g.fillText('AALSMEER', 128, 168); g.fillText('W / KILO', 128, 188); g.strokeStyle = '#c8241a'; g.lineWidth = 7; g.beginPath(); g.moveTo(128, 128); g.lineTo(182, 78); g.stroke(); });
+  const m = new THREE.Mesh(new THREE.CircleGeometry(0.8, 40), new THREE.MeshLambertMaterial({ map: t, transparent: true })); m.name = 'veilingklok'; return m;
+}

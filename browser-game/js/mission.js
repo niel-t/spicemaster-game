@@ -81,11 +81,11 @@ import warehouse from './levels/warehouse.js'; // the spice war: defend Eddy & Z
 import { NOSHGEY } from './levels/noshgey.js';
 import { ABDAVISSIES } from './levels/docks.js';
 import { poolSuspend, poolResume } from './lightpool.js';
-import { KROONHALLEN } from './levels/kroonhallen.js'; import { WIE, isKroon } from './kroonwie.js'; import { lookOf } from './buurtfolk.js'; // De Kroon van Kaasland: the challengers and their own halls
+import { KROONHALLEN } from './levels/kroonhallen.js'; import { WIE, isKroon } from './kroonwie.js'; import { lookOf } from './buurtfolk.js'; import veilinghal from './levels/veilinghal.js'; import { createPosts } from './kraakpost.js'; // De Kroon van Kaasland: the challengers and their own halls
 // the challenger's men stand in the joints of the district they push or hold (js/kroon.js; ctx.gang in main.js), in their own colours (js/kroonwie.js)
 const SIEGE_LOOKS = { noshgey: NOSHGEY, abdavissies: ABDAVISSIES, ...Object.fromEntries(Object.values(WIE).map((c) => [c.id, c.gang])) }; // a rival siege dresses the attackers in that faction's colours
 
-export const LEVELS = { blokaashal, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara, ...KROONHALLEN };
+export const LEVELS = { blokaashal, veilinghal, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara, ...KROONHALLEN };
 
 export function initMission(ctx) {
   const { THREE, scene, camera, player, state, box, cyl, lam, makePerson, animate, toast, beep, addMoney,
@@ -146,7 +146,7 @@ export function initMission(ctx) {
   let tableGuns = [];
   let levelMerge = null; // js/levelmerge.js: this level's static props merged by look (tick() hands back any that change)
   let notes = []; // story props Eddy reads when he walks up to them (js/levels/story.js)
-  let glass = new Map(), barrels = new Map(), lights = [], van = null, levelTick = null, levelReset = null, START = null, VAN_PARK = 0;
+  let glass = new Map(), barrels = new Map(), lights = [], van = null, levelTick = null, levelReset = null, levelNight = null, vanS = null, START = null, VAN_PARK = 0;
   // tall fronts (a gable over the shop, a townhouse above the deli): a level draws them into front() and they fade while they stand
   // between the camera and Eddy, as the street houses do (main.js cutaway). Before, the Kombucha gable hid him in the doorway (playtest U8)
   let fronts = [];
@@ -279,7 +279,7 @@ export function initMission(ctx) {
     // the level's own props (street, signs, vehicles, ...)
     const carIn = (...a) => { const g = ctx.car(...a); root.add(g); return g; };
     const deco = def.decorate({ THREE, root, OX, Z0, W, H, G, L, box, cyl, lam, front, solid, solidRun, floorW, T: floorT, WALL_H, neonTube, neonRect, signTex, canvasTex, brand: ctx.brand ? ctx.brand() : 'zn', car: carIn, wallM, capM, makePerson, animate, player, path, run: () => R, LOOKS, alarm: alertNoise, popup, spill, smokeAt, sight: (m) => { sightCap = m; }, banner, shake, reinforce, reserves: () => enemies.filter((e) => e.userData.foe.res).length, alive: () => alive().length, foes: () => enemies, paraAlarm: (at) => paraAlarm(at), beep, bank: (n, at) => { addMoney(n); R.bank = (R.bank || 0) + n; popup(at || player.position, `+W ${n.toLocaleString('nl-NL')}`, '#6ed36e', true); sfx('pick'); hud(); }, keep: () => { const k = state.lvlKeep || (state.lvlKeep = {}); return k[def.id] || (k[def.id] = {}); }, checkClear: () => { if (!alive().length && !tasksLeft() && !wavePending() && !R.cleared && !R.results) { R.cleared = true; banner('FLOOR CLEAR', '', 1.5); setTimeout(results, 1500); hud(); } } }) || {};
-    levelShot = deco.onShot || null; levelReset = deco.reset || null; levelLit = deco.lit || null;
+    levelShot = deco.onShot || null; levelReset = deco.reset || null; levelNight = deco.night || null; levelLit = deco.lit || null;
     frontsReady();
     tasks = deco.tasks || []; for (const t of tasks) t.done = false; // objective props: sabotage these as well as clearing the floor
     dressInside({ THREE, kit, low: IS_PHONE }, def.noDress ? null : raidKey(def.id), { G, W, H, OX, Z0, WALL_H, rooms: def.rooms, root, seed: def.id.length * 7 + W, keep: [...(def.loot || []), ...(def.spawns || [])].map((c) => [Math.floor(c[0]), Math.floor(c[1])]) }); // strings, wall pieces and a rug in the gang's own style (js/cultuur.js)
@@ -298,7 +298,7 @@ export function initMission(ctx) {
       l.userData.sensor = { r, t: 0, ring, eye }; l.userData.off = true; lights.push([l, k]); }
     // the Oofmobiel, parked outside
     const V = def.van; van = ctx.makeVan(); van.position.set(OX + V.park[0], 0, V.park[1]); if (V.rot !== undefined) van.rotation.y = V.rot; root.add(van);
-    solid(OX + V.solid[0], OX + V.solid[1], V.solid[2], V.solid[3]);
+    vanS = solid(OX + V.solid[0], OX + V.solid[1], V.solid[2], V.solid[3]);
     VAN_PARK = OX + V.park[0]; START = () => new THREE.Vector3(OX + def.start[0], 0, def.start[1]);
     root.add(flashL, flashSp);
     buildDoors(def);
@@ -1621,11 +1621,20 @@ export function initMission(ctx) {
     if (f.torch && Math.abs(angDiff(e.rotation.y, ang)) < TORCH_A) return TORCH_R;
     return HS.lit > 0.9 ? EASY.vision : 1.4;
   }
+  // De Grote Kraak (js/kraak.js): his Naknikim at their posts
+  const CREWP = createPosts({ THREE, player, HS, popup, toast, say, beep, sfx: (...x) => sfx(...x), banner: (...x) => banner(...x), LV: () => LV, root: () => root, van: () => van, at: (x, z) => L(x, z), active: () => M.active && !!HEIST, dead: () => P.dead, arriving: () => !!ARR,
+    path, animate, setPower: (off) => setPower(off), get crateM() { return crateM; }, key: (i) => (inputMode() === 'pad' ? ['◀', '▶'] : ['Z', 'X'])[i], vanSolid: (x0, x1) => { if (vanS) { vanS.minx = OX + x0; vanS.maxx = OX + x1; } },
+    makeNaknik: () => { const g = makePerson({ ps2: LOOKS.naknik, scale: 0.68 }); scene.remove(g); g.userData.bubble = bubble(); g.add(g.userData.bubble); g.userData.bubble.position.set(0, 2.6, 0); return g; },
+    nearestGuard: (p) => { let b = null, bd = 1e9; for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.down > 0 || f.state === 'chase' || !e.visible) continue; const d = e.position.distanceTo(p); if (d < bd) { bd = d; b = e; } } return b; },
+    cratesNear: (p, r) => cratesNear(p, r), takeFor: (p) => { const out = HS.bag.filter((x) => x !== '-'), n = (HEIST.cap || 3) + sk('slBag'); HS.bag.length = 0; for (const l of cratesNear(p, 6).slice(0, n)) { l.taken = true; l.c.visible = l.glow.visible = false; out.push('crate'); } heistHud(); return out; },
+    bust: () => { HS.bag.length = 0; HS.died = HS.bust = true; banner('GESNAPT', 'The politie walks in. Whatever is in the van drives off without you.', 3.4); P.dead = false; setTimeout(() => { if (M.active && HEIST) heistVan(); }, 1600); } });
+  const cratesNear = (p, r) => lootCrates.filter((l) => !l.taken && Math.hypot(l.c.position.x - p.x, l.c.position.z - p.z) < r && roomOf(l.c.position.x, l.c.position.z) === roomOf(p.x, p.z)).sort((a, b) => a.c.position.distanceTo(p) - b.c.position.distanceTo(p));
   function heistSetup() {
     for (const c of HS.cones) root.remove(c); HS.cones.length = 0;
     if (HS.safe) root.remove(HS.safe.g); if (HS.special) root.remove(HS.special.g); for (const dc of HS.docs || []) root.remove(dc.g);
     stealthClear();
-    Object.assign(HS, { bag: [], banked: [], cash: 0, alarm: 0, loud: false, safe: null, special: null, pick: 0, quietShots: 0, kos: 0, lit: 1, fixT: 0, failed: false, died: false, spook: false });
+    Object.assign(HS, { bag: [], banked: [], cash: 0, alarm: 0, loud: false, safe: null, special: null, pick: 0, quietShots: 0, kos: 0, lit: 1, fixT: 0, failed: false, died: false, spook: false, bust: false });
+    if (levelNight) levelNight(HEIST); CREWP.setup(HEIST);
     nightVision(false); spySuit(!!HEIST); storey = -1;
     if (!HEIST) { if (NIGHT()) nightSetup(); return; }
     stealthSetup();
@@ -1653,8 +1662,8 @@ export function initMission(ctx) {
       root.add(g); HS.special = { g, glow, taken: false, kind: 'book' };
     }
     HS.docs = [];
-    if (HEIST.docs && LV.docs) for (const dc of HEIST.docs) { // the Blokaas break-in: their paperwork, one folder each
-      const at = LV.docs[dc.id]; if (!at) continue;
+    if (HEIST.docs) for (const dc of HEIST.docs) { // the Blokaas break-in: their paperwork, one folder each
+      let at = LV.docs && LV.docs[dc.id]; if (!at) { const b = enemies.find((e) => e.userData.foe.boss), src = b ? b.userData.foe.spawn : (LV.loot && LV.loot.at(-1)) || LV.start, f = freeNear(src[0], src[1]); at = [f[0] + 0.5, f[1] + 0.5]; } // a joint without a spot of its own (the auction's floor plan, js/kraak.js): by the boss
       const g = new THREE.Group(); g.position.copy(L(at[0], at[1]));
       const stand = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.78, 0.42), lam({ color: 0x8a8e92 })); stand.position.y = 0.39; g.add(stand);
       const folder = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.38), lam({ color: dc.col || 0x2a5aa0, emissive: 0x0a0a14 })); folder.position.y = 0.81; folder.rotation.y = 0.25; g.add(folder);
@@ -1714,12 +1723,13 @@ export function initMission(ctx) {
   }
   function heistAlarm(n, why) {
     if (!HEIST || HS.loud) return;
+    if (HEIST.kind === 'kraak' && n < 90) n *= 0.85; // the flower trains are loud: De Grote Kraak forgives a glance (balance runs, docs/decisions.md)
     HS.alarm = Math.min(100, HS.alarm + n * Math.max(0.5, 1 - sk('slAlarm'))); // Sluipen: the alarm rises slower (js/vaardigheden.js)
     if (HS.alarm >= 100 && sk('slSpook') && !HS.spook) { HS.spook = true; HS.alarm = 99; popup(player.position, 'SPOOK! NOT THIS TIME', '#9fb0d8', true); return; } // perk Spook: once a Nachtklus
     if (HS.alarm >= 100) {
-      HS.loud = true; if (HEIST.kind === 'blokaas') { HS.failed = true; banner('GESNAPT', 'Hans has the exact time written down and Conny is on the phone. Run for the Oofmobiel with what you have.', 3.8); } else if (HEIST.kind === 'spook') { HS.failed = true; banner('CONTRACT BLOWN', 'A ghost contract dies with the alarm. Get out: whatever you carry still sells.', 3.5); } else banner('ALARM!', "They know you're here. It's a loud raid now: grab what you can and get to the van.", 3.5); sfx('alert');
+      HS.loud = true; if (HEIST.kind === 'blokaas') { HS.failed = true; banner('GESNAPT', 'Hans has the exact time written down and Conny is on the phone. Run for the Oofmobiel with what you have.', 3.8); } else if (HEIST.kind === 'spook') { HS.failed = true; banner('CONTRACT BLOWN', 'A ghost contract dies with the alarm. Get out: whatever you carry still sells.', 3.5); } else if (HEIST.kind !== 'kraak') banner('ALARM!', "They know you're here. It's a loud raid now: grab what you can and get to the van.", 3.5); sfx('alert');
       if (HS.dark && HS.fuse && HS.fuse.cut && !HEIST.blackout) powerBack('THE LIGHTS COME BACK ON');
-      for (const e of enemies) { const f = e.userData.foe; if (f.alive && f.down <= 0 && f.state !== 'chase') { f.state = 'search'; f.sx = player.position.x; f.sz = player.position.z; f.searchT = 0; f.path = null; } }
+      for (const e of enemies) { const f = e.userData.foe; if (HEIST.kind === 'kraak' && e.position.distanceTo(player.position) > 16) { f.wary = true; continue; } /* the hall is big: the far guards stay at their doors, wide awake */ if (f.alive && f.down <= 0 && f.state !== 'chase') { f.state = 'search'; f.sx = player.position.x; f.sz = player.position.z; f.searchT = 0; f.path = null; } }
     } else if (why) popup(player.position, why, '#ff7a1a');
   }
   function heistTick(dt) {
@@ -1731,7 +1741,7 @@ export function initMission(ctx) {
     }
     for (const e of enemies) { const f = e.userData.foe; if (f.alive && f.down <= 0 && f.state === 'chase') chased = true; }
     if (chased) heistAlarm(dt * 22); else if (!HS.loud) HS.alarm = Math.max(0, HS.alarm - dt * 2 * (1 + sk('slCool')));
-    stealthTick(dt);
+    stealthTick(dt); CREWP.tick(dt);
     if (HS.special && !HS.special.taken) HS.special.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006) * 0.3;
     for (const dc of HS.docs || []) if (!dc.taken) dc.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006 + dc.g.position.x) * 0.3;
     factionTick();
@@ -1752,9 +1762,10 @@ export function initMission(ctx) {
     const bagN = HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:')).length + (HS.bag.includes('grill') ? ((HEIST.cap || 3) + sk('slBag')) - 1 : 0); // paperwork never fills the bag
     const loudTxt = HS.failed ? (HEIST.kind === 'spook' ? 'CONTRACT BLOWN' : HEIST.kind === 'blokaas' ? 'GESNAPT' : 'ALARM!') : 'ALARM!';
     const tab = document.body.classList.contains('touch') && innerWidth > 820 && innerHeight > 500; // a tablet: one slim block at the top centre, the title once (playtest 2026-12-10 U1)
-    heistEl.innerHTML = `${tab ? '' : `NACHTKLUS · ${HEIST.title || ''}`}<div class="hbar" style="margin:${tab ? 0 : 6}px auto 0;width:220px;height:10px;border:2px solid #000;background:#1e140c"><div style="height:100%;width:${a}%;background:${col}"></div></div><div style="margin-top:4px;color:${col}${tab ? ';display:inline' : ''}">${HS.loud ? loudTxt : 'ALARM ' + a + '%'}</div>${tab ? '<span> · </span>' : ''}<div style="margin-top:6px;color:#ffd23a${tab ? ';display:inline' : ''}">BAG ${bagN}/${(HEIST.cap || 3) + sk('slBag')} · IN THE VAN ${HS.banked.length}${HS.cash ? ' · CASH W ' + HS.cash : ''}</div>${job ? `<div style="margin-top:6px;color:#e8c27a">${job}</div>` : ''}${gem}`;
+    heistEl.innerHTML = `${tab ? '' : `${HEIST.kind === 'kraak' ? 'DE GROTE KRAAK' : `NACHTKLUS · ${HEIST.title || ''}`}`}<div class="hbar" style="margin:${tab ? 0 : 6}px auto 0;width:220px;height:10px;border:2px solid #000;background:#1e140c"><div style="height:100%;width:${a}%;background:${col}"></div></div><div style="margin-top:4px;color:${col}${tab ? ';display:inline' : ''}">${HS.loud ? loudTxt : 'ALARM ' + a + '%'}</div>${tab ? '<span> · </span>' : ''}<div style="margin-top:6px;color:#ffd23a${tab ? ';display:inline' : ''}">BAG ${bagN}/${(HEIST.cap || 3) + sk('slBag')} · IN THE VAN ${HS.banked.length}${HS.cash ? ' · CASH W ' + HS.cash : ''}</div>${job ? `<div style="margin-top:6px;color:#e8c27a">${job}</div>` : ''}${gem}`;
   }
   function heistGrab() { // E near the special item, a crate or the safe
+    { const m = CREWP.fetch(); if (m) { CREWP.send(m); return true; } } // the alarm: get him out first
     if (stealthUse()) return true; // takedown, bug, fuse box first: E near a dropped gun must not pick it up instead
     { const ft = factionTarget(); if (ft) { ft.act(); return true; } } // seeds, keys, the smuggler's chest
     const near = (o, r = 1.2) => Math.hypot(o.position.x - player.position.x, o.position.z - player.position.z) < r;
@@ -1787,7 +1798,8 @@ export function initMission(ctx) {
   function heistVan() { // at the Oofmobiel: stash the bag, or drive home with the haul
     const inBag = HS.bag.filter((x) => x !== '-');
     if (inBag.length) { HS.banked.push(...inBag); HS.bag.length = 0; toast('IN THE VAN', `Stashed. ${HS.banked.length} item(s) in the Oofmobiel. Go back for more, or drive home.`, 2.5); sfx('pick'); heistHud(); return; }
-    const res = { docs: HS.banked.filter((x) => String(x).startsWith('doc:')).map((x) => x.slice(4)), crates: HS.banked.filter((x) => x === 'crate').length, grill: HS.banked.includes('grill'), book: HS.banked.includes('book'), seeds: HS.banked.filter((x) => x === 'seeds').length, seedsOf: (HS.seeds || []).length, smokkel: HS.banked.filter((x) => x === 'smokkel').length, bugs: HS.bugs.filter((b) => b.done).length, bugsOf: HS.bugs.length, kos: HS.kos, dark: HS.dark, cash: HS.cash, loud: HS.loud, alarm: Math.round(HS.alarm), kills: R.kills, ghost: !HS.loud && !HS.died && R.kills === 0 && HS.alarm < 35, died: !!HS.died, level: LV.id, title: HEIST.title, kind: HEIST.kind || 'kratten', failed: HS.failed };
+    if (HEIST.kind === 'kraak' && !CREWP.leaveOK()) return;
+    const res = { crew: CREWP.on ? CREWP.result() : [], bust: !!HS.bust, docs: HS.banked.filter((x) => String(x).startsWith('doc:')).map((x) => x.slice(4)), crates: HS.banked.filter((x) => x === 'crate').length, grill: HS.banked.includes('grill'), book: HS.banked.includes('book'), seeds: HS.banked.filter((x) => x === 'seeds').length, seedsOf: (HS.seeds || []).length, smokkel: HS.banked.filter((x) => x === 'smokkel').length, bugs: HS.bugs.filter((b) => b.done).length, bugsOf: HS.bugs.length, kos: HS.kos, dark: HS.dark, cash: HS.cash, loud: HS.loud, alarm: Math.round(HS.alarm), kills: R.kills, ghost: !HS.loud && !HS.died && R.kills === 0 && HS.alarm < 35, died: !!HS.died, level: LV.id, title: HEIST.title, kind: HEIST.kind || 'kratten', failed: HS.failed };
     const done = HEIST.onEnd; exit(); if (done) setTimeout(() => done(res), 600);
   }
 
@@ -1841,7 +1853,7 @@ export function initMission(ctx) {
   function stealthSetup() {
     kMax = Math.max(0.01, ...lights.map(([, k]) => k));
     makeTorches();
-    if (!HEIST.blackout) { // the fuse box: a grey cabinet on a wall near the way in, with a yellow lightning sticker
+    if (!HEIST.blackout && HEIST.kind !== 'kraak') { // the fuse box: a grey cabinet on a wall near the way in, with a yellow lightning sticker
       const s = wallSpot(`${LV.id}#fuse#${HEIST.day || 0}`, 4, 16);
       if (s) {
         const g = new THREE.Group(); g.position.copy(s.p); g.position.x += s.wall[0] * 0.36; g.position.z += s.wall[1] * 0.36; g.rotation.y = Math.atan2(-s.wall[0], -s.wall[1]);
@@ -2047,13 +2059,14 @@ export function initMission(ctx) {
     }
   }
   function stealthJobLine() {
-    const k = HEIST.kind;
+    const k = HEIST.kind; if (k === 'kraak') return CREWP.line();
     if (k === 'recept') return HS.banked.includes('book') ? 'RECIPE BOOK IN THE VAN ✓' : HS.bag.includes('book') ? 'RECIPE BOOK IN THE BAG: TO THE VAN' : 'STEAL THE RECIPE BOOK';
     if (k === 'bug') { const n = HS.bugs.filter((b) => b.done).length; return n >= HS.bugs.length ? 'BUGS PLANTED ✓ · BACK TO THE VAN' : `PLANT THE BUGS ${n}/${HS.bugs.length}`; }
     if (k === 'spook') return HS.failed ? '' : `GHOST CONTRACT · NO ALARM, NO KILLS${R.kills ? ' · BLOWN' : ''}`;
     if (k === 'stroom') return 'BLACKOUT · TORCHES SEE FAR';
     if (k === 'kas') { const n = HS.banked.filter((x) => x === 'seeds').length, all = (HS.seeds || []).length; return n >= all ? 'SEEDS IN THE VAN ✓ · DRIVE HOME' : `HEIRLOOM SEEDS ${n}/${all} IN THE VAN${HS.bag.includes('seeds') ? ' · TO THE VAN' : ''}`; }
     if (k === 'ruim') { const n = HS.banked.filter((x) => x === 'smokkel').length; return n >= 2 ? 'SMOKKELWAAR IN THE VAN ✓' : HS.box && HS.box.open ? `SMOKKELWAAR ${n}/2 IN THE VAN` : HS.keys && HS.keys.have ? 'GOT THE KEYS · OPEN THE CHEST' : 'FIND THE GUARD WITH THE KEYS'; }
+    if (k === 'tekening') return HS.banked.some((x) => String(x).startsWith('doc:')) ? 'FLOOR PLAN IN THE VAN ✓ · DRIVE HOME' : HS.bag.some((x) => String(x).startsWith('doc:')) ? 'FLOOR PLAN IN THE BAG: TO THE VAN' : 'STEAL THE FLOOR PLAN: BY THE BOSS';
     if (k === 'blokaas') { const all = (HS.docs || []).length, got = (HS.docs || []).filter((d) => d.taken).length; return HS.failed ? 'GESNAPT · TO THE VAN' : `PAPERWORK ${got}/${all}${got && HS.bag.some((x) => String(x).startsWith('doc:')) ? ' · TO THE VAN' : ''}`; }
     return HS.kos ? `SLEEPING GUARDS ${HS.kos}` : '';
   }
@@ -2110,6 +2123,7 @@ export function initMission(ctx) {
   Object.defineProperty(M, 'crowd', { get: () => CROWD && { k: CROWD.k, off: CROWD.off.size }, enumerable: true });
   M.prebuild = (id) => { if (!M.active && LEVELS[id] && !gangOf(id) && (!LV || LV.id !== id || LV.looksKey)) buildLevel(LEVELS[id]); }; // at the joint's door: build while Eddy makes up his mind, so kicking it in has no wait
   M.REMIX_MODS = REMIX_MODS; M.remixFor = remixFor;
+  M.kraak = CREWP; M.debugHeist = () => ({ bag: HS.bag.slice(), banked: HS.banked.slice(), alarm: Math.round(HS.alarm), loud: HS.loud, died: HS.died, lit: +HS.lit.toFixed(2), kos: HS.kos, dark: HS.dark, van: +(van.position.x - OX).toFixed(1), men: CREWP.men.map((m) => [m.name, m.post, m.state, m.left]), pol: Math.round(CREWP.pol) }); /* js/kraakpost.js, and a test hook */
   M.freeLevel = () => freeLevel(root); /* test hook: frees the hidden level's GPU copies now */
   M.testExit = () => exit(); /* test hook (perf checks): leave the raid without walking back to the van */
   M.testKill = (e, type = 'shot', dir = [0, 1]) => killEnemy(e, type, dir); // test hook (perf checks): a kill without aiming
@@ -2227,7 +2241,8 @@ export function initMission(ctx) {
       if (STREET) { STREET.p0 = player.position.clone(); STREET.r0 = player.rotation.y; } if (STREET) STREET.d = STREET.apply({ x0: OX, x1: OX + W, z0: Z0, z1: Math.max(LV.bounds[3], 0) + 2.5, door: { x: OX + LV.start[0], z: 0 } }); // walked up from the open world: no van pulling up
       REMIX = DEF || VISIT ? null : HEIST ? rollRemix({ seed: hashStr(`${id}#heist#${opts.heist.day || 0}`), mod: 'nacht' }) : opts.remix && ownsLevel(id) ? rollRemix(opts.remix) : null;
       TOD = !HEIST && !DEF && ctx.tod ? ctx.tod() : null; CROWD = !VISIT && TOD && !(REMIX && REMIX.daily) && state.step === 'free' ? rollCrowd(id, TOD) : null;
-      if (HEIST) { REMIX.loot = new Set(lootCrates.map((l, i) => i)); // every crate is up for grabs
+      if (HEIST) { REMIX.loot = new Set(lootCrates.map((l, i) => i).slice(0, HEIST.lootN || 99)); // every crate is up for grabs
+        if (HEIST.kind === 'kraak') { REMIX.place = {}; REMIX.weapons = {}; REMIX.keep = new Set(enemies.map((e, i) => i).slice(0, HEIST.guards || 10)); if (HEIST.truck) REMIX.keep.delete(LV.dockGuard); if (HEIST.truck) START = () => L(LV.dockStart[0], LV.dockStart[1]); else START = () => new THREE.Vector3(OX + LV.start[0], 0, LV.start[1]); } // De Grote Kraak: every guard walks his own round, the stake decides how many
         if (HEIST.extra) for (const i of enemies.map((e, k) => k).filter((k) => !REMIX.keep.has(k)).slice(0, HEIST.extra)) REMIX.keep.add(i); // suspicion: more guards
         if (HEIST.absent) enemies.forEach((e, k) => { if (HEIST.absent.includes(e.userData.foe.type)) REMIX.keep.delete(k); }); } // who is not in tonight (the Blokaas: plane spotting)
       const mood = LV.mood;
@@ -2244,7 +2259,7 @@ export function initMission(ctx) {
       resetFloor(); placeTin(); parkSetup(); if (VISIT) PK.on = false; padRaidLights(true);
       setArea(LV.text.area);
       raidSteps.reset(); stepT = 0; // the objective box becomes the live step list (stepsTick)
-      startArrive(() => { if (VISIT) { holster(); syncHeld(); raidSteps.reset(); if (VISIT.onIn) VISIT.onIn({ id: LV.id, start: START().clone(), spots: enemies.map((e) => { const [x, z, r] = e.userData.foe.spawn; return { x: OX + x, z: Z0 + z, r, boss: !!e.userData.foe.boss }; }) }); return; } if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(`NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, facTip(REMIX.m.line, LV.factionName), 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1], 3.5, ctx.bannerControls && !ctx.bannerControls() ? '' : ' ' + controlsLine()); introBan = bannerT > 0; }); // the controls only for the first raids (js/fightfocus.js)
+      startArrive(() => { if (VISIT) { holster(); syncHeld(); raidSteps.reset(); if (VISIT.onIn) VISIT.onIn({ id: LV.id, start: START().clone(), spots: enemies.map((e) => { const [x, z, r] = e.userData.foe.spawn; return { x: OX + x, z: Z0 + z, r, boss: !!e.userData.foe.boss }; }) }); return; } if (ctx.arrived) ctx.arrived({ id: LV.id, start: START().clone(), van: van.position.clone(), heist: !!HEIST, defend: !!DEF }); if (DEF) banner('SPICE WAR', `The ${DEF.faction || 'Lampas'} are coming for the warehouse. Three waves. Keep them off the Naknikim.`, 4.5); else if (HEIST) banner(HEIST.kind === 'kraak' ? 'DE GROTE KRAAK' : `NACHTKLUS · ${HEIST.title || LV.text.area}`, (HEIST.kind === 'kraak' ? `${HEIST.lootN} crates of saffron. One night. ` : '') + (HEIST.cased ? 'You have the floor plan: their sight cones show on the floor. Stay out of them.' : 'No floor plan. Stay in the dark, walk, do not run.') + (HEIST.nv ? ' N: night vision.' : '') + ' Only silenced shots stay quiet. E grabs, the van takes the bag.', 5); else if (REMIX) banner(REMIX.retake ? `TAKE IT BACK · ${REMIX.m.name}` : REMIX.daily ? `DAILY CHALLENGE · ${REMIX.m.name}` : `REMIX · ${REMIX.m.name}`, facTip(REMIX.m.line, LV.factionName), 4); else if (!ownsLevel(LV.id)) banner(LV.text.banner[0], LV.text.banner[1], 3.5, ctx.bannerControls && !ctx.bannerControls() ? '' : ' ' + controlsLine()); introBan = bannerT > 0; }); // the controls only for the first raids (js/fightfocus.js)
     }, card ? { card } : { label: (tx.banner && tx.banner[0]) || id, theme: 'raid' });
   }
   // the home street's lamps, shop and warehouse lights stay behind while a mission runs: switched off (not just dimmed),
@@ -2758,6 +2773,7 @@ export function initMission(ctx) {
     if (e.code === 'KeyQ') { stop(); if (!e.repeat) { const have = NADE_ORDER.filter((k) => state.nades[k] > 0); if (have.length) { state.nadeSel = have[(have.indexOf(nadeSel()) + 1) % have.length]; popup(player.position, NADES[state.nadeSel].name, '#e9d8b8'); hud(); } } return; }
     if (e.code === 'KeyH') { const tip = document.getElementById('shookitip'); if (tip && tip.offsetParent !== null && getComputedStyle(tip).display !== 'none') return; stop(); if (!e.repeat) startPlate(); return; } // a Shooki tip on screen takes H first
     if (e.code === 'KeyV') { stop(); if (!e.repeat) { if (nvKit()) { nightVision(!nvOn); popup(player.position, nvOn ? 'NIGHT VISION ON' : 'NIGHT VISION OFF', '#6eff7a'); } else if (state.gear.nvg) setNV(!NV.on); else popup(player.position, 'NO NIGHT-VISION GOGGLES', '#e46a4c'); } return; }
+    if ((e.code === 'KeyZ' || e.code === 'KeyX') && CREWP.on) { stop(); if (!e.repeat) CREWP.call(e.code === 'KeyZ' ? 0 : 1); return; }
     if (e.code === 'KeyB' && PK.on && !PK.paid) { stop(); payParking('app'); return; }
     if (e.code === 'Digit1' || e.code === 'Numpad1') { stop(); selectSlot(1); }
     else if (e.code === 'Digit2' || e.code === 'Numpad2') { stop(); selectSlot(2); }
@@ -2902,9 +2918,10 @@ export function initMission(ctx) {
       // to the van once the bag is full, holds what the job is for (grill, book, seeds, smokkel) or nothing is left to grab; it read "now" at bag 3/4 (pt14 s2 #8)
       const left = lootCrates.filter((l) => !l.taken && l.c.visible).length + (HS.docs || []).filter((d) => !d.taken).length + (HS.seeds || []).filter((x) => !x.taken).length + (HS.special && !HS.special.taken ? 1 : 0) + (HS.box ? HS.box.left | 0 : 0);
       const go = bag > 0 && (heavy.length >= cap || heavy.some((x) => x !== 'crate') || !left);
-      return { head: `NACHTKLUS · ${HEIST.title || area}`, note: HS.loud ? 'ALARM' : '', S: [
+      return { head: HEIST.kind === 'kraak' ? 'DE GROTE KRAAK' : `NACHTKLUS · ${HEIST.title || area}`, note: HS.loud ? (CREWP.on && CREWP.pol > 0 ? `POLITIE ${Math.ceil(CREWP.pol)} S` : 'ALARM') : '', S: [
         { k: 'grab', t: bank && !bag ? 'Go back for more (E grabs)' : HS.loud ? 'Grab what you can (E)' : 'Grab the loot, stay unseen (E)', n: bag ? `bag ${heavy.length}/${cap}` : '', st: go ? 'done' : bank && !bag ? 'opt' : 'now', sub: HS.loud ? 'They know you are here' : 'Walk, stay out of the light and the cones', hot: HS.loud },
         { k: 'van', t: 'Carry it to the Oofmobiel', n: bank ? `${bank} in the van` : '', st: go ? 'now' : bank ? 'done' : 'next' },
+        ...(CREWP.on && HS.loud && CREWP.inside().length ? [{ k: 'crew', t: `Fetch ${CREWP.inside().map((m) => m.name).join(' and ')}`, st: 'now', sub: 'At the post: press E and he runs for the van' }] : []),
         { k: 'home', t: 'Drive home with the haul', st: bank && !bag ? 'now' : 'next' }] }; }
     const S = [], total = R.foes || 1, left = alive().length + pendingN(), down = Math.max(0, total - left);
     const head = REMIX ? (REMIX.daily ? `DAILY · ${REMIX.m.name}` : REMIX.retake ? `TAKE IT BACK · ${area}` : `REMIX · ${REMIX.m.name}`) : R.revisit ? `${area} · YOURS` : `RAID · ${area}`;
@@ -3441,6 +3458,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
     const I = !HEIST && !DEF && INTROS[LV.id], full = !!I && !REMIX && !ownsLevel(LV.id) && !(state.introSeen && state.introSeen[LV.id]) && !!ctx.dialogue;
     ARR = { ph: full ? 'intro' : 'drive', t: 0, t0: performance.now(), x0: OX + LV.van.from, then }; // skipping goes by wall time (t restarts every phase)
     van.position.set(ARR.x0, 0, van.position.z); player.visible = false; letterbox(true); M.snap = true;
+    if (HEIST && HEIST.truck) { endArrive(); sfx('door'); return; } // De Grote Kraak: he rode in between the tulips
     if (ONFOOT && !full) { // on foot: straight in, the Oofmobiel is already parked round the corner; the dossier stays up a moment
       const p0 = STREET && STREET.p0, r0 = STREET && STREET.r0; endArrive(); sfx('door');
       if (STREET && STREET.d) { // no cut: Eddy stands where he stood (the district moved with him), the camera eases over to the raid view
@@ -3555,6 +3573,9 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   M.debugFoes = () => enemies.map((e) => { const f = e.userData.foe; return { alive: f.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), r: +e.rotation.y.toFixed(2), mark: f.mark && f.mark.visible ? +f.mark.material.opacity.toFixed(2) : 0, w: f.weapon, d: +e.position.distanceTo(player.position).toFixed(1), st: f.state, down: +(f.down || 0).toFixed(1), daze: +(f.dazeT || 0).toFixed(1), hp: f.hp }; });
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });
   M.debugArr = () => ARR && { ph: ARR.ph, t: +ARR.t.toFixed(2), route: ARR.route && ARR.route.map((v) => [+(v.x - OX).toFixed(2), +v.z.toFixed(2)]) };
+  M.debugDocs = () => (HS.docs || []).map((d) => ({ id: d.id, x: d.g.position.x, z: d.g.position.z, taken: d.taken }));
+  M.debugLit = (x, z) => litAt({ x, z });
+  M.debugGrid = () => ({ G, W, H, Z0, block: isBlock, loot: lootCrates }); // test hook: the floor and the crates, for a bot that sneaks (js/kraak.js balance)
   M.debugWave = () => ({ time: +R.time.toFixed(2), fired: WV.fired, arrived: WV.arrived, t: +WV.t.toFixed(1), pending: pendingN(), room: navRoom, arrow: arrow.visible, left: alive().length, cleared: R.cleared, results: R.results, flee: R.flee ? +R.flee.t.toFixed(1) : null, tasks: tasksLeft() });
   M.debugTasks = () => tasks.map((t) => ({ label: typeof t.label === 'function' ? t.label() : t.label, done: !!t.done, optional: !!t.optional, x: +t.pos.x.toFixed(1), z: +t.pos.z.toFixed(1) })); M._doTask = (i) => doTask(tasks[i]);
   M.shieldFoes = () => enemies.filter((e) => { const f = e.userData.foe; return f.shieldK && !f.paraSkip && (f.alive || f.pend || f.res); }).length; /* only trays that are in: not the crew roll's men at home (B2) */ M.SHIELD = SHIELD; // Shooki's tray-shield tip (R10, js/main.js)

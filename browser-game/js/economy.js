@@ -999,7 +999,7 @@ export function createEconomy(deps) {
   function kapingDone(n, day, k) {
     const e = ensure(), j = e.day === day ? (e.jobs || [])[n] : null; if (j && j.kind === 'kaping') { j.done = true; j.run = null; }
     if (!k || !k.spawned) { if (deps.save) deps.save(); return; }
-    const f = k.f || 'lampas'; if (isKroon(f)) { if (k.crates && !k.seized) { addRep(100); if (deps.onKaping) deps.onKaping(k); } } /* a challenger holds no heat, the season does (js/kroon.js) */ else if (k.crates && !k.seized) { addRep(100); e.heat[f] = clamp((e.heat[f] || 0) + 10, 0, 100); } else if (k.gone) e.heat[f] = clamp((e.heat[f] || 0) + 5, 0, 100);
+    const f = k.f || 'lampas'; if (f === 'veiling') { if (k.crates && !k.seized) addRep(50); } /* the flower truck for De Grote Kraak: florists hold no heat */ else if (isKroon(f)) { if (k.crates && !k.seized) { addRep(100); if (deps.onKaping) deps.onKaping(k); } } /* a challenger holds no heat, the season does (js/kroon.js) */ else if (k.crates && !k.seized) { addRep(100); e.heat[f] = clamp((e.heat[f] || 0) + 10, 0, 100); } else if (k.gone) e.heat[f] = clamp((e.heat[f] || 0) + 5, 0, 100);
     if (e.day === day) work('kaping'); if (deps.save) deps.save();
   }
   const scouting = () => (ensure().jobs || []).some((j) => j.kind === 'scout' && !j.done); // the Lampas wait for him on the A10 today (js/rit.js)

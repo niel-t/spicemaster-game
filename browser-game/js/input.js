@@ -268,6 +268,7 @@ function pollPad(dt) {
   if (edge(9)) setPaused(true);
   if (edge(1)) press(live && tk && tk.park ? 'KeyB' : live && tk && tk.plate ? 'KeyH' : !inM && ctx.parkAsk && ctx.parkAsk() ? 'KeyB' : 'Escape'); // B: the parking app while the meter runs (on the street too, js/parkeren.js), else a spare plate, else back
   if (edge(11) && inM) press('KeyV'); // R3: night vision
+  if (inM && ctx.getMission().kraak && ctx.getMission().kraak.on) { if (edge(14)) press('KeyZ'); if (edge(15)) press('KeyX'); if (edge(12)) press('Digit2'); if (edge(13)) press('KeyI'); return; } // De Grote Kraak: ◀ and ▶ call the two Naknikim (Y still switches weapon)
   if (edge(14)) press('Digit1'); if (edge(12)) press('Digit2'); if (edge(15)) press('Digit3'); if (edge(13)) press('KeyI');
   if (!inM && Math.abs(ry) > 0.5 && rm > 0.5 && Math.abs(ry) > Math.abs(rx)) { if ((PAD.zoomT -= dt) <= 0) { PAD.zoomT = 0.18; dispatchEvent(new WheelEvent('wheel', { deltaY: ry > 0 ? 100 : -100 })); } } else PAD.zoomT = 0; // the street: the right stick zooms (the mouse wheel's steps)
 }
@@ -415,11 +416,11 @@ function stackLeft(inM) {
 // cross into the left half (the night-vision, grenade and plate buttons come and go, so CSS alone can't place them)
 let lastLay = '';
 function layoutMission(inM) {
-  const ids = ['tbE', 'tbR', 'tbW', 'tbN', 'tbG', 'tbQ', 'tbH'];
-  const els = ids.map($).filter((el) => inM && getComputedStyle(el).display !== 'none');
+  const ids = ['tbE', 'tbR', 'tbW', 'tbN', 'tbG', 'tbQ', 'tbH', 'krCalls']; // krCalls: the two Naknikim of De Grote Kraak (js/kraakpost.js)
+  const els = ids.map($).filter((el) => el && inM && getComputedStyle(el).display !== 'none');
   const key = inM ? els.map((el) => el.id).join() + innerWidth + 'x' + innerHeight : '';
   if (key === lastLay) return; lastLay = key;
-  for (const id of ids) { const el = $(id); el.style.right = el.style.bottom = ''; }
+  for (const id of ids) { const el = $(id); if (el) el.style.right = el.style.bottom = ''; }
   if (!inM) return;
   const W = innerWidth, H = innerHeight, gap = 8, maxW = W * (W > H ? 0.6 : 0.96);
   let x = 14, y = H > W ? Math.min(H * 0.58 + 8, 200) : H <= 500 ? Math.round(H * 0.5) : H * 0.58 + 8, rowH = 0; // upright: just above the aim stick's resting spot, in thumb reach (2026-11-28)
