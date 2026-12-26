@@ -501,7 +501,7 @@ export function initMission(ctx) {
   // boss hp (gameplay audit R5): guns now do 1-4 a hit and a shell is capped, so a boss lasts about 6-15 s against a mid-tier gun (CZ, .357, pump)
   // instead of 0.3-2 s. gen = a level's own boss by its LV.foeHp (was 2/3/4); the named bosses by FOE_TYPES key (was 7, 6, 5, 5, 5, 10, 4).
   // Melee, thrown knives and doors hit a boss for their old share x (new hp / old hp), so a bat still takes him in the same number of swings.
-  const BOSS_HP = { gen: { 1: 25, 2: 30, 3: 35 }, rasalgara: 40, gerrit: 36, abdavis: 30, goeroe: 30, janvankaas: 30, lowie: 35, zeegaal: 20, kemal: 40, noot: 24, muskaat: 24, zeegaalfin: 34 };
+  const BOSS_HP = { gen: { 1: 25, 2: 30, 3: 35 }, rasalgara: 40, gerrit: 36, abdavis: 30, goeroe: 30, janvankaas: 30, lowie: 35, zeegaal: 20, kemal: 30, noot: 24, muskaat: 24, zeegaalfin: 38 };
   // grade and pay (gameplay audit R7): the combo used to multiply a kill by up to x8, so only chain-rushing scored (16 kills one by one: a D).
   // Now a chain adds +COMBO.step per kill up to x COMBO.max, and the results add fixed bonuses per Lampas in the level (N):
   // accuracy (nothing below acc[0], the full acc[2] x N at acc[1]; no shots fired counts as full), no hits taken (clean x N, a third less per hit),
@@ -2141,7 +2141,7 @@ export function initMission(ctx) {
       if (f.paraSkip && state.paravim && !REMIX) off = true;
       const pend = f.wave && !off; // backup: waits off-map until the alarm (waveTick brings it in)
       Object.assign(f, { alive: !off, down: 0, hp: (f.type ? FOE_TYPES[f.type].hp : f.boss ? 2 + (LV.foeHp || 1) - 1 : (LV.foeHp || 1)) + Math.min(2, state.ngp || 0) /* New Game+: tougher every round */, dodgeT: 0, named: false, leanT: 0, flinch: 0, state: 'idle', react: 0, cd: 0, wind: 0, seeT: 99, path: null, pathT: 0, sx: 0, sz: 0, searchT: 0, turnT: Math.random() * 3, ta: r, vx: 0, vz: 0, vy: 0, y: 0, spin: 0, lkx: 0, lkz: 0, found: false, saw: false, wary: false, aiming: false, strT: 0, strD: 1, atkT: 0, body: false, mvx: 0, mvz: 0, headless: false, fountain: 0, smear: 0 });
-      f.pend = pend; f.waveW = w; if (pend) f.alive = false;
+      f.met = false; f.pend = pend; f.waveW = w; if (pend) f.alive = false;
       Object.assign(f, { rage: 0, hurtAt: -9, seen: false, phase: 1, argue: f.argueK || null, shield: !!f.shieldK, shHp: SHIELD.hp }); if (f.shieldM) { f.shieldM.visible = f.shield && !off; f.shieldM.userData.tray.material.color.copy(shieldM.color); }
       if (LV.paravim) f.wary = true; // always angry
       f.res = false; if (f.reserve) { f.res = !off; f.alive = false; e.visible = false; setFoeWeapon(e, null); }
@@ -3134,6 +3134,8 @@ export function initMission(ctx) {
     if (u.bubble.userData.life > 0 && (u.bubble.userData.life -= dt) <= 0) u.bubble.visible = false;
     if (f.fountain > 0) { f.fountain -= dt; if (Math.random() < dt * 40) bloodBurst(e.position, [-Math.sin(e.rotation.y), -Math.cos(e.rotation.y)], 2, 2.5, 0.3); }
     if (!f.alive) { if (f.body) slide(e, f, dt, 0.34); rag.update(e, f, dt); return; }
+    if (LV.hall && f.boss && !f.met) { // a challenger holds their own room (js/levels/kroonhallen.js): shots elsewhere don't draw them out, until Eddy walks in, stands in plain sight or hurts them
+      if (f.hp < f.hp0 || roomOf(player.position.x, player.position.z) === f.room || (e.position.distanceTo(player.position) < 9 && los(e.position, player.position))) f.met = true; else if (f.state !== 'idle') { f.state = 'idle'; f.turnT = 0; f.searchT = 0; f.path = null; } }
     if (f.down > 0) {
       f.down -= dt; slide(e, f, dt, 0.34);
       if (rag.active(e) && f.down > 0.4) { u.body.position.y = 0.12; rag.update(e, f, dt); } else { if (rag.active(e)) rag.clear(e); poseDown(e, f.down > 0.4 ? 1 : f.down / 0.4); }
@@ -3548,7 +3550,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   // test hooks: where the Lampas stand, and a forced clear (results screen) for remix/best-score checks
   M.attackLabel = () => (!M.active || P.dead ? '' : nearestDowned() && !(gunOut() && P.held.ammo <= 0) ? 'AFMAKEN' : gunOut() ? (P.held.ammo > 0 ? 'SCHIET' : 'GOOI') : 'SLAAN'); // the touch SLAAN button says what it does (js/main.js touchLabels)
   M.spec = SPX; // test hook: mix (guns after the swaps), list (specialists), bottles, patches, debugLob(i, x, z)
-  M.debugArm = (i, id) => { enemies[i].userData.foe.weapon = id; setFoeWeapon(enemies[i], id); }; M.debugDrop = (id, x, z) => dropItem(id, new THREE.Vector3(x, 0, z)); M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugShots = (n, id = 'makarov') => { for (let i = 0; i < n; i++) fireGun(player.position, player.rotation.y + (Math.random() - 0.5) * 0.6, id, true, false); }; /* test hook: n real shots from Eddy */ M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
+  M.debugArm = (i, id) => { enemies[i].userData.foe.weapon = id; setFoeWeapon(enemies[i], id); }; M.debugDrop = (id, x, z) => dropItem(id, new THREE.Vector3(x, 0, z)); M.debugKnock = (i, dir) => knockdown(enemies[i], dir || [0, 1]); M.debugFlinch = (i, dir) => flinch(enemies[i], dir || [0, 1], 1); M.debugKill = (i, type, dir) => killEnemy(enemies[i], type || "pump", dir || [0, -1]); M.debugShots = (n, id = 'makarov') => { for (let i = 0; i < n; i++) fireGun(player.position, player.rotation.y + (Math.random() - 0.5) * 0.6, id, true, false); }; /* test hook: n real shots from Eddy */ M.debugGive = (id) => putInHand({ id, ammo: WD[id].mag || 8 }); M.debugP = () => P; M.debugLos = (a, b) => los(a, b); M.debugItems = () => items; /* a playtest bot's eyes */ M.debugPath = (a, b) => path(a, b); M.debugVan = () => van && [van.position.x, van.position.z];
   M.debugHurt = (cause = 'smg') => { P.invT = 0; hurtPlayer([0, 1], cause); return P.hp; }; M.debugDS = () => DS; M.debugAlarm = (n = 100) => heistAlarm(n, 'TEST'); /* a Nachtklus alarm now (R4 check);  test hooks: hurt Eddy; the live siege state */
   M.debugFoes = () => enemies.map((e) => { const f = e.userData.foe; return { alive: f.alive, x: +e.position.x.toFixed(1), z: +e.position.z.toFixed(1), r: +e.rotation.y.toFixed(2), mark: f.mark && f.mark.visible ? +f.mark.material.opacity.toFixed(2) : 0, w: f.weapon, d: +e.position.distanceTo(player.position).toFixed(1), st: f.state, down: +(f.down || 0).toFixed(1), daze: +(f.dazeT || 0).toFixed(1), hp: f.hp }; });
   M.debugPark = () => ({ on: PK.on, paid: PK.paid, how: PK.how, t: +PK.t.toFixed(1), scanAt: +PK.scanAt.toFixed(1), scanned: PK.scanned, clamped: PK.clamped, warden: !!PK.ws, setScan: (t) => { PK.scanAt = t; } });

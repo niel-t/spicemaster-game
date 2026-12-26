@@ -54,7 +54,7 @@ const N = Math.PI, E = Math.PI / 2, Wt = -Math.PI / 2; // facing: 0 looks south,
 
 // ---------------------------------------------------------------- Kemal, Zaandam
 export const kemalhal = hall({
-  who: 'kemal', goods: [0xc8241a, 0xe8a820, 0x5a2468], joint: { act: 1, k: 5, gang: 'lampas' }, // two of his men throw bottles of frying fat (js/specialists.js)
+  who: 'kemal', foeHp: 1, goods: [0xc8241a, 0xe8a820, 0x5a2468], joint: { act: 1, k: 3, gang: 'lampas' }, // one of his men throws bottles of frying fat (js/specialists.js)
   rooms: [['kassa', 1, 14, 12, 22, 'winkel'], ['lager', 1, 1, 12, 12, 'beton'], ['gangpaden', 14, 10, 38, 22, 'beton'], ['troonzaal', 14, 1, 38, 8, 'tapijt']],
   doors: [[6, 23], [30, 23], [13, 17, 'D', 1], [6, 13], [13, 4, 'D', 1], [18, 9], [33, 9]],
   doorSigns: { '6,13': 'LAGER', '30,23': 'LEVERANCIERS', '18,9': 'DE KONING', '33,9': 'PRIVE' },
@@ -71,7 +71,7 @@ export const kemalhal = hall({
   lights: [[6, 18, 0xffe8c0, 1.5], [6, 6, 0xffd8a0, 1.2], [19, 13.5, 0xf2efe6, 1.3], [31, 13.5, 0xf2efe6, 1.3], [25, 20, 0xffe0b0, 1.2], [19, 4, 0xd088f0, 1.4], [33, 4, 0xd088f0, 1.4], [26, 3, 0xffd24a, 1.6]],
   mood: { wall: 0x5a3a66, cap: 0xe0c070 },
   spawns: [[22, 25.4, 'bat', Wt, 'street'], [35, 25.4, 'makarov', Wt, 'street'], [4, 16.5, 'makarov', 0, 'kassa'], [10.5, 17, 'bat', Wt, 'kassa'], [8, 6, 'shotgun', 0, 'lager'], [3.5, 8, 'bat', E, 'lager'],
-    [20, 13.5, 'makarov', E, 'gangpaden'], [31, 13.6, 'bat', Wt, 'gangpaden'], [22, 16.6, 'bat', E, 'gangpaden'], [33, 16.6, 'makarov', Wt, 'gangpaden', false, { shield: true }], [29, 20.5, 'makarov', 0, 'gangpaden'], [36.5, 17, 'shotgun', Wt, 'gangpaden'],
+    [20, 13.5, 'makarov', E, 'gangpaden'], [22, 16.6, 'bat', E, 'gangpaden'], [33, 16.6, 'makarov', Wt, 'gangpaden', false, { shield: true }], [29, 20.5, 'makarov', 0, 'gangpaden'], [36.5, 17, 'bat', Wt, 'gangpaden'],
     [18, 4.5, 'makarov', E, 'troonzaal'], [34, 4.5, 'makarov', Wt, 'troonzaal', false, { shield: true }], [23.5, 7, 'bat', 0, 'troonzaal'], [26.5, 3.2, 'shotgun', 0, 'troonzaal', true, 'kemal']],
   loot: [[1.5, 12.2], [11.5, 1.5], [15.5, 11.5], [37.5, 22.3], [37, 7.5]],
   signs: [['KRUIDENKONING CASH & CARRY', 19, 12], ['ER IS ER MAAR ÉÉN', 33, 5]],
@@ -107,9 +107,9 @@ export const blokhal = hall({
   neon: { toonzaal: 0xdfe8ff, kantine: 0xdfe8ff }, // one strip a room, and only where the customers come
   lights: [[6, 19, 0xe8f0ff, 1.3], [7, 7, 0xe8f0ff, 1.1], [19, 13, 0xe8f0ff, 1.0], [31, 13, 0xe8f0ff, 1.0], [25, 20, 0xe8f0ff, 1.0], [19, 4, 0xffe8b0, 1.2], [32, 4, 0xe8f0ff, 0.9]],
   mood: { wall: 0x8a8c90, cap: 0xc8ccd4, hemi: 0.66 },
-  spawns: [[20, 25.4, 'bat', Wt, 'street'], [34, 25.4, 'bat', Wt, 'street'], [4, 21, 'bat', E, 'toonzaal'], [10, 18.5, 'makarov', Wt, 'toonzaal'], [7, 5.5, 'bat', 0, 'kantine', false, { argue: 'kantine' }], [8, 5.5, 'bat', Wt, 'kantine', false, { argue: 'kantine' }], [3, 10.5, 'makarov', E, 'kantine'], [10.5, 11, 'bat', 0, 'kantine'],
-    [15.5, 13, 'makarov', 0, 'hal'], [20.5, 13.5, 'bat', E, 'hal'], [25.5, 17.5, 'makarov', Wt, 'hal'], [30.5, 13.5, 'bat', Wt, 'hal'], [35, 18.5, 'shotgun', Wt, 'hal'], [20.5, 21.5, 'bat', E, 'hal'], [30.5, 21.5, 'makarov', Wt, 'hal'], [25.5, 9.5, 'bat', 0, 'hal'], [34.5, 10, 'makarov', Wt, 'hal'],
-    [17, 4, 'makarov', 0, 'kantoor'], [33.5, 5.5, 'bat', Wt, 'archief'], [28, 3, 'makarov', E, 'archief']],
+  spawns: [[20, 25.4, 'bat', Wt, 'street'], [34, 25.4, 'bat', Wt, 'street'], [4, 21, 'bat', E, 'toonzaal'], [10, 18.5, 'makarov', Wt, 'toonzaal'], [7, 5.5, 'bat', 0, 'kantine', false, { argue: 'kantine' }], [8, 5.5, 'bat', Wt, 'kantine', false, { argue: 'kantine' }], [3, 10.5, 'makarov', E, 'kantine'], [10.5, 11, 'makarov', 0, 'kantine'],
+    [15.5, 13, 'makarov', 0, 'hal'], [20.5, 13.5, 'bat', E, 'hal', false, { shield: true }], [25.5, 17.5, 'makarov', Wt, 'hal'], [30.5, 13.5, 'makarov', Wt, 'hal', false, { shield: true }], [35, 18.5, 'shotgun', Wt, 'hal'], [20.5, 21.5, 'makarov', E, 'hal'], [30.5, 21.5, 'makarov', Wt, 'hal'], [25.5, 9.5, 'shotgun', 0, 'hal'], [34.5, 10, 'makarov', Wt, 'hal'],
+    [17, 4, 'makarov', 0, 'kantoor'], [33.5, 5.5, 'bat', Wt, 'archief', false, { shield: true }], [28, 3, 'makarov', E, 'archief']],
   loot: [[1.5, 20.5], [12, 12.5], [15, 21.8], [38, 6], [37.8, 18.5]],
   signs: [['BLOKAAS SPECIJEREN', 16, 9, '#ffffff', '#1a3a7a'], ['ALTIJD GOEDKOPER', 31.5, 5, '#1a3a7a', '#ffffff']],
   text: { banner: ['BLOKAAS SPECIJEREN', 'Almere. Every light off that can be off.'],
@@ -133,36 +133,36 @@ export const blokhal = hall({
 
 // ---------------------------------------------------------------- the twins, Rotterdam: everything twice, mirrored around the tape
 export const noothal = hall({
-  who: 'noot', goods: [0x7a4a24, 0x1f5a44, 0xc8641e], joint: { act: 3, k: 5, gang: 'abdavissies' }, // harbour men: two of them fire flares
-  rooms: [['noot', 1, 1, 18, 6, 'linoleum'], ['muskaat', 20, 1, 38, 6, 'linoleum'], ['pakhuis', 1, 8, 38, 22, 'beton']],
-  doors: [[6, 23], [32, 23], [8, 7], [30, 7], [19, 3, 'D', 1]],
+  who: 'noot', foeHp: 1, goods: [0x7a4a24, 0x1f5a44, 0xc8641e], joint: { act: 3, k: 3, gang: 'abdavissies' }, // harbour men: one of them fires flares, no M16s (playtest 2026-12-26)
+  rooms: [['noot', 1, 1, 18, 6, 'linoleum'], ['muskaat', 20, 1, 38, 6, 'linoleum'], ['pakhuis', 1, 15, 38, 22, 'beton'], ['achter', 1, 8, 38, 13, 'beton']],
+  doors: [[6, 23], [32, 23], [10, 14], [28, 14], [8, 7], [30, 7], [19, 3, 'D', 1]] /* a front and a back: in one open hall all of them came at once (playtest 2026-12-26) */,
   doorSigns: { '6,23': 'NOOT', '32,23': 'MUSKAAT', '8,7': 'NOOT', '30,7': 'MUSKAAT', '19,3': 'VERBODEN' },
   layout({ put, putR }) {
     const two = (x0, z0, x1, z1, ch) => { putR(x0, z0, x1, z1, ch); putR(39 - x1, z0, 39 - x0, z1, ch); }; // his side and his brother's side
-    two(4, 10, 7, 11, 'C'); two(11, 10, 15, 10, 'R'); two(3, 15, 6, 15, 'R'); two(10, 14, 12, 15, 'C'); two(15, 13, 16, 14, 'C'); two(9, 19, 14, 19, 'R'); two(3, 19, 4, 20, 'C'); two(17, 18, 17, 19, 'C'); two(1, 22, 1, 22, 'X'); two(17, 10, 17, 10, 'X');
+    two(3, 18, 8, 18, 'R'); two(11, 18, 16, 18, 'R'); two(3, 10, 6, 10, 'R'); two(10, 10, 15, 10, 'R'); two(7, 12, 8, 12, 'C'); two(13, 20, 14, 21, 'C'); two(16, 12, 16, 12, 'C'); two(1, 22, 1, 22, 'X'); two(17, 10, 17, 10, 'X');
     two(4, 3, 6, 3, 'O'); two(1, 1, 3, 1, 'R'); two(12, 2, 14, 2, 'S'); two(16, 6, 16, 6, 'p'); two(1, 5, 1, 5, 'V');
   },
-  roomNames: { noot: 'KANTOOR NOOT', muskaat: 'KANTOOR MUSKAAT', pakhuis: 'PAKHUIS (HALF OM HALF)' },
+  roomNames: { noot: 'KANTOOR NOOT', muskaat: 'KANTOOR MUSKAAT', pakhuis: 'PAKHUIS (HALF OM HALF)', achter: 'ACHTER (OOK HALF OM HALF)' },
   neon: { noot: 0x40c090, muskaat: 0xff9a40, pakhuis: 0xf6d9a0 },
   lights: [[6, 12, 0xd8ffe8, 1.2], [33, 12, 0xffe0c0, 1.2], [13, 17, 0xd8ffe8, 1.2], [26, 17, 0xffe0c0, 1.2], [6, 20, 0xd8ffe8, 1.1], [33, 20, 0xffe0c0, 1.1], [9, 4, 0x80e8b8, 1.4], [30, 4, 0xffb070, 1.4]],
   mood: { wall: 0x5a4638, cap: 0xd8c8a0 },
   spawns: [ // Noot's man, Muskaat's man, and so on: foeLooks alternate green and orange
-    [20, 25.4, 'bat', Wt, 'street'], [26, 25.4, 'makarov', Wt, 'street'], [19.3, 16.5, 'bat', E, 'pakhuis', false, { argue: 'tape' }], [20.8, 16.5, 'bat', Wt, 'pakhuis', false, { argue: 'tape' }], [19.3, 21, 'makarov', E, 'pakhuis', false, { argue: 'tape2' }], [20.8, 21, 'bat', Wt, 'pakhuis', false, { argue: 'tape2' }],
-    [8, 13, 'makarov', 0, 'pakhuis'], [31, 13, 'makarov', 0, 'pakhuis'], [2.5, 12.5, 'shotgun', E, 'pakhuis'], [36.5, 12.5, 'shotgun', Wt, 'pakhuis'], [7.5, 17, 'bat', 0, 'pakhuis', false, { shield: true }], [31.5, 17, 'bat', 0, 'pakhuis', false, { shield: true }], [14.5, 4.5, 'makarov', 0, 'noot'], [24.5, 4.5, 'makarov', 0, 'muskaat'],
-    [8.5, 3, 'revolver', 0, 'noot', true, 'noot'], [30.5, 3, 'revolver', 0, 'muskaat', true, 'muskaat']],
+    [26, 25.4, 'bat', Wt, 'street'], [35, 25.4, 'makarov', Wt, 'street'], [19.3, 16.5, 'bat', E, 'pakhuis', false, { argue: 'tape' }], [20.8, 16.5, 'makarov', Wt, 'pakhuis', false, { argue: 'tape' }], [4, 16.5, 'makarov', 0, 'pakhuis'], [35, 16.5, 'makarov', 0, 'pakhuis'],
+    [19.3, 9.5, 'makarov', E, 'achter', false, { argue: 'tape2' }], [20.8, 9.5, 'bat', Wt, 'achter', false, { argue: 'tape2' }], [12.5, 8.7, 'bat', 0, 'achter', false, { shield: true }], [26.5, 8.7, 'makarov', 0, 'achter', false, { shield: true }], [3, 12, 'shotgun', E, 'achter'], [36, 12, 'makarov', Wt, 'achter'],
+    [14.5, 4.5, 'makarov', 0, 'noot'], [24.5, 4.5, 'makarov', 0, 'muskaat'], [8.5, 3, 'revolver', 0, 'noot', true, 'noot'], [30.5, 3, 'revolver', 0, 'muskaat', true, 'muskaat']],
   loot: [[1.5, 8.5], [38.2, 8.5], [1.5, 17.5], [38.2, 17.5], [18, 1.5], [21, 1.5]],
   signs: [['GEBROEDERS NOOTMUSKAAT', 19.5, 11], ['NOOT', 9.2, 2.4, '#f6d9a0', '#1f5a44'], ['MUSKAAT', 35.6, 2.8, '#f6d9a0', '#c8641e']],
   text: { banner: ['PAKHUIS NOOTMUSKAAT', 'One warehouse. Two owners. One roll of tape.'],
     objective: 'Close <b>Pakhuis Nootmuskaat</b>. The left half is <b>Noot\'s</b>, the right half <b>Muskaat\'s</b>, and both brothers are in. The guards along the <b>tape</b> argue about whose side it is on and see nothing. <span style="color:#ffd36b">Leave nobody standing.</span>',
     resultsHint: 'For the first time in years the brothers agree on something: it is your fault. Grab the spice crates (E), then drive home.', bossDown: ['A TWIN IS DOWN', 'The other one felt that.'],
     tips: ['Guards on the tape argue. Walk up behind them.', 'Two brothers, two offices, one door between them that nobody uses.', 'Both halves are the same, only mirrored. Know one side and you know the other.'] },
-  decorate({ THREE, root, OX, Z0, sign, canvasTex, alive, foes, banner, run }) {
+  decorate({ THREE, root, OX, Z0, sign, canvasTex, foes, banner, run, player }) {
     const t = canvasTex(32, 64, (g) => { g.fillStyle = '#ffd23a'; g.fillRect(0, 0, 32, 64); g.fillStyle = '#1a1a1a'; for (const y of [0, 32]) { g.beginPath(); g.moveTo(0, y + 16); g.lineTo(32, y); g.lineTo(32, y + 14); g.lineTo(0, y + 30); g.closePath(); g.fill(); } }); t.wrapT = THREE.RepeatWrapping; t.repeat.y = 15;
     const tape = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 15), new THREE.MeshBasicMaterial({ map: t })); tape.rotation.x = -Math.PI / 2; tape.position.set(OX + 19.5 + 0.5, 0.035, Z0 + 15.5); root.add(tape);
     sign('KANT VAN NOOT', 2.6, 0.45, '#1f5a44', '#f6d9a0', 15, 2.4, 8.03, 0, 44); sign('KANT VAN MUSKAAT', 3, 0.45, '#c8641e', '#f6d9a0', 24.6, 2.4, 8.03, 0, 44); sign('NOOT & MUSKAAT', 3, 0.5, '#1f5a44', '#f6d9a0', 9, 2.5, 1.03, 0, 44); sign('MUSKAAT & NOOT', 3, 0.5, '#c8641e', '#f6d9a0', 30, 2.5, 1.03, 0, 44);
-    let told = false; void alive;
+    let told = false;
     return { reset() { told = false; }, tick() { if (told || run().results) return; const B = foes().filter((e) => e.userData.foe.type === 'noot' || e.userData.foe.type === 'muskaat'), up = B.filter((e) => e.userData.foe.alive);
-      if (B.length === 2 && up.length === 1) { told = true; const n = up[0].userData.foe.type; setTimeout(() => banner(n.toUpperCase(), n === 'noot' ? '"Eindelijk is het ALLEMAAL van mij. ...Muskaat? MUSKAAT!"' : '"Dat is MIJN broer! Niemand slaat hem, behalve ik!"', 3), 2600); } } };
+      if (B.length === 2 && up.length === 1) { told = true; const n = up[0].userData.foe.type; Object.assign(up[0].userData.foe, { met: true, state: 'search', sx: player.position.x, sz: player.position.z, searchT: 0, path: null }); setTimeout(() => banner(n.toUpperCase(), n === 'noot' ? '"Eindelijk is het ALLEMAAL van mij. ...Muskaat? MUSKAAT!"' : '"Dat is MIJN broer! Niemand slaat hem, behalve ik!"', 3), 2600); } } };
   },
 });
 
@@ -181,14 +181,15 @@ export const zenhal = hall({
   },
   furn: { z: { h: 2.3, cover: false, sight: true, draw: ({ THREE, box, lam, root, n, x, x1, z, cx, cz, G, OX, canvasTex }) => { // a canvas flat: a painted front and two struts behind it. Runs of one cell stand north to south
     const up = n === 1 && (G[z - 1][x] === 'z' || G[z + 1][x] === 'z'), P = PAINT[(x + z) % 3], tex = canvasTex(128, 128, (g) => { const s = g.createLinearGradient(0, 0, 0, 90); s.addColorStop(0, P[0]); s.addColorStop(1, '#f0e0c0'); g.fillStyle = s; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 5; i++) { const h = 40 + ((i * 37 + x * 11) % 40); g.fillStyle = i % 2 ? P[1] : '#5a4a42'; g.fillRect(i * 27 - 4, 128 - h, 25, h); g.fillStyle = '#ffe8a0'; for (let y = 134 - h; y < 118; y += 14) g.fillRect(i * 27 + 3, y, 7, 7); } });
-    const L = up ? 1 : n, m = new THREE.Mesh(new THREE.BoxGeometry(L, 2.3, 0.06), [0, 1, 2, 3].map(() => lam({ color: 0x9a7a4a })).concat([lam({ map: tex }), lam({ color: 0xc8b48a })])); m.position.set(cx, 1.15, cz); if (up) m.rotation.y = Math.PI / 2; root.add(m);
+    const L = up ? 1 : n, m = new THREE.Mesh(new THREE.PlaneGeometry(L, 2.3), lam({ map: tex })); m.position.set(cx + (up ? 0.035 : 0), 1.15, cz + (up ? 0 : 0.035)); if (up) m.rotation.y = Math.PI / 2; root.add(m); // one plane in front of a plain board: a box with six materials is six draw calls
+    box(up ? 0.06 : L, 2.3, up ? L : 0.06, lam({ color: 0xc8b48a }), cx, 1.15, cz, root, false);
     if (!up) for (let q = x; q <= x1; q += 2) box(0.06, 1.7, 0.06, lam({ color: 0x9a7a4a }), OX + q + 0.5, 0.85, cz - 0.35, root, false); } } },
   roomNames: { dojo: 'DOJO', kleedkamer: 'KLEEDKAMER', studio1: 'STUDIO 1', tempel: 'STUDIO 2 · DE TEMPEL' },
   neon: { dojo: 0xd8b04a, studio1: 0xf2efe6, tempel: 0xc82a34 },
   lights: [[8, 17, 0xffe0a0, 1.5], [8, 5, 0xffe8d0, 1.2], [21, 18, 0xe8f0ff, 1.4], [33, 19, 0xffe0b0, 1.4], [20, 6, 0xff7a6a, 1.1], [35, 6, 0xff7a6a, 1.1], [27.5, 3, 0xffd24a, 1.8]],
   mood: { wall: 0x3a3236, cap: 0xb89a50, bg: 0x08060a, hemi: 0.72 },
-  spawns: [[22, 25.4, 'makarov', Wt, 'street'], [35, 25.4, 'bat', Wt, 'street'], [5, 18, 'bat', E, 'dojo', false, { argue: 'spar' }], [6.3, 18, 'bat', Wt, 'dojo', false, { argue: 'spar' }], [13, 13, 'machete', 0, 'dojo'], [12.5, 19, 'makarov', Wt, 'dojo'], [4, 7, 'bat', E, 'kleedkamer'], [13, 3, 'shotgun', Wt, 'kleedkamer'],
-    [19, 19, 'makarov', E, 'studio1'], [25, 15, 'machete', E, 'studio1'], [34, 17.5, 'makarov', Wt, 'studio1', false, { shield: true }], [31, 20.5, 'shotgun', Wt, 'studio1'], [22, 3.5, 'machete', E, 'tempel'], [33.5, 4, 'makarov', Wt, 'tempel', false, { shield: true }], [22.5, 10, 'makarov', 0, 'tempel'],
+  spawns: [[22, 25.4, 'makarov', Wt, 'street'], [35, 25.4, 'bat', Wt, 'street'], [5, 18, 'bat', E, 'dojo', false, { argue: 'spar' }], [6.3, 18, 'bat', Wt, 'dojo', false, { argue: 'spar' }], [13, 13, 'machete', 0, 'dojo'], [12.5, 19, 'shotgun', Wt, 'dojo'], [4, 7, 'makarov', E, 'kleedkamer'], [13, 3, 'shotgun', Wt, 'kleedkamer'],
+    [19, 19, 'makarov', E, 'studio1'], [25, 15, 'machete', E, 'studio1'], [34, 17.5, 'makarov', Wt, 'studio1', false, { shield: true }], [31, 20.5, 'shotgun', Wt, 'studio1'], [19, 15, 'makarov', E, 'studio1'], [29, 10, 'shotgun', 0, 'tempel'], [22, 3.5, 'machete', E, 'tempel'], [33.5, 4, 'makarov', Wt, 'tempel', false, { shield: true }], [22.5, 10, 'makarov', 0, 'tempel'],
     [27.8, 4.5, null, 0, 'tempel', true, 'zeegaalfin']],
   loot: [[1.5, 20.5], [14.5, 8.5], [18, 21.8], [38, 14], [38, 4], [18.2, 10.5]],
   signs: [['ZEEGAAL STUDIO\'S', 14.5, 8, '#d8b04a', '#1d1a24'], ['HARD TO KRUID 16 · OPNAMES', 34.6, 6, '#ffffff', '#8a1a22']],
