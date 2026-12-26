@@ -9,10 +9,12 @@ export const ERRANDS = [
   { id: 'sell', need: 'rank1', name: 'Sell spice door to door', text: 'Comes back with Wilders. Skill and mood decide how many.' },
   { id: 'scout', need: 'heist', name: "Scout tonight's Nachtklus", text: 'Hangs around a rival joint all day: a free floor plan on the Plannenbord.' },
 ];
+export const BAIL = 25000; // W to get a Naknik out of the police station (De Grote Kraak)
 const STORIES = {
   scout: ['"I counted the guards. Then I counted again. Same number!"', '"Nobody looks at a Naknik. It is our superpower."', '"I drew the map. It is also a horse."'],
   part: ['"The man said it is a motor. It goes vroem. Mostly."', '"I traded my lunch for it. Good deal, boss?"', '"It was just lying there. Next to a man. Sleeping."'],
   sell: ['"A lady bought three bags and gave me soup."', '"A dog chased me. I sold him nothing."', '"I said it was De Gouden Mix. Is ok?"'],
+  bureau: ['"The soup was better there, boss. I am just saying."', '"I said nothing. They asked nothing. It was a long week."', '"You drove past me, boss. I waved."'],
   flop: ['"I got lost. Kaasland is very big, boss."', '"I sat in the park. The ducks needed me."', '"I forgot what I was doing. Then I came back."'],
 };
 
@@ -49,11 +51,17 @@ export function createCrew(deps) {
     if (deps.toast && !quiet) deps.toast('DAY OFF', `${m.name} goes to the beach with a bag of crisps. Back tomorrow, happier.`, 3);
     if (deps.save) deps.save();
   }
+  // De Grote Kraak (js/kraak.js): left behind when the politie came. A week, or tomorrow for the bail; either way he comes back in a bad mood
+  const fmtW = (n) => 'W ' + n.toLocaleString('nl-NL');
+  function jail(name, days) { const m = ensure().find((x) => x.name === name); if (!m) return; m.away = { kind: 'bureau', back: day() + days }; if (deps.save) deps.save(); }
+  function bail(i) { const m = ensure()[i]; if (!m || !m.away || m.away.kind !== 'bureau' || m.away.paid) return; if ((state.money || 0) < BAIL) { if (deps.toast) deps.toast('POLICE STATION', `${fmtW(BAIL)} for ${m.name}, and they don't take crisps.`, 3); return; }
+    deps.addMoney(-BAIL); m.away.paid = 1; m.away.back = day() + 1; if (deps.toast) deps.toast('PAID', `${m.name} is home tomorrow. Expect some remarks.`, 3); if (deps.save) deps.save(); }
   function onMarketDay(d) {
     const out = [];
     for (const m of ensure()) {
       if (m.away && m.away.back <= d) {
         const k = m.away.kind, odds = 0.45 + m.skill * 0.1 + (m.mood - 50) / 250; m.away = null;
+        if (k === 'bureau') { m.mood = Math.min(m.mood, 20); out.push(`${m.name} is back from the police station. ${rnd(STORIES.bureau)}`); continue; }
         if (k === 'off') { m.mood = Math.min(100, m.mood + 35); out.push(`${m.name} is back from a day off, smiling.`); continue; }
         if (Math.random() > odds) { m.mood = Math.max(0, m.mood - 5); out.push(`${m.name}: ${rnd(STORIES.flop)}`); continue; }
         if (k === 'scout') { const hs = state.heists || (state.heists = {}); hs.freePlans = (+hs.freePlans || 0) + 1; out.push(`${m.name} scouted a rival joint: a free floor plan on the Plannenbord. ${rnd(STORIES.scout)}`); }
@@ -106,13 +114,14 @@ export function createCrew(deps) {
     const c = ensure(); if (!c.length) return '';
     const home = c.filter((m) => !m.away), avg = home.length ? Math.round(home.reduce((a, m) => a + m.mood, 0) / home.length) : 0, naps = home.filter((m) => m.mood < 25).length, grumpy = home.filter((m) => m.mood < GRUMPY).length;
     const col = (v) => (v >= GRUMPY ? '#070' : v >= 25 ? '#a60' : '#a00');
-    const chip = (m, i) => `<span style="display:inline-block;margin:2px 8px 2px 0;white-space:nowrap">${m.name}${m.temp ? ` <small style="color:#c06000">temp, until day ${m.temp.until}</small>` : ''} <b style="color:${col(m.mood)}">${m.mood}</b> <small>${m.away ? (m.away.kind === 'off' ? 'day off' : 'on an errand') : moodWord(m.mood)}</small>${m.away ? '' : ` <button class="b95" data-dayoff="${i}" title="No mixing tonight, back tomorrow with +35 mood">Day off</button>`}</span>`;
+    const chip = (m, i) => `<span style="display:inline-block;margin:2px 8px 2px 0;white-space:nowrap">${m.name}${m.temp ? ` <small style="color:#c06000">temp, until day ${m.temp.until}</small>` : ''} <b style="color:${col(m.mood)}">${m.mood}</b> <small>${m.away ? (m.away.kind === 'off' ? 'day off' : m.away.kind === 'bureau' ? `at the police station until day ${m.away.back}` : 'on an errand') : moodWord(m.mood)}</small>${m.away ? (m.away.kind === 'bureau' && !m.away.paid ? ` <button class="b95" data-bail="${i}" style="min-height:32px" title="Home tomorrow, in a bad mood either way">Pay ${fmtW(BAIL)}</button>` : '') : ` <button class="b95" data-dayoff="${i}" title="No mixing tonight, back tomorrow with +35 mood">Day off</button>`}</span>`;
     const R = rota(), rb = `<button class="b95" data-rota="1" title="Each night the lowest moods under ${ROTA_BELOW} take a day off by themselves, at most 1 in ${ROTA_PER} (anyone napping under 25 always)">Rest rota: <b>${R.on ? 'on' : 'off'}</b></button>`;
     return `<div class="well" style="margin-bottom:8px"><b>Crew mood</b> ${rb} · average <b style="color:${col(avg)}">${avg}</b>${naps ? ` · <b style="color:#a00">${naps} asleep on the sacks: they mix half</b>` : ''}${grumpy ? ` <button class="b95" data-dayoff="grumpy" title="Everyone under ${GRUMPY} skips tonight's mix and comes back tomorrow with +35 mood">Day off for the ${grumpy} under ${GRUMPY}</button>` : ''}<br>${c.map(chip).join('')}<br><small>Mixing every night wears them down (Werkethiek sets how fast). Under 25 a Naknik naps and mixes half; above that, mood only changes how errands go. A day off: no mixing tonight, +35 mood tomorrow.${R.on ? ` The rest rota does this each night for whoever drops under ${ROTA_BELOW}.` : ''}</small></div>`;
   }
   function moodBind(body, rerender) {
     body.querySelectorAll('[data-rota]').forEach((b) => b.onclick = () => { const R = rota(); R.on = !R.on; if (deps.save) deps.save(); rerender(); });
+    body.querySelectorAll('[data-bail]').forEach((b) => b.onclick = () => { bail(+b.dataset.bail); rerender(); });
     body.querySelectorAll('[data-dayoff]').forEach((b) => b.onclick = () => { const k = b.dataset.dayoff; if (k === 'grumpy') ensure().forEach((m, i) => { if (!m.away && m.mood < GRUMPY) dayOff(i, true); }); else dayOff(+k); rerender(); });
   }
-  return { moodHTML, moodBind, rotaHTML, catchUp, working, add, ensure, away, napping, send, dayOff, info, dayCheck, ERRANDS, errands };
+  return { jail, bail, moodHTML, moodBind, rotaHTML, catchUp, working, add, ensure, away, napping, send, dayOff, info, dayCheck, ERRANDS, errands };
 }
