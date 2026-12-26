@@ -101,7 +101,7 @@ import { createTitleCity } from './titlecity.js'; // the animated city behind th
 import { createTips } from './tips.js'; // Shooki texts a tip the first time each topic comes up
 import { createTutorial } from './tutorial.js';
 import { createGuide, lessons, GUIDE_TIPS } from './guide.js'; // Shooki's click-through tutorial cards with highlights // the first fifteen minutes: Shooki's tour of the spice trade
-import { createKraak } from './kraak.js'; import { auctionClock } from './kroonding.js'; // De Grote Kraak: one big job with his own money on the table
+import { createKraak } from './kraak.js'; import { auctionClock, goldStop } from './kroonding.js'; // De Grote Kraak: one big job with his own money on the table
 import { createKroonStraat } from './kroonstraat.js'; // his vans, posters and men in the street, the crown on the Oofmobiel and the warehouse (part 2)
 import { createKroonDam } from './kroondam.js'; // the final count, a scene on the Dam (part 2)
 import { Cap, hallOf } from './kroonwie.js'; // the challengers (part 3)
@@ -2304,11 +2304,14 @@ const heists = createHeists({ xp: skXp, covered: () => transit.busy, nightsOpen:
 // De Grote Kraak (js/kraak.js): the plan is on the Plannenbord. Aalsmeer isn't built, so the night starts in front of the hall, as at a challenger's (kroonHall)
 kraak = createKraak({ state, econ, addMoney: mny('buit', 'overig'), toast, dialogue, choice, save: () => writeSave(), xp: skXp, crew: () => crew, season: () => !!(kroon && kroon.on()), running: () => !!mission && mission.active, addHot: (n) => heists.addHot(n, 'lampas'),
   joints: () => LAMPAS.filter(([, id, , ok]) => owns(id) || (typeof ok === 'function' ? ok() : ok !== false)).map(([name, id]) => ({ id, name })), tools: () => ({ ...heists.ensure().tools, nv: !!heists.ensure().tools.nv || !!(state.gear && state.gear.nvg) }),
-  blocked: () => { const r = raidBlock(); return r ? `${r} ${econ.NEXT_DAY}` : tripOn() ? 'Finish the drive first.' : wijk && wijk.active ? 'Aalsmeer is a long drive. Go home first and take the Oofmobiel from there.' : null; },
+  blocked: () => { const r = raidBlock(); return r ? `${r} ${econ.NEXT_DAY}` : tripOn() ? 'Finish the drive first.' : wijk && wijk.active ? 'It is a long drive. Go home first and take the Oofmobiel from there.' : null; },
   isNight: () => !klok || klok.isNight(), waitNight: () => klok.waitUntil(20.5), openPlan: () => openPC('plan'), closePC: () => closePC(), covered: () => transit.busy, refresh: () => { updateObjective(); if (state.inPC && pcMode === 'pc' && $('pc').style.display === 'block') renderPC(); },
   enter: (id, h) => { closePC(); clearPlayerSplats(); clock.getDelta(); mission.enter(id, { heist: h }); }, trophy: () => hangClock(),
-  truckGo: (done) => { if (tripOn() || mission.active) return 'Finish what you are doing first.'; if (wijk && wijk.active) return 'Go home first: the trip starts from there.'; if (econ.today().plan === 'raid') return `Today is a raid day: the van is out. ${econ.NEXT_DAY}`; if (!econ.canDrive()) return `Today's delivery run is done, and this truck takes a whole trip. ${econ.NEXT_DAY}`; return kapingGo({ f: 'veiling', truck: 'Bloemenxpress', n: -1, done }); } });
-function hangClock() { if (kraakKlok || !(state.kraak && state.kraak.clock)) return; kraakKlok = auctionClock(THREE, canvasTex); kraakKlok.position.set(-6.5, 2.2, WH.z0 + 0.2); wh.add(kraakKlok); } // the trophy: the auction clock on the back wall of the warehouse
+  flee: (o, done) => { if (tripOn() || mission.active) return; // the bank with the alarm on: S108 → A10 → the garage of Kevin's uncle (js/goudvlucht.js)
+    oofDrive.start({ van: garage.stats(), from: 'De Kaaslandsche Bank', to: "the garage of Kevin's uncle", theme: o.far ? 'nosh' : 'sand', fromKey: 'lampas', skipStreet: true, noPay: true, goud: { n: o.n, cars: o.cars }, onDone: (res) => { clearPlayerSplats(); clock.getDelta(); done(res.goud || null); writeSave(); updateObjective(); } }); },
+  truckGo: (done, T) => { if (tripOn() || mission.active) return 'Finish what you are doing first.'; if (wijk && wijk.active) return 'Go home first: the trip starts from there.'; if (econ.today().plan === 'raid') return `Today is a raid day: the van is out. ${econ.NEXT_DAY}`; if (!econ.canDrive()) return `Today's delivery run is done, and this truck takes a whole trip. ${econ.NEXT_DAY}`; return kapingGo({ f: T.spec, truck: T.truck, n: -1, done }); } });
+let goudStop = null;
+function hangClock() { if (!goudStop && state.kraak && state.kraak.bar) { goudStop = goldStop(THREE); goudStop.position.set(WH.doorX0 + 0.35, 0.12, WH.z1 + 0.4); goudStop.rotation.y = 0.5; wh.add(goudStop); } if (kraakKlok || !(state.kraak && state.kraak.clock)) return; kraakKlok = auctionClock(THREE, canvasTex); kraakKlok.position.set(-6.5, 2.2, WH.z0 + 0.2); wh.add(kraakKlok); } // the trophy: the auction clock on the back wall of the warehouse
 function paintVan(c) { oof.traverse((o) => { if (o.userData && o.userData.paint) o.userData.paint.color.setHex(c); }); }
 const pcHidden = ['tender', 'potjes', 'inkoop', 'rep', 'bills', 'krant', 'beurs', 'meng', 'rapport', 'jobs', 'ideas', 'werk', 'garage', 'plan', 'woning', 'loods']; // need the mixing table first
 function pcPrograms() {
@@ -4360,7 +4363,7 @@ function tick(ts) {
   // feel pass 2026-11-27: a stick pushed part way walks (keys are always a full push), and Eddy takes ~0.1 s to reach speed
   // and less to stop, so starts and stops read as weight without feeling floaty; anything that takes control stops him dead
   const push = len >= 0.999 ? 1 : Math.min(1, Math.max(0.42, (len - 0.15) / 0.55));
-  const speed = len ? (keys.ShiftLeft || keys.ShiftRight ? 7.5 : 4.2) * (1 + 0.06 * (woning ? woning.perk('fleet') : 0)) * push : 0;
+  const speed = len ? (keys.ShiftLeft || keys.ShiftRight ? 7.5 : 4.2) * (1 + 0.06 * (woning ? woning.perk('fleet') : 0)) * push * (mOn ? mission.carryK : 1) : 0; // carryK: a gold bar in his hands (js/levels/goudbank.js)
   if (!canMove) moveV.x = moveV.z = 0;
   else { const k = 1 - Math.exp(-dt * (len ? 30 : 40)); moveV.x += ((len ? mx / len * speed : 0) - moveV.x) * k; moveV.z += ((len ? mz / len * speed : 0) - moveV.z) * k; if (!len && Math.hypot(moveV.x, moveV.z) < 0.05) moveV.x = moveV.z = 0; }
   if (knock.t > 0) {

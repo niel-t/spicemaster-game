@@ -42,6 +42,7 @@ const ALLOUT = [[MK, 'Meldkamer aan... aan wie eigenlijk nog? Iedereen staat sti
 const RAMMED = [['17-2{n}', 'Hij ramt ons! Hij RAMT ons! Met een bestelbus!'], ['17-2{n}', 'Aanrijding met de dienstauto. Dit wordt een hoop papierwerk.'], [MK, 'Geweld tegen de politie. Nu menen we het.']];
 // (slice 3) the 112 call of a kaping, and Eddy off the A10 with them still on it
 const KAPING = [[[MK, 'Alle eenheden: een bestelbus ramt een vrachtwagen van de A10. Ik herhaal: een BESTELBUS.'], ['17-21', 'Dat is die van "{van}". Hij heeft er weer eentje. Zwaailicht aan.']], [['17-22', 'Meldkamer, 17-22. Een vrachtwagen op de vluchtstrook, een chauffeur in de berm, en een busje dat inlaadt.'], [MK, 'Dat klinkt niet als pech, 17-22. Eropaf.']]];
+const GOUD_R = [[[MK, 'Alle eenheden: het goud van De Kaaslandsche Bank rijdt op de A10. In een bestelbus.'], ['17-21', 'Welk goud?'], [MK, 'HET goud, 17-21.']], [['17-22', 'Meldkamer, dat busje van "{van}" hangt achter wel heel laag op de veren.'], [MK, 'Alle afritten dicht. En iemand moet de koning bellen.']]];
 const AFRIT = [[['17-21', 'Hij gaat eraf! Meldkamer, hij gaat eraf!'], [MK, 'Dat is gemeentegebied, 17-21. Daar moet je een formulier voor hebben.']], [['17-22', 'Afrit gemist. Wij, bedoel ik. Wij hebben de afrit gemist.'], [OVD, 'Volgende afrit is drie kilometer. Laat maar. Koffie.']]];
 const ARREST = [['17-21', 'Staande gehouden. Hij zegt dat het "voor de buurt" is.'], [MK, 'Mooi werk. Neem de kruiden in beslag. Behalve de kipkruiden, die zijn voor de kantine.']];
 
@@ -105,8 +106,9 @@ export function createSnelPolitie(d) {
     rammed: (u) => { vars.n = u.n; if (S.stars < 3) say([pick(RAMMED)]); }, kiss: () => d.rant({ nl: RAM_NL, he: SEE_HE }),
     shoved: () => { if (d.shoved) d.shoved(); },
     start: (reason) => { chatT = 7; rantT = 0; { const i = info0 || {}; vars = { van: i.van || 'Oofmobiel', route: i.route || 'A10', to: i.to || 'de stad' }; }
-      say(reason === 'banaan' ? BANAAN : reason === 'kaping' ? pick(KAPING) : pick(START)); d.rant({ nl: SEE_NL, he: SEE_HE }); rantT = 9; const n = K0.active().length;
+      say(reason === 'banaan' ? BANAAN : reason === 'kaping' ? pick(KAPING) : reason === 'goud' ? pick(GOUD_R) : pick(START)); d.rant({ nl: SEE_NL, he: SEE_HE }); rantT = 9; const n = K0.active().length;
       if (reason === 'kaping') d.toast('112: DAAR ZIJN ZE', `The politie joins in, <b>${n} Kaasla${n > 1 ? "'s" : ''}</b>${n > 1 ? ', one of them ahead of you' : ' behind you'}, 160 km/u at most. They can't follow you off the A10: <b>any afrit</b> and you are gone. Stand still next to one and you are nicked, and every shove can knock a crate out of the back.`, 5);
+      else if (reason === 'goud') d.toast('THE POLITIE WANTS THE GOLD', `<b>${n} Kaasla${n > 1 ? "'s" : ''}</b>, 160 km/u at most, one of them ahead of you. Motoragenten close every afrit but <b>${vars.to}</b>. A shove can knock a bar out of the back, and stand still next to one and it is over.`, 6);
       else if (road.G.ring) d.toast('POLITIE!', `The snelweg politie is on you${S.stars > 1 ? ` (${S.stars} cars)` : ''}. Their Kaasla's top out at 160 km/u and don't follow you off the A10: take <b>any afrit</b>, lead them into a truck, or get caught.`, 4.4);
       else d.toast('POLITIE!', `The snelweg politie is on you${S.stars > 1 ? ` (${S.stars} cars)` : ''}. Their Kaasla's top out at 160 km/u: outrun them, lead them into the works or a truck, or get caught.`, 4);
       d.onPolice('chase', { reason, stars: S.stars }); },

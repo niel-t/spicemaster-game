@@ -26,6 +26,11 @@ export function setCrown(THREE, obj, on, at) {
 }
 // on a head (js/characters.js userData.head: its origin is the neck)
 export function crownHead(THREE, p) { const m = crownMesh(THREE, 0.3); m.position.set(0, 0.265, -0.01); m.rotation.x = -0.06; p.userData.head.add(m); return m; }
+// the gold bar from De Kaaslandsche Bank (js/kraak.js): the doorstop of the warehouse. One draw call.
+export function goldStop(THREE) {
+  const g = new THREE.BoxGeometry(0.62, 0.22, 0.3), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * 0.86); p.setZ(i, p.getZ(i) * 0.66); } g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xf0c038, emissive: 0x5a4000 })); m.name = 'goudstaaf'; return m;
+}
 // the auction clock from De Kruidenveiling (js/kraak.js): the trophy on the back wall of the warehouse. One draw call.
 export function auctionClock(THREE, canvasTex) {
   const t = canvasTex(256, 256, (g) => { g.fillStyle = '#7a5a2a'; g.beginPath(); g.arc(128, 128, 127, 0, 7); g.fill(); g.fillStyle = '#f4efdc'; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.fill(); g.strokeStyle = '#1f4a34'; g.lineWidth = 6; g.stroke();
