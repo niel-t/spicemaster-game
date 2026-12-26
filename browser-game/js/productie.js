@@ -138,14 +138,14 @@ export function createProductie(deps) {
   carry.karB = () => { // a steekwagen with a stack of blue bags, from the belt to the UIT pallet
     const g = carry.kar(), tilt = g.children[0], v = tilt.children[tilt.children.length - 1]; v.visible = false;
     const bs = [0, 1, 2, 3].map((k) => { const b = makeBag('kip'); b.scale.setScalar(0.72); b.position.set(0, 0.09 + k * 0.132, 0.2); tilt.add(b); return b; });
-    g.userData.paint = () => { const o = econ.ensure().order; bs.forEach((b, k) => { b.visible = k < karBags; b.userData.set(o); }); }; return g;
+    g.userData.paint = () => { const o = cartId || econ.ensure().order; bs.forEach((b, k) => { b.visible = k < karBags; b.userData.set(o); }); }; return g;
   };
   carry.jackB = () => { // the same pallet truck with a wrapped pallet of blue bags (outbound, to the koerier's tail lift)
     const g = carry.jack(), { pal, m, wrap } = g.userData; wrap.visible = false;
     const wr = new THREE.Mesh(geo('wrapB', () => new THREE.BoxGeometry(1.16, 0.4, 0.98)), wrapMat); wr.position.y = 0.35; pal.add(wr);
-    g.userData.paint = () => { const ids = haulBags.length ? haulBags : [econ.ensure().order]; m.geometry = loadGeo({ bags: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ids[k % ids.length]) }, 0); }; return g;
+    g.userData.paint = () => { const ids = haulBags.length ? haulBags : [econ.ensure().order]; m.geometry = loadGeo({ bags: haulBags.length ? haulBags : Array(8).fill(ids[0]) }, 0); }; return g;
   };
-  let karBags = 1, haulIds = [], haulBags = []; // what the next pallet on a hand pallet truck holds
+  let cartId = null, karBags = 1, haulIds = [], haulBags = []; // what the next pallet on a hand pallet truck holds
   let carryVat = 'paprika';
 
   // ================================================================== pallet places
@@ -213,15 +213,18 @@ export function createProductie(deps) {
   SHED_SPOTS.forEach((s) => addSpot(s, 'shed')); HALL_SPOTS.forEach((s) => addSpot(s, 'hall')); FEED_SPOTS.forEach((s) => addSpot(s, 'feed')); addSpot(OUT_SPOT, 'out'); UIT_SPOTS.forEach((s) => addSpot(s, 'uit')); TENT_SPOTS.forEach((s) => addSpot(s, 'tent'));
   const ALL_SPOTS = [...SHED_SPOTS, ...HALL_SPOTS, ...FEED_SPOTS, OUT_SPOT, ...UIT_SPOTS, ...TENT_SPOTS];
   const zone = (z) => places.filter((p) => p.zone === z);
-  const shedPlaces = zone('shed'), hallPlaces = zone('hall');
+  const shedPlaces = zone('shed');
+  const heldSpots = () => (deps.orders && deps.orders() ? deps.orders().shedHeld() : []); // shed places an order stands on (js/orders.js)
   // floor stencils in De Hal
-  for (const [t, x, z, w] of [['AANVOER', HX - 3.95, HZ + 0.25, 2.4], ['UIT', HX + 3.0, HZ - 1.85, 1.0], ['UITGAAND', HX + 9.25, HZ - 2.9, 2.6]]) {
+  for (const [t, x, z, w] of [['AANVOER', HX - 3.95, HZ + 0.25, 2.4], ['UIT', HX + 3.0, HZ - 1.85, 1.0], ['UITGAAND', HX + 9.25, HZ - 2.9, 2.6], ['ORDERS INPAKKEN', HX + 9.55, HZ + 3.5, 2.4], ['ORDERS KLAAR', HX + 7.4, HZ + 5.45, 2.6]]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.34), new THREE.MeshBasicMaterial({ map: canvasTex(64 * Math.round(w * 4), 96, (g, cw, ch) => { g.clearRect(0, 0, cw, ch); g.fillStyle = '#f2b21a'; g.font = '900 64px Arial'; g.textAlign = 'center'; g.fillText(t, cw / 2, 72, cw - 12); }), transparent: true, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; if (t === 'UITGAAND') m.rotation.z = Math.PI / 2; m.position.set(x, 0.032, z); hallMarks.add(m);
   }
   // a little OPSLAG sign on a post at the north end of the row
   { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.42), lam({ map: deps.signTex([{ t: 'OPSLAG · 10 PALLETS', size: 34 }], '#f2b21a', '#1a1a1a', 512, 144) })); s.position.set(0.82, 2.9, -12.4); s.rotation.y = -Math.PI / 2; marks.add(s); }
 
+  // today's bags, first the one blend of tonight's plan, then the other
+  const madeIds = (n) => { const out = []; for (const [bl, kg] of econ.mixPlan(econ.dayKg())) for (let k = 0; k < Math.round(kg / BAG_KG) && out.length < n; k++) out.push(bl.id); return out; };
   let sig = '';
   function layout() { // which pallet place holds what: vaten from the north end, blue bags from the door end, overflow in De Hal
     const e = econ.ensure(), p = P(), b = blend(e.order), need = b.mix ? Object.keys(b.mix) : [];
@@ -238,16 +241,17 @@ export function createProductie(deps) {
     spare = vats.length;
     const bags = []; for (const bl of econ.BLENDS) { const kg = econ.blendOf(bl.id).kg; for (let k = 0; k < Math.ceil(kg / BAG_KG - 0.01); k++) bags.push(bl.id); }
     const made = Math.floor((p.out + 0.01) / BAG_KG), shipped = hall ? Math.max(0, (p.ship || 0) - transit) * 8 : made;
-    if (gone) bags.splice(0, gone * 8);
-    for (let k = 0; k < Math.min(made, shipped); k++) bags.push(b.id);
-    const outBags = hall ? Array.from({ length: Math.max(0, Math.min(8, made - (p.ship || 0) * 8)) }, () => b.id) : [];
-    const s = `${vats.join()}|${bags.join()}|${hall}|${tent}|${feed.join()}|${outBags.length}`;
+    const mk = madeIds(made); for (let k = 0; k < Math.min(made, shipped); k++) bags.push(mk[k] || b.id);
+    for (let [id, n] of Object.entries(deps.orders && deps.orders() ? deps.orders().taken() : {})) for (let i = bags.length - 1; i >= 0 && n > 0; i--) if (bags[i] === id) { bags.splice(i, 1); n--; } // on an order's pallet by now (js/orders.js)
+    const outBags = hall ? Array.from({ length: Math.max(0, Math.min(8, made - (p.ship || 0) * 8)) }, (_, k) => mk[(p.ship || 0) * 8 + k] || b.id) : [];
+    const s = `${vats.join()}|${bags.join()}|${hall}|${tent}|${feed.join()}|${outBags.join()}|${heldSpots().join()}`;
     if (s === sig) return; sig = s;
     const rawLoads = [], bagLoads = [];
     for (let i = 0; i < vats.length; i += 4) rawLoads.push({ vats: vats.slice(i, i + 4) });
     for (let i = 0; i < bags.length; i += 8) bagLoads.push({ bags: bags.slice(i, i + 8) });
     for (const pl of places) pl.load = null;
-    const rawOrder = shedPlaces.slice(), bagOrder = [8, 9, 6, 7, 4, 5, 2, 3, 0, 1].map((i) => shedPlaces[i]);
+    { const seen = new Set(), front = [], rest = []; for (const l of bagLoads) { if (hall && front.length < 3 && !seen.has(l.bags[0])) { seen.add(l.bags[0]); front.push(l); } else rest.push(l); } bagLoads.splice(0, bagLoads.length, ...front, ...rest); } // by the dock: one pallet of each blend, for whoever collects the orders
+    const held = heldSpots(), room = shedPlaces.filter((x) => !held.includes(SHED_SPOTS.indexOf(x.spot))), rawOrder = room.slice(), bagOrder = [8, 9, 6, 7, 4, 5, 2, 3, 0, 1].map((i) => shedPlaces[i]).filter((x) => room.includes(x)), hallPlaces = zone('hall').filter((x) => x.spot !== HALL_SPOTS[4]); // the fifth place is where the orders are packed
     const put = (order, loads, max) => { let n = 0; while (loads.length && n < max) { const pl = order.find((x) => !x.load); if (!pl) break; pl.load = loads.shift(); n++; } };
     if (hall) {
       const fp = zone('feed'); for (let i = 0; i < feed.length; i += 4) fp[i >> 2].load = { vats: feed.slice(i, i + 4) };
@@ -266,7 +270,7 @@ export function createProductie(deps) {
       pl.wrapV.visible = !!(l.vats && l.vats.length === 4) && pl.zone !== 'feed'; pl.wrapB.visible = !!(l.bags && l.bags.length === 8) && pl.zone !== 'out';
       pl.m.geometry = loadGeo(l, pl.spot.ry);
     }
-    for (const sp of ALL_SPOTS) sp.sol.off = !places.some((x) => x.spot === sp && x.g.visible);
+    for (const sp of ALL_SPOTS) sp.sol.off = !places.some((x) => x.spot === sp && x.g.visible) && !held.includes(SHED_SPOTS.indexOf(sp));
     hallMarks.visible = hall; tentMarks.visible = tent;
   }
   let spare = 0, transit = 0, rackQ = []; // vaten in stock beyond the ones at the mixer; a bag pallet riding the heftruck
@@ -275,8 +279,8 @@ export function createProductie(deps) {
   const vatSpots = () => (inHall() ? FEED_SPOTS : SHED_SPOTS).filter((sp) => { const t = topOf(sp); return t && t.load.vats && t.load.vats.length; });
   function outSpot() { // where the next blue bag goes: a bag pallet with room, else the first empty spot from the door end (De Hal: the UIT place by the packing)
     if (inHall()) return OUT_SPOT;
-    const withRoom = SHED_SPOTS.slice().reverse().find((sp) => { const t = topOf(sp); return t && t.load.bags && t.load.bags.length < 8; });
-    return withRoom || SHED_SPOTS.slice().reverse().find((sp) => !topOf(sp)) || SHED_SPOTS[SHED_SPOTS.length - 1];
+    const held = heldSpots(), FREE = SHED_SPOTS.filter((_, i) => !held.includes(i)), withRoom = FREE.slice().reverse().find((sp) => { const t = topOf(sp); return t && t.load.bags && t.load.bags.length < 8; });
+    return withRoom || FREE.slice().reverse().find((sp) => !topOf(sp)) || FREE[FREE.length - 1];
   }
   const standAt = (sp) => ({ x: sp.x + sp.sx, z: sp.z + sp.sz });
   // a pallet in the racking (js/loods.js) shows its real load: four labelled vaten, or blue bags of a blend. Built the first time
@@ -425,8 +429,8 @@ export function createProductie(deps) {
   function palletStack(n, x, z, parent, ry = 0) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g); for (let k = 0; k < n; k++) { const d = new THREE.Mesh(geo('deck', () => new THREE.BoxGeometry(1.2, 0.045, 1.0)), deckMat); d.position.set(((k * 7) % 3 - 1) * 0.015, 0.125 + k * 0.145, ((k * 5) % 3 - 1) * 0.015); d.castShadow = true; g.add(d); box(1.14, 0.1, 0.94, mt(0x8a6438), d.position.x, 0.05 + k * 0.145, d.position.z, g, false); } return g; }
   const hallDress = new THREE.Group(); hallDress.visible = false; scene.add(hallDress);
   [['paprika', -10.1, 6.2], ['komijn', -8.8, 6.2], ['knoflook', -10.1, 5.0]].forEach(([id, x, z]) => bigBag(id, HX + x, HZ + z, hallDress));
-  palletStack(9, HX + 9.9, HZ + 6.1, hallDress); palletStack(5, HX + 8.5, HZ + 6.2, hallDress, 0.12);
-  const hallDressSol = [solid(HX - 10.75, HX - 8.15, HZ + 4.45, HZ + 6.75), solid(HX + 7.85, HX + 10.55, HZ + 5.55, HZ + 6.75)]; hallDressSol.forEach((x) => { x.off = true; });
+  palletStack(9, HX + 9.9, HZ + 6.1, hallDress); 
+  const hallDressSol = [solid(HX - 10.75, HX - 8.15, HZ + 4.45, HZ + 6.75), solid(HX + 9.25, HX + 10.55, HZ + 5.55, HZ + 6.75)]; hallDressSol.forEach((x) => { x.off = true; });
   const shedDress = palletStack(6, -9.9, -8.05, scene); shedDress.visible = false; const shedDressSol = solid(-10.55, -9.25, -8.6, -7.5); shedDressSol.off = true; // (2026-12-06) out of the front corner: the weeg- en zeefhoek stands there now (js/weegzeef.js); later that day out from in front of the kantoor door, into the new west front corner
 
   // ================================================================== the production board on the back wall
@@ -448,7 +452,8 @@ export function createProductie(deps) {
   const tvOn = () => { const p = P(); if (!p.tv && (loods.has('hal') || (deps.rank && deps.rank() >= 2))) { p.tv = 1; boardSig = ''; if (deps.toast) deps.toast('DE GROTE TV', "The chalkboard comes down: Eddy hangs a big flat-screen TV with today's orders on it. It's a real business now.", 4.5); } return !!p.tv; };
   let boardSig = '';
   function goodsRows() { const G = deps.goods && deps.goods(); if (!G) return []; const st = G.state(), out = [], hh = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`;
-    for (const k of ['in', 'out']) { const j = st[k]; if (!j) continue; out.push({ k, t: `${k === 'in' ? 'In' : 'Uit'} ${hh(G.SLOTS[k][0])}: ${Math.round(j.kg)} kg`, done: j.st === 'done', here: j.st === 'here' ? Math.round(j.prog * 100) : -1 }); } return out; }
+    for (const k of ['in', 'out']) { const j = st[k]; if (!j) continue; out.push({ k, t: `${k === 'in' ? 'In' : 'Uit'} ${hh(G.SLOTS[k][0])}: ${Math.round(j.kg)} kg`, done: j.st === 'done', here: j.st === 'here' ? Math.round(j.prog * 100) : -1 }); }
+    const O = deps.orders && deps.orders(), c = O && O.count(); if (c && c.all) { const u = out.find((r) => r.k === 'out'), t = `Uit 16:00: ${c.done}/${c.all} klaar`; if (u) u.t = t; else out.push({ k: 'out', t, done: false, here: -1 }); } return out; }
   function drawBoard() {
     const e = econ.ensure(), p = P(), T = target(), b = blend(e.order), n = econ.mixers(), isTv = tvOn(), rows = goodsRows();
     const s = [isTv, e.order, T, Math.round(p.out * 2), econ.placesUsed(), econ.places(), n, helpKg(), JSON.stringify(rows), e.day].join();
@@ -544,7 +549,7 @@ export function createProductie(deps) {
     if (p.mix >= BAG_KG && p.sc < T - 0.01) out.push({ key: 'schep', prod: 'scoop', carry: 'emmer', kind: 'machine', area, far: true, x: sa.x, z: sa.z, fx: MX, fz: sa.z, h: 'mid', grab: true, onGrab: (W) => { const q = P(), n = Math.max(1, Math.min(lot(), Math.floor(q.mix / BAG_KG))); W.lot = n; q.mix = Math.max(0, q.mix - BAG_KG * n); q.sc += BAG_KG * n; return 0xd0742a; } });
     if (machine()) {
       out.push({ key: 'trechter', prod: 'hopper', kind: 'machine', area, far: true, x: PX - 1.05, z: PZ + 0.55, fx: PX, fz: PZ + 0.55, h: 'pour', pour: true, ty: 1.1, onPour: (m) => { const W = m && m.userData.work, n = (W && W.lot) || 1; P().belt += n; let k = 0; for (const f of beltBags) if (f.t < 0 && !f.w && k < n) f.w = 0.01 + k++ * 0.9; } }); // they drop onto the belt one after the other
-      if (p.belt >= 1) out.push({ key: 'band', prod: 'belt', carry: lot() > 1 ? 'karB' : 'zak', kind: 'machine', area, far: true, x: PX - 0.95, z: PZ - 0.9, fx: PX, fz: PZ - 0.9, h: 'mid', grab: true, onGrab: (W) => { const q = P(), n = Math.max(1, Math.min(lot(), Math.floor(q.belt))); W.lot = n; karBags = n; q.belt = Math.max(0, q.belt - n); return 0x2a5aa8; } });
+      if (p.belt >= 1) out.push({ key: 'band', prod: 'belt', carry: lot() > 1 ? 'karB' : 'zak', kind: 'machine', area, far: true, x: PX - 0.95, z: PZ - 0.9, fx: PX, fz: PZ - 0.9, h: 'mid', grab: true, onGrab: (W) => { const q = P(), n = Math.max(1, Math.min(lot(), Math.floor(q.belt))); W.lot = n; karBags = n; cartId = null; q.belt = Math.max(0, q.belt - n); return 0x2a5aa8; } });
     } else out.push({ key: 'inpak', prod: 'pack', kind: 'machine', area, far: true, x: PX - 0.95, z: PZ, fx: PX, fz: PZ, h: 'mid' });
     const os = outSpot(), s = standAt(os), top = topOf(os);
     out.push({ key: 'uit', prod: 'out', kind: 'pile', area, far: true, x: s.x, z: s.z, fx: os.x, fz: os.z, h: top && top.level ? 'mid' : 'floor', onDrop: (m) => { const W = m && m.userData.work, n = (machine() && W && W.lot) || 1; if (W) W.lot = 0; P().out += BAG_KG * n; sig = ''; } });
@@ -553,7 +558,7 @@ export function createProductie(deps) {
       srcs.slice(0, 6).forEach((sp) => { const st = standAt(sp), sd = sp.zone === 'tent' ? 0.5 : 0; out.push({ key: `haulA${ALL_SPOTS.indexOf(sp)}`, prod: 'haulA', carry: 'jack', kind: 'pallet', area, far: true, x: st.x - (sp.zone === 'tent' ? 0 : 0.5), z: st.z - sd, fx: sp.x, fz: sp.z, h: 'mid', grab: true, onGrab: () => { const t = topOf(sp); haulIds = (t && t.load.vats) || []; /* bags may stand here by now, or nothing */ return ING_COL[haulIds[0]] ?? null; } }); });
       const bays = loods.bays || [], n = loods.ensure().racks;
       for (let i = 1; i < Math.min(n, 7); i++) { const f = bays[i].front; out.push({ key: `haulB${i}`, prod: 'haulB', kind: 'rack', area, far: true, x: f.x, z: f.z + 1.75, fx: f.x, fz: f.z, h: 'mid' }); }
-      HALL_SPOTS.forEach((sp, i) => { const st = standAt(sp); out.push({ key: `haulH${i}`, prod: 'haulB', kind: 'pallet', area, far: true, x: st.x, z: st.z - 0.6, fx: sp.x, fz: sp.z, h: 'mid' }); });
+      HALL_SPOTS.slice(0, 4).forEach((sp, i) => { const st = standAt(sp); out.push({ key: `haulH${i}`, prod: 'haulB', kind: 'pallet', area, far: true, x: st.x, z: st.z - 0.6, fx: sp.x, fz: sp.z, h: 'mid' }); });
     }
     return out;
   }
@@ -564,9 +569,14 @@ export function createProductie(deps) {
     return [{ role: 'tip', x: (p.x + f.x) / 2, z: (p.z + f.z) / 2 + 0.3, fx: MX, fz: MZ }, { role: 'feed', x: PX - 1.7, z: PZ + (m ? 1.0 : 0.6), fx: PX, fz: PZ }, { role: 'stack', x: o.x - 0.6, z: (o.z + PZ - 0.9) / 2, fx: PX, fz: PZ - 0.9 }];
   }
   const bagSpots = () => ALL_SPOTS.filter((sp) => sp !== OUT_SPOT && (inHall() ? sp.zone === 'uit' || sp.zone === 'hall' : sp.zone === 'shed')).filter((sp) => { const t = topOf(sp); return t && t.load.bags; });
-  // pallets of blend the koerier's truck has taken today (js/goederen.js): off the floor and the racking, though the kilos count until tonight
-  let gone = 0;
-  const setGone = (n) => { if (n !== gone) { gone = n; sig = ''; } };
+  // where a Naknik gets the bags of a blend for an order: the pallets by the dock, any other floor pallet of it, the racking, the UIT place
+  function bagSource(id) {
+    const has = bagSpots().filter((sp) => topOf(sp).load.bags.includes(id)), sp = has.find((x) => x.zone === 'uit') || has[0];
+    if (sp) { const s = standAt(sp); return { x: s.x, z: s.z, fx: sp.x, fz: sp.z }; }
+    const o = topOf(OUT_SPOT); if (inHall() && o && o.load.bags.includes(id)) { const s = standAt(OUT_SPOT); return { x: s.x, z: s.z, fx: OUT_SPOT.x, fz: OUT_SPOT.z }; }
+    const n = loods.ensure().racks; if (inHall() && n > 1) { const f = loods.bays[1 + Math.floor(Math.random() * Math.min(n - 1, 5))].front; return { x: f.x, z: f.z + 1.3, fx: f.x, fz: f.z }; }
+    const s = standAt(outSpot()), q = outSpot(); return { x: s.x, z: s.z, fx: q.x, fz: q.z };
+  }
   // bags a man moves in one go: one at the kuipmenger, up to four on a steekwagen when the batch runs into tonnes, or the line would never
   // get through it in a day (late-game playtest 2026-12-26: 2.256 kg to do, 75 kg packed)
   const lot = () => (machine() ? Math.max(1, Math.min(4, Math.ceil(target() / 800))) : 1);
@@ -628,5 +638,5 @@ export function createProductie(deps) {
     for (let i = streams.length - 1; i >= 0; i--) { const s = streams[i]; s.t -= dt; s.m.material.opacity = 0.85 * Math.min(1, s.t / 0.3); if (s.t <= 0) { scene.remove(s.m); s.m.material.dispose(); streams.splice(i, 1); } }
     if (hold) held.position.y = 1.0 + Math.sin(performance.now() * 0.008) * 0.012;
   }
-  return { SITE, SITE_DEF, setSite, footprint, standPts, lineSols: () => ({ mixer: mixSol, pack: [packSol, machSol] }), inHall, scoopAt, rackLoads: () => rackQ, dressPallet, setHaul: (ids, bags) => { if (bags) haulBags = bags.slice(); else haulIds = ids && ids.length ? ids.slice() : []; }, linePosts, setGone, bagSpots, makeBag, floorKg, jobs, FEED_SPOTS, OUT_SPOT, UIT_SPOTS, update, stations, carry, helpKg, target, lineBusy, layout, state: P, tier, places, holding: () => hold, liftVat, tipVat, fillBag, stackBag, vatSpots, outSpot, standAt, TIER, pourAt, SHED_SPOTS };
+  return { SITE, SITE_DEF, setSite, footprint, standPts, lineSols: () => ({ mixer: mixSol, pack: [packSol, machSol] }), inHall, scoopAt, rackLoads: () => rackQ, dressPallet, setHaul: (ids, bags) => { if (bags) haulBags = bags.slice(); else haulIds = ids && ids.length ? ids.slice() : []; }, linePosts, bagSource, setCart: (n, id) => { karBags = n; cartId = id; }, loadGeo, palletMesh: () => loadMesh(null, 0), wrapMesh: () => new THREE.Mesh(geo('wrapB', () => new THREE.BoxGeometry(1.16, 0.4, 0.98)), wrapMat), makeBag, floorKg, jobs, FEED_SPOTS, OUT_SPOT, UIT_SPOTS, update, stations, carry, helpKg, target, lineBusy, layout, state: P, tier, places, holding: () => hold, liftVat, tipVat, fillBag, stackBag, vatSpots, outSpot, standAt, TIER, pourAt, SHED_SPOTS };
 }

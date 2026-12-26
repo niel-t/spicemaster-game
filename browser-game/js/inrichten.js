@@ -41,6 +41,7 @@ export function createInrichten(deps) {
     const R = rectOf(room), B = body(id, room), own = ownSols(id);
     if (B.minx < R.x0 + 0.2 || B.maxx > R.x1 - 0.2 || B.minz < R.z0 + 0.2 || B.maxz > R.z1 - 0.2) return 'against the wall';
     if (room === 'shed' && noGo(B)) return noGo(B);
+    if (room === 'hall') for (const z of deps.noGoHall ? deps.noGoHall() : []) if (hit(B, z)) return z.why; // where the orders are packed and wait (js/orders.js)
     const dr = deps.door(room); if (near(dr, { x: Math.max(B.minx, Math.min(B.maxx, dr.x)), z: Math.max(B.minz, Math.min(B.maxz, dr.z)) }) < 1.3) return 'in front of the door';
     for (const s of deps.solids) { if (s.off || own.includes(s) || !hit(B, s)) continue; if (s.maxx - s.minx > 40 || s.maxz - s.minz > 40) continue; return 'on top of something'; }
     for (const p of stands(id, room)) {

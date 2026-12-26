@@ -1,5 +1,6 @@
 import { K, M } from './schaal.js';
 import { PLACE_KG } from './economy.js';
+import { FREIGHT } from './orders.js';
 import { makeBoxTruck } from './truck.js'; // (2026-12-06) the box truck is shared with the jar truck (js/potjes.js) // (2026-12-06) bulk trade: kilos x K, fixed money x M
 // Goederenverkeer (Tristan 2026-11-27): now that the day has hours, goods come and go in timeslots.
 //   INKOMEND  09:00 - 11:30  the Groothandel's truck with the spice orders that are due today. The kilos are on the
@@ -13,8 +14,8 @@ import { makeBoxTruck } from './truck.js'; // (2026-12-06) the box truck is shar
 // shed's roller door is bricked up to an ordinary door (js/main.js shedFront).
 // (late-game playtest 2026-12-26) the load is real pallets now, PLACE_KG each: a truck only empties or fills when somebody carries one across
 // (it used to run on a timer, under 25 seconds, whether anybody walked or not), every pallet inside is on the shelves at once, and the
-// koerier takes what the clients want tonight instead of 240 kg at most.
-// state.goed = { day, in: job | null, out: job | null, lastNight }, job = { st: 'due' | 'here' | 'done', prog, kg, night, n (pallets), d (of those, carried across) }
+// koerier takes the clients' own pallets, one an order (js/orders.js), instead of 240 kg at most.
+// state.goed = { day, in: job | null, out: job | null, lastNight }, job = { st: 'due' | 'here' | 'done', prog, kg, night, n (pallets), d (of those, carried across), ids (out: the orders he takes, js/orders.js) }
 
 export const SLOTS = { in: [9, 11.5], out: [16, 18.5], night: [5.5, 7.5] };
 const WACHTGELD = 30 * M, NACHT = 40 * M, STEPS = 6, TRIPS = 12; // TRIPS: the most pallets a truck carries; a bigger load goes on fuller ones
@@ -59,7 +60,7 @@ export function createGoederen(deps) {
     act: () => { const k = cur(), j = G()[k], now = performance.now(); if (now - lastHand < 650) return; lastHand = now; j.hand = (j.hand | 0) + 1; carried(k, Math.max(1, Math.round(count(j) / STEPS)), true); deps.beep(k === 'in' ? 300 : 360, 0.07, 'square', 0.04); } });
 
   function arrive(k, night) {
-    const j = G()[k]; j.st = 'here'; j.prog = 0; j.d = 0; j.n = 0; count(j); fly.clear(); j.night = !!night; show(k, true); active = k;
+    const j = G()[k]; j.st = 'here'; j.prog = 0; j.d = 0; j.n = 0; if (k === 'out') { const L = O().forTruck(); j.ids = L.map((o) => o.id); j.n = L.length; j.d = L.filter((o) => o.st === 'weg').length; j.kg = L.reduce((a, o) => a + o.kg, 0); if (!j.n) { j.ids = null; j.st = night ? 'due' : 'done'; return; } } count(j); fly.clear(); j.night = !!night; show(k, true); active = k;
     const n = deps.naknik(), slot = night ? SLOTS.night : SLOTS[k], where = site().hall ? 'at the dock of De Hal' : 'in front of the shed';
     if (!night && !site().hall && deps.openDoor) deps.openDoor(); // the Naknikim wheel the pallets in and out through the roller door
     if (!night) deps.toast(KIND[k].nm, `${KIND[k].who} is ${where} until ${deps.fmt(slot[1])}: ${count(j)} pallet${count(j) > 1 ? 's' : ''}, ${Math.round(j.kg)} kg to ${k === 'in' ? 'unload' : 'load'}. ${n ? `The Naknikim are on it${n > 1 ? '' : ', slowly: there is only one'}. Lend a hand at the truck if you like.` : 'Nobody on the payroll: do it yourself at the truck.'}`, 6);
@@ -69,9 +70,10 @@ export function createGoederen(deps) {
   const fly = new Map(); // a Naknik with a pallet -> when he took it
   const count = (j) => j.n || (j.n = Math.max(1, Math.min(TRIPS, Math.ceil(j.kg / PLACE_KG - 0.01))));
   const riding = () => { const t = performance.now(); for (const [w, at] of fly) if (t - at > 60000) fly.delete(w); return fly.size; };
+  const O = () => deps.orders();
   const left = (j) => count(j) - (j.d | 0) - riding();
   function carried(k, n, byEddy) {
-    const j = G()[k]; if (!j || j.st !== 'here') return; j.d = Math.min(count(j), (j.d | 0) + n); j.prog = j.d / j.n;
+    const j = G()[k]; if (!j || j.st !== 'here') return; if (k === 'out' && byEddy && !(n = O().loadSome(j.ids || [], n, j.night || !deps.naknik()))) return deps.toast('NOG NIETS KLAAR', 'No pallet is wrapped yet. Put bags on the pallet at the packing place, that helps.', 2.5); j.d = Math.min(count(j), (j.d | 0) + n); j.prog = j.d / j.n;
     if (k === 'in' && econ.receive && j.d < j.n) { j.got = (j.got || 0) + econ.receive(j.kg / j.n * n); if (deps.shelf) deps.shelf(); }
     if (j.d >= j.n) finish(k, byEddy);
   }
@@ -79,20 +81,21 @@ export function createGoederen(deps) {
     const j = G()[k], K = KIND[k]; j.st = 'done'; let bonus = 0, got = 0;
     if (k === 'in') got = (j.got || 0) + (econ.receive ? econ.receive() : 0); j.prog = 1; j.d = count(j); fly.clear();
     if (j.night) bonus += NACHT; else if (j.hand >= 3) bonus += 10 * M; // the driver tips a man who carries his own vaten
-    if (k === 'out') bonus += Math.min(40 * M, Math.round(j.kg * 0.2)); // on time: the joints pay the freight
+    let gone = null; if (k === 'out') { gone = O().leave(j.ids || []); bonus += gone.ok * FREIGHT; } // on time: the joints pay the freight, an order at a time
     if (bonus) deps.addMoney(bonus);
-    deps.toast(k === 'in' ? 'GELOST' : 'GELADEN', k === 'in' ? `${Math.round(got || j.kg)} kg on the shelves.${bonus ? ` +W ${bonus}${j.night ? ' night bonus' : ' from the driver'}.` : ''}` : `${Math.round(j.kg)} kg of blend on its way to the joints. +W ${bonus}${j.night ? ' with the night bonus' : ' freight'}.`, 4.5);
+    deps.toast(k === 'in' ? 'GELOST' : 'GELADEN', k === 'in' ? `${Math.round(got || j.kg)} kg on the shelves.${bonus ? ` +W ${bonus}${j.night ? ' night bonus' : ' from the driver'}.` : ''}` : `${gone.ok} order${gone.ok === 1 ? '' : 's'} on the way to the clients.${bonus ? ` +W ${bonus}${j.night ? ' with the night bonus' : ' freight'}.` : ''}${gone.late.length ? ` Not packed in time: ${gone.late.slice(0, 3).join(', ')}${gone.late.length > 3 ? ` and ${gone.late.length - 3} more` : ''}. They get it late tonight.` : ''}`, gone && gone.late.length ? 6.5 : 4.5);
     deps.beep(523, 0.12, 'triangle', 0.05); setTimeout(() => deps.beep(784, 0.2, 'triangle', 0.05), 140);
     leaveAt = 2.5; leaving = k; deps.save();
   }
   let leaving = null, leaveAt = 0;
   function timeout(k) {
     const j = G()[k], K = KIND[k];
-    if (j.night) { j.night = false; j.st = 'due'; j.prog = 0; j.kg -= j.got || 0; j.got = 0; j.d = j.n = 0; if (j.kg < 1) { j.st = 'done'; show(k, false); return; } show(k, false); deps.addMoney(-WACHTGELD); deps.toast('TE LAAT', `${K.who} has gone. He is back at ${deps.fmt(SLOTS[k][0])}, and he charges the second trip: −W ${WACHTGELD}.`, 5); deps.save(); return; }
+    if (j.night) { j.night = false; j.st = 'due'; j.prog = 0; j.kg -= j.got || 0; j.got = 0; j.d = j.n = 0; j.ids = null; if (j.kg < 1) { j.st = 'done'; show(k, false); return; } show(k, false); deps.addMoney(-WACHTGELD); deps.toast('TE LAAT', `${K.who} has gone. He is back at ${deps.fmt(SLOTS[k][0])}, and he charges the second trip: −W ${WACHTGELD}.`, 5); deps.save(); return; }
+    if (k === 'out' && !j.ids) { j.ids = O().forTruck().map((o) => o.id); j.n = j.ids.length; if (!j.n) { j.st = 'done'; show(k, false); return; } } // the clock jumped past him
     if (deps.naknik() > 0) { finish(k, false); return; } // the crew was there all slot: a clock that jumped past it (waiting for dark, a raid) is no reason for wachtgeld (playtest 2026-11-28)
     j.st = 'done'; show(k, false); deps.addMoney(-WACHTGELD);
     if (k === 'in') { const got = econ.receive ? econ.receive() : 0; deps.toast('WACHTGELD', `Nobody came out. The driver stacked ${Math.round(got || j.kg)} kg on the pavement himself and wrote a bill: −W ${WACHTGELD}.`, 5); }
-    else deps.toast('WACHTGELD', `The koerier waited until ${deps.fmt(SLOTS.out[1])} and left empty. The joints get their blend late tonight: −W ${WACHTGELD}.`, 5);
+    else { O().leave(j.ids || O().forTruck().map((o) => o.id)); deps.toast('WACHTGELD', `The koerier waited until ${deps.fmt(SLOTS.out[1])} and left empty. The joints get their blend late tonight: −W ${WACHTGELD}.`, 5); }
     deps.save();
   }
 
@@ -100,7 +103,7 @@ export function createGoederen(deps) {
   function onDay(day) {
     const g = G(); g.day = day; for (const k of ['in', 'out']) show(k, false); leaving = null;
     if (!deps.ready()) { g.in = g.out = null; if (econ.receive) econ.receive(); return; }
-    const kin = dockKg(), want = econ.wants ? Object.entries(econ.wants()).reduce((a, [id, kg]) => a + Math.min(kg, ((econ.ensure().blends || {})[id] || {}).kg || 0), 0) : Infinity, kout = Math.min(blendKg(), want); fly.clear(); if (deps.gone) deps.gone(0);
+    const kin = dockKg(), kout = deps.naknik() > 0 || blendKg() >= 5 ? econ.orders().reduce((a, o) => a + o.kg, 0) : 0; fly.clear();
     g.in = kin > 0 ? { st: 'due', prog: 0, kg: kin, night: false } : null;
     g.out = kout >= 5 ? { st: 'due', prog: 0, kg: kout, night: false } : null;
     const k = g.in ? 'in' : g.out ? 'out' : null;
@@ -125,7 +128,7 @@ export function createGoederen(deps) {
     const h = deps.klok.hour(), n = deps.naknik();
     for (const k of ['in', 'out']) {
       const j = g[k]; if (!j) continue; const t = T[k];
-      if (k === 'out' && deps.gone && j.st !== 'due') deps.gone((j.d | 0) + (j.st === 'here' ? riding() : 0));
+      if (j.st === 'here' && k === 'out' && !j.ids) j.st = 'due'; // a save from before the orders had pallets of their own
       if (j.st === 'due' && h >= SLOTS[k][0] && h < SLOTS[k][1]) arrive(k, false);
       else if (j.st === 'due' && h >= SLOTS[k][1]) timeout(k); // Eddy was away all through the slot
       if (j.st !== 'here') continue;
@@ -155,12 +158,14 @@ export function createGoederen(deps) {
     const j = G()[k]; if (j.night || left(j) <= 0 || deps.klok.hour() < 8 || !deps.naknik()) return [];
     const s = site(), area = s.hall ? 'hall' : 'shed', inb = k === 'in', ids = () => (econ.dockIn ? econ.dockIn().map((o) => o.id) : []);
     const lift = liftStands().map((p, i) => ({ key: `truckL${i}`, kind: 'pallet', area, far: true, ...p, h: 'mid' }));
+    if (!inb) { // a client's own pallet from the dock onto the lift: the top one of a stack
+      const L = O().loads().filter((q) => (j.ids || []).includes(q.o.id)); if (!L.length) return [];
+      return [...L.map((q) => ({ ...q, kind: 'pallet', area, far: true, h: 'mid', prod: 'truckA', carry: 'jackB', grab: true, canGrab: () => j.st === 'here' && q.o.st === 'klaar', onLost: (W) => { fly.delete(W); O().lost(q.o); }, onGrab: (W) => { O().grab(q.o); W.order = q.o; fly.set(W, performance.now()); return null; } })),
+        ...lift.map((q, i) => ({ ...q, prod: 'truckB', onDrop: (m) => { const W = m.userData.work; if (!fly.delete(W)) return; if (W.order) O().loaded(W.order); W.order = null; moved(i); carried('out', 1); } }))];
+    }
     const ends = (deps.haulSpots ? deps.haulSpots(k, s.hall) : []).map((p, i) => ({ key: `truckE${i}`, kind: 'pallet', area, far: true, ...p, h: 'mid' }));
     if (!lift.length || !ends.length) return [];
-    if (inb) { // off the lift, into the warehouse
-      return [...lift.map((q, i) => ({ ...q, prod: 'truckA', carry: 'jack', grab: true, ...take(j), onGrab: (W) => { moved(i); if (deps.setHaul) deps.setHaul(ids()); fly.set(W, performance.now()); return 0xc8a05a; } })), ...ends.map((q) => ({ ...q, prod: 'truckB', onDrop: (m) => { if (fly.delete(m.userData.work)) carried('in', 1); } }))];
-    }
-    return [...ends.map((q) => ({ ...q, prod: 'truckA', carry: 'jackB', grab: true, ...take(j), onGrab: (W) => { const B = Object.entries(econ.ensure().blends || {}).filter(([, b]) => b && b.kg > 0).map(([id]) => id); if (deps.setHaul) deps.setHaul(null, B.length ? [B[(j.d | 0) % B.length]] : []); fly.set(W, performance.now()); return null; } })), ...lift.map((q, i) => ({ ...q, prod: 'truckB', onDrop: (m) => { if (fly.delete(m.userData.work)) { moved(i); carried('out', 1); } } }))];
+    return [...lift.map((q, i) => ({ ...q, prod: 'truckA', carry: 'jack', grab: true, ...take(j), onGrab: (W) => { moved(i); if (deps.setHaul) deps.setHaul(ids()); fly.set(W, performance.now()); return 0xc8a05a; } })), ...ends.map((q) => ({ ...q, prod: 'truckB', onDrop: (m) => { if (fly.delete(m.userData.work)) carried('in', 1); } }))]; // off the lift, into the warehouse
   }
   // the pavement between the roller door and the truck, walkable while a truck stands in front of the shed
   const apron = () => (cur() && !site().hall && deps.klok.hour() >= 8 ? { x0: -9.6, x1: -1.4, z0: deps.front.z - 5.2, z1: deps.front.z - 0.25 } : null);
@@ -170,5 +175,6 @@ export function createGoederen(deps) {
     for (const k of ['in', 'out']) { const j = g[k]; if (!j) continue; out.push(`${KIND[k].nm.toLowerCase()} ${deps.fmt(SLOTS[k][0])}–${deps.fmt(SLOTS[k][1])}: ${Math.round(j.kg)} kg ${j.st === 'done' ? '✓' : j.st === 'here' ? `(${j.d | 0}/${count(j)})` : ''}`); }
     return out.join(' · ');
   }
-  return { onDay, update, line, busyIn: () => { const k = cur(); return !!k && !G()[k].night && deps.klok.hour() >= 8 && left(G()[k]) > 0; }, SLOTS, trucks: T, state: G, site, nightCall, finish, stations, apron, liftStands };
+  const busyKind = () => { const k = cur(); return k && !G()[k].night && deps.klok.hour() >= 8 && left(G()[k]) > 0 ? k : null; };
+  return { onDay, update, line, busyKind, busyIn: () => { const k = busyKind(); return k === 'in' || (k === 'out' && O().loads().some((q) => (G().out.ids || []).includes(q.o.id))); }, SLOTS, trucks: T, state: G, site, nightCall, finish, stations, apron, liftStands };
 }
