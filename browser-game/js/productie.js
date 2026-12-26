@@ -49,7 +49,9 @@ export function createProductie(deps) {
     if (p.day !== day()) Object.assign(p, { day: day(), vat: 0, sc: 0, out: 0, ship: 0, mix: Math.min(+p.mix || 0, 5), belt: 0, eddy: 0, pep: 0 });
     return p;
   }
-  const helpKg = () => { const p = state.prod; return p && p.day === day() ? Math.min(HELP_MAX, (+p.eddy || 0) * HELP_KG) : 0; };
+  const helpMax = () => HELP_MAX * (1 + (deps.skill ? deps.skill('mxHelp') : 0)); // Mengen perk Sterke rug: twice the vaten (js/vaardigheden.js)
+  const skXp = (n, why) => { if (deps.xp) deps.xp('mengen', n, why); };
+  const helpKg = () => { const p = state.prod; return p && p.day === day() ? Math.min(helpMax(), (+p.eddy || 0) * HELP_KG) : 0; };
   const have = (id) => GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0);
   function target() { // tonight's batch in kg: what the crew (and Eddy) can make from what's on the pallets
     const e = econ.ensure(), b = blend(e.order); if (!b.mix || !state.table) return 0;
@@ -461,7 +463,7 @@ export function createProductie(deps) {
   const comma = (n) => String(n).replace('.', ',');
   function liftVat(sp) {
     const p = P(), t = topOf(sp); if (!t || !t.load.vats) return;
-    if (p.eddy * HELP_KG >= HELP_MAX) return deps.toast('GENOEG GESJOUWD', `You tipped ${p.eddy} vaten today (+${comma(HELP_MAX)} kg). The Naknikim do the rest; your back says thanks.`, 3);
+    if (p.eddy * HELP_KG >= helpMax()) return deps.toast('GENOEG GESJOUWD', `You tipped ${p.eddy} vaten today (+${comma(helpMax())} kg). The Naknikim do the rest; your back says thanks.`, 3);
     const b = blend(econ.ensure().order), need = b.mix ? Object.keys(b.mix) : [];
     const id = t.load.vats.slice().reverse().find((v) => need.includes(v)) || t.load.vats[t.load.vats.length - 1];
     p.vat += VAT_KG; if (inHall()) p.feed = Math.max(0, (p.feed || 0) - 1); setHold({ kind: 'vat', id }); deps.beep(300, 0.08, 'triangle', 0.04); sig = ''; layout();
@@ -469,9 +471,9 @@ export function createProductie(deps) {
   function tipVat() {
     const p = P(), f = pourAt(), id = hold.id; setHold(null);
     stream(f.x, 1.5, f.z - 0.45, TIER[tier()].ty, ING_COL[id] ?? 0xc8641e);
-    p.mix += VAT_KG; p.eddy++; deps.beep(180, 0.35, 'sawtooth', 0.03); deps.beep(520, 0.12, 'triangle', 0.04);
+    p.mix += VAT_KG; p.eddy++; skXp(10, 'Another vat in the mixer.'); deps.beep(180, 0.35, 'sawtooth', 0.03); deps.beep(520, 0.12, 'triangle', 0.04);
     const T = target();
-    deps.toast('MEEHELPEN', T ? `A vat of ${ingName(id)} into ${TIER[tier()].name.toLowerCase()}: <b>+${comma(HELP_KG)} kg</b> in tonight's batch (${comma(helpKg())} / ${HELP_MAX} kg from your own hands today).` : `In it goes. But there is no stock for a full ${blend(econ.ensure().order).name}: order what's missing at the Kruidenbeurs.`, 3.2);
+    deps.toast('MEEHELPEN', T ? `A vat of ${ingName(id)} into ${TIER[tier()].name.toLowerCase()}: <b>+${comma(HELP_KG)} kg</b> in tonight's batch (${comma(helpKg())} / ${helpMax()} kg from your own hands today).` : `In it goes. But there is no stock for a full ${blend(econ.ensure().order).name}: order what's missing at the Kruidenbeurs.`, 3.2);
     deps.save();
   }
   function fillBag() {
@@ -481,7 +483,7 @@ export function createProductie(deps) {
     setHold({ kind: 'zak', id: econ.ensure().order }); deps.beep(700, 0.07, 'triangle', 0.04);
   }
   function stackBag() {
-    const p = P(); setHold(null); p.out += BAG_KG; deps.beep(240, 0.1, 'square', 0.03); sig = ''; layout();
+    const p = P(); setHold(null); p.out += BAG_KG; skXp(4, 'Another blue bag on the pallet.'); deps.beep(240, 0.1, 'square', 0.03); sig = ''; layout();
     if (p.pep < PEP_MAX && deps.pep) { p.pep++; deps.pep(1); deps.toast('ZAK OP DE PALLET', `${blend(econ.ensure().order).name}, 25 kg, label straight. The Naknikim see the boss work: mood up.`, 2.2); }
     deps.save();
   }

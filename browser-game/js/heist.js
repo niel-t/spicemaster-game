@@ -108,6 +108,8 @@ export function createHeists(deps) {
     deps.addMoney(-T.price, el); h.tools[id] = day(); if (deps.save) deps.save();
   }
   const lockOf = (t) => { const J = JOBS[t.kind || 'kratten']; if (!J || t.tutorial || t.daily) return null; if (rank() < J.rank) return `opens at ${RANK_NAMES[J.rank]}${afterAct(J.rank, state)}`; if (J.needs && !ensure().tools[J.needs] && !(J.needs === 'nv' && state.gear && state.gear.nvg)) return 'needs night-vision goggles'; return null; };
+  // Sluipen XP for the night's work (js/vaardigheden.js): home with the haul, more for a quiet run, most for a ghost run
+  function skEnd(res) { if (!deps.xp || !res) return; if (res.died || res.failed) return deps.xp('sluipen', 5, 'Caught, but you learned something.'); deps.xp('sluipen', 20 + (res.ghost ? 25 : !res.loud ? 10 : 0), res.ghost ? 'A ghost run: nobody knew you were there.' : 'Home with the haul.'); }
   function go(n) {
     const h = ensure(), t = h.targets[n]; if (!t) return;
     const lock = lockOf(t); if (lock) { if (deps.toast) deps.toast('PLANNENBORD', `Kevin: "Not this one yet, boss. It ${lock}."`, 3); return; }
@@ -115,12 +117,12 @@ export function createHeists(deps) {
     if (deps.closePC) deps.closePC();
     const kind = t.kind || 'kratten';
     if (t.ext) { deps.go(t.id, { title: t.title, day: day(), cap: cap(), cased: true, lockpick: !!h.tools.lockpick, shoes: !!h.tools.shoes, nv: !!h.tools.nv || !!(state.gear && state.gear.nvg), faction: t.faction, kind: t.kind, docs: t.docs, absent: t.absent, extra: 0, theme: t.theme, to: t.to,
-      onEnd: (res) => { h.runs++; if (!res.loud && (res.docs || []).length) h.clean++; if (t.onEnd) t.onEnd(res); setTimeout(() => { econ.advance('on a Nachtklus'); if (deps.save) deps.save(); }, 4500); if (deps.save) deps.save(); } }); return; }
+      onEnd: (res) => { h.runs++; skEnd(res); if (!res.loud && (res.docs || []).length) h.clean++; if (t.onEnd) t.onEnd(res); setTimeout(() => { econ.advance('on a Nachtklus'); if (deps.save) deps.save(); }, 4500); if (deps.save) deps.save(); } }); return; }
     deps.go(t.id, { title: t.title, day: day(), cap: cap(), cased: h.plans[t.id] === day() || !!t.tutorial, lockpick: !!h.tools.lockpick, shoes: !!h.tools.shoes, nv: !!h.tools.nv || !!(state.gear && state.gear.nvg), faction: t.faction, safe: !!t.safe, special: t.tutorial ? 'grill' : kind === 'recept' ? 'book' : null, kind, blackout: kind === 'stroom', cashX: (t.daily ? 2 : 1) * (kind === 'stroom' ? 1.5 : 1), extra: kind === 'spook' ? Math.max(2, extra) : extra, flare: t.faction === 'abdavissies' && extra >= 2, /* js/specialists.js: a Lichtkogelman among the guards */ onEnd: (res) => ended(t, res) });
   }
   function ended(t, res) {
     const h = ensure(), lines = [];
-    h.runs++;
+    h.runs++; skEnd(res);
     let crates = res.crates * (t.kind === 'stroom' ? 2 : 1);
     if (res.loud && crates && !(deps.garage && deps.garage.has('luik'))) { crates--; lines.push('The Lampas rammed the van on the way home: one crate fell out the back (a hidden compartment would have kept it).'); }
     if (crates) { h.hot.push({ n: crates, day: day(), f: t.faction }); const L = LOOT[t.faction] || LOOT.lampas; lines.push(`${crates} hot crate(s) of ${L.name} in the warehouse: The Russian buys them now for ${fmt(L.fence)} each, or wait ${HOT_DAYS} days${L.cool ? ` and they go into your stock (${L.cool[2]} kg ${L.cool[0]} each)` : ` and sell them for ${fmt(150 * M)} on Kaasplaats`}.`); }

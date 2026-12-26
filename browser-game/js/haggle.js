@@ -132,6 +132,8 @@ export function createHaggle(deps) {
     return h;
   }
   const trustOf = (who) => clamp(+mem().trust[who] || 0, -3, 3);
+  const sk = (k) => (deps.skill ? deps.skill(k) || 0 : 0); // Eddy's Afdingen skill (js/vaardigheden.js)
+  const skXp = (n, why) => { if (deps.xp) deps.xp('afdingen', n, why); };
   const nudgeTrust = (who, d) => { const h = mem(); h.trust[who] = clamp((+h.trust[who] || 0) + d, -3, 3); };
 
   // cfg: { key, tab, who, side: 'sell'|'buy', list, what, story: { label, line, ask, effort } | null,
@@ -141,9 +143,9 @@ export function createHaggle(deps) {
     let s = h.s[cfg.key];
     if (!s || s.list !== cfg.list) { // a fresh negotiation
       const sell = cfg.side === 'sell';
-      const lean = clamp(p.stingy * (0.7 + Math.random() * 0.6) - t * 0.025, 0.03, 0.45);
-      const offer = round5(sell ? cfg.list * (1 - lean) : cfg.list * (1 + Math.max(0, -t) * 0.03));
-      s = h.s[cfg.key] = { list: cfg.list, offer, ask: sell ? cfg.list : round5(cfg.list * 0.8), patience: Math.max(1, p.patience + (t > 1 ? 1 : 0) - (t < -1 ? 1 : 0)), story: false, said: say(sell ? 'open' : 'bOpen', cfg.who, { offer, list: cfg.list }), eddy: '' };
+      const lean = clamp(p.stingy * (0.7 + Math.random() * 0.6) - t * 0.025, 0.03, 0.45) * (1 - sk('hgOpen'));
+      const offer = round5(sell ? cfg.list * (1 - lean) : cfg.list * (1 + Math.max(0, -t) * 0.03) * (1 - 0.1 * sk('hgOpen')));
+      s = h.s[cfg.key] = { list: cfg.list, offer, ask: sell ? cfg.list : round5(cfg.list * 0.8), patience: Math.max(1, p.patience + (t > 1 ? 1 : 0) - (t < -1 ? 1 : 0)) + sk('hgPat'), wins: 0, story: false, said: say(sell ? 'open' : 'bOpen', cfg.who, { offer, list: cfg.list }), eddy: '' };
     }
     active = { key: cfg.key, tab: cfg.tab, cfg };
     if (deps.beep) deps.beep(440, 0.05, 'triangle');
@@ -159,7 +161,7 @@ export function createHaggle(deps) {
     const t = trustOf(who);
     if (move === 'accept') {
       const price = s.offer; close();
-      nudgeTrust(who, s.story === 'caught' ? 0 : 0.5); if (deps.onDeal) deps.onDeal(who, s.story === 'caught' ? 'caught' : 'deal'); // word gets around (js/buurtrep.js)
+      nudgeTrust(who, s.story === 'caught' ? 0 : 0.5 + sk('hgTrust')); skXp(8 + 4 * (s.wins | 0) + (s.story === 'ok' ? 6 : 0), `A deal with ${p.name}.`); if (deps.onDeal) deps.onDeal(who, s.story === 'caught' ? 'caught' : 'deal'); // word gets around (js/buurtrep.js)
       delete mem().s[cfg.key];
       if (deps.toast) deps.toast(p.name.toUpperCase(), say(K('deal'), who, {}), 2.5);
       cfg.onDeal(price);
@@ -179,9 +181,9 @@ export function createHaggle(deps) {
       s.eddy = sell ? `"${fmt(s.ask)}. The price is the price."` : `"Come on. ${fmt(s.ask)} and I'm out of your hair."`;
       s.patience--;
       const lev = cfg.leverage || 0; // e.g. a machine that beats the spec
-      const chance = clamp(0.5 - p.sharp * 0.15 + t * 0.05 + lev * 0.25 - (s.story === 'caught' ? 0.2 : 0), 0.1, 0.9);
+      const chance = clamp(0.5 - p.sharp * 0.15 + t * 0.05 + lev * 0.25 - (s.story === 'caught' ? 0.2 : 0) + sk('hgPush'), 0.1, 0.92);
       if (Math.random() < chance) {
-        const gap = s.ask - s.offer, step = gap * (0.4 + Math.random() * 0.45);
+        const gap = s.ask - s.offer, step = gap * Math.min(1, (0.4 + Math.random() * 0.45) * (1 + sk('hgGap'))); s.wins = (s.wins | 0) + 1;
         s.offer = round5(s.offer + step); if (Math.abs(s.ask - s.offer) <= 10) s.offer = s.ask;
         s.said = say(K('pushOk'), who, { offer: s.offer });
         if (deps.beep) deps.beep(820, 0.06, 'triangle');
@@ -191,14 +193,14 @@ export function createHaggle(deps) {
       }
     } else if (move === 'story' && cfg.story && !s.story) {
       const st = cfg.story; s.eddy = st.line; s.patience--;
-      const chance = clamp(0.4 + (st.effort || 0) * 0.4 - p.sharp * 0.35 + t * 0.04, 0.05, 0.85);
+      const chance = clamp(0.4 + (st.effort || 0) * 0.4 - p.sharp * 0.35 + t * 0.04 + sk('hgStory'), 0.05, 0.9);
       if (Math.random() < chance) {
         s.story = 'ok'; s.ask = st.ask;
         s.offer = round5(sell ? Math.max(s.offer, st.ask * (0.92 + Math.random() * 0.08)) : Math.min(s.offer, st.ask * (1 + Math.random() * 0.08)));
         s.said = say(K('storyOk'), who, { offer: s.offer });
         if (deps.beep) deps.beep(980, 0.08, 'triangle');
       } else {
-        s.story = 'caught'; nudgeTrust(who, -1); s.patience = Math.max(0, s.patience - 1);
+        s.story = 'caught'; if (!sk('hgSafe')) nudgeTrust(who, -1); s.patience = Math.max(0, s.patience - 1);
         s.offer = round5(sell ? s.offer * 0.92 : Math.max(s.offer, s.list) * 1.05);
         s.said = say(K('storyNo'), who, { offer: s.offer });
         if (deps.beep) deps.beep(160, 0.2, 'sawtooth', 0.03);

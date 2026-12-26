@@ -376,8 +376,8 @@ export function createBinnen(deps) {
     const ask = () => { const price = Math.round(g.base * kg * pk.kruidMul * off / 5) * 5, haggled = S().today.done[`${v.id}:afd`];
       deps.choice(who, `<b>${kg} kg ${g.name}</b> for ${fmt(price)}. Cheaper than the Kruidenbeurs and it goes on your shelves today.${pk.kruidMul < 0.85 ? ` <i>(The buurt knows you: ${Math.round((1 - pk.kruidMul) * 100)}% under the beurs${pk.kruidKg > 1 ? ', a double crate' : ''}.)</i>` : ''}${off < 1 ? ' <i>(Afgedongen: 20% off.)</i>' : ''}`, [`Buy (${fmt(price)})`, ...(haggled ? [] : ['Afdingen']), 'Not today'], (i) => {
         if (i === 1 && !haggled) { // haggle: better odds when the buurt likes Eddy
-          const repv = deps.repOf ? deps.repOf(v.key) : 0, odds = 0.35 + Math.max(-0.2, Math.min(0.35, repv / 200));
-          if (Math.random() < odds) { S().today.done[`${v.id}:afd`] = 2; off = 0.8; deps.save(); deps.dialogue([[who, pick(['Pff. For Freddy\'s son. Twenty percent. Do not tell anybody.', 'You haggle like your father. Fine. Fine!', 'My children will starve. Okay. Twenty off.'])]], ask); }
+          const repv = deps.repOf ? deps.repOf(v.key) : 0, odds = 0.35 + Math.max(-0.2, Math.min(0.35, repv / 200)) + (deps.skill ? deps.skill('hgPush') : 0); // + Eddy's Afdingen (js/vaardigheden.js)
+          if (Math.random() < odds) { S().today.done[`${v.id}:afd`] = 2; off = 0.8; if (deps.xp) deps.xp('afdingen', 8, `${who} gave in.`); deps.save(); deps.dialogue([[who, pick(['Pff. For Freddy\'s son. Twenty percent. Do not tell anybody.', 'You haggle like your father. Fine. Fine!', 'My children will starve. Okay. Twenty off.'])]], ask); }
           else { S().today.done[`${v.id}:afd`] = 1; deps.save(); deps.dialogue([[who, pick(['Afdingen? In MY shop? The price is the price.', 'Ha! Nice try. The price stays.', 'I have a mortgage, jongen. No.'])]], ask); }
           return;
         }
