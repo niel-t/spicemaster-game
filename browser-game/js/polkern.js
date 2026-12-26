@@ -23,10 +23,10 @@ export function polKern(h, half = 2.42) {
     u.ry = 0;
   }
   function spawnFrom(u) { u.mode = 'chase'; u.stop = false; u.duw = 0; u.grace = 1.5; u.batt = 40 + rnd() * 50; u.bumpT = 2; u.v = 0; } // the parked car that joins
-  // reason: 'flits', 'parked', 'hit', 'banaan', 'ram', 'kaping'. at: { van, cars, n: cars, back, front: m }; fromU: the parked car that joins
+  // reason: 'flits', 'parked', 'hit', 'banaan', 'ram', 'kaping', 'goud' (js/goudvlucht.js). at: { van, cars, n: cars, back, front: m }; fromU: the parked car that joins
   function trigger(reason, at, fromU) {
     if (!S.on) {
-      if (S.cool > 0 && reason !== 'ram' && reason !== 'parked' && reason !== 'kaping') return false;
+      if (S.cool > 0 && reason !== 'ram' && reason !== 'parked' && reason !== 'kaping' && reason !== 'goud') return false;
       S.on = true; S.stars = reason === 'ram' ? 2 : 1; S.hold = 0; S.away = true; S.debate = null; S.debateCool = 0; S.t = 0; S.push = 0; // 'away' fires only after they were close once
       const free = units.filter((u) => u.mode !== 'chase' && u !== fromU); let n = at.n || S.stars; if (fromU) { spawnFrom(fromU); n--; } for (let i = 0; i < n && i < free.length; i++) spawn(free[i], at.van, at.cars, at.back, i === 0 && at.front);
       h.start(reason); return true;

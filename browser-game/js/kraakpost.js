@@ -10,10 +10,10 @@
 export const POSTS = {
   uitkijk: { name: 'Uitkijk', call: 'WHISTLE', text: 'Whistles. The guard nearest to you walks to the sound.', at: 'on a crate at the far end of the hall' },
   stoppenkast: { name: 'Stoppenkast', call: 'LIGHTS OUT', text: 'Lights out for 20 seconds.', at: 'at the fuse box, left in the hall' },
-  sjouwer: { name: 'Sjouwer', call: 'CARRY', text: 'Comes to you and carries two bags to the van: yours, and the crates lying near you.', at: 'in reception, by the front door' },
+  sjouwer: { name: 'Sjouwer', call: 'CARRY', text: 'Comes to you and carries two bags to the van: yours, and the crates lying near you.', gold: 'Comes to you and carries two gold bars to the van, one on each shoulder.', at: 'in reception, by the front door' },
   chauffeur: { name: 'Chauffeur', call: 'MOVE THE VAN', text: 'Drives the van to the other door. He is always home safe.', at: 'behind the wheel' },
 };
-export const POLITIE = 75, DARK = 20;
+export const POLITIE = 75, DARK = 20, politieIn = (gold) => (gold ? 110 : POLITIE); // the bank: slow feet, and the chase comes after
 // how often he can be called: one at 1-2 stars, two at 3-4, three at 5; one less in a bad mood
 export const callsOf = (m) => Math.max(0, (m.skill >= 5 ? 3 : m.skill >= 3 ? 2 : 1) - (m.mood < 30 ? 1 : 0));
 
@@ -37,6 +37,7 @@ export function createPosts(a) { // a: what js/mission.js lends out
         m.box = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.45), a.crateM); m.box.position.set(0, 0.95, 0.42); m.box.visible = false; g.add(m.box); }
       return m; });
   }
+  const word = (n) => { const w = a.LV().lootWord || ['crate', 'crates']; return w[n === 1 ? 0 : 1]; };
   const live = () => !!H && a.active();
   function call(i) {
     const m = men[i]; if (!live() || !m || a.dead() || a.arriving()) return false;
@@ -74,11 +75,11 @@ export function createPosts(a) { // a: what js/mission.js lends out
     if (!live()) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
     if (vanMove) { const u = Math.min(1, (vanMove.t += dt) / 1.6), k = u * u * (3 - 2 * u), P2 = a.LV().van, x1 = a.at(vanAt ? P2.park2[0] : P2.park[0], 0).x; a.van().position.x = vanMove.from + (x1 - vanMove.from) * k; const s = vanAt ? [P2.park2[1], P2.park2[2]] : P2.solid; a.vanSolid(s[0], s[1]); if (u >= 1) vanMove = null; }
     if (darkT > 0 && (darkT -= dt) <= 0 && HS.dark) { HS.dark = false; a.setPower(false); popup(player.position, 'THE LIGHTS ARE BACK', '#ffe27a', true); }
-    if (HS.loud) { if (!pol) { pol = POLITIE; const n = inside().length; banner('ALARM!', n ? `The politie is here in ${POLITIE} seconds. ${inside().map((m) => m.name).join(' and ')} ${n > 1 ? 'are' : 'is'} still at ${n > 1 ? 'their posts' : 'the post'}: fetch ${n > 1 ? 'them' : 'your Naknik'}, or carry one more bag.` : `The politie is here in ${POLITIE} seconds. Grab what you can.`, 4.5); }
+    if (HS.loud) { if (!pol) { pol = politieIn(H && H.gold); const n = inside().length; banner('ALARM!', n ? `The politie is here in ${politieIn(H && H.gold)} seconds. ${inside().map((m) => m.name).join(' and ')} ${n > 1 ? 'are' : 'is'} still at ${n > 1 ? 'their posts' : 'the post'}: fetch ${n > 1 ? 'them' : 'your Naknik'}, or carry one more bag.` : `The politie is here in ${politieIn(H && H.gold)} seconds. Grab what you can.`, 4.5); }
       else if (pol > 0 && !a.dead()) { const p0 = pol; pol -= dt; if (pol < 10.5 && Math.ceil(p0) !== Math.ceil(pol)) beep(880, 0.06, 'square', 0.03); if (pol <= 0) { pol = -1; a.bust(); return; } } }
     for (const m of men) { if (!m.g) continue;
       if (m.state === 'come') { if (near(m.g.position, 6)) m.to.copy(player.position); if (walk(m, m.to, 4.2, dt)) { const got = a.takeFor(m.to); if (got.length) { m.load = got; m.box.visible = true; m.state = 'carry'; popup(m.g.position, `+${got.length} · TO THE VAN`, '#ffd23a', true); sfx('pick'); } else { m.state = 'back'; m.left++; say(m.g.userData.bubble, 'Niks te sjouwen, baas.', '#8ad84a'); } m.path = null; } }
-      else if (m.state === 'carry' || m.state === 'flee') { if (walk(m, v0.copy(a.van().position).setZ(3.2).clone(), m.state === 'flee' ? 4.6 : 3.4, dt)) { if (m.load.length) { HS.banked.push(...m.load); toast('IN THE VAN', `${m.name} put ${m.load.length} crate${m.load.length > 1 ? 's' : ''} in the Oofmobiel.`, 2.2); m.load = []; m.box.visible = false; } m.path = null;
+      else if (m.state === 'carry' || m.state === 'flee') { if (walk(m, v0.copy(a.van().position).setZ(3.2).clone(), m.state === 'flee' ? 4.6 : 3.4, dt)) { if (m.load.length) { HS.banked.push(...m.load); toast('IN THE VAN', `${m.name} put ${m.load.length} ${word(m.load.length)} in the Oofmobiel.`, 2.2); m.load = []; m.box.visible = false; } m.path = null;
         if (m.state === 'flee' || HS.loud) { m.state = 'gone'; m.g.visible = false; popup(a.van().position, `${m.name.toUpperCase()} IS IN THE VAN`, '#8ad84a', true); } else m.state = 'back'; } }
       else if (m.state === 'back') { if (walk(m, m.home, 3.4, dt)) { m.state = 'post'; m.path = null; m.g.position.copy(m.home); m.g.rotation.y = a.LV().posts[m.post][2]; } }
       else if (m.state === 'post') { a.animate(m.g, 0, dt); if (HS.loud && Math.random() < dt * 0.25) say(m.g.userData.bubble, ['Baas?', 'Baas! De bel gaat!', 'Gaan we nog?', 'Ik wil niet naar het bureau.'][Math.floor(Math.random() * 4)], '#ff7a1a'); } }
@@ -95,6 +96,6 @@ export function createPosts(a) { // a: what js/mission.js lends out
     const h = men.map((m, i) => `<button data-kr="${i}" class="${m.state === 'gone' || m.left <= 0 ? 'off' : ''}${HS.loud && inside().includes(m) ? ' left' : ''}"><b>${document.body.classList.contains('touch') ? '' : `[${a.key(i)}] `}${POSTS[m.post].call}</b><br>${m.name} · ${m.state === 'gone' || (HS.loud && m.post === 'chauffeur' && m.left <= 0) ? 'in the van' : HS.loud && inside().includes(m) ? 'still inside!' : `${m.left}×`}</button>`).join('');
     if (force || h !== el._h) { el._h = h; el.innerHTML = h; }
   }
-  const line = () => { if (!H) return ''; if (HS.loud) return pol > 0 ? `POLITIE IN ${Math.ceil(pol)} S` : 'POLITIE!'; return `SAFFRON ${HS.banked.filter((x) => x === 'crate').length}/${H.lootN} IN THE VAN${darkT > 0 ? ` · DARK ${Math.ceil(darkT)} S` : ''}`; };
+  const line = () => { if (!H) return ''; if (HS.loud) return pol > 0 ? `POLITIE IN ${Math.ceil(pol)} S` : 'POLITIE!'; return `${(a.LV().lootWord || ['', '', 'SAFFRON'])[2]} ${HS.banked.filter((x) => x === 'crate').length}/${H.lootN} IN THE VAN${darkT > 0 ? ` · DARK ${Math.ceil(darkT)} S` : ''}`; };
   return { setup, clear, tick, call, fetch, send, leaveOK, result, line, inside, get men() { return men; }, get on() { return !!H; }, get pol() { return pol; }, set pol(v) { pol = v; } };
 }

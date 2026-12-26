@@ -28,7 +28,7 @@ import { createSchiptagat } from './schiptagat.js'; import { laneNetting, line }
 import { createHoekhuis, VPARK } from './hoekhuis.js'; import { FROM, WAY, SOUTH, outWay } from './badkaasdorp.js'; // (2026-12-24) Eddy's house beside the A9 slip road
 import { ringTrip, exitFor } from './kaasgeo.js';
 import { createRingPolitie } from './ringpolitie.js'; // (slice 3) the politie and the flitsers of the A10
-import { createKapingRun } from './kaping.js'; // (design 2) the kaping op de A10: a Lampas truck to ram, stop and unload
+import { createVlucht, GOUD } from './goudvlucht.js'; import { createKapingRun } from './kaping.js'; // (design 2) the kaping op de A10: a Lampas truck to ram, stop and unload
 import { createRingweg, SC as RING_SC } from './ringweg.js'; // (2026-12-07) the whole A10, drivable, as on the map // (2026-12-06) the A10 ring on the map decides where you leave it and how far that is
 import { trafficCar } from './carmix.js';
 import { makeBackdrop } from './wegzicht.js'; // (2026-12-09) the hazy skyline round the horizon // (2026-12-09) the strip's cars: the same mix of models and colours as the ring
@@ -146,7 +146,7 @@ body.ritting #objective,body.ritting #area,body.ritting #ftsOff,body.ritting #ft
       : veh.B.z > ZJ + 6 && Math.abs(veh.B.x - XC) < 12 ? `down to <b>${o.to}</b> · ${Math.max(0, Math.round(PARK.z - veh.B.z))} m`
       : R.up || veh.B.z > SEDGE + 1 ? `afrit ${rt.afrit}: at the top <b>right</b> ${o.to} · <b>left</b> over the snelweg, back the other way`
       : veh.B.x < X0 + (R.off || 0) + 170 && rt.a !== 'A10' ? `<span class="an">A10</span> ring → <span class="an">${rt.a}</span>` : `<span class="an">${rt.a}</span> afrit ${rt.afrit} ${o.to} ${Math.max(0, Math.round(X0 + EXIT0 - veh.B.x))} m`;
-    const h = `<b>${o.from} → ${o.to}</b><br>${fmtT(R.t)} <small>(par ${fmtT(R.par || PAR)})</small> · <b>${kmh} km/u</b> · ${where}<div class="bar"><i style="width:${R.hp}%;background:${R.hp > 60 ? '#6ed36e' : R.hp > 30 ? '#ffd36b' : '#ff4a4a'}"></i></div><small>Oofmobiel ${Math.round(R.hp)}%${R.smart ? ` · CJIB −W ${R.smart}` : ''}${veh.cruise && veh.cruise.on ? ` · <b>CRUISE ${Math.round(veh.cruise.v * 3.6)}</b>` : ''}${R.phase === 'ring' || R.phase === 'aring' ? ` · 🍌×${R.bananas | 0}` : ''}${R.bonus ? ` · claxon +W ${R.bonus}` : ''}${R.wrecked ? ` · ${R.wrecked} wrecked` : ''}</small>${R.kp ? R.kp.hud() : ''}${R.phase === 'aring' && rp ? rp.hud() : ''}${pol.stars ? `<br><span class="pol">POLITIE ${'★'.repeat(pol.stars)}<i>${'★'.repeat(3 - pol.stars)}</i></span>${R.phase === 'aring' ? ' <small>elke afrit = weg</small>' : ''}` : ''}<br><button>Omkeren (give up)</button>`;
+    const h = `<b>${o.from} → ${o.to}</b><br>${fmtT(R.t)} <small>(par ${fmtT(R.par || PAR)})</small> · <b>${kmh} km/u</b> · ${where}<div class="bar"><i style="width:${R.hp}%;background:${R.hp > 60 ? '#6ed36e' : R.hp > 30 ? '#ffd36b' : '#ff4a4a'}"></i></div><small>Oofmobiel ${Math.round(R.hp)}%${R.smart ? ` · CJIB −W ${R.smart}` : ''}${veh.cruise && veh.cruise.on ? ` · <b>CRUISE ${Math.round(veh.cruise.v * 3.6)}</b>` : ''}${R.phase === 'ring' || R.phase === 'aring' ? ` · 🍌×${R.bananas | 0}` : ''}${R.bonus ? ` · claxon +W ${R.bonus}` : ''}${R.wrecked ? ` · ${R.wrecked} wrecked` : ''}</small>${R.kp ? R.kp.hud() : ''}${R.gv ? R.gv.hud() : ''}${R.phase === 'aring' && rp ? rp.hud() : ''}${pol.stars ? `<br><span class="pol">POLITIE ${'★'.repeat(pol.stars)}<i>${'★'.repeat(3 - pol.stars)}</i></span>${R.phase === 'aring' && !R.gv ? ' <small>elke afrit = weg</small>' : ''}` : ''}<br><button>Omkeren (give up)</button>`;
     if (h !== hudKey) { hudEl.innerHTML = h; hudKey = h; }
     { const l = R.kp && !R.over ? R.kp.loading() : null, k = l == null ? '' : `${Math.round(l * 100)}`; if (k !== ladenEl.dataset.k) { ladenEl.dataset.k = k; ladenEl.style.display = k ? 'block' : 'none'; if (k) { ladenEl.style.setProperty('--p', `${k}%`); ladenEl.innerHTML = `<span>LADEN ${R.kp.core.T.crates}/${R.kp.core.T.n}</span>`; } } }
   }
@@ -231,7 +231,7 @@ body.touch #ritRant{bottom:calc(196px + env(safe-area-inset-bottom));font-size:1
   function rant(set, extra) { const he = Math.random() < 0.4, pool = typeof set === 'object' ? (he ? set.he : set.nl) : set === 'honk' ? (he ? HONK_HE : HONK_NL) : he ? RANT_HE : RANT_NL, l = pool[Math.floor(Math.random() * pool.length)];
     rantEl.innerHTML = (Array.isArray(l) ? `<span class="he">${RLI}${l[0]}${PDI}</span><small>${l[1]} · ${l[2]}</small>` : l) + (extra ? `<small><b>${extra}</b></small>` : ''); rantEl.style.display = 'block'; rantT = 3.4; }
   const pol = createSnelPolitie({ shoved: () => spillCrate(), fineMul: deps.fineMul, THREE, kit: deps.kit, lam: deps.lam, makeCar: deps.makeCar, beep: deps.beep, toast: deps.toast, rant: (set, extra) => rant(set, extra), nightK: deps.nightK, cars: () => cars, Z0, LW, SEDGE, NEDGE, X0,
-    onPolice: (k, data) => { if (k === 'escape' && R.kp) R.kp.calm(); ev('police', { kind: k, ...data }); if (deps.onPolice) try { deps.onPolice(k, data); } catch (e) { console.error(e); } } });
+    onPolice: (k, data) => { if (k === 'escape' && R.kp) R.kp.calm(); if (k === 'escape' && R.gv && data && data.how !== 'afrit') { R.gv.calm(); deps.toast('THEY GIVE UP', `The gold of all Kaasland, and they go for coffee. Now quietly to <b>${exitName(R.trip.exit)}</b>.`, 4); } ev('police', { kind: k, ...data }); if (deps.onPolice) try { deps.onPolice(k, data); } catch (e) { console.error(e); } } });
   const polInfo = () => ({ B: veh.B, van: (R.opts.van && R.opts.van.name) || 'Oofmobiel', route: R.phase === 'aring' ? 'A10' : R.route.a, to: R.opts.to });
   const polLater = (why, ms) => { const ph = R.phase; setTimeout(() => { if (R.active && !R.over && R.phase === ph && (ph === 'ring' || (rp && rp.van.on))) pol.trigger(why, polInfo()); }, ms); }; // (they radio it through first; not once he is off that road)
   // ---- cruise control and bananas (2026-11-30). C sets the cruise to the speed you are doing (+ and - change it by 5 km/u,
@@ -267,15 +267,17 @@ body.touch #ritRant{bottom:calc(196px + env(safe-area-inset-bottom));font-size:1
     deps.beep(300, 0.05, 'triangle', 0.04);
   }
   // a Kaasla shoves the van in a kaping: a crate goes out of the back doors and tumbles down the A10 (Mo's hidden compartment holds them)
-  let crateGeo = null, crateMat = null;
+  let crateGeo = null, crateMat = null, barGeo = null, barMat = null; // (a gold bar: js/goudvlucht.js)
   function spillCrate() {
-    if (R.over || !R.kpo || !R.kp || (R.opts.van && R.opts.van.hidden) || !R.kp.spill()) return; const n = R.kp.carried, B = veh.B, fx = Math.sin(B.h), fz = Math.cos(B.h); R.kpLost = (R.kpLost || 0) + 1;
+    const gv = R.gv; if (R.over || (gv ? !gv.spill() : !R.kpo || !R.kp || (R.opts.van && R.opts.van.hidden) || !R.kp.spill())) return; const n = gv ? gv.V.n : R.kp.carried, B = veh.B, fx = Math.sin(B.h), fz = Math.cos(B.h); if (!gv) R.kpLost = (R.kpLost || 0) + 1;
     if (!crateGeo) { crateGeo = new THREE.BoxGeometry(0.85, 0.6, 0.85); const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#c08e4e'; x.fillRect(0, 0, 128, 128);
       for (let i = 0; i < 4; i++) { x.fillStyle = ['#c99a5a', '#b98646', '#cfa264', '#bd8c4c'][i]; x.fillRect(0, i * 32 + 1, 128, 29); } x.fillStyle = '#8f6430'; x.fillRect(0, 0, 14, 128); x.fillRect(114, 0, 14, 128); x.fillStyle = '#b8321f'; x.font = '900 25px Arial, sans-serif'; x.textAlign = 'center'; x.fillText('KRUID', 64, 73);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; crateMat = deps.lam({ map: t }); }
-    const g = new THREE.Mesh(crateGeo, crateMat); g.position.set(B.x - fx * 2.4, van.position.y + 1.5, B.z - fz * 2.4); g.rotation.y = B.h; scene.add(g);
+    if (gv && !barGeo) { barGeo = new THREE.BoxGeometry(1.0, 0.34, 0.5); barMat = deps.lam({ color: 0xf0c038, emissive: 0x6a4a00 }); }
+    const g = new THREE.Mesh(gv ? barGeo : crateGeo, gv ? barMat : crateMat); g.position.set(B.x - fx * 2.4, van.position.y + 1.5, B.z - fz * 2.4); g.rotation.y = B.h; scene.add(g);
     const side = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 1.5), on = B.v + 6; /* up and past the van first, where the camera sees it, then it bounces away behind him */ flying.push({ g, crate: 0.32, hops: 2, y0: van.position.y, vx: fx * on - fz * side, vy: 4.6, vz: fz * on + fx * side, t: 0, spin: 5 + Math.random() * 4 });
     deps.beep(150, 0.16, 'square', 0.05); setTimeout(() => deps.beep(110, 0.22, 'sawtooth', 0.04), 110);
+    if (gv) { deps.toast('GOUD KWIJT!', n ? `A gold bar slides over the A10. <b>${n}</b> left. Stay away from their bumpers.` : 'That was the last bar. The van is empty.', 2.6); return; }
     deps.toast('KRAT KWIJT!', n ? `The shove knocked a crate out of the back. <b>${n}</b> left. Stay away from their bumpers.` : 'That was the last one. The van is empty.', 2.4);
   }
   function bananas(dt) {
@@ -703,6 +705,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       R.roadM = R.trip.roadUnits * RING_SC; R.par = Math.round((22 + R.ringM / 30 + R.roadM / 19 + (key === 'air' || key === 'almere' || key === 'villa' ? 22 : 0)) * (deps.parMul ? deps.parMul() : 1)); } // parMul: Rijden perk Kaasland op je duim (js/vaardigheden.js)
     }
     if (R.kp) R.kp.end(); R.kp = null; R.kpo = o.kaping && !o.jump ? o.kaping : null; // (design 2) made on the A10, where js/ringweg.js is
+    R.gv = o.goud ? createVlucht({ ...o.goud, keep: o.van && o.van.hidden ? GOUD.keep : 0, exit: exitName(R.trip.exit) }) : null; // De Grote Kraak, the bank
     R.villa = o.theme === 'villa'; R.villaBack = !!o.villaOut; // (2026-12-24) to Eddy's house off the A9, or from it back home
     Object.assign(R, { active: true, phase: 'street', t: 0, hp: carry.v, hp0: carry.v, tow: 0, towed: false, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
     vBase = Math.max(15, ((o.van && o.van.maxV) || 26) * 0.72); Object.assign(veh.k, { vmax: vBase, acc: 7, curve: 0, turn: 1.5, grip: 4.5 }); veh.cruise.on = false; R.bananas = 3; veh.gripMul = Math.max(0.35, o.grip || 1);
@@ -754,7 +757,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (o.scout && !R.ambush && !R.kpo) setTimeout(() => { if (R.active && !R.over && R.phase === 'aring' && !rp.van.on) deps.toast('VERKENNEN', 'Scouting Oude Kaaswijk: the Lampas know this van. Expect them on the <b>A10</b>, one behind you and one ahead.', 4.5); }, 1500);
   }
   function enterBig() {
-    const t = R.trip; placeOnRing(t.from);
+    const t = R.trip; placeOnRing(t.from); if (R.gv) { deps.toast('RIJDEN!', `Down the <b>${t.from.street}</b> onto the A10. Kevin on the phone: "Every afrit is closed, boss, but my uncle knows somebody at <b>${exitName(t.exit)}</b>. ONLY that one." ${t.passed.length} ${t.passed.length === 1 ? 'exit comes' : 'exits come'} first: drive past.`, 7); return; }
     const fs = t.from.street ? `the <b>${t.from.street}</b> (80) to the A10` : `the <b>${t.from.hw}</b> to the A10`, ts = t.exit.street ? `then the <b>${t.exit.street}</b> (80) into ${R.opts.to}` : `then the <b>${t.exit.hw}</b>`;
     deps.toast(`${R.opts.from} → ${R.opts.to}`, `${fs}, ${t.dir > 0 ? 'with the clock' : 'against the clock'} to <b>${exitName(t.exit)}</b>, ${ts}. Follow the yellow light. Every afrit on the map is real: take a wrong one and you drive back.`, 6);
   }
@@ -766,7 +769,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       { kicker: `${id} · Badkaasdorp uit`, title: 'A10', sub: back ? 'naar huis, Kipkruidenkwartier' : `rondje om, terug naar ${VILLA_NAME}`, theme: 'snelweg', art: `A10|${id}`, tips: 'drive' }); }
   const villaBound = () => (R.trip ? R.villa && !(R.opts && R.opts.villaOut) : !!(deps.villaOpen && deps.villaOpen()));
   function reached(ev) { // the end of a road: a quarter's gate, or where a motorway leaves the map
-    const o = R.opts, t = R.trip, e = ev.exit;
+    const o = R.opts, t = R.trip, e = ev.exit; if (R.gv) { gvCtx.blocked(e, 0); return; } // with the gold in the back there is only one way (js/goudvlucht.js)
     if (ev.type === 'gate' && deps.seamGate) { const key = deps.seamGate(e); if (key) { seamOut(e, key); return; } } // (2026-12-09) a quarter stitched onto its gate: roll on in (js/naad.js)
     if (ev.type === 'buiten' && villaBound()) { R.phase = 'fade'; if (!t) { R.villa = true; R.opts = { ...o, to: VILLA_NAME, theme: 'villa', noPay: true }; R.route = ROUTES.villa; }
       fadeTo(() => { if (rw) rw.stop(); enterRing(e.id); }, { ...roadCard(R.opts, R.route), kicker: `${e.id} · Badkaasdorp in` }); return; }
@@ -804,20 +807,24 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   const KAPING_POL = { n: 2, back: 45, front: 90 }, KAPING_PUSH = 0.5; // two Kaasla's under the 1 star of a first offence: one waiting ahead, one behind, close enough to be on him while he loads the last crate or drives off (90 and 220 m: they were near him for 8 of the 25 s and half the kapingen were a formality); PUSH: with crates in the back they shove more (js/polkern.js), and a shove costs a crate
   // the arrest, on either snelweg: the fine, the end of the trip, and a kaping's crates gone unless Mo's hidden compartment has them
   function arrested(fine, stars) { if (deps.onPolice) try { deps.onPolice('arrest', { fine, stars }); } catch (e) { console.error(e); }
-    const W = `W ${fine.toLocaleString('nl-NL')}`; if (!(R.kpo && R.kp)) { finish(false, 'OPGEPAKT', `The snelweg politie pulls you off the ${R.phase === 'aring' ? 'A10' : R.route.a}. Fine ${W}, and the trip is over.`); return; }
+    const W = `W ${fine.toLocaleString('nl-NL')}`; if (R.gv) { const k = R.gv.lost(); finish(false, 'OPGEPAKT', `The politie box the van in. Fine ${W}, and the gold goes back to the bank${k ? `. All but ${R.gv.bars(k)}, in Mo's hidden compartment` : ''}.`); return; } if (!(R.kpo && R.kp)) { finish(false, 'OPGEPAKT', `The snelweg politie pulls you off the ${R.phase === 'aring' ? 'A10' : R.route.a}. Fine ${W}, and the trip is over.`); return; }
     const r = R.kp.result(), hid = !!(R.opts.van && R.opts.van.hidden); R.kpSeized = !hid;
     finish(false, 'OPGEPAKT', `The politie box the van in. Fine ${W}${r.crates ? hid ? `; the ${r.crates} crates sit in Mo's hidden compartment and stay yours` : `; the ${r.crates} crates are seized` : ''}. The trip is over.`); }
   // the Lampas who wait for the scout (the Klusbord job says so; no other trip on the A10 has an ambush): the kaping's escort, without a truck
   const ambushRun = () => { R.ambush = 1; ev('ambush'); return (R.kp = createKapingRun({ ambush: true, rw: ringweg(), van: R.opts.van, spec: 'lampas', signTex: deps.signTex, smoke: deps.smoke, THREE, B: () => veh && veh.B })); };
   // a kaping with the politie behind him and crates in the back: Omkeren or a wreck is no way out, they take the crates (Mo's hidden compartment keeps them)
-  const kpAtRisk = () => { if (!(R.kpo && R.kp && pol.on) || (R.opts.van && R.opts.van.hidden)) return 0; return R.kp.result().crates | 0; };
+  const kpAtRisk = () => { if (R.gv) return R.gv.risk(); if (!(R.kpo && R.kp && pol.on) || (R.opts.van && R.opts.van.hidden)) return 0; return R.kp.result().crates | 0; };
   const kpRun = () => R.kp || (R.kp = createKapingRun({ rw: ringweg(), van: R.opts.van, spec: (R.kpo && R.kpo.spec) || 'lampas', signTex: deps.signTex, smoke: deps.smoke, THREE, B: () => veh && veh.B }));
   const kpCtx = { get B() { return veh.B; }, get t() { return R.t; }, get hitT() { return crashT; }, set hitT(v) { crashT = v; }, get noAuto() { return !R.kpo; }, damage: (n) => damage(n), crash: (rel) => { if (rel > 8) ev('crash'); crashSound(rel); }, toast: (a, b, t) => deps.toast(a, b, t), beep: (...a) => deps.beep(...a),
     police: () => { pol.trigger('kaping', polInfo(), KAPING_POL); }, // (slice 3) the clock ran out: not the end of the trip any more, the politie joins in
     get politie() { return pol.on; }, bounty: BOUNTY, spun: () => { R.wrecked++; ev('wreck'); deps.toast('WRAK!', `One of theirs is done. +W ${BOUNTY}.`, 1.8); }, // (the ambush)
     leave: () => { const r = R.kp.result(), w = (n) => `W ${(n | 0).toLocaleString('nl-NL')}`; R.kpOff = true;
       finish(false, r.crates ? 'ONTSNAPT' : 'KAPING MISLUKT', r.crates ? `Off the A10${r.pol ? ' with the politie on your bumper' : r.clock != null ? ` with ${Math.ceil(r.clock)} s on the clock` : ''}: ${r.crates} hot crates of ${r.name} in the back${R.kpLost ? ` (${R.kpLost} on the A10)` : ''}. The Russian pays ${w((r.fence || 75) * M)} each now, or wait 3 days.` : r.gone ? 'The truck got away. Home, empty.' : r.spawned ? 'Off the A10 without the crates. Home, empty.' : 'Off the A10 before the truck showed up.'); } };
-  const rpCtx = { get info() { return polInfo(); }, get kaping() { return !!R.kpo; }, damage: (n) => damage(n), arrest: (fine, st) => arrested(fine, st), hit: (rel) => { if (R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.1); crashSound(rel); } },
+  const gvCtx = { get rw() { return rw; }, get B() { return veh.B; }, get exit() { return R.trip.exit; }, chase: (n) => pol.trigger('goud', { ...polInfo(), to: exitName(R.trip.exit) }, { n, back: GOUD.back, front: GOUD.front }),
+    leave: () => { const v = R.gv.V; finish(false, v.n ? 'ONTSNAPT' : 'EMPTY VAN', v.n ? `Off the A10 and into the garage of Kevin's uncle, door down, lights off: <b>${R.gv.bars(v.n)}</b> of the ${v.n0} are still in the van.` : 'Off the A10, with nothing in the back. The uncle makes soup.'); },
+    blocked: (e, n) => { R.phase = 'fade'; pol.reset(); deps.beep(220, 0.12, 'square', 0.04); fadeTo(() => { placeOnRing(e); deps.toast('AFRIT DICHT', `${n ? `Motoragenten. They pull ${R.gv.bars(n)} out of the back before Eddy is round.` : 'Not this one.'} Back onto the A10: <b>${exitName(R.trip.exit)}</b> is the one.`, 4.5); },
+      { kicker: `${e.id || e.hw} · afgezet`, title: 'AFRIT DICHT', sub: `terug naar de A10, richting ${exitName(R.trip.exit)}`, theme: 'snelweg', art: `A10|${e.name}`, tips: 'drive' }); } };
+  const rpCtx = { get info() { return R.gv ? { ...polInfo(), to: exitName(R.trip.exit) } : polInfo(); }, get kaping() { return !!R.kpo || !!R.gv; }, damage: (n) => damage(n), arrest: (fine, st) => arrested(fine, st), hit: (rel) => { if (R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.1); crashSound(rel); } },
     seen: () => rant('see'), pass: (c) => snapped(c, rp.van.v * 3.6, rw.A10_MAX, () => rp.zap(c)) };
   function damage(n) { if (R.over) return; if (n > 2) cruiseOff('crash'); n *= (R.opts.van && R.opts.van.dmg) || 1; R.hp = Math.max(0, R.hp - n); if (R.hp <= 0) { R.tow = towFee(); R.towed = true; finish(false, 'OOFMOBIEL KAPOT', `The van gave up. Freddy Sr. would have had words. Ahaval was one of them.${R.tow ? ` Garage Mo tows it home: −W ${R.tow.toLocaleString('nl-NL')}.` : ''}`); } }
   function crash(speed) { if (!R.active || R.over || R.t - crashT < 0.7) return; crashT = R.t; if (speed > 4) cruiseOff('crash'); if (speed > 9) ev('crash'); damage(Math.max(0, speed - 5) * (R.phase === 'ring' ? 0.9 : 1.3)); } // a scrape costs little, a wall at speed a lot
@@ -828,7 +835,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       return; }
   }
   function giveUp() { if (!R.active || R.over) return; const fee = towFee(), w = fee ? `W ${fee.toLocaleString('nl-NL')}` : '', W = (n) => `W ${(n | 0).toLocaleString('nl-NL')}`; // the price up front (D4)
-    const cr = kpAtRisk(), risk = cr ? ` <b>The politie is behind you: they take the ${cr} crates.</b>` : '';
+    const cr = kpAtRisk(), risk = cr ? ` <b>${R.gv ? `Every afrit is closed: the politie takes ${R.gv.bars(cr)}.` : `The politie is behind you: they take the ${cr} crates.`}</b>` : '';
     // the whole price (s3 E4/E5): Mo's tow spares the drive back, driving home yourself is free but wears the van; the dents go to Mo either way
     const fw = deps.failW ? deps.failW() : 0, dw = R.hp < 99 && deps.dentW ? deps.dentW(100 - R.hp) : 0, dents = dw ? ` The dents cost ${W(dw)} at Mo's either way.` : '', home = (tow, t) => { if (R.over) return; R.towed = true; R.tow = tow ? towFee() : 0; finish(false, 'OMGEKEERD', t()); };
     if (!fee) { deps.choice('Eddy Jr.', `Turn the Oofmobiel round and go home? The trip is lost.${risk}`, ['Omkeren', 'Keep driving'], (i) => { if (i === 0) home(false, () => 'Back to the warehouse.'); }); return; } // still in the home street: nothing to drive back (R.towed: no trip wear)
@@ -847,7 +854,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     deps.setBounds(null); const B = deps.buurt(); if (B) B.clearRoute(); deps.oof.visible = true; deps.oofSolid.off = false;
   }
   function finish(arrived, title, sub, sm) {
-    if (R.over) return; { const n = !arrived && (title === 'OMGEKEERD' || title === 'OOFMOBIEL KAPOT') ? kpAtRisk() : 0; if (n) { R.kpSeized = true; sub += ` The politie was right behind you: the ${n} crates are seized.`; } } R.over = true;
+    if (R.over) return; { const n = !arrived && (title === 'OMGEKEERD' || title === 'OOFMOBIEL KAPOT') ? kpAtRisk() : 0; if (n) { if (R.gv) { R.gv.lost(); sub += ` The politie takes ${R.gv.bars(n)} out of the van.`; } else { R.kpSeized = true; sub += ` The politie was right behind you: the ${n} crates are seized.`; } } } R.over = true;
     if (sm) { const o = R.opts, free = !R.trip, pay = !arrived || free ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M))) + (R.bonus | 0);
       if (arrived && !free) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(R.hp0 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160);
         deps.toast('AANGEKOMEN!', `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}`, 4.5); }
@@ -862,7 +869,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (villaIn) deps.toast('THUIS', `Afrit 3, keep right, and there it is: ${VILLA_NAME}. The Oofmobiel on your own paving, the A9 humming behind the wall.`, 3.6);
     else if (villaHome) deps.toast('A9 · NAAR HUIS', 'The knooppunt, the A4, the A10 and the Eddylaan: home to Kipkruidenkwartier.', 3);
     else deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
-    const J = R.job, res = { villa: villaIn, villaHome, speed: veh ? Math.abs(veh.B.v) : 0, arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title, kaping: R.kpo ? { ...(R.kp ? R.kp.result(title) : { crates: 0, spawned: false }), seized: !!R.kpSeized, lost: R.kpLost || 0 } : null };
+    const J = R.job, res = { villa: villaIn, villaHome, speed: veh ? Math.abs(veh.B.v) : 0, arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title, kaping: R.kpo ? { ...(R.kp ? R.kp.result(title) : { crates: 0, spawned: false }), seized: !!R.kpSeized, lost: R.kpLost || 0 } : null, goud: R.gv ? R.gv.result(title) : null };
     if (R.kp) R.kp.end(); R.kpSeized = R.kpOff = false; R.kpLost = 0;
     const wk = WIJKEN[o.theme], home = !arrived || res.air || villaIn || /kipkruiden/i.test(o.to); if (home) atHome(R.hp); else carry.v = R.hp;
     const card = villaIn ? { kicker: `${R.route.a} · afrit ${R.route.afrit} · thuis`, title: VILLA_NAME, sub: "Badkaasdorp · Eddy's own front door", theme: 'home', tips: 'home' } : home ? { kicker: arrived ? `${R.route.a} · afslag naar huis` : 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }
@@ -944,10 +951,11 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (res) { reached(res); hud(); btnState(); return; }
       if (!R.prep && R.t > 3 && villaBound() && (R.beat = (R.beat | 0) + 1) % 3 === 0) R.prep = !(hoekhuis().prep() || net(true)); // on his way to the house: its neighbourhood and the neighbours, a piece every third frame, so there is nothing left to wait for when he gets there
       bananas(dt); if (rantT > 0 && (rantT -= dt) <= 0) rantEl.style.display = 'none';
-      if (R.kpo && R.kp) pol.state.push = R.kp.carried ? KAPING_PUSH : 0;
+      if (R.kpo && R.kp) pol.state.push = R.kp.carried ? KAPING_PUSH : 0; else if (R.gv) pol.state.push = R.gv.V.n ? GOUD.push : 0;
       ringPol().tick(dt, rpCtx); if (R.over) return;
       if (R.opts.scout && !R.ambush && !R.kpo) { if (R.opts.van && R.opts.van.tint) { if (rp.van.on) { R.ambush = 2; deps.toast('GETINTE RAMEN', 'Two Lampas cars on the vluchtstrook. They look straight at the Oofmobiel and see nobody. Worth every Wilder.', 3.4); } } else ambushRun(); }
       if (R.kpo || R.kp) { kpRun().tick(dt, kpCtx); if (R.over) return; }
+      if (R.gv) { R.gv.tick(dt, gvCtx); if (R.over || R.phase !== 'aring') { hud(); btnState(); return; } }
       if ((R.gt = (R.gt || 0) - dt) <= 0) { R.gt = 0.25; const g = rw.guide(), Bu = deps.buurt(); if (g && Bu && g.label + '|' + Math.round(g.x) !== R.gl) { R.gl = g.label + '|' + Math.round(g.x); Bu.setPoint(g.x, g.z, g.label, true, rw.groundAt(g.x, g.z)); } } // the sat-nav: the yellow light stands at the next turn
       hud(); btnState(); return;
     }
@@ -1046,5 +1054,5 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     hud(); btnState();
   }
   const prebuild = () => { if (!strip) buildStrip(); ringPol(); }; // (2026-12-09) build both snelwegen at a quiet moment, so no trip has to wait behind a card (js/naad.js)
-  return { get hoek() { return hoek; }, _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, roadDir, lanePath, _net: net, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
+  return { get hoek() { return hoek; }, get gv() { return R.gv; }, _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, roadDir, lanePath, _net: net, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
 }
