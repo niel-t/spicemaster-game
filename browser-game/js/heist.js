@@ -49,7 +49,7 @@ export function createHeists(deps) {
     if ((state.ngp || 0) !== (h.ngpSeen || 0)) { h.ngpSeen = state.ngp || 0; h.susp = {}; h.plans = {}; } // New Game+: the factions forget who robbed them
     if (h.day !== day()) roll(h);
     // an extra target from another module (js/blokaas.js: the Blokaas hall in Almere), refreshed on every look at the board
-    h.targets = h.targets.filter((t) => !t.ext); { const x = deps.extraTarget && deps.extraTarget(); if (x) h.targets.push({ ...x, ext: true }); }
+    h.targets = h.targets.filter((t) => !t.ext); for (const x of [].concat((deps.extraTarget && deps.extraTarget()) || [])) if (x) h.targets.push({ ...x, ext: true }); // (several: the floor plan for De Grote Kraak, js/kraak.js)
     return h;
   }
   function roll(h) { // tonight's targets, seeded by the market day
@@ -168,7 +168,7 @@ export function createHeists(deps) {
   function html() {
     if (econ.learn && !(econ.has && econ.has('nachtklus'))) setTimeout(() => econ.learn('nachtklus'), 300);
     const h = ensure(); coolDown();
-    let out = `<div class="well"><b>Plannenbord</b> · tonight's Nachtklussen · bag: <b>${cap()} slots</b> per trip to the van · clean nights: <b>${h.clean}</b> of ${h.runs}${h.freePlans ? ` · free floor plans: <b>${h.freePlans}</b> (from a spy module or a Naknik scout)` : ''}<br><small>Sneak in at night, fill the bag, carry it out to the Oofmobiel, drive home. Being seen fills the alarm; a full alarm turns it into a loud raid (heat). A floor plan shows the guards' sight cones. Every hit on a faction makes them more careful next time.</small></div>`;
+    let out = (deps.topHTML ? deps.topHTML() : '') + `<div class="well"><b>Plannenbord</b> · tonight's Nachtklussen · bag: <b>${cap()} slots</b> per trip to the van · clean nights: <b>${h.clean}</b> of ${h.runs}${h.freePlans ? ` · free floor plans: <b>${h.freePlans}</b> (from a spy module or a Naknik scout)` : ''}<br><small>Sneak in at night, fill the bag, carry it out to the Oofmobiel, drive home. Being seen fills the alarm; a full alarm turns it into a loud raid (heat). A floor plan shows the guards' sight cones. Every hit on a faction makes them more careful next time.</small></div>`;
     out += '<table class="list" style="margin-top:8px"><tr><th>Target</th><th>What\'s there</th><th>Guards</th><th></th></tr>';
     for (const [n, t] of h.targets.entries()) {
       const planned = h.plans[t.id] === day() || t.tutorial || t.ext, s = h.susp[t.faction] || 0;
@@ -186,6 +186,7 @@ export function createHeists(deps) {
   }
   function bind(body, rerender) {
     const msg = (m) => { if (m && deps.toast) deps.toast('PLANNENBORD', m, 2.5); rerender(); };
+    if (deps.topBind) deps.topBind(body, rerender);
     body.querySelectorAll('[data-hplan]').forEach((b) => b.onclick = () => msg(buyPlan(+b.dataset.hplan, b)));
     body.querySelectorAll('[data-hgo]').forEach((b) => b.onclick = () => go(+b.dataset.hgo));
     const f = body.querySelector('[data-hfence]'); if (f) f.onclick = () => { fence(f); rerender(); };
