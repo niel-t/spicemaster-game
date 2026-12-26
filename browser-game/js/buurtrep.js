@@ -53,10 +53,11 @@ export function createBuurtRep(deps) {
     const t0 = tierOf(v0).i, t1 = tierOf(v1).i; applies(id, day() + 1); // before the toast says so
     if (t1 !== t0 && !quiet && deps.toast) {
       const T = tierOf(v1);
-      deps.toast(byId[id].name.toUpperCase(), t1 > t0 ? `The ${byId[id].name} warms to you: <b>${T.name}</b>. ${perkLine(id, v1, true)}` : `The ${byId[id].name} goes cold on you: <b>${T.name}</b>. ${perkLine(id, v1)}`, t1 > t0 && t1 >= 4 && KRUID[id] ? 7 : 4.5);
+      deps.toast(byId[id].name.toUpperCase(), t1 > t0 ? `${theB(id)} warms to you: <b>${T.name}</b>. ${perkLine(id, v1, true)}` : `${theB(id)} goes cold on you: <b>${T.name}</b>. ${perkLine(id, v1, false, true)}`, t1 > t0 && t1 >= 4 && KRUID[id] ? 7 : 4.5);
     }
   }
-  const perkLine = (id, v, up) => { const b = byId[id], pc = Math.round((priceBias(id, v) - 1) * 100); return (!(b.clients || b.group) ? (id === 'kade' ? 'It shows in who applies for work and who calls the police.' : '') : !pc ? 'Prices are normal there.' : `Their joints pay ${pc > 0 ? '+' : ''}${pc}% for your spice.`) + (KRUID[id] ? ` ${kruidLine(v)}${up ? newLine(id, v) : ''}` : ''); };
+  const theB = (id) => (/^(De|Het) /.test(byId[id].name) ? byId[id].name : `The ${byId[id].name}`); // "De Zandwijk" has its article already
+  const perkLine = (id, v, up, down) => { const b = byId[id], pc = Math.round((priceBias(id, v) - 1) * 100); return (!(b.clients || b.group) ? (id === 'kade' ? 'It shows in who applies for work and who calls the police.' : '') : !pc ? 'Prices are normal there.' : down && pc > 0 ? `Their joints still pay +${pc}% for your spice, less than before.` : `Their joints pay ${pc > 0 ? '+' : ''}${pc}% for your spice.`) + (KRUID[id] ? ` ${kruidLine(v)}${up ? newLine(id, v) : ''}` : ''); };
   // ---- perks (design 3-district-favours): the kruid shop of a buurt that knows Eddy sells under the beurs. Tiers: Bekend gezicht 0.80,
   // Gerespecteerd 0.75 and twice the crate, Een van ons 0.70 (everyone else 0.85, the old price). kruidKg multiplies the crate.
   const perks = (id, v = get(id)) => { const i = tierOf(v).i; return { tier: i, kruidMul: i >= 5 ? 0.70 : i >= 4 ? 0.75 : i >= 3 ? 0.80 : 0.85, kruidKg: i >= 4 ? 2 : 1, feest: i >= 4, warn: i >= 4 && !!(byId[id] && byId[id].group) && rivalsLeft(), wacht: i >= 5 && canWacht(id), naknik: i >= 5 }; };
@@ -117,5 +118,5 @@ export function createBuurtRep(deps) {
     if (s.log.length) h += `<div class="well" style="margin-top:8px"><b>Lately</b><br><small>${s.log.slice(0, 8).map((l) => `Day ${l.day}: ${byId[l.id] ? byId[l.id].name : l.id} ${l.d ? `${l.d > 0 ? '+' : ''}${l.d} (${l.why})` : l.why}`).join('<br>')}</small></div>`;
     return h;
   }
-  return { ensure: S, get, add, perks, favour, applicants, join, fired, wacht, sale, group, raid, onDay, priceBias, sellBias, groupBias, hireExtra, callMult, pardon, heatBias, html, tierOf, BUURTEN };
+  return { the: (id) => theB(id).replace(/^The /, 'the '), ensure: S, get, add, perks, favour, applicants, join, fired, wacht, sale, group, raid, onDay, priceBias, sellBias, groupBias, hireExtra, callMult, pardon, heatBias, html, tierOf, BUURTEN };
 }

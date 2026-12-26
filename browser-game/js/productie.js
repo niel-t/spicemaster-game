@@ -65,16 +65,18 @@ export function createProductie(deps) {
   const vatMat = {}, lidMat = {};
   function vatSkin(id) { // kraft fibre drum: a band in the spice's colour and a label with its name
     if (vatMat[id]) return vatMat[id];
+    const P = vatPaint(id);
+    lidMat[id] = [mt(P.col), lam({ map: canvasTex(128, 128, P.top) }), mt(P.col)];
+    return (vatMat[id] = lam({ map: canvasTex(256, 128, P.side) }));
+  }
+  function vatPaint(id) {
     const col = ING_COL[id] ?? 0xb08a4a, css = '#' + col.toString(16).padStart(6, '0'), name = ingName(id).toUpperCase();
-    const t = canvasTex(256, 128, (g, w, h) => {
+    return { col, side: (g, w, h) => {
       g.fillStyle = '#c9a56c'; g.fillRect(0, 0, w, h);
       g.globalAlpha = 0.18; g.fillStyle = '#7a5a30'; for (let x = 0; x < w; x += 5) g.fillRect(x, 0, 2, h); g.globalAlpha = 1;
       g.fillStyle = '#8a8f96'; g.fillRect(0, 0, w, 9); g.fillRect(0, h - 9, w, 9); g.fillStyle = css; g.fillRect(0, 14, w, 18);
-      for (const x0 of [14, 142]) { g.fillStyle = '#f6f0e0'; g.fillRect(x0, 44, 100, 62); g.strokeStyle = '#2a1a0e'; g.lineWidth = 2; g.strokeRect(x0, 44, 100, 62); g.fillStyle = css; g.fillRect(x0, 44, 100, 12); g.fillStyle = '#2a1a0e'; g.textAlign = 'center'; g.font = `900 ${name.length > 8 ? 15 : 19}px Arial`; g.fillText(name, x0 + 50, 80); g.font = '700 11px Arial'; g.fillText("5 KG · EDDY'S", x0 + 50, 98); }
-    });
-    const top = canvasTex(128, 128, (g) => { g.fillStyle = css; g.fillRect(0, 0, 128, 128); g.fillStyle = '#f6f0e0'; g.beginPath(); g.roundRect(14, 44, 100, 40, 8); g.fill(); g.strokeStyle = '#2a1a0e'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#2a1a0e'; g.textAlign = 'center'; g.font = `900 ${name.length > 8 ? 15 : name.length > 6 ? 19 : 24}px Arial`; g.fillText(name, 64, 72); });
-    lidMat[id] = [mt(col), lam({ map: top }), mt(col)];
-    return (vatMat[id] = lam({ map: t }));
+      for (const x0 of [14, 142]) { g.fillStyle = '#f6f0e0'; g.fillRect(x0, 44, 100, 62); g.strokeStyle = '#2a1a0e'; g.lineWidth = 2; g.strokeRect(x0, 44, 100, 62); g.fillStyle = css; g.fillRect(x0, 44, 100, 12); g.fillStyle = '#2a1a0e'; g.textAlign = 'center'; g.font = `900 ${name.length > 8 ? 15 : 19}px Arial`; g.fillText(name, x0 + 50, 80); g.font = '700 11px Arial'; g.fillText("50 KG · EDDY'S", x0 + 50, 98); }
+    }, top: (g) => { g.fillStyle = css; g.fillRect(0, 0, 128, 128); g.fillStyle = '#f6f0e0'; g.beginPath(); g.roundRect(14, 44, 100, 40, 8); g.fill(); g.strokeStyle = '#2a1a0e'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#2a1a0e'; g.textAlign = 'center'; g.font = `900 ${name.length > 8 ? 15 : name.length > 6 ? 19 : 24}px Arial`; g.fillText(name, 64, 72); } };
   }
   const vatGeo = () => geo('vat', () => new THREE.CylinderGeometry(0.275, 0.265, 0.82, 16)), lidGeo = () => geo('lid', () => new THREE.CylinderGeometry(0.287, 0.287, 0.05, 16)); // big fibre drums: four fill a pallet
   function makeVat(id = 'paprika') {
@@ -86,19 +88,20 @@ export function createProductie(deps) {
   const bagMat = {};
   function bagSkin(id) { // the blue bag: a cream label with Eddy's name and the spice that is in it
     if (bagMat[id]) return bagMat[id];
+    const P = bagPaint(id), s = lam({ map: canvasTex(64, 32, P.side) }), t = lam({ map: canvasTex(256, 192, P.top) });
+    return (bagMat[id] = [s, s, t, s, s, s]);
+  }
+  function bagPaint(id) {
     const b = blend(id), acc = BLEND_COL[id] || '#e8a01a';
-    const side = canvasTex(64, 32, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4a86d8'); gr.addColorStop(1, '#2450a0'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, 2, w, 3); });
-    const top = canvasTex(256, 192, (g, w, h) => {
+    return { side: (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4a86d8'); gr.addColorStop(1, '#2450a0'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, 2, w, 3); }, top: (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#3f7fd6'); gr.addColorStop(1, '#2450a0'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
       g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, w, 14); g.fillStyle = 'rgba(0,0,40,.25)'; g.fillRect(0, h - 12, w, 12);
       g.fillStyle = '#fbf4e2'; g.beginPath(); g.roundRect(26, 30, w - 52, h - 62, 12); g.fill(); g.strokeStyle = '#1a2f6a'; g.lineWidth = 4; g.stroke();
       g.fillStyle = acc; g.fillRect(26, 30 + 26, w - 52, 8);
       g.fillStyle = '#1a2f6a'; g.textAlign = 'center'; g.font = '900 22px Arial'; g.fillText("EDDY'S KRUIDEN", w / 2, 52);
       const nm = b.name.toUpperCase(); g.fillStyle = '#2a1a0e'; g.font = `900 ${nm.length > 13 ? 24 : nm.length > 10 ? 29 : 34}px Arial`; g.fillText(nm, w / 2, 108);
-      g.font = '700 16px Arial'; g.fillStyle = '#5a3a1a'; g.fillText('2,5 KG · KIPKRUIDENKWARTIER', w / 2, 132);
-    });
-    const s = lam({ map: side }), t = lam({ map: top });
-    return (bagMat[id] = [s, s, t, s, s, s]);
+      g.font = '700 16px Arial'; g.fillStyle = '#5a3a1a'; g.fillText('25 KG · KIPKRUIDENKWARTIER', w / 2, 132);
+    } };
   }
   const bagGeo = () => geo('bag', () => new THREE.BoxGeometry(0.55, 0.18, 0.43));
   function makeBag(id = 'kip') { const m = new THREE.Mesh(bagGeo(), bagSkin(id)); m.castShadow = true; m.userData.set = (i) => { m.material = bagSkin(i); }; return m; }
@@ -126,30 +129,72 @@ export function createProductie(deps) {
       box(0.46, 0.3, 0.2, or, 0, 0.2, 0.06, g, false); const w = cyl(0.09, 0.09, 0.16, mt(0x1a1a1a), 0, 0.09, 0.02, g, 10); w.rotation.z = Math.PI / 2;
       const t = box(0.04, 0.8, 0.04, mt(0x1a1a1a), 0, 0.62, -0.1, g, false); t.rotation.x = -0.45; box(0.3, 0.04, 0.04, mt(0x1a1a1a), 0, 0.98, -0.27, g, false);
       const pal = new THREE.Group(); pal.position.set(0, 0.1, 0.62); pal.rotation.y = Math.PI / 2; pal.scale.setScalar(0.74); g.add(pal);
-      const d = new THREE.Mesh(geo('deck', () => new THREE.BoxGeometry(1.2, 0.045, 1.0)), deckMat); d.position.y = 0.125; pal.add(d); box(1.12, 0.1, 0.92, mt(0x8a6438), 0, 0.05, 0, pal, false);
-      const vs = [0, 1, 2, 3].map((k) => { const v = makeVat('paprika'); v.position.set(k % 2 ? 0.29 : -0.29, 0.15, k < 2 ? -0.25 : 0.25); pal.add(v); return v; });
+      const m = loadMesh({ vats: ['paprika', 'paprika', 'paprika', 'paprika'] }, 0); m.castShadow = false; pal.add(m);
       const wr = new THREE.Mesh(geo('wrapV', () => new THREE.BoxGeometry(1.17, 0.62, 1.07)), wrapMat); wr.position.y = 0.5; pal.add(wr);
-      g.userData.floor = 0.3; g.userData.paint = () => { const ids = haulIds.length ? haulIds : ['paprika']; vs.forEach((v, k) => v.userData.set(ids[k % ids.length])); }; return g;
+      g.userData.floor = 0.3; g.userData.pal = pal; g.userData.m = m; g.userData.wrap = wr;
+      g.userData.paint = () => { const ids = haulIds.length ? haulIds : ['paprika']; m.geometry = loadGeo({ vats: [0, 1, 2, 3].map((k) => ids[k % ids.length]) }, 0); }; return g;
     },
   };
-  carry.jackB = () => { // the same pallet truck with a wrapped pallet of blue bags (outbound, to the koerier's tail lift)
-    const g = carry.jack(), pal = g.children[g.children.length - 1]; pal.children.slice(2).forEach((c) => { c.visible = false; });
-    const bs = []; for (let i = 0; i < 8; i++) { const b = makeBag('kip'); b.position.set(i % 2 ? 0.285 : -0.285, 0.24 + (i >> 2) * 0.182, (i >> 1) % 2 ? 0.225 : -0.225); pal.add(b); bs.push(b); }
-    const wr = new THREE.Mesh(geo('wrapB', () => new THREE.BoxGeometry(1.16, 0.4, 0.98)), wrapMat); wr.position.y = 0.35; pal.add(wr);
-    g.userData.paint = () => { const o = econ.ensure().order; bs.forEach((b) => b.userData.set(o)); }; return g;
+  carry.karB = () => { // a steekwagen with a stack of blue bags, from the belt to the UIT pallet
+    const g = carry.kar(), tilt = g.children[0], v = tilt.children[tilt.children.length - 1]; v.visible = false;
+    const bs = [0, 1, 2, 3].map((k) => { const b = makeBag('kip'); b.scale.setScalar(0.72); b.position.set(0, 0.09 + k * 0.132, 0.2); tilt.add(b); return b; });
+    g.userData.paint = () => { const o = econ.ensure().order; bs.forEach((b, k) => { b.visible = k < karBags; b.userData.set(o); }); }; return g;
   };
-  let haulIds = [];
+  carry.jackB = () => { // the same pallet truck with a wrapped pallet of blue bags (outbound, to the koerier's tail lift)
+    const g = carry.jack(), { pal, m, wrap } = g.userData; wrap.visible = false;
+    const wr = new THREE.Mesh(geo('wrapB', () => new THREE.BoxGeometry(1.16, 0.4, 0.98)), wrapMat); wr.position.y = 0.35; pal.add(wr);
+    g.userData.paint = () => { const ids = haulBags.length ? haulBags : [econ.ensure().order]; m.geometry = loadGeo({ bags: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ids[k % ids.length]) }, 0); }; return g;
+  };
+  let karBags = 1, haulIds = [], haulBags = []; // what the next pallet on a hand pallet truck holds
   let carryVat = 'paprika';
 
   // ================================================================== pallet places
-  const deckMat = lam({ map: canvasTex(128, 128, (g, w, h) => { // pallet deck: seven boards with gaps, grain and a few nail heads
+  const deckPaint = (g, w, h) => { // pallet deck: seven boards with gaps, grain and a few nail heads
     g.fillStyle = '#3a2a16'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 7; i++) { const y = i * (h / 7) + 1.5, bh = h / 7 - 3, v = 150 + ((i * 37) % 40); g.fillStyle = `rgb(${v + 46},${v + 6},${v - 52})`; g.fillRect(0, y, w, bh);
       g.globalAlpha = 0.18; g.strokeStyle = '#6a4420'; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(0, y + 2 + k * 3); g.bezierCurveTo(40, y + k * 3 + ((i + k) % 3), 90, y + 4 + k * 3 - ((i * k) % 3), w, y + 2 + k * 3); g.stroke(); } g.globalAlpha = 1;
       g.fillStyle = '#4a3a2a'; for (const x of [8, 64, 120]) g.fillRect(x - 1, y + bh / 2 - 1, 2, 2); }
-  }) });
+  };
+  const deckMat = lam({ map: canvasTex(128, 128, deckPaint) });
+  // ---- a loaded pallet is ONE mesh (late-game playtest 2026-12-26). Every drum was four draw calls and every bag six, so a row of full
+  // racking came to 1.200 a frame, four times the street. All skins sit on one sheet, and a pallet's geometry (wood, drums or bags) is
+  // built once per load and shared by every pallet with the same load.
+  const ATW = 1024, ATH = 2048, INGS = Object.keys(ING_COL), BLS = econ.BLENDS.map((b) => b.id); // sheet: drum sides (256 x 128), lids (128 x 128), bag tops (256 x 192), bag sides (64 x 32), plain colours, the deck
+  const cell = { side: (k) => [(k % 4) * 256, (k >> 2) * 128, 256, 128], lid: (k) => [(k % 8) * 128, 512 + (k >> 3) * 128, 128, 128], bag: (k) => [(k % 4) * 256, 768 + (k >> 2) * 192, 256, 192], bagS: (k) => [(k % 16) * 64, 1536, 64, 32], col: (k) => [k * 32, 1568, 32, 32], deck: () => [0, 1600, 128, 128] };
+  let palMat = null;
+  function sheet() {
+    if (palMat) return palMat;
+    const put = (g, [x, y, w, h], f) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(g, w, h); g.restore(); }, flat = (c) => (g, w, h) => { g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(0, 0, w, h); };
+    const t = canvasTex(ATW, ATH, (g) => {
+      INGS.forEach((id, k) => { const P = vatPaint(id); put(g, cell.side(k), P.side); put(g, cell.lid(k), P.top); put(g, cell.col(k), flat(P.col)); });
+      BLS.forEach((id, k) => { const P = bagPaint(id); put(g, cell.bag(k), P.top); put(g, cell.bagS(k), P.side); });
+      put(g, cell.col(30), flat(0x9a7444)); put(g, cell.col(31), flat(0x8a6438)); put(g, cell.deck(), deckPaint);
+    });
+    return (palMat = lam({ map: t }));
+  }
+  const loadGeos = new Map(), pm4 = new THREE.Matrix4(), pq = new THREE.Quaternion(), pe = new THREE.Euler(), pv = new THREE.Vector3(), pone = new THREE.Vector3(1, 1, 1), pp = new THREE.Vector3(), pn = new THREE.Vector3();
+  const drumGeo = () => geo('drumO', () => new THREE.CylinderGeometry(0.275, 0.265, 0.82, 16, 1, true)), plidGeo = () => geo('lidO', () => { const g = new THREE.CylinderGeometry(0.287, 0.287, 0.05, 16); g.groups = g.groups.slice(0, 2); return g; });
+  function loadGeo(load, ry = 0) { // the pallet with this load, in its own space; ry: how the pallet itself is turned, so the labels still read from the door side
+    const V = load && load.vats, B = load && load.bags, k = `${ry ? 1 : 0}${V ? 'v' + V.join() : B ? 'b' + B.join() : ''}`; if (loadGeos.has(k)) return loadGeos.get(k);
+    const pos = [], nor = [], uv = [];
+    const add = (g, x, y, z, turn, cells) => { // cells: one sheet cell per material group (or one for all of it)
+      const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, ix = g.index, gr = Array.isArray(cells[0]) ? g.groups : [{ start: 0, count: ix.count }], cs = Array.isArray(cells[0]) ? cells : [cells];
+      pm4.compose(pv.set(x, y, z), pq.setFromEuler(pe.set(0, turn, 0)), pone);
+      gr.forEach((q, gi) => { const [cx, cy, cw, ch] = cs[gi]; for (let i = q.start; i < q.start + q.count; i++) { const v = ix.getX(i);
+        pp.fromBufferAttribute(P, v).applyMatrix4(pm4); pn.fromBufferAttribute(N, v).applyQuaternion(pq); pos.push(pp.x, pp.y, pp.z); nor.push(pn.x, pn.y, pn.z);
+        uv.push((cx + 1 + U.getX(v) * (cw - 2)) / ATW, 1 - (cy + 1 + (1 - U.getY(v)) * (ch - 2)) / ATH); } });
+    };
+    add(geo('deck', () => new THREE.BoxGeometry(1.2, 0.045, 1.0)), 0, 0.125, 0, 0, cell.deck());
+    for (const z of [-0.44, 0, 0.44]) add(geo('stringer', () => new THREE.BoxGeometry(1.2, 0.085, 0.1)), 0, 0.06, z, 0, cell.col(30));
+    add(geo('pbase', () => new THREE.BoxGeometry(1.2, 0.02, 1.0)), 0, 0.012, 0, 0, cell.col(31));
+    if (V) V.forEach((id, i) => { const n = Math.max(0, INGS.indexOf(id)), x = i % 2 ? 0.29 : -0.29, z = i < 2 ? -0.25 : 0.25, t = -ry + (i - 1.5) * 0.12 + LID_TURN; add(drumGeo(), x, 0.56, z, t, cell.side(n)); add(plidGeo(), x, 0.995, z, t, [cell.col(n), cell.lid(n)]); });
+    if (B) B.forEach((id, i) => { const n = Math.max(0, BLS.indexOf(id)), u = i % 2 ? 0.285 : -0.285, w = (i >> 1) % 2 ? 0.225 : -0.225, y = 0.24 + (i >> 2) * 0.182, s = cell.bagS(n); add(bagGeo(), ry ? w * 1.02 : u, y, ry ? u * 0.96 : w, -ry + ((i * 7) % 5 - 2) * 0.03, [s, s, cell.bag(n), s, s, s]); });
+    const g = new THREE.BufferGeometry(); for (const [n, a, d] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), d));
+    g.computeBoundingSphere(); loadGeos.set(k, g); return g;
+  }
+  const loadMesh = (load, ry) => { const m = new THREE.Mesh(loadGeo(load, ry), sheet()); m.castShadow = true; return m; };
   const wrapMat = new THREE.MeshPhongMaterial({ color: 0xe8f2f6, transparent: true, opacity: 0.3, shininess: 140, specular: 0xffffff, depthWrite: false });
-  const places = []; // {g, vats[4], bags[8], wrapV, wrapB, spot, level, shed}
+  const places = []; // {g, m (the pallet with its load), wrapV, wrapB, spot, level, shed}
   const outline = canvasTex(64, 64, (g) => { g.clearRect(0, 0, 64, 64); g.strokeStyle = '#f2b21a'; g.lineWidth = 5; g.strokeRect(3, 3, 58, 58); });
   const marks = new THREE.Group(); scene.add(marks); const hallMarks = new THREE.Group(); scene.add(hallMarks); const tentMarks = new THREE.Group(); scene.add(tentMarks);
   function addSpot(sp, zone) {
@@ -159,16 +204,10 @@ export function createProductie(deps) {
     sp.sol = solid(sp.x - (sp.ry ? 0.5 : 0.6), sp.x + (sp.ry ? 0.5 : 0.6), sp.z - (sp.ry ? 0.6 : 0.5), sp.z + (sp.ry ? 0.6 : 0.5)); sp.sol.off = true;
     for (let lv = 0; lv < sp.levels; lv++) {
       const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); g.rotation.y = sp.ry; g.visible = false; scene.add(g);
-      const deck = new THREE.Mesh(geo('deck', () => new THREE.BoxGeometry(1.2, 0.045, 1.0)), deckMat); deck.position.y = 0.125; deck.castShadow = true; g.add(deck);
-      for (const z of [-0.44, 0, 0.44]) { const st = new THREE.Mesh(geo('stringer', () => new THREE.BoxGeometry(1.2, 0.085, 0.1)), mt(0x9a7444)); st.position.set(0, 0.06, z); g.add(st); }
-      const base = new THREE.Mesh(geo('pbase', () => new THREE.BoxGeometry(1.2, 0.02, 1.0)), mt(0x8a6438)); base.position.y = 0.012; g.add(base);
+      const m = loadMesh(null, sp.ry); g.add(m);
       const wrapV = new THREE.Mesh(geo('wrapV', () => new THREE.BoxGeometry(1.17, 0.62, 1.07)), wrapMat); wrapV.position.y = 0.5; wrapV.visible = false; g.add(wrapV); // stretch film round a full pallet
       const wrapB = new THREE.Mesh(geo('wrapB', () => new THREE.BoxGeometry(1.16, 0.4, 0.98)), wrapMat); wrapB.position.y = 0.35; wrapB.visible = false; wrapB.rotation.y = -sp.ry; g.add(wrapB);
-      const vats = [], bags = [];
-      for (let k = 0; k < 4; k++) { const v = makeVat('paprika'); v.position.set(k % 2 ? 0.29 : -0.29, 0.15, k < 2 ? -0.25 : 0.25); v.rotation.y = -sp.ry + (k - 1.5) * 0.12 + LID_TURN; g.add(v); vats.push(v); }
-      for (let k = 0; k < 8; k++) { const b = makeBag('kip'); const u = k % 2 ? 0.285 : -0.285, w2 = (k >> 1) % 2 ? 0.225 : -0.225, y = 0.24 + (k >> 2) * 0.182; if (sp.ry) b.position.set(w2 * 1.02, y, u * 0.96); else b.position.set(u, y, w2);
-        b.rotation.y = -sp.ry + ((k * 7) % 5 - 2) * 0.03; /* the label reads from the door side */ g.add(b); bags.push(b); }
-      places.push({ g, vats, bags, wrapV, wrapB, spot: sp, level: lv, shed, zone, load: null });
+      places.push({ g, m, wrapV, wrapB, spot: sp, level: lv, shed, zone, load: null });
     }
   }
   SHED_SPOTS.forEach((s) => addSpot(s, 'shed')); HALL_SPOTS.forEach((s) => addSpot(s, 'hall')); FEED_SPOTS.forEach((s) => addSpot(s, 'feed')); addSpot(OUT_SPOT, 'out'); UIT_SPOTS.forEach((s) => addSpot(s, 'uit')); TENT_SPOTS.forEach((s) => addSpot(s, 'tent'));
@@ -199,6 +238,7 @@ export function createProductie(deps) {
     spare = vats.length;
     const bags = []; for (const bl of econ.BLENDS) { const kg = econ.blendOf(bl.id).kg; for (let k = 0; k < Math.ceil(kg / BAG_KG - 0.01); k++) bags.push(bl.id); }
     const made = Math.floor((p.out + 0.01) / BAG_KG), shipped = hall ? Math.max(0, (p.ship || 0) - transit) * 8 : made;
+    if (gone) bags.splice(0, gone * 8);
     for (let k = 0; k < Math.min(made, shipped); k++) bags.push(b.id);
     const outBags = hall ? Array.from({ length: Math.max(0, Math.min(8, made - (p.ship || 0) * 8)) }, () => b.id) : [];
     const s = `${vats.join()}|${bags.join()}|${hall}|${tent}|${feed.join()}|${outBags.length}`;
@@ -224,8 +264,7 @@ export function createProductie(deps) {
       const under = pl.level ? places.find((x) => x.spot === pl.spot && x.level === 0).load : null;
       pl.g.position.y = under ? (under.vats ? 1.06 : 0.16 + Math.ceil(under.bags.length / 4) * 0.182) : 0;
       pl.wrapV.visible = !!(l.vats && l.vats.length === 4) && pl.zone !== 'feed'; pl.wrapB.visible = !!(l.bags && l.bags.length === 8) && pl.zone !== 'out';
-      pl.vats.forEach((v, k) => { v.visible = !!(l.vats && l.vats[k]); if (v.visible) v.userData.set(l.vats[k]); });
-      pl.bags.forEach((bg, k) => { bg.visible = !!(l.bags && l.bags[k]); if (bg.visible) bg.userData.set(l.bags[k]); });
+      pl.m.geometry = loadGeo(l, pl.spot.ry);
     }
     for (const sp of ALL_SPOTS) sp.sol.off = !places.some((x) => x.spot === sp && x.g.visible);
     hallMarks.visible = hall; tentMarks.visible = tent;
@@ -247,15 +286,13 @@ export function createProductie(deps) {
     const k = load ? (load.vats ? 'v' + load.vats.join() : 'b' + load.bags.join()) : '';
     if (d && d.k === k) return; if (!d && !load) return;
     if (!d) {
-      d = g.userData.dress = { k: '', vats: [], bags: [] }; if (g.userData.load) g.userData.load.visible = false; if (g.userData.wrap) g.userData.wrap.visible = false;
-      for (let i = 0; i < 4; i++) { const v = makeVat('paprika'); v.position.set(i % 2 ? 0.29 : -0.29, 0.15, i < 2 ? -0.25 : 0.25); v.rotation.y = (i - 1.5) * 0.12 + LID_TURN; g.add(v); d.vats.push(v); }
-      for (let i = 0; i < 8; i++) { const b = makeBag('kip'); b.position.set(i % 2 ? 0.285 : -0.285, 0.24 + (i >> 2) * 0.182, (i >> 1) % 2 ? 0.225 : -0.225); b.rotation.y = ((i * 7) % 5 - 2) * 0.03; g.add(b); d.bags.push(b); }
+      for (const c of g.children) c.visible = false; // the plain pallet and its coloured block
+      d = g.userData.dress = { k: '', m: loadMesh(null, 0) }; g.add(d.m);
       d.wrapV = new THREE.Mesh(geo('wrapV', () => new THREE.BoxGeometry(1.17, 0.62, 1.07)), wrapMat); d.wrapV.position.y = 0.5; g.add(d.wrapV);
       d.wrapB = new THREE.Mesh(geo('wrapB', () => new THREE.BoxGeometry(1.16, 0.4, 0.98)), wrapMat); d.wrapB.position.y = 0.35; g.add(d.wrapB);
     }
     d.k = k; const v = load && load.vats, b = load && load.bags;
-    d.vats.forEach((m, i) => { m.visible = !!(v && v[i]); if (m.visible) m.userData.set(v[i]); });
-    d.bags.forEach((m, i) => { m.visible = !!(b && b[i]); if (m.visible) m.userData.set(b[i]); });
+    d.m.geometry = loadGeo(load, 0);
     d.wrapV.visible = !!(v && v.length === 4); d.wrapB.visible = !!(b && b.length === 8);
   }
 
@@ -504,22 +541,35 @@ export function createProductie(deps) {
       out.push({ key: `vat${spots.indexOf(sp)}`, prod: 'vat', carry: hall ? 'kar' : 'vat', kind: 'vat', area, far: true, x: s.x, z: s.z, fx: sp.x, fz: sp.z, h: top.level ? 'mid' : 'floor', grab: true,
         onGrab: () => { const b = blend(econ.ensure().order), need = b.mix ? Object.keys(b.mix) : []; const vs = (top.load && top.load.vats) || []; /* another Naknik may have emptied this spot since the list was built */ carryVat = vs.slice().reverse().find((v) => need.includes(v)) || vs[vs.length - 1] || 'paprika'; P().vat += VAT_KG; if (hall) P().feed = Math.max(0, (P().feed || 0) - 1); sig = ''; return ING_COL[carryVat]; } }); }
     out.push({ key: 'menger', prod: 'mixer', kind: 'machine', area, far: true, x: pa.x, z: pa.z, fx: pa.x, fz: pa.z - 1, h: 'pour', pour: true, ty: t.ty, onPour: () => { P().mix += VAT_KG; } });
-    if (p.mix >= BAG_KG && p.sc < T - 0.01) out.push({ key: 'schep', prod: 'scoop', carry: 'emmer', kind: 'machine', area, far: true, x: sa.x, z: sa.z, fx: MX, fz: sa.z, h: 'mid', grab: true, onGrab: () => { const q = P(); q.mix = Math.max(0, q.mix - BAG_KG); q.sc += BAG_KG; return 0xd0742a; } });
+    if (p.mix >= BAG_KG && p.sc < T - 0.01) out.push({ key: 'schep', prod: 'scoop', carry: 'emmer', kind: 'machine', area, far: true, x: sa.x, z: sa.z, fx: MX, fz: sa.z, h: 'mid', grab: true, onGrab: (W) => { const q = P(), n = Math.max(1, Math.min(lot(), Math.floor(q.mix / BAG_KG))); W.lot = n; q.mix = Math.max(0, q.mix - BAG_KG * n); q.sc += BAG_KG * n; return 0xd0742a; } });
     if (machine()) {
-      out.push({ key: 'trechter', prod: 'hopper', kind: 'machine', area, far: true, x: PX - 1.05, z: PZ + 0.55, fx: PX, fz: PZ + 0.55, h: 'pour', pour: true, ty: 1.1, onPour: () => { P().belt++; const f = beltBags.find((x) => x.t < 0); if (f) f.t = 0; } });
-      if (p.belt >= 1) out.push({ key: 'band', prod: 'belt', carry: 'zak', kind: 'machine', area, far: true, x: PX - 0.95, z: PZ - 0.9, fx: PX, fz: PZ - 0.9, h: 'mid', grab: true, onGrab: () => { const q = P(); q.belt = Math.max(0, q.belt - 1); return 0x2a5aa8; } });
+      out.push({ key: 'trechter', prod: 'hopper', kind: 'machine', area, far: true, x: PX - 1.05, z: PZ + 0.55, fx: PX, fz: PZ + 0.55, h: 'pour', pour: true, ty: 1.1, onPour: (m) => { const W = m && m.userData.work, n = (W && W.lot) || 1; P().belt += n; let k = 0; for (const f of beltBags) if (f.t < 0 && !f.w && k < n) f.w = 0.01 + k++ * 0.9; } }); // they drop onto the belt one after the other
+      if (p.belt >= 1) out.push({ key: 'band', prod: 'belt', carry: lot() > 1 ? 'karB' : 'zak', kind: 'machine', area, far: true, x: PX - 0.95, z: PZ - 0.9, fx: PX, fz: PZ - 0.9, h: 'mid', grab: true, onGrab: (W) => { const q = P(), n = Math.max(1, Math.min(lot(), Math.floor(q.belt))); W.lot = n; karBags = n; q.belt = Math.max(0, q.belt - n); return 0x2a5aa8; } });
     } else out.push({ key: 'inpak', prod: 'pack', kind: 'machine', area, far: true, x: PX - 0.95, z: PZ, fx: PX, fz: PZ, h: 'mid' });
     const os = outSpot(), s = standAt(os), top = topOf(os);
-    out.push({ key: 'uit', prod: 'out', kind: 'pile', area, far: true, x: s.x, z: s.z, fx: os.x, fz: os.z, h: top && top.level ? 'mid' : 'floor', onDrop: () => { P().out += BAG_KG; sig = ''; } });
+    out.push({ key: 'uit', prod: 'out', kind: 'pile', area, far: true, x: s.x, z: s.z, fx: os.x, fz: os.z, h: top && top.level ? 'mid' : 'floor', onDrop: (m) => { const W = m && m.userData.work, n = (machine() && W && W.lot) || 1; if (W) W.lot = 0; P().out += BAG_KG * n; sig = ''; } });
     if (hall) { // hauling: a wrapped pallet on the hand pallet truck, from the shed or the tent to the hall floor or the racking
       const srcs = [...SHED_SPOTS, ...TENT_SPOTS].filter((sp) => { const tp = topOf(sp); return tp && tp.g.visible && tp.load.vats && tp.load.vats.length === 4 && tp.level === 0 && places.filter((x) => x.spot === sp && x.load).length === 1; });
-      srcs.slice(0, 6).forEach((sp) => { const st = standAt(sp), sd = sp.zone === 'tent' ? 0.5 : 0; out.push({ key: `haulA${ALL_SPOTS.indexOf(sp)}`, prod: 'haulA', carry: 'jack', kind: 'pallet', area, far: true, x: st.x - (sp.zone === 'tent' ? 0 : 0.5), z: st.z - sd, fx: sp.x, fz: sp.z, h: 'mid', grab: true, onGrab: () => { haulIds = topOf(sp) ? topOf(sp).load.vats.slice() : []; return ING_COL[haulIds[0]]; } }); });
+      srcs.slice(0, 6).forEach((sp) => { const st = standAt(sp), sd = sp.zone === 'tent' ? 0.5 : 0; out.push({ key: `haulA${ALL_SPOTS.indexOf(sp)}`, prod: 'haulA', carry: 'jack', kind: 'pallet', area, far: true, x: st.x - (sp.zone === 'tent' ? 0 : 0.5), z: st.z - sd, fx: sp.x, fz: sp.z, h: 'mid', grab: true, onGrab: () => { const t = topOf(sp); haulIds = (t && t.load.vats) || []; /* bags may stand here by now, or nothing */ return ING_COL[haulIds[0]] ?? null; } }); });
       const bays = loods.bays || [], n = loods.ensure().racks;
       for (let i = 1; i < Math.min(n, 7); i++) { const f = bays[i].front; out.push({ key: `haulB${i}`, prod: 'haulB', kind: 'rack', area, far: true, x: f.x, z: f.z + 1.75, fx: f.x, fz: f.z, h: 'mid' }); }
       HALL_SPOTS.forEach((sp, i) => { const st = standAt(sp); out.push({ key: `haulH${i}`, prod: 'haulB', kind: 'pallet', area, far: true, x: st.x, z: st.z - 0.6, fx: sp.x, fz: sp.z, h: 'mid' }); });
     }
     return out;
   }
+  // where the line's own three stand in De Hal (js/naknikwork.js dealPosts): between the vaten and the feed point, at the hopper, by the UIT pallet
+  function linePosts() {
+    if (!state.table || !inHall() || !lineBusy() || deps.away()) return [];
+    const p = pourAt(), f = standAt(FEED_SPOTS[0]), o = standAt(OUT_SPOT), m = machine();
+    return [{ role: 'tip', x: (p.x + f.x) / 2, z: (p.z + f.z) / 2 + 0.3, fx: MX, fz: MZ }, { role: 'feed', x: PX - 1.7, z: PZ + (m ? 1.0 : 0.6), fx: PX, fz: PZ }, { role: 'stack', x: o.x - 0.6, z: (o.z + PZ - 0.9) / 2, fx: PX, fz: PZ - 0.9 }];
+  }
+  const bagSpots = () => ALL_SPOTS.filter((sp) => sp !== OUT_SPOT && (inHall() ? sp.zone === 'uit' || sp.zone === 'hall' : sp.zone === 'shed')).filter((sp) => { const t = topOf(sp); return t && t.load.bags; });
+  // pallets of blend the koerier's truck has taken today (js/goederen.js): off the floor and the racking, though the kilos count until tonight
+  let gone = 0;
+  const setGone = (n) => { if (n !== gone) { gone = n; sig = ''; } };
+  // bags a man moves in one go: one at the kuipmenger, up to four on a steekwagen when the batch runs into tonnes, or the line would never
+  // get through it in a day (late-game playtest 2026-12-26: 2.256 kg to do, 75 kg packed)
+  const lot = () => (machine() ? Math.max(1, Math.min(4, Math.ceil(target() / 800))) : 1);
   const lineBusy = () => state.table && P().out < target() - 0.01;
 
   // ================================================================== per frame
@@ -573,10 +623,10 @@ export function createProductie(deps) {
     const surf = mixers[0].userData.surf; surf.position.y += (0.22 + Math.min(1, p.mix / 30) * 0.6 - surf.position.y) * Math.min(1, dt * 3);
     for (const g of gauges) { g.scale.y = 0.08 + 0.92 * k; }
     // bags riding the belt north, waiting at the end until someone takes them
-    if (mc) { let wait = 0; for (const x of beltBags) { if (x.t < 0) { x.b.visible = false; continue; } x.t += dt * 0.5; const z = Math.max(-1.0 + wait * 0.42, 0.0 - x.t); if (z <= -1.0 + wait * 0.42 + 0.001) wait++; x.b.visible = true; x.b.position.z = z; }
+    if (mc) { let wait = 0; for (const x of beltBags) { if (x.w && (x.w -= dt) <= 0) { x.w = 0; x.t = 0; } if (x.t < 0) { x.b.visible = false; continue; } x.t += dt * 0.5; const z = Math.max(-1.0 + wait * 0.42, 0.0 - x.t); if (z <= -1.0 + wait * 0.42 + 0.001) wait++; x.b.visible = true; x.b.position.z = z; }
       const shownBags = beltBags.filter((x) => x.t >= 0).length; if (shownBags > Math.max(0, Math.ceil(p.belt))) { const done = beltBags.filter((x) => x.t >= 0).sort((a, b) => b.t - a.t)[0]; if (done) done.t = -1; } }
     for (let i = streams.length - 1; i >= 0; i--) { const s = streams[i]; s.t -= dt; s.m.material.opacity = 0.85 * Math.min(1, s.t / 0.3); if (s.t <= 0) { scene.remove(s.m); s.m.material.dispose(); streams.splice(i, 1); } }
     if (hold) held.position.y = 1.0 + Math.sin(performance.now() * 0.008) * 0.012;
   }
-  return { SITE, SITE_DEF, setSite, footprint, standPts, lineSols: () => ({ mixer: mixSol, pack: [packSol, machSol] }), inHall, scoopAt, rackLoads: () => rackQ, dressPallet, setHaul: (ids) => { haulIds = ids && ids.length ? ids.slice() : []; }, makeBag, floorKg, jobs, FEED_SPOTS, OUT_SPOT, UIT_SPOTS, update, stations, carry, helpKg, target, lineBusy, layout, state: P, tier, places, holding: () => hold, liftVat, tipVat, fillBag, stackBag, vatSpots, outSpot, standAt, TIER, pourAt, SHED_SPOTS };
+  return { SITE, SITE_DEF, setSite, footprint, standPts, lineSols: () => ({ mixer: mixSol, pack: [packSol, machSol] }), inHall, scoopAt, rackLoads: () => rackQ, dressPallet, setHaul: (ids, bags) => { if (bags) haulBags = bags.slice(); else haulIds = ids && ids.length ? ids.slice() : []; }, linePosts, setGone, bagSpots, makeBag, floorKg, jobs, FEED_SPOTS, OUT_SPOT, UIT_SPOTS, update, stations, carry, helpKg, target, lineBusy, layout, state: P, tier, places, holding: () => hold, liftVat, tipVat, fillBag, stackBag, vatSpots, outSpot, standAt, TIER, pourAt, SHED_SPOTS };
 }

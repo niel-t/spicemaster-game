@@ -2725,7 +2725,7 @@ function crewLeave(name) { const c = crew.ensure(), i = c.findIndex((m) => m.nam
 function letGo(i) { // the Uitzendbureau's 'Let go' (js/sollicitanten.js): a local's buurt takes it badly; anybody else only goes to make room for a waiting local
   const m = crew.ensure()[i]; if (!m || m.temp || !crewLeave(m.name)) return false;
   if (!m.local) toast(`${m.name.toUpperCase()} GOES HOME`, 'One spoon less in the drawer. There is a place free at the table.', 3);
-  else { brep.fired(m.local, m.name); toast(`${m.name.toUpperCase()} GOES HOME`, `Back to the ${brep.BUURTEN.find((b) => b.id === m.local).name}, where everybody has heard already: -15 standing there.`, 4); }
+  else { brep.fired(m.local, m.name); toast(`${m.name.toUpperCase()} GOES HOME`, `Back to ${brep.the(m.local)}, where everybody has heard already: -15 standing there.`, 4); }
   updateObjective(); writeSave(); return true;
 }
 function onHire(c) { // a candidate from the Uitzendbureau signs: he becomes crew and walks in
@@ -4337,7 +4337,7 @@ function tick(ts) {
   if (isPaused()) { engines.silence(); clock.getDelta(); rafLast = ts || 0;
     const pk = `${innerWidth}x${innerHeight}@${renderer.getPixelRatio()}|${post.mode}`, now = performance.now();
     if (!warmHold && (pk !== pauseKey || now - pauseDrew > 1000)) { post.render(scene, camera); pauseKey = pk; pauseDrew = now; }
-    balloons.sync(scene, camera); requestAnimationFrame(tick); return; }
+    balloons.sync(scene, camera); return; }
   pauseKey = '';
   // (the drive is part of this world now: js/rit.js runs below, with everything else)
   if (state.step !== lastStep) { lastStep = state.step; writeSave(); }
@@ -4433,7 +4433,7 @@ function tick(ts) {
       if (L < 0.15 && via === u.target) { u.walking = false; n.rotation.y = Math.atan2(u.face[0] - n.position.x, u.face[1] - n.position.z); }
       else { d.normalize(); n.position.addScaledVector(d, Math.min(L, 2.6 * dt)); n.rotation.y = Math.atan2(d.x, d.z); }
       animate(n, u.walking ? 2.6 : 0, dt);
-    } else if (work.update(n, dt, crew.napping(i))) { // low mood: back at the table, asleep against the sacks
+    } else if (nakStep(n, dt, i)) { // low mood: back at the table, asleep against the sacks
       u.body.rotation.x = -0.5; u.phase += dt;
       if (Math.sin(u.phase * 0.7) > 0.995 && !(u.bubble && u.bubble.visible)) personBubble(n, 'Zzz...', '#a9c46a');
     }
@@ -4587,8 +4587,17 @@ function tick(ts) {
   if (lucht) { lucht.update(camera, dt); lucht.mesh.rotation.y = sunYaw; } sunYaw *= Math.exp(-dt / 45); // (js/naad.js) a sun turned with the network drifts back over a minute
   if (!warmHold && !(state.step === 'title' && titleCity && titleCity.ready && (++titleSkip % 20))) { rootCull.begin(); post.sun = sun.intensity; try { post.render(scene, camera); } finally { rootCull.end(); } } // off-screen roots skip the render (js/rootcull.js)
   balloons.sync(state.step === 'title' ? null : scene, camera);
-  requestAnimationFrame(tick);
 }
+// (late-game playtest 2026-12-26) the next frame is asked for before this one runs, and an error in a frame costs that frame, not the
+// game: tick() used to ask at its very end, so one bad grab by a Naknik froze everything until a reload. The picture is still drawn, and
+// each error is reported once, so the tests and the console see it.
+const frameOops = new Set();
+function nakStep(n, dt, i) { try { return work.update(n, dt, crew.napping(i)); } catch (e) { oops(e); work.reset(n); return false; } } // his errand went wrong: back to his place, the others go on
+function loop(ts) {
+  requestAnimationFrame(loop);
+  try { tick(ts); } catch (e) { oops(e); try { if (!warmHold) post.render(scene, camera); } catch (e2) { oops(e2); } }
+}
+function oops(e) { const k = String((e && e.stack) || e).slice(0, 300); if (frameOops.has(k)) return; if (frameOops.size < 50) frameOops.add(k); setTimeout(() => { throw e; }); }
 camPos.copy(player.position).add(new THREE.Vector3(0, CAM_H[0], CAM_H[1])); camLook.copy(player.position);
 updateObjective();
 const rivalIn = (id) => { const i = kroonStraat && kroon && kroon.on() ? kroon.distOf(id) : null; return !!(i && kroonStraat.mode(i)); }; // the challenger's men are in the joints of the district they push or hold (js/kroonstraat.js)
@@ -4748,7 +4757,7 @@ contracten = createContracten({ state, econ, rank: rankNow, addMoney: mny('verko
 // the Naknikim at work around the shed, the hall and the tent (js/naknikwork.js)
 // where the kruidenketels stood (2026-12-06): the weeg- en zeefhoek in the old döner corner, and one by the shed door in De Hal
 const weegzeef = createWeegZeef({ scene, solid, spots: [{ x: -13.0, z: -8.4, ry: 0, area: 'shed', on: () => state.table && state.sold.has('doner') }, { x: -1.7, z: loods.hallAt[1] + loods.HALL.z1 - 0.85, ry: Math.PI / 2, area: 'hall', on: () => loods.has('hal') }] });
-work = createNaknikWork({ gear: weegzeef, jarRun: () => !potjes || potjes.running(), jarJob: (n) => (potjes ? potjes.jarJob(n) : null), carry: { ...prod.carry, ...(potjes ? potjes.carry : {}) }, lineBusy: () => prod.lineBusy(), pace: (n) => { const m = crew.info(naknikim.indexOf(n)); return m ? { speed: 0.79 + 0.07 * m.tempo, rest: 1.6 - 0.2 * m.ethic } : null; }, scene, solids, solid, animate, list: () => naknikim, frozen: (n) => (state.inDialogue || state.inPC) && n.position.distanceTo(player.position) < 2.6,
+work = createNaknikWork({ gear: weegzeef, jarRun: () => !potjes || potjes.running(), jarJob: (n) => (potjes ? potjes.jarJob(n) : null), linePosts: () => prod.linePosts(), truckIn: () => !!(goederen && goederen.busyIn()), carry: { ...prod.carry, ...(potjes ? potjes.carry : {}) }, lineBusy: () => prod.lineBusy(), pace: (n) => { const m = crew.info(naknikim.indexOf(n)); return m ? { speed: 0.79 + 0.07 * m.tempo, rest: 1.6 - 0.2 * m.ethic } : null; }, scene, solids, solid, animate, list: () => naknikim, frozen: (n) => (state.inDialogue || state.inPC) && n.position.distanceTo(player.position) < 2.6,
   rooms: () => { const r = [{ x0: WH.x0, x1: WH.x1, z0: WH.z0, z1: WH.z1 }, ...loods.workRooms()], a = goederen && goederen.apron(); if (a) r.push(a); return r; }, // (the pavement too, while a truck unloads at the shed)
   stations: () => {
     const out = [...loods.workStations(), ...prod.stations(), ...(goederen ? goederen.stations() : [])], shelfY = 1.16, shelfZ = WH.z0 + 1.35;
@@ -5099,9 +5108,10 @@ henk = createHenk({ THREE, scene, player, state, econ, box, cyl, lam, canvasTex,
   buurt: () => buurt, bills: () => bills, stock: () => econ.stockTotal(), ready: () => state.step === 'free' && !tutorial.active(), tip: (k) => tips.show(k), save: () => writeSave() });
 goederen = createGoederen({ THREE, scene, player, state, econ, klok, kit, lam, signTex, canvasTex, solid, addInteract, toast, beep, addMoney: mny('overig', 'auto'), dialogue, phone: () => phone, save: () => writeSave(),
   naknik: () => state.naknik | 0, hal: () => !!(loods && loods.has('hal')), inHall: () => !!(loods && loods.inside()), front: { x: -3.0, z: RC - 4 }, dock: { x: 11, z: -26.6 },
-  openDoor: () => { if (shutterTarget < 1) openShutter(); }, setHaul: (ids) => prod.setHaul(ids),
+  openDoor: () => { if (shutterTarget < 1) openShutter(); }, setHaul: (ids, bags) => prod.setHaul(ids, bags), gone: (n) => prod.setGone(n), shelf: () => prod.layout(),
   haulSpots: (k, hall) => { // where the Naknikim wheel the truck's pallets to (inbound) or fetch them from (outbound)
     const st = (sp) => { const a = prod.standAt(sp); return { x: a.x, z: a.z, fx: sp.x, fz: sp.z }; }, L = loods.ensure(), bays = loods.bays;
+    if (k === 'out') { const B = prod.bagSpots(); if (B.length) return B.map(st); } // where blue bags stand now
     if (hall) { if (k === 'out') return [...prod.UIT_SPOTS.map(st), st(prod.OUT_SPOT)];
       const r = []; for (let i = 1; i < Math.min(L.racks, 7); i++) { const f = bays[i].front; r.push({ x: f.x, z: f.z + 1.75, fx: f.x, fz: f.z }); } return r.length ? r : prod.FEED_SPOTS.map(st); }
     if (k === 'out') return prod.SHED_SPOTS.slice(3).map(st);
@@ -5600,4 +5610,4 @@ await bootStep(90, 'Warming up the grill…');
 try { if (aeroWorld) aeroWorld.tick(0); await post.warm(scene, camera); const sh = sun.castShadow; sun.castShadow = !sh; await post.warm(scene, camera); sun.castShadow = sh; } catch (e) { console.warn('shader warm-up skipped', e); }
 bootReady = true;
 bootDone();
-tick();
+loop();

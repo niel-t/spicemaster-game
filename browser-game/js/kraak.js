@@ -41,7 +41,12 @@ export const JOBS = {
 export const STAKES = JOBS.veiling.stakes, stakesOf = (j) => (JOBS[j] || JOBS.veiling).stakes;
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-export const payout = (st, crates, job) => { const S = stakesOf(job)[st]; return Math.round(S.pays * Math.min(S.crates, crates) / S.crates / 1000) * 1000; };
+// (late-game playtest 2026-12-26) the table grows with his bank: with W 12 million "Alles of niks" for W 1 million was pocket money. f is 1 up
+// to W 4 million, then half a step per W 2 million, 5 at most. What he puts in goes x f, but what comes on top only pays back 2 for 1: the
+// bigger the stake, the thinner the margin. Klein stays Klein. The plan keeps its own f (p.f).
+export const growOf = (money) => Math.max(1, Math.min(5, Math.floor((money || 0) / 2e6) / 2));
+export const grown = (id, s, f = 1) => (!s || id === 'klein' || !(f > 1) ? s : { ...s, pay: s.pay * f, pays: s.pays + (f - 1) * s.pay * 2 });
+export const payout = (st, crates, job, f = 1) => { const S = grown(st, stakesOf(job)[st], f); return Math.round(S.pays * Math.min(S.crates, crates) / S.crates / 1000) * 1000; };
 
 // deps: state, econ, addMoney(n), toast, save, crew() (js/crew.js), season() (a season of De Kroon runs), joints() -> [{ id, name }] the Lampas
 //   joints he can break into, choice, dialogue, tools() -> { bag, shoes, nv }, enter(id, heist), blocked() -> why not today | null, truckGo(done) -> why not |
@@ -58,7 +63,7 @@ export function createKraak(deps) {
   const done = (j) => { const k = S(); return j === 'veiling' ? k.n > 0 : j === 'bank' ? !!k.bank : !!k.doek; }; // the museum: only once great-great-grandfather is out
   const jobId = () => { const k = S(); return k.plan ? k.plan.job || 'veiling' : ['veiling', 'bank', 'museum'].find((j) => !done(j)) || (k.lastJob === 'veiling' ? 'bank' : 'veiling'); };
   const JB = () => JOBS[jobId()], again = () => done(jobId()) || (jobId() === 'museum' && S().mus > 0), gapD = () => (again() ? KRAAK.gap : KRAAK.next), units = (J, n) => J.unit[n === 1 ? 0 : 1];
-  const stakesNow = (J) => Object.fromEntries(Object.entries(J.stakes).filter(([, s]) => !s.after || done('museum')));
+  const stakesNow = (J) => Object.fromEntries(Object.entries(J.stakes).filter(([, s]) => !s.after || done('museum')).map(([id, s]) => [id, grown(id, s, growOf(state.money))]));
   const open = () => { const k = S(); return !!k && !deps.running() && (!!k.plan || !k.n || (!deps.season() && day() - k.last >= gapD())); };
   const plan = () => { const k = S(); return k && k.plan; };
   const crewAll = () => deps.crew().ensure().filter((m) => !m.temp);
@@ -67,12 +72,12 @@ export function createKraak(deps) {
   const need = () => Math.min(2, crewAll().filter((m) => !m.away).length);
 
   function stake(st) {
-    const k = S(), J = k && JB(), s = J && stakesNow(J)[st]; if (!s || !k || k.plan || !open()) return;
+    const k = S(), J = k && JB(), s = J && stakesNow(J)[st], f = growOf(state.money); if (!s || !k || k.plan || !open()) return;
     if (state.money < s.pay) { deps.toast('DE GROTE KRAAK', `Kevin: "${fmt(s.pay)}, boss. In cash. You are ${fmt(s.pay - state.money)} short."`, 3.5); return; }
     deps.closePC(); deps.choice('Kevin', `"${s.name}: you put in <b>${fmt(s.pay)}</b>. ${s.crates} ${J.loot}, together worth <b>${fmt(s.pays)}</b>.${J === JOBS.museum ? ' And great-great-grandfather. He is not for sale.' : ''} About ${s.guards} guards. The money is gone tonight, boss, whatever happens: the buyers want to see it first."`, [`Put in ${fmt(s.pay)}`, 'Not yet'], (i) => {
       if (i !== 0 || S().plan || state.money < s.pay) { deps.openPlan(); return; }
       deps.addMoney(-s.pay); const best = crewAll().filter((m) => !m.away).sort((a, b) => callsOf(b) - callsOf(a) || b.mood - a.mood), P = ['uitkijk', 'sjouwer'];
-      k.plan = { job: jobId(), st, paid: s.pay, day: day(), crew: [0, 1].map((n) => ({ name: best[n] ? best[n].name : '', post: P[n] })), prep: { plan: 0, truck: 0 }, joint: null };
+      k.plan = { job: jobId(), st, f, paid: s.pay, day: day(), crew: [0, 1].map((n) => ({ name: best[n] ? best[n].name : '', post: P[n] })), prep: { plan: 0, truck: 0 }, joint: null };
       const L = deps.joints(); if (L.length) k.plan.joint = L[hash(`kraak#${k.n}#${day()}`) % L.length].id;
       deps.save(); deps.toast('THE MONEY IS ON THE TABLE', `Kevin draws ${J.draws} on the Plannenbord. Prepare for a day or two, or go tonight.`, 4); deps.openPlan(); });
   }
@@ -112,7 +117,7 @@ export function createKraak(deps) {
     deps.flee({ n: p.out.n, cars: JB().stakes[p.st].cars, far: p.st === 'alles' }, (g) => { const q = plan(); if (!q || !q.out) return; const o = q.out; if (!g) return; delete q.out; settle({ crates: g.n, loud: true, died: false, crew: o.crew, road: g, inside: o.n }); });
   }
   function settle(res) {
-    const k = S(), p = k && k.plan; if (!p) return; const id = jobId(), J = JB(), s = J.stakes[p.st], n = Math.min(s.crates, res.crates | 0), pay = payout(p.st, n, id), left = (res.crew || []).filter((c) => !c.out).map((c) => c.name);
+    const k = S(), p = k && k.plan; if (!p) return; const id = jobId(), J = JB(), s = J.stakes[p.st], n = Math.min(s.crates, res.crates | 0), pay = payout(p.st, n, id, p.f), left = (res.crew || []).filter((c) => !c.out).map((c) => c.name);
     if (pay) deps.addMoney(pay); for (const nm of left) deps.crew().jail(nm, KRAAK.bureau);
     if (deps.xp) deps.xp('sluipen', n ? 30 + (res.loud ? 0 : 20) : 8, n ? 'De Grote Kraak.' : 'De Grote Kraak went wrong. You learned something.');
     if (econ.addRep) econ.addRep(n >= s.crates ? 400 : n ? 200 : 25);
@@ -136,8 +141,8 @@ export function createKraak(deps) {
     if (!open()) return k.n ? `<div ${box}>${Head}<br><small>Kevin: "${again() ? 'They bought new locks, boss.' : J.closed} Give ${again() ? 'them' : 'me'} ${Math.max(1, gapD() - (day() - k.last))} more days${deps.season() ? ', and wait until the season is over' : ''}."</small></div>` : '';
     if (!p) return `<div ${box}>${Head}<br>${J.about} You put in your own money, take two of your Naknikim and go in at night. <b>One night, no second try. If it goes wrong, the money is gone.</b>
       <table class="list" style="margin:6px 0"><tr><th>Stake</th><th>You put in</th><th>Everything out is worth</th><th>To carry</th><th>Guards</th><th></th></tr>${Object.entries(stakesNow(J)).map(([id, s]) => `<tr><td><b>${s.name}</b></td><td>${fmt(s.pay)}</td><td><b>${fmt(s.pays)}</b></td><td>${s.crates} ${J.unit[1]}</td><td>about ${s.guards}</td><td><button ${B} data-kk="stake" data-id="${id}"${state.money < s.pay ? ' disabled' : ''}>${state.money < s.pay ? `${fmt(s.pay - state.money)} short` : 'Put it in'}</button></td></tr>`).join('')}</table>
-      <small>Every ${J.unit[0]} counts for its share. After that you get as many days as you like to prepare.</small></div>`;
-    const s = ST[p.st], free = crewAll().filter((m) => !m.away), pr = (ok, t, off, btn) => `<div style="margin:3px 0">${ok ? '<b style="color:#1d6b28">✓</b>' : '○'} ${ok ? t : off}${ok ? '' : ` ${btn}`}</div>`, why = deps.blocked();
+      ${growOf(state.money) > 1 ? '<small>Kevin: "The buyers heard what is in your bank, boss. They want to see more of it on the table."</small><br>' : ''}<small>Every ${J.unit[0]} counts for its share. After that you get as many days as you like to prepare.</small></div>`;
+    const s = grown(p.st, ST[p.st], p.f), free = crewAll().filter((m) => !m.away), pr = (ok, t, off, btn) => `<div style="margin:3px 0">${ok ? '<b style="color:#1d6b28">✓</b>' : '○'} ${ok ? t : off}${ok ? '' : ` ${btn}`}</div>`, why = deps.blocked();
     const slot = (n) => { const c = p.crew[n] || {}, m = pick(c), P = POSTS[c.post]; return `<div style="margin:4px 0"><select ${SEL} data-kksel="${n}" aria-label="Naknik ${n + 1}"><option value="">Who?</option>${free.map((x) => `<option value="${x.name}"${x.name === c.name ? ' selected' : ''}>${x.name} ${stars(x.skill)}${x.mood < 30 ? ' 😠' : ''}</option>`).join('')}</select><select ${SEL} data-kkpost="${n}" aria-label="Post ${n + 1}">${Object.entries(POSTS).map(([id, x]) => `<option value="${id}"${id === c.post ? ' selected' : ''}>${x.name}</option>`).join('')}</select><br><small>${m ? `<b>${callsOf(m)}×</b> a night${m.mood < 30 ? ' (bad mood: one less)' : ''}. ` : ''}${P ? `${(J.gold && P.gold) || P.text} Stands ${P.at}.` : ''}${c.post === 'chauffeur' && !p.prep.plan ? ` <b style="color:#a00">No use without ${J.short}: the other door is shut.</b>` : ''}</small></div>`; };
     return `<div ${box}>${Head} · <b>${s.name}</b>: ${fmt(p.paid)} in, ${s.crates} ${J.unit[1]} worth <b>${fmt(s.pays)}</b>, about ${s.guards} guards
       <div style="margin:8px 0 2px"><b>Preparing</b> <small>(one day each, you can skip both)</small>${p.st !== 'klein' && !(p.prep.plan + p.prep.truck) ? ` <small>Kevin: "${s.name}, with nothing prepared? I would not, boss. And I robbed a bakery once."</small>` : ''}</div>
