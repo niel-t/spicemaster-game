@@ -5,7 +5,7 @@
 //   at once and without a sound. Without it he sets Kevin's drill on it: DRILL seconds, and every few seconds a guard may come and listen.
 //   bewegingsmelders at the two corridor doors: run under one and a lamp comes on. With gold in your hands you can't run into that mistake
 //   the garage door on the right (37,25) has a shutter down, unless Eddy has the briefcase (the key is in it)
-// Loot order matters: the first 5 bars are the stake Klein, 8 Groot, all 12 Alles of niks (js/kraak.js); the guards likewise 10, 12, 15 (one more when the job comes back).
+// Loot order matters: the first 5 bars are the stake Klein, 8 Groot, all 12 Alles of niks (js/kraak.js), 13 Dubbel of niks; the guards 10, 12, 15, 14 (one more when the job comes back).
 import { glowSprite, puddles, STREET_FURN } from './props.js';
 
 const W = 44, H = 30, N = Math.PI, E = Math.PI / 2, Wt = -Math.PI / 2;
@@ -69,8 +69,11 @@ export default {
     [10, 13.6, 'makarov', E, 'gang', false, { route: [[3.5, 13.6, 5, E], [10.5, 13.6, 4, N]] }], [33.5, 13.6, 'makarov', N, 'gang', false, { route: [[33.5, 13.6, 14, N], [41, 13.6, 7, E]] }], [21.5, 9.5, 'makarov', 0, 'portaal', false, { route: [[17.8, 9, 12, Wt], [25.8, 9, 12, E]] }],
     [8, 5.6, 'bat', 0, 'telzaal', false, { route: [[3, 10, 5, N], [14, 5.6, 5, Wt]] }], [34.8, 7.5, 'makarov', 0, 'kluisjes', false, { route: [[34.9, 1.6, 10, N], [34.9, 10.4, 10, 0]] }], [7, 22, 'bat', 0, 'kantoor', false, { route: [[2.5, 19, 6, 0], [8.5, 22.4, 6, Wt]] }], [21, 23, 'bat', E, 'loketten', false, { route: [[13.6, 23, 6, E], [30, 23, 6, Wt]] }],
     [13.5, 1.6, 'shotgun', Wt, 'telzaal', false, { route: [[14.4, 1.6, 6, Wt], [6, 1.6, 6, E]] }], [41, 5, 'makarov', Wt, 'kluisjes', false, { route: [[41.4, 3, 11, N], [41.4, 10.4, 8, Wt]] }], [19, 27.4, 'makarov', E, 'street', false, { route: [[17, 27.4, 6, E], [24, 27.4, 6, E]] }],
-    [30.4, 19, 'shotgun', Wt, 'loketten'], [22, 5.6, 'shotgun', 0, 'kluis'], [38, 15.7, 'makarov', Wt, 'gang', false, { route: [[34.5, 16, 6, N], [41, 15.7, 6, Wt]] }]],
-  loot: [[20, 1.6], [24, 1.6], [17.7, 5.2], [8.5, 5.6], [31.5, 4.8], [17.7, 1.7], [26.2, 5.2], [41.5, 1.7], [26.2, 1.7], [22, 1.6], [1.8, 1.7], [1.8, 23.3]],
+    [30.4, 19, 'shotgun', Wt, 'loketten'], [22, 5.6, 'shotgun', 0, 'kluis'], [16.5, 13.6, 'makarov', Wt, 'gang', false, { route: [[16.5, 13.6, 8, Wt], [12.6, 16.2, 8, E]] }], [13.4, 19.4, 'bat', Wt, 'loketten', false, { route: [[13.4, 19.4, 10, Wt], [13.4, 23.2, 10, Wt]] }], [2.4, 22, 'bat', N, 'kantoor', false, { route: [[2.4, 22, 9, N], [8.5, 19, 9, 0]] }]], // 16, 17: Dubbel of niks, once the job comes back
+  // when the job comes back (HEIST.alt): the same men, other rounds, and other bars
+  alt: { rounds: { 1: [[30, 23, 7, Wt], [13.5, 19.5, 7, 0]], 3: [[2.4, 16, 8, E], [13, 13.6, 6, N]], 4: [[31, 13.6, 10, N], [27.4, 13.6, 10, N]], 6: [[2, 1.7, 8, 0], [14.4, 9.8, 7, Wt]], 7: [[41.4, 7.5, 11, N], [34.9, 7.5, 8, N]], 8: [[9.4, 19, 8, 0], [2, 23.4, 7, E]], 10: [[8, 1.7, 8, 0], [8, 10.4, 8, N]], 11: [[34.8, 4.6, 9, E], [28.7, 1.7, 9, 0]], 14: [[2.4, 22, 9, N], [8.5, 19, 9, 0]] },
+    loot: [[22, 1.6], [26.2, 1.7], [17.7, 1.7], [24, 1.6], [41.5, 10.4], [26.2, 5.2], [17.7, 5.2], [9.6, 23], [14.4, 1.7], [1.8, 10.4], [20, 1.6], [28.6, 10.4], [1.8, 1.7], [41.5, 1.7], [8.5, 5.6]] },
+  loot: [[20, 1.6], [24, 1.6], [17.7, 5.2], [8.5, 5.6], [31.5, 4.8], [17.7, 1.7], [26.2, 5.2], [41.5, 1.7], [26.2, 1.7], [22, 1.6], [1.8, 1.7], [1.8, 23.3], [14.4, 1.7], [28.6, 10.4], [41.5, 10.4]],
   text: { area: 'S108 · DE KAASLANDSCHE BANK', banner: ['DE KAASLANDSCHE BANK', 'The gold of all Kaasland. It has not moved since 1814.'], resultsTitle: 'THE BANK IS CLOSED',
     objective: 'Carry the <b>gold bars</b> to the Oofmobiel, one at a time. The vault is at the back, and there is more in the <b>counting room</b> and between the <b>safe deposit boxes</b>.', objectiveOwned: 'Drive home in the <b>Oofmobiel</b>.', objectiveCleared: 'Carry the gold out, then drive off in the <b>Oofmobiel</b>.', ownedBanner: ['NOBODY LEFT', 'Carry the gold out.'],
     resultsHint: 'Drive home.', bossDown: ['DOWN', ''],

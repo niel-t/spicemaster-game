@@ -101,7 +101,7 @@ import { createTitleCity } from './titlecity.js'; // the animated city behind th
 import { createTips } from './tips.js'; // Shooki texts a tip the first time each topic comes up
 import { createTutorial } from './tutorial.js';
 import { createGuide, lessons, GUIDE_TIPS } from './guide.js'; // Shooki's click-through tutorial cards with highlights // the first fifteen minutes: Shooki's tour of the spice trade
-import { createKraak } from './kraak.js'; import { auctionClock, goldStop } from './kroonding.js'; // De Grote Kraak: one big job with his own money on the table
+import { createKraak } from './kraak.js'; import { auctionClock, goldStop, opaDoek } from './kroonding.js'; import { LANDMARKS } from './landmarks.js'; // De Grote Kraak: one big job with his own money on the table
 import { createKroonStraat } from './kroonstraat.js'; // his vans, posters and men in the street, the crown on the Oofmobiel and the warehouse (part 2)
 import { createKroonDam } from './kroondam.js'; // the final count, a scene on the Dam (part 2)
 import { Cap, hallOf } from './kroonwie.js'; // the challengers (part 3)
@@ -2310,8 +2310,13 @@ kraak = createKraak({ state, econ, addMoney: mny('buit', 'overig'), toast, dialo
   flee: (o, done) => { if (tripOn() || mission.active) return; // the bank with the alarm on: S108 → A10 → the garage of Kevin's uncle (js/goudvlucht.js)
     oofDrive.start({ van: garage.stats(), from: 'De Kaaslandsche Bank', to: "the garage of Kevin's uncle", theme: o.far ? 'nosh' : 'sand', fromKey: 'lampas', skipStreet: true, noPay: true, goud: { n: o.n, cars: o.cars }, onDone: (res) => { clearPlayerSplats(); clock.getDelta(); done(res.goud || null); writeSave(); updateObjective(); } }); },
   truckGo: (done, T) => { if (tripOn() || mission.active) return 'Finish what you are doing first.'; if (wijk && wijk.active) return 'Go home first: the trip starts from there.'; if (econ.today().plan === 'raid') return `Today is a raid day: the van is out. ${econ.NEXT_DAY}`; if (!econ.canDrive()) return `Today's delivery run is done, and this truck takes a whole trip. ${econ.NEXT_DAY}`; return kapingGo({ f: T.spec, truck: T.truck, n: -1, done }); } });
-let goudStop = null;
-function hangClock() { if (!goudStop && state.kraak && state.kraak.bar) { goudStop = goldStop(THREE); goudStop.position.set(WH.doorX0 + 0.35, 0.12, WH.z1 + 0.4); goudStop.rotation.y = 0.5; wh.add(goudStop); } if (kraakKlok || !(state.kraak && state.kraak.clock)) return; kraakKlok = auctionClock(THREE, canvasTex); kraakKlok.position.set(-6.5, 2.2, WH.z0 + 0.2); wh.add(kraakKlok); } // the trophy: the auction clock on the back wall of the warehouse
+let goudStop = null, opaHangt = null;
+function hangClock() {
+  if (!opaHangt && state.kraak && state.kraak.doek) { // the museum's: above the mixing table, facing whoever stands at it
+    LANDMARKS.rijks.opa = false; opaHangt = opaDoek(THREE, canvasTex); opaHangt.position.set(mixTable.position.x, 2.75, mixTable.position.z - 0.95); wh.add(opaHangt);
+    addInteract({ obj: opaHangt, pos: () => opaHangt.position, r: 2.4, enabled: () => state.step === 'free' && !mission.active && !!(state.kraak && state.kraak.doek), label: () => 'Great-great-grandfather', act: () => toast('EDUARD, THE FIRST EDDY', kraak.opaLine(), 4) });
+  }
+  if (!goudStop && state.kraak && state.kraak.bar) { goudStop = goldStop(THREE); goudStop.position.set(WH.doorX0 + 0.35, 0.12, WH.z1 + 0.4); goudStop.rotation.y = 0.5; wh.add(goudStop); } if (kraakKlok || !(state.kraak && state.kraak.clock)) return; kraakKlok = auctionClock(THREE, canvasTex); kraakKlok.position.set(-6.5, 2.2, WH.z0 + 0.2); wh.add(kraakKlok); } // the trophy: the auction clock on the back wall of the warehouse
 function paintVan(c) { oof.traverse((o) => { if (o.userData && o.userData.paint) o.userData.paint.color.setHex(c); }); }
 const pcHidden = ['tender', 'potjes', 'inkoop', 'rep', 'bills', 'krant', 'beurs', 'meng', 'rapport', 'jobs', 'ideas', 'werk', 'garage', 'plan', 'woning', 'loods']; // need the mixing table first
 function pcPrograms() {
@@ -3801,6 +3806,7 @@ function updateTegenzet() {
 const streetQuiet = (soft) => !(state.step !== 'free' || state.inPC || state.inDialogue || choiceOpen || mission.active || tripOn() || isPaused() || (fiets && fiets.current) || (ochtend && (ochtend.pending || ochtend.isOpen())) || !calmOK(soft ? 'tip' : 'meet') || (top10 && (top10.isOpen() || top10.pending)) || econ.siegeDue() || (verhaal && (verhaal.isOpen() || verhaal.ending())) || (phone && phone.isOpen) || (hub && hub.isOpen()));
 function updateKroon() {
   if (!kroon) return; hangClock(); if (kraak && kraak.due() && !kroon.due() && !(kroonDam && kroonDam.active()) && streetQuiet()) { kraak.tell(); return; } // De Grote Kraak: Kevin on the street, once
+  if (kraak && kraak.paDue() && player.position.x > WH.x0 && player.position.x < WH.x1 && player.position.z > WH.z0 && player.position.z < WH.z1 && streetQuiet()) { kraak.paScene(!!(freddy && freddy.back())); return; } // De Grote Kraak, the museum: Pa sees the painting
   kroon.update(); const w = kroon.due(); if (!w || kroon.isOpen()) return;
   if (!streetQuiet(w === 'end')) return;
   if (w === 'end' && kroonDam && !kroonDam.active() && !kroon.ensure().end.dam) { const E = kroon.ensure().end; kroonDam.play(E, () => { E.dam = 1; if (kroonStraat) kroonStraat.recrown(); kroon.show(); }); return; } // first the notary on the Dam, then the card

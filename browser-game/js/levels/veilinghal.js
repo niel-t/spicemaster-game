@@ -3,7 +3,7 @@
 // they stop for a guard (he wears the yellow tag) but not for Eddy, who gets shoved aside with a lot of noise.
 //   grid 44 x 30: building x1-42 z1-24, front wall row 25, street z26-29
 //   the front door is on the left. The dock door on the right (36,25) has a shutter down, unless Eddy has the floor plan (opts.heist.plan)
-// Loot order matters: the first 9 crates are the stake Klein, all 14 are Groot (js/mission.js enter, HEIST.lootN); the guards likewise.
+// Loot order matters: the first 9 crates are the stake Klein, 14 are Groot, all 18 Alles of niks (js/mission.js enter, HEIST.lootN); the guards likewise.
 import { glowSprite, puddles, STREET_FURN } from './props.js';
 
 const W = 44, H = 30, N = Math.PI, E = Math.PI / 2, Wt = -Math.PI / 2;
@@ -64,8 +64,12 @@ export default {
   spawns: [[33, 27.4, 'makarov', Wt, 'street', false, { route: [[19, 27.4, 4, N], [40, 27.4, 5, N]] }], [8, 19.6, 'bat', 0, 'ontvangst', false, { route: [[10.4, 19.6, 6, N], [2.4, 19.6, 6, N]] }], [34, 21, 'makarov', 0, 'laaddok', false, { route: [[33.6, 20.4, 3, 0], [36.5, 23.4, 3, N]] }],
     [10, 17.5, 'makarov', E, 'hal', false, { route: [[8.5, 17.5, 4, E], [30, 17.5, 5, N]] }], [30, 7.5, 'makarov', Wt, 'hal', false, { route: [[34, 7.5, 5, 0], [11, 7.5, 5, 0]] }], [21, 2.2, 'makarov', 0, 'koelcel', false, { route: [[15.4, 4.6, 5, E], [27.2, 4.6, 5, Wt]] }], [7, 4.6, 'bat', 0, 'kantoor', false, { route: [[2, 4.4, 5, E], [10.5, 4.4, 5, Wt]] }], [35.5, 4, 'bat', 0, 'kas', false, { route: [[31.4, 4.5, 5, N], [41, 2, 5, 0]] }],
     [20, 12.5, 'bat', E, 'hal', false, { route: [[9, 12.5, 4, E], [34, 12.5, 4, Wt]] }], [27.5, 20.2, 'bat', Wt, 'tribune', false, { route: [[17.5, 20.2, 4, E], [28.5, 20.2, 7, N]] }], [26.5, 1.6, 'shotgun', Wt, 'koelcel', false, { route: [[20.7, 1.6, 6, Wt], [27, 1.6, 6, 0]] }], [4.3, 13, 'makarov', E, 'hal', false, { route: [[4.3, 16.8, 6, N], [4.3, 8, 6, 0]] }],
-    [28.5, 24, 'makarov', Wt, 'tribune'], [12, 27.4, 'makarov', E, 'street', false, { route: [[16, 27.4, 6, E], [24, 27.4, 6, E]] }]],
-  loot: [[14.6, 1.6], [18.5, 1.6], [23.5, 1.6], [28.4, 1.6], [1.6, 1.6], [11.6, 1.7], [31.6, 1.6], [42.3, 1.7], [21.2, 4.6], [21.5, 12.5], [11.6, 10.4], [35.5, 1.6], [30.6, 10.4], [21, 23.9]],
+    [28.5, 24, 'makarov', Wt, 'tribune'], [12, 27.4, 'makarov', E, 'street', false, { route: [[16, 27.4, 6, E], [24, 27.4, 6, E]] }],
+    [41.4, 13, 'makarov', Wt, 'hal', false, { route: [[41.4, 16.6, 7, N], [41.4, 9, 7, 0]] }], [10.4, 2, 'bat', 0, 'kantoor', false, { route: [[7, 2.4, 7, 0], [11, 2, 7, 0]] }], [36, 22.8, 'bat', Wt, 'laaddok', false, { route: [[35.4, 23.4, 7, N], [38, 19.6, 7, 0]] }]], // 15, 16, 17: Alles of niks, once the job comes back
+  // when the job comes back (HEIST.alt): the same men, other rounds, and the saffron stands somewhere else
+  alt: { rounds: { 1: [[2.4, 23, 8, 0], [10.4, 19.6, 6, Wt]], 3: [[41, 17.5, 6, N], [22, 17.5, 7, N]], 4: [[3, 7.5, 6, 0], [24, 7.5, 6, 0]], 5: [[14.6, 1.6, 8, 0], [21, 4.7, 6, 0]], 6: [[11, 1.8, 7, 0], [2, 4.6, 7, E]], 7: [[41, 4.6, 7, Wt], [36, 1.6, 6, 0]], 8: [[21, 10, 7, Wt], [13, 12.6, 7, N]], 9: [[13, 24, 8, N], [28.5, 20.2, 7, 0]], 10: [[27.4, 2, 9, 0], [21, 1.6, 7, 0]], 11: [[1.7, 8.6, 7, E], [1.7, 16.6, 7, E]], 12: [[30, 23.9, 9, 0], [28.4, 23.9, 8, 0]] },
+    loot: [[27.4, 1.6], [23.5, 1.6], [30.6, 14.4], [41.6, 1.7], [11.6, 1.7], [11.6, 14.4], [21.2, 4.6], [1.6, 1.6], [31.6, 1.6], [14.6, 4.6], [30.6, 10.4], [12.6, 23.9], [28.4, 4.6], [30.4, 19.7], [11.6, 10.4], [41.6, 4.7], [18.5, 1.6], [1.7, 19.7]] },
+  loot: [[14.6, 1.6], [18.5, 1.6], [23.5, 1.6], [28.4, 1.6], [1.6, 1.6], [11.6, 1.7], [31.6, 1.6], [42.3, 1.7], [21.2, 4.6], [21.5, 12.5], [11.6, 10.4], [35.5, 1.6], [30.6, 10.4], [21, 23.9], [41.6, 4.7], [2, 4.6], [30.4, 19.7], [30.6, 14.4]],
   text: { area: 'AALSMEER · DE KRUIDENVEILING', banner: ['DE KRUIDENVEILING', 'Aalsmeer. Tomorrow at six they sell the saffron. Not all of it.'], resultsTitle: 'KRUIDENVEILING CLOSED',
     objective: 'Carry the <b>saffron crates</b> to the Oofmobiel: cold store, office and greenhouse, all at the back. The <b>flower trains</b> hide you, and they do not stop for you.', objectiveOwned: 'Drive home in the <b>Oofmobiel</b>.', objectiveCleared: 'Carry the saffron out, then drive home in the <b>Oofmobiel</b>.', ownedBanner: ['NOBODY LEFT', 'Carry the saffron out.'],
     resultsHint: 'Drive home.', bossDown: ['DOWN', ''],
