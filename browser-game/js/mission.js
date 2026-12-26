@@ -81,13 +81,11 @@ import warehouse from './levels/warehouse.js'; // the spice war: defend Eddy & Z
 import { NOSHGEY } from './levels/noshgey.js';
 import { ABDAVISSIES } from './levels/docks.js';
 import { poolSuspend, poolResume } from './lightpool.js';
-// Kruidenkoning Kemal's men stand in the joints of the district he pushes or holds (js/kroon.js; ctx.gang in main.js): purple tracksuits and gold caps
-const KEMAL = { faction: 'ZAANDAMMERS', factionName: 'Zaandammers', foeCap: 0xffd24a,
-  foeLooks: [{ front: '#5a2468', shirt: 0x5a2468, pants: 0x241a2a }, { front: '#ffd24a', shirt: 0xffd24a, pants: 0x5a2468 }, { front: '#f2efe6', shirt: 0xf2efe6, pants: 0x5a2468 }, { front: '#7a3a8c', shirt: 0x7a3a8c, pants: 0x1a1a22 }],
-  alertLines: ['Voor de koning!', 'Hé! Dit is Kemals tent!', 'Daar heb je Eddy Junior!', 'Zaandam! Zaandam!', 'Pak hem! De baas betaalt per blauwe plek!', 'Niet op de paprika schieten!', 'Bel Kemal! Nee, eerst schieten!'] };
-const SIEGE_LOOKS = { noshgey: NOSHGEY, abdavissies: ABDAVISSIES, kemal: KEMAL }; // a rival siege dresses the attackers in that faction's colours
+import { KROONHALLEN } from './levels/kroonhallen.js'; import { WIE, isKroon } from './kroonwie.js'; import { lookOf } from './buurtfolk.js'; // De Kroon van Kaasland: the challengers and their own halls
+// the challenger's men stand in the joints of the district they push or hold (js/kroon.js; ctx.gang in main.js), in their own colours (js/kroonwie.js)
+const SIEGE_LOOKS = { noshgey: NOSHGEY, abdavissies: ABDAVISSIES, ...Object.fromEntries(Object.values(WIE).map((c) => [c.id, c.gang])) }; // a rival siege dresses the attackers in that faction's colours
 
-export const LEVELS = { blokaashal, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara };
+export const LEVELS = { blokaashal, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara, ...KROONHALLEN };
 
 export function initMission(ctx) {
   const { THREE, scene, camera, player, state, box, cyl, lam, makePerson, animate, toast, beep, addMoney,
@@ -501,7 +499,7 @@ export function initMission(ctx) {
   // boss hp (gameplay audit R5): guns now do 1-4 a hit and a shell is capped, so a boss lasts about 6-15 s against a mid-tier gun (CZ, .357, pump)
   // instead of 0.3-2 s. gen = a level's own boss by its LV.foeHp (was 2/3/4); the named bosses by FOE_TYPES key (was 7, 6, 5, 5, 5, 10, 4).
   // Melee, thrown knives and doors hit a boss for their old share x (new hp / old hp), so a bat still takes him in the same number of swings.
-  const BOSS_HP = { gen: { 1: 25, 2: 30, 3: 35 }, rasalgara: 40, gerrit: 36, abdavis: 30, goeroe: 30, janvankaas: 30, lowie: 35, zeegaal: 20 };
+  const BOSS_HP = { gen: { 1: 25, 2: 30, 3: 35 }, rasalgara: 40, gerrit: 36, abdavis: 30, goeroe: 30, janvankaas: 30, lowie: 35, zeegaal: 20, kemal: 40, noot: 24, muskaat: 24, zeegaalfin: 34 };
   // grade and pay (gameplay audit R7): the combo used to multiply a kill by up to x8, so only chain-rushing scored (16 kills one by one: a D).
   // Now a chain adds +COMBO.step per kill up to x COMBO.max, and the results add fixed bonuses per Lampas in the level (N):
   // accuracy (nothing below acc[0], the full acc[2] x N at acc[1]; no shots fired counts as full), no hits taken (clean x N, a third less per hit),
@@ -585,14 +583,16 @@ export function initMission(ctx) {
     if (Array.isArray(state.spekbuurtLootTaken) && !state.lootTaken.spekbuurt) state.lootTaken.spekbuurt = state.spekbuurtLootTaken.slice();
     if (state.owned.spekbuurt) state.spekbuurt = true;
   }
-  const ownsLevel = (id) => !!(state.owned && state.owned[id]);
+  let hallWon = null; // a challenger's hall (def.hall, js/levels/kroonhallen.js) is won for the season, never owned: it stays out of the save
+  const ownsLevel = (id) => (LEVELS[id] && LEVELS[id].hall ? hallWon === id : !!(state.owned && state.owned[id]));
   const gangOf = (id) => { const g = ownsLevel(id) && ctx.gang ? ctx.gang(id) : null; return g && SIEGE_LOOKS[g] ? g : null; }; // another crew in a joint Eddy already owns (De Kroon van Kaasland)
   function setOwned(id, on = true) {
+    if (LEVELS[id] && LEVELS[id].hall) { hallWon = on ? id : null; return; }
     migrateLevels(); if (on) state.owned[id] = true; else delete state.owned[id];
     if (id === 'spekbuurt') state.spekbuurt = on;
     if (ctx.onOwned) ctx.onOwned(id);
   }
-  function setLootTaken(id, list) { state.lootTaken[id] = list; if (id === 'spekbuurt') state.spekbuurtLootTaken = list.slice(); }
+  function setLootTaken(id, list) { if (LEVELS[id] && LEVELS[id].hall) return; state.lootTaken[id] = list; if (id === 'spekbuurt') state.spekbuurtLootTaken = list.slice(); }
   migrateKit();
   for (const c in CAL) state.pool[c] = Math.min(capOf(c), state.pool[c] | 0);
   const P = { slot: 1, held: null, hp: EASY.hp, maxhp: EASY.hp, armor: 0, invT: 0, lastHurt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, cause: '', vx: 0, vz: 0, last: new THREE.Vector3(), rl: null, sprint: false, stepT: 0, guns: [null, null], melee: null, useBat: false, lastGun: 2 };
@@ -942,6 +942,27 @@ export function initMission(ctx) {
       disarm: ['Je pistool... is van mij.', 'Pols. Draaien. Klaar.', 'Dat hoort hier niet.'],
       down: ['STEVEN ZEEGAAL IS DOWN', 'Direct-to-video. Again.'],
     },
+    // the challengers in their own halls (js/levels/kroonhallen.js); a look with ps2 is the one from js/kroonwie.js
+    kemal: {
+      name: 'KRUIDENKONING KEMAL', ps2: WIE.kemal.looks[0], hp: 6, speed: 0.8, dodge: 0.12, mass: 3.0, score: 7000, look: { head: { skin: 0xd8a880, hair: '#1a1210' }, scale: 1.08 },
+      alert: ['Wie laat er een klant binnen zonder kar?!', 'Eddy junior! In MIJN Cash & Carry!', 'Er is er maar één, jongen. En die zit hier.', 'Heb je een klantenpas? Nee? Dan niet!'],
+      hurt: ['Mijn trainingspak!', 'Au! Ik ben de koning!', 'Dat komt op je bon!', 'Mijn goeie arm!'], dodgeSay: ['Mis, jongen.', 'Zaandamse benen.'], disarm: ['Die was in de aanbieding!'], down: ['KRUIDENKONING KEMAL IS DOWN', 'The throne was a garden chair.'],
+    },
+    noot: {
+      name: 'NOOT NOOTMUSKAAT', ps2: WIE.noot.looks[0], hp: 5, speed: 0.95, dodge: 0.25, mass: 2.4, score: 4500, look: { head: { skin: 0xe8b898, hair: '#6a3a1a' }, scale: 1.04 },
+      alert: ['Mijn kant! MIJN KANT!', 'Heeft Muskaat jou gestuurd?', 'Je staat op mijn helft, vriend.', 'Eindelijk iemand die ik wel mag slaan.'],
+      hurt: ['Zeg tegen Muskaat dat het geen pijn deed!', 'Au! Doe mijn broer ook even!', 'Dit is zijn schuld!'], dodgeSay: ['Rotterdams tempo.', 'Mis!'], disarm: ['Die was van ons vader. Van MIJ dus!'], down: ['NOOT IS DOWN', 'Muskaat felt nothing. He says.'],
+    },
+    muskaat: {
+      name: 'MUSKAAT NOOTMUSKAAT', ps2: WIE.noot.looks[1], hp: 5, speed: 0.95, dodge: 0.25, mass: 2.4, score: 4500, look: { head: { skin: 0xe8b898, hair: '#6a3a1a' }, scale: 1.04 },
+      alert: ['Van de tape af! VAN DE TAPE AF!', 'Heeft Noot jou binnengelaten?', 'Verkeerde kant, vriend. Echt heel verkeerd.', 'Ik ben de knappe. Onthoud dat.'],
+      hurt: ['Niet in het gezicht! Dat is van ons allebei!', 'Au! Dit had Noot moeten zijn!', 'Ik ben de jongste!'], dodgeSay: ['Te laat!', 'Zo ontwijk ik mijn broer ook.'], disarm: ['Hé! Geleend is geleend!'], down: ['MUSKAAT IS DOWN', 'Noot is already measuring his office.'],
+    },
+    zeegaalfin: { // the same Steven as in the Bitterbalbuurt cellar, on his own set and with more to lose
+      name: 'STEVEN ZEEGAAL', ps2: 'zeegaal', hp: 5, speed: 0.74, dodge: 0.45, grab: true, noWeapons: true, mass: 2.6, score: 6500, look: { head: { skin: 0xe9c2a2, hair: '#0d0b0a' }, scale: 1.12 },
+      alert: ['Dit is mijn set. Mijn licht. Mijn einde.', 'In het script... win ik.', 'Je komt... zonder afspraak. In een tempel.', 'Actie.'],
+      hurt: ['Cut.', 'Dat gaat eruit in de montage.', 'Ik voelde niets. Weer niet.', 'Mijn staart...'], dodgeSay: ['Take twee.', 'Hmm.', 'Dat stond in het script.'], disarm: ['Rekwisiet. Van mij nu.', 'Pols. Draaien. Klaar.'], down: ['STEVEN ZEEGAAL IS DOWN', 'He says it was a stunt double.'],
+    },
     // the Blokaas break-in (2026-11-28): Hans and Conny run the hall day and night. Unarmed; being seen is the danger, not a fight
     hans: {
       name: 'HANS BLOKAAS', hp: 1, harmless: true, speed: 0.8, dodge: 0, mass: 1.3, score: 0,
@@ -1051,7 +1072,7 @@ export function initMission(ctx) {
       ? { skin, hair: '#d8c080', brow: '#a89060', hairLine: 80, sideLine: 116, backLine: 150, mouth: 'smile', glasses: true, iris: '#3a5a7a', ...(bl.head || {}) }
       : { skin, hair: ['#2a2a2a', '#d8c080', '#7a5a30', '#1a1a1a'][i % 4], brow: '#3a2a1a', hairLine: i % 3 === 0 ? 40 : 96, sideLine: 120, backLine: 150, mouth: 'smile', iris: '#3a3a3a', ...(def.foeHead ? def.foeHead(i) : {}) };
     const shirt = boss ? (bl.shirt ?? 0xf2efe6) : look.shirt;
-    const p = FT ? makePerson({ ...FT.look, skin: FT.look.head.skin, ps2: FT.ps2 && LOOKS[FT.ps2] }) : makePerson({ head, ballcap: opt && 'cap' in opt ? opt.cap : boss && bl.cap !== undefined ? bl.cap : i % 5 === 2 ? (def.foeCap ?? 0xff7a1a) : undefined, front: boss ? (bl.front ?? '#f2efe6') : look.front, shirt, pants: boss ? (bl.pants ?? 0xf2efe6) : look.pants, shoes: 0x111111, wrap: boss ? bl.wrap : look.wrap, belt: boss ? bl.belt : look.belt, belly: boss ? (bl.belly ?? 1.2) : (i % 3) * 0.4, skin, chain: boss || i % 4 === 1, scale: boss ? 1.08 : 1, lampas: !boss, suit: !!boss });
+    const p = FT ? makePerson({ ...FT.look, skin: FT.look.head.skin, ps2: FT.ps2 && lookOf(FT.ps2) }) : makePerson({ head, ballcap: opt && 'cap' in opt ? opt.cap : boss && bl.cap !== undefined ? bl.cap : i % 5 === 2 ? (def.foeCap ?? 0xff7a1a) : undefined, front: boss ? (bl.front ?? '#f2efe6') : look.front, shirt, pants: boss ? (bl.pants ?? 0xf2efe6) : look.pants, shoes: 0x111111, wrap: boss ? bl.wrap : look.wrap, belt: boss ? bl.belt : look.belt, belly: boss ? (bl.belly ?? 1.2) : (i % 3) * 0.4, skin, chain: boss || i % 4 === 1, scale: boss ? 1.08 : 1, lampas: !boss, suit: !!boss });
     scene.remove(p); root.add(p);
     const hand = new THREE.Group(); hand.position.set(0, -0.68, 0.05); p.userData.arms[0].add(hand);
     const laser = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 1), laserM.clone()); laser.visible = false; laser.userData.kit = true; root.add(laser);
@@ -2096,7 +2117,7 @@ export function initMission(ctx) {
   // screen hides the touch pause button, so the tablet was stuck. Now a remix retries (resetFloor re-places it), a heist never
   // retries (resetFloor keeps the bag and the alarm), and every raid but a siege can drive home from here.
   const retryOk = () => (DEF ? P.dead : !HEIST && (!!REMIX || !ownsLevel(LV.id)));
-  const homeOk = () => !DEF && (!!HEIST || !!REMIX || ownsLevel(LV.id));
+  const homeOk = () => !DEF && (!!HEIST || !!REMIX || !!LV.hall || ownsLevel(LV.id)); // a hall can wait until tomorrow
   function deadHome() {
     if (!P.dead || !M.active || DEF || !homeOk()) return;
     P.dead = false; P.hp = Math.max(1, P.maxhp); // Eddy comes round in the van: the street never sees a dead player
@@ -2159,7 +2180,7 @@ export function initMission(ctx) {
   function placeTin() {
     if (tin) { root.remove(tin.g); tin = null; }
     if (!state.tins || typeof state.tins !== 'object') state.tins = {};
-    if (!LV || DEF || state.tins[LV.id] || !LV.validateFrom) return;
+    if (!LV || DEF || LV.hall || state.tins[LV.id] || !LV.validateFrom) return;
     const r = rng32(hashStr(LV.id + '#tin')), start = L(LV.validateFrom[0], LV.validateFrom[1]), cand = [];
     for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) {
       if (!walkable(x, z) || G[z][x] !== '.') continue;
@@ -2190,7 +2211,7 @@ export function initMission(ctx) {
     banner('KRUIDENBLIK FOUND', `One of Dad's old spice tins, with Wilders rolled up inside. +W ${TIN_PAY} · It goes on the rack at home.`, 3.5);
   }
   function enter(id = 'spekbuurt', opts = {}) {
-    if (M.active || !LEVELS[id]) return;
+    if (M.active || !LEVELS[id]) return; hallWon = null;
     const inStreet = opts.inStreet && !opts.heist && !opts.defend ? opts.inStreet : null;
     closeInv(); // (in the street too: a blink as the door goes, it covers the moment the joint's shaders compile)
     const fl0 = opts.defend ? (SIEGE_LOOKS[opts.defend.looks] ? opts.defend.looks : null) : opts.visit || opts.heist ? null : gangOf(id), fresh = !LV || LV.id !== id || (LV.looksKey || null) !== fl0, tx = LEVELS[id].text || {};
@@ -2199,7 +2220,7 @@ export function initMission(ctx) {
     transit.go(() => {
       const fl = fl0;
       if (!LV || LV.id !== id || (LV.looksKey || null) !== fl) { buildLevel(fl ? { ...LEVELS[id], foeLooks: SIEGE_LOOKS[fl].foeLooks, foeCap: SIEGE_LOOKS[fl].foeCap, faction: SIEGE_LOOKS[fl].faction, factionName: SIEGE_LOOKS[fl].factionName, ...(SIEGE_LOOKS[fl].alertLines && !opts.defend ? { alertLines: SIEGE_LOOKS[fl].alertLines } : {}), looksKey: fl } : LEVELS[id]); }
-      HEIST = opts.heist || null; DEF = opts.defend || null; VISIT = visit; JOINT = opts.joint || (ctx.joint ? ctx.joint(id) : null); ONFOOT = (!!opts.onFoot || !!VISIT) && !HEIST && !DEF; STREET = inStreet; outer.visible = !STREET;
+      HEIST = opts.heist || null; DEF = opts.defend || null; VISIT = visit; JOINT = opts.joint || LV.joint || (ctx.joint ? ctx.joint(id) : null); ONFOOT = (!!opts.onFoot || !!VISIT) && !HEIST && !DEF; STREET = inStreet; outer.visible = !STREET;
       if (STREET) { STREET.p0 = player.position.clone(); STREET.r0 = player.rotation.y; } if (STREET) STREET.d = STREET.apply({ x0: OX, x1: OX + W, z0: Z0, z1: Math.max(LV.bounds[3], 0) + 2.5, door: { x: OX + LV.start[0], z: 0 } }); // walked up from the open world: no van pulling up
       REMIX = DEF || VISIT ? null : HEIST ? rollRemix({ seed: hashStr(`${id}#heist#${opts.heist.day || 0}`), mod: 'nacht' }) : opts.remix && ownsLevel(id) ? rollRemix(opts.remix) : null;
       TOD = !HEIST && !DEF && ctx.tod ? ctx.tod() : null; CROWD = !VISIT && TOD && !(REMIX && REMIX.daily) && state.step === 'free' ? rollCrowd(id, TOD) : null;
@@ -2639,7 +2660,7 @@ export function initMission(ctx) {
     Object.assign(state.lastRaid, { grade: gr, score: R.score, pay, daily: !!(REMIX && REMIX.daily) }); // pay: the market-day summary shows raid income apart (gameplay audit G3)
     if (ctx.onEvent) ctx.onEvent('results', { grade: gr, kills: R.kills, shots: R.shots, taken: R.taken, time: R.time, par });
     const CH = [['S', 'S GRADE'], ['melee', 'NO GUNS FIRED'], ['par', `UNDER ${Math.floor(par / 60)}:${String(par % 60).padStart(2, '0')}`], ['clean', 'NO HITS TAKEN']];
-    const chLine = CH.map(([k, t]) => `<span style="color:${ch[k] ? '#ffd36b' : bs.stars[k] ? '#9a8a60' : '#555'}">${ch[k] || bs.stars[k] ? '★' : '☆'} ${t}</span>`).join(' &nbsp; ') + ` &nbsp; <span style="color:${R.tin ? '#e8a33d' : state.tins && state.tins[LV.id] ? '#9a8a60' : '#555'}">${state.tins && state.tins[LV.id] ? '◆' : '◇'} ${state.tins && state.tins[LV.id] ? 'KRUIDENBLIK' : 'HIDDEN TIN'}</span>`;
+    const chLine = CH.map(([k, t]) => `<span style="color:${ch[k] ? '#ffd36b' : bs.stars[k] ? '#9a8a60' : '#555'}">${ch[k] || bs.stars[k] ? '★' : '☆'} ${t}</span>`).join(' &nbsp; ') + (LV.hall ? '' : ` &nbsp; <span style="color:${R.tin ? '#e8a33d' : state.tins && state.tins[LV.id] ? '#9a8a60' : '#555'}">${state.tins && state.tins[LV.id] ? '◆' : '◇'} ${state.tins && state.tins[LV.id] ? 'KRUIDENBLIK' : 'HIDDEN TIN'}</span>`);
     const t = Math.floor(R.time), acc = R.shots ? Math.round(accF * 100) + '%' : '—'; // shots that hit someone (a shotgun shell counts once)
     showScreen(`<div class="logo2">${REMIX ? (REMIX.daily ? 'DAILY CHALLENGE DONE' : REMIX.retake ? `${LV.text.area.split('·').pop().trim()} IS YOURS AGAIN` : 'REMIX CLEARED') : LV.text.resultsTitle}</div><div class="cols"><div class="stats">KILLS<b>${R.kills}</b><br>EXECUTIONS<b>${R.execs}</b><br>HEADSHOTS<b>${R.heads}</b><br>BEST COMBO<b>${R.maxCombo}×</b><br>ACCURACY<b>${acc}</b><br>WINDOWS BROKEN<b>${R.glass}</b><br>HITS TAKEN<b>${R.taken}</b><br>TIME<b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></div><div class="stats">KILLS &amp; COMBOS<b>W ${base.toLocaleString('nl-NL')}</b><br>${B.map(([k, v, w]) => `${k} <span style="color:#c9ae86">${v}</span><b style="color:${w ? '#b9d46e' : '#6a6a5a'}">+W ${w.toLocaleString('nl-NL')}</b>`).join('<br>')}<br>SCORE<b>W ${R.score.toLocaleString('nl-NL')}${isBest ? ' <span style="color:#f08a3c">NEW BEST</span>' : ''}</b><br>${REMIX ? `${REMIX.daily ? 'DAILY' : 'REMIX'}<b>${REMIX.m.name} · x${REMIX.m.pay}</b><br>` : ''}WILDERS EARNED<b style="color:#ffd36b">+W ${pay.toLocaleString('nl-NL')}</b></div></div><div class="grade">${gr}</div><div class="hint" style="font-size:16px;letter-spacing:1px">${chLine}${newStar ? ' &nbsp; <span style="color:#f08a3c">NEW STAR</span>' : ''}</div><div class="hint">${remixHint()}</div><div class="btn" data-act="continue">CONTINUE · ${glyph('E')}</div>`);
     sfx('cash'); addMoney(pay); commitKit(); hud(); // the pill now reads what the results paid, not the kill score from before the bonuses (pt14 s2 #8)
@@ -3378,7 +3399,7 @@ let STREET = null; // STREET: the raid is fought in the district street itself (
   introEl.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-skip]')) { e.preventDefault(); e.stopPropagation(); skipIntro(); } });
   const BOSS_SVG = '<svg viewBox="0 0 46 46"><circle cx="23" cy="17" r="8.5" fill="rgba(0,0,0,.75)"/><path d="M7 46c1-11 7-16 16-16s15 5 16 16z" fill="rgba(0,0,0,.75)"/><text x="23" y="21" text-anchor="middle" font-size="11" font-weight="900" fill="#fff" font-family="Rubik,Arial">?</text></svg>';
   function introCard(id, compact) {
-    const I = INTROS[id], C = CREWS[LV.looksKey === 'kemal' ? 'kemal' : I.crew]; introEl.style.setProperty('--crew', C.col);
+    const I = INTROS[id], C = CREWS[isKroon(LV.looksKey) ? LV.looksKey : I.crew]; introEl.style.setProperty('--crew', C.col);
     const sub = REMIX ? `${REMIX.retake ? 'RETAKE' : REMIX.daily ? 'DAILY CHALLENGE' : 'REMIX'} · ${REMIX.m.name}` : I.area || C.area;
     introEl.innerHTML = `<div class="tag">DOSSIER · ${C.name.toUpperCase()}</div><div class="nm">${LV.text.banner[0]}</div><div class="ar">${sub}</div>` +
       `<div class="boss">${BOSS_SVG}<div><b>${I.boss}</b><span>${I.role}</span></div></div>` +

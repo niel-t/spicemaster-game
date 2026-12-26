@@ -3,7 +3,7 @@
 // stands by their shop door, turns to Eddy when he comes near and has a few things to say. On a closing day (the weekday
 // from js/kaasweer.js) the shopkeeper stays home. Some of them know things: Fatima the barber calls tomorrow's weather,
 // Annie the baker watches the kaneel price, Ravi counts the days.
-import { hex01 } from './characters.js';
+import { hex01, LOOKS } from './characters.js';
 import { BIZ } from './buurt.js';
 
 const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -12,6 +12,9 @@ export const mk = (o) => ({ tex: 512, skin: hex01(o.skin), hair: o.hair == null 
   ...(o.hat ? { hat: o.hat, hatC: hex01(o.hatC ?? 0x1a1a1a) } : {}), ...(o.watch ? { watch: 1 } : {}), ...(o.heels ? { heels: 1 } : {}), ...(o.skirt != null ? { skirt: hex01(o.skirt) } : {}), ...(o.robe ? { robe: o.robe } : {}),
   shirt: hex01(o.shirt), jacket: hex01(o.jacket ?? o.shirt), pants: hex01(o.pants), shoes: hex01(o.shoes ?? 0x1a1410), tee: 1,
   shirtPaint: { shirt: rgb(o.shirt), pants: rgb(o.pants), skin: rgb(o.under ?? o.skin), belt: rgb(o.belt ?? 0x1a1410), vDepth: o.v ?? 1.4, chain: !!o.chain, sleeves: o.sleeves || 'long', buttons: !!o.buttons, ...(o.skirt != null ? { skirt: rgb(o.skirt) } : {}) } });
+
+const looks = new Map();
+export const lookOf = (l) => (typeof l === 'string' ? LOOKS[l] : looks.get(l) || (looks.set(l, mk(l)), looks.get(l))); // js/kroonwie.js: a spec for mk(), or the name of a look that exists
 
 // biz: the shop they belong to; at: where along the shop front they stand (0 = left corner, 1 = right); scale: height
 export const KEEPERS = [
