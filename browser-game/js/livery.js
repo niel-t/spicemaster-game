@@ -4,6 +4,7 @@
 //   'eddys'  the rebrand once Kipkruidenkwartier is Eddy's: Eddy's, a chili-pepper spice logo, a red-to-yellow swoosh
 //   'shooki' Shooki Koerier on the Kangoo: green swoosh, a parcel with speed lines
 //   BIZ      small Kaasland businesses some street vans and estates carry
+import { WIE } from './kroonwie.js'; // the challengers' colours
 const cache = {};
 
 // ---- logos (drawn around 0,0 at a radius r)
@@ -83,7 +84,7 @@ function roofLogo(c, w, h, id) { // what the top-down cameras see: logo + wordma
   const M = h * 0.08;
   if (id === 'eddys') { c.save(); c.translate(h * 0.46, h * 0.5); chili(c, h * 0.36); c.restore(); c.textAlign = 'left'; c.lineJoin = 'round'; const s = fit(c, "EDDY'S", 'italic 900 #px "Arial Black", Arial', h * 0.52, w - h * 0.92 - M); c.lineWidth = s * 0.14; c.strokeStyle = '#1a0e0a'; c.strokeText("EDDY'S", h * 0.92, h * 0.5 + s * 0.36); c.fillStyle = '#ffc82e'; c.fillText("EDDY'S", h * 0.92, h * 0.5 + s * 0.36); return; }
   if (id === 'shooki') { c.save(); c.translate(h * 0.62, h * 0.5); parcel(c, h * 0.26); c.restore(); c.textAlign = 'left'; const s = fit(c, 'Shooki', '900 #px "Arial Black", Arial', h * 0.48, w - h * 1.05 - M); c.fillStyle = '#1f4a28'; c.fillText('Shooki', h * 1.05, h * 0.5 + s * 0.36); return; }
-  if (id === 'kemal') { c.save(); c.translate(h * 0.52, h * 0.5); kroon(c, h * 0.3); c.restore(); c.textAlign = 'left'; const s = fit(c, 'KEMAL', '900 #px "Arial Black", Arial', h * 0.5, w - h * 1.05 - M); c.fillStyle = '#ffd24a'; c.fillText('KEMAL', h * 1.0, h * 0.5 + s * 0.36); return; }
+  if (KROON[id]) { const [, , , n, logo] = KROON[id]; c.save(); c.translate(h * 0.52, h * 0.5); logo(c, h * 0.3); c.restore(); c.textAlign = 'left'; const s = fit(c, n, '900 #px "Arial Black", Arial', h * 0.5, w - h * 1.05 - M); c.fillStyle = WIE[id].gold; c.fillText(n, h * 1.0, h * 0.5 + s * 0.36); return; }
   c.save(); c.translate(h * 0.5, h * 0.5); mortar(c, h * 0.32); c.restore(); c.textAlign = 'left'; const s = fit(c, 'Eddy & Zn', 'italic 700 #px Georgia, serif', h * 0.5, w - h * 1.0 - M); c.lineJoin = 'round'; c.lineWidth = s * 0.08; c.strokeStyle = '#3a0c08'; c.strokeText('Eddy & Zn', h * 1.0, h * 0.5 + s * 0.32); c.fillStyle = '#ffd36b'; c.fillText('Eddy & Zn', h * 1.0, h * 0.5 + s * 0.32);
 }
 
@@ -183,19 +184,27 @@ function cargoShooki(c, w, h, keep) {
 }
 // Kruidenkoning Kemal's vans (js/kroonstraat.js): gold on purple, "There is one king of spice. It says so on my van."
 function kroon(c, r) { c.fillStyle = '#ffd24a'; c.beginPath(); c.moveTo(-r, r * 0.65); c.lineTo(-r * 1.15, -r * 0.45); c.lineTo(-r * 0.5, r * 0.05); c.lineTo(0, -r * 0.85); c.lineTo(r * 0.5, r * 0.05); c.lineTo(r * 1.15, -r * 0.45); c.lineTo(r, r * 0.65); c.closePath(); c.fill(); }
-function cargoKemal(c, w, h, keep) {
-  c.fillStyle = '#ffd24a'; c.fillRect(0, h * 0.6, w, h * 0.03); c.fillRect(0, h * 0.655, w, h * 0.01);
+// the challengers of De Kroon van Kaasland (js/kroonwie.js) on their vans: [big name, small line, bottom line, name on the roof, logo]
+const KROON = {
+  kemal: ['KRUIDENKONING', 'Kemal · Zaandam · cash & carry', 'Er is er maar één.', 'KEMAL', kroon],
+  blok: ['BLOKAAS', 'Specijeren · Almere · altijd goedkoper', 'Kleine bestelling? Ook goed. Liever groot.', 'BLOKAAS', (c, r) => { c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.fillStyle = '#b8201a'; c.textAlign = 'center'; c.font = `900 ${Math.round(r * 0.78)}px Arial`; c.fillText('-50%', 0, r * 0.28); }],
+  noot: ['NOOTMUSKAAT', 'Gebroeders · Rotterdam · halve bus elk', 'Links van Noot. Rechts van Muskaat.', 'NOOT & M.', (c, r) => { for (const q of [-1, 1]) { c.fillStyle = q < 0 ? '#6ac0a0' : '#e8862c'; c.beginPath(); c.ellipse(q * r * 0.5, 0, r * 0.5, r * 0.72, 0, 0, 7); c.fill(); } c.fillStyle = '#ffd23a'; c.fillRect(-r * 0.06, -r, r * 0.12, r * 2); }],
+  zee: ['ZEN KRUIDEN', 'Steven Zeegaal · Hard to Kruid', 'Under seasoning.', 'ZEEGAAL', (c, r) => { c.fillStyle = '#8a1a22'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.strokeStyle = '#d8b04a'; c.lineWidth = r * 0.16; c.beginPath(); c.arc(0, 0, r * 0.6, 0.5, 5.9); c.stroke(); }],
+};
+function cargoKroon(id, c, w, h, keep) {
+  const [big, sub, bottom, , logo] = KROON[id], G = WIE[id].gold;
+  c.fillStyle = G; c.fillRect(0, h * 0.6, w, h * 0.03); c.fillRect(0, h * 0.655, w, h * 0.01);
   const M = 34, R = h * 0.13, top = freeSpan(keep, h * 0.04, h * 0.56, M, w - M);
-  c.save(); c.translate(top[0] + R * 1.4, h * 0.32); kroon(c, R); c.restore();
+  c.save(); c.translate(top[0] + R * 1.4, h * 0.32); logo(c, R); c.restore();
   const x = top[0] + R * 2.9, mw = top[1] - x;
-  c.textAlign = 'left'; c.fillStyle = '#ffd24a'; fit(c, 'KRUIDENKONING', '900 #px "Arial Black", Arial', h * 0.24, mw); c.fillText('KRUIDENKONING', x, h * 0.37);
-  c.fillStyle = '#ffffff'; fit(c, 'Kemal · Zaandam · cash & carry', '700 #px Arial', h * 0.085, mw - 4); c.fillText('Kemal · Zaandam · cash & carry', x + 3, h * 0.5);
+  c.textAlign = 'left'; c.fillStyle = G; fit(c, big, '900 #px "Arial Black", Arial', h * 0.24, mw); c.fillText(big, x, h * 0.37);
+  c.fillStyle = '#ffffff'; fit(c, sub, '700 #px Arial', h * 0.085, mw - 4); c.fillText(sub, x + 3, h * 0.5);
   const bot = freeSpan(keep, h * 0.68, h * 0.97, M, w - M), cx = (bot[0] + bot[1]) / 2; c.textAlign = 'center'; c.fillStyle = '#ffffff';
-  fit(c, 'Er is er maar \u00e9\u00e9n.', 'italic 700 #px Georgia, serif', h * 0.11, bot[1] - bot[0] - 20); c.fillText('Er is er maar \u00e9\u00e9n.', cx, h * 0.83);
+  fit(c, bottom, 'italic 700 #px Georgia, serif', h * 0.11, bot[1] - bot[0] - 20); c.fillText(bottom, cx, h * 0.83);
 }
 export function cargoTex(canvasTex, id, key, w, h, keep = []) {
   const k = `${id}:cargo:${key}`; if (cache[k]) return cache[k];
-  const t = canvasTex(w, h, (c) => (id === 'eddys' ? cargoEddys : id === 'shooki' ? cargoShooki : id === 'kemal' ? cargoKemal : cargoZn)(c, w, h, keep));
+  const t = canvasTex(w, h, (c) => (id === 'eddys' ? cargoEddys : id === 'shooki' ? cargoShooki : KROON[id] ? (...a) => cargoKroon(id, ...a) : cargoZn)(c, w, h, keep));
   t.anisotropy = 8; return (cache[k] = t);
 }
 
