@@ -700,7 +700,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (!R.trip) { R.off = EXIT0 - 200; R.ringM = R.roadM = 0; R.par = 0; } else {
       R.off = Math.round(360 * (1 - Math.max(0, Math.min(1, (R.trip.km - 0.5) / 5))));
       R.ringM = R.trip.units * RING_SC; R.off = EXIT0 - 200; // the ring is driven for real now (js/ringweg.js); the strip is only the last stretch to the afrit
-      R.roadM = R.trip.roadUnits * RING_SC; R.par = Math.round(22 + R.ringM / 30 + R.roadM / 19 + (key === 'air' || key === 'almere' || key === 'villa' ? 22 : 0)); }
+      R.roadM = R.trip.roadUnits * RING_SC; R.par = Math.round((22 + R.ringM / 30 + R.roadM / 19 + (key === 'air' || key === 'almere' || key === 'villa' ? 22 : 0)) * (deps.parMul ? deps.parMul() : 1)); } // parMul: Rijden perk Kaasland op je duim (js/vaardigheden.js)
     }
     if (R.kp) R.kp.end(); R.kp = null; R.kpo = o.kaping && !o.jump ? o.kaping : null; // (design 2) made on the A10, where js/ringweg.js is
     R.villa = o.theme === 'villa'; R.villaBack = !!o.villaOut; // (2026-12-24) to Eddy's house off the A9, or from it back home

@@ -18,7 +18,8 @@ export function km(to, from = 'home') {
   const t = ringTrip(to, from);
   return Math.max(2, (t.units + t.roadUnits) * RING_KM / RING_LEN + (LEG[to] || 0) + (LEG[from] || 0));
 }
-export const fare = (k) => Math.max(5, Math.round((M * (START + PER_KM * k)) / 5) * 5);
+let fareMul = () => 1; export const setFareMul = (f) => { fareMul = f; }; // Rijden perk Chauffeurskorting (js/vaardigheden.js, set in main.js)
+export const fare = (k) => Math.max(5, Math.round((M * (START + PER_KM * k) * fareMul()) / 5) * 5);
 export const hours = (k) => Math.round((0.25 + k / 45) * 4) / 4; // ~45 km/u door to door, in quarter hours on the klok
 export function quote(to, from = 'home') { const k = km(to, from); return { to, from, km: k, w: fare(k), h: hours(k) }; }
 export const label = (q) => `${Math.round(q.km)} km · W ${q.w.toLocaleString('nl-NL')} · ${Math.round(q.h * 60)} min`;

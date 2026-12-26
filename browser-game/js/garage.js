@@ -63,7 +63,7 @@ export function createGarage(deps) {
     else if (deps.toast && before < 90 && v.wear >= 90) deps.toast('DE OOFMOBIEL VALT UIT ELKAAR', 'Smoke, a whine, and the speedo barely moves. Get it to Garage Mo.', 4.5);
     if (deps.tip && v.wear >= 30) deps.tip('wear'); }
   const insured = () => !!(deps.bills && deps.bills() && deps.bills().insured());
-  const repairCost = () => { const v = ensure(); return Math.round(v.wear * (WEAR_COST[v.tier] || 6) * (insured() ? 0.5 : 1) / 5) * 5; };
+  const repairCost = () => { const v = ensure(); return Math.round(v.wear * (WEAR_COST[v.tier] || 6) * (insured() ? 0.5 : 1) * (1 - (deps.skill ? deps.skill('rdRepair') : 0)) / 5) * 5; }; // Rijden perk Maatje van Mo (js/vaardigheden.js)
   // ---- the tow truck and the dents (playtest 2026-12-12 D4): Omkeren or a wreck was a free trip home with the van good as new.
   // Mo's tow costs the Snelreis fare from that district at Hulpje and climbs with the rank (a Spice Master pays 6x), half with
   // the insurance; whatever damage the van brings home turns into wear (and so a repair bill). Both go on the Dagrapport.

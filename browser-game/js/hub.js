@@ -69,7 +69,7 @@ body.riding #dstrip{display:none!important}
   const day = () => econ.ensure().day;
 
   // ================================================================ Overzicht
-  const TABS = [['verhaal', '★ Verhaal'], ['zijklus', 'Zijklussen'], ['vandaag', 'Vandaag'], ['klanten', 'Klanten'], ['geld', 'Geld'], ['voorraad', 'Voorraad'], ['bills', 'Rekeningen'], ['rep', 'Buurten'], ['heat', 'Bendes'], ['top10', 'Top 10'], ['stats', 'Cijfers'], ['kaart', 'Kaarten']];
+  const TABS = [['verhaal', '★ Verhaal'], ['zijklus', 'Zijklussen'], ['vandaag', 'Vandaag'], ['skills', 'Vaardigheden'], ['klanten', 'Klanten'], ['geld', 'Geld'], ['voorraad', 'Voorraad'], ['bills', 'Rekeningen'], ['rep', 'Buurten'], ['heat', 'Bendes'], ['top10', 'Top 10'], ['stats', 'Cijfers'], ['kaart', 'Kaarten']];
   const ov = document.createElement('div'); ov.id = 'ovz';
   ov.innerHTML = '<div class="ov-w" role="dialog" aria-label="Overzicht"><div class="ov-h"><b>Overzicht</b><small class="ov-k"></small><button class="smeX" title="Close (Esc)" aria-label="Close">✕</button></div><div class="ov-t"></div><div class="ov-b"></div></div>';
   document.body.appendChild(ov);
@@ -83,7 +83,8 @@ body.riding #dstrip{display:none!important}
   function toggle(t) { if (open) close(); else show(t); }
   function render() {
     ov.querySelector('.ov-k').textContent = deps.isTouch && deps.isTouch() ? '' : 'Tab / Esc to close';
-    ov.querySelector('.ov-t').innerHTML = TABS.map(([id, n]) => `<button data-t="${id}" class="${id === tab ? 'on' : ''}">${n}</button>`).join('');
+    const skOwed = deps.vaard && deps.vaard() ? deps.vaard().pending().length : 0; // a perk to pick: a dot on Vaardigheden (js/vaardigheden.js)
+    ov.querySelector('.ov-t').innerHTML = TABS.map(([id, n]) => `<button data-t="${id}" class="${id === tab ? 'on' : ''}">${n}${id === 'skills' && skOwed ? ' <b style="color:#e8a01a">●</b>' : ''}</button>`).join('');
     const b = ov.querySelector('.ov-b'); b.innerHTML = body(tab); bind(tab, b);
   }
   function body(t) {
@@ -113,6 +114,7 @@ body.riding #dstrip{display:none!important}
     if (t === 'klanten') return deps.stam && deps.stam() ? deps.stam().html() : '';
     if (t === 'top10') return deps.top10 && deps.top10() ? deps.top10().html() : '';
     if (t === 'stats') return deps.stats && deps.stats() ? deps.stats().html() : '';
+    if (t === 'skills') return deps.vaard && deps.vaard() ? deps.vaard().html() : '';
     if (t === 'rep') return deps.brep() ? deps.brep().html() : '';
     if (t === 'heat') {
       const H = econ.ensure().heat || {}, names = { lampas: 'Lampas', noshgey: 'Noshgey Kariot', abdavissies: 'Abdavissies', paravim: 'Paravim' }, done = { lampas: 'act1', noshgey: 'act2', abdavissies: 'act3', paravim: 'paravim' };
@@ -125,6 +127,7 @@ body.riding #dstrip{display:none!important}
   function bind(t, b) {
     if ((t === 'verhaal' || t === 'zijklus') && deps.verhaal && deps.verhaal()) deps.verhaal().bind(b, close, () => { tab = 'zijklus'; render(); });
     if (t === 'bills' && deps.bills()) deps.bills().bind(b, render);
+    if (t === 'skills' && deps.vaard && deps.vaard()) deps.vaard().bind(b, render);
     if (t === 'klanten' && deps.stam && deps.stam()) deps.stam().bind(b, render);
     b.querySelectorAll('[data-t10]').forEach((x) => x.onclick = () => { tab = 'top10'; render(); });
     b.querySelectorAll('[data-way]').forEach((x) => x.onclick = () => { if (goTo(x.dataset.way)) close(); });

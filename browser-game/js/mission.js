@@ -99,6 +99,8 @@ export function initMission(ctx) {
   const rnd = (a, b) => a + Math.random() * (b - a);
   const WALL_H = 2.3;
   const pk = (k) => (ctx.perk ? ctx.perk(k) || 0 : 0); // Eddy's knacks, outfit and home furniture (js/woning.js)
+  const sk = (k) => (ctx.skill ? ctx.skill(k) || 0 : 0); // Eddy's Vechten and Sluipen (js/vaardigheden.js)
+  const skXp = (id, n, why) => { if (ctx.skillXp && !VISIT) ctx.skillXp(id, n, why); };
 
   // ================================================================== GRID QUERIES (Neon Vice: los / rayWall / pathing on cells)
   const BASE_BLOCK = '#%KBMFRCwOVQbXATScPGp', BASE_COVER = '#KBMFRCwOVQbXA', BASE_SIGHT = '#R';
@@ -1602,7 +1604,7 @@ export function initMission(ctx) {
     for (const c of HS.cones) root.remove(c); HS.cones.length = 0;
     if (HS.safe) root.remove(HS.safe.g); if (HS.special) root.remove(HS.special.g); for (const dc of HS.docs || []) root.remove(dc.g);
     stealthClear();
-    Object.assign(HS, { bag: [], banked: [], cash: 0, alarm: 0, loud: false, safe: null, special: null, pick: 0, quietShots: 0, kos: 0, lit: 1, fixT: 0, failed: false, died: false });
+    Object.assign(HS, { bag: [], banked: [], cash: 0, alarm: 0, loud: false, safe: null, special: null, pick: 0, quietShots: 0, kos: 0, lit: 1, fixT: 0, failed: false, died: false, spook: false });
     nightVision(false); spySuit(!!HEIST); storey = -1;
     if (!HEIST) { if (NIGHT()) nightSetup(); return; }
     stealthSetup();
@@ -1691,7 +1693,8 @@ export function initMission(ctx) {
   }
   function heistAlarm(n, why) {
     if (!HEIST || HS.loud) return;
-    HS.alarm = Math.min(100, HS.alarm + n);
+    HS.alarm = Math.min(100, HS.alarm + n * Math.max(0.5, 1 - sk('slAlarm'))); // Sluipen: the alarm rises slower (js/vaardigheden.js)
+    if (HS.alarm >= 100 && sk('slSpook') && !HS.spook) { HS.spook = true; HS.alarm = 99; popup(player.position, 'SPOOK! NOT THIS TIME', '#9fb0d8', true); return; } // perk Spook: once a Nachtklus
     if (HS.alarm >= 100) {
       HS.loud = true; if (HEIST.kind === 'blokaas') { HS.failed = true; banner('GESNAPT', 'Hans has the exact time written down and Conny is on the phone. Run for the Oofmobiel with what you have.', 3.8); } else if (HEIST.kind === 'spook') { HS.failed = true; banner('CONTRACT BLOWN', 'A ghost contract dies with the alarm. Get out: whatever you carry still sells.', 3.5); } else banner('ALARM!', "They know you're here. It's a loud raid now: grab what you can and get to the van.", 3.5); sfx('alert');
       if (HS.dark && HS.fuse && HS.fuse.cut && !HEIST.blackout) powerBack('THE LIGHTS COME BACK ON');
@@ -1706,7 +1709,7 @@ export function initMission(ctx) {
       c.position.x = e.position.x; c.position.z = e.position.z; c.rotation.y = e.rotation.y; c.material.color.setHex(CONE_C[f.state] || CONE_C.idle);
     }
     for (const e of enemies) { const f = e.userData.foe; if (f.alive && f.down <= 0 && f.state === 'chase') chased = true; }
-    if (chased) heistAlarm(dt * 22); else if (!HS.loud) HS.alarm = Math.max(0, HS.alarm - dt * 2);
+    if (chased) heistAlarm(dt * 22); else if (!HS.loud) HS.alarm = Math.max(0, HS.alarm - dt * 2 * (1 + sk('slCool')));
     stealthTick(dt);
     if (HS.special && !HS.special.taken) HS.special.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006) * 0.3;
     for (const dc of HS.docs || []) if (!dc.taken) dc.glow.material.opacity = 0.4 + Math.sin(performance.now() * 0.006 + dc.g.position.x) * 0.3;
@@ -1725,16 +1728,16 @@ export function initMission(ctx) {
     const gem = HS.loud ? '' : `<div class="hgem" style="margin-top:6px;color:${dk ? '#9fb0d8' : md ? '#e8c27a' : '#fff2b0'}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:${dk ? '#1c2440' : md ? '#a8742a' : '#ffe27a'};box-shadow:0 0 ${Math.round(lit * 12)}px ${dk ? '#000' : '#ffd23a'}"></span>${dk ? 'IN THE SHADOWS' : md ? 'HALF-LIT' : 'IN THE LIGHT'}</div>`;
     const job = stealthJobLine();
     // (phones: js/input.js stackLeft() places this strip, 2026-11-28 phone pass)
-    const bagN = HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:')).length + (HS.bag.includes('grill') ? (HEIST.cap || 3) - 1 : 0); // paperwork never fills the bag
+    const bagN = HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:')).length + (HS.bag.includes('grill') ? ((HEIST.cap || 3) + sk('slBag')) - 1 : 0); // paperwork never fills the bag
     const loudTxt = HS.failed ? (HEIST.kind === 'spook' ? 'CONTRACT BLOWN' : HEIST.kind === 'blokaas' ? 'GESNAPT' : 'ALARM!') : 'ALARM!';
     const tab = document.body.classList.contains('touch') && innerWidth > 820 && innerHeight > 500; // a tablet: one slim block at the top centre, the title once (playtest 2026-12-10 U1)
-    heistEl.innerHTML = `${tab ? '' : `NACHTKLUS · ${HEIST.title || ''}`}<div class="hbar" style="margin:${tab ? 0 : 6}px auto 0;width:220px;height:10px;border:2px solid #000;background:#1e140c"><div style="height:100%;width:${a}%;background:${col}"></div></div><div style="margin-top:4px;color:${col}${tab ? ';display:inline' : ''}">${HS.loud ? loudTxt : 'ALARM ' + a + '%'}</div>${tab ? '<span> · </span>' : ''}<div style="margin-top:6px;color:#ffd23a${tab ? ';display:inline' : ''}">BAG ${bagN}/${HEIST.cap || 3} · IN THE VAN ${HS.banked.length}${HS.cash ? ' · CASH W ' + HS.cash : ''}</div>${job ? `<div style="margin-top:6px;color:#e8c27a">${job}</div>` : ''}${gem}`;
+    heistEl.innerHTML = `${tab ? '' : `NACHTKLUS · ${HEIST.title || ''}`}<div class="hbar" style="margin:${tab ? 0 : 6}px auto 0;width:220px;height:10px;border:2px solid #000;background:#1e140c"><div style="height:100%;width:${a}%;background:${col}"></div></div><div style="margin-top:4px;color:${col}${tab ? ';display:inline' : ''}">${HS.loud ? loudTxt : 'ALARM ' + a + '%'}</div>${tab ? '<span> · </span>' : ''}<div style="margin-top:6px;color:#ffd23a${tab ? ';display:inline' : ''}">BAG ${bagN}/${(HEIST.cap || 3) + sk('slBag')} · IN THE VAN ${HS.banked.length}${HS.cash ? ' · CASH W ' + HS.cash : ''}</div>${job ? `<div style="margin-top:6px;color:#e8c27a">${job}</div>` : ''}${gem}`;
   }
   function heistGrab() { // E near the special item, a crate or the safe
     if (stealthUse()) return true; // takedown, bug, fuse box first: E near a dropped gun must not pick it up instead
     { const ft = factionTarget(); if (ft) { ft.act(); return true; } } // seeds, keys, the smuggler's chest
     const near = (o, r = 1.2) => Math.hypot(o.position.x - player.position.x, o.position.z - player.position.z) < r;
-    const cap = HEIST.cap || 3;
+    const cap = (HEIST.cap || 3) + sk('slBag');
     if (HS.special && !HS.special.kind && !HS.special.taken && near(HS.special.g, 1.3)) {
       if (HS.bag.length) { toast('TOO HEAVY', "Dad's grill takes both hands. Take the bag to the Oofmobiel first.", 2.5); return true; }
       HS.special.taken = true; HS.special.g.visible = false; HS.bag.push('grill'); for (let k = 1; k < cap; k++) HS.bag.push('-');
@@ -1753,8 +1756,8 @@ export function initMission(ctx) {
       l.taken = true; l.c.visible = l.glow.visible = false; HS.bag.push('crate'); popup(player.position, '+1 CRATE (HOT)', '#ffd23a'); sfx('pick'); return true;
     }
     if (HS.safe && !HS.safe.open && near(HS.safe.g, 1.4)) {
-      HS.pick += HEIST.lockpick ? 34 : 25; alertNoise(player.position, HEIST.lockpick ? 1.2 : 3); beep(1200 + HS.pick * 4, 0.03, 'square', 0.03);
-      if (HS.pick >= 100) { HS.safe.open = true; const cash = (300 + Math.round(Math.random() * 12) * 50) * MX * (HEIST.cashX || 1); HS.cash += cash; popup(player.position, `SAFE OPEN · W ${cash}`, '#ffd23a', true); sfx('cash'); }
+      HS.pick += Math.round((HEIST.lockpick ? 34 : 25) * (1 + sk('slPick'))); alertNoise(player.position, (HEIST.lockpick ? 1.2 : 3) * (1 - sk('slPick'))); beep(1200 + HS.pick * 4, 0.03, 'square', 0.03);
+      if (HS.pick >= 100) { HS.safe.open = true; const cash = (300 + Math.round(Math.random() * 12) * 50) * MX * (HEIST.cashX || 1) * (1 + sk('slCash')); HS.cash += cash; popup(player.position, `SAFE OPEN · W ${cash}`, '#ffd23a', true); sfx('cash'); }
       else popup(player.position, `CRACKING ${Math.min(99, HS.pick)}%`, '#e8a33d');
       return true;
     }
@@ -1918,7 +1921,7 @@ export function initMission(ctx) {
   const nearP = (p, r) => Math.hypot(p.x - player.position.x, p.z - player.position.z) < r;
   function factionTarget() { // what E would do right now: { label, act }
     if (!M.active || !HEIST || P.dead || ARR) return null;
-    const cap = HEIST.cap || 3, full = () => HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:')).length >= cap;
+    const cap = (HEIST.cap || 3) + sk('slBag'), full = () => HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:')).length >= cap;
     for (const x of HS.seeds || []) if (!x.taken && nearP(x.p, 1.3)) return { o: x.g, label: 'Heirloom seeds · take the tray', act: () => {
       if (full()) { toast('BAG FULL', 'Empty the bag in the Oofmobiel first.', 2.2); return; }
       x.taken = true; x.g.visible = false; HS.bag.push('seeds'); popup(player.position, 'HEIRLOOM SEEDS!', '#8ad84a', true); sfx('pick'); alertNoise(player.position, 1); } };
@@ -1984,15 +1987,15 @@ export function initMission(ctx) {
     if (!HEIST || HS.loud || P.dead || !M.active || ARR) return null;
     const pp = player.position;
     for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.down > 0 || f.state === 'chase' || f.type || !e.visible) continue;
-      const dx = pp.x - e.position.x, dz = pp.z - e.position.z, d = Math.hypot(dx, dz); if (d > 1.5) continue;
-      if (Math.abs(angDiff(e.rotation.y, Math.atan2(dx, dz))) > 1.75 || (f.argue && f.state === 'idle')) return e; }
+      const dx = pp.x - e.position.x, dz = pp.z - e.position.z, d = Math.hypot(dx, dz); if (d > 1.5 + 0.6 * sk('slReach')) continue;
+      if (Math.abs(angDiff(e.rotation.y, Math.atan2(dx, dz))) > 1.75 - 0.45 * sk('slReach') || (f.argue && f.state === 'idle')) return e; }
     return null;
   }
   function knockOut(e) {
     const f = e.userData.foe, u = e.userData; if (!f.alive) return;
     f.alive = false; f.ko = true; f.body = false; f.vx = f.vz = 0; f.laser.visible = f.glint.visible = false; setFoeWeapon(e, null); poseDown(e, 1);
     say(u.bubble, 'Zzz...', '#9fb0d8'); popup(e.position, 'SLAAPGREEP', '#9fb0d8', true); beep(220, 0.06, 'triangle', 0.04); beep(140, 0.12, 'sine', 0.03);
-    HS.kos++; R.score += 150; P.fireT = 0.5;
+    HS.kos++; R.score += 150; P.fireT = 0.5; skXp('sluipen', 6, 'Slaapgreep.');
     if (HS.fixer === e) HS.fixer = null;
   }
   let snLast = null;
@@ -2515,7 +2518,7 @@ export function initMission(ctx) {
     else if (R.kills === 1 && !HEIST) { popup(e.position, 'EERSTE BLOED', '#ff5a2a', true); slowmo(0.4, 0.3); punch(0.1); }
     else if (heavyK && e.position.distanceTo(player.position) < 4.5) { slowmo(0.3, 0.35); punch(0.12); }
     if (f.type) { const FT = FOE_TYPES[f.type]; banner(FT.down[0], FT.down[1], 2.5); shake(0.6); FX.freeze = 0.15; slowmo(0.9, 0.2, true); punch(0.2); R.score += FT.score; }
-    else if (f.boss) { banner(LV.text.bossDown[0], LV.text.bossDown[1], 2.5); shake(0.6); FX.freeze = 0.15; slowmo(0.9, 0.2, true); punch(0.2); }
+    else if (f.boss) { skXp('vechten', 20, 'The boss is down.'); banner(LV.text.bossDown[0], LV.text.bossDown[1], 2.5); shake(0.6); FX.freeze = 0.15; slowmo(0.9, 0.2, true); punch(0.2); }
     const left = alive().length, pend = wavePending();
     if (pend && left <= (LV.waveAt ?? 2)) callBackup(true);
     if (left === 1 && !pend && !R.lastOneShown) { R.lastOneShown = true; popup(alive()[0].position, 'LAST ONE', '#e8a33d', true); }
@@ -2527,7 +2530,8 @@ export function initMission(ctx) {
   function knockdown(e, dir, env = false) { // env: not Eddy's doing (a sweep, a guard's stray shot): no chase unless he was already hunting, or sees Eddy once up (gameplay audit G2)
     const f = e.userData.foe; if (!f.alive) return;
     if (f.boss) { stagger(e, dir); hitEnemy(e, 'door', dir, 1); return; }
-    f.down = 3.0; f.vx = dir[0] * 4; f.vz = dir[1] * 4; f.wind = 0; f.laser.visible = f.glint.visible = false;
+    f.down = 3.0 * (1 + sk('vcDown')); f.vx = dir[0] * 4; f.vz = dir[1] * 4; f.wind = 0; f.laser.visible = f.glint.visible = false;
+    if (!env) skDown(e);
     if (f.shield) dropShield(e, dir); // kick a tray bearer over and the tray goes flying
     if (f.weapon) { dropItem(f.weapon, e.position, dir[0] * 3, dir[1] * 3); setFoeWeapon(e, null); }
     e.rotation.y = Math.atan2(-dir[0], -dir[1]); f.envDown = env && f.state !== 'chase'; if (!f.envDown) f.state = 'chase'; sfx('hit'); bloodBurst(e.position, dir, 6, 2); bloody(e, 1); rag.start(e, 5.5, dir, { down: true }); // floored, limbs and all: AFMAKEN with ACTIE (or SLAAN) before he gets up
@@ -2580,6 +2584,12 @@ export function initMission(ctx) {
     const line = FT.phase2Say[Math.floor(Math.random() * FT.phase2Say.length)];
     say(e.userData.bubble, line, '#ff3a2a'); banner(line, `${FT.name} draws his scimitar. Every Paravim is furious.`, 2.4); shake(0.9); FX.freeze = 0.2; sfx('alert');
     for (const o of enemies) { const of = o.userData.foe; if (!of.alive || o === e) continue; of.rage = 10; of.seen = true; of.argue = null; if (of.state !== 'chase') { of.state = 'search'; of.sx = player.position.x; of.sz = player.position.z; of.searchT = 0; of.path = null; } }
+  }
+  function skDown(e) { // Eddy floored someone: Vechten XP and its two late perks (js/vaardigheden.js)
+    skXp('vechten', 3, 'Another one on the floor.');
+    R.skKd = (R.skKd || 0) + 1;
+    if (sk('vcHeal') && R.skKd % 5 === 0 && P.hp < P.maxhp && !P.dead) { P.hp++; popup(player.position, 'STRAATVECHTER +1', '#b9d46e'); hud(); }
+    if (sk('vcScare')) for (const o of enemies) { const g = o.userData.foe; if (o === e || !g.alive || g.down > 0 || g.boss) continue; if (o.position.distanceTo(e.position) < 6) { g.cd = Math.max(g.cd || 0, 0.9); g.wind = 0; } }
   }
   function execute(e) {
     const dir = [e.position.x - player.position.x, e.position.z - player.position.z], l = Math.hypot(dir[0], dir[1]) || 1; dir[0] /= l; dir[1] /= l;
@@ -2637,7 +2647,7 @@ export function initMission(ctx) {
     const bs = state.best[LV.id]; bs.stars = { ...(bs.stars || {}) }; const newStar = Object.keys(ch).some((k) => ch[k] && !bs.stars[k]); for (const k of Object.keys(ch)) if (ch[k]) bs.stars[k] = true;
     if (REMIX && REMIX.daily) { const d = state.daily && state.daily.date === REMIX.daily ? state.daily : { date: REMIX.daily, best: 0 }; d.best = Math.max(d.best, R.score); state.daily = d; }
     Object.assign(state.lastRaid, { grade: gr, score: R.score, pay, daily: !!(REMIX && REMIX.daily) }); // pay: the market-day summary shows raid income apart (gameplay audit G3)
-    if (ctx.onEvent) ctx.onEvent('results', { grade: gr, kills: R.kills, shots: R.shots, taken: R.taken, time: R.time, par });
+    if (ctx.onEvent) ctx.onEvent('results', { grade: gr, kills: R.kills, shots: R.shots, taken: R.taken, time: R.time, par, unseen: R.unseen });
     const CH = [['S', 'S GRADE'], ['melee', 'NO GUNS FIRED'], ['par', `UNDER ${Math.floor(par / 60)}:${String(par % 60).padStart(2, '0')}`], ['clean', 'NO HITS TAKEN']];
     const chLine = CH.map(([k, t]) => `<span style="color:${ch[k] ? '#ffd36b' : bs.stars[k] ? '#9a8a60' : '#555'}">${ch[k] || bs.stars[k] ? '★' : '☆'} ${t}</span>`).join(' &nbsp; ') + ` &nbsp; <span style="color:${R.tin ? '#e8a33d' : state.tins && state.tins[LV.id] ? '#9a8a60' : '#555'}">${state.tins && state.tins[LV.id] ? '◆' : '◇'} ${state.tins && state.tins[LV.id] ? 'KRUIDENBLIK' : 'HIDDEN TIN'}</span>`;
     const t = Math.floor(R.time), acc = R.shots ? Math.round(accF * 100) + '%' : '—'; // shots that hit someone (a shotgun shell counts once)
@@ -2867,7 +2877,7 @@ export function initMission(ctx) {
     if (DEF) { const n = DS.waves.length || 3, w = Math.max(0, DS.wave);
       return { head: 'SPICE WAR · DE LOODS', S: [{ k: 'w', t: 'Hold the warehouse', n: `wave ${Math.min(n, w + 1)}/${n}`, st: DS.over ? 'done' : 'now', sub: DS.nextT > 0 ? `Next wave in ${Math.ceil(DS.nextT)} s` : 'Keep them off the Naknikim under the tables' },
         { k: 'n', t: 'Naknikim safe', n: DS.lost ? `${DS.lost} taken` : 'all', st: DS.lost ? 'next' : 'opt', hot: !!DS.lost }] }; }
-    if (HEIST) { const bag = HS.bag.filter((x) => x !== '-').length, bank = HS.banked.length, cap = HEIST.cap || 3, heavy = HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:'));
+    if (HEIST) { const bag = HS.bag.filter((x) => x !== '-').length, bank = HS.banked.length, cap = (HEIST.cap || 3) + sk('slBag'), heavy = HS.bag.filter((x) => x !== '-' && !String(x).startsWith('doc:'));
       // to the van once the bag is full, holds what the job is for (grill, book, seeds, smokkel) or nothing is left to grab; it read "now" at bag 3/4 (pt14 s2 #8)
       const left = lootCrates.filter((l) => !l.taken && l.c.visible).length + (HS.docs || []).filter((d) => !d.taken).length + (HS.seeds || []).filter((x) => !x.taken).length + (HS.special && !HS.special.taken ? 1 : 0) + (HS.box ? HS.box.left | 0 : 0);
       const go = bag > 0 && (heavy.length >= cap || heavy.some((x) => x !== 'crate') || !left);
@@ -3223,7 +3233,7 @@ export function initMission(ctx) {
   function melee(fv, step = 0) {
     const id = P.slot === 1 && P.held && isMelee(P.held.id) ? P.held.id : 'maboota', W2 = WD[id], slam = step === 2;
     const reach = W2.range + 0.55 + (P.swingSprint ? 0.4 : 0) + 0.2 * pk('grip') + (slam ? 0.25 : 0);
-    const hit = meleeTargets(fv, reach, (W2.arc || 1) * (slam ? 1.35 : 1.1)).slice(0, slam ? 3 : 1);
+    const hit = meleeTargets(fv, reach, (W2.arc || 1) * (slam ? 1.35 + 0.15 * Math.min(1, sk('vcSlam')) : 1.1)).slice(0, slam ? 3 + sk('vcSlam') : 1);
     if (!hit.length) return;
     let pw = 0;
     for (const tgt of hit) {
@@ -3234,15 +3244,17 @@ export function initMission(ctx) {
       if (f.boss) { stagger(tgt, dir); hitEnemy(tgt, 'door', dir, 1); pw = Math.max(pw, slam ? 2 : 1); continue; }
       const counter = f.wind > 0, unaware = f.state !== 'chase', charge = P.swingSprint && step === 0;
       f.daze = (f.daze || 0) + 1;
-      if (counter || unaware || charge || slam || f.daze >= 2) {
+      const first = f.daze === 1 && sk('vcFirst') && Math.random() < sk('vcFirst'); // Vechten perk Eerste klap
+      if (counter || unaware || charge || slam || first || f.daze >= 2) {
         knockdown(tgt, dir); f.daze = 0; f.dazeT = 0;
         popup(tgt.position, counter ? 'COUNTER!' : unaware ? 'VERRAST!' : slam ? 'BAM!' : 'NEER!', counter ? '#9fd3ff' : '#ffd36b', counter);
-        if (counter) { R.score += 200; slowmo(0.28, 0.35); }
+        if (counter) { R.score += 200; slowmo(0.28, 0.35); skXp('vechten', 5, 'A clean counter.');
+          if (sk('vcCounter')) for (const o of enemies) { const g = o.userData.foe; if (o === tgt || !g.alive || g.down > 0 || g.boss || o.position.distanceTo(player.position) > 2.5) continue; const ox = o.position.x - player.position.x, oz = o.position.z - player.position.z, ol = Math.hypot(ox, oz) || 1; g.daze = (g.daze || 0) + 1; g.dazeT = 1.15; g.wind = 0; flinch(o, [ox / ol, oz / ol], 1.2); } }
         pw = Math.max(pw, counter || slam ? 2 : 1);
       } else { // reels: knocked back a step, weapon arm down, stars
         flinch(tgt, dir, 1.6); f.dazeT = 1.15; f.wind = 0; f.react = Math.max(f.react, 0.6); f.state = 'chase';
         bloodBurst(tgt.position, dir, 4, 1.5); say(tgt.userData.bubble, ['Au!', 'Oef!', 'Mijn kop!', 'Hé!'][Math.floor(Math.random() * 4)], '#ffd36b');
-        if (f.weapon && !isGun(f.weapon) && Math.random() < 0.35) { dropItem(f.weapon, tgt.position, dir[0] * 4, dir[1] * 4); setFoeWeapon(tgt, null); popup(tgt.position, 'ONTWAPEND', '#9fd3ff'); } // a knife or bat knocked out of his hand
+        if (f.weapon && !isGun(f.weapon) && Math.random() < 0.35 + sk('vcDisarm')) { dropItem(f.weapon, tgt.position, dir[0] * 4, dir[1] * 4); setFoeWeapon(tgt, null); popup(tgt.position, 'ONTWAPEND', '#9fd3ff'); } // a knife or bat knocked out of his hand
       }
     }
     // the hit itself: a freeze frame, a camera thump and the sound, all heavier on a knockdown, a counter or the slam
