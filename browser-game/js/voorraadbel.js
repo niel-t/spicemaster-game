@@ -38,9 +38,12 @@ export function createVoorraadbel(d) {
     const kgNight = econ.dayKg() - econ.helpKg(); // Eddy's own hands today don't count for tomorrow
     if (kgNight <= 0) return [];
     const onWay = {}; for (const o of [...(e.inbound || []), ...(Array.isArray(e.dockIn) ? e.dockIn : [])]) onWay[o.id] = (onWay[o.id] || 0) + o.kg;
-    return Object.entries(b.mix).map(([id, w]) => {
-      const use = kgNight * w / 10, have = econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0), way = onWay[id] || 0;
-      return { id, use, have, way, nights: (have + way) / use, shelf: have / use, blend: b.name };
+    // De Doseertoren (three or four blends): what each spice loses a night over all of tonight's blends, not the whole crew on the first one
+    const uses = {}, L = econ.mixMax && econ.mixMax() > 2 && econ.chosen().length > 1 ? econ.mixPlan(kgNight, { free: true }).filter(([, kg]) => kg > 0) : [[b, kgNight]];
+    for (const [x, kg] of L) for (const [id, w] of Object.entries(x.mix)) (uses[id] || (uses[id] = { use: 0, name: x.name })).use += kg * w / 10;
+    return Object.entries(uses).map(([id, { use, name }]) => {
+      const have = econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0), way = onWay[id] || 0;
+      return { id, use, have, way, nights: (have + way) / use, shelf: have / use, blend: name };
     });
   }
 

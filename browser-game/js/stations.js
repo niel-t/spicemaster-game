@@ -155,7 +155,7 @@ export function createStations(deps) {
   const nm = (id) => (econ.BLENDS.find((x) => x.id === id) || { name: id }).name;
   const foreman = () => { const v = V(); return !!(v.hired && v.on && v.own !== econ.ensure().day); };
   const foremanOwn = () => { const v = V(); if (v.hired && v.on) v.own = econ.ensure().day; };
-  const tonight = () => { const p = econ.mixPlan(econ.dayKg()).filter(([, kg]) => kg > 0); return p.length ? p.map(([b, kg]) => `${b.name} ${kg} kg`).join(' and ') : 'nothing yet: no spice on the shelves'; };
+  const tonight = () => { const p = econ.mixPlan(econ.dayKg()).filter(([, kg]) => kg > 0); return p.length ? p.map(([b, kg]) => `${b.name} ${kg} kg`).join(', ').replace(/, ([^,]*)$/, ' and $1') : 'nothing yet: no spice on the shelves'; };
   deps.addInteract({ obj: ab, pos: () => ab.position, r: 1.7, enabled: () => ab.visible && !deps.busy(), label: () => `Talk to ${AB}`, act: () => {
     const v = V(), W = Object.entries(econ.wants()).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([id, kg]) => `${nm(id)} ${kg} kg`).join(', ');
     deps.dialogue([[AB, AB_LINES[econ.ensure().day % AB_LINES.length]], [AB, foreman() ? `Tonight: ${tonight()}.${W ? ` They want ${W} tomorrow. What I leave out tonight, I do on another night.` : ''}` : v.on ? `Tonight you picked it yourself, boss: ${tonight()}. Tomorrow I pick again.` : 'You told me to keep my chalk in my pocket. So I do.']]);

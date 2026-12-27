@@ -19,7 +19,7 @@ export function createPcHelp(deps) {
     hire: [`Hire Naknikim. Every Naknik mixes ${Math.round(econ.perNaknik() * 0.8)}-${Math.round(econ.perNaknik() * 1.2)} kg of blend each night by their Tempo, from the spice on your shelves.`, `A mixing table, rank for more than one (Hulpje ${NAK_BY_RANK[0]}, Mengmeester ${NAK_BY_RANK[1]} in all, Panden included), W 150 a day in wages.`, [['meng', 'pick what they mix tonight'], ['bills', 'their wages are paid on Maandag']]],
     shop: ['Buy the steel mixing table the Naknikim work at. No table, no blend.', 'W 6.000.', [['hire', 'hire your first Naknik']]],
     beurs: ['Buy the spices your recipes use. Prices move every market day: buy low. New recipes bring new spices.', 'Wilders and room on the shelves in De Loods.', [['meng', 'it arrives in 2 days (express 1), then the Naknikim mix it'], ['loods', 'more room for more spice'], ['krant', 'the forecast says when orders get bigger']]],
-    meng: ['Pick the blend the Naknikim mix tonight (a Kruidenbaron splits them over two). Sell spare blend to the Groothandel.', 'Spice on the shelves (Kruidenbeurs) and Naknikim (Uitzendbureau).', [['rapport', 'clients take their orders from your blend stock'], ['beurs', 'order what a recipe is short of']]],
+    meng: ['Pick the blend the Naknikim mix tonight (two from Kruidenbaron, up to four with De Doseertoren). Sell spare blend to the Groothandel.', 'Spice on the shelves (Kruidenbeurs) and Naknikim (Uitzendbureau).', [['rapport', 'clients take their orders from your blend stock'], ['beurs', 'order what a recipe is short of']]],
     rapport: ['Who paid last night, who missed out, and how angry the gangs are. Missed orders cost trust and joints.', 'Blend in stock for every client\'s order.', [['meng', 'mix what they asked for'], ['beurs', 'order what ran out'], ['map', 'high heat: they come to take joints back']]],
     jobs: ['Today\'s jobs: spoed deliveries, cheap deals, machine deliveries and stash jobs. New ones every market day.', 'Blend in stock or a machine in the warehouse, and the Oofmobiel.', [['sell', 'buy the machine a job asks for'], ['bank', 'jobs give reputation: rank up']]],
     ideas: ['Every idea people in the street gave you, and what it opened up.', 'Talk to people with a (!) above their head.', [['meng', 'some ideas are recipes'], ['plan', 'one of them starts the Nachtklussen']]],
@@ -51,6 +51,13 @@ export function createPcHelp(deps) {
     const ing = short ? (econ.INGREDIENTS.find((g) => g.id === short) || { name: short }).name : null;
     return { b, day, can: Math.max(0, can), ing, short };
   }
+  // De Doseertoren mixes three or four blends by the orders: the blend whose spice stops it first, against its own share of the crew (not the whole crew on the first blend)
+  const many = () => !!(econ.mixMax && econ.mixMax() > 2 && econ.chosen().length > 1);
+  function tonight() {
+    const m = blendNow(); if (!many()) return m;
+    const got = econ.mixPlan(m.day), L = econ.mixPlan(m.day, { free: true }).filter(([, kg]) => kg > 0).map(([b, kg]) => { const can = Math.min(kg, (got.find(([x]) => x === b) || [0, 0])[1]); let short = null, lo = kg; for (const [id, w] of Object.entries(b.mix)) { const k = Math.floor(econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0) * 10 / w); if (k < lo) { lo = k; short = id; } } return { b, day: kg, can: short ? can : kg, short, ing: short ? (econ.INGREDIENTS.find((g) => g.id === short) || { name: short }).name : null }; });
+    return L.filter((x) => x.can < x.day).sort((x, y) => (y.day - y.can) - (x.day - x.can))[0] || L[0] || m;
+  }
   function demand() { // tomorrow's orders per blend from econ.wants(), the Dagrapport's own numbers (trust, pauses, poached and key accounts, regulars, Hakan's phone order), against what there will be (playtest 2026-12-09 B3: the base c.kg said 230 kg while the clients wanted 76-447)
     const m = blendNow(), plan = econ.mixPlan ? econ.mixPlan(m.day) : [[m.b, m.can]], out = [];
     for (const [id, kg] of Object.entries(econ.wants ? econ.wants() : {})) { const b = econ.BLENDS.find((x) => x.id === id); if (!b || !(kg > 0)) continue; const shelf = Math.floor(econ.blendOf(id).kg), p = plan.find(([x]) => x.id === id); out.push({ id, b, name: b.name, kg, shelf, on: !!p, have: shelf + (p ? p[1] : 0), most: shelf + m.day, can: canOf(b, m.day) }); } // on: in tonight's mix; most: the whole crew on it with every spice in stock; can: the whole crew on it with the spice on the shelves
@@ -63,7 +70,7 @@ export function createPcHelp(deps) {
     try {
       const e = econ.ensure(), nk = state.naknik || 0;
       if (id === 'beurs') return { t: `${Math.round(econ.stockTotal())} / ${econ.cap()} kg on the shelves${econ.inboundKg() >= 1 ? ` · ${Math.round(econ.inboundKg())} kg on the way` : ''}` }; // whole kilos: "1835.6999999999998 kg on the way" (playtest 2026-12-11 T7)
-      if (id === 'meng') { if (!nk) return { t: 'No Naknikim yet: nobody mixes tonight', warn: true }; const m = blendNow(), pl = econ.mixPlan ? econ.mixPlan(m.day) : []; if (pl.length > 1) { const k = pl[0][1] + pl[1][1]; return { t: `Tonight: ${pl.map(([x, kg]) => `${x.name} ${kg}`).join(' + ')} of ${m.day} kg`, warn: k < m.day, badge: k < m.day ? '!' : '' }; } return { t: `Tonight: ${m.b.name}, ${m.can} of ${m.day} kg${m.ing && m.can < m.day ? ` (short of ${m.ing})` : ''}`, warn: m.can < m.day, badge: m.can < m.day ? '!' : '' }; }
+      if (id === 'meng') { if (!nk) return { t: 'No Naknikim yet: nobody mixes tonight', warn: true }; const m = blendNow(), pl = econ.mixPlan ? econ.mixPlan(m.day) : []; if (pl.length > 1) { const k = pl.reduce((a, [, kg]) => a + kg, 0); return { t: `Tonight: ${pl.map(([x, kg]) => `${x.name} ${kg}`).join(' + ')} of ${m.day} kg`, warn: k < m.day, badge: k < m.day ? '!' : '' }; } return { t: `Tonight: ${m.b.name}, ${m.can} of ${m.day} kg${m.ing && m.can < m.day ? ` (short of ${m.ing})` : ''}`, warn: m.can < m.day, badge: m.can < m.day ? '!' : '' }; }
       if (id === 'rapport') { const r = rep(); if (!r || !r.rows || !r.rows.length) return { t: 'No clients yet: take a joint and it orders every market day' }; return { t: `Last night: ${fmt(r.paid || 0)} paid${r.missed ? `, ${r.missed} order(s) missed` : ''}${r.short ? `, ${r.short} short by ${r.shortKg} kg` : ''}${r.missed || r.short ? '' : ', every order delivered'}`, warn: !!(r.missed || r.short), badge: r.missed || r.short ? '!' : '' }; }
       if (id === 'hire') return { t: `${nk} Naknik${nk === 1 ? '' : 'im'} on the payroll` };
       if (id === 'jobs') { const n = jobsOpen(); return { t: n ? `${n} job${n > 1 ? 's' : ''} on the board today` : 'Nothing left on the board today', badge: n ? String(n) : '' }; }
@@ -104,20 +111,21 @@ export function createPcHelp(deps) {
   function runOut(m) {
     const e = econ.ensure(), d0 = e.day, lead = econ.ORDER_DAYS, have = (id) => econ.GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0), dock = econ.dockIn ? econ.dockIn() : [];
     let first = null;
-    for (const [id, w] of Object.entries(m.b.mix)) {
-      const use = m.day * w / 10; let st = have(id) + dock.filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0);
+    const uses = {}, plan = many() ? econ.mixPlan(econ.dayKg(), { free: true }) : [[m.b, m.day]], all = plan.reduce((a, [, kg]) => a + kg, 0); for (const [b, kg] of plan) for (const [id, w] of Object.entries(b.mix)) uses[id] = (uses[id] || 0) + kg * w / 10;
+    for (const [id, use] of Object.entries(uses)) {
+      if (!use) continue; let st = have(id) + dock.filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0);
       for (let k = 0; k < lead; k++) { if (k) st += e.inbound.filter((o) => o.id === id && o.day === d0 + k).reduce((a, o) => a + o.kg, 0); if (st + 0.5 < use) { if (!first || k < first.k) first = { id, k }; break; } st -= use; }
     }
     if (!first) return '';
     const nm = (econ.INGREDIENTS.find((g) => g.id === first.id) || { name: first.id }).name, night = first.k === 0 ? 'tonight' : first.k === 1 ? 'tomorrow night' : `on day ${d0 + first.k}`;
-    return `Order ${nm} today: at ${m.day} kg a night it runs out ${night}, and an order takes ${lead} days to arrive (day ${d0 + lead}).`;
+    return `Order ${nm} today: at ${all} kg a night it runs out ${night}, and an order takes ${lead} days to arrive (day ${d0 + lead}).`;
   }
   function todo() {
     const out = [], nk = state.naknik || 0, has = (t) => !deps.has || deps.has(t);
     try {
       if (!state.table && has('shop')) out.push(['shop', 'Buy a mixing table: without it nobody can mix.']);
       else if (!nk && has('hire')) out.push(['hire', 'Hire a Naknik: they turn spice into blend every night.']);
-      if (nk) { const m = blendNow(); if (m.can < m.day) { const dock = econ.dockIn ? econ.dockIn() : [], kg = Math.round(dock.filter((o) => (m.ing ? o.id === m.short : true)).reduce((a, o) => a + o.kg, 0)); // on the truck at the door: unload it, don't order more (gameplay audit G10)
+      if (nk) { const m = tonight(); if (m.can < m.day) { const dock = econ.dockIn ? econ.dockIn() : [], kg = Math.round(dock.filter((o) => (m.ing ? o.id === m.short : true)).reduce((a, o) => a + o.kg, 0)); // on the truck at the door: unload it, don't order more (gameplay audit G10)
         const st = stuckTill(), d0 = econ.ensure().day, ib = Math.round(econ.ensure().inbound.filter((o) => (m.ing ? o.id === m.short : true)).reduce((a, o) => a + o.kg, 0));
         if (kg > 0) out.push(['beurs', `${kg} kg ${m.ing || 'spice'} is on the truck at the door: unload it (E at the truck; the Naknikim do it from 08:00), don't order more.`]);
         else if (st) out.push(['beurs', `${econ.weatherName()}: the trucks are stuck on the A-Kaas until day ${st}${ib ? ` with ${ib} kg ${m.ing || 'spice'} on board` : ''}. Tonight's ${m.b.name} stops at ${m.can} of ${m.day} kg; ${ib ? 'ordering more won\'t bring it sooner' : `an order now lands on day ${Math.max(d0 + 2, st)}`}.`]); // not "Order Paprika" through a 4-day snow spell (playtest 2026-12-11 T6)
@@ -133,11 +141,15 @@ export function createPcHelp(deps) {
         if (ab && !d.on) { if (!out.some((x) => x[0] === 'beurs')) out.push(['beurs', `${lead} The spice is what stops it: order ${spiceShort(d.b, d.kg - d.shelf) || 'spice'} on the Kruidenbeurs.`]); }
         else if (!d.on) { // one blend a night (two from Kruidenbaron), and this one isn't in it: switching is what helps tonight, more hands don't (playtest 2026-12-09 B4)
           const more = d.can < d.kg - d.shelf ? ` with the ${spiceShort(d.b, d.kg - d.shelf)} on the shelves: order more` : ', spare keeps on the shelves', thin = crewShort(D) && hireMsg ? ` For every blend every day they're too few: ${hireMsg}.` : '';
-          if (two && econ.mixPlan(mk).length < 2) out.push(['meng', `${lead} Tonight the Naknikim mix only ${m.b.name}: add ${d.name} as the second blend in the Mengkamer (they can mix ${d.can} kg of it${more}).${thin}`]);
+          const N = econ.mixMax ? econ.mixMax() : two ? 2 : 1, on = econ.chosen ? econ.chosen() : [m.b], L2 = deps.loods && deps.loods(), bu = L2 && L2.why && has('loods') && !L2.ensure().job ? ['doseer', 'lijn2'].map((id) => L2.UPGRADES.find((x) => x.id === id)).find((x) => x && !L2.why(x)) : null;
+          if (N > 2 && on.length < N) out.push(['meng', `${lead} The Doseertoren weighs off ${N} blends a night and you picked ${on.length}: + Add ${d.name} in the Mengkamer (they can mix ${d.can} kg of it${more}).${thin}`]);
+          else if (two && on.length >= N && bu && d.can >= d.kg - d.shelf && (state.money || 0) >= WELL * L2.costOf(bu)) out.push(['loods', `${lead} The ${N === 2 ? 'two' : 'three'} blends of tonight are taken: ${bu.name} on the Loods tab (${fmt(L2.costOf(bu))}) makes it ${N === 2 ? 'three' : 'four'} a night.`]);
+          else if (N > 2) out.push(['meng', `${lead} Tonight's ${N} blends are ${on.map((x) => x.name).join(', ')}: swap one for ${d.name} in the Mengkamer (they can mix ${d.can} kg${more}).${thin}`]);
+          else if (two && econ.mixPlan(mk).length < 2) out.push(['meng', `${lead} Tonight the Naknikim mix only ${m.b.name}: add ${d.name} as the second blend in the Mengkamer (they can mix ${d.can} kg of it${more}).${thin}`]);
           else out.push(['meng', `${lead} The Naknikim mix ${two ? 'two blends' : 'one blend'} a night and ${d.name} isn't ${two ? 'one of them' : 'it'}: switch tonight's blend to ${d.name} in the Mengkamer (they can mix ${d.can} kg${more}).${two ? '' : ` From ${mix2} they mix two a night.`}${thin}`]);
         } else if (crewShort(D) && room) { const ro = hireMsg === 'hire another' && !out.some((x) => x[0] === 'beurs') ? runOut({ ...m, day: m.day + econ.perNaknik() }) : ''; out.push([hireTab, `${lead} ${crew}${hireTab === 'hire' ? ': ' : hireTab === 'bank' ? ', and ' : ' and '}${hireMsg}.${ro ? ` Then ${ro.charAt(0).toLowerCase() + ro.slice(1)}` : ''}`]); } // the crew is the limit
         else if (d.can < d.kg - d.shelf) { if (!out.some((x) => x[0] === 'beurs')) out.push(['beurs', `${lead} The spice runs out first: order ${spiceShort(d.b, d.kg - d.shelf) || 'spice'} on the Kruidenbeurs.`]); } // in tonight's mix and the spice stops it (often already said above)
-        else out.push(['meng', `${lead} Give ${d.name} a bigger share of the crew (the crew split in the Mengkamer).`]); // two blends and its share is too small
+        else out.push(['meng', `${lead} Give ${d.name} a bigger share of the crew (the crew split in the Mengkamer).${econ.mixMax && econ.mixMax() > 2 ? ' The split by the orders does that by itself.' : ''}`]); // two blends and its share is too small
         break; }
       const Vm = nk && deps.voorman && deps.voorman(); if (Vm && has('hire')) out.push(['hire', `Hire ${Vm.name} (${fmt(Vm.cost)}): he picks the blends every night, so the clients' orders fit without you puzzling over it.`]);
       const Wi = nk && deps.willem && deps.willem(); if (Wi && (state.money || 0) >= Wi.cost && has(Wi.pc ? 'hire' : 'shop')) out.push(Wi.pc ? ['hire', `Hire Willem de Inkoper (${fmt(Wi.cost)}): every morning he orders the spice for the blend the Naknikim mix, so no more buying by hand.`] : ['shop', `Buy the inkoop computer for De Hal (Equipment), then hire Willem de Inkoper at the Uitzendbureau (${fmt(Wi.cost)} for both): every morning he orders the spice for the blend the Naknikim mix.`]); // he buys the spice so the player stops tapping Buy (playtest 2026-12-10 T5)
@@ -246,7 +258,7 @@ export function createPcHelp(deps) {
     h += '<h3>Zo verdien je je geld · the spice chain</h3><div class="chain">' + [
       card('beurs', 'Buy spice. It arrives in 2 days.', L('beurs')),
       card('loods', 'The shelves where it waits.', L('loods')),
-      card('meng', econ.rank().i >= MIX2_RANK ? 'The Naknikim mix up to two blends a night.' : `The Naknikim mix one blend a night (two from ${RANKS[MIX2_RANK][1]}).`, L('meng'), W('meng')), // was always "one blend" (playtest 2026-12-10 T6)
+      card('meng', econ.rank().i >= MIX2_RANK ? `The Naknikim mix up to ${['', 'one', 'two', 'three', 'four'][econ.mixMax ? econ.mixMax() : 2]} blends a night${econ.mixMax && econ.mixMax() < 4 ? ` (${econ.mixMax() < 3 ? 'De Doseertoren' : 'a Tweede Reuzenmenger'} on the Loods tab makes it ${econ.mixMax() < 3 ? 'three' : 'four'})` : ''}.` : `The Naknikim mix one blend a night (two from ${RANKS[MIX2_RANK][1]}).`, L('meng'), W('meng')), // was always "one blend" (playtest 2026-12-10 T6)
       card('rapport', 'Clients take their order and pay.', L('rapport'), W('rapport')),
       card('bank', 'Wilders and reputation: rank up.', L('bank')),
       card('potjes', "The money's goal: your blends in jars in the supermarkets.", L('potjes')), // the end of the chain from Kruidenbaron on (playtest 2026-12-09 G3)
