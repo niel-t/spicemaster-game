@@ -195,6 +195,21 @@ export function createNaknikWork(deps) {
       if (n) posts.set(n, { role: q.role, x: at.x, z: at.z, fx: q.fx, fz: q.fz });
     }
   }
+  // De orderpickers (js/orders.js): up to four from the tables pack the clients' pallets. The incoming truck goes before them when hands are
+  // short; for the koerier's truck there is always one, or there would be nothing to load.
+  const picking = new Set();
+  function dealPickers() {
+    const want = deps.orderWork ? deps.orderWork() : 0, crew = deps.list().filter((n) => n.visible && !n.userData.jar && !n.userData.walking && n.userData.work && !n.userData.work.nap && !posts.has(n)), t = deps.truckKind ? deps.truckKind() : null;
+    const c = crew.length, k = Math.min(want, c >= 6 ? (t ? 2 : 4) : c >= 4 ? (t ? 1 : 3) : c >= 3 && !t ? 2 : t === 'in' ? 0 : 1), rank = { hall: 0, tent: 1, shed: 2 };
+    for (const n of [...picking]) if (!crew.includes(n)) picking.delete(n);
+    for (const n of [...picking].reverse()) if (picking.size > k && !n.userData.work.job) picking.delete(n);
+    for (const n of crew.slice().sort((a, b) => (a.userData.work.plan.length ? 1 : 0) - (b.userData.work.plan.length ? 1 : 0) || rank[a.userData.workArea] - rank[b.userData.workArea])) { if (picking.size >= k) break; picking.add(n); }
+  }
+  function planOrder(n) {
+    const W = n.userData.work, r = deps.orderJob ? deps.orderJob(n) : null; if (!r) return false;
+    const home = homeOf(n), b = bowlOf(n), plan = []; for (const [s, act] of r.steps) plan.push({ go: s }, { act, s });
+    plan.push({ go: { x: home.x, z: home.z, fx: b.x, fz: b.z, home: true } }); W.plan = plan; W.step = null; deps.orderStart(W, r); return true;
+  }
   function init(n) {
     const u = n.userData; if (u.work) return u.work;
     const W = u.work = { plan: [], step: null, path: null, t: rnd(2, 9), stir: 0, pp: { ...POSE.none }, pose: 'stir', sack: null, sackCol: pick(SPICE), tilt: 0, paddle: makePaddle(), ph: Math.random() * 6, keys: [] };
@@ -244,6 +259,8 @@ export function createNaknikWork(deps) {
   }
   const nearPick = (list, k = 3) => (list.length ? list[Math.floor(Math.random() * Math.min(k, list.length))] : null);
   function planErrand(n, force) { // (force: a kind of errand, for the tests)
+    if (!force && picking.has(n)) { if (planOrder(n)) return true; if (picking.size && deps.truckIn && deps.truckIn()) return false; }
+    n.userData.work.job = null;
     const crew = deps.list(); // Naknikim the siege dragged off leave their spots free
     for (const [k, v] of busy) if (!crew.includes(v)) busy.delete(k);
     const W = n.userData.work, o = options(n), home = homeOf(n), bowl = bowlOf(n);
@@ -310,10 +327,10 @@ export function createNaknikWork(deps) {
   }
 
   // a truck at the dock: the table crews carry, and the two of the jar line who rack the boxes (their part can wait)
-  const hauls = (n) => !!(deps.truckIn && deps.truckIn()) && !postOf(n) && !(n.userData.work && n.userData.work.nap) && (!n.userData.jar || n.userData.jarRole === 3);
+  const hauls = (n) => !!(deps.truckIn && deps.truckIn()) && !postOf(n) && !picking.has(n) && !(n.userData.work && n.userData.work.nap) && (!n.userData.jar || n.userData.jarRole === 3);
   // at most half of a table's Naknikim (rounded up) are off on a job at once, so the bowl keeps turning
   function mayLeave(n) {
-    if (postOf(n) || (deps.truckIn && deps.truckIn())) return true; // the line and the trucks don't wait for the bowl
+    if (postOf(n) || picking.has(n) || (deps.truckIn && deps.truckIn())) return true; // the line and the trucks don't wait for the bowl
     let out = 0, all = 0;
     for (const m of deps.list()) { if (!m.userData.work || m.userData.jar || posts.has(m) || m.userData.workArea !== n.userData.workArea) continue; /* (the vullers at the jar line have a chain of their own) */ all++; if (m.userData.work.plan.length) out++; }
     return out < Math.max(1, Math.ceil(all / 2));
@@ -397,7 +414,7 @@ export function createNaknikWork(deps) {
         setPose(W, post ? 'none' : 'stir'); animate(n, 0, dt);
         W.t -= dt;
         if (W.t <= 0 && !napping) {
-          if (mayLeave(n) && planErrand(n)) { /* off he goes */ } else W.t = post || hauls(n) ? rnd(0.4, 0.9) : rnd(2, 5);
+          if (mayLeave(n) && planErrand(n)) { /* off he goes */ } else W.t = post || hauls(n) || picking.has(n) ? rnd(0.4, 0.9) : rnd(2, 5);
         }
       }
     }
@@ -414,11 +431,11 @@ export function createNaknikWork(deps) {
     if (!W.step) { W.step = s; W.st = 0; if (s.go) { W.path = findPath(n.position, s.go); if (!W.path) { abort(n, W); return; } } }
     W.st += dt;
     const next = () => { W.plan.shift(); W.step = null; W.path = null; }, done = (st) => { next(); letGo(W, st.key);
-      if (W.plan.length === 1 && W.plan[0].go && W.plan[0].go.home && hauls(n)) { const back = W.plan; W.plan = []; if (!planErrand(n)) W.plan = back; } }; // another pallet on the truck: straight back to it, not home first
+      if (W.plan.length === 1 && W.plan[0].go && W.plan[0].go.home && (hauls(n) || picking.has(n))) { const back = W.plan; W.plan = []; if (!planErrand(n)) W.plan = back; } }; // another pallet on the truck: straight back to it, not home first
     if (s.go) {
       setPose(W, W.sack.visible ? (W.floor ? 'push' : 'carry') : 'none');
-      if (walk(n, W, dt, (W.sack.visible ? (W.floor ? (W.cargo && W.cargo.prod === 'truckA' ? 1.6 : 1.25) : 1.5) : 1.9) * pace(n).speed)) {
-        if (face(n, s.go.fx, s.go.fz, dt, 8) < 0.15 || W.st > 30) { if (s.go.home) { release(W); W.t = postOf(n) ? rnd(0.2, 0.8) * pace(n).rest : deps.truckIn && !n.userData.jar && deps.truckIn() ? rnd(0.3, 1.2) : n.userData.jar ? rnd(2, 6) * pace(n).rest : rnd(7, 18) * pace(n).rest * (deps.lineBusy && deps.lineBusy() ? 0.2 : 1); } next(); }
+      if (walk(n, W, dt, (W.sack.visible ? (W.floor ? (W.cargo && (W.cargo.prod === 'truckA' || W.cargo.fast) ? 1.6 : 1.25) : 1.5) : 1.9) * pace(n).speed)) {
+        if (face(n, s.go.fx, s.go.fz, dt, 8) < 0.15 || W.st > 30) { if (s.go.home) { release(W); W.t = postOf(n) || picking.has(n) ? rnd(0.2, 0.8) * pace(n).rest : deps.truckIn && !n.userData.jar && deps.truckIn() ? rnd(0.3, 1.2) : n.userData.jar ? rnd(2, 6) * pace(n).rest : rnd(7, 18) * pace(n).rest * (deps.lineBusy && deps.lineBusy() ? 0.2 : 1); } next(); }
         else animate(n, 0, dt);
       }
       return;
@@ -439,6 +456,8 @@ export function createNaknikWork(deps) {
       if (W.st > 0.5 && W.st < 3.0) W.sack.visible = false;
       if (W.st >= 3.0 && !W.sack.visible) { W.sack.visible = true; hold(W, st.packCarry || 'zak'); if (st.onPack) st.onPack(n); }
       if (W.st > 3.5) done(st);
+    } else if (s.act === 'wrap') { // round and round with the film
+      setPose(W, 'pack'); if (st.onWork) st.onWork(Math.min(1, W.st / st.dur)); if (W.st > st.dur) { if (st.onDone) st.onDone(); done(st); }
     } else if (s.act === 'wait') { // reading the scale: a look at the indicator
       setPose(W, s.pose || 'mid'); if (W.st > s.dur) next();
     } else if (s.act === 'pour') {
@@ -454,7 +473,7 @@ export function createNaknikWork(deps) {
   function drop(n, W) { const c = W.cargo; W.cargo = null; W.sack.visible = false; W.tilt = 0; release(W); if (c && c.onLost) c.onLost(W); } // (a pallet that never arrived goes back on the truck)
   function abort(n, W) { drop(n, W); W.plan = []; W.step = null; W.path = null; const home = homeOf(n); if (Math.hypot(n.position.x - home.x, n.position.z - home.z) > 0.12) { const p = findPath(n.position, home); if (p) { W.plan = [{ go: { ...home, fx: bowlOf(n).x, fz: bowlOf(n).z, home: true } }]; } else { n.position.set(home.x, 0, home.z); } } W.t = rnd(4, 8); }
   function reset(n) {
-    const W = n.userData.work; if (!W) return; posts.delete(n);
+    const W = n.userData.work; if (!W) return; posts.delete(n); picking.delete(n); W.job = null;
     drop(n, W); W.plan = []; W.step = null; W.path = null; W.pp = { ...POSE.none }; W.pose = 'stir';
     const home = homeOf(n); n.position.set(home.x, 0, home.z); n.rotation.y = Math.atan2(n.userData.face[0] - home.x, n.userData.face[1] - home.z); W.jam = W.squeeze = 0;
     W.paddle.visible = false; n.userData.body.position.y = 0; W.t = rnd(3, 9);
@@ -493,10 +512,10 @@ export function createNaknikWork(deps) {
 
   // per frame, once: the weeg- en zeefhoek, sacks left on the racks, pour streams
   function tick(dt) {
-    gear.update(dt); if ((postT -= dt) <= 0) { postT = 0.8; dealPosts(); }
+    gear.update(dt); if ((postT -= dt) <= 0) { postT = 0.8; dealPosts(); dealPickers(); }
     for (const [n, t] of tubs) if (t.visible && !n.parent) t.visible = false;
     for (let i = placed.length - 1; i >= 0; i--) { placed[i].life -= dt; if (placed[i].life <= 0) { scene.remove(placed[i].s); placed.splice(i, 1); } }
     for (let i = streams.length - 1; i >= 0; i--) { const s = streams[i]; s.t -= dt; s.m.material.opacity = 0.8 * Math.min(1, s.t / 0.3); if (s.t <= 0) { scene.remove(s.m); s.m.material.dispose(); streams.splice(i, 1); } }
   }
-  return { errand: (n, kind) => { const W = init(n); if (W.plan.length) return false; return planErrand(n, kind); }, update, reset, tick, findPath, buildGrid, busy, placed, posts };
+  return { errand: (n, kind) => { const W = init(n); if (W.plan.length) return false; return planErrand(n, kind); }, update, reset, tick, findPath, buildGrid, busy, placed, posts, picking };
 }
