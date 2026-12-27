@@ -86,7 +86,7 @@ body.touch #guide button{min-height:44px}body.touch #guide .g-skip{min-height:44
     requestAnimationFrame(frame);
     if (G().off) { if (visible) hide(); return; }
     const s = d.current ? d.current() : null;
-    if (!s || G().done[s.id]) { if (cur && (!s || s.id !== cur)) { G().done[cur] = true; cur = null; } if (visible) hide(); return; }
+    if (!s) { if (cur) { G().done[cur] = true; cur = null; } if (visible) hide(); return; } // (a lesson that is current is not done, whatever the save says: it went quiet and the tour stood still)
     if (s.id !== cur) { if (cur) G().done[cur] = true; cur = s.id; steps = s.steps; i = 0; shown = null; }
     // steps already done (or not for this moment) fall through
     let guard = 0;
@@ -208,6 +208,9 @@ export function lessons(c) {
   const { state, tutorial: tut } = c;
   const W = () => 'W ' + c.money().toLocaleString('nl-NL');
   const left = () => c.junkLeft();
+  // worked on the day of the first raid: no raid until tomorrow, so he says how to get there (the card kept sending Eddy to the van)
+  const SLEEP = 'You worked today, bro, and a raid takes a <b>whole day</b>. End the day first: <b>Dag afsluiten</b> in the <b>Kruidenbeurs</b> on the PC. Tomorrow we take Spekbuurt.';
+  const sleepAt = () => (c.canRaid() || !c.pcReady() ? null : c.tab('beurs') ? c.q('#winbody [data-endday]') : c.icon('Kruidenbeurs'));
   const S = {
     'c0:talk': [
       { say: 'Bro! It\'s me, cousin <b>Shooki</b>. Your dad called me: "help the boy". So I help. One thing at a time. Click <b>Next</b>, or just do what I say. Lost? Your <b>objective</b>, top left, always says what\'s next.' }, // the HUD-naming cards (objective, Wilders) went: they taught no action (gameplay audit G9)
@@ -246,9 +249,9 @@ export function lessons(c) {
     'tour:beurs': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'My sack is on your shelves. Back to the PC, I show you the <b>Kruidenbeurs</b>: the spice market.' },
       { pc: true, at: () => c.icon('Kruidenbeurs'), wait: () => c.tab('beurs'), doing: 'Open it', say: 'There. The new icon with the chart arrow. Open the <b>Kruidenbeurs</b>. Three spices for now: what <b>Kip Shoarma</b> needs.' }, // the spice-row card went (gameplay audit G9)
-      { pc: true, at: () => c.q('#winbody [data-buy]'), pad: 2, avoid: '#winbody [data-recipe]', say: 'Nothing arrives the same day, bro. Orders come <b>two days</b> later. Order before the shelves run empty.' }, // the Buy button, not its cell: the cell's ring covered the "1" of "120 kg" next door (playtest 2026-12-14 s1 #11)
-      { pc: true, at: () => c.q('#winbody [data-endday]', 1), say: 'Your <b>day</b>. One plan a day: a <b>raid</b> takes the whole day, or <b>work and deliveries</b> together. Then you sleep. Lying in bed all day? Once in three days, bro. The rest you hustle.' },
-      { pc: true, at: () => c.stockCell(), say: 'Three hundred kilo already in stock: my sack. Enough for three nights of Kip Shoarma with one Naknik. Hire more and it goes faster: then order before it runs out.', end: () => tut.next() },
+      { pc: true, at: () => c.stockCell(), say: () => `<b>${c.stockKg()} kilo</b> in stock: my sack. One Naknik mixes 80 to 120 a night, so that is about <b>${Math.max(1, Math.round(c.stockKg() / 100))} night${c.stockKg() >= 150 ? 's' : ''}</b>.` },
+      { pc: true, at: () => c.q('#winbody [data-recipe]'), pad: 3, skip: () => c.ordered() || (c.tab('beurs') && !c.canOrder()), wait: () => c.ordered(), doing: 'Order spice', say: 'Nothing arrives the same day, bro: an order takes <b>two days</b>. So never wait until the shelf is empty. Order now: this button buys the right mix in one go.' }, // he does it instead of hearing about it (2026-12-27)
+      { pc: true, at: () => c.q('#winbody [data-endday]', 1), say: 'Your <b>day</b>. One plan a day: a <b>raid</b> takes the whole day, or <b>work and deliveries</b> together. Then you sleep. Lying in bed all day? Once in three days, bro. The rest you hustle.', end: () => tut.next() },
     ],
     'tour:meng': [
       { pc: true, at: () => c.icon('Mengkamer'), wait: () => c.tab('meng'), doing: 'Open it', say: 'Now the <b>Mengkamer</b>: what your Naknik mixes tonight.' },
@@ -256,14 +259,19 @@ export function lessons(c) {
     ],
     'tour:raid': [
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'Enough reading. Time for work. Log off.' },
-      { world: c.pos.oof, wait: () => (c.inVan && c.inVan()) || !tut.at('raid'), doing: 'Get in the van', say: 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). First job: <b>Spekbuurt</b>, a butcher west along the kade, full of Lampas. Take it, and they buy your spice.' },
-      { wait: () => !tut.at('raid'), doing: 'Take Spekbuurt', say: 'Drive <b>west</b> along the kade to <b>Spekbuurt</b> (follow the arrow). Park by the butcher, get out (<b>E</b>), kick the door in. Inside: creep up behind them, <b>E</b> is a quiet takedown.' },
+      { world: () => (c.canRaid() ? c.pos.oof() : c.pos.desk()), at: () => sleepAt(), wait: () => (c.canRaid() && c.inVan && c.inVan()) || !tut.at('raid'), doing: () => (c.canRaid() ? 'Get in the van' : 'End the day'), say: () => !c.canRaid() ? SLEEP : 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). First job: <b>Spekbuurt</b>, a butcher west along the kade, full of Lampas. Take it, and they buy your spice.' },
+      { world: () => (c.canRaid() ? null : c.pos.desk()), at: () => sleepAt(), wait: () => !tut.at('raid'), doing: () => (c.canRaid() ? 'Take Spekbuurt' : 'End the day'), say: () => !c.canRaid() ? SLEEP : 'Drive <b>west</b> along the kade to <b>Spekbuurt</b> (follow the arrow). Park by the butcher, get out (<b>E</b>), kick the door in. Inside: creep up behind them, <b>E</b> is a quiet takedown.' },
     ],
     'tour:rapport': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'Spekbuurt is yours! Respect. A market day went by while you were out. To the PC: see who paid.' },
       { pc: true, at: () => c.icon('Dagrapport'), wait: () => c.tab('rapport'), doing: 'Open it', say: 'The <b>Dagrapport</b>. Open it.' },
-      { pc: true, at: () => { const f = c.q('#winbody details[data-fold="rows"]'); if (f && !f.open) f.open = true; return f || c.table('Delivered'); }, pad: 2, say: 'Every client, every day. Schmatzel paid for your Kip Shoarma, and now Spekbuurt orders too. Miss an order and they trust you less.' }, // "Who paid, client by client" opened and ringed: folded, the ring fell on the rest rota (playtest 2026-12-14 s1 #3)
+      { pc: true, at: () => { const f = c.q('#winbody details[data-fold="rows"]'); if (f && !f.open) f.open = true; return f || c.table('Delivered'); }, pad: 2, say: 'Every client, every day. Schmatzel paid for your Kip Shoarma. Spekbuurt orders too, from <b>tonight</b>. Miss an order and they trust you less.' }, // "Who paid, client by client" opened and ringed: folded, the ring fell on the rest rota (playtest 2026-12-14 s1 #3)
       { pc: true, say: 'Watch the <b>heat</b> bars on this page. Angry gangs start price wars, lean on clients, and take joints back. Every Wilder clients pay makes your name: that\'s your <b>rank</b>.', end: () => tut.next() },
+    ],
+    'tour:crew': [
+      { pc: true, at: () => c.icon('Naknik'), skip: () => state.naknik > 1 || c.noHire(), wait: () => state.naknik > 1 || c.tab('hire'), doing: 'Open it', say: () => `Two clients want about <b>${c.wantKg()} kilo</b> a night now. One Naknik mixes 80 to 120. See the problem? Open the <b>Naknik Uitzendbureau</b>.` },
+      { pc: true, at: '#hireBtn', skip: () => state.naknik > 1 || c.noHire(), wait: () => state.naknik > 1, doing: 'Hire a second one', say: 'Hire a <b>second Naknik</b>. High <b>Tempo</b> is more kilos, high <b>Mengen</b> is fewer mistakes.' },
+      { pc: true, say: () => (state.naknik > 1 ? 'Two at the tables. More hands eat more spice, bro: keep an eye on the <b>Kruidenbeurs</b> and order in time.' : 'More clients need more <b>Naknikim</b>. No place or no Wilders for one today: hire as soon as you can.'), end: () => tut.next() },
     ],
     'tour:jobs': [
       { pc: true, at: () => c.icon('Klusbord'), wait: () => c.tab('jobs'), doing: 'Open it', say: 'Last PC thing: the <b>Klusbord</b>.' },

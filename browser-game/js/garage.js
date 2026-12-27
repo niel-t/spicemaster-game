@@ -38,7 +38,7 @@ const HIDE = 5000 * M;
 // deps: state, econ, addMoney(n, el), toast(title, text, sec), save(), onPaint(color)
 export function createGarage(deps) {
   const { state, econ } = deps;
-  const rk = () => (deps.rank ? deps.rank() : 2), TICKETf = () => scaleFine(TICKET0, rk()), CLAMPf = () => scaleFine(CLAMP_FINE0, rk()); // (2026-12-05) grow with Eddy's rank (js/boete.js)
+  const rk = () => (deps.rank ? deps.rank() : 2), TICKETf = () => scaleFine(TICKET0, rk()) * (deps.fineX ? deps.fineX() : 1) /* De Parkeerwet, js/kaaskamer.js */, CLAMPf = () => scaleFine(CLAMP_FINE0, rk()); // (2026-12-05) grow with Eddy's rank (js/boete.js)
   const rank = () => (deps.rank ? deps.rank() : 9), actLocked = (x) => !!x.act && !!deps.actOpen && !deps.actOpen(x.act), locked = (x) => rank() < (x.rank || 0) || actLocked(x);
   const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
   function ensure() {

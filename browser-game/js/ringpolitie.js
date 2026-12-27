@@ -3,7 +3,7 @@
 // them: one flitspaal, flitsbus or patrol car on some trips, never more than one (Tristan 2026-12-07: fewer flitsers), and only where
 // there is room to see it coming. Off the A10 they can't follow, so any afrit ends a chase.
 // d: { THREE, rw, pol, paal(), bus(), B() }
-const ODDS = [['paal', 0.35], ['bus', 0.15], ['patrol', 0.12]], ROOM = 700; // what a trip meets if it has ROOM m of A10 in it (Oude Kaaswijk is 450 m down the ring: none)
+const ODDS = [['paal', 0.35], ['bus', 0.15], ['patrol', 0.12]], LAW_ODDS = [[['patrol', 0.12]], [['paal', 0.6], ['bus', 0.25], ['patrol', 0.1]]] /* Wet Cameratoezicht won, lost (js/kaaskamer.js) */, ROOM = 700; // what a trip meets if it has ROOM m of A10 in it (Oude Kaaswijk is 450 m down the ring: none)
 import { shoveVan } from './botsing.js';
 export function createRingPolitie(d) {
   const { THREE, rw, pol } = d, R = rw.state, mod = (s, L) => ((s % L) + L) % L, LANES = [0, 1, 2].map((i) => rw.laneD({ ring: true, lane: i })), VS = LANES[2] + 3.0;
@@ -36,7 +36,7 @@ export function createRingPolitie(d) {
   }
   function roll() { // once a trip, the moment the van is on the A10: what stands along the way, if anything
     rolled = true; if (kap || far) return; /* (a trip on to the A4 or the A6 has the strip's own flitsbus and patrol car) */ const T = R.trip, X = T && rw.EXITS.find((q) => q.e === T.exit), sa = X ? rw.afritS(road, X) : null; let D = sa == null ? 3000 : rw.ahead(road, sm, sa); if (D < 0) D += road.L; if (D < ROOM) return;
-    let r = Math.random(), kind = null; for (const [k, p] of ODDS) if (r < p) { kind = k; break; } else r -= p; if (!kind) return;
+    let r = Math.random(), kind = null; for (const [k, p] of d.law && d.law() ? LAW_ODDS[d.law() > 0 ? 0 : 1] : ODDS) if (r < p) { kind = k; break; } else r -= p; if (!kind) return;
     for (let i = 0; i < 14; i++) { const m = 380 + Math.random() * (Math.min(D, 3200) - 380 - 160); if (rw.verge(road, mod(sm + m, road.L), 25)) { put(kind, m); return; } } // on the plain verge: not beside an op- or afrit
   }
   // per frame, after js/ringweg.js moved the van. ctx: { damage(n), arrest(fine, stars), info, seen(c), pass(c), kaping: a kaping drives this trip }

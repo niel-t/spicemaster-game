@@ -116,10 +116,10 @@ export function createParkeren(deps) {
     if (!v || v.kind !== 'car') return;
     const j = judgeV(v); lastJ = j; if (!j) return;
     if (j.ok) {
-      const h = deps.hour(), paid = v.own && j.kind === 'netjes' && j.S.rate, free = paid && h < 9, auto = !deps.scan || (deps.autoPay && deps.autoPay());
-      if (!paid || free || auto) showChip(j.kind, paid ? (free ? 'gratis tot 9 uur' : `ParkKaas loopt · ${fmt(j.S.rate)}/u`) : j.kind === 'netjes' ? 'mooi' : '', 0x48e070, 2.5);
+      const h = deps.hour(), paid = v.own && j.kind === 'netjes' && j.S.rate, permit = !!deps.law && deps.law() > 0, quick = deps.law && deps.law() < 0 ? 0.5 : 1, free = paid && (h < 9 || permit), /* De Parkeerwet (js/kaaskamer.js): a permit, or the scan car twice as fast */ auto = !deps.scan || (deps.autoPay && deps.autoPay());
+      if (!paid || free || auto) showChip(j.kind, paid ? (free ? (permit ? 'kruidenvergunning: gratis' : 'gratis tot 9 uur') : `ParkKaas loopt · ${fmt(j.S.rate)}/u`) : j.kind === 'netjes' ? 'mooi' : '', 0x48e070, 2.5);
       if (j.kind === 'netjes') { S0().netjes++; const d = deps.day(); if (netDay !== d) { netDay = d; nets = 0; } if (++nets === 5) deps.note('parkeerNetjes', { n: nets }); }
-      if (paid) { due = { v, S: j.S, name: j.S.name, rate: j.S.rate, x: v.B.x, z: v.B.z, t: Math.random() < 0.15 ? 240 : 38 + Math.random() * 55, show: 16, coming: 0 }; session = null;
+      if (paid) { due = { v, S: j.S, name: j.S.name, rate: j.S.rate, x: v.B.x, z: v.B.z, t: (Math.random() < 0.15 ? 240 : 38 + Math.random() * 55) * quick, show: 16, coming: 0 }; session = null;
         if (free) due = null; else if (auto) payNow(true); else { chipT = 0; hideChip(); if (deps.tip) deps.tip('parkstreet'); } }
       return;
     }

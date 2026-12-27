@@ -77,7 +77,7 @@ body.riding #wanted{top:98px}@media (max-height:500px){body.riding #wanted{top:9
     // the siren, when close enough to hear
     if (adx < 70 && (sirenT -= dt) <= 0) { sirenT = 0.55; deps.beep(Math.floor(blink * 2) % 2 ? 660 : 880, 0.22, 'sine', adx < 25 ? 0.035 : 0.018); }
     const contact = reach && adx < 45;
-    if (contact) lost = 0; else if ((lost += dt) > 10) { end('escape'); return; }
+    if (contact) lost = 0; else if ((lost += dt) > (deps.tough ? 10 + (deps.tough() > 0 ? 6 : deps.tough() < 0 ? -4 : 0) : 10)) { end('escape'); return; }
     if (reach && adx < 5.5 && Math.abs(player.position.z - car.position.z) < 8 && deps.speedOf() < 4.5) { if ((hold += dt) > 1.0) arrest(); } else hold = Math.max(0, hold - dt * 2);
     hud();
   }

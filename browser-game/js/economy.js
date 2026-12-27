@@ -362,7 +362,7 @@ export function createEconomy(deps) {
     if (deps.onDay) deps.onDay(e.day); // before the strike toast returns early: a strike night is still a new day (bills, Cijfers, the Top 10)
     const wachtLine = rep.wacht ? `The neighbours stood at the door last night: ${rep.wacht.join(', ')}.` : '', newsLine = headline ? `Kruidenbeurs: ${headline.text}.` : '';
     const lateLine = late.held.length ? `${deps.weatherName ? deps.weatherName() : 'Bad weather'}: the truck is stuck on the A-Kaas, ${late.held.reduce((a, o) => a + o.kg, 0)} kg comes tomorrow. ` : '';
-    const cameLine = lateLine + (came.length ? `${deps.holdArrivals && deps.holdArrivals() ? 'On the truck, at the door from 09:00:' : 'The truck dropped'} ${came.map((o) => `${Math.round(o.kg)} kg ${INGREDIENTS.find((g) => g.id === o.id).name}`).join(', ')}. ` : '');
+    const cameLine = lateLine + (came.length ? `${deps.holdArrivals && deps.holdArrivals() ? `On the truck, at the door from ${deps.dockFrom ? deps.dockFrom() : '09:00'}:` : 'The truck dropped'} ${came.map((o) => `${Math.round(o.kg)} kg ${INGREDIENTS.find((g) => g.id === o.id).name}`).join(', ')}. ` : '');
     if (deps.morning && deps.morning({ title: `MARKET DAY ${e.day}`, who: state.act1 ? 'They strike back' : 'The Lampas strike back', strikes: strikes.join(' '), mix: mixLine.trim(), pay: payLine.trim(), truck: cameLine.trim(), news: newsLine, wacht: wachtLine })) return e.day; // one morning card instead of a row of toasts (js/ochtend.js)
     if (wachtLine && deps.toast) deps.toast('BUURTWACHT', wachtLine, 5);
     if (strikes.length && deps.toast) { deps.toast(state.act1 ? 'THEY STRIKE BACK' : 'THE LAMPAS STRIKE BACK', strikes.join(' '), 6); return e.day; }
@@ -648,12 +648,13 @@ export function createEconomy(deps) {
     const F = Array.isArray(e.first) ? e.first : [], fr = (c) => (F.includes(c.id) ? F.indexOf(c.id) : 9); // who Eddy put first is served first when a blend runs short (js/orders.js)
     for (const c of [...activeClients(), ...accounts()].sort((a, b) => fr(a) - fr(b))) { // the joints' clients, then the key accounts (gameplay audit T4)
       const cb = blendFor(c);
+      if (deps.fresh && deps.fresh(c.id)) { rows.push({ name: c.name, note: 'new client: the first order goes out tonight', pay: 0 }); continue; } // won today, in Shooki's tour (js/tutorial.js)
       if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? 'buying from the Lampas for now' : 'willing to talk again tomorrow', pay: 0 }); continue; }
       let pp = c.acct ? pressOn(c) : null; const bomb0 = e.bombed && e.bombed[c.id]; // rival campaigns on a key account (gameplay audit T3)
       const guard = (bomb0 || (pp && pp.poached)) && Math.floor(blendOf(cb).kg) > 0 && deps.wacht ? deps.wacht(c.id, c.acct ? c.group : null) : null; // Een van ons: one night in 14 days the buurt keeps the rivals off (js/buurtrep.js wacht)
       if (guard) { wacht.push(`${c.name} (${guard}) ${pp && pp.poached ? 'bought from you, not from the smugglers' : 'paid full price, whatever the reviews say'}`); if (pp) pp = pressOn(c, true); }
       if (pp && pp.poached) { rows.push({ name: c.name, want: `${orderKg(c)} kg ${BLENDS.find((x) => x.id === cb).name}`, note: pp.note, pay: 0 }); lost(orderKg(c) * Math.max(0, clientPrice(cb, Math.max(1, blendOf(cb).q || 3), c.id) - wholesalePrice(cb))); continue; } // its kilos can still go to the Groothandel
-      const b = BLENDS.find((x) => x.id === cb), have = blendOf(cb), want = orderKg(c), kg = Math.min(want + (vis(c.id, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg));
+      const b = BLENDS.find((x) => x.id === cb), have = blendOf(cb), all = orderKg(c), want = deps.easy && deps.easy(c.id) && have.kg >= 1 ? Math.min(all, Math.floor(have.kg)) : all, kg = Math.min(want + (vis(c.id, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg));
       if (kg <= 0) {
         missed++; addTrust(c.id, c.kind === 'loyal' ? -5 : -15); addControl(c.id, -10); sold(c, false); // the buurt notices (js/buurtrep.js)
         rows.push({ name: c.name, want: `${want} kg ${b.name}`, note: c.kind === 'loyal' ? '"No spice today? Next time, jongen."' : 'MISSED: no stock', pay: 0 });
