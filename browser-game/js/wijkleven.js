@@ -32,7 +32,7 @@ import { createStraatkat, CATS, groundOf } from './straatkat.js'; // the lost ca
 import { LOCAL_CREW } from './sollicitanten.js';
 import { buurtEnc } from './buurtenc.js'; // (2026-12-24) the neighbourhood's own random encounters // the locals who may come and work for Eddy
 
-export const REP_OF = { lampas: 'vettenburg', nosh: 'hipster', docks: 'dokken', sand: 'zandwijk', spekbuurt: 'spekbuurt', uitjesbuurt: 'uitjesbuurt', kroketkade: 'kroketkade', komijn: 'kade' };
+export const REP_OF = { lampas: 'vettenburg', nosh: 'hipster', docks: 'dokken', sand: 'zandwijk', haag: 'denkaas', spekbuurt: 'spekbuurt', uitjesbuurt: 'uitjesbuurt', kroketkade: 'kroketkade', komijn: 'kade' };
 // (2026-12-06) the three buurten next to home and the Komijnstraat behind them (js/roam.js) are towns here too: their shop
 // signs are venues and their pavements have locals, in their own voice (butchers, onions, fish; the Komijnstraat is home)
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -51,7 +51,7 @@ const kindOf = (sign) => { for (const [re, k] of VENUE_KINDS) if (re.test(sign))
 const HOURS = { eten: [11, 26], cafe: [9, 26], gok: [12, 28], kruid: [8, 18], dienst: [9, 18], winkel: [9, 18] }; // 26 = 02:00
 const open = (kind, h) => { const [a, b] = HOURS[kind]; return (h >= a && h < b) || (h + 24 >= a && h + 24 < b); };
 const VERB = { eten: 'order something', cafe: 'koffie and gossip', gok: 'fruitautomaat', kruid: 'buy raw spice', dienst: 'step inside', winkel: 'have a look' };
-const SNACK = { lampas: ['a frikandel speciaal', 'a patatje oorlog', 'a kroket on white'], nosh: ['an oat-milk flat white and a vegan bitterbal', 'a sourdough tosti', 'avocado on spelt'], docks: ['a kibbeling', 'a broodje paling', 'a roti kip with kousenband', 'a broodje pom', 'a pastechi and a cup of dawet'], sand: ['a pita falafel', 'mint tea and a msemen', 'a broodje kip tandoori'], pijp: ['a broodje haring', 'a warm stroopwafel', 'a kapsalon'], almere: ['a pannenkoek met spek', 'a frikandel from the wall', 'a pancake the size of a tyre'], spekbuurt: ['a broodje warme rookworst', 'a gehaktbal with mustard', 'a slice of leverworst on the house, from the counter'],
+const SNACK = { haag: ['a glass of white and a bitterbal, singular', 'a Haagse kakker on brown bread', 'an uitsmijter with a napkin made of linen'], lampas: ['a frikandel speciaal', 'a patatje oorlog', 'a kroket on white'], nosh: ['an oat-milk flat white and a vegan bitterbal', 'a sourdough tosti', 'avocado on spelt'], docks: ['a kibbeling', 'a broodje paling', 'a roti kip with kousenband', 'a broodje pom', 'a pastechi and a cup of dawet'], sand: ['a pita falafel', 'mint tea and a msemen', 'a broodje kip tandoori'], pijp: ['a broodje haring', 'a warm stroopwafel', 'a kapsalon'], almere: ['a pannenkoek met spek', 'a frikandel from the wall', 'a pancake the size of a tyre'], spekbuurt: ['a broodje warme rookworst', 'a gehaktbal with mustard', 'a slice of leverworst on the house, from the counter'],
   uitjesbuurt: ['a bowl of uiensoep', 'a zure bom from the barrel', 'a broodje haring with extra uitjes'],
   kroketkade: ['a kroket from the wall', 'a bakje kibbeling with ravigote', 'a broodje haring, Hollandse Nieuwe'],
   komijn: ['a krentenbol', 'a gevulde koek the size of a hubcap', 'a patatje met from the hoek'],
@@ -61,6 +61,7 @@ const SHOARMA_SNACK = ['a broodje shoarma with knoflooksaus and sambal', 'a kaps
 const SHOARMA_PATTER = ['"Welkom, welkom! {sub} Not like next door. Next door is a crime."', '"Habibi! Sit! You want the big one? You want the big one."', '"Three Wilders! Three! Next door asks four and gives you three."',
   '"{sub} Ask anybody. Not him across the street, he lies."', '"Wollah, best knoflooksaus in Kaasland. My mother\'s recipe. My mother is from Utrecht, but still."'];
 const SHOPKEEP = {
+  haag: ['"Do you have an appointment? No? Then you are the first person today without one. How refreshing."', '"We do not discuss prices. We send a letter."', '"My family has had this shop since 1814. We are still deciding on the curtains."'],
   lampas: ['"Lampas? Never heard of them. Who is asking? Nobody is asking."', '"Cash only. The pin machine is in a Lampas pocket."', '"My grandfather sold here in 1952. Same prices. Same tiles."'],
   nosh: ['"Everything here is sustainably sourced, ethically framed and twelve euro."', '"We do a vinyl night on Tuesdays. Nobody comes. That is the point."', '"Have you tried oat? You look like you need oat."'],
   docks: ['"The fog came in at four and the customs left at five. Good day."', '"If a crate falls off a ship, it was always mine."', '"Rope, sailcloth, silence. Mostly silence."'],
@@ -73,6 +74,7 @@ const SHOPKEEP = {
   komijn: ['"You\'re Freddy\'s boy! Your father still owes me for a bike lamp. From 1998."', '"Rustig aan, rustig aan. This is the Komijnstraat, not the Kalverstraat."', '"Everybody on this street knows your business. Mostly before you do."'],
 };
 const GOSSIP = {
+  haag: ['The ministries order lunch at eleven and discuss it until two. Whoever makes the lunch hears everything.', 'De Nette Heeren had the tram moved. It rang during a speech.'],
   lampas: ['Jan van Kaas has his frikandellen flown in, they say. From Venlo.', 'The Lampas lost a van on the Dam. Parked it on a tram line.'],
   nosh: ['The Noshgey are opening a kombucha bar in a church. Again.', 'Goeroe Granola walks barefoot to the ferry. Every day. In winter.'],
   docks: ['De Abdavis counts his containers twice. Then he counts the people counting.', 'A freighter came in light last night. Nobody unloaded. Interesting.'],
@@ -88,6 +90,20 @@ const GOSSIP = {
 // ---------------------------------------------------------------- the locals: who stands where in each district
 const L = (o) => mk({ calm: 0.8, ...o });
 const LOCALS = {
+  haag: [
+    { name: 'Ambtenaar Rutger-Jan', act: 'chat', look: L({ skin: 0xf0c8a8, hair: 0x8a6a4a, hs: 'slick', glasses: 1, body: 'slim', shirt: 0xe8eef4, jacket: 0x2a3448, pants: 0x2a3448 }),
+      hi: ['I am not at liberty to say what I do. Also, I am not sure what I do.', 'We had a meeting about the meetings. There will be a report. About fewer reports.'] },
+    { name: 'Freule Adelheid', act: 'errand', look: L({ fem: 1, skin: 0xf2d0b8, hair: 0xd8d4cc, hs: 'big', body: 'slim', shirt: 0xf2e8d0, jacket: 0x1f5a34, pants: 0x3a3a40, skirt: 0x3a3a40 }),
+      hi: ['You walk very fast for somebody who is not being chased, young man.', 'The gentlemen of the golf club? I was married to two of them. At different times. Mostly.'] },
+    { name: 'Lobbyist Bouke', act: 'tip', look: L({ skin: 0xe8b896, hair: 0x3a2a1e, hs: 'slick', body: 'stocky', shirt: 0xf4f2ec, jacket: 0x14284a, pants: 0xb8a888 }),
+      hi: ['I represent sugar, gravel and one airline. What do you represent?', 'I never pass on a rumour. I host it.'] },
+    { name: 'Haringman Sjaan', act: 'buyer', look: L({ fem: 1, skin: 0xe8b896, hair: 0xe8c860, hs: 'big', body: 'fat', shirt: 0xf4f2ec, jacket: 0x2a4a8a, pants: 0x2a2a30 }),
+      hi: ['Ministers eat it by the tail like everybody else. Then they wipe their hands on a law.', 'You want onions with that? In Den Kaas they whisper it. "Onions."'] },
+    { name: 'Demonstrant Teun', act: 'chat', look: L({ skin: 0xd8a880, hair: 0x6a5a4a, hs: 'long', beard: 0x6a5a4a, body: 'slim', shirt: 0xc8402a, jacket: 0x4a5a3a, pants: 0x3a3a30, hat: 'beanie', hatC: 0x3a6a4a }),
+      hi: ['I have been protesting here since Tuesday. I forgot the sign, so nobody knows what about.', 'They wave at me from the Torentje. I hate that. It is so polite.'] },
+    { name: 'Tourist Hiroko', act: 'directions', look: L({ fem: 1, skin: 0xf0d0a8, hair: 0x1a1210, hs: 'normal', body: 'slim', shirt: 0xf2d23a, jacket: 0x3a5a8a, pants: 0x2a2a30 }),
+      hi: ['Excuse me. Which one is the king? I have photographed eleven men in blue suits.', 'The little tower is very little. It is my favourite.'] },
+  ],
   lampas: [
     { name: 'Toerist Gary', act: 'directions', look: L({ skin: 0xf2c4a8, hair: 0xd8b880, hs: 'buzz', body: 'big', hat: 'ballcap', hatC: 0xd8202a, shirt: 0xe8e0c8, pants: 0x6a7a8a, sleeves: 'short' }),
       hi: ['Excuse me, mate. Which way to the famous... the thing. With the windows.', 'I came for the canals. I have found four snackbars and a man in a cheese costume.'] },
@@ -210,6 +226,7 @@ const XLOOKS = [
 ];
 const XNAMES = ['Buurman Henk', 'Mevrouw De Boer', 'Jeroen', 'Sanne', 'Ahmed', 'Tante Riet', 'Kees de Klusser', 'Fatima', 'Opa Wim', 'Lieke', 'Mo', 'Ingrid', 'Bas', 'Yasmina'];
 const XLINES = {
+  haag: ['Nobody runs here. If you run, somebody writes it down.', 'My neighbour is a minister. His recycling is a disgrace.', 'We do not say "no" in this street. We say "interesting".'],
   lampas: ['Forty years in Oude Kaaswijk. The frituurvet is in my lungs now. Like a tattoo.', 'The Lampas park on the stoep. On my stoep. With my plants on it.', 'Patat, met. Always met. Anything else is for tourists.'],
   nosh: ['My rent went up because a coffee bar opened. The coffee bar went up because of me.', 'The ferry is free. The coffee on the other side is nine euro.', 'We had a neighbourhood meeting about oat milk. It got heated.'],
   docks: ['Smell that? Diesel, herring and secrets. Home sweet home.', 'Don\'t ask what is in the containers. Nobody asks. Nobody knows. Everybody knows.', 'The cranes sing at night. Or that is the Abdavissies. Hard to tell.'],
@@ -278,7 +295,7 @@ export function createWijkLeven(deps) {
     { what: '{A} says the terrace of {B} is on its stoep. {B} says it was the other way round first.', ev: ['The gemeente painted the line in May. {B} moved the paint pot the same night.', '{A} put out two extra tables in March. They were never there before.', 'The line is under a puddle. Nobody knows. Nobody has known since 1974.'] },
     { what: '{A} says the delivery scooter of {B} blocks its door every lunch. {B} says it is not even theirs.', ev: ['Twelve to two, every day, right across the door. I timed it. It has the {B} sticker.', 'That scooter? That is the nephew of {A}. Same helmet, same sticker, wrong shop.', 'They both park there. They both shout. Then they eat each other\'s fries.'] },
   ];
-  const GANG = { lampas: 'Lampas', nosh: 'Noshgey', docks: 'Abdavissies', sand: 'Paravim', spekbuurt: 'Lampas', uitjesbuurt: 'Lampas', kroketkade: 'Lampas', komijn: 'Lampas' };
+  const GANG = { haag: 'Nette Heeren', lampas: 'Lampas', nosh: 'Noshgey', docks: 'Abdavissies', sand: 'Paravim', spekbuurt: 'Lampas', uitjesbuurt: 'Lampas', kroketkade: 'Lampas', komijn: 'Lampas' };
   const gTown = (key) => T(key), gLocal = (key, id) => T(key).locals.find((r) => r.id === id);
   const near = (vs, x, z, a, b) => vs.filter((v) => { const d = Math.hypot(v.x - x, v.z - z); return d > a && d < b; });
   const gDone = () => { const f = fav; fav = null; deps.route(null); if (bikeM) bikeM.visible = false; if (kat) kat.hide(); return f; };

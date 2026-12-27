@@ -77,10 +77,10 @@ export const STYLE_OF = [
 export const styleOf = (sign) => { for (const [re, s] of STYLE_OF) if (re.test(sign)) return s; return 'winkel'; };
 // names on the sign: Fietsenmaker Jaap is Jaap (f: a woman)
 const SIGN_NAMES = { JAAP: ['Jaap'], BEP: ['Bep', 1], BERT: ['Bert'], ALI: ['Ali'], PIET: ['Piet'], STIEN: ['Stien', 1], HUUB: ['Huub'], HENK: ['Henk'] };
-const M_NAMES = { lampas: ['Gerrit', 'Joop', 'Kees', 'Henk', 'Tinus', 'Ome Jan'], nosh: ['Floris', 'Daan', 'Mees', 'Jip', 'Thijs', 'Sven'], docks: ['Bram', 'Klaas', 'Dirk', 'Joris', 'Wouter', 'Bennie'],
+const M_NAMES = { haag: ['Diederik', 'Floris-Jan', 'Pieter', 'Boudewijn', 'Reinier', 'Constantijn'], lampas: ['Gerrit', 'Joop', 'Kees', 'Henk', 'Tinus', 'Ome Jan'], nosh: ['Floris', 'Daan', 'Mees', 'Jip', 'Thijs', 'Sven'], docks: ['Bram', 'Klaas', 'Dirk', 'Joris', 'Wouter', 'Bennie'],
   sand: ['Youssef', 'Hassan', 'Karim', 'Mustafa', 'Brahim', 'Said'], pijp: ['Ferdi', 'Sjoerd', 'Abdel', 'Ronald', 'Dewi', 'Mehmet'], almere: ['Ruud', 'Dennis', 'Peter', 'Marco', 'Rob', 'Erik'],
   spekbuurt: ['Ton', 'Cor', 'Wim', 'Arie'], uitjesbuurt: ['Dries', 'Jaap', 'Siem', 'Huub'], kroketkade: ['Gijs', 'Klaas', 'Teun', 'Barend'], komijn: ['Ferry', 'Kees', 'Johnny', 'Ahmed', 'Wim', 'Sjaak'] };
-const F_NAMES = { lampas: ['Sjaan', 'Ria', 'Bep', 'Tineke', 'Greet', 'Annie'], nosh: ['Sanne', 'Noor', 'Lotte', 'Fenna', 'Isa', 'Jet'], docks: ['Truus', 'Aaf', 'Marjan', 'Riet', 'Coby'],
+const F_NAMES = { haag: ['Marie-Claire', 'Wilhelmina', 'Josephine', 'Beatrijs', 'Fleur'], lampas: ['Sjaan', 'Ria', 'Bep', 'Tineke', 'Greet', 'Annie'], nosh: ['Sanne', 'Noor', 'Lotte', 'Fenna', 'Isa', 'Jet'], docks: ['Truus', 'Aaf', 'Marjan', 'Riet', 'Coby'],
   sand: ['Nadia', 'Leila', 'Amina', 'Fatma', 'Samira', 'Hafsa'], pijp: ['Henny', 'Mirjam', 'Ans', 'Esther', 'Sevda'], almere: ['Mandy', 'Kim', 'Chantal', 'Priscilla', 'Sandra'],
   spekbuurt: ['Wil', 'Mien', 'Toos'], uitjesbuurt: ['Alie', 'Mien', 'Door'], kroketkade: ['Fenna', 'Marjan', 'Hennie'], komijn: ['Ria', 'Yasmina', 'Gonnie', 'Petra', 'Fleur', 'Ilse'] };
 const SKINS = [0xf2d0b8, 0xf0c8a8, 0xe8b896, 0xd8a880, 0xc8946a, 0xb8845a, 0x9a6a44, 0x6a4028];

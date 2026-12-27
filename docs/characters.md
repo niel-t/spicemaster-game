@@ -34,3 +34,13 @@ Portraits from Tristan's Drive folder 01_Characters, in `browser-game/assets/peo
 - **Erol** (55), Döner Erol. Look: tracksuit, two gold chains. Personality: wheeler-dealer, knows all of Eddy's tricks.
 - **Ahmet** (58), Grillroom Zuid. Look: arms crossed, sauce-stained tee. Personality: grumpy, assumes every invoice is a lie.
 - **Karim** (60), Shoarma Karim. Look: bald, grey beard, calm. Personality: fair to honest people, sees straight through stories.
+
+## Den Kaas (2026-12-27)
+
+No portraits yet, except Johan's. Code: `browser-game/js/denkaas.js`, `browser-game/js/levels/heeren.js`.
+
+- **Johan** has a new job: "public affairs" in Den Kaas. He rings Eddy when the city opens and comments on every joint. Still starts with "What's up guys", still sorry about it.
+- **De Nette Heeren**, the gang of Den Kaas. Look: three-piece suits, signet rings. Personality: never raise their voice, threaten to write a letter.
+- **De Beller**, one of them. Doesn't fight, phones the politie.
+- **Mr. drs. Duco van Swieten**, boss of brasserie Het Achterkamertje. Everything is agreed on a napkin.
+- **Floris-Jan van der Tee**, chairman of golf club De Droge Green. Worries about the grass first.

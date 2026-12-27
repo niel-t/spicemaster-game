@@ -7,6 +7,7 @@
 //   De Duistere Dokken  = Oosterdok / Oostelijk Havengebied        NEEMO, Kruidvaartmuseum + De Kaneel, Molen De Gierige
 //   De Zandwijk         = West (Westerpark, Spaarndammerbuurt)     Moskee Al-Nour, Het Woestijnschip, Ten Dadelmarkt (+ Westershishafabriek, unused)
 //   De Peperpijp        = De Pijp / Museumkwartier                 Brouwerij Heinekaas, Rijkskruidmuseum, De Vette Brug
+//   Den Kaas            = Den Haag                                 Het Binnenhof (hofvijver, torentje), Kruidvredespaleis, Hotel Des Kruides
 //   Schiptagat          = Schiphol                                 the I KAASTERDAM letters on the forecourt
 //
 // Parody names and signs only, no real logos. Each landmark is one vertex-coloured kit mesh (one draw call, culled on its
@@ -40,15 +41,18 @@ export const LANDMARKS = {
   brouwerij: { wide: true, name: 'Brouwerij Heinekaas', real: 'the old Heineken brewery', blurb: 'The old brewery, now an “experience”. You pay twenty-five guilders to watch a kettle and get two small beers.' },
   rijks: { wide: true, name: 'Rijkskruidmuseum', real: 'Rijksmuseum', opa: true, /* false: Eddy took him home (js/kraak.js, js/main.js hangClock) */ get blurb() { return this.opa ? 'The Nachtwacht hangs inside, and a painting of Eddy’s great-great-grandfather selling cumin. You can cycle right through the middle.' : 'The Nachtwacht hangs inside, and next to it a nail with a little sign: "on loan". You can cycle right through the middle.'; } },
   magerebrug: { name: 'De Vette Brug', real: 'Magere Brug', blurb: 'A white wooden drawbridge over the Amstel, lit by a thousand bulbs at night. The original was skinny. This one ate too many kapsalons.' },
+  binnenhof: { wide: true, name: 'Het Binnenhof', real: 'Binnenhof and Hofvijver', blurb: 'Eight hundred years of meetings behind one pond. The little tower is where the minister-president thinks. The light is always on. Nobody has ever seen anyone think in there.' },
+  vrede: { wide: true, name: 'Kruidvredespaleis', real: 'Vredespaleis', blurb: 'Where countries come to settle who had the recipe first. The case of the Two Knoflooksauzen has been running since 1913.' },
+  desindes: { name: 'Hotel Des Kruides', real: 'Hotel Des Indes', blurb: 'Lobbyists sleep here, spies used to. High tea is W 95 and comes with one very small sandwich. De Nette Heeren have a table by the window that is never free.' },
   letters: { name: 'I KAASTERDAM', real: 'the I amsterdam letters', blurb: 'Climb on them for a photo. Everybody does. Then go home and tell people you saw Kaasland.' },
 };
 // which landmark stands at which rotonde, west to east. Phones have one fewer dwarsstraat in a district, so they get the first two.
 export const WIJK_LANDMARKS = {
   lampas: ['centraal', 'paleis', 'munt'], nosh: ['adam', 'eye', 'ndsm'], docks: ['nemo', 'scheepvaart', 'gooyer'],
-  sand: ['moskee', 'hetschip', 'dadelmarkt'], pijp: ['brouwerij', 'rijks', 'magerebrug'],
+  sand: ['moskee', 'hetschip', 'dadelmarkt'], pijp: ['brouwerij', 'rijks', 'magerebrug'], haag: ['binnenhof', 'vrede', 'desindes'],
 };
 // the island art at those rotondes
-export const WIJK_ART = { lampas: ['xxx', 'obelisk', 'tulips'], nosh: ['tree', 'tulips', 'tree'], docks: ['anchor', 'tree', 'tulips'], sand: ['palm', 'palm', 'tulips'], pijp: ['tulips', 'xxx', 'tree'] };
+export const WIJK_ART = { lampas: ['xxx', 'obelisk', 'tulips'], nosh: ['tree', 'tulips', 'tree'], docks: ['anchor', 'tree', 'tulips'], sand: ['palm', 'palm', 'tulips'], pijp: ['tulips', 'xxx', 'tree'], haag: ['tree', 'tulips', 'tree'] };
 export const KOMIJN_LANDMARKS = { '-330': 'haringpoort', '-224': 'krul', '-104': 'westerkerk', '104': 'noordermarkt', '210': 'krul' };
 
 export function build(kind, c) {
@@ -96,6 +100,48 @@ export function fiets(K, x, z, k, ry = 0) {
 }
 
 const B = {
+  // ---- Den Kaas
+  binnenhof(h, c) {
+    const { bx, cy, roof, wins, geo, clock, T, K, X, Z, low } = h, LIT = 0xffe6a0;
+    if (c.water) c.water(X - 12.6, X + 12.6, Z - 9.6, Z - 0.8, 0.016); // de hofvijver
+    bx(25.4, 0.45, 0.5, 0x8a8478, 0, 0, -0.4); bx(25.4, 0.9, 0.6, DBRICK, 0, 0, -9.4);
+    cy(1.9, 2.0, 0.25, 0x5a7a3a, -3.6, 0, -5.2, 12); cy(0.16, 0.22, 2.2, WOOD, -3.6, 0.2, -5.2, 6); geo(new T.SphereGeometry(1.5, 8, 6), 0x4f7a34, -3.6, 3.3, -5.2); geo(new T.SphereGeometry(1.0, 8, 6), 0x5f8a3c, -2.7, 2.7, -4.9); // the island
+    cy(0.05, 0.12, 2.6, 0xdfeef4, 4.2, 0, -4.8, 6); cy(0.7, 0.3, 0.1, 0xdfeef4, 4.2, 2.5, -4.8, 8); // the fountain
+    for (const [x, z] of [[-7.5, -3.2], [-6.6, -3.8], [7.2, -6.5]]) { geo(new T.SphereGeometry(0.3, 6, 4), WHITE, x, 0.2, z, 0, 0, 0, 1.4, 0.7, 0.8); K.box(0.07, 0.5, 0.07, WHITE, X + x + 0.35, 0.45, Z + z); K.box(0.14, 0.06, 0.06, 0xe8862c, X + x + 0.45, 0.68, Z + z); }
+    // the long wing on the water, the Ridderzaal behind it, het Torentje on the corner
+    bx(18, 8, 7, BRICK, -3.5, 0, -9.6); for (const y of [0.9, 4.2, 7.6]) bx(18.1, 0.25, 7.1, STONE, -3.5, y, -9.55); wins(-12, 5, 1.6, 2, 3.3, 2.1, 1.0, 1.9, -9.6); roof(18.4, 3.6, 7.4, SLATE, -3.5, 8, -9.4, true);
+    for (let x = -10.5; x < 5; x += 4) bx(1.1, 1.3, 0.9, STONE2, x, 8.6, -10.2);
+    bx(9.5, 13, 13, BRICK2, -3.5, 0, -15); roof(10, 7.5, 13.4, SLATE, -3.5, 13, -14.8, false); h.pediment(9.5, 7.2, 0.5, BRICK2, -3.5, 13, -14.7);
+    geo(new T.CylinderGeometry(1.7, 1.7, 0.2, low ? 10 : 18).rotateX(Math.PI / 2), STONE2, -3.5, 14.6, -14.6); geo(new T.CylinderGeometry(1.35, 1.35, 0.24, low ? 8 : 16).rotateX(Math.PI / 2), 0x3a4a7a, -3.5, 14.6, -14.58); for (let i = 0; i < 4; i++) K.box(2.6, 0.12, 0.1, STONE2, X - 3.5, 14.6, Z - 14.44, 0, 0, i * Math.PI / 4);
+    for (const s of [-1, 1]) { const x = -3.5 + s * 5.2; cy(0.95, 0.95, 18, BRICK, x, 0, -15, 8); for (const y of [9, 13, 17.6]) cy(1.08, 1.08, 0.3, STONE, x, y, -15, 8); cy(0, 1.25, 4.6, SLATE, x, 18, -15, 8); geo(new T.SphereGeometry(0.2, 6, 4), GOLD, x, 22.8, -15); }
+    cy(2.5, 2.5, 8.6, BRICK, 9.2, 0, -8.6, 8); for (const y of [0.9, 4.4, 8.4]) cy(2.62, 2.62, 0.25, STONE, 9.2, y, -8.6, 8); cy(0, 3.0, 5.4, SLATE, 9.2, 8.65, -8.6, 8); cy(0.05, 0.05, 1.3, GOLD, 9.2, 14, -8.6, 5); geo(new T.SphereGeometry(0.24, 6, 4), GOLD, 9.2, 14.2, -8.6);
+    for (const [y, col] of [[1.8, WIN], [5.4, LIT]]) for (const a of [-0.785, 0, 0.785]) K.box(0.95, 1.9, 0.12, col, X + 9.2 + Math.sin(a) * 2.36, y + 0.95, Z - 8.6 + Math.cos(a) * 2.36, a); // the light upstairs is always on
+    bx(3.4, 6, 5, BRICK, 6.6, 0, -11); roof(3.6, 2.4, 5.2, SLATE, 6.6, 6, -10.9, true);
+    h.sign([['HET BINNENHOF', 56], ['stil a.u.b. · er wordt nagedacht', 28]], 5.6, 1.1, -3.5, 1.7, 0.02, '#1f3a2a', '#e8c868'); for (const s of [-1, 1]) K.box(0.1, 1.2, 0.1, 0x2a2e34, X - 3.5 + s * 2.6, 0.6, Z - 0.04);
+  },
+  vrede(h) {
+    const { bx, cy, roof, wins, clock, geo, T, K, X, Z, low } = h;
+    bx(25, 1, 13, 0xb8aa8c, 0, 0, 0.3); bx(24, 10, 12, BRICK, 0, 1, 0); for (let y = 1; y < 11.2; y += 2) bx(24.1, 0.28, 12.1, STONE, 0, y, 0.06); // red brick with white bands, as Cordonnier drew it
+    roof(24.6, 6.5, 12.6, SLATE, 0, 11, 0.3, true); for (let x = -5; x < 10; x += 3.4) { bx(1.5, 1.7, 1.2, STONE2, x, 11.8, -1.6); cy(0, 1.1, 1.3, SLATE, x, 13.5, -2.2, 4, 0, Math.PI / 4); }
+    for (let x = -4.4; x <= 9.6; x += 2.8) { bx(1.7, 3.2, 0.3, 0x2a2420, x, 1, 0.16); cy(0.85, 0.85, 0.3, 0x2a2420, x, 4.2, 0.01, low ? 8 : 12, Math.PI / 2); cy(0.2, 0.2, 3.4, STONE2, x + 1.4, 1, 0.45, 8); if (!low) geo(new T.TorusGeometry(0.95, 0.14, 4, 10, Math.PI), STONE2, x, 4.2, 0.2); } wins(-6, 11, 6.7, 1, 0, 2.8, 1.5, 2.8, 0, WIN, true);
+    // the tall clock tower on the left, a stump on the right (the second tall one was cut from the budget)
+    bx(6, 25, 6, BRICK, -9.4, 0, 1.2); for (let y = 1; y < 25; y += 3) bx(6.1, 0.3, 6.1, STONE, -9.4, y, 1.25); wins(-11, -7.8, 6, 3, 5, 1.6, 0.8, 3, 1.2); clock(-9.4, 22, 1.2, 1.5, GOLD);
+    bx(6.6, 0.8, 6.6, STONE2, -9.4, 25, 1.5); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { cy(0.5, 0.5, 3, BRICK2, -9.4 + sx * 2.7, 25.8, -1.8 + sz * 2.7, 6); cy(0, 0.65, 2.2, SLATE, -9.4 + sx * 2.7, 28.8, -1.8 + sz * 2.7, 6); }
+    cy(0, 3.6, 9.5, SLATE, -9.4, 25.8, -1.8, 4, 0, Math.PI / 4); geo(new T.SphereGeometry(0.32, 8, 6), GOLD, -9.4, 35.5, -1.8);
+    bx(4, 14, 4, BRICK, 10.6, 0, 0.8); bx(4.4, 0.6, 4.4, STONE2, 10.6, 14, 1); cy(0, 2.5, 4.4, SLATE, 10.6, 14.6, -1.2, 4, 0, Math.PI / 4); geo(new T.SphereGeometry(0.22, 6, 4), GOLD, 10.6, 19.2, -1.2);
+    h.sign([['KRUIDVREDESPALEIS', 50]], 7, 0.9, 2.6, 5.75, 0.42, '#eae2ce', '#3a2a1a');
+  },
+  desindes(h) {
+    const { bx, cy, wins, geo, T, K, X, Z, low } = h, CR = 0xf2e4bc, WT = 0xfaf6ea, RED = 0xa01828;
+    bx(21, 1, 12, 0xcfc4a8, 0, 0, 0.2); bx(20, 14, 11, CR, 0, 1, 0); for (const y of [4.8, 8.6, 14.6]) bx(20.4, 0.4, 11.3, WT, 0, y, 0.2); for (const x of [-9.7, -3.4, 3.4, 9.7]) bx(0.6, 14, 0.3, WT, x, 1, 0.22);
+    wins(-9.4, -3.7, 1.6, 1, 0, 2.7, 1.3, 2.6, 0, 0xffe6a0, true); wins(3.7, 9.4, 1.6, 1, 0, 2.7, 1.3, 2.6, 0, 0xffe6a0, true); wins(-9.4, 9.4, 5.5, 2, 4, 2.55, 1.2, 2.5, 0); wins(-9.4, 9.4, 12.6, 1, 0, 2.55, 1.0, 1.5, 0);
+    bx(20.6, 3.4, 11.4, SLATE, 0, 15, 0); bx(18, 1, 9, SLATE, 0, 18.4, -1.2); for (let x = -7.6; x <= 7.7; x += 3.8) { bx(1.6, 2.2, 0.8, WT, x, 15.4, 0.4); K.box(0.9, 1.4, 0.1, WIN, X + x, 16.5, Z + 0.45); }
+    for (let x = -8; x <= 8.1; x += 4) { bx(2.6, 0.14, 0.9, WT, x, 5.2, 0.9); bx(2.6, 0.7, 0.06, 0x2a2e34, x, 5.34, 0.9); } // the balconies
+    bx(5, 0.35, 2.6, RED, 0, 4.3, 2.4); bx(5.1, 0.14, 2.7, GOLD, 0, 4.2, 2.45); for (const s of [-1, 1]) { cy(0.07, 0.07, 4.2, GOLD, s * 2.3, 0, 2.2, 8); geo(new T.SphereGeometry(0.55, 8, 6), 0x3f6a34, s * 3.1, 1.15, 1.2); bx(0.8, 0.7, 0.8, WHITE, s * 3.1, 0, 1.6); }
+    bx(2.6, 3.3, 0.2, 0x3a2418, 0, 0.9, 0.12); K.box(2.2, 0.03, 2.6, RED, X, 0.03, Z + 1.5);
+    for (const [x, col] of [[-6, 0xae1c28], [-5.2, 0xf4f2ec], [6, 0x1f7a3a], [5.2, 0xf2c31a]]) { cy(0.04, 0.04, 3, 0xc8ccd2, x, 15.2, 0.9, 5, 0.5); K.box(0.05, 1.6, 1.0, col, X + x, 17.2, Z + 1.9); }
+    h.sign([['HOTEL DES KRUIDES', 52]], 6.6, 0.8, 0, 9.35, 0.3, '#a01828', '#f2d68a');
+  },
   westerkerk(h) {
     const { bx, cy, roof, wins, clock, geo, T } = h;
     bx(13, 13, 28, BRICK, 0, 0, -7.5); roof(13.6, 7, 28.4, SLATE, 0, 13, -7.3, false);

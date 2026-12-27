@@ -70,7 +70,7 @@ export const DRESS_FURN = {
 export const DRESS_LETTERS = Object.keys(DRESS_FURN).join('');
 
 const MEAT_ROOM = /koelcel|cold|slacht|prep|butcher|vries/;
-const OUTSIDE = /^(street|terrace|garden|jetty|deck|quay|quayeast|alley|steeg|stairs)$/; // pavements, decks and stairs stay clear
+const OUTSIDE = /^(street|terrace|garden|jetty|deck|quay|quayeast|alley|steeg|stairs|baan|terras|oprit)$/; // pavements, decks and stairs stay clear
 
 // per level: spice density (sack runs per 40 floor cells), shoarma spits on the counter, meat racks in the cold rooms
 const SPICY = new Set(['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok',

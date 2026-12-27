@@ -13,7 +13,7 @@ export const PAL = {
   park: '#c2d99d', parkEdge: '#a6c47f', path: '#f6f0e0', pond: '#a5d3de', fiets: '#d9a08a',
   field: ['#ead68f', '#d6dd98', '#c4d68a', '#e7cb83', '#dfe3a8', '#cfd28c'],
   tree: ['#93b86f', '#86ad63', '#9cbf76', '#7ea55c', '#8bb168'],
-  ground: { start: '#ebe2cf', lampas: '#e7dfc9', nosh: '#e1e8c9', abd: '#e0ddd4', para: '#ecd9aa', pijp: '#e9dfca', almere: '#e4ecd2' },
+  ground: { start: '#ebe2cf', lampas: '#e7dfc9', nosh: '#e1e8c9', abd: '#e0ddd4', para: '#ecd9aa', pijp: '#e9dfca', almere: '#e4ecd2', haag: '#e6e8d2' },
   roofs: {
     lampas: ['#c8704c', '#b9603f', '#d3875e', '#a95a3d', '#c97b55', '#9f6a55', '#d79a6c', '#8c6b5c', '#b07a5e'],
     start: ['#bf7a5c', '#b06d52', '#c98a66', '#a76a55', '#cf9a75', '#9a6f5f', '#b98568', '#8f7466'],
@@ -21,13 +21,14 @@ export const PAL = {
     para: ['#ead6a6', '#dfc28c', '#f3e8cc', '#d4b27a', '#e6cb98', '#efdcb2', '#cda26a', '#f6eedb'],
     pijp: ['#9a5a44', '#8a4a3a', '#a0644a', '#7a4a38', '#b06a50', '#94543f', '#a86a52'], // De Peperpijp: darker old brick (js/wijk.js WIJKEN.pijp)
     abd: ['#9fb0b8', '#b6c1c6', '#8b9ea8', '#a7a59b', '#c2c7c6', '#8d9a93', '#b48a70', '#a9b5a2'],
+    haag: ['#f0ebdf', '#e4dccb', '#b5654a', '#f6f2e8', '#a5583f', '#dcd2bd', '#c47a5a'], // Den Kaas: white Statenkwartier houses between the red brick
     almere: ['#e8d8a8', '#d8c8a0', '#c8b898', '#e0d0b8', '#b8a888', '#d0c4b0'],
   },
   container: ['#c4604a', '#4a80ad', '#5c9e66', '#dc9a45', '#9aa1a6', '#8b5f8a', '#c9b052'],
   warehouse: '#e8a33d', ink: '#3c3026', label: 'rgba(255,253,247,.95)', labelEdge: 'rgba(90,70,50,.45)', you: '#1a73e8',
 };
 // the district towns of js/wijk.js (and the home street) to a roof palette
-export const STYLE_OF = { lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp', air: 'abd', almere: 'almere', home: 'start' };
+export const STYLE_OF = { lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp', air: 'abd', almere: 'almere', haag: 'haag', home: 'start' };
 
 export function shade(hex, f) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, c = (v) => Math.max(0, Math.min(255, Math.round(v * f))); return `rgb(${c(r)},${c(g)},${c(b)})`; }
 // the same roof for the same building every time (a hash of where it stands)

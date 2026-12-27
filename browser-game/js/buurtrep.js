@@ -26,11 +26,12 @@ export const BUURTEN = [
   { id: 'hipster', name: 'Hipsterheuvel', what: 'oat milk, beards, the Noshgey Kariot', group: 'Hipsterheuvel', heat: 'noshgey', show: (st) => !!st.act1 },
   { id: 'dokken', name: 'De Duistere Dokken', what: 'the Abdavissies\' docks', group: 'Dokken', heat: 'abdavissies', show: (st) => !!st.act2 },
   { id: 'zandwijk', name: 'De Zandwijk', what: 'the Paravim souk', group: 'Zandwijk', heat: 'paravim', show: (st) => !!st.act2 },
+  { id: 'denkaas', name: 'Den Kaas', what: 'the government, and the gentlemen who feed it', group: 'Den Kaas', show: (st) => !!(st.haag && st.haag.called) }, // js/denkaas.js
 ];
 const TIERS = [[-60, 'Gehaat', '#b0201a'], [-25, 'Gewantrouwd', '#d06a1a'], [10, 'Onbekend', '#8a8a8a'], [35, 'Bekend gezicht', '#5a9a3a'], [70, 'Gerespecteerd', '#2a8a5a'], [101, 'Een van ons', '#1a6aa8']];
 export const tierOf = (v) => { for (let i = 0; i < TIERS.length; i++) if (v < TIERS[i][0]) return { i, name: TIERS[i][1], col: TIERS[i][2] }; return { i: 5, name: TIERS[5][1], col: TIERS[5][2] }; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), WACHT = 14;
-const KRUID = { kade: 1, spekbuurt: 1, kroketkade: 1, uitjesbuurt: 1, vettenburg: 1, hipster: 1, dokken: 1, zandwijk: 1 }; // the buurten with a town of their own (js/wijkleven.js REP_OF): favours and a kruid shop perk
+const KRUID = { kade: 1, spekbuurt: 1, kroketkade: 1, uitjesbuurt: 1, vettenburg: 1, hipster: 1, dokken: 1, zandwijk: 1, denkaas: 1 }; // the buurten with a town of their own (js/wijkleven.js REP_OF): favours and a kruid shop perk
 
 // deps: state, econ, toast(t, txt, s), save(), dayName?
 export function createBuurtRep(deps) {
@@ -60,9 +61,9 @@ export function createBuurtRep(deps) {
   const perkLine = (id, v, up, down) => { const b = byId[id], pc = Math.round((priceBias(id, v) - 1) * 100); return (!(b.clients || b.group) ? (id === 'kade' ? 'It shows in who applies for work and who calls the police.' : '') : !pc ? 'Prices are normal there.' : down && pc > 0 ? `Their joints still pay +${pc}% for your spice, less than before.` : `Their joints pay ${pc > 0 ? '+' : ''}${pc}% for your spice.`) + (KRUID[id] ? ` ${kruidLine(v)}${up ? newLine(id, v) : ''}` : ''); };
   // ---- perks (design 3-district-favours): the kruid shop of a buurt that knows Eddy sells under the beurs. Tiers: Bekend gezicht 0.80,
   // Gerespecteerd 0.75 and twice the crate, Een van ons 0.70 (everyone else 0.85, the old price). kruidKg multiplies the crate.
-  const perks = (id, v = get(id)) => { const i = tierOf(v).i; return { tier: i, kruidMul: i >= 5 ? 0.70 : i >= 4 ? 0.75 : i >= 3 ? 0.80 : 0.85, kruidKg: i >= 4 ? 2 : 1, feest: i >= 4, warn: i >= 4 && !!(byId[id] && byId[id].group) && rivalsLeft(), wacht: i >= 5 && canWacht(id), naknik: i >= 5 }; };
+  const perks = (id, v = get(id)) => { const i = tierOf(v).i; return { tier: i, kruidMul: i >= 5 ? 0.70 : i >= 4 ? 0.75 : i >= 3 ? 0.80 : 0.85, kruidKg: i >= 4 ? 2 : 1, feest: i >= 4, warn: i >= 4 && id !== 'denkaas' /* no rival campaigns down there */ && !!(byId[id] && byId[id].group) && rivalsLeft(), wacht: i >= 5 && canWacht(id), naknik: i >= 5 }; };
   const rivalsLeft = () => !state.act3; // the Noshgey and the Abdavissies are the ones who campaign; with both gone (Tegenzet announces its own moves) the cafés have nothing to warn of
-  const canWacht = (id) => !!(byId[id] && (byId[id].group || (byId[id].clients && !state.act2))); // a buurt with clients a rival can go after (the joints next to home only get review-bombs, and those stop with the Noshgey)
+  const canWacht = (id) => !!(byId[id] && ((byId[id].group && id !== 'denkaas') || (byId[id].clients && !state.act2))); // a buurt with clients a rival can go after (the joints next to home only get review-bombs, and those stop with the Noshgey)
   const newLine = (id, v) => { const p = perks(id, v), L = LOCAL_CREW[id]; return p.tier === 4 ? ` New: the locals ask you for a Feestje${p.warn ? ', and the cafés warn you a day before a rival campaign' : ''}.` : p.tier === 5 ? ` New: ${[p.wacht ? 'a buurtwacht (one night in 14 days no rival touches a client there)' : '', L && !S().joined[id] ? `<b>${L.name}</b> applies at the Uitzendbureau tomorrow, no fee` : ''].filter(Boolean).join(', and ')}.` : ''; };
   // the local who joins: he applies the market day after the buurt calls Eddy one of theirs, and keeps coming until he is hired (once per buurt)
   const applies = (id, d) => { const s = S(); if (LOCAL_CREW[id] && s.v[id] >= 70 && s.apply[id] == null && !s.joined[id]) s.apply[id] = d; };

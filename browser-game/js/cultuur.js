@@ -168,11 +168,14 @@ const LOOK = {
   docks: { strings: 'srcw', flags: ['sr', 'cw'], wall: 'docks', ground: 'docks' },
   nosh: { strings: 'festoon', flags: null, wall: 'hip', ground: 'hip' },
   lampas: { strings: 'nl', flags: ['nl', 'ams', 'nl'], wall: 'nl', ground: 'nl' },
+  haag: { strings: 'haag', flags: ['nl'], wall: 'haag', ground: 'haag' },
 };
 export const CART_SIGN = { sand: 'FALAFEL', docks: 'ROTI · BARA · POM', nosh: 'COLD BREW' };
-export const BANNER = { sand: [['AHLAN WA SAHLAN', 46], ['أهلاً وسهلاً · WELKOM', 40]], docks: [['BON BINI · FA YU DE?', 44], ['WELKOM IN DE DOKKEN', 34]], nosh: [['WELKOM IN NOORD', 46], ['fiets · deel · ademhaal', 30]], lampas: [['WELKOM IN DE OUDE KAASWIJK', 40], ['sinds 1275 · gezellig', 30]] };
-const BANNER_COL = { sand: ['#1f4a5a', '#f2d68a'], docks: ['#377e3f', '#f4f2ec'], nosh: ['#f4ece0', '#2a2a2a'], lampas: ['#ae1c28', '#f4f2ec'] };
+export const BANNER = { sand: [['AHLAN WA SAHLAN', 46], ['أهلاً وسهلاً · WELKOM', 40]], docks: [['BON BINI · FA YU DE?', 44], ['WELKOM IN DE DOKKEN', 34]], nosh: [['WELKOM IN NOORD', 46], ['fiets · deel · ademhaal', 30]], lampas: [['WELKOM IN DE OUDE KAASWIJK', 40], ['sinds 1275 · gezellig', 30]], haag: [['WELKOM IN DEN KAAS', 46], ['gelieve niet te rennen', 30]] };
+const BANNER_COL = { sand: ['#1f4a5a', '#f2d68a'], docks: ['#377e3f', '#f4f2ec'], nosh: ['#f4ece0', '#2a2a2a'], lampas: ['#ae1c28', '#f4f2ec'], haag: ['#1f5a34', '#f2d23a'] };
 
+// a clipped box ball in a white planter: Den Kaas has one on each side of every door
+function boxBall(THREE, K, x, z, s = 1) { K.box(0.44 * s, 0.42 * s, 0.44 * s, 0xf4f2ec, x, 0.21 * s, z); K.geo(blob(THREE), 0x2f6a34, x, 0.68 * s, z, 0, 0, 0, 0.32 * s, 0.32 * s, 0.32 * s); }
 function stretchStrings(d, key, K, Gl, x, z0, z1, k, up = 0) { // up: higher, over the wires of the tram
   const { THREE, low } = d, L = LOOK[key]; if (!L) return; const n = low ? 14 : 20;
   if (L.strings === 'ramadan') { // warm lampjes, and every third one a gold crescent, a star or a lantern
@@ -185,8 +188,8 @@ function stretchStrings(d, key, K, Gl, x, z0, z1, k, up = 0) { // up: higher, ov
   else if (L.strings === 'festoon') { // big round bulbs on a black cable, zig-zag over the street
     const nn = low ? 8 : 12; for (const dx of [-2.2, 2.2]) { string(K, x + dx, z0, z1, 5.4 + dx * 0.05, 1.0, nn, () => {}, 0x1a1a1a);
     for (let i = 1; i < nn; i++) { const t = i / nn, z = z0 + (z1 - z0) * t, y = 5.4 + dx * 0.05 - Math.sin(t * Math.PI) * 1.0; K.box(0.025, 0.14, 0.025, 0x1a1a1a, x + dx, y - 0.07, z); Gl.geo(sphere(THREE), 0xffd890, x + dx, y - 0.24, z, 0, 0, 0, 0.12, 0.15, 0.12); } } }
-  else if (L.strings === 'nl') { const P = [C.nlR, C.nlW, C.nlB, C.oranje];
-    string(K, x, z0, z1, 5.6 + up, 0.6, n, (t, sx, y, z, i) => { if (i < n) pennant(THREE, K, P[i % 4], sx, y, z + (z1 - z0) / n / 2, i); }); }
+  else if (L.strings === 'nl' || L.strings === 'haag') { if (L.strings === 'haag' && k % 2) return; /* Den Kaas: the town's green and yellow, and not on every lamp, that would be shouting */ const P = L.strings === 'haag' ? [0x2a7a44, 0xf2d23a] : [C.nlR, C.nlW, C.nlB, C.oranje], pn = P.length;
+    string(K, x, z0, z1, 5.6 + up, 0.6, n, (t, sx, y, z, i) => { if (i < n) pennant(THREE, K, P[i % pn], sx, y, z + (z1 - z0) / n / 2, i); }); }
 }
 // what hangs on one house front (x, w) at facade z F (dir: which way the front faces), h its height; r a seeded random
 function facade(d, key, K, Gl, x, w, F, dir, h, shop, r, NK) {
@@ -207,6 +210,8 @@ function facade(d, key, K, Gl, x, w, F, dir, h, shop, r, NK) {
     if (r() < 0.5) hanger(THREE, K, edge, 3.9, F + dir * 0.4);
     if (r() < 0.25) { for (let k = 0; k < 4; k++) K.box(w * 0.22, 0.9, 0.02, [0xff8fb8, 0x5ac0c0, 0xf2c31a, 0x7aa85a][(k + ((r() * 4) | 0)) % 4], x - w * 0.33 + k * w * 0.22, 0.95, F + dir * 0.02); } // a painted mural on the plinth
     return; }
+  if (L.wall === 'haag') { if (r() < 0.3) facadeFlag(THREE, K, 'nl', edge, 4.5, F, dir, edge > x ? -1 : 1); // a flag here and there, a brass plate at every door and a coach lamp beside it
+    if (!shop) { K.box(0.34, 0.24, 0.03, C.brass, x + w * 0.18, 1.6, F + dir * 0.02); K.box(0.16, 0.3, 0.16, 0x1a1c20, x - w * 0.2, 2.3, F + dir * 0.12); Gl.box(0.1, 0.2, 0.1, 0xffe0a0, x - w * 0.2, 2.3, F + dir * 0.2); } return; }
   if (L.wall === 'nl') { if (r() < 0.5) facadeFlag(THREE, K, L.flags[(r() * 3) | 0], edge, 4.5, F, dir, edge > x ? -1 : 1); }
 }
 // on the pavement against a house front without a shop: what the quarter puts outside
@@ -218,6 +223,7 @@ function stoepje(d, key, K, x, F, dir, r) {
     if (q < 0.78) { crates(K, x, F + dir * 0.45, r, 3, [0x4a8a2a, 0xe8b020, 0x6a4a2a, 0xc8401e]); return [1.1, 0.45]; } return null; }
   if (g === 'hip') { if (q < 0.32) { bakfiets(THREE, K, x, F + dir * 0.7, [0x2a6a5a, 0xe8d8b0, 0x3a3a3a, 0xc8603a][(r() * 4) | 0], r); return [1.2, 0.45]; } if (q < 0.55) { bigPlant(THREE, K, x, F + dir * 0.4, 1.1); return [0.35, 0.3]; }
     if (q < 0.75) { palletBench(K, x, F + dir * 0.5, dir > 0 ? 0 : Math.PI); return [0.65, 0.45]; } if (q < 0.9) { chalkBoard(K, x, F + dir * 0.9); return null; } return null; }
+  if (g === 'haag') { if (q < 0.45) { for (const dx of [-0.55, 0.55]) boxBall(THREE, K, x + dx, F + dir * 0.38); return [0.85, 0.3]; } if (q < 0.6) { boxBall(THREE, K, x, F + dir * 0.38); return [0.3, 0.3]; } return null; }
   if (g === 'nl') { if (q < 0.25) { tulipBucket(K, THREE, x, F + dir * 0.35, 3, r); return [0.7, 0.25]; } if (q < 0.42) { cheeseBarrel(K, x, F + dir * 0.4); return [0.35, 0.35]; } if (q < 0.55) { klompen(K, x, F + dir * 0.3); return [0.7, 0.25]; } return null; }
   return null;
 }
@@ -293,6 +299,14 @@ export function dressPlein(d, key, P) {
     { const x = cx - 8, z = cz - 6; K.box(0.08, 1.2, 0.08, 0x5a4a3a, x, 0.6, z); K.box(0.7, 0.7, 0.45, 0xe8607a, x, 1.5, z); K.box(0.5, 0.05, 0.3, 0xf4f2ec, x, 1.4, z + 0.1); K.box(0.8, 0.12, 0.55, 0x3a3a3a, x, 1.9, z, 0, 0, 0.0); }
     bakfiets(THREE, K, cx - 9.5, cz + 2, 0x2a6a5a, r); bakfiets(THREE, K, cx + 9, cz - 1, 0xc8603a, r);
     done(); return true; }
+  if (key === 'haag') { // the bandstand stays; Willem de Zwijger on his plinth beside it, and a herring cart
+    { const x = cx + 21, z = cz - 3; K.box(3.0, 0.3, 3.0, 0xcfc8b8, x, 0.15, z); K.box(1.5, 1.7, 1.5, 0xd8d2c4, x, 1.1, z); K.box(1.8, 0.16, 1.8, 0xcfc8b8, x, 2.0, z); const B = 0x4a6a5a; // bronze gone green
+      for (const dx of [-0.16, 0.16]) K.box(0.22, 0.8, 0.26, B, x + dx, 2.5, z); K.box(0.68, 0.8, 0.4, B, x, 3.25, z); K.cyl(0.36, 0.36, 0.1, B, x, 3.7, z, 12); K.geo(blob(THREE), B, x, 3.92, z, 0, 0, 0, 0.2, 0.24, 0.2); K.cyl(0.22, 0.22, 0.1, B, x, 4.12, z, 10);
+      K.box(0.18, 0.7, 0.2, B, x - 0.44, 3.2, z + 0.1); K.box(0.16, 0.16, 0.6, B, x + 0.4, 3.45, z + 0.3); /* the finger that says sssh */ K.box(0.9, 0.36, 0.03, C.brass, x, 1.1, z + 0.77); d.solid(x - 1.5, x + 1.5, z - 1.5, z + 1.5);
+      for (const [dx, dz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) boxBall(THREE, K, x + dx, z + dz, 1.3); }
+    { const x = cx - 14, z = cz - 4; K.box(3.2, 1.1, 1.5, 0xf4f2ec, x, 0.75, z); K.box(3.3, 0.08, 1.7, 0xc8ccd0, x, 1.34, z); for (const dx of [-1.5, 1.5]) K.box(0.07, 1.3, 0.07, 0xc8ccd0, x + dx, 2.0, z); for (let i = 0; i < 7; i++) K.box(3.8 / 7, 0.07, 2.1, i % 2 ? 0xf4f2ec : 0x1f5a34, x - 1.9 + (i + 0.5) * 3.8 / 7, 2.68, z, 0, 0.1);
+      for (let i = 0; i < 6; i++) K.box(0.16, 0.05, 0.4, 0xb8c4cc, x - 1.1 + i * 0.42, 1.41, z + 0.2, 0.2); K.cyl(0.2, 0.2, 0.3, 0xf4f2ec, x + 1.3, 1.5, z - 0.2, 10); for (const dx of [-1, 1]) K.cyl(0.32, 0.32, 0.1, 0x1a1c20, x + dx, 0.32, z + 0.78, 12, Math.PI / 2); d.solid(x - 1.7, x + 1.7, z - 0.85, z + 0.85); }
+    done(); return false; }
   if (key === 'lampas') { // the bandstand stays; around it a draaiorgel, a kaaskraam and a bloemenkraam
     { const x = cx + 21, z = cz - 5; // the street organ: a painted box on wheels with a gilt front, pipes and a puppet conductor
       K.box(3.0, 2.0, 1.4, 0x8a1a2a, x, 1.4, z); K.box(2.8, 0.5, 1.3, 0x5a1a2a, x, 0.45, z); for (const ex of [-1.1, 1.1]) for (const ez of [-0.72, 0.72]) K.cyl(0.42, 0.42, 0.1, 0x6a4a2a, x + ex, 0.42, z + ez, 14, Math.PI / 2);
@@ -338,8 +352,9 @@ export function dressKomijn(d, a, b, cross = [], rings = []) { // the Komijnstra
 const PARAVIM = ['couscouskade', 'zaatarmarkt', 'sumaksteeg', 'harissahof', 'dadelplein', 'kasbahalgara', 'zandwijk'];
 const ABD = ['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok', 'docks'];
 const NOSH = ['joppiehaven', 'frikandelhaven', 'havermelkhaven', 'kombuchakwartier', 'gembergracht', 'avocadoakkers', 'glutenvrijegaarde', 'quinoaplantage', 'oatoase', 'speltpolder', 'noshgey'];
-export function raidKey(id) { return PARAVIM.includes(id) ? 'sand' : ABD.includes(id) ? 'docks' : NOSH.includes(id) ? 'nosh' : id === 'goudenmolen' ? null : 'lampas'; }
-const OUT_ROOM = /^(street|terrace|garden|jetty|deck|quay|quayeast|alley|steeg|stairs|yard|court|wharf|bay|boat|pier|dock|lots?|plein|roof|pool|island|tuin|kade|marina)/;
+const HAAG = ['achterkamertje', 'drogegreen', 'heeren'];
+export function raidKey(id) { return PARAVIM.includes(id) ? 'sand' : ABD.includes(id) ? 'docks' : NOSH.includes(id) ? 'nosh' : HAAG.includes(id) ? 'haag' : id === 'goudenmolen' ? null : 'lampas'; }
+const OUT_ROOM = /^(street|terrace|garden|jetty|deck|quay|quayeast|alley|steeg|stairs|yard|court|wharf|bay|boat|pier|dock|lots?|plein|roof|pool|island|tuin|kade|marina|baan|terras|oprit)/;
 const COLD_ROOM = /koel|vries|cold|silo|freez/;
 
 // what hangs on an indoor string (smaller than over the street)
@@ -372,6 +387,11 @@ function wallPiece(THREE, K, Gl, NK, key, x, y, F, r, i) {
     else if (p === 2) { for (let k = 0; k < 3; k++) { K.box(0.36, 0.48, 0.02, 0x1a1a1a, x - 0.42 + k * 0.42, y - 0.35, f + 0.01); K.box(0.3, 0.42, 0.02, [0xff8fb8, 0x5ac0c0, 0xf2c31a, 0x7aa85a, 0xf4ece0][(k + i) % 5], x - 0.42 + k * 0.42, y - 0.35, f + 0.025); K.geo(blob(THREE), [0xf4ece0, 0x2a2a2a, 0xe8562c][k], x - 0.42 + k * 0.42, y - 0.35, f + 0.04, 0, 0, 0, 0.07, 0.07, 0.01); } } // three prints
     else { K.box(1.1, 0.04, 0.24, 0xb08a5a, x, y - 0.45, f + 0.12); for (let k = 0; k < 3; k++) { const px = x - 0.36 + k * 0.36; K.cyl(0.08, 0.06, 0.13, [C.terra, 0xf4f2ec, 0x2a2a2a][k], px, y - 0.36, f + 0.12, 8); for (let q = 0; q < 3; q++) K.geo(blob(THREE), q % 2 ? 0x3f7a3a : 0x5a9a44, px + (q - 1) * 0.05, y - 0.24 + (q % 2) * 0.05, f + 0.12, q, q, 0, 0.07, 0.1, 0.07); } } // a plank with little plants
     return; }
+  if (key === 'haag') { const p = i % 4; // old money: gentlemen in gold frames, crossed hockey sticks, a coat of arms
+    if (p === 0 || p === 2) { K.box(0.9, 1.05, 0.05, C.gold, x, y - 0.45, f + 0.025); K.box(0.74, 0.88, 0.02, [0x2a1e1a, 0x1e2a22, 0x1e2230][(r() * 3) | 0], x, y - 0.45, f + 0.055); K.box(0.4, 0.3, 0.02, [0x1a2a4a, 0x5a1a22, 0x24482c][(r() * 3) | 0], x, y - 0.72, f + 0.066); K.geo(blob(THREE), 0xe8b896, x, y - 0.4, f + 0.06, 0, 0, 0, 0.13, 0.16, 0.03); K.box(0.28, 0.08, 0.02, [0xb8b0a0, 0x6a4a2a, 0xd8c890][(r() * 3) | 0], x, y - 0.25, f + 0.08); K.box(0.12, 0.08, 0.02, 0xf4f2ec, x, y - 0.6, f + 0.08); }
+    else if (p === 1) { for (const s of [-1, 1]) { K.box(0.06, 1.1, 0.04, 0xa8743a, x, y - 0.4, f + 0.03 + (s > 0 ? 0.03 : 0), 0, 0, s * 0.7); K.box(0.24, 0.07, 0.04, 0xa8743a, x + s * 0.42, y - 0.84, f + 0.03, 0, 0, -s * 0.35); } K.geo(blob(THREE), 0xf4f2ec, x, y - 0.05, f + 0.05, 0, 0, 0, 0.08, 0.08, 0.08); }
+    else { K.box(0.6, 0.62, 0.04, 0x1f5a34, x, y - 0.35, f + 0.02); K.box(0.6, 0.31, 0.03, 0xf2d23a, x, y - 0.5, f + 0.03); K.box(0.3, 0.12, 0.04, C.gold, x, y + 0.03, f + 0.02); for (const dx of [-0.12, 0, 0.12]) K.box(0.05, 0.14, 0.04, C.gold, x + dx, y + 0.12, f + 0.02); }
+    return; }
   const p = i % 4; // Dutch
   if (p === 0) for (let k = 0; k < 3; k++) { const px = x - 0.42 + k * 0.42, py = y - 0.25 - (k === 1 ? 0.1 : 0); K.cyl(0.17, 0.17, 0.02, 0xf4f4f8, px, py, f + 0.01, 16, Math.PI / 2); K.cyl(0.13, 0.13, 0.02, 0x2a50a0, px, py, f + 0.02, 16, Math.PI / 2); K.cyl(0.1, 0.1, 0.02, 0xf4f4f8, px, py, f + 0.03, 16, Math.PI / 2); K.geo(blob(THREE), 0x2a50a0, px, py, f + 0.045, 0, 0, k, 0.05, 0.07, 0.01); } // Delfts blauw on the wall
   else if (p === 1) { K.box(1.0, 0.66, 0.03, 0x8a6a2a, x, y - 0.35, f + 0.015); K.box(0.9, 0.34, 0.02, 0x9ac0dc, x, y - 0.26, f + 0.03); K.box(0.9, 0.22, 0.02, 0x5a8a3a, x, y - 0.54, f + 0.03); K.box(0.9, 0.04, 0.02, 0x5a8ab0, x, y - 0.44, f + 0.035); // a polder painting: sky, a ditch, the meadow, a mill
@@ -394,6 +414,7 @@ function footPiece(THREE, K, Gl, key, x, F, r, i) {
   if (key === 'nosh') { if (i % 2 === 0) bigPlant(THREE, K, x, F + 0.32, 0.85);
     else { for (let k = 0; k < 3; k++) K.box(0.62, 0.12, 0.62, [0xe8d0a8, 0x5a8a6a, 0xe8a07a][k], x - 0.6 + k * 0.6, 0.06, F + 0.36, k * 0.2); K.box(0.4, 0.32, 0.34, 0xb08a5a, x + 0.95, 0.16, F + 0.2); for (let k = 0; k < 5; k++) K.box(0.02, 0.3, 0.3, [0x1a1a1a, 0xe8562c, 0x1a1a1a, 0x5ac0c0, 0x1a1a1a][k], x + 0.8 + k * 0.07, 0.3, F + 0.2); } // floor cushions, a crate of records
     return; }
+  if (key === 'haag') { if (i % 2 === 0) boxBall(THREE, K, x, F + 0.28, 0.85); else { K.cyl(0.13, 0.11, 0.55, 0x3a2a1e, x, 0.28, F + 0.2, 10); for (let k = 0; k < 3; k++) K.box(0.025, 0.7, 0.025, [0x1a1c20, 0x1f3a5a, 0x5a1a22][k], x - 0.05 + k * 0.05, 0.55, F + 0.2, 0, 0, (k - 1) * 0.12); } return; } // a box ball, or the umbrella stand
   if (i % 2 === 0) klompen(K, x, F + 0.22); else { tulipBucket(K, THREE, x, F + 0.25, 3, r); }
 }
 // a flat rug on the floor: x, z its centre (world), w along x, h along z
@@ -407,6 +428,7 @@ function floorRug(K, key, x, z, w, h, r) {
     for (let i = 0; i < n; i++) K.box(w / n - 0.02, t, h - 0.12, P[(i * 2 + (i % 3)) % 6], x - w / 2 + (i + 0.5) * w / n, y + 0.004, z); K.box(w - 0.1, t, 0.22, 0xecc81d, x, y + 0.008, z); return; }
   if (key === 'nosh') { K.box(w, t, h, 0xd8c8a0, x, y, z); for (const s of [-1, 1]) K.box(w - 0.2, t, 0.1, 0x2a2a2a, x, y + 0.004, z + s * (h / 2 - 0.25)); // a kilim-look jute rug: a black border, rows of terracotta and teal diamonds
     const nd = Math.max(3, Math.round(w / 0.5)); for (let row = 0; row < 2; row++) for (let i = 0; i < nd; i++) K.box(0.26, t, 0.26, [0xe8562c, 0x3a8a8a][(i + row) % 2], x - w / 2 + (i + 0.5) * w / nd, y + 0.006, z + (row ? 0.3 : -0.3) * h / 2, Math.PI / 4); return; }
+  if (key === 'haag') { const f = [0x6a1a22, 0x1e2a4a, 0x24482c][(r() * 3) | 0]; K.box(w, t, h, f, x, y, z); K.box(w - 0.24, t, h - 0.24, 0xd8b868, x, y + 0.003, z); K.box(w - 0.36, t, h - 0.36, f, x, y + 0.006, z); K.box(w * 0.4, t, h * 0.4, 0xd8b868, x, y + 0.009, z); K.box(w * 0.4 - 0.12, t, h * 0.4 - 0.12, f, x, y + 0.012, z); return; } // a Persian that was grandfather's
   K.box(w * 0.7, t, h * 0.6, 0x5a3a2a, x, y, z); K.box(w * 0.7 - 0.12, t, h * 0.6 - 0.12, 0xa87a3a, x, y + 0.004, z); // Dutch: a kokosmat
 }
 export function dressInside(d, key, P) {
@@ -418,7 +440,7 @@ export function dressInside(d, key, P) {
     if (OUT_ROOM.test(name) || COLD_ROOM.test(name)) continue;
     const rw = x1 - x0 + 1, rh = z1 - z0 + 1; if (rw * rh < 9) continue;
     // strings from the north wall to the south wall, across the room
-    if (rh >= 3 && rh <= 16 && rw >= 3) { let k = 0; for (let x = x0 + 1; x <= x1 - 1; x += low ? 7 : 3.5) { const cx = Math.round(x); if (!wall(cx, z0 - 1) || !wall(cx, z1 + 1)) continue;
+    if (key !== 'haag' && rh >= 3 && rh <= 16 && rw >= 3) { let k = 0; for (let x = x0 + 1; x <= x1 - 1; x += low ? 7 : 3.5) { const cx = Math.round(x); if (!wall(cx, z0 - 1) || !wall(cx, z1 + 1)) continue;
       hangIn(THREE, K, Gl, key, OX + cx + 0.5, Z0 + z0 + 0.02, Z0 + z1 + 0.98, WALL_H - 0.1, 0.16 + rh * 0.02, Math.max(5, Math.round(rh * 1.7)), k++); } }
     // pieces on the north wall (it faces the camera): only where the floor in front is free and the wall goes on either side
     for (let x = x0 + 1; x <= x1 - 1; x += low ? 7 : 3 + ((r() * 2) | 0)) {

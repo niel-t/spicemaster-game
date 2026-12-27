@@ -52,7 +52,7 @@ export function createTrams(deps, P) {
   { const m = K.build(); if (m) { m.castShadow = !low; g.add(m); } const w = WK.build(); if (w) { w.castShadow = false; g.add(w); } }
 
   // ---------------------------------------------------------------- the trams themselves: two cabs and a middle section, like a Combino
-  const LIV = { gvk: { body: 0xf2f0ea, band: 0x1f5fb0, low: 0x3a4048, roof: 0xc9ccd0 }, gold: { body: 0x16407e, band: 0xe0b030, low: 0x101c30, roof: 0x1c4c92 } }, geoms = {};
+  const LIV = { gvk: { body: 0xf2f0ea, band: 0x1f5fb0, low: 0x3a4048, roof: 0xc9ccd0 }, gold: { body: 0x16407e, band: 0xe0b030, low: 0x101c30, roof: 0x1c4c92 }, htk: { body: 0xf2f0ea, band: 0xc8102e, low: 0x8a1420, roof: 0xd8d4cc } }, geoms = {};
   function sections(k) { if (geoms[k]) return geoms[k]; const c = LIV[k], GLASS = 0x1c2630, W = WID / 2;
     const side = (S, x0, x1) => { for (const s of [-1, 1]) { const z = s * (W + 0.005); // glass, doors and the band along one section, on both sides
       S.box(x1 - x0, 1.15, 0.03, GLASS, (x0 + x1) / 2, 2.02, z); S.box(x1 - x0, 0.16, 0.035, c.band, (x0 + x1) / 2, 1.28, z); S.box(x1 - x0, 0.1, 0.035, c.band, (x0 + x1) / 2, 2.72, z); } };
@@ -72,7 +72,7 @@ export function createTrams(deps, P) {
     const build = (q) => { const m = q.build(); return { geo: m.geometry, mat: m.material, m }; }; return (geoms[k] = { cab: build(cab), mid: build(mid) }); }
   const G = new THREE.Group(); G.name = 'trams'; scene.add(G); const trams = [];
   SZ.forEach((zs, i) => { const n = i === 0 && !low ? 2 : 1;
-    for (let k = 0; k < n; k++) { const S = sections(i === 0 && deps.gold && deps.gold() ? 'gold' : 'gvk'), T = new THREE.Group(), parts = [S.cab, S.mid, S.cab].map((s, q) => { const o = new THREE.Group(), m = q < 2 && !s.used ? s.m : new THREE.Mesh(s.geo, s.mat); s.used = true; m.castShadow = !low; m.receiveShadow = true; o.add(m); T.add(o); return o; });
+    for (let k = 0; k < n; k++) { const S = sections(i === 0 && deps.gold && deps.gold() ? 'gold' : deps.liv || 'gvk'), T = new THREE.Group(), parts = [S.cab, S.mid, S.cab].map((s, q) => { const o = new THREE.Group(), m = q < 2 && !s.used ? s.m : new THREE.Mesh(s.geo, s.mat); s.used = true; m.castShadow = !low; m.receiveShadow = true; o.add(m); T.add(o); return o; });
       const dest = deps.signTex([{ t: `${LINES[i % 3]}  ${['Kaasstation', 'Weesperpoort', 'Museumplein'][i % 3]}`, size: 46 }], '#101418', '#ffb020', 512, 84), dm = new THREE.MeshBasicMaterial({ map: dest, toneMapped: false });
       for (const q of [0, 2]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.28), dm); s.position.set(2.86, 2.82, 0); s.rotation.set(0, Math.PI / 2, 0); s.rotation.order = 'YXZ'; s.rotation.x = -0.38; parts[q].children[0].add(s); }
       G.add(T); const dir = k ? -1 : 1, X = k ? XE - END : XS[0] + END; trams.push({ i, zs, T, parts, x: X, dir, v: 0, wait: 3 + i * 5 + k * 6, served: null, bell: 0, sol: Object.assign(deps.solid(0, 0, 0, 0), { tram: true }), z: 0 }); } });
