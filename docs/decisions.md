@@ -48,6 +48,7 @@ Record each decision with a date and the reason. Newest at the top.
   - **Left turns.** The arrows go into the outer lane, and waiting cars stop with their nose at the line, not over it.
   - **Tablet.** Traffic past the mist is not drawn: 187–200 draw calls a frame on the A10, as before (181–197).
 - **2026-12-27, gas and brake are pedals (Tristan).** In a car GAS and REM are steel pedals with rubber ribs that tilt under your thumb. Same place, same touch area. The omafiets keeps its buttons.
+- 2026-12-27 · Tutorial logic, played from a new game on the tablet view. A game closed during the pawnshop owner's first talk never got the stick and stood still: the talk now starts again. Shooki gives his sack once. A joint won during the tour orders from the next night, and Schmatzel takes what there is, so the first Dagrapport no longer opens with a missed order. Working on the day of the first raid: Shooki says to end the day first. New in the tour: order spice on day 1, and hire a second Naknik after Spekbuurt (one can't feed two joints). The person a step asks for wins the E from a parked bike. Shooki waits for the morning card.
 
 ## Open
 
