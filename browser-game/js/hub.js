@@ -172,7 +172,7 @@ body.riding #dstrip{display:none!important}
 
   // ================================================================ Route: an arrow on the screen edge
   const wa = document.createElement('div'); wa.id = 'wayarrow'; wa.innerHTML = '<div class="wa"></div><small></small>'; document.body.appendChild(wa);
-  const V = new deps.THREE.Vector3(), WA_HUD = ['#objective', '#money', '#aeroMoney', '#income', '#area', '#toast', '#shmbtn', '#weapon', '#fts .spd', '#fts .hint', '#fts .pd', '#touchUI .tb', '#touchUI .tp', '#vandaag', '#help', '#shookitip', '#guide']; // + Shooki's tip bubble and tour card (playtest 2026-12-11 D6: the marker hid under his panel)
+  const V = new deps.THREE.Vector3(), WA_HUD = ['#objective', '#money', '#aeroMoney', '#income', '#area', '#toast', '#shmbtn', '#weapon', '#fts .spd', '#fts .hint', '#fts .pd', '#ritBtns > div', '#touchUI .tb', '#touchUI .tp', '#vandaag', '#help', '#shookitip', '#guide', '#rit', '#ritBtns']; // + Shooki's tip bubble and tour card (playtest 2026-12-11 D6: the marker hid under his panel)
   function arrow() {
     const B = deps.buurt(), r = B && B.route;
     const trip = deps.arrowOk && deps.arrowOk(); // on a drive (js/rit.js) the arrow is the sat-nav
@@ -182,7 +182,7 @@ body.riding #dstrip{display:none!important}
     const onScreen = !behind && x > 30 && x < innerWidth - 30 && y > 30 && y < innerHeight - 30;
     if (onScreen) { wa.style.display = 'none'; return; }
     const cx = innerWidth / 2, cy = innerHeight / 2; let dx = x - cx, dy = y - cy; if (behind) { dx = -dx; dy = -dy; }
-    const k = pullIn(hudRects(WA_HUD), cx, cy, dx, dy, Math.min((innerWidth / 2 - 46) / Math.abs(dx || 1e-3), (innerHeight / 2 - 60) / Math.abs(dy || 1e-3)), 34); // 34: the ball and its pointer; not on the objective card, the money, the speedometer or the pedals (playtest 2026-12-10 U6)
+    const k = pullIn(hudRects(WA_HUD).map((r) => ({ left: r.left - (trip ? 14 : 0), right: r.right + (trip ? 14 : 0), top: r.top - (trip ? 34 : 0), bottom: r.bottom })) /* (its name hangs under it) */, cx, cy, dx, dy, Math.min((innerWidth / 2 - 46) / Math.abs(dx || 1e-3), (innerHeight / 2 - 60) / Math.abs(dy || 1e-3)), 34); // 34: the ball and its pointer; not on the objective card, the money, the speedometer or the pedals (playtest 2026-12-10 U6)
     wa.style.left = (cx + dx * k) + 'px'; wa.style.top = Math.max(trip ? (innerWidth < 600 ? 150 : 60) : 0, cy + dy * k) + 'px'; wa.style.display = 'block'; // clear of the trip card
     wa.querySelector('.wa').style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
     const d = Math.round(Math.hypot(deps.player.position.x - r.x, deps.player.position.z - r.z)); wa.querySelector('small').textContent = `${r.name || ''} ${d} m`;

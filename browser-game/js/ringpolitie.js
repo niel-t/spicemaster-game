@@ -11,7 +11,7 @@ export function createRingPolitie(d) {
   const van = { s: 0, d: 0, v: 0, w: 0, fwd: true, on: false, kick(w) { const h = roadH + (rw.anchor ? rw.anchor.d : 0); shoveVan(d.B(), -Math.cos(h) * w, Math.sin(h) * w); } }, // (w: across the road, + right; kick: a knock that way)
     brake = [];
   // ---- the traffic as js/polkern.js wants it; the kaping truck and its escort keep driving themselves (js/kaping.js)
-  const all = rw.cars.filter((c) => c.ring).map((c) => ({ half: c.half, truck: c.heavy, get wreck() { return c.r !== road || !c.g.visible; }, get s() { return s0 + rw.ahead(road, sm, c.s); }, set s(x) { if (!c.tgt) c.s = mod(sm + x - s0, road.L); }, get d() { return rw.laneD(c); }, get v() { return c.vv; }, set v(v) { if (!c.tgt) c.vv = v; } }));
+  const all = rw.cars.map((c) => ({ half: c.half, truck: c.heavy, get wreck() { return c.r !== road || !c.g.visible; }, get s() { return s0 + rw.ahead(road, sm, c.s); }, set s(x) { if (!c.tgt) c.s = mod(sm + x - s0, road.L); }, get d() { return rw.laneD(c); }, get v() { return c.vv; }, set v(v) { if (!c.tgt) c.vv = v; } }));
   // ---- the flitsers: one of each kind, moved to where this trip has it
   const cams = ['paal', 'bus'].map((kind) => { const g = kind === 'paal' ? d.paal() : d.bus(); g.visible = false; rw.root.add(g); return { kind, g, on: false, half: 3.4, truck: false, get wreck() { return !this.on; }, s: 0, d: 0, get v() { return 0; }, set v(v) {}, seen: false, done: false, dead: false, honked: false }; });
   const flash = new THREE.Mesh(new THREE.PlaneGeometry(26, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false })); flash.visible = false; rw.root.add(flash);
