@@ -37,6 +37,9 @@ Record each decision with a date and the reason. Newest at the top.
   - De Beller (`bel` in `js/specialists.js`): one gentleman (two at the golf club) doesn't fight but phones the politie. A bar fills in 6 s; any hit breaks the call. If he gets through, the floor has to be clear in 75 s (golf club 100 s, it is a long way from the gate) or Eddy is GESNAPT and the raid starts over. Reason: a new gang needs a reason to change your plan, not only more hearts.
   - Two government kitchens become clients, 120 and 140 kg a day. They pay late but never default.
   - No Nachtklussen, rival pushes or gang heat in Den Kaas yet. The town stays under the tablet's 195 draw calls (176 at most measured with the camera at rest).
+- **2026-12-27, a map while you drive (`js/rijkaart.js`).** KAART, M or Back on a drive opens the road map instead of the Kaasdows PC: every afrit with its number and where it goes, the van and its heading, your own afrit and the route; what isn't open yet reads "dicht". The whole drive waits while it is up (before, the clock stopped but the van and the traffic rolled on behind the PC). Same key, or VERDER RIJDEN, and you drive on.
+  - Tapping an afrit puts it in the sat-nav only when you are just driving. On a trip, a kaping or an ambush the target stays what it was: the tap only tells you where that afrit goes.
+  - The ring's strip in the trip card is now a short list: the next three afritten with their place and distance, your own in yellow (it takes the third row when it is further off).
 
 ## Open
 

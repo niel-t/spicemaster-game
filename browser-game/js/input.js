@@ -6,7 +6,7 @@
 // Controller: left stick move · right stick aim (missions), zoom (street), scroll (menus) · RT attack · A interact / grab / confirm · B back
 //             X reload · Y switch weapon · LB / L3 sprint · RB map · D-pad menus (or weapon slots, ▼ inventory) · Start pause · Back restart (street: the Shmokia)
 //             missions: LT held = grenade (right stick aims, let go throws; no grenades: reload) · LT + Y grenade type · B spare plate (or the parking app) · R3 night vision
-//             driving: RT gas · LT brake / reverse · left stick steer (js/bikes.js reads them analogue) · A get out · B horn · X cruise · ▲ ▼ cruise speed · Y banana · RB camera
+//             driving: RT gas · LT brake / reverse · left stick steer (js/bikes.js reads them analogue) · A get out · B horn · X cruise · ▲ ▼ cruise speed · Y banana · RB camera · Back map
 // Touch:      left thumb move · right thumb aim (missions; push past the ring to fire) · ACTIE · SLAAN · RELOAD · WISSEL
 //             GRANAAT (hold, drag to aim, let go to throw) · ▸ grenade type · PLAAT (spare plate) · NACHTZICHT
 //             SPRINT (toggle) · KAART · INV · OPNIEUW · II (pause)
@@ -70,7 +70,7 @@ function overlay() {
   const st = ctx.state;
   if (st.step === 'title' && shown($('title'))) return $('title');
   const gd = $('guide'); if (shown(gd) && gd.classList.contains('ask')) return gd; // "Skip all of Shooki's lessons?": the D-pad picks Yes / Keep going (TUT-1)
-  for (const id of ['ochtend', 'kroonCard', 'nieuwcard', 'ovz', 'bzov', 'nvInv', 'shop', 'pc', 'shmokia', 'ksview', 'vhcard', 'cjibPost', 't10card', 'smePlat', 'inricht']) if (shown($(id))) return $(id); // the chapter / ending card, the CJIB letters, the Top 10, the plattegrond and Inrichten had no D-pad focus: their buttons could not be reached from a pad (controller pass)
+  for (const id of ['ochtend', 'kroonCard', 'nieuwcard', 'ovz', 'bzov', 'nvInv', 'shop', 'pc', 'shmokia', 'ksview', 'vhcard', 'cjibPost', 't10card', 'smePlat', 'rijkaart', 'inricht']) if (shown($(id))) return $(id); // the chapter / ending card, the CJIB letters, the Top 10, the plattegrond and Inrichten had no D-pad focus: their buttons could not be reached from a pad (controller pass)
   const dl = $('dialogue'); if (shown(dl) && dl.querySelector('button')) return dl; // a choice box
   return null;
 }
@@ -151,7 +151,7 @@ function pauseHTML(help) {
 export function controlsTable() {
   const rows = [['Move', 'WASD', 'Left stick', 'Left thumb'], ['Aim (missions)', 'Mouse', 'Right stick', 'Right thumb'], ['Attack / execute', 'Click / F', 'RT', 'SLAAN / push right thumb'],
     ['Interact / grab / throw', 'E', 'A', 'ACTIE'], ['Reload', 'R', 'X / LT', 'RELOAD'], ['Switch weapon', 'Wheel / Tab / 1-3', 'Y', 'WISSEL'], ['Sprint', 'Shift', 'LB / L3', 'SPRINT'],
-    ['Map', 'M', 'RB', 'KAART'], ['Inventory', 'I', '—', 'INV'], ['Back / close', 'Esc', 'B', '✕'], ['Grenade (hold, let go)', 'G · Q type', '—', 'GRANAAT (drag to aim) · ▸'], ['Spare plate', 'H', '—', 'PLAAT'], ['Phone', 'T', '—', 'SHMOKIA'], ['Restart mission', 'Backspace', 'Back', 'OPNIEUW'], ['Pause', 'P', 'Start', 'II']];
+    ['Map', 'M', 'RB (driving: Back)', 'KAART'], ['Inventory', 'I', '—', 'INV'], ['Back / close', 'Esc', 'B', '✕'], ['Grenade (hold, let go)', 'G · Q type', '—', 'GRANAAT (drag to aim) · ▸'], ['Spare plate', 'H', '—', 'PLAAT'], ['Phone', 'T', '—', 'SHMOKIA'], ['Restart mission', 'Backspace', 'Back', 'OPNIEUW'], ['Pause', 'P', 'Start', 'II']];
   return `<table><tr><th></th><th>Keyboard</th><th>Controller</th><th>Touch</th></tr>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join('')}</tr>`).join('')}</table>`;
 }
 function canPause() { return ctx && ctx.state.step !== 'title' && !ctx.state.inDialogue && !overlay() && !(ctx.getMission() && ctx.getMission().arriving && ctx.getMission().arriving()); } // a raid's intro owns Esc (its OVERSLAAN skip), not the pause menu
@@ -243,7 +243,7 @@ function pollPad(dt) {
   if (ride) { // at the wheel or on the bike: RT / LT / the left stick are js/bikes.js's analogue pedals and wheel; the buttons are the drive's keys
     virt.aim = null; hold('KeyF', false); hold('ShiftLeft', PAD.b[4] || PAD.b[10]); // LB: stand on the pedals (the bike)
     if (edge(0)) press('KeyE'); if (st.inDialogue) return;
-    if (edge(1)) press('KeyH'); if (edge(2)) press('KeyC'); if (edge(3)) press('KeyB'); if (edge(5)) press('KeyV'); // horn · cruise · banana · camera
+    if (edge(1)) press('KeyH'); if (edge(2)) press('KeyC'); if (edge(3)) press('KeyB'); if (edge(5)) press('KeyV'); if (edge(8) && document.body.classList.contains('ritting')) press('KeyM'); // horn · cruise · banana · camera · Back: the road map (js/rijkaart.js)
     if (edge(12)) press('Equal'); if (edge(13)) press('Minus'); // cruise speed +5 / -5
     if (edge(9)) setPaused(true);
     return;

@@ -20,7 +20,7 @@ import { IS_PHONE } from './mobile.js';
 import { tileSplit } from './tilesplit.js';
 import { buildBuildings, buildBillboards, buildTrees, buildIndustry, makeBackdrop, buildSoundWalls, ADS } from './wegzicht.js'; // (2026-12-09) houses, flats, offices and halls with brand signs, reclamemasten, three kinds of tree // (2026-12-09) a real mix of cars, vans, trucks and colours
 
-export { SC }; // metres per map unit
+export { SC, toMap }; // metres per map unit; a point of the network on the map (js/rijkaart.js)
 export const A10_MAX = 100; // km/u on the ring: the signs after every oprit, the HUD, and what the flitsers measure against (js/ringpolitie.js)
 const OX = -32000, OZ = 18000; // where map (0, 0) lies in the world
 const CW0 = MED - 0.1, CW1 = MED + 0.6 + 3 * LANE + 2.5, CLC = (CW0 + CW1) / 2, CHW = (CW1 - CW0) / 2, HW = CW1 + 0.4; // a carriageway spans l = CW0..CW1 from the ring's centre
@@ -573,7 +573,7 @@ export function createRingweg(deps) {
     // a crossing road: on to the gate if this is the one, else to the oprit that goes the right way round
     const X = r.X;
     if (X === XT) { const sg = goalEnd(r), way = sg > R.s ? 1 : -1, sr = X.e.kind === 'K' ? sg : Math.min(r.L - 0.5, sg + RING_IN); return { road: r, s: sg, way, dist: Math.abs(sg - R.s), ...P(r, sr, way * (KLANE + 0.25)), next: P(r, sr, way * (KLANE + 0.25)), label: exName(T.exit), lane: way * (KLANE / 2 + 0.25 + KLANE), goal: true }; }
-    const dir = X.e === T.from.e || X.e === T.from ? T.dir : shorter(X, XT), sJ = X.sJ[dir], way = sJ > R.s ? 1 : -1, op = X.ramps['oprit' + dir];
+    const dir = T.from && (X.e === T.from.e || X.e === T.from) ? T.dir : shorter(X, XT), sJ = X.sJ[dir], way = sJ > R.s ? 1 : -1, op = X.ramps['oprit' + dir];
     return { road: r, s: sJ - way * 5, way, dist: Math.abs(sJ - R.s), ...P(op, 12), next: P(op, 24), label: `oprit A10 → ${nextOn(dir, X.s + dir * RAMP, 1).map((q) => `${exLabel(q.X.e)} ${exName(q.X.e)}`)[0] || ''}`, lane: way * (KLANE / 2 + 0.25 + KLANE), slow: 9, to: () => { const q = at(op, 14), right = near(r, q.x, q.z, null).d * way > 0; return { run: Math.abs(sJ - R.s) - 12, road: op, s: 14, way: 1, d: 0, lane: way * (right ? KOUT : KIN) }; } };
   }
   // (2026-12-08) the route guide's ground arrows (js/routeguide.js): points along the way to go from the van, on the road's own height.
@@ -596,7 +596,9 @@ export function createRingweg(deps) {
   // what the HUD says
   function hud() {
     if (!R.cur) return ''; const r = R.cur, fmt = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${d < 9.5 ? Math.max(0, Math.ceil(d)) : Math.round(d / 10) * 10} m`), tag = (e) => (e.kind === 'K' ? `<span class="an">${e.hw}</span>` : `<span class="an" style="background:#14499a">${e.id}</span>`), g = guide();
-    if (r.kind === 'ring') { const sR = ringS(r, R.s), nx = nextOn(r.dir, sR, 3), T = R.aimCar ? null : R.aimT || R.trip, mine = T && nx.find((q) => q.X.e === T.exit); return `<span class="an">A10</span> <b>${A10_MAX}</b> · ${nx.map((q) => `${tag(q.X.e)} ${fmt(q.d - RAMP)}`).join(' · ')}${T && !mine ? ` · <small>jouw afrit: ${exLabel(T.exit)} ${exName(T.exit)}</small>` : ''}`; } // (js/kaping.js: none while the sat-nav is on the truck)
+    if (r.kind === 'ring') { // (2026-12-27) the next exits one under the other: number, where it leads, how far. Your own is yellow and always there. A tap opens the map (js/rijkaart.js)
+      const all = nextOn(r.dir, ringS(r, R.s), 99), T = R.aimCar ? null : R.aimT || R.trip, mine = T && all.find((q) => q.X.e === T.exit), nx = all.slice(0, 3), far = mine && !nx.includes(mine); if (far) nx[2] = mine; // (js/kaping.js: none while the sat-nav is on the truck)
+      return `<span class="an">A10</span> <b>${A10_MAX}</b><div class="xs">${nx.map((q) => { const e = q.X.e, L = (deps.leads && deps.leads(e)) || { name: exName(e), open: true }; return `<div class="${q === mine ? 'me' : ''}${q === mine && far ? ' far' : ''}${L.open ? '' : ' shut'}">${tag(e)}<i>${L.name}${L.open ? '' : ' · dicht'}</i><b>${fmt(Math.max(0, q.d - RAMP))}</b></div>`; }).join('')}</div>`; }
     if (r.kind === 'cross') return `${r.X.e.kind === 'K' ? `<span class="an">${r.X.e.hw}</span>` : `${tag(r.X.e)} ${r.X.e.street} · <b>80</b>`} · ${g ? `${g.label} ${fmt(g.dist)}` : ''}`;
     return `${r.name} · ${g ? g.label : ''}`;
   }
