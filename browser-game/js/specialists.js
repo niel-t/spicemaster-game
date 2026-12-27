@@ -18,18 +18,22 @@
 // faster). Step out, or stamp it out (E on the flare, 0.6 s); in water it goes out by itself. One flare alive, one per 9 s. On a Nachtklus
 // (heist.js: suspicion 2 or more) one man carries it and only fires at what a half-alerted guard is looking for: there the light counts
 // as a lamp (litAt), so you are seen from further off, before any alarm.
+// De Beller (De Nette Heeren, Den Kaas): he doesn't fight. Once he has seen you he stands still and phones the politie: a blue bar over his
+// head fills in 6 s, and an arrow on the screen edge turns blue. Any hit breaks the call; he starts again 4 s later. When the bar is full the
+// politie is there in 75 s (mission.js polStart). One in the town's first joint, two in the second: the level's bel cells say where.
 // No lights: the burning patch is an additive disc plus a few fire particles (a PointLight would recompile every material, lightpool.js).
 export const SPEC = { fles: { wind: 0.6, fly: 0.9, rate: 3.5, min: 4, max: 10, r: 1.3, burn: 3, score: 200 },
   vape: { wind: 0.6, fly: 0.5, rate: 10, min: 2.5, max: 7, r: 2, life: 4.5, choke: 2, thin: 1.6, spr: 2.5, spr0: 0.06, sprMax: 0.2, score: 200 },
-  flare: { wind: 0.5, speed: 12, rate: 9, min: 6, max: 16, r: 3, life: 8, react: 0.7, stamp: 0.6, reach: 1.2, score: 200 } };
-const NAME = { fles: 'FLESSENGOOIER', vape: 'VAPER', flare: 'LICHTKOGELMAN' };
+  flare: { wind: 0.5, speed: 12, rate: 9, min: 6, max: 16, r: 3, life: 8, react: 0.7, stamp: 0.6, reach: 1.2, score: 200 },
+  bel: { wind: 6, first: 1.2, again: 4, score: 250 } };
+const NAME = { fles: 'FLESSENGOOIER', vape: 'VAPER', flare: 'LICHTKOGELMAN', bel: 'DE BELLER' };
 // specialists per raid by joint k: none in 1-2, one in 3-4, two in 5-7, three from 8; New Game+ adds one (cap 4)
 export const rampOf = (k, ngp) => Math.min(4, (k >= 8 ? 3 : k >= 5 ? 2 : k >= 3 ? 1 : 0) + (ngp ? 1 : 0));
 const PISTOLS = new Set(['makarov', 'cz']), GUNMEN = new Set(['makarov', 'cz', 'shotgun']);
 
 export function createSpecialists(c) {
   const { THREE, rng32, hashStr, player, P, sfx, beep, popup, say, banner, particle, fireM } = c;
-  const S = { list: [], bottles: [], patches: [], clouds: [], flare: null, vapeCd: 0, flareCd: 0, stampT: 0, marked: false, fogged: false, tag: '', heist: false, halfT: 0, seen: {}, mix: null, n: { lit: 0, thrown: 0, countered: 0, hit: 0, burnt: 0, pulls: 0, clouds: 0, choked: 0, shots: 0, flares: 0, fizzled: 0, stamped: 0, marked: 0 } }; // n: counts for play tests // mix: the weapon count after the swaps (test hook)
+  const S = { list: [], bottles: [], patches: [], clouds: [], flare: null, vapeCd: 0, flareCd: 0, stampT: 0, marked: false, fogged: false, tag: '', heist: false, halfT: 0, seen: {}, mix: null, n: { lit: 0, thrown: 0, countered: 0, hit: 0, burnt: 0, pulls: 0, clouds: 0, choked: 0, shots: 0, flares: 0, fizzled: 0, stamped: 0, marked: 0, dialled: 0, called: 0, hungup: 0 } }; // n: counts for play tests // mix: the weapon count after the swaps (test hook)
   const F = SPEC.fles, V = SPEC.vape, L = SPEC.flare;
   // shared meshes, made once: at most two bottles in flight, a ring each, a few patches (pooled; root changes per level)
   const bottleGeo = new THREE.SphereGeometry(0.1, 8, 6), bottleM = new THREE.MeshBasicMaterial({ color: 0x3a5a2a });
@@ -56,6 +60,10 @@ export function createSpecialists(c) {
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const poolM = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), redM = new THREE.MeshBasicMaterial({ color: 0xff3322 }), redGlowM = new THREE.MeshBasicMaterial({ color: 0xff3a22, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
   const pistolM = new THREE.MeshBasicMaterial({ color: 0xff7a10 }), pistolG = new THREE.CylinderGeometry(0.075, 0.06, 0.42, 8);
+  const phoneG = new THREE.BoxGeometry(0.09, 0.2, 0.05), phoneM = new THREE.MeshBasicMaterial({ color: 0x6ac8ff });
+  // the call bar: two sprites over his head, drawn through hedges and walls, because you have to find him in time
+  const barM = (color, o) => new THREE.SpriteMaterial({ color, transparent: true, opacity: o, depthTest: false, depthWrite: false }), barBackM = barM(0x0a1420, 0.8), barFillM = barM(0x6ac8ff, 1);
+  const callBar = (e) => { let g = e.userData.callBar; if (!g) { g = new THREE.Group(); g.userData.kit = true; const b = new THREE.Sprite(barBackM), q = new THREE.Sprite(barFillM); b.scale.set(1.5, 0.3, 1); b.renderOrder = 20; q.renderOrder = 21; g.add(b, q); g.position.y = 2.75; e.add(g); e.userData.callBar = g; } return g; };
   const pool = { b: [], r: [], p: [], v: [], vr: [], f: [], fr: [] };
   const take = (k, make) => pool[k].pop() || make();
   const mkBottle = () => { const g = new THREE.Mesh(bottleGeo, bottleM), fl = new THREE.Mesh(flameGeo, flameM); fl.position.y = 0.14; fl.scale.setScalar(0.7); g.add(fl); g.userData.kit = true; return g; };
@@ -69,10 +77,11 @@ export function createSpecialists(c) {
   // the wind-ups of the new two: a prop and the right arm (the flare gun overhead, the vape to his mouth) through the character's pose hook. A held gun drives the arms (characters.js setHold), so it steps aside for that half second
   const PROP = { vape: () => { const g = new THREE.Mesh(flameGeo, tipM); g.position.set(0, 1.72, 0.42); return g; },
     flare: () => { const g = new THREE.Mesh(pistolG, pistolM), t = new THREE.Mesh(flameGeo, redGlowM); t.position.y = -0.3; g.add(t); g.position.set(0, -0.86, 0.05); return g; } };
-  const ARMX = { flare: [-2.95, 0.08], vape: [-1.25, 1.95] }, ax = [1, 0, 0], armUp = {}; for (const k in ARMX) armUp[k] = (R, rot, lower, hinge) => { delete R.uarmR; delete R.farmR; delete R.handR; lower(-1, 0.62); rot('uarmR', ax, ARMX[k][0]); rot('farmR', hinge(-1), ARMX[k][1]); };
+  PROP.bel = () => { const g = new THREE.Mesh(phoneG, phoneM); g.position.set(-0.2, 1.74, 0.16); g.rotation.set(0.3, 0.5, 0.25); return g; };
+  const ARMX = { flare: [-2.95, 0.08], vape: [-1.25, 1.95], bel: [-1.05, 2.25] }, ax = [1, 0, 0], armUp = {}; for (const k in ARMX) armUp[k] = (R, rot, lower, hinge) => { delete R.uarmR; delete R.farmR; delete R.handR; lower(-1, 0.62); rot('uarmR', ax, ARMX[k][0]); rot('farmR', hinge(-1), ARMX[k][1]); };
   const propOf = (e, k) => { const u = e.userData, q = u.specProp || (u.specProp = {}); if (!q[k]) { q[k] = PROP[k](); q[k].userData.kit = true; (k === 'flare' ? u.arms[0] : e).add(q[k]); } return q[k]; };
   function pose(e, k) { const u = e.userData; propOf(e, k).visible = true; if (u.hold && !u.specHold) { u.specHold = u.hold; u.hold = null; for (const g of [u.specHold.gun, u.specHold.gun2]) if (g) g.visible = false; } const q = u.ps2; if (q && q.extra !== armUp[k]) { u.specExtra = q.extra || null; q.extra = armUp[k]; } }
-  function unpose(e) { const u = e.userData, h = u.specHold; for (const k in u.specProp || {}) u.specProp[k].visible = false; if (u.ps2 && (u.ps2.extra === armUp.flare || u.ps2.extra === armUp.vape)) u.ps2.extra = u.specExtra; if (!h) return; u.specHold = null;
+  function unpose(e) { const u = e.userData, h = u.specHold; for (const k in u.specProp || {}) u.specProp[k].visible = false; if (u.ps2 && (u.ps2.extra === armUp.flare || u.ps2.extra === armUp.vape || u.ps2.extra === armUp.bel)) u.ps2.extra = u.specExtra; if (!h) return; u.specHold = null;
     for (const g of [h.gun, h.gun2]) if (g) g.visible = true; if (u.foe.weapon && !u.hold) u.hold = h; else for (const g of [h.gun, h.gun2]) if (g && g.parent) g.parent.remove(g); } // lost his gun meanwhile (floored, shot): it is on the floor now, not in his hand
 
   function clear() {
@@ -80,10 +89,10 @@ export function createSpecialists(c) {
     S.vapeCd = S.flareCd = S.stampT = S.halfT = 0; S.marked = S.fogged = false; S.tag = '';
     for (const b of S.bottles) { drop(b.g, 'b'); drop(b.ring, 'r'); } S.bottles.length = 0;
     for (const p of S.patches) drop(p.m, 'p'); S.patches.length = 0;
-    for (const e of S.list) { const f = e.userData.foe; f.spec = null; f.specT = 0; unpose(e); dropRing(f); if (f.pers0) { f.pers = f.pers0; f.pers0 = null; } if (e.userData.specFlame) e.userData.specFlame.visible = false; } S.list.length = 0;
+    for (const e of S.list) { const f = e.userData.foe; f.spec = null; f.specT = 0; unpose(e); dropRing(f); if (f.pers0) { f.pers = f.pers0; f.pers0 = null; } if (e.userData.specFlame) e.userData.specFlame.visible = false; if (e.userData.callBar) e.userData.callBar.visible = false; } S.list.length = 0; S.call = 0;
   }
   const gunmen = () => c.enemies.filter((e) => { const f = e.userData.foe; return (f.alive || f.pend) && !f.boss && !f.type && !f.reserve && !f.shield && GUNMEN.has(f.pend ? f.waveW : f.weapon); });
-  function enlist(e, spec, cd) { const f = e.userData.foe; f.spec = spec; f.specT = 0; f.specCd = cd; f.specDead = false; if (spec === 'flare') { f.pers0 = f.pers; f.pers = 'careful'; } S.list.push(e); } // the flare man hangs back
+  function enlist(e, spec, cd) { const f = e.userData.foe; f.spec = spec; f.called = false; f.specT = 0; f.specCd = cd; f.specDead = false; if (spec === 'flare') { f.pers0 = f.pers; f.pers = 'careful'; } S.list.push(e); } // the flare man hangs back
   // after resetFloor: gun swaps per gang and the specialist pick (seeded on the level id, so a retry meets the same men)
   function reset(J, o) {
     clear(); S.seen = {}; S.mix = null; S.heist = !!(o && o.heist);
@@ -107,14 +116,19 @@ export function createSpecialists(c) {
       const n = Math.min(rampOf(k, c.state.ngp || 0), Math.max(0, pick.length - 1)); // never the whole floor
       for (const e of pick.slice(0, n)) { const f = e.userData.foe; if (!PISTOLS.has(f.weapon)) arm(e, 'makarov'); f.burstN = 0; f.spec = 'fles'; f.specT = 0; f.specCd = 1 + r() * 2; f.specDead = false; S.list.push(e); }
     }
+    if (J.gang === 'heeren') { // De Beller: the men nearest the level's bel cells, unarmed but for the phone
+      const cells = (c.LV().bel || []).slice(), left = pick.slice(); for (let i = cells.length - 1; i > 0; i--) { const q = Math.floor(r() * (i + 1)); [cells[i], cells[q]] = [cells[q], cells[i]]; }
+      for (const [x, z] of cells.slice(0, Math.min(k, 3) + (c.state.ngp ? 1 : 0))) { if (left.length < 2) break; const d = (e) => Math.hypot(e.position.x - c.OX() - x, e.position.z - c.Z0() - z); left.sort((p, q) => d(p) - d(q)); const e = left.shift(); c.setFoeWeapon(e, null); enlist(e, 'bel', SPEC.bel.first); }
+    }
     const spec = J.gang === 'noshgey' ? 'vape' : J.gang === 'abdavissies' ? 'flare' : null;
     if (spec) { pick = pick.filter((e) => wOf(e) !== 'm16'); for (const e of pick.slice(0, Math.min(rampOf(k, c.state.ngp || 0), Math.max(0, pick.length - 1)))) { if (wOf(e) !== 'cz') arm(e, 'cz'); enlist(e, spec, 1 + r() * 2); } } // (they drop a CZ: 9mm)
-    S.mix = {}; for (const e of c.enemies) { const f = e.userData.foe, w = wOf(e); if ((f.alive || f.pend) && w) S.mix[w] = (S.mix[w] || 0) + 1; } S.mix[spec || 'fles'] = S.list.length;
+    S.mix = {}; for (const e of c.enemies) { const f = e.userData.foe, w = wOf(e); if ((f.alive || f.pend) && w) S.mix[w] = (S.mix[w] || 0) + 1; } S.mix[spec || (J.gang === 'heeren' ? 'bel' : 'fles')] = S.list.length;
   }
   // a cheap line test for the lob: walls ('#') block it, counters and racks don't (it arcs over them)
   const clearArc = (ax, az, bx, bz) => { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.4); for (let i = 1; i < n; i++) { const t = i / n; if (c.cellAt(ax + (bx - ax) * t, az + (bz - az) * t) === '#') return false; } return true; };
   // from the chase branch: returns the angle to face while he lights and throws (he stands), or null to chase as a gunman
   function chase(e, f, see, dt) {
+    if (f.spec === 'bel') return beller(e, f, see, dt);
     if (f.spec !== 'fles') return f.spec === 'vape' ? vaper(e, f, see, dt) : f.spec === 'flare' && !S.heist ? flareman(e, f, see, dt) : null;
     f.specCd -= dt;
     if (f.specT > 0) { f.specT -= dt; const fl = handFlame(e); fl.visible = true; fl.scale.setScalar(1.7 + Math.sin(performance.now() * 0.05) * 0.4); // big enough to read on the tablet from the top-down camera
@@ -129,6 +143,21 @@ export function createSpecialists(c) {
     if (!S.seen.fles) { S.seen.fles = true; banner('FLESSENGOOIER', 'He lobs burning frying fat where he last saw you. Step out of the red ring, or shoot him while he lights it.', 3); }
     return Math.atan2(f.tx - e.position.x, f.tz - e.position.z);
   }
+  const eyes = (e) => Math.atan2(player.position.x - e.position.x, player.position.z - e.position.z);
+  function beller(e, f, see, dt) { // he never comes for you: he stands and phones, and once the politie is on its way he only looks pleased
+    if (f.specT > 0 || f.called || c.R().pol > 0) return eyes(e);
+    if ((f.specCd -= dt) > 0 || f.flinch > 0 || f.dazeT > 0 || P.dead || c.R().cleared) return eyes(e);
+    f.specT = SPEC.bel.wind; S.n.dialled++; [697, 852, 770].forEach((h, i) => setTimeout(() => beep(h * 1.6, 0.1, 'sine', 0.05), i * 130));
+    say(e.userData.bubble, ['Met Van Swieten, SPOED!', 'Ja, goedenavond, politie?', 'Er loopt hier een man in SNEAKERS.', 'Eén moment meneer, ik bel even.'][Math.floor(Math.random() * 4)], '#6ac8ff');
+    if (!S.seen.bel) { S.seen.bel = true; banner('DE BELLER', 'He phones the politie. Hit him before the blue bar over his head is full.', 3); }
+    return eyes(e);
+  }
+  function callTick(dt) { let on = 0; // runs on whatever the man does: a call doesn't stop because he loses sight of you
+    for (const e of S.list) { const f = e.userData.foe; if (f.spec !== 'bel') continue; const live = f.specT > 0 && f.alive && !(f.down > 0), bar = e.userData.callBar; if (bar) bar.visible = live; if (!live) continue;
+      if (P.dead) continue; f.state = 'chase'; f.seeT = Math.min(f.seeT || 0, 3); f.specT -= dt; const k = 1 - Math.max(0, f.specT) / SPEC.bel.wind, g = callBar(e), q = g.children[1]; g.visible = true; g.position.set(Math.sin(e.rotation.y) * 1.0, 2.75, -Math.cos(e.rotation.y) * 1.0); /* up the screen, whichever way he faces: not on top of him */ q.scale.set(1.38 * k + 0.001, 0.18, 1); q.center.set(0.69 / (1.38 * k + 0.001), 0.5); on = Math.max(on, Math.ceil(f.specT));
+      if (Math.floor((f.specT + dt) / 1.5) !== Math.floor(f.specT / 1.5)) { beep(425, 0.35, 'sine', 0.035); } // the ringing tone
+      if (f.specT <= 0) { f.specT = 0; f.called = true; g.visible = false; unpose(e); S.n.called++; for (const o of S.list) { const of = o.userData.foe; if (o !== e && of.spec === 'bel' && of.specT > 0) { of.specT = 0; unpose(o); if (o.userData.callBar) o.userData.callBar.visible = false; } } say(e.userData.bubble, 'Ze komen eraan. Fijne avond.', '#6ac8ff'); c.called(e); } }
+    if (on !== S.call) { S.call = on; c.hud(); } }
   const facing = (e, f) => Math.atan2(f.tx - e.position.x, f.tz - e.position.z);
   function vaper(e, f, see, dt) {
     f.specCd -= dt;
@@ -181,7 +210,7 @@ export function createSpecialists(c) {
   function updateNew(dt) {
     S.vapeCd -= dt; S.flareCd -= dt;
     for (const e of S.list) { const f = e.userData.foe; if (f.specT > 0 && f.spec !== 'fles') { const pr = propOf(e, f.spec), k = 1 - f.specT / SPEC[f.spec].wind; pose(e, f.spec);
-      if (f.spec === 'vape') { pr.scale.setScalar(0.6 + k * 0.9 + Math.sin(performance.now() * 0.06) * 0.15); if (f.vRing) f.vRing.userData.fill.scale.setScalar(0.05 + 0.5 * k); } else pr.children[0].scale.setScalar(0.6 + k * 1.4); } }
+      if (f.spec === 'vape') { pr.scale.setScalar(0.6 + k * 0.9 + Math.sin(performance.now() * 0.06) * 0.15); if (f.vRing) f.vRing.userData.fill.scale.setScalar(0.05 + 0.5 * k); } else if (f.spec === 'flare') pr.children[0].scale.setScalar(0.6 + k * 1.4); } }
     if (S.heist && S.flareCd <= 0 && !S.flare) { // a Nachtklus: somebody heard something. Half a breath later the flare goes where he is looking
       const o = c.enemies.find((e) => { const f = e.userData.foe; return f.alive && !(f.down > 0) && f.state === 'search'; }), e = S.list[0], f = e && e.userData.foe; S.halfT = o ? S.halfT + dt : 0;
       if (o && S.halfT > 0.6 && f && f.alive && !(f.down > 0) && f.state !== 'chase' && !(f.specT > 0) && !P.dead) aimFlare(e, o.userData.foe.sx, o.userData.foe.sz); }
@@ -223,15 +252,16 @@ export function createSpecialists(c) {
   }
   const dropRing = (f) => { if (f.vRing) { drop(f.vRing, 'vr'); f.vRing = null; } };
   function spoil(e, f) { // the counters: hit during the pull he chokes on his own cloud; hit with the arm up the flare never goes
-    unpose(e); dropRing(f); if (f.spec === 'vape') { S.n.choked++; if (f.alive) { f.dazeT = Math.max(f.dazeT || 0, V.choke); } coughAt(e.position.x, e.position.z); popup(e.position, 'UCHE UCHE!', '#a8ffe8', true); for (let i = 0; i < 3; i++) setTimeout(() => beep(190 - i * 20, 0.09, 'sawtooth', 0.05), i * 170); }
+    unpose(e); dropRing(f); if (f.spec === 'bel') { S.n.hungup++; f.specCd = SPEC.bel.again; if (e.userData.callBar) e.userData.callBar.visible = false; popup(e.position, f.alive ? 'OPGEHANGEN!' : 'GESPREK BEËINDIGD', '#6ac8ff', true); beep(180, 0.2, 'square', 0.05); return; }
+    if (f.spec === 'vape') { S.n.choked++; if (f.alive) { f.dazeT = Math.max(f.dazeT || 0, V.choke); } coughAt(e.position.x, e.position.z); popup(e.position, 'UCHE UCHE!', '#a8ffe8', true); for (let i = 0; i < 3; i++) setTimeout(() => beep(190 - i * 20, 0.09, 'sawtooth', 0.05), i * 170); }
     else { S.n.countered++; popup(e.position, 'GEEN LICHT!', '#ffb39a'); }
   }
   const inPatch = (p, o) => Math.hypot(o.position.x - p.x, o.position.z - p.z) < F.r * 0.92;
   function update(dt) {
-    const R = c.R(); updateNew(dt);
+    const R = c.R(); callTick(dt); updateNew(dt);
     for (const e of S.list) { const f = e.userData.foe;
       if (f.specT > 0 && (!f.alive || f.down > 0 || f.flinch > 0 || f.dazeT > 0)) { f.specT = 0; if (f.spec !== 'fles') { spoil(e, f); continue; } if (e.userData.specFlame) e.userData.specFlame.visible = false; patchAt(e.position.x, e.position.z); popup(e.position, 'EIGEN VET!', '#ff9a2a'); S.n.countered++; } // the counter: hit while the rag burns, the bottle drops at his feet
-      if (f.specT > 0 && ((f.state !== 'chase' && !S.heist) || P.dead)) { f.specT = 0; if (f.spec === 'fles') handFlame(e).visible = false; else { unpose(e); dropRing(f); } } // lost the chase mid wind-up: the rag goes out
+      if (f.spec !== 'bel' && f.specT > 0 && ((f.state !== 'chase' && !S.heist) || P.dead)) { f.specT = 0; if (f.spec === 'fles') handFlame(e).visible = false; else { unpose(e); dropRing(f); } } // lost the chase mid wind-up: the rag goes out
       if (!f.alive && !f.specDead) { f.specDead = true; R.score += F.score; popup(e.position, NAME[f.spec] + ' +W ' + F.score, '#ff9a2a'); } }
     for (let i = S.bottles.length - 1; i >= 0; i--) { const b = S.bottles[i]; b.t += dt; const k = Math.min(1, b.t / F.fly);
       b.g.position.set(b.x0 + (b.tx - b.x0) * k, b.y0 * (1 - k) + 3.2 * k * (1 - k) + 0.05, b.z0 + (b.tz - b.z0) * k); b.g.rotation.x += dt * 12;
@@ -250,6 +280,6 @@ export function createSpecialists(c) {
   const shotCd = (f, base) => (!f.burstN || !(f.weapon === 'smg' || f.weapon === 'm16') ? base : (f.bn = ((f.bn | 0) + 1) % f.burstN) ? Math.min(base, 0.16) : 1.7); // (a dropped Uzi picked up by a Makarov man stays single shots)
   // what mission.js asks: Eddy's spread and lock in the cloud, sight at arm's length in it, the light for litAt, their reaction while he is marked, the word next to the hearts
   const spread = (s) => (S.fogged ? Math.min(s * V.spr + V.spr0, s + V.sprMax) : s), thin = (x, z, d) => d < V.thin && inCloud(x, z, 0.75);
-  const tag = () => (S.marked ? ' <span style="color:#ff5a4a;font-size:12px">MARKED</span>' : '') + (S.fogged ? ' <span style="color:#a8ffe8;font-size:12px">VAPE · CAN\'T AIM</span>' : '');
+  const tag = () => (S.marked ? ' <span style="color:#ff5a4a;font-size:12px">MARKED</span>' : '') + (S.fogged ? ' <span style="color:#a8ffe8;font-size:12px">VAPE · CAN\'T AIM</span>' : '') + (S.call ? ` <span style="color:#6ac8ff;font-size:12px">DE BELLER ${S.call} S</span>` : '');
   return { SPEC, reset, chase, update, clear, shotCd, spread, thin, lit, canStamp, stamp, tag, wind: firing, reactX: () => (S.marked ? L.react : 1), get fogged() { return S.fogged; }, get marked() { return S.marked; }, get clouds() { return S.clouds; }, get flare() { return S.flare; }, get cds() { return { vape: S.vapeCd, flare: S.flareCd }; }, debugPull: (i, x, z) => { const e = c.enemies[i], f = e.userData.foe; f.state = 'chase'; f.tx = x; f.tz = z; pull(e); }, debugFlare: (i, x, z) => shootFlare(c.enemies[i], x, z), get mix() { return S.mix; }, get list() { return S.list; }, get bottles() { return S.bottles; }, get patches() { return S.patches; }, get n() { return S.n; }, debugLob: (i, x, z) => lob(c.enemies[i], x, z), debugThrow: (i, x, z) => { const e = c.enemies[i], f = e.userData.foe; f.state = 'chase'; f.specT = F.wind; f.tx = x; f.tz = z; S.n.lit++; } };
 }

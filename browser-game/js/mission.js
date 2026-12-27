@@ -50,6 +50,7 @@ import bitterbalbuurt from './levels/bitterbalbuurt.js';
 import loempialaan from './levels/loempialaan.js'; // the night raid (2026-11-29)
 import pindasausplein from './levels/pindasausplein.js';
 import joppiehaven from './levels/joppiehaven.js';
+import achterkamertje from './levels/achterkamertje.js'; import drogegreen from './levels/drogegreen.js'; // Den Kaas, De Nette Heeren (js/denkaas.js)
 import frikandelhaven from './levels/frikandelhaven.js';
 import havermelkhaven from './levels/havermelkhaven.js';
 import kombuchakwartier from './levels/kombuchakwartier.js';
@@ -81,11 +82,11 @@ import warehouse from './levels/warehouse.js'; // the spice war: defend Eddy & Z
 import { NOSHGEY } from './levels/noshgey.js';
 import { ABDAVISSIES } from './levels/docks.js';
 import { poolSuspend, poolResume } from './lightpool.js';
-import { KROONHALLEN } from './levels/kroonhallen.js'; import { WIE, isKroon } from './kroonwie.js'; import { lookOf } from './buurtfolk.js'; import veilinghal from './levels/veilinghal.js'; import goudbank from './levels/goudbank.js'; import kruidmuseum from './levels/kruidmuseum.js'; import { museumArt } from './kroonding.js'; import { createPosts } from './kraakpost.js'; // De Kroon van Kaasland: the challengers and their own halls
+import { KROONHALLEN } from './levels/kroonhallen.js'; import { WIE, isKroon } from './kroonwie.js'; import { lookOf } from './buurtfolk.js'; import veilinghal from './levels/veilinghal.js'; import goudbank from './levels/goudbank.js'; import kruidmuseum from './levels/kruidmuseum.js'; import { museumArt } from './kroonding.js'; import { createPosts, POLITIE } from './kraakpost.js'; // De Kroon van Kaasland: the challengers and their own halls
 // the challenger's men stand in the joints of the district they push or hold (js/kroon.js; ctx.gang in main.js), in their own colours (js/kroonwie.js)
 const SIEGE_LOOKS = { noshgey: NOSHGEY, abdavissies: ABDAVISSIES, ...Object.fromEntries(Object.values(WIE).map((c) => [c.id, c.gang])) }; // a rival siege dresses the attackers in that faction's colours
 
-export const LEVELS = { blokaashal, veilinghal, goudbank, kruidmuseum, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara, ...KROONHALLEN };
+export const LEVELS = { achterkamertje, drogegreen, blokaashal, veilinghal, goudbank, kruidmuseum, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara, ...KROONHALLEN };
 
 export function initMission(ctx) {
   const { THREE, scene, camera, player, state, box, cyl, lam, makePerson, animate, toast, beep, addMoney,
@@ -1395,7 +1396,7 @@ export function initMission(ctx) {
       let dx = s.x - c.x, dy = s.y - c.y; if (s.behind) { dx = -dx; dy = -dy; }
       let k = under ? 1 : Math.min((dx > 0 ? W - m - c.x : c.x - m) / Math.abs(dx || 1e-6), (dy > 0 ? H - m - c.y : c.y - m) / Math.abs(dy || 1e-6));
       k = pullIn(HR(), c.x, c.y, dx, dy, k); // the arrow would sit under the HUD: pull it back to the box's edge
-      const ax = c.x + dx * k, ay = c.y + dy * k, pri = !chase ? 0 : f.aiming ? 2 : 1, col = ['#ffd23a', '#ffb020', '#ff3a3a'];
+      const ax = c.x + dx * k, ay = c.y + dy * k, pri = f.spec === 'bel' && f.specT > 0 ? 3 : !chase ? 0 : f.aiming ? 2 : 1, col = ['#ffd23a', '#ffb020', '#ff3a3a', '#6ac8ff']; // blue: De Beller is on the phone
       const same = drawn.find((q) => q.n < n && Math.hypot(q.x - ax, q.y - ay) < 50); // one arrow per way, in the most urgent colour: five stacked over the boss bar told nothing more (playtest 2026-12-11 R7)
       if (same) { if (pri > same.pri) { same.pri = pri; edges[same.n].style.borderBottomColor = col[pri]; } continue; }
       let el = edges[n]; if (!el) { el = document.createElement('div'); el.className = 'edge'; dirEl.appendChild(el); edges.push(el); }
@@ -1434,7 +1435,7 @@ export function initMission(ctx) {
     mapEl.style.display = on && LV && LV.minimap && !ARR ? 'block' : 'none'; parkUi();
     if (!on) return;
     let hp = ''; for (let i = 0; i < P.maxhp; i++) hp += i < P.hp ? '♥' : '<i>♥</i>';
-    hudEl.innerHTML = `<div class="hp">${hp}${SPX.tag()}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span${P.slot === 1 ? ' class="on"' : ''} style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span${P.slot === 2 ? ' class="on"' : ''} style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span${P.slot === 3 ? ' class="on"' : ''} style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN() + (DEF ? DS.pending.length : 0)}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
+    hudEl.innerHTML = `<div class="hp">${hp}${SPX.tag()}${R.pol > 0 && !R.cleared ? ` <span style="color:${R.pol < 20 ? '#ff4a5a' : '#6ac8ff'};font-size:12px">POLITIE ${Math.ceil(R.pol)} S</span>` : ''}${P.armourT === 'carrier' ? ` <span style="color:#ffd23a;font-size:12px">PLATES ${'▮'.repeat(P.armor)}${'▯'.repeat(Math.max(0, ARMOUR.carrier.plates - P.armor))}${state.spares ? ' +' + state.spares : ''}</span>` : P.armor ? ' <span style="color:#ffd23a;font-size:12px">VEST</span>' : ''}${P.helmWorn ? ` <span style="color:${P.helm ? '#c8e07a' : '#6a6a5a'};font-size:12px">HELM${P.helm ? '' : ' ✕'}</span>` : ''}${nadeHud()}${P.plateT > 0 ? ' <span style="color:#ffd23a;font-size:12px">SLOTTING PLATE…</span>' : ''}${NV.on ? ' <span style="color:#7dff7d;font-size:12px">NV</span>' : ''}</div><div class="w"><span${P.slot === 1 ? ' class="on"' : ''} style="color:${P.slot === 1 ? '#e8a33d' : '#777'}">[1] ${P.slot === 1 && P.useBat ? WD[P.melee.id].name : 'MABOOTA'}${P.melee && !(P.slot === 1 && P.useBat) ? ` <i style="font-style:normal;color:#777">/ ${WD[P.melee.id].name}</i>` : ''}</span><span${P.slot === 2 ? ' class="on"' : ''} style="color:${P.slot === 2 ? '#a9c46a' : '#777'}">${gunLabel(2)}</span><span${P.slot === 3 ? ' class="on"' : ''} style="color:${P.slot === 3 ? '#a9c46a' : '#777'}">${gunLabel(3)}</span></div><div class="w" style="color:#ff7a1a">${HEIST && HEIST.kind === 'blokaas' ? 'IN THE HALL: ' + alive().length : `${LV.faction || 'LAMPAS'} LEFT: ${alive().length + pendingN() + (DEF ? DS.pending.length : 0)}`}${tasks.some((t) => !t.optional) ? ` <span style="color:#e8a33d;margin-left:10px">${(LV.taskName || 'TARGET')}S: ${tasks.filter((t) => !t.optional && t.done).length}/${tasks.filter((t) => !t.optional).length}</span>` : ''}${state.loot ? ` <span style="color:#ffd23a;margin-left:10px">SPICE ×${state.loot}</span>` : ''}</div>`;
     scoreEl.innerHTML = VISIT ? `<div class="l">${LV.text.area}</div><div class="r">jouw zaak · op bezoek</div>` : `${R.bonus ? `<span class="k">EARNED</span>W ${(R.pay || 0).toLocaleString('nl-NL')}` : `<span class="k">SCORE</span>W ${R.score.toLocaleString('nl-NL')}`}${R.combo > 1 ? `<div class="c">COMBO ${R.combo} · ×${comboX(R.combo)}</div>` : ''}<div class="l">${LV.text.area}</div>${navRoom ? `<div class="r">${navRoom}</div>` : ''}`;
   }
   function showScreen(html) { screenEl.innerHTML = touchWords(html); screenEl.style.display = 'flex'; document.body.classList.add('nv-screen'); bannerEl.style.opacity = 0; bannerT = 0; const t = $('toast'); if (t) t.style.display = 'none'; }
@@ -1486,7 +1487,7 @@ export function initMission(ctx) {
   const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
   let JOINT = null; // { act, k, gang }: the joint's place in its act (ctx.joint in main.js), for the gang ramp in js/specialists.js (R10)
-  const SPX = createSpecialists({ THREE, rng32, hashStr, player, P, state, sfx, beep, popup, say, banner, particle, fireM, enemies, setFoeWeapon, cellAt, hurtPlayer, hitEnemy, alertNoise, smokeAt, hud: () => hud(), OX: () => OX, Z0: () => Z0, LV: () => LV, root: () => root, R: () => R });
+  const SPX = createSpecialists({ THREE, rng32, hashStr, player, P, state, sfx, beep, popup, say, banner, particle, fireM, enemies, setFoeWeapon, cellAt, hurtPlayer, hitEnemy, alertNoise, smokeAt, hud: () => hud(), OX: () => OX, Z0: () => Z0, LV: () => LV, root: () => root, R: () => R, called: (e) => polStart(e) });
   function remixFor(id, day) { // what tonight's remix of a level is (deterministic per level and market day)
     const seed = hashStr(`${id}#${day}`), r = rng32(seed);
     let x = r() * Object.values(REMIX_MODS).reduce((a, m) => a + m.w, 0), mod = 'normaal';
@@ -2220,7 +2221,7 @@ export function initMission(ctx) {
     Object.assign(state.ammo, R.ammoAtStart); Object.assign(state.pool, R.poolAtStart);
     for (const t of tasks) { t.done = !!done || !!VISIT; if (t.reset) t.reset(t.done); }
     smoke.clear(); for (const n of nades) root.remove(n.g); nades.length = 0; for (const c of clouds) root.remove(c.m); clouds.length = 0; sightCap = Infinity; if (levelReset) levelReset(); waveReset();
-    Object.assign(R, { score: 0, shieldSeen: false, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, hitShots: 0, unseen: 0, bonus: null, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, foes: Math.max(1, alive().length + pendingN()) });
+    Object.assign(R, { score: 0, shieldSeen: false, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, hitShots: 0, unseen: 0, bonus: null, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, pol: 0, foes: Math.max(1, alive().length + pendingN()) });
     if (R.loadoutAtStart) state.loadout = JSON.parse(JSON.stringify(R.loadoutAtStart)); // a restart puts back the kit you came in with
     loadKit(); P.rl = null;
     Object.assign(P, { hp: EASY.hp + Math.min(3, pk('tough')), maxhp: EASY.hp + Math.min(3, pk('tough')), armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), helm: state.loadout.helmet ? HELMET.hits : 0, helmWorn: !!state.loadout.helmet, plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, calmAt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
@@ -2683,22 +2684,22 @@ export function initMission(ctx) {
 
   // ================================================================== THE PLAYER GETS HURT (3 lives, Neon Vice Easy)
   function hurtPlayer(dir, cause) {
-    if (P.dead || P.invT > 0 || R.results) return;
-    R.taken++; hitArc(dir, cause !== 'boom' && (P.helm > 0 || P.armor > 0));
-    if (P.helm > 0 && cause !== 'boom') { P.helm--; P.invT = 0.9; P.lastHurt = R.time; shake(0.4); FX.flash = 0.3; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, 'HELMET HIT!', '#c8e07a'); bloodBurst(player.position, dir, 4, 1); hud(); return; } // the ballistic helmet takes the first one
-    if (P.armor > 0 && cause !== 'boom') { P.armor--; P.invT = 0.9; P.lastHurt = R.time; shake(0.45); FX.flash = 0.35; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, P.armourT === 'carrier' ? (P.armor > 0 ? 'PLATE HIT! ' + P.armor + ' LEFT' : 'LAST PLATE GONE!' + (state.spares ? ' H = NEW PLATE' : '')) : 'VEST HIT!', '#ffd36b'); bloodBurst(player.position, dir, 8, 2); hud(); return; }
-    bloody(player, R.taken >= 2 ? 2 : 1);
-    if (P.hp > 1 && cause !== 'boom') {
+    const pol = cause === 'politie'; if (P.dead || (P.invT > 0 && !pol) || R.results) return; // (the politie: no vest, no hearts, it is over)
+    R.taken++; if (!pol) hitArc(dir, cause !== 'boom' && (P.helm > 0 || P.armor > 0));
+    if (P.helm > 0 && cause !== 'boom' && !pol) { P.helm--; P.invT = 0.9; P.lastHurt = R.time; shake(0.4); FX.flash = 0.3; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, 'HELMET HIT!', '#c8e07a'); bloodBurst(player.position, dir, 4, 1); hud(); return; } // the ballistic helmet takes the first one
+    if (P.armor > 0 && cause !== 'boom' && !pol) { P.armor--; P.invT = 0.9; P.lastHurt = R.time; shake(0.45); FX.flash = 0.35; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, P.armourT === 'carrier' ? (P.armor > 0 ? 'PLATE HIT! ' + P.armor + ' LEFT' : 'LAST PLATE GONE!' + (state.spares ? ' H = NEW PLATE' : '')) : 'VEST HIT!', '#ffd36b'); bloodBurst(player.position, dir, 8, 2); hud(); return; }
+    if (!pol) bloody(player, R.taken >= 2 ? 2 : 1);
+    if (P.hp > 1 && cause !== 'boom' && !pol) {
       P.hp--; P.invT = 1.1; P.lastHurt = R.time; shake(0.45); FX.flash = 0.45; FX.flashC = '230,0,13'; FX.hurtT = 0.7; sfx('hurt');
       popup(player.position, P.hp === 1 ? 'LAST HIT!' : 'HIT!', '#ff4a5a', true); bloodBurst(player.position, dir, 14, 3); floorDecal(player.position.x, player.position.z, 0.6, Math.random() * 6);
       P.vx += dir[0] * 5; P.vz += dir[1] * 5; hud(); return;
     }
     P.hp = 0; P.dead = true; P.deadT = 0; P.cause = cause; R.combo = 0; R.comboT = 0; if (ctx.onEvent) ctx.onEvent('dead', { cause }); // Freddy Sr. in the van has something to say (js/freddy.js)
     player.rotation.y = Math.atan2(-dir[0], -dir[1]); P.vx = dir[0] * (FORCE[cause] || 4); P.vz = dir[1] * (FORCE[cause] || 4);
-    bloodBurst(player.position, dir, 60, 5); floorDecal(player.position.x + dir[0] * 0.3, player.position.z + dir[1] * 0.3, 1.4, Math.random() * 6);
-    sfx('splat'); sfx('die'); FX.flash = 0.5; FX.flashC = '204,0,13'; shake(0.6); hud();
-    const by = { bat: 'Beaten with a honkbalknuppel.', makarov: 'Shot with a Makarov.', shotgun: 'Blown away by a sawn-off.', pump: 'Blown away by a pump shotgun.', smg: 'Sprayed by an Uzi.', m16: 'Cut down by an M16.', revolver: 'Shot with a .357.', dual: 'Shot by dual 9mms.', goldak: 'Golden AK. Very shiny, very dead.', fists: `Punched out by a ${(LV && LV.factionName) || 'Lampas'}.`, boom: P.boomBy || 'Too close to a red barrel.', hazard: (LV && LV.hazard && LV.hazard.death) || 'Burnt.' , fles: 'Burnt by a bottle of frying fat.', machete: 'Cut down with a machete.', scimitar: "Ras al Gara's scimitar. Quick, at least." }[cause] || `Killed by the ${(LV && LV.factionName) || 'Lampas'}.`;
-    setTimeout(() => { if (P.dead && M.active) showScreen(`<div class="big red">JE BENT DOOD</div><div class="hint" style="color:#ffb3bd">${by}</div>${DEF ? `<div class="hint">The ${DEF.faction || 'Lampas'} still want the warehouse. Hold it from wave 1 again, every Naknik back under his table, or let them have it.</div><div class="btn" data-act="retry">RETRY THE SIEGE · ${glyph('Backspace')}</div><div class="btn" data-act="giveup">GIVE UP THE WAREHOUSE · ${glyph('Esc')}</div>` : `<div class="hint">${facTip(((tl) => tl[Math.floor(Math.random() * tl.length)])([...TIPS, ...(LV.text.tips || [])]), LV.factionName)}</div>${retryOk() ? `<div class="btn" data-act="retry">${REMIX ? 'RETRY THE REMIX' : 'RETRY'} · ${glyph('Backspace')}</div>` : ''}${homeOk() ? `<div class="btn" data-act="home">${HEIST ? (HS.banked.length ? 'DRIVE HOME · lose the bag, keep the van' : 'DRIVE HOME · empty-handed') : 'DRIVE HOME'}${inputMode() === 'touch' ? '' : ' · ' + glyph('Escape')}</div>` : ''}`}`); }, 900); // a siege is retried too (B4); giving up keeps the old loss
+    if (!pol) { bloodBurst(player.position, dir, 60, 5); floorDecal(player.position.x + dir[0] * 0.3, player.position.z + dir[1] * 0.3, 1.4, Math.random() * 6); sfx('splat'); }
+    sfx('die'); FX.flash = 0.5; FX.flashC = '204,0,13'; shake(0.6); hud();
+    const by = { politie: 'De Beller got through, and you were still inside when they came. Next time: hit the man with the phone first.', bat: LV.batBy || 'Beaten with a honkbalknuppel.', makarov: 'Shot with a Makarov.', shotgun: 'Blown away by a sawn-off.', pump: 'Blown away by a pump shotgun.', smg: 'Sprayed by an Uzi.', m16: 'Cut down by an M16.', revolver: 'Shot with a .357.', dual: 'Shot by dual 9mms.', goldak: 'Golden AK. Very shiny, very dead.', fists: `Punched out by a ${(LV && LV.factionName) || 'Lampas'}.`, boom: P.boomBy || 'Too close to a red barrel.', hazard: (LV && LV.hazard && LV.hazard.death) || 'Burnt.' , fles: 'Burnt by a bottle of frying fat.', machete: 'Cut down with a machete.', scimitar: "Ras al Gara's scimitar. Quick, at least." }[cause] || `Killed by the ${(LV && LV.factionName) || 'Lampas'}.`;
+    setTimeout(() => { if (P.dead && M.active) showScreen(`<div class="big red">${pol ? 'GESNAPT' : 'JE BENT DOOD'}</div><div class="hint" style="color:#ffb3bd">${by}</div>${DEF ? `<div class="hint">The ${DEF.faction || 'Lampas'} still want the warehouse. Hold it from wave 1 again, every Naknik back under his table, or let them have it.</div><div class="btn" data-act="retry">RETRY THE SIEGE · ${glyph('Backspace')}</div><div class="btn" data-act="giveup">GIVE UP THE WAREHOUSE · ${glyph('Esc')}</div>` : `<div class="hint">${facTip(((tl) => tl[Math.floor(Math.random() * tl.length)])([...TIPS, ...(LV.text.tips || [])]), LV.factionName)}</div>${retryOk() ? `<div class="btn" data-act="retry">${REMIX ? 'RETRY THE REMIX' : 'RETRY'} · ${glyph('Backspace')}</div>` : ''}${homeOk() ? `<div class="btn" data-act="home">${HEIST ? (HS.banked.length ? 'DRIVE HOME · lose the bag, keep the van' : 'DRIVE HOME · empty-handed') : 'DRIVE HOME'}${inputMode() === 'touch' ? '' : ' · ' + glyph('Escape')}</div>` : ''}`}`); }, 900); // a siege is retried too (B4); giving up keeps the old loss
   }
 
   // ================================================================== RESULTS (Neon Vice grade: score vs. 700 per enemy)
@@ -3000,8 +3001,9 @@ export function initMission(ctx) {
   }
   let stepT = 0;
   function stepsTick(dt) {
-    const fl = R.flee;
-    if (fl && fl.t > 0 && !P.dead && M.active) {
+    const fl = R.flee; polTick(dt);
+    if (R.pol > 0 && R.pol < 12 && !P.dead && M.active) sirenEl.style.display = 'block';
+    else if (fl && fl.t > 0 && !P.dead && M.active) {
       const t0 = fl.t; fl.t -= dt;
       if (fl.t < 12 && Math.floor(t0 * 2) !== Math.floor(fl.t * 2)) beep(Math.floor(fl.t * 2) % 2 ? 760 : 560, 0.22, 'triangle', 0.025); // the siren comes closer
       sirenEl.style.display = fl.t < 12 ? 'block' : 'none';
@@ -3009,7 +3011,18 @@ export function initMission(ctx) {
     } else if (sirenEl.style.display !== 'none') sirenEl.style.display = 'none';
     if ((stepT -= dt) > 0) return; stepT = 0.2;
     if (!M.active || ARR || VISIT) return;
-    const L2 = stepList(); raidSteps.render(L2.head, L2.S.map((s) => ({ ...s, t: touchWords(s.t), sub: touchWords(s.sub) })), L2.note);
+    const L2 = stepList(); raidSteps.render(L2.head, L2.S.map((s) => ({ ...s, t: touchWords(s.t), sub: touchWords(s.sub) })), R.pol > 0 && !R.cleared ? `POLITIE ${Math.ceil(R.pol)} S` : L2.note);
+  }
+  // De Beller got through (js/specialists.js 'bel'): the politie is on its way. Clear the floor in time and they find an empty street; too late and Eddy is GESNAPT
+  function polStart(e) {
+    if (R.pol > 0 || R.cleared || R.results || HEIST || DEF || VISIT) return; const n = R.pol = LV.politie || POLITIE;
+    popup(e.position, 'GEBELD!', '#6ac8ff', true); banner('DE POLITIE KOMT', `He got through. They are here in ${n} seconds: clear the place before that.`, 3.2); for (let i = 0; i < 4; i++) setTimeout(() => beep(i % 2 ? 560 : 760, 0.24, 'triangle', 0.04), i * 250);
+  }
+  function polTick(dt) {
+    if (!(R.pol > 0) || P.dead || ARR || !M.active) return;
+    if (R.cleared) { R.pol = 0; setTimeout(() => popup(player.position, 'NET OP TIJD!', '#6ed36e', true), 500); return; }
+    const p0 = R.pol; R.pol -= dt; if (Math.ceil(p0) !== Math.ceil(R.pol)) hud(); if (R.pol < 12 && Math.floor(p0 * 2) !== Math.floor(R.pol * 2)) beep(Math.floor(R.pol * 2) % 2 ? 760 : 560, 0.22, 'triangle', 0.03);
+    if (R.pol <= 0) { R.pol = 0; hurtPlayer([0, 1], 'politie'); }
   }
   function fleeStart() { // the results are closed: the getaway clock starts (not on a revisit, a Nachtklus or a defence)
     if (HEIST || DEF || R.revisit || R.flee) return;
@@ -3244,7 +3257,7 @@ export function initMission(ctx) {
       case 'flare': face = SPX.wind(e, f, dt); break; // a Nachtklus: he stops his round to fire a flare (js/specialists.js)
       case 'idle':
         if (mate) { face = Math.atan2(mate.position.x - e.position.x, mate.position.z - e.position.z); // bickering: face each other, trade lines
-          f.turnT -= dt; if (f.turnT <= 0 && f.id < mate.userData.foe.id) { f.turnT = 2.4 + Math.random(); mate.userData.foe.turnT = 99; const L2 = ARGUE_LINES[Math.floor(Math.random() * ARGUE_LINES.length)]; say(u.bubble, L2[0], '#ffb36b'); setTimeout(() => { if (mate.userData.foe.alive && mate.userData.foe.argue) say(mate.userData.bubble, L2[1], '#ffb36b'); }, 1100); }
+          f.turnT -= dt; if (f.turnT <= 0 && f.id < mate.userData.foe.id) { f.turnT = 2.4 + Math.random(); mate.userData.foe.turnT = 99; const AL = LV.argueLines || ARGUE_LINES, L2 = AL[Math.floor(Math.random() * AL.length)]; say(u.bubble, L2[0], '#ffb36b'); setTimeout(() => { if (mate.userData.foe.alive && mate.userData.foe.argue) say(mate.userData.bubble, L2[1], '#ffb36b'); }, 1100); }
           break; }
         if (f.hold > 0) { f.hold -= dt; break; } // the watchman peers into the dark
         if (f.route) { // on a round: walk to the next stop, stand there a while (looking one way, or about), move on
@@ -3261,7 +3274,7 @@ export function initMission(ctx) {
           if (LV.paravim && f.seen) { f.sx = e.position.x + rnd(-5, 5); f.sz = e.position.z + rnd(-5, 5); f.searchT = 0; f.path = null; } // a Paravim who's seen you never calms down: keep hunting
           else { f.state = 'idle'; f.turnT = 0; f.searchT = 0; } } break; }
       case 'chase': {
-        if (!f.weapon && !(FT && FT.noWeapons)) { let bi = null, bd = 4.5; for (const it of items) { if (it.flying) continue; const d = Math.hypot(it.g.position.x - e.position.x, it.g.position.z - e.position.z); if (d < bd && los(e.position, it.g.position)) { bd = d; bi = it; } }
+        if (!f.weapon && f.spec !== 'bel' && !(FT && FT.noWeapons)) { let bi = null, bd = 4.5; for (const it of items) { if (it.flying) continue; const d = Math.hypot(it.g.position.x - e.position.x, it.g.position.z - e.position.z); if (d < bd && los(e.position, it.g.position)) { bd = d; bi = it; } }
           if (bi && (dist > 2.5 || !see)) { const ddx = bi.g.position.x - e.position.x, ddz = bi.g.position.z - e.position.z; tvx = ddx / (bd || 1) * 3.2; tvz = ddz / (bd || 1) * 3.2; face = Math.atan2(ddx, ddz);
             if (bd < 0.5) { setFoeWeapon(e, bi.id); root.remove(bi.g, bi.ring); items.splice(items.indexOf(bi), 1); f.react = 0.5; say(u.bubble, 'Hebbes!', '#ff7a1a'); } break; } }
         if (f.spec) { const sf = SPX.chase(e, f, see, dt); if (sf !== null) { face = sf; break; } } // a specialist's own move (js/specialists.js)

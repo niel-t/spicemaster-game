@@ -4,7 +4,7 @@
 // It lives in the snelweg scene of js/rit.js and only shows on airport trips (opts.airport or theme 'air'). The layout, seen
 // from above with the A4 along the top (x east, z south):
 //   · the afrit leaves the uitvoegstrook on the right before the viaduct ramp starts to climb and bends south, flat, straight
-//     into the airport road (the ramp to the viaduct is still there: that is Den Kaas, closed today)
+//     into the airport road (the ramp to the viaduct is still there: that is Den Kaas, with a red barrier on it until js/denkaas.js opens it)
 //   · the ring road comes in from the west and joins as the second lane; both lanes run south under a yellow gantry: left
 //     lane VERTREK, right lane AANKOMST, and the road splits
 //   · AANKOMST turns right onto the ground road (ZA) past the Aankomst plaza (taxis, benches, the roltrap pavilions, a yellow
@@ -105,7 +105,7 @@ export function createSchiptagat(C) {
   }
 
   // ---- build (first airport trip, behind the loading card)
-  let g = null; const sols = [], flyUp = [], flyLow = [], fig = { pa: null, arm: null, barSol: null, block: null };
+  let g = null; const sols = [], flyUp = [], flyLow = [], fig = { pa: null, arm: null, barSol: null, block: null, barrier: null, signs: null };
   const cars = [], walkers = [], boas = [];
   function build() {
     const M = mats(); g = new THREE.Group(); strip.add(g); const K = deps.kit(), roadM = deps.roadMat, WH = 0xf4f2ec, CON = 0xc4c0b6, STEEL = 0x8a8e94, YEL = '#f6c900';
@@ -219,7 +219,7 @@ export function createSchiptagat(C) {
     { const y = 5.9; K.box(0.4, 0.4, 0.4, STEEL, EX - 5.6, 0.2, ZG); for (const x of [EX - 5.6, EX + 5.6]) K.box(0.3, y + 1.2, 0.3, STEEL, x, (y + 1.2) / 2, ZG); K.box(11.6, 0.3, 0.3, STEEL, EX, y + 1.15, ZG); K.box(11.6, 0.3, 0.3, STEEL, EX, y - 1.1, ZG);
       board([['AANKOMST ↘', 64], ['Arrivals · P1 · Taxi', 34]], 4.0, 2.0, XWL - 0.1, y, ZG - 0.2, Math.PI); board([['✈ VERTREK ↓', 64], ['Departures · Kiss & Ride', 32]], 4.0, 2.0, XE + 0.1, y, ZG - 0.2, Math.PI); }
     board([['✈ SCHIPTAGAT', 44, '#ffffff'], ['Vertrek · Aankomst · P1', 28, '#ffffff'], ['↘', 46, '#ffffff']], 4.4, 2.6, p0.x + 22, 2.6, p0.z + 9, -Math.PI / 2 - 0.35, '#14499a', '#ffffff'); post(p0.x + 22.2, p0.z + 9.4, 2.4);
-    board([['Den Kaas  ↗', 40, '#ffffff'], ['afgesloten · closed', 28, '#ffe14a']], 3.6, 1.6, p0.x + 32, 2.6, p0.z + 0.2, -Math.PI / 2, '#14499a', '#ffffff'); post(p0.x + 32.1, p0.z + 0.2, 1.9);
+    fig.signs = [['afgesloten · closed', '#ffe14a'], ['Binnenhof · Centrum', '#ffffff']].map(([t, c]) => board([['Den Kaas  ↗', 40, '#ffffff'], [t, 28, c]], 3.6, 1.6, p0.x + 32, 2.6, p0.z + 0.2, -Math.PI / 2, '#14499a', '#ffffff')); post(p0.x + 32.1, p0.z + 0.2, 1.9);
     board([['A4  ↑', 54, '#ffffff'], ['A10 · Kaasland · Kipkruidenkwartier', 22, '#ffffff']], 4.6, 1.8, XW - 6.4, 2.8, ZR + 24, 0, '#14499a', '#ffffff'); post(XW - 6.4, ZR + 23.9, 2.0);
     board([['↱  SCHIPTAGAT', 42], ['Vertrek · Aankomst · nog een rondje', 22]], 4.6, 1.8, XW + 7.4, 2.8, ZR + 24, 0); post(XW + 7.4, ZR + 23.9, 2.0);
     for (const [x, z, ry] of [[XW + 6.4, ZX - 4, 0], [XW + 60, ZR - 4.2, 0], [XW + 200, ZR - 4.2, 0], [EX - 40, ZR - 4.2, 0]]) { board([['→', 70, '#ffffff']], 1.4, 0.5, x, 2.0, z, ry, '#14499a', '#ffffff'); post(x, z + (ry ? 0.05 : -0.05), 1.75, 0.08); } // eenrichtingsweg
@@ -238,7 +238,7 @@ export function createSchiptagat(C) {
     S(xOf(T1 + 4), xOf(T1 + 4) + 0.5, ZA + 4.6, ZV - 4.6); S(xOf(T0 - 4) - 0.5, xOf(T0 - 4), ZA + 4.6, ZV - 4.6); // the plaza's ends
     S(XA - 330, XA - 1, ZV - 5.1, ZV - 4.6); // nobody gets under the deck from the Vertrek plain side either
     fig.block = S(G.XC - G.RW2 - 0.5, G.XC + G.RW2 + 0.5, G.ZJ + 15, G.ZJ + 16); // Den Kaas: closed at the top
-    K.box(G.RW2 * 2, 1.0, 0.4, 0xd8202a, G.XC, G.UP + 0.5, G.ZJ + 15.5); for (let i = -3; i <= 3; i++) K.box(0.6, 0.4, 0.42, WH, G.XC + i * 1.2, G.UP + 0.5, G.ZJ + 15.5);
+    { const b = deps.kit(); b.box(G.RW2 * 2, 1.0, 0.4, 0xd8202a, G.XC, G.UP + 0.5, G.ZJ + 15.5); for (let i = -3; i <= 3; i++) b.box(0.6, 0.4, 0.42, WH, G.XC + i * 1.2, G.UP + 0.5, G.ZJ + 15.5); fig.barrier = b.build(); g.add(fig.barrier); }
     airside(K, S, flat, board, post);
     // lamps along the roads, flags at the entrance, trolleys at Vertrek
     for (let x = XA - 330; x < XA; x += 24) { post(x, ZA - 5.2, 9, 0.16); K.box(1.6, 0.14, 0.4, STEEL, x, 9, ZA - 4.4); }
@@ -433,6 +433,7 @@ export function createSchiptagat(C) {
   // ---- show / start
   function show(on) {
     if (on && !g) build(); if (!g) return; g.visible = on; for (const q of sols) q.off = !on; for (const q of flyUp) q.off = true; R.flyUp = false; R.flyWarn = false; if (on) for (const q of flyLow) q.off = false; else if (C.crossOff) C.crossOff(false); for (const c of cars) c.sol.off = !on;
+    { const open = !!(deps.kaasOpen && deps.kaasOpen()); fig.barrier.visible = !open; fig.signs[0].visible = !open; fig.signs[1].visible = open; if (on && open) fig.block.off = true; } // Den Kaas (js/denkaas.js)
     if (on) { fig.paid = false; fig.arm.rotation.z = 0; fig.barSol.off = false; R.kr = 0; R.krZone = null; R.boa = null; R.krFined = 0; placeTraffic(); }
     if (fig.pa) fig.pa.visible = false;
   }

@@ -85,6 +85,7 @@ const THEMES = {
   docks: { sky: ['#8a96a4', '#3a4450'], water: '#283640', houses: [0x3a4450, 0x4a4038, 0x2e3a44, 0x5a5048], kind: 'docks' },
   sand: { sky: ['#f6deaa', '#e0a060'], water: '#4a6470', houses: [0xc87848, 0xd8a868, 0xa06040, 0xe8d2a0, 0x8a5a3a], kind: 'canal', sign: 'THEEHUIS' },
   pijp: { sky: ['#f4d8a0', '#e08c5a'], water: '#3d5a66', houses: [0x8a4a3a, 0x9a5a44, 0x6a3a30, 0x7a4a38, 0xa0644a], kind: 'market' },
+  haag: { sky: ['#dfe8ee', '#a8bccc'], water: '#4a6a78', houses: [0xf2efe6, 0xe8e2d2, 0xd8d4c8, 0xc8a080, 0xf4f2ec], kind: 'canal', sign: 'BRASSERIE' },
   almere: { sky: ['#cfe2ee', '#a8c8dc'], water: '#5a7a88', houses: [0xe8d8a8, 0xd8c8a0, 0xc8b898, 0xe0d0b8], kind: 'polder' },
   air: { sky: ['#bcd8ee', '#7fa8cc'], water: '#5a6a72', houses: [], kind: 'air' },
   snelweg: { sky: ['#f2c070', '#c8603a'], water: '#3a3a3e', houses: [], kind: 'road' },

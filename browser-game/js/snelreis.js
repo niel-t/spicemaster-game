@@ -9,7 +9,7 @@ import { ringTrip, RING_LEN } from './kaasgeo.js';
 import { M } from './schaal.js';
 
 export const RING_KM = 32; // the real A10 is 32 km round; the map's ring is scaled to it for the fare
-export const LEG = { air: 9, almere: 24 }; // past the knooppunt: the A4 to Schiptagat, the A6 over the IJmeer to Almere
+export const LEG = { air: 9, almere: 24, haag: 44 }; // past the knooppunt: the A4 to Schiptagat, the A6 over the IJmeer to Almere, the A4 all the way to Den Kaas
 export const START = 3, PER_KM = 1.4; // instap + per km, in real euros; x M like every fixed amount (js/schaal.js)
 
 // from / to: a district key from js/wijk.js WIJKEN, or 'home' (Kipkruidenkwartier)

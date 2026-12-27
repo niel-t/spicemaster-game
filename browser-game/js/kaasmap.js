@@ -73,6 +73,18 @@ ${hw.filter((h) => h.bridge).map((h) => `<path d="${pl(h.bridge)}" fill="none" s
 ${A.names.map(([t, x, y, f]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${f}" font-weight="${f > 12 ? 900 : 700}" font-family="Arial, sans-serif" fill="${t === 'IJmeer' ? '#4a7f94' : '#4a5a3a'}" letter-spacing="${f > 12 ? 3 : 0.5}" ${t === 'IJmeer' ? 'font-style="italic"' : ''}>${t}</text>`).join('')}
 </g>`;
 }
+// Den Kaas, down the A4 (kaasgeo DENKAAS, js/denkaas.js): vectors under the painted city, its own streets painted on top (quarters())
+function haagSVG() {
+  const D = G.DENKAAS, pl = (p) => 'M' + p.map(([x, y]) => `${x},${y}`).join('L'), [x0, y0, x1, y1] = G.mapBox('haag');
+  return `<g class="km-haag"><clipPath id="kmSouth"><rect x="-200" y="${H - 1}" width="${W + 400}" height="700"/></clipPath><g clip-path="url(#kmSouth)">
+<path d="${path(D.land)}" fill="#dfe8cc" stroke="#b8c49a" stroke-width="2"/><path d="${path(D.sand)}" fill="#ecdcae"/>
+${[0, 1, 2, 3].map((i) => `<path d="M${246 + i * 26},806 L${236 + i * 26},${990 - i * 14}" stroke="#cddab4" stroke-width="7" opacity=".55"/>`).join('')}
+${D.roads.map((r) => `<path d="${pl(r)}" fill="none" stroke="#e5c46a" stroke-width="5" stroke-linecap="round"/><path d="${pl(r)}" fill="none" stroke="#fde9a4" stroke-width="3.4" stroke-linecap="round"/>`).join('')}
+<path d="${pl(D.a4)}" fill="none" stroke="#6a2a1e" stroke-width="9.4" stroke-linecap="round" stroke-linejoin="round"/><path d="${pl(D.a4)}" fill="none" stroke="#e8643a" stroke-width="7.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<image class="km-q" data-q="haag" href="${quarterURL.haag || ''}" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" preserveAspectRatio="none" ${quarterURL.haag ? '' : 'style="opacity:0"'}/>
+${D.names.map(([t, x, y, f]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${f}" font-weight="${f > 12 ? 900 : 700}" font-family="Arial, sans-serif" fill="${t === 'Noordzee' ? '#4a7f94' : '#4a5a3a'}" letter-spacing="${f > 12 ? 2 : 0.5}" ${t === 'Noordzee' ? 'font-style="italic"' : ''}>${t}</text>`).join('')}
+</g>`;
+}
 const ICON_DOT = `<circle class="km-halo" r="16" fill="rgba(26,115,232,.18)"/><circle r="7.5" fill="#fff"/><circle r="5.5" fill="${C.blue}"/>`;
 const ICON_SEL = '<path d="M0,0 C-3,-8 -11,-13 -11,-22 A11,11 0 0 1 11,-22 C11,-13 3,-8 0,0Z" fill="#ea4335" stroke="#a52714" stroke-width="1"/><circle cy="-22" r="4" fill="#7a1a0e"/>';
 
@@ -93,7 +105,7 @@ const quarterURL = {}; let quartersBusy = null;
 function quarters() {
   if (quartersBusy) return quartersBusy;
   quartersBusy = new Promise((done) => setTimeout(async () => {
-    for (const k of G.QUARTERS) { try { const [x0, y0, x1, y1] = G.mapBox(k), Q = k === 'home' ? 8 : 10, cv = document.createElement('canvas'); cv.width = Math.round((x1 - x0) * Q); cv.height = Math.round((y1 - y0) * Q);
+    for (const k of [...G.QUARTERS, 'haag']) { try { const [x0, y0, x1, y1] = G.mapBox(k), Q = k === 'home' ? 8 : 10, cv = document.createElement('canvas'); cv.width = Math.round((x1 - x0) * Q); cv.height = Math.round((y1 - y0) * Q);
       const g = cv.getContext('2d'), P = G.planOf(k); g.scale(Q / G.TS, Q / G.TS); g.translate(-P.box.x0, -P.box.z0); paintQuarter(g, P, G.TS / Q, { margin: 0 }); grain(g, cv.width, cv.height, 0.16);
       quarterURL[k] = await new Promise((r) => cv.toBlob((b) => r(b ? URL.createObjectURL(b) : cv.toDataURL('image/png')), 'image/png')); } catch (e) { console.error(e); } }
     done(quarterURL);
@@ -102,13 +114,13 @@ function quarters() {
 }
 const QUARTER_OF = { start: 'home', lampas: 'lampas', nosh: 'nosh', abd: 'docks', para: 'sand' }; // the act's own quarter (the list header frames it)
 // names inside a quarter, shown when zoomed in: its streets, the plein, what stands out
-function quarterNames() {
+function quarterNames(haag) {
   let s = '';
-  for (const k of G.QUARTERS) { const P = G.planOf(k), T = (x, z, t, c = '', a = 'middle') => { const [mx, my] = G.quarterToMap(k, x, z); return `<text class="km-qn ${c}" x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="${a}">${esc(t)}</text>`; };
+  for (const k of haag ? [...G.QUARTERS, 'haag'] : G.QUARTERS) { const P = G.planOf(k), T = (x, z, t, c = '', a = 'middle') => { const [mx, my] = G.quarterToMap(k, x, z); return `<text class="km-qn ${c}" x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="${a}">${esc(t)}</text>`; };
     for (const r of P.roads) if (r.name) for (const f of r.x1 - r.x0 > 400 ? [0.2, 0.5, 0.8] : [0.3, 0.72]) s += T(r.x0 + (r.x1 - r.x0) * f, (r.z0 + r.z1) / 2 + 1.5, r.name, r.main ? 'km-qmain' : '');
     if (P.plein) s += T((P.plein.x0 + P.plein.x1) / 2, P.plein.z1 - 3, k === 'pijp' ? 'Albert Kuipmarkt' : 'Plein', 'km-qsq');
     for (const r of P.rows) if (r.store) s += T((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2 + 1.2, r.store, 'km-qsq');
-    if (k !== 'home') { const e = G.exitFor(k); s += T(P.gate.x + 6, P.gate.z - 6, `${e.id} ${e.street} · van en naar de A10`, 'km-qsq', 'start');
+    if (k !== 'home') { const e = G.exitFor(k); s += T(P.gate.x + 6, P.gate.z - 6, k === 'haag' ? 'A4 · van en naar Kaasland' : `${e.id} ${e.street} · van en naar de A10`, 'km-qsq', 'start');
       (WIJK_LANDMARKS[k] || []).forEach((id, i) => { if (P.rot[i] != null && LANDMARKS[id]) s += T(P.rot[i], P.box.z0 - 2.5, LANDMARKS[id].name, 'km-qsq'); }); } // the landmark behind each rotonde (js/landmarks.js)
     else { s += T(P.warehouse.x0 + 7.5, P.warehouse.z0 + 8, 'Eddy & Zn', 'km-qsq') + T(P.gate.x - 4, P.gate.z - 6, 'S110 Eddylaan · naar de A10 →', 'km-qsq', 'end'); for (const w of P.water) s += T(60, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater') + T(-250, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater'); } }
   return s;
@@ -134,6 +146,7 @@ export function createKaasMap() {
     for (const [n, [x, y]] of Object.entries(PARA_PLACES)) { const pk = openAct('para') && o.para && o.para[n]; terr.push(pk ? { n, k: pk, st: statusOf(pk), region: 'para', boss: BOSS.includes(n), x, y } : { n, k: 'para', st: 'para', region: 'para', boss: BOSS.includes(n), x, y, para: true }); }
     if (o.air) terr.push({ n: 'Schiptagat', k: 'air', st: o.air, region: 'start', air: true, x: G.AIRPORT.pin[0], y: G.AIRPORT.pin[1] }); // the airport: a landmark, and where Pa lands
     if (o.almere && o.almere.known) terr.push({ n: 'Blokaas Specijeren', k: 'blk', st: 'blk', region: 'almere', almere: true, x: G.ALMERE.hal[0], y: G.ALMERE.hal[1] - 2 }); // the rivals' hall (js/blokaas.js)
+    if (o.haag) for (const [n, hk] of Object.entries(o.haag)) if (PLACES[n]) terr.push({ n, k: hk, st: statusOf(hk), region: 'haag', haag: true, x: PLACES[n][0], y: PLACES[n][1] }); // De Nette Heeren (js/denkaas.js)
     const at = (o.here && o.here.p) || HOME; // where Eddy is now, not always the warehouse
     cur = { ...o, terr, openAct, at };
     let s = `<svg class="km-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
@@ -148,10 +161,11 @@ ${G.QUARTERS.map((k) => { const [x0, y0, x1, y1] = G.mapBox(k); return `<image c
 <text class="km-gracht" dy="2.6"><textPath href="#kmGracht" startOffset="50%" text-anchor="middle">${G.GRACHT.name}</textPath></text>
 <g class="km-afrit">${G.RING_EXITS.filter((e) => e.kind === 'S').map((e) => { const [ex, ey] = e.at, dx = ex - 600, dy = ey - 390, l = Math.hypot(dx, dy) || 1, x = ex + dx / l * 17, y = ey + dy / l * 13; return `<g class="km-t ${e.dest ? 'km-ax-on' : 'km-ax'}" data-x="${x}" data-y="${y}"><title>Afrit ${e.id} · ${e.to || e.name}${e.home ? ' (your oprit)' : ''}</title><rect x="-13" y="-7" width="26" height="14" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.4"/><text y="3.6" text-anchor="middle" font-size="9.5" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${e.id}</text></g>`; }).join('')}</g>
 <g class="km-afrit km-sroute">${G.RING_EXITS.filter((e) => e.road).map((e) => { const p = G.crossLine(e), i = Math.floor(p.length * 0.62), x = (p[i - 1][0] + p[i][0]) / 2, y = (p[i - 1][1] + p[i][1]) / 2; return `<g class="km-t" data-x="${x}" data-y="${y}"><title>${e.id} ${e.street} · 80 km/u · ${e.to}</title><rect x="-11" y="-6" width="22" height="12" rx="2.5" fill="#1f4fa0" stroke="#fff" stroke-width="1.2"/><text y="3.2" text-anchor="middle" font-size="8" font-weight="900" font-family="Arial, sans-serif" fill="#fff">${e.id}</text></g>`; }).join('')}</g>
-<g class="km-qnames">${quarterNames()}</g>
+<g class="km-qnames">${quarterNames(!!o.haag)}</g>
 <g class="km-sights">${G.SIGHTS.map((q) => `<g class="km-t km-sight" data-x="${q.at[0]}" data-y="${q.at[1] + 15}"><title>${esc(q.name)} · after ${esc(q.real)} · ${esc(q.near)}</title><text text-anchor="middle">${esc(q.name)}</text></g>`).join('')}</g>
 <text class="km-water"><textPath href="#kmRiver" startOffset="50%" text-anchor="middle">D e   K a a s</textPath></text>
 ${o.almere && o.almere.known ? almereSVG() : ''}
+${o.haag ? haagSVG() : ''}
 ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILLA.pin[1]})"><title>${G.VILLA.name} · Eddy's house · A9 afrit ${G.VILLA.afrit}</title><path d="M-6,1 L0,-5 L6,1 L6,6 L-6,6 Z" fill="#f2ead8" stroke="#6a2a1e" stroke-width="1.4"/><path d="M-7,1.5 L0,-5.6 L7,1.5" fill="none" stroke="#d2582e" stroke-width="2.2"/><rect x="-1.4" y="2.2" width="2.8" height="3.8" fill="#2e5444"/></g><g class="km-t km-sight" data-x="${G.VILLA.pin[0]}" data-y="${G.VILLA.pin[1] - 11}"><text text-anchor="middle">Eddy · A9 afrit ${G.VILLA.afrit}</text></g>` : ''}
 <path class="km-route-case" d="" fill="none"/><path class="km-route" d="" fill="none"/>
 <g class="km-txt">${ACTS.filter((a) => a.r !== 'fin').map((a) => `<g class="km-t km-district km-d-${a.r}" data-x="${ACT_AT[a.r][0]}" data-y="${ACT_AT[a.r][1]}"><text text-anchor="middle">${a.name.toUpperCase()}</text>${openAct(a.r) ? kroonBar(o, a.r) : `<text text-anchor="middle" y="14" class="km-dsub">${a.r === 'para' ? 'PARAVIM · RAS AL GARA' : `LOCKED · ${a.tag.toUpperCase()}`}</text>`}</g>`).join('')}<g class="km-t km-district km-d-pijp" data-x="${G.PIJP.label[0]}" data-y="${G.PIJP.label[1]}"><text text-anchor="middle" class="km-pijp">De Peperpijp</text><text text-anchor="middle" y="11" class="km-dsub">ALBERT KUIPMARKT · A10 S109</text></g><g class="km-t km-district km-d-bay" data-x="1120" data-y="232"><text text-anchor="middle" class="km-bay">Kaasbaai</text></g></g>
@@ -163,12 +177,13 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
 
     const row = (t) => `<button class="km-item km-i-${t.st}${sel === t.n ? ' on' : ''}" data-go="${esc(t.n)}"><svg width="20" height="20" viewBox="-10 -10 20 20">${icon(t.air ? 'air' : t.boss ? 'boss' : 'joint', t.st)}</svg><span>${esc(t.n)}</span><em>${STLABEL[t.st]}</em></button>`;
     const ord = { open: 0, lost: 0, due: 0, own: 1, air: 1, locked: 2, para: 2 };
-    const groups = ACTS.map((a) => {
+    let groups = ACTS.map((a) => {
       const ts = terr.filter((t) => t.region === a.r).sort((x, y) => ord[x.st] - ord[y.st]), mine = ts.filter((t) => t.st === 'own').length + (a.r === 'start' ? 1 : 0), all = ts.filter((t) => !t.air).length + (a.r === 'start' ? 1 : 0);
       if (a.r === 'para') return `<div class="km-grp"><button class="km-gh km-gh-para" data-frame="para" title="Show on the map"><b>Paravim · De Zandwijk</b><small>${kroonTag(o, a.r)}${openAct('para') ? `${mine}/${all}` : 'side act'}</small></button><div class="km-pnote">Ras al Gara's desert clan. Always angry, the toughest crew in Kaasland.${openAct('para') ? ' Optional, and hard: three hits each.' : ' Opens once the Noshgey Kariot are beaten.'}</div>${ts.map(row).join('')}</div>`;
       if (!openAct(a.r)) return `<div class="km-grp km-shut" data-frame="${a.r}"><b>${a.tag} · ${esc(a.name)}</b><small>Locked: ${esc(a.need)}</small></div>`;
       return `<div class="km-grp"><button class="km-gh" data-frame="${a.r}" title="Show on the map"><b>${a.tag} · ${esc(a.name)}</b><small>${kroonTag(o, a.r)}${mine}/${all}</small></button>${ts.map(row).join('')}</div>`;
     }).join('') + terr.filter((t) => t.almere).map((t) => `<div class="km-grp"><button class="km-gh km-gh-blk" data-go="${esc(t.n)}" title="Show on the map"><b>Rivals · Almere</b><small>over the IJmeer</small></button><div class="km-pnote">Hans and Conny Blokaas, of Blokaas Specijeren. Cheaper than you, and proud of it.</div>${row(t)}</div>`).join(''); // the rivals (js/blokaas.js)
+    { const hs = terr.filter((t) => t.haag); if (hs.length) groups += `<div class="km-grp"><button class="km-gh" data-go="${esc((hs.find((t) => t.st === 'open') || hs[0]).n)}" title="Show on the map"><b>Den Kaas · De Nette Heeren</b><small>${hs.filter((t) => t.st === 'own').length}/${hs.length}</small></button><div class="km-pnote">The government's town, down the A4. The gentlemen never raise their voice. They raise a phone.</div>${hs.map(row).join('')}</div>`; }
     const own = terr.filter((t) => t.st === 'own').length + 1, nTerr = terr.filter((t) => !t.para && !t.air && !t.almere).length;
     return `<div class="kmap">
   <div class="km-side">
@@ -199,7 +214,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
       view.z = Math.max(1, Math.min(ZMAX, view.z)); sc = s0 * view.z;
       const bw = vw / sc, bh = vh / sc;
       const EW = cur && cur.almere && cur.almere.known ? G.ALMERE.east : W; // Almere lies east of the painted city
-      view.cx = bw >= EW ? EW / 2 : Math.max(bw / 2, Math.min(EW - bw / 2, view.cx)); view.cy = bh >= H ? H / 2 : Math.max(bh / 2, Math.min(H - bh / 2, view.cy));
+      view.cx = bw >= EW ? EW / 2 : Math.max(bw / 2, Math.min(EW - bw / 2, view.cx)); const EH = cur && cur.haag ? G.DENKAAS.south : H; view.cy = bh >= EH ? EH / 2 : Math.max(bh / 2, Math.min(EH - bh / 2, view.cy)); // Den Kaas lies south of it
       const x0 = view.cx - bw / 2, y0 = view.cy - bh / 2;
       svg.setAttribute('viewBox', `${x0} ${y0} ${bw} ${bh}`);
       const k = 1 / sc;
@@ -246,6 +261,10 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
       if (t && t.almere) {
         ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-blk">${STLABEL.blk}</span><small>Rival spice mixer · Almere-Buiten · about 38 min drive (A10, A1, then the A6 over the IJmeer)</small>`;
         if (cur.van) { const a6 = G.HIGHWAYS.find((h) => h.id === 'A6').pts, r = route(a6[0], 'almere').pts.concat(a6, [G.ALMERE.hal]); const d = 'M' + r.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d); } else drawRoute(null);
+      } else if (t && t.haag) {
+        const a4 = G.HIGHWAYS.find((h) => h.id === 'A4').pts, r = route(a4[0], 'haag');
+        ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-${t.st}">${STLABEL[t.st]}</span><small>De Nette Heeren · Den Kaas · about ${Math.round((r.km + 44) * 0.62)} min drive (A10, then the A4 past Schiptagat)</small>`;
+        if (cur.van) { const d = 'M' + r.pts.concat(a4, G.DENKAAS.a4, [[t.x, t.y]]).map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d); } else drawRoute(null);
       } else if (t) {
         const r = route([t.x, t.y], t.air ? 'air' : t.region);
         ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-${t.st}">${STLABEL[t.st]}</span><small>${ACT[t.region].tag} · ${esc(ACT[t.region].name)} · ${Math.max(1, Math.round(r.km * 2.2))} min drive (${r.km.toFixed(1).replace('.', ',')} km${r.via ? ` via ${esc(r.via)}` : ''})${t.st === 'locked' ? `<br>Opens after ${esc(PARENT[t.n] || 'the one before it')}.` : ''}</small>`;

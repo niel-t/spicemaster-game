@@ -2,7 +2,7 @@
 // while a dossier card says who runs it, what goes on inside and what Eddy wins, and Shooki (or Pa, for the big ones) phones
 // in with the last word. js/mission.js plays it during the van arrival; the lines go through the normal dialogue box.
 // crew: lampas | noshgey | abdavissies | paravim | final   ·   call: [who, line] pairs, who as in main.js faces
-const S = 'Shooki (telefoon)', E = 'Eddy Jr.', PA = 'Freddy Sr. (telefoon)';
+const J = 'Johan (telefoon)', S = 'Shooki (telefoon)', E = 'Eddy Jr.', PA = 'Freddy Sr. (telefoon)';
 
 import { WIE } from '../kroonwie.js';
 export const CREWS = {
@@ -11,11 +11,21 @@ export const CREWS = {
   abdavissies: { name: 'De Abdavissies', col: '#5fb3e6', area: 'De Duistere Dokken' },
   paravim: { name: 'De Paravim', col: '#ef6a45', area: 'De Zandwijk' },
   ...Object.fromEntries(Object.values(WIE).map((c) => [c.id, { ...c.crew, area: 'De Kroon van Kaasland' }])), // the challengers
+  heeren: { name: 'De Nette Heeren', col: '#e8d8a8', area: 'Den Kaas' },
   final: { name: 'Every crew at once', col: '#ffd36b', area: 'The finale' },
 };
 
 const G = 'Oom Gerrit (telefoon)';
 export const INTROS = {
+  // ---- Den Kaas: De Nette Heeren (js/denkaas.js)
+  achterkamertje: { crew: 'heeren', boss: 'Mr. drs. Duco van Swieten', role: 'Lobbyist. Has lunch for a living.',
+    inside: 'Brasserie Het Achterkamertje: a dining room, a conservatory, a wine cellar, and the back room where laws are written on napkins.',
+    stake: 'De Kruidenwet, three napkins long. And the kitchens of the ministries.',
+    call: [[J, 'What\'s up guys, Miata mods here. I am parked across the street. Everybody in there wears loafers. No socks, Eddy.'], [E, 'How many?'], [J, 'Fifteen, sixteen. But watch the one with the phone. He won\'t touch you. He calls the politie, and they know him by his first name.'], [E, 'Then he goes first.'], [J, 'Six seconds, bro. That is how long it takes to be put through.']] },
+  drogegreen: { crew: 'heeren', boss: 'Floris-Jan van der Tee', role: 'Club champion eleven years running. Counts the balls himself.',
+    inside: 'Golf club De Droge Green: an open course with hedges, golf carts and a pond, and the clubhouse behind it.',
+    stake: 'The members\' list. Half the Kaaskamer is on it.',
+    call: [[J, 'What\'s up guys, Miata mods here. They would not let me on the car park. "Too low." It is a COMPLIMENT, bro.'], [E, 'What am I walking into?'], [J, 'Grass. A lot of grass. They see you from a hundred metres, so hedge to cart, cart to hedge. And two of them have a phone.'], [E, 'And the green?'], [J, 'Do not step on the green, Eddy. I did a donut near it once. I still get letters.']] },
   // ---- De Kroon van Kaasland: the challengers' own halls (js/levels/kroonhallen.js)
   kemalhal: { crew: 'kemal', area: 'Zaandam', boss: 'Kruidenkoning Kemal', role: 'King of spice, according to his van, his door and his chair.',
     inside: 'A cash & carry: tills in front, long aisles of racks behind, and a throne room at the back. Tubs of paprika everywhere.',

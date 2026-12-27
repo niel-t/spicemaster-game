@@ -96,6 +96,7 @@ const LAMPAS_JOINTS = ['frietwijk', 'sauzenbuurt', 'knoflooksteeg', 'mayonaisema
 const NOSH_JOINTS = ['joppiehaven', 'frikandelhaven', 'havermelkhaven', 'kombuchakwartier', 'gembergracht', 'avocadoakkers', 'glutenvrijegaarde', 'quinoaplantage', 'oatoase', 'speltpolder'];
 const ABD_JOINTS = ['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok'];
 const PARA_JOINTS = ['couscouskade', 'zaatarmarkt', 'sumaksteeg', 'harissahof', 'dadelplein', 'kasbahalgara'];
+const HAAG_JOINTS = ['achterkamertje', 'drogegreen']; // Den Kaas (js/denkaas.js): no heat, no campaigns: the gentlemen don't send anybody round
 // Rival pressure after Act 1 (gameplay audit T3): the faction of the act in progress hits the trade, not just one client. While its
 // heat is at a campaign's `heat`, a faction starts one new campaign on `daily` of the market days. undercut (both): their biggest
 // district's key accounts pay `pay` for `days`, ended by a raid on any joint there; poach (Abdavissies): one key account in `per` buys
@@ -140,11 +141,13 @@ export const KEY_ACCOUNTS = [
   { id: 'dd_import', group: 'Dokken', ids: ABD_JOINTS, need: 9, name: 'Groothandel Oost-West Import', who: 'Meneer Taş', blend: 'speciaal', alt: 'kebab', kg: 18, minQ: 3, kind: 'haggler' },
   { id: 'zw_kasbah', group: 'Zandwijk', ids: PARA_JOINTS, need: 1, name: 'Restaurant Kasbah', who: 'Madame Yamina', blend: 'woestijn', alt: 'kip', kg: 15, minQ: 3, kind: 'loyal' },
   { id: 'zw_souk', group: 'Zandwijk', ids: PARA_JOINTS, need: 4, name: 'Souk Zandwijk (spice stalls)', who: 'Broer Rachid', blend: 'woestijn', alt: 'kip', kg: 15, minQ: 2, kind: 'haggler' },
+  { id: 'dk_ministerie', group: 'Den Kaas', ids: HAAG_JOINTS, need: 1, name: 'Bedrijfskantine Ministerie van Zaken', who: 'Facilitair manager Annemiek', blend: 'speciaal', alt: 'kebab', kg: 12, minQ: 4, kind: 'late' }, // the government pays late, and it always pays (never a bad debt)
+  { id: 'dk_kamer', group: 'Den Kaas', ids: HAAG_JOINTS, need: 2, name: 'Restaurant van de Kaaskamer', who: 'Bode Wijnand', blend: 'speciaal', alt: 'kebab', kg: 14, minQ: 4, kind: 'late' },
 ];
 for (const a of KEY_ACCOUNTS) { a.kg *= K; a.acct = true; }
 const ACCT_VOL = (t) => 0.6 + 0.6 * t / 100;
-const DISTRICT_NAME = { 'Oude Kaaswijk': 'Oude Kaaswijk', Hipsterheuvel: 'Hipsterheuvel', Dokken: 'De Duistere Dokken', Zandwijk: 'De Zandwijk' };
-const DISTRICTS = Object.keys(DISTRICT_NAME).map((g) => ({ name: g, ids: KEY_ACCOUNTS.find((a) => a.group === g).ids })); // the joints of each district, for the rival campaigns (T3)
+const DISTRICT_NAME = { 'Oude Kaaswijk': 'Oude Kaaswijk', Hipsterheuvel: 'Hipsterheuvel', Dokken: 'De Duistere Dokken', Zandwijk: 'De Zandwijk', 'Den Kaas': 'Den Kaas' };
+const DISTRICTS = Object.keys(DISTRICT_NAME).filter((g) => g !== 'Den Kaas').map((g) => ({ name: g, ids: KEY_ACCOUNTS.find((a) => a.group === g).ids })); // the joints of each district, for the rival campaigns (T3)
 // a spice is on the market once a recipe Eddy can make uses it (and its story gate, if any, is open)
 export const ingOpen = (g, st) => (!g.gate || !!(st && st[g.gate])) && BLENDS.some((b) => blendOpenSt(b, st) && b.mix[g.id]);
 export const PER_NAKNIK = 10 * K; // kg of blend each Naknik mixes per market day (x 0.8-1.2 by Tempo, sollicitanten.js kgOf; tips.js says so)
@@ -618,7 +621,7 @@ export function createEconomy(deps) {
   const buyerOf = (id) => CLIENTS.find((c) => c.id === id) || KEY_ACCOUNTS.find((a) => a.id === id);
   const activeClients = () => ownedClients().filter((c) => !ensure().retaken[c.id]);
   const trustOf = (id) => { const e = ensure(); if (e.trust[id] === undefined) e.trust[id] = 60; return e.trust[id]; };
-  const creditRisk = (c, open = 1) => clamp(CREDIT.base + CREDIT.perBill * Math.max(0, open - 1) + (60 - (c ? trustOf(c.id) : 60)) / CREDIT.trust, 0, CREDIT.max); // T6
+  const creditRisk = (c, open = 1) => c && c.group === 'Den Kaas' ? 0 : /* the government pays late, but it pays */ clamp(CREDIT.base + CREDIT.perBill * Math.max(0, open - 1) + (60 - (c ? trustOf(c.id) : 60)) / CREDIT.trust, 0, CREDIT.max); // T6
   const addTrust = (id, d) => { const e = ensure(); e.trust[id] = clamp(trustOf(id) + d, 0, 100); };
   const controlOf = (id) => { const e = ensure(); if (NOT_TURF.includes(id) || isAcct(id)) return 100; if (e.control[id] === undefined) e.control[id] = 60; return e.control[id]; };
   const ctlMult = (id) => (isAcct(id) ? 1 : NOT_TURF.includes(id) ? 1.1 : 0.5 + 0.7 * controlOf(id) / 100); // 0 control: half pay, 100: x1.2; a key account has no turf
@@ -1029,7 +1032,7 @@ export function createEconomy(deps) {
     const e = ensure();
     if (deps.onRaid) deps.onRaid(raid); earned('raid', raid.pay); // the raid day's summary shows it (gameplay audit G3)
     addRep(raid.grade === 'S' ? 250 : 100);
-    if (raid.remix) { const rf = NOSH_JOINTS.includes(raid.id) ? 'noshgey' : ABD_JOINTS.includes(raid.id) ? 'abdavissies' : PARA_JOINTS.includes(raid.id) ? 'paravim' : 'lampas'; e.heat[rf] = clamp((e.heat[rf] || 0) + (rf === 'lampas' ? 5 : -15), 0, 100); } // a show of force cools a rival
+    if (raid.remix && !HAAG_JOINTS.includes(raid.id)) { const rf = NOSH_JOINTS.includes(raid.id) ? 'noshgey' : ABD_JOINTS.includes(raid.id) ? 'abdavissies' : PARA_JOINTS.includes(raid.id) ? 'paravim' : 'lampas'; e.heat[rf] = clamp((e.heat[rf] || 0) + (rf === 'lampas' ? 5 : -15), 0, 100); } // a show of force cools a rival
     answerRaid(raid.id);
     if (e.bombed && e.bombed[raid.id]) { delete e.bombed[raid.id]; if (deps.toast) deps.toast('REVIEWS FIXED', `After tonight, ${jointName(raid.id)} trends for the right reasons again: full pay.`, 3.5); }
     if (e.retaken[raid.id]) { const late = e.retaken[raid.id].late; delete e.retaken[raid.id]; e.control[raid.id] = 60; e.heat.lampas = clamp(e.heat.lampas - 30, 0, 100); if (deps.toast) deps.toast('TAKEN BACK', `${CLIENTS.find((c) => c.id === raid.id).name} is yours again.${late ? ' The Pand opens again.' : ' Lampas heat -30.'}`, 4); addRep(150); } // late: a Pand bezet after the finale (js/tegenzet.js)

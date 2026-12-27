@@ -32,6 +32,11 @@ Record each decision with a date and the reason. Newest at the top.
 - **2026-12-27 Johan's two scenes** (Tristan: "The Miata in the loods should be at the entrance and not somewhere in the middle and Johan engaging Eddy should happen on the 2+2 road so he can stand next to him with the car and drive off quickly").
   - On the road: the forklift talk no longer happens on the kade. Johan's Miata is a real car on the first 2x2 road of a drive (from home the Eddylaan). It comes up from behind, honks, pulls level with the Oofmobiel in the lane beside it, both stop, and he opens with "What's up guys, Miata mods here!". Afterwards he accelerates away past the traffic. Early game only, as before: an even chance on the first drive, sure on the second. Not on a snelreis, a kaping, the gold run or a scouting drive.
   - In De Hal: he parks on the laadperron just inside the dock door. That is where the trucks unload, so he only comes when the dock is free, leaves before a truck is due, and a flipped Miata is dragged out by the tow truck before the next truck instead of staying until the next day.
+- **2026-12-27, Den Kaas, part 1: the city opens (`js/denkaas.js`, plan: three parts).** After the finale and one season of De Kroon (won or lost) Johan rings: he does "public affairs" now, and spice is getting its own law. From then on the A4 runs on past Schiptagat to Den Kaas, a town like the others (`WIJKEN.haag`), held by De Nette Heeren.
+  - Two joints: brasserie Het Achterkamertje (the opener, three napkins to tear up) and golf club De Droge Green (long views, little cover, and stepping on the green gives you away). Government buildings are never a raid.
+  - De Beller (`bel` in `js/specialists.js`): one gentleman (two at the golf club) doesn't fight but phones the politie. A bar fills in 6 s; any hit breaks the call. If he gets through, the floor has to be clear in 75 s (golf club 100 s, it is a long way from the gate) or Eddy is GESNAPT and the raid starts over. Reason: a new gang needs a reason to change your plan, not only more hearts.
+  - Two government kitchens become clients, 120 and 140 kg a day. They pay late but never default.
+  - No Nachtklussen, rival pushes or gang heat in Den Kaas yet. The town stays under the tablet's 195 draw calls (176 at most measured with the camera at rest).
 
 ## Open
 

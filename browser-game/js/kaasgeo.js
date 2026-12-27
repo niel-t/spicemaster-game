@@ -109,7 +109,7 @@ export const RING_EXITS = [
   { id: 'S108', kind: 'S', name: 'Centrum', to: NAMES.lampas, dest: ['lampas'], at: [655, 700], street: 'Mayolaan', buiten: 'Badkaasdorp', road: [[668, 640], [669, 604], [654, 566], [622, 530], [603, 500], [598, 474], [562, 444], [508, 406], [497, 372], [506, 349], gate('lampas')] },
   { id: 'S109', kind: 'S', name: 'Kaas-Zuid', to: NAMES.pijp, dest: ['pijp'], at: [482, 692], street: 'Kuiplaan', buiten: 'Badkaasdorp', road: [[474, 632], [472, 618], [480, 608], gate('pijp')] },
   { id: 'S110', kind: 'S', name: 'Kipkruidenkwartier', to: NAMES.home, dest: ['home'], home: true, at: [365, 704], street: 'Eddylaan', road: [[372, 651], [400, 641], [428, 636], [444, 623], [441, 608], [428, 601.3], gate('home')] },
-  { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [222, 719], dest: ['air', 'villa'] },
+  { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [222, 719], dest: ['air', 'villa', 'haag'] },
   { id: 'S113', kind: 'S', name: 'Zandwijk', to: NAMES.sand, dest: ['sand'], at: [27, 470], street: 'Duinlaan', road: [[108, 463], [134, 443], gate('sand')] },
   { id: 'Kp. Westpoort', kind: 'K', hw: 'A5', name: 'Knooppunt Westpoort', at: [32, 320] },
 ].map((e) => ({ ...e, s: ringS(e.at[0], e.at[1]) })).map((e) => ({ ...e, at: ringAt(e.s) })).sort((a, b) => a.s - b.s);
@@ -205,6 +205,15 @@ export const ALMERE = {
   names: [['ALMERE', 1412, 222, 15], ['Almere-Haven', 1360, 486, 9], ['Almere-Stad', 1386, 300, 9], ['Almere-Buiten', 1488, 190, 9], ['De Zuinige Vaart', 1478, 452, 8.5], ['IJmeer', 1252, 300, 11]],
   east: 1580, // how far east the map may pan once Almere is known
 };
+// Den Kaas, down the A4 past Schiptagat (js/denkaas.js): under the painted city, on the coast. Its streets are js/stadsplan.js's
+export const DENKAAS = {
+  land: [[92, 800], [330, 800], [352, 880], [330, 972], [210, 1004], [96, 990], [58, 930], [66, 850]],
+  sand: [[92, 800], [66, 850], [58, 930], [96, 990], [84, 990], [44, 932], [52, 846], [78, 800]], // het strand van Kaasveningen
+  roads: [[[232, 900], [262, 900], [288, 868]], [[150, 934], [150, 992]], [[226, 880], [320, 940]], [[70, 892], [76, 892]]],
+  a4: [[240, 828], [244, 852], [236, 872], [228, 884]], // from where the painted A4 stops to the end of the first street
+  names: [['DEN KAAS', 256, 838, 14], ['Kaasveningen', 92, 966, 8.5], ['Noordzee', 20, 906, 10], ['Westland', 292, 966, 8.5]],
+  south: 1016, // how far south the map may pan once Den Kaas is known
+};
 export function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
 export const regionOf = (x, y) => (inPoly(x, y, RIVER) ? 'water' : Object.keys(REGIONS).find((r) => inPoly(x, y, REGIONS[r])) || 'start');
 export function bboxOf(r) {
@@ -214,7 +223,7 @@ export function bboxOf(r) {
 
 // the way from the warehouse to a place. On Eddy's own street: down the Kruidenstraat. Anywhere else it is a drive: the
 // street to its east end, the Eddylaan to the A10, round the ring (ringTrip), off at the quarter's exit and down its stadsroute.
-const DRIVE_KEY = { lampas: 'lampas', nosh: 'nosh', abd: 'docks', para: 'sand', fin: 'docks', air: 'air', pijp: 'pijp', almere: 'almere' };
+const DRIVE_KEY = { lampas: 'lampas', nosh: 'nosh', abd: 'docks', para: 'sand', fin: 'docks', air: 'air', pijp: 'pijp', almere: 'almere', haag: 'haag' };
 const streetY = toMap('home', 0, 1.6)[1];
 export function route(to, region) {
   const key = DRIVE_KEY[region]; if (key) return ringRoute(to, key);

@@ -20,7 +20,9 @@ const HD = 4.5, STEP = 76, GAP = 13;
 const GRID = { SZ: [0, 46, 92], RW: 4, PV: 2.5, HZ: 11, DW: 3, bay: -2, mid: 1, lanes: [-0.5, 2.5], tram: null };
 // (2026-12-25, Tristan: "in Centrum make the lanes bigger and also make room for the middle line where trams drive") Oude Kaaswijk: lanes
 // of 4.2 m instead of 3, and between them a bed of 6.4 m with two tracks (js/tram.js). bed: its edges, tracks: the line west and the line east
-const GRIDS = { lampas: { SZ: [0, 56, 112], RW: 8.5, PV: 3, HZ: 16, DW: 3.8, bay: -6.4, mid: 1, lanes: [-4.3, 6.35], tram: { bed: [-2.2, 4.2], tracks: [-0.6, 2.6] } } };
+const GRIDS = {
+  haag: { SZ: [0, 56, 112], RW: 8.5, PV: 3, HZ: 16, DW: 3.8, bay: -6.4, mid: 1, lanes: [-4.3, 6.35], tram: { bed: [-2.2, 4.2], tracks: [-0.6, 2.6] } }, // Den Kaas (js/denkaas.js): lanes with trams, as in Oude Kaaswijk
+  lampas: { SZ: [0, 56, 112], RW: 8.5, PV: 3, HZ: 16, DW: 3.8, bay: -6.4, mid: 1, lanes: [-4.3, 6.35], tram: { bed: [-2.2, 4.2], tracks: [-0.6, 2.6] } } };
 export const gridOf = (key) => GRIDS[key] ? { ...GRID, ...GRIDS[key] } : GRID;
 // the joints of each district, in the order js/main.js hands them to the town builder (LAMPAS, NOSH, ABD + the finale, PARA)
 export const TOWN_JOINTS = {
@@ -29,12 +31,13 @@ export const TOWN_JOINTS = {
   docks: [['Komijnkade', 'komijnkade'], ["Kaneelsilo's", 'kaneelsilos'], ['Paprikapakhuis', 'paprikapakhuis'], ['Kruidnagelkade', 'kruidnagelkade'], ['Peperhaven', 'peperhaven'], ['Kurkumaloods', 'kurkumaloods'], ['Saffraanpier', 'saffraanpier'], ['Nootmuskade', 'nootmuskade'], ['Smokkelsloot', 'smokkelsloot'], ['Containerchaos', 'containerchaos'], ['Kardemomdok', 'kardemomdok'], ['De Gouden Molen', 'goudenmolen']],
   sand: [['Couscouskade', 'couscouskade'], ["Za'atarmarkt", 'zaatarmarkt'], ['Sumaksteeg', 'sumaksteeg'], ['Harissahof', 'harissahof'], ['Dadelplein', 'dadelplein'], ['Kasbah al Gara', 'kasbahalgara']],
   pijp: [],
+  haag: [['Het Achterkamertje', 'achterkamertje'], ['De Droge Green', 'drogegreen']], // Den Kaas, down the A4
 };
 // where each quarter lies on the map: the map position of its own (0, 0). For a town that is the west end of its first street
 // (where the afrit comes in); for home it is the kerb in front of the warehouse.
-export const AT = { home: [300, 600], lampas: [524, 345], nosh: [430, 150], docks: [850, 552], sand: [150, 440], pijp: [500, 606] };
-export const STYLE = { home: 'start', lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp' };
-export const NAMES = { home: 'Kipkruidenkwartier', lampas: 'Oude Kaaswijk', nosh: 'Hipsterheuvel', docks: 'De Duistere Dokken', sand: 'De Zandwijk', pijp: 'De Peperpijp' };
+export const AT = { home: [300, 600], lampas: [524, 345], nosh: [430, 150], docks: [850, 552], sand: [150, 440], pijp: [500, 606], haag: [150, 892] }; // (haag: off the painted picture, js/kaasmap.js draws it as vectors like Almere)
+export const STYLE = { home: 'start', lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp', haag: 'haag' };
+export const NAMES = { home: 'Kipkruidenkwartier', lampas: 'Oude Kaaswijk', nosh: 'Hipsterheuvel', docks: 'De Duistere Dokken', sand: 'De Zandwijk', pijp: 'De Peperpijp', haag: 'Den Kaas' };
 export const toMap = (key, x, z) => [AT[key][0] + x / TS, AT[key][1] + z / TS];
 export const blocksOf = (key, low = IS_PHONE) => Math.max(low ? 3 : 4, Math.ceil(((TOWN_JOINTS[key] || []).length + 1) / 3));
 
