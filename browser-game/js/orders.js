@@ -11,9 +11,10 @@
 //   st: open -> bouw (bags are coming) -> klaar (wrapped) -> rit (on its way to the truck) -> weg; or laat
 //   at: 'b0'/'b1' a packing place in De Hal, 'd0'.. a place by the dock (or by the roller door in the shed), null: not on the floor
 import { M } from './schaal.js';
+import { SLOTS } from './goederen.js'; // the koerier's hours (the Wet Venstertijden moves them)
 
 export const FIRST_MAX = 3, FREIGHT = 3 * M; // FREIGHT: what the joints pay for an order that is on the truck in time
-const BAG = 25, OPEN = 8, SHUT = 18.5, PER_H = 0.7; // PER_H: orders a Naknik packs in an hour nobody looked at
+const BAG = 25, OPEN = 8, PER_H = 0.7; // PER_H: orders a Naknik packs in an hour nobody looked at
 const CW = 256, CH = 128, COLS = 4, ROWS = 8;
 
 // deps: THREE, scene, state, econ, prod, lam, canvasTex, solid, hallAt, inHall(), hal(), hour(), naknik(), ready(), truck() -> the
@@ -62,7 +63,7 @@ export function createOrders(deps) {
     return out;
   }
   let canNow = new Set();
-  const over = () => { const j = deps.truck(); return !!(j && j.st === 'done') || deps.hour() >= SHUT; };
+  const over = () => { const j = deps.truck(); return !!(j && j.st === 'done') || deps.hour() >= SLOTS.out[1]; };
   const wanted = (o) => { const j = deps.truck(); return canNow.has(o.id) && !(j && j.st === 'here' && j.ids && !j.ids.includes(o.id)); }; // the truck is here: only what was promised to it
   const ready = () => list().filter((o) => o.st === 'klaar');
   function taken() { // bags off the shelves per blend: on a pallet, under a Naknik's hands or gone with the truck
@@ -126,7 +127,7 @@ export function createOrders(deps) {
   function unseen(h) {
     const day = econ.ensure().day; if (day !== lastDay || lastH < 0 || h < lastH) { const fresh = lastDay !== day && list().every((o) => o.st === 'open'); lastDay = day; credit = 0; lastH = fresh && h > OPEN + 0.5 ? OPEN : h; if (lastH === h) return; } // (a day that is already hours old: they have been at it)
     const from = lastH; lastH = h; if (h - from < 0.12 || !deps.naknik()) return;
-    credit += Math.max(0, Math.min(h, SHUT) - Math.max(from, OPEN)) * Math.min(4, deps.naknik()) * PER_H; const c0 = can();
+    credit += Math.max(0, Math.min(h, SLOTS.out[1]) - Math.max(from, OPEN)) * Math.min(4, deps.naknik()) * PER_H; const c0 = can();
     for (const o of list()) { if (credit < 1) break; if (o.st !== 'bouw' && !(o.st === 'open' && c0.has(o.id))) continue; credit--; o.st = 'bouw'; wrapped(o); const d = o.at && o.at[0] === 'd' ? null : freeDock(); if (d) put(o, d); else if (!o.at || o.at[0] === 'b') o.at = null; }
   }
 

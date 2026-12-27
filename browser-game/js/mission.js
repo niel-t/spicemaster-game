@@ -2197,7 +2197,7 @@ export function initMission(ctx) {
       if (f.wave && (HEIST || DEF)) off = true; // the backup car only comes to a raid
       if (f.paraSkip && state.paravim && !REMIX) off = true;
       const pend = f.wave && !off; // backup: waits off-map until the alarm (waveTick brings it in)
-      Object.assign(f, { alive: !off, down: 0, hp: (f.type ? FOE_TYPES[f.type].hp : f.boss ? 2 + (LV.foeHp || 1) - 1 : (LV.foeHp || 1)) + Math.min(2, state.ngp || 0) /* New Game+: tougher every round */, dodgeT: 0, named: false, leanT: 0, flinch: 0, state: 'idle', react: 0, cd: 0, wind: 0, seeT: 99, path: null, pathT: 0, sx: 0, sz: 0, searchT: 0, turnT: Math.random() * 3, ta: r, vx: 0, vz: 0, vy: 0, y: 0, spin: 0, lkx: 0, lkz: 0, found: false, saw: false, wary: false, squint: 0, hold: 0, aiming: false, strT: 0, strD: 1, atkT: 0, body: false, mvx: 0, mvz: 0, headless: false, fountain: 0, smear: 0 });
+      Object.assign(f, { alive: !off, down: 0, hp: (f.type ? FOE_TYPES[f.type].hp : f.boss ? 2 + (LV.foeHp || 1) - 1 : (LV.foeHp || 1)) + Math.min(2, state.ngp || 0) /* New Game+: tougher every round */ + (!f.boss && !VISIT && i % 4 === 1 && ctx.law && ctx.law('vest') < 0 ? 1 : 0) /* De Vestwet lost: one in four guards wears a vest */, dodgeT: 0, named: false, leanT: 0, flinch: 0, state: 'idle', react: 0, cd: 0, wind: 0, seeT: 99, path: null, pathT: 0, sx: 0, sz: 0, searchT: 0, turnT: Math.random() * 3, ta: r, vx: 0, vz: 0, vy: 0, y: 0, spin: 0, lkx: 0, lkz: 0, found: false, saw: false, wary: false, squint: 0, hold: 0, aiming: false, strT: 0, strD: 1, atkT: 0, body: false, mvx: 0, mvz: 0, headless: false, fountain: 0, smear: 0 });
       f.met = false; f.pend = pend; f.waveW = w; if (pend) f.alive = false;
       Object.assign(f, { rage: 0, hurtAt: -9, seen: false, phase: 1, argue: f.argueK || null, shield: !!f.shieldK, shHp: SHIELD.hp }); if (f.shieldM) { f.shieldM.visible = f.shield && !off; f.shieldM.userData.tray.material.color.copy(shieldM.color); }
       if (LV.paravim) f.wary = true; // always angry
@@ -2223,7 +2223,7 @@ export function initMission(ctx) {
     smoke.clear(); for (const n of nades) root.remove(n.g); nades.length = 0; for (const c of clouds) root.remove(c.m); clouds.length = 0; sightCap = Infinity; if (levelReset) levelReset(); waveReset();
     Object.assign(R, { score: 0, shieldSeen: false, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, hitShots: 0, unseen: 0, bonus: null, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, pol: 0, foes: Math.max(1, alive().length + pendingN()) });
     if (R.loadoutAtStart) state.loadout = JSON.parse(JSON.stringify(R.loadoutAtStart)); // a restart puts back the kit you came in with
-    loadKit(); P.rl = null;
+    loadKit(); P.rl = null; P.lawV = armourOf(state.loadout) && !VISIT && ctx.law && ctx.law('vest') > 0 ? 1 : 0; // De Vestwet (js/kaaskamer.js): his armour takes one hit extra
     Object.assign(P, { hp: EASY.hp + Math.min(3, pk('tough')), maxhp: EASY.hp + Math.min(3, pk('tough')), armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), helm: state.loadout.helmet ? HELMET.hits : 0, helmWorn: !!state.loadout.helmet, plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, calmAt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
     const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
     player.position.copy(START()); player.rotation.y = Math.PI; P.last.copy(player.position);
@@ -2687,6 +2687,7 @@ export function initMission(ctx) {
     const pol = cause === 'politie'; if (P.dead || (P.invT > 0 && !pol) || R.results) return; // (the politie: no vest, no hearts, it is over)
     R.taken++; if (!pol) hitArc(dir, cause !== 'boom' && (P.helm > 0 || P.armor > 0));
     if (P.helm > 0 && cause !== 'boom' && !pol) { P.helm--; P.invT = 0.9; P.lastHurt = R.time; shake(0.4); FX.flash = 0.3; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, 'HELMET HIT!', '#c8e07a'); bloodBurst(player.position, dir, 4, 1); hud(); return; } // the ballistic helmet takes the first one
+    if (P.armor > 0 && P.lawV && cause !== 'boom' && !pol) { P.lawV = 0; P.invT = 0.9; P.lastHurt = R.time; shake(0.4); FX.flash = 0.3; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, 'VESTWET: NO DAMAGE!', '#c8e07a'); bloodBurst(player.position, dir, 4, 1); hud(); return; }
     if (P.armor > 0 && cause !== 'boom' && !pol) { P.armor--; P.invT = 0.9; P.lastHurt = R.time; shake(0.45); FX.flash = 0.35; FX.flashC = '255,255,255'; sfx('vest'); popup(player.position, P.armourT === 'carrier' ? (P.armor > 0 ? 'PLATE HIT! ' + P.armor + ' LEFT' : 'LAST PLATE GONE!' + (state.spares ? ' H = NEW PLATE' : '')) : 'VEST HIT!', '#ffd36b'); bloodBurst(player.position, dir, 8, 2); hud(); return; }
     if (!pol) bloody(player, R.taken >= 2 ? 2 : 1);
     if (P.hp > 1 && cause !== 'boom' && !pol) {

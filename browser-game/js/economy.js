@@ -362,7 +362,7 @@ export function createEconomy(deps) {
     if (deps.onDay) deps.onDay(e.day); // before the strike toast returns early: a strike night is still a new day (bills, Cijfers, the Top 10)
     const wachtLine = rep.wacht ? `The neighbours stood at the door last night: ${rep.wacht.join(', ')}.` : '', newsLine = headline ? `Kruidenbeurs: ${headline.text}.` : '';
     const lateLine = late.held.length ? `${deps.weatherName ? deps.weatherName() : 'Bad weather'}: the truck is stuck on the A-Kaas, ${late.held.reduce((a, o) => a + o.kg, 0)} kg comes tomorrow. ` : '';
-    const cameLine = lateLine + (came.length ? `${deps.holdArrivals && deps.holdArrivals() ? 'On the truck, at the door from 09:00:' : 'The truck dropped'} ${came.map((o) => `${Math.round(o.kg)} kg ${INGREDIENTS.find((g) => g.id === o.id).name}`).join(', ')}. ` : '');
+    const cameLine = lateLine + (came.length ? `${deps.holdArrivals && deps.holdArrivals() ? `On the truck, at the door from ${deps.dockFrom ? deps.dockFrom() : '09:00'}:` : 'The truck dropped'} ${came.map((o) => `${Math.round(o.kg)} kg ${INGREDIENTS.find((g) => g.id === o.id).name}`).join(', ')}. ` : '');
     if (deps.morning && deps.morning({ title: `MARKET DAY ${e.day}`, who: state.act1 ? 'They strike back' : 'The Lampas strike back', strikes: strikes.join(' '), mix: mixLine.trim(), pay: payLine.trim(), truck: cameLine.trim(), news: newsLine, wacht: wachtLine })) return e.day; // one morning card instead of a row of toasts (js/ochtend.js)
     if (wachtLine && deps.toast) deps.toast('BUURTWACHT', wachtLine, 5);
     if (strikes.length && deps.toast) { deps.toast(state.act1 ? 'THEY STRIKE BACK' : 'THE LAMPAS STRIKE BACK', strikes.join(' '), 6); return e.day; }

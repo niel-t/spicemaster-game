@@ -42,7 +42,19 @@ const TOLD = {
   ],
 };
 
-// deps: state, day(), phone(), dialogue(lines, done), toast(t, txt, s), save(), quiet() nothing else is going on, kroon() -> state.kroon,
+const VOTE = [
+  ['Johan', 'Eddy! Johan. They are doing it. They are voting. On spice. On Donderdag!'],
+  ['Eddy Jr.', 'Who is voting? The Heeren?'],
+  ['Johan', 'No, no. The Heeren don\'t vote. They have lunch with the people who vote. It is called De Kaaskamer. Fifteen seats. Eight is a majority. I checked, I have an app.'],
+  ['Eddy Jr.', 'So I need eight people to like me.'],
+  ['Johan', 'You need three parties, and each party wants something. Groene Shoarma. A trailer of kaas. Money, one of them just wants money, very refreshing.'],
+  ['Eddy Jr.', 'And if I lose?'],
+  ['Johan', 'Then you have a stupid law for two weeks. Nobody dies. That is the beauty of politics, Eddy. And in two weeks they vote about something else.'],
+  ['Johan', 'One thing. The day before, the Heeren buy somebody back. They always do. Unless they are busy. With a problem. In one of their restaurants. I said nothing.'],
+  ['Johan', 'It is all on your pc. De Kaaskamer. Public affairs!'],
+];
+
+// deps: kamer() -> js/kaaskamer.js, state, day(), phone(), dialogue(lines, done), toast(t, txt, s), save(), quiet() nothing else is going on, kroon() -> state.kroon,
 //       owns(id), changed() the map and the objective may show the town now
 export function createDenKaas(deps) {
   const { state } = deps;
@@ -56,13 +68,15 @@ export function createDenKaas(deps) {
     S().called = deps.day(); if (deps.changed) deps.changed(); deps.save();
     deps.toast('DEN KAAS', 'The A4 is open all the way. <b>Het Achterkamertje</b> in Den Kaas is on the map: set the route there, or pick Den Kaas at the oprit of the A10.', 7);
   }
+  // the second call: Het Achterkamertje is his and he heard about it, so now the vote itself (js/kaaskamer.js)
+  const vote = () => { const k = deps.kamer && deps.kamer(); return !!k && open() && deps.owns('achterkamertje') && S().told.includes('achterkamertje') && !k.S(); };
   let wait = 25;
   function update(dt) {
     if ((wait -= dt) > 0) return; wait = 6;
-    const id = due() ? 'call' : news(); if (!id || !deps.quiet()) return;
+    const id = due() ? 'call' : news() || (vote() ? 'vote' : null); if (!id || !deps.quiet()) return;
     const s = S(), d = deps.day(), ph = deps.phone(); if (!ph || !ph.ringWith || ph.ringing || ph.isOpen || s.tried === d) return;
-    const done = () => { if (id === 'call') opened(); else if (!s.told.includes(id)) { s.told.push(id); deps.save(); } };
-    const ok = ph.ringWith('johan', { name: 'Johan', img: './assets/face_johan.jpg', talk: () => deps.dialogue(id === 'call' ? CALL : TOLD[id], done),
+    const done = () => { if (id === 'call') opened(); else if (id === 'vote') deps.kamer().start(); else if (!s.told.includes(id)) { s.told.push(id); deps.save(); } };
+    const ok = ph.ringWith('johan', { name: 'Johan', img: './assets/face_johan.jpg', talk: () => deps.dialogue(id === 'call' ? CALL : id === 'vote' ? VOTE : TOLD[id], done),
       missed: () => { s.miss = (s.miss | 0) + 1; // he rings once a day; the third time he just sends it
         if (s.miss % 3) { deps.toast('GEMISTE OPROEP: JOHAN', id === 'call' ? '"Eddy! It\'s Johan. It is about a law. I will try you tomorrow. Bye. Bye bye."' : '"Johan here. It is about Den Kaas. Ring you tomorrow."', 5); deps.save(); return; }
         deps.toast('SMS: JOHAN', id === 'call' ? '"Spice is getting its own LAW. Come to Den Kaas, A4 past Schiptagat. Brasserie Het Achterkamertje. Wear something."' : '"They are talking about you here. That is good. Mostly."', 6); done(); } });

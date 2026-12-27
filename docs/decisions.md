@@ -49,6 +49,11 @@ Record each decision with a date and the reason. Newest at the top.
   - **Tablet.** Traffic past the mist is not drawn: 187–200 draw calls a frame on the A10, as before (181–197).
 - **2026-12-27, gas and brake are pedals (Tristan).** In a car GAS and REM are steel pedals with rubber ribs that tilt under your thumb. Same place, same touch area. The omafiets keeps its buttons.
 - 2026-12-27 · Tutorial logic, played from a new game on the tablet view. A game closed during the pawnshop owner's first talk never got the stick and stood still: the talk now starts again. Shooki gives his sack once. A joint won during the tour orders from the next night, and Schmatzel takes what there is, so the first Dagrapport no longer opens with a missed order. Working on the day of the first raid: Shooki says to end the day first. New in the tour: order spice on day 1, and hire a second Naknik after Spekbuurt (one can't feed two joints). The person a step asks for wins the E from a parked bike. Shooki waits for the morning card.
+- **2026-12-27, Den Kaas part 2: De Kaaskamer votes (Tristan: yes to the plan).** Every second Donderdag one law about spice. 15 seats, 5 parties of 3, 8 is a majority. Each party gives its seats for something Eddy can already do: Groene Shoarma, a gunst, a trailer of kaas, a clean record, a donation. A party left alone is 3 in 10 a seat.
+  - **De Nette Heeren** buy one won party back the day before, unless he raided one of their joints in that term. Doing it again wins it back.
+  - **Six laws**, each until the next vote: price per kilo ±5%, parking, cameras, truck hours, the pawnshop's prices, armour. Losing is two weeks of bother, never a joint, money or a weapon. "Stay out of politics" is a button.
+  - **The trailer** (js/aanhanger.js) has no collision of its own: a knock of the van costs 2 of the 12 kazen, a bend above 7,2 m/s² sideways for half a second costs 1; 8 must arrive. It is the day's delivery run, without snelreis.
+  - Starts with Johan's second call, once Het Achterkamertje is Eddy's.
 
 ## Open
 
