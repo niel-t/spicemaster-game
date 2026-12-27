@@ -176,5 +176,7 @@ export function createGoederen(deps) {
     return out.join(' · ');
   }
   const busyKind = () => { const k = cur(); return k && !G()[k].night && deps.klok.hour() >= 8 && left(G()[k]) > 0 ? k : null; };
-  return { onDay, update, line, busyKind, busyIn: () => { const k = busyKind(); return k === 'in' || (k === 'out' && O().loads().some((q) => (G().out.ids || []).includes(q.o.id))); }, SLOTS, trucks: T, state: G, site, nightCall, finish, stations, apron, liftStands };
+  // is a truck at the dock, or due there within h hours?
+  const dockBusy = (h = 0) => T.in.g.visible || T.out.g.visible || (h > 0 && deps.ready() && ['in', 'out'].some((k) => { const j = G()[k], q = deps.klok.hour(); return !!j && j.st === 'due' && q > SLOTS[k][0] - h && q < SLOTS[k][1]; }));
+  return { dockBusy, onDay, update, line, busyKind, busyIn: () => { const k = busyKind(); return k === 'in' || (k === 'out' && O().loads().some((q) => (G().out.ids || []).includes(q.o.id))); }, SLOTS, trucks: T, state: G, site, nightCall, finish, stations, apron, liftStands };
 }

@@ -1,10 +1,13 @@
 // Johan: Eddy's childhood friend who sold him out. The worst of it was The Letter: everything that is wrong with Eddy,
 // in bullet points, and point 3 was the forklift. Two moments:
-//  1. Early game, on a drive in the Oofmobiel (js/rit.js asks driveCue()), Johan's red Mazda Miata overtakes the van,
-//     cuts in front and brakes. "How's business? Got a forklift yet?" He hasn't. Johan laughs and roars off.
-//  2. Once Eddy owns De Hal and the Heftruck (js/loods.js), Johan parks his Miata in the hall to have a look.
+//  1. Early game, on a drive in the Oofmobiel (js/rit.js), on the 2x2 road out of the quarter: Johan's red Mazda Miata pulls up
+//     beside the van. "What's up guys, Miata mods here! Got a forklift yet?" He hasn't. Johan laughs and roars off.
+//  2. Once Eddy owns De Hal and the Heftruck (js/loods.js), Johan parks his Miata just inside the dock door to have a look.
 //     Eddy drives the heftruck at it, slides the forks under, lifts it and flips it onto its roof. Point 3: crossed off.
 // state.johan = { met, metDay, drives, flipped, flipDay, hallSeen } is saved with the game.
+
+import { horn } from './carsound.js';
+import { trackEngine } from './enginesound.js';
 
 export const LETTER = {
   open: 'Eddy,\nAs your oldest friend I owe you some honesty. This is what is wrong with you:',
@@ -93,7 +96,7 @@ export function makeMiata(THREE, opts = {}) {
 export function createJohan(deps) {
   const { THREE, scene, state, dialogue, toast, beep, save, player, loods } = deps;
   const S = () => { if (!state.johan || typeof state.johan !== 'object') state.johan = {}; const j = state.johan; j.drives = j.drives | 0; return j; };
-  const day = () => deps.day();
+  const day = () => deps.day(), busy = () => state.inDialogue || state.inPC || !!(deps.choosing && deps.choosing());
   const far = new THREE.Vector3(0, -99, 0);
 
   // ------------------------------------------------------------------ the letter (an overlay you click away)
@@ -117,19 +120,75 @@ export function createJohan(deps) {
   }
 
   // ------------------------------------------------------------------ 1. the Miata on the road (js/rit.js)
-  // driveCue(): handed to every drive. Early game only (no heftruck yet, Act 1 not done): a chance per drive, sure by the third.
+  // driveCue(): asked once at the start of every drive. Early game only (no heftruck yet, Act 1 not done): an even chance on the first
+  // drive, sure on the second. js/rit.js steps the scene on the first 2x2 road (a stadsroute; from home that is the Eddylaan).
   function driveCue() {
     const j = S();
     if (j.met || state.step !== 'free' || (loods && loods.has('heftruck')) || state.act1) return null;
     j.drives++;
-    if (j.drives < 3 && Math.random() > 0.5) return null;
-    return { onMeet: meetOnRoad };
+    if (j.drives < 2 && Math.random() > 0.5) return null;
+    return { scene: roadScene };
+  }
+  // (2026-12-27, Tristan: "Johan engaging Eddy should happen on the 2+2 road so he can stand next to him with the car and drive off
+  // quickly") the Miata comes up from behind, pulls level with the Oofmobiel in the lane beside it, both stop, they talk window to
+  // window, and Johan is gone with a screech. It is one of the road's cars while it lasts (the kaping's c.tgt: js/ringweg.js leaves
+  // the steering to us, and the traffic behind waits for it). u: metres right of the middle line in the van's direction; lanes at IN, OUT.
+  const IN = 1.9, OUT = 5.2, NEED = 215;
+  let roadCar = null, skid = null;
+  function roadScene(rw) {
+    const R = rw.state, road = R.cur; let ph = 'wait', t = 0, c = null, way = 1, u = IN, side = 1, cap = 99, v = 0, toot = 0, toot2 = 0, s0 = 0;
+    const room = (s, w) => { // metres of flat, straight-on road ahead: to the lights, or to the gate
+      const X = road.X, stops = [X.sJ[1] + (w < 0 ? 105 : 0), X.sJ[-1] - (w > 0 ? 105 : 0), w > 0 ? road.L - 25 : 25]; return Math.min(...stops.map((q) => (q - s) * w).filter((q) => q > 0), 9999); };
+    const others = (f) => rw.cars.some((o) => o !== c && !o.ring && o.r === road && o.way === way && f(way * (o.s - R.s), Math.abs(way * rw.laneD(o)), o));
+    const put = () => { c.s = Math.max(0, Math.min(road.L, c.s)); c.vv = v; c.lane = u > (IN + OUT) / 2 ? 1 : 0; c.tgt.d = way * u; rw.place(c); };
+    function enter(vv0) {
+      if (!roadCar) { roadCar = new THREE.Group(); const m = makeMiata(THREE, { driver: true }); m.rotation.y = Math.PI / 2; roadCar.add(m); trackEngine(roadCar, 'petrol4'); // (the road's cars have their nose along +x)
+        const mt = new THREE.MeshBasicMaterial({ color: 0x0c0c0e, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+        skid = new THREE.Group(); for (const z of [-0.72, 0.72]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.2), mt); q.rotation.x = -Math.PI / 2; q.position.set(0.5, 0.03, z); skid.add(q); } }
+      skid.visible = false; rw.root.add(roadCar, skid);
+      side = way * R.d > (IN + OUT) / 2 ? -1 : 1; u = side > 0 ? OUT : IN;
+      for (const o of rw.cars) if (!o.ring && !o.tgt && o.r === road && o.way === way) { const g = way * (o.s - R.s); if (g < -7 && g > -110) o.s = Math.max(road.run[0] + 1, Math.min(road.run[1] - 1, R.s - way * (115 - g * 0.3))); } // whoever is right behind the van makes room, out of its sight
+      c = { g: roadCar, half: 2, heavy: false, ring: false, r: road, way, lane: 0, s: R.s - way * 36, v: 30, vv: 0, tgt: { d: 0 } }; rw.cars.push(c); v = Math.max(16, vv0 + 12); ph = 'come'; t = 0; put();
+    }
+    function end() { if (c) { const i = rw.cars.indexOf(c); if (i >= 0) rw.cars.splice(i, 1); c = null; } if (roadCar) { roadCar.removeFromParent(); skid.removeFromParent(); } ph = 'done'; }
+    // per frame, after js/ringweg.js moved the van. Returns 'done' once it is over, 'off' when Eddy turned away before they met
+    function tick(dt, B) {
+      if (ph === 'done') return 'done';
+      if (!rw.on || R.cur !== road) { const was = ph; end(); return was === 'go' ? 'done' : 'off'; }
+      const a = rw.at(road, R.s), hd = B.h - (rw.anchor ? rw.anchor.d : 0), cs = Math.sin(hd) * a.tx + Math.cos(hd) * a.tz; t += dt;
+      if (ph === 'wait') {
+        way = cs >= 0 ? 1 : -1; const vu = way * R.d, tu = vu > (IN + OUT) / 2 ? IN : OUT;
+        if (t > 1 && Math.abs(cs) > 0.97 && B.v > 3 && vu > 0.9 && R.y < 0.3 && room(R.s, way) > NEED && way * (R.s - (way > 0 ? 0 : road.L)) > 42 && !busy() && !others((g, l) => g > -7 && g < 26 && Math.abs(l - tu) < 1.6)) enter(B.v);
+        return null;
+      }
+      const gap = way * (c.s - R.s), vv = Math.max(0, B.v), hold = Math.max(0.35, Math.min(6.5, way * R.d + side * 2.85)); // gap: he is this far ahead of the van
+      if (ph === 'come') { // up from behind, a toot-toot, and level with Eddy's window
+        if (gap < -12) side = way * R.d > (IN + OUT) / 2 ? -1 : 1; // Eddy may still change lanes
+        const to = 1.1 - gap, want = Math.max(0, vv + Math.max(-8, Math.min(16, to * 1.1))); v += Math.max(-30 * dt, Math.min(14 * dt, want - v)); c.s += way * v * dt; u += (hold - u) * Math.min(1, dt * 2.5);
+        if (!toot && gap > -30) { toot = 1; horn(10, { hz: 1.12 }); }
+        if (B.v > 22) B.v -= Math.min(B.v - 22, 9 * dt); // Eddy sees who it is in the mirror and lets it roll out to 80
+        if (gap > -2.5) { if (cap > 90) cap = vv; cap = Math.max(0, cap - 8.5 * dt); if (B.v > cap) B.v = cap; if (!toot2) { toot2 = 1; toast('JOHAN', 'A red Miata pulls up beside you. He wants you to stop.', 2.5); } } // Eddy steps on the brake himself
+        put();
+        if (cap <= 0 && v < 0.25 && Math.abs(to) < 1.3 && !busy()) { ph = 'talk'; v = 0; B.v = 0; meetOnRoad(() => { ph = 'go'; t = 0; s0 = c ? c.s : 0; beep(1250, 0.5, 'sawtooth', 0.02); setTimeout(() => beep(1080, 0.45, 'sawtooth', 0.018), 160); }); }
+        else if (t > 16) { ph = 'go'; t = 0; s0 = c.s; }
+        return null;
+      }
+      if (ph === 'talk') { B.v = 0; v = 0; put(); return null; }
+      // and off he goes: 0 to 100 in three seconds, two black stripes, round whatever is in front of him
+      v = Math.min(46, v + 10.5 * dt); c.s += way * v * dt; const full = (l) => others((g, ol) => g - gap > -7 && g - gap < 14 + v * 0.9 && Math.abs(ol - l) < 1.7), mine = side > 0 ? OUT : IN, lane = gap < 6 ? u /* straight on until he is clear of the van's nose */ : !full(mine) ? mine : !full(IN + OUT - mine) && gap > 8 ? IN + OUT - mine : 0.05; // both lanes taken: down the middle line
+      const du = Math.max(-5 * dt, Math.min(5 * dt, lane - u)) * Math.min(1, v / 12); u += du; put(); roadCar.rotation.y -= Math.atan2(du / dt, Math.max(6, v)) + (t < 0.7 ? Math.sin(t * 13) * 0.05 : 0);
+      { const l = Math.min(13, way * (c.s - s0)); if (l > 0.2 && l < 13 || !skid.visible) { const b = rw.at(road, s0), d0 = way * (skid.userData.u ?? (skid.userData.u = u)); skid.visible = l > 0.2; skid.position.set(b.x - b.tz * d0 - b.tx * way * 1.2, b.y, b.z + b.tx * d0 - b.tz * way * 1.2); skid.rotation.y = Math.atan2(-b.tz * way, b.tx * way); skid.scale.x = Math.max(0.1, l); } }
+      if (way * (c.s - R.s) > 210 || (way > 0 ? c.s > road.run[1] - 3 : c.s < road.run[0] + 3) || t > 14) { delete skid.userData.u; end(); return 'done'; }
+      return null;
+    }
+    return { tick, end, get ph() { return ph; }, get gap() { return c ? way * (c.s - R.s) : null; }, get u() { return u; }, get v() { return v; } };
   }
   function meetOnRoad(done) {
     const j = S();
     dialogue([
+      ['Johan', 'What\'s up guys, Miata mods here!'],
+      ['Eddy Jr.', '...There is only me, Johan.'],
       ['Johan', 'EDDY! Eddy Jr.! Long time, man! Still driving the Oofmobiel? Haha, respect.'],
-      ['Eddy Jr.', 'Johan.'],
       ['Johan', 'So how\'s business? Big spice baron now? Kruidenkoning of the Kipkruidenkwartier?'],
       ['Eddy Jr.', 'It\'s going fine.'],
       ['Johan', 'Fine. Fine is good. Quick question, though. Did you get a forklift yet?'],
@@ -139,21 +198,24 @@ export function createJohan(deps) {
     ], () => showLetter(() => dialogue([
       ['Johan', 'Anyway, love to Freddy! Ciao, bro!'],
       ['Eddy Jr.', 'One day, Johan. One day I\'ll have a forklift. And then...'],
-    ], () => { j.met = 1; j.metDay = day(); if (save) save(); toast('JOHAN', 'Johan roared off in his Miata. Point 3 of the letter: you have no forklift. Yet.', 4); done(); }), false));
+    ], () => { j.met = 1; j.metDay = day(); if (save) save(); setTimeout(() => toast('JOHAN', 'Johan roared off in his Miata. Point 3 of the letter: you have no forklift. Yet.', 4), 2600); done(); }), false));
   }
 
   // ------------------------------------------------------------------ 2. revenge in De Hal
-  const SPOT = { x: loods.hallAt[0] - 8.4, z: loods.hallAt[1] + 1.9 }; // the clear west end of the hall floor
+  const SPOT = { x: loods.hallAt[0] + 8.8, z: loods.hallAt[1] + 1.6 }; // (2026-12-27, Tristan: "at the entrance and not somewhere in the middle") just inside the dock door, on the laadperron: his nose in the hall, his tail at the door
   const car = makeMiata(THREE); car.visible = false; scene.add(car);
   const pivot = new THREE.Group(); // the flip turns the body around its own long axis
   car.rotation.y = -Math.PI / 2; car.position.set(SPOT.x, 0, SPOT.z); // nose west: he drove in through the dock door
   const sol = deps.solid(SPOT.x - 2.05, SPOT.x + 2.05, SPOT.z - 0.88, SPOT.z + 0.88); sol.off = true;
+  const ROLL = 1.7, ss = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
   let johan = null, flip = null, announced = false;
   // He doesn't live there (Tristan 2026-12-05): every few days Johan drives in through the dock door while Eddy is in the hall,
   // stands about for a couple of hours and drives off again, until the day the Miata ends up on its roof.
   // S().visit = { day, h, at } : the day and hour he comes; at = 1 once he is parked (saved, so a reload keeps him there)
   const hour = () => (deps.hour ? deps.hour() : 12);
   const STAY = 2.5; // game hours he hangs about (an hour is ~45 s)
+  const LEAD = 0.45; // game hours before a truck is due that the dock has to be clear
+  const dockFree = (h) => !(deps.dockBusy && deps.dockBusy(h)); // no truck at the dock now or within h hours, no pallet waiting on the laadperron
   const able = () => { const j = S(); return j.met && loods.has('hal') && loods.has('heftruck') && state.step === 'free'; };
   function plan() { // pick today's visit, if one is due
     const j = S(), d = day(); if (j.flipped || !able()) return null;
@@ -163,24 +225,26 @@ export function createJohan(deps) {
     j.visit = { day: d, h: Math.max(want, Math.min(h + 0.3, 19)), at: 0 }; return j.visit;
   }
   const parkedNow = () => { const j = S(), v = j.visit; return !!(v && v.day === day() && v.at && hour() < v.h + STAY); };
-  const here = () => { const j = S(); if (j.flipped) return j.flipDay === day() && able(); return able() && (parkedNow() || !!drive); };
-  // the drive in and out: hall-local waypoints, from the Komijnstraat through the gate of the laadplein (js/main.js), through the dock door, round the line along the south strip, nose west at the spot
+  const here = () => { const j = S(); if (j.flipped) return j.flipDay === day() && !j.towed && able(); return able() && (parkedNow() || !!drive); };
+  // the drive in and out: hall-local waypoints, from the Komijnstraat through the gate of the laadplein (js/main.js), and straight in through the dock door, nose west
   const H0 = loods.hallAt[0], H1 = loods.hallAt[1];
-  const ROUTE = [[23.6, -21.5], [23.6, -12], [23.4, -5], [21.6, 0.6], [17.6, 3.2], [14.6, 3.5], [12.0, 4.0], [9.6, 4.2], [6.6, 6.0], [-1.5, 6.0], [-4.0, 4.2], [-5.6, 1.9], [-8.4, 1.9]].map(([x, z]) => new THREE.Vector3(H0 + x, 0, H1 + z));
+  const ROUTE = [[23.6, -21.5], [23.6, -12], [23.4, -5], [21.6, 0.6], [18.0, 2.2], [15.0, 1.7], [12.0, 1.6], [8.8, 1.6]].map(([x, z]) => new THREE.Vector3(H0 + x, 0, H1 + z));
   const curve = new THREE.CatmullRomCurve3(ROUTE, false, 'centripetal', 0.5), LEN = curve.getLength();
   let drive = null; // { dir: 1 in / -1 out, s: metres along, door }
-  function startDrive(dir) {
-    drive = { dir, s: dir > 0 ? 0 : LEN, door: 0 }; car.visible = true; sol.off = true; car.userData.driver.visible = true; ensureJohan().visible = false;
+  function startDrive(dir, tow) { // tow: out on its roof, behind the tow truck
+    drive = { dir, s: dir > 0 ? 0 : LEN, door: 0, tow: !!tow }; car.visible = true; sol.off = true; car.userData.driver.visible = !tow; ensureJohan().visible = false;
+    if (tow) { beep(130, 0.9, 'sawtooth', 0.04); return; }
     beep(415, 0.25, 'square', 0.03); setTimeout(() => beep(520, 0.3, 'square', 0.03), 180); // a cheeky toot-toot
   }
   function driveTick(dt) { // true once he is parked (in) or gone with the door shut behind him (out)
     const d = drive, end = d.dir > 0 ? LEN : 0, left = Math.abs(end - d.s);
-    if (left > 0.001) {
+    if (left > 0.001 && d.dir < 0 && d.s === LEN && d.door < 1); // his tail is at the door: it goes up first
+    else if (left > 0.001) {
       const slow = d.dir > 0 ? 0.45 + 0.55 * Math.min(1, d.s / 3) : 1; // rolls in slowly under the door
-      const v = Math.max(1.1, Math.min(4.2, left * 0.9)) * slow;
+      const v = d.tow ? 3 : d.dir < 0 ? Math.min(7.5, 2.5 + (LEN - d.s) * 0.5) : Math.max(1.1, Math.min(4.2, left * 0.9)) * slow;
       d.s = Math.max(0, Math.min(LEN, d.s + d.dir * v * dt));
       const u = d.s / LEN, p = curve.getPointAt(u), t = curve.getTangentAt(u);
-      car.position.set(p.x, 0, p.z); car.rotation.set(0, Math.atan2(t.x, t.z) + (d.dir > 0 ? 0 : Math.PI), 0); // the nose leads both ways
+      const r0 = Math.atan2(t.x, t.z); car.position.set(p.x, d.tow ? car.userData.height : 0, p.z - (d.tow ? ROLL * (1 - ss((LEN - d.s) / 2.5)) : 0)); car.rotation.set(0, d.dir > 0 || d.tow || d.s > 24 ? r0 : r0 + Math.PI * ss((24 - d.s) / 7), d.tow ? Math.PI : 0); // backwards out of the door, a J-turn on the laadplein, and nose first to the street
     } else if (d.dir < 0) car.visible = false; // out of sight on the street
     const arrived = left <= 0.001, want = !arrived && car.position.x > H0 + 6.5 && car.position.z > H1 - 4 ? 1 : 0; // the door is up while the car is near it
     d.door = want ? Math.min(1, d.door + dt * 1.6) : Math.max(0, d.door - dt * 1.2); if (loods.dockDoor) loods.dockDoor(d.door);
@@ -188,14 +252,14 @@ export function createJohan(deps) {
   }
   function ensureJohan() {
     if (johan) return johan;
-    johan = deps.makeJohan(); johan.position.set(SPOT.x + 0.4, 0, SPOT.z + 1.6); johan.rotation.y = Math.PI; scene.add(johan); return johan;
+    johan = deps.makeJohan(); johan.position.set(SPOT.x - 2.5, 0, SPOT.z + 1.35); johan.rotation.y = -2.2; scene.add(johan); return johan;
   }
   function show(on) {
     car.visible = on; sol.off = !on || !!flip;
     ensureJohan().visible = on;
     if (on && !flip) {
       if (!S().flipped) { car.position.set(SPOT.x, 0, SPOT.z); car.rotation.set(0, -Math.PI / 2, 0); }
-      else { car.position.set(SPOT.x, car.userData.height, SPOT.z + 1.9); car.rotation.set(0, -Math.PI / 2, Math.PI); Object.assign(sol, { minz: SPOT.z + 1.02, maxz: SPOT.z + 2.78, off: false }); } // reloaded the same day: still on its roof
+      else { car.position.set(SPOT.x, car.userData.height, SPOT.z - ROLL); car.rotation.set(0, -Math.PI / 2, Math.PI); Object.assign(sol, { minx: SPOT.x - 2.05, maxx: SPOT.x + 2.05, minz: SPOT.z - ROLL - 0.88, maxz: SPOT.z - ROLL + 0.88, off: false }); } // reloaded the same day: still on its roof
     }
   }
   deps.addInteract({
@@ -222,7 +286,7 @@ export function createJohan(deps) {
     return { label: 'Lift Johan\'s Miata', act: () => startFlip(F) };
   }
   function startFlip(F) {
-    const side = Math.sign(car.position.z - F.z) || 1; // roll it away from the heftruck
+    const side = -1; // over to the north, the free side of the door (the packing places are on the other)
     flip = { t: 0, F, side, y0: 0, said: 0 }; F.busy = 5; F.liftTo = 1.35; sol.off = true;
     beep(240, 0.3, 'sawtooth', 0.04);
     if (johan) deps.bubble(johan, 'EDDY?! WHAT ARE YOU DOING?!');
@@ -232,20 +296,25 @@ export function createJohan(deps) {
     if (drive) { // driving in or out
       if (driveTick(dt)) {
         const dir = drive.dir; drive = null; car.userData.driver.visible = false;
-        if (dir > 0) { j.visit.at = 1; if (save) save(); show(true); if (johan && deps.bubble) deps.bubble(johan, 'Eddy! Nice little hall!');
+        if (dir > 0) { j.visit.at = 1; if (save) save(); show(true); if (johan && deps.bubble) deps.bubble(johan, 'What\'s up guys, Miata mods here! Nice little hall, Eddy!');
           if (!announced) { announced = true; toast('A RED MIATA IN YOUR HALL', 'Johan just drove in through the dock door to have a look. And you have a heftruck now.', 5); } }
+        else if (j.flipped) { j.towed = 1; if (save) save(); show(false); }
         else { j.visit = null; j.nextDay = day() + 3; if (save) save(); show(false); }
       }
       return;
     }
     if (!j.flipped && !flip) {
       const v = plan();
-      if (v && !v.at && loods.inside() && !loods.driving() && !(deps.truckAtDock && deps.truckAtDock()) && hour() >= v.h && hour() < v.h + STAY) { startDrive(1); return; } // he only comes while Eddy is there to see it
+      if (v && !v.at && loods.inside() && !loods.driving() && dockFree(0.9) && hour() >= v.h && hour() < v.h + STAY) { startDrive(1); return; } // he only comes while Eddy is there to see it
       if (v && !v.at && hour() >= v.h + STAY) { j.visit = null; j.nextDay = day() + 1; } // Eddy wasn't in: he tries another day
-      if (v && v.at && car.visible && hour() >= v.h + STAY) { // time's up: off he goes
-        if (loods.inside()) { show(false); startDrive(-1); toast('JOHAN', '"Ciao bro! Nice forklift. Shame about the driver." He roars off through the dock door.', 3.5); return; }
+      if (v && v.at && car.visible && (hour() >= v.h + STAY || !dockFree(LEAD))) { // time's up, or a truck needs the door: off he goes
+        if (loods.inside() && dockFree(0)) { show(false); startDrive(-1); toast('JOHAN', hour() < v.h + STAY ? '"Truck coming! Ciao bro!" He shoots out backwards through the dock door.' : '"Ciao bro! Nice forklift. Shame about the driver." He roars off through the dock door.', 3.5); return; }
         j.visit = null; j.nextDay = day() + 3; show(false); return;
       }
+    }
+    if (j.flipped && !flip && j.flipDay === day() && !j.towed && car.visible && !dockFree(LEAD)) { // the truck cannot get to the dock: the tow truck comes for the Miata first
+      if (loods.inside() && !loods.driving() && dockFree(0)) { toast('DE BERGER', 'The tow truck hooks up Johan\'s Miata and drags it out of the dock door. On its roof.', 4); show(false); startDrive(-1, true); return; }
+      if (!dockFree(0)) { j.towed = 1; if (save) save(); }
     }
     const on = here();
     if (on !== car.visible && !flip) show(on);
@@ -258,19 +327,21 @@ export function createJohan(deps) {
     else if (f.t < 2.0) { // over she goes: a half roll away from the heftruck
       const k = (f.t - 1.0) / 1.0, a = Math.PI * k * k;
       car.rotation.z = -f.side * (0.12 + a * (1 - 0.12 / Math.PI));
-      car.position.y = 1.3 + Math.sin(a) * 0.9; car.position.z = SPOT.z + f.side * k * 1.9;
+      car.position.y = 1.3 + Math.sin(a) * 0.9; car.position.z = SPOT.z + f.side * k * ROLL;
       if (!f.said && k > 0.3) { f.said = 1; if (johan) deps.bubble(johan, 'NEE NEE NEE NEE!'); }
     } else if (!f.done) { // on its roof
       f.done = 1; car.rotation.z = -f.side * Math.PI; car.position.y = car.userData.height; F.liftTo = 0.12; F.busy = 0;
       beep(55, 0.5, 'sawtooth', 0.09); beep(90, 0.35, 'square', 0.06); setTimeout(() => beep(1400, 0.08, 'triangle', 0.03), 120); if (deps.shake) deps.shake(0.6);
       const cz = car.position.z; Object.assign(sol, { minx: SPOT.x - 2.05, maxx: SPOT.x + 2.05, minz: cz - 0.88, maxz: cz + 0.88, off: false });
       const j = S(); j.flipped = 1; j.flipDay = day(); if (save) save();
+    } else if (!f.told && !busy()) { // (a choice card may have come up meanwhile: he waits for it)
+      f.told = 1;
       dialogue([
         ['Johan', 'MY MIATA!! Are you INSANE?! That\'s a 1990 NA! Original paint!'],
         ['Eddy Jr.', 'A real businessman has a forklift, Johan. You wrote it yourself.'],
         ['Johan', 'I\'m calling my lawyer! ...And my mum!'],
         ['Eddy Jr.', 'Point three: crossed off.'],
-      ], () => showLetter(() => { flip = null; toast('REVENGE', 'Point 3 of Johan\'s letter: crossed off. The Miata stays on its roof until the tow truck comes tomorrow.', 5); }, true));
+      ], () => showLetter(() => { flip = null; toast('REVENGE', 'Point 3 of Johan\'s letter: crossed off. The Miata stays on its roof until the tow truck comes.', 5); }, true));
     }
   }
   return { _flip: () => flip, driveCue, meetOnRoad, forkExtra, update, showLetter, car, letterRead: () => !!S().met };
