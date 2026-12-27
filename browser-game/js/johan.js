@@ -147,7 +147,7 @@ export function createJohan(deps) {
         skid = new THREE.Group(); for (const z of [-0.72, 0.72]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.2), mt); q.rotation.x = -Math.PI / 2; q.position.set(0.5, 0.03, z); skid.add(q); } }
       skid.visible = false; rw.root.add(roadCar, skid);
       side = way * R.d > (IN + OUT) / 2 ? -1 : 1; u = side > 0 ? OUT : IN;
-      for (const o of rw.cars) if (!o.ring && !o.tgt && o.r === road && o.way === way) { const g = way * (o.s - R.s); if (g < -7 && g > -110) o.s = Math.max(road.run[0] + 1, Math.min(road.run[1] - 1, R.s - way * (115 - g * 0.3))); } // whoever is right behind the van makes room, out of its sight
+      for (const o of rw.cars) if (!o.ring && !o.tgt && !o.tr && o.r === road && o.way === way) { const g = way * (o.s - R.s); if (g < -7 && g > -110) o.s = Math.max(road.run[0] + 1, Math.min(road.run[1] - 1, R.s - way * (115 - g * 0.3))); } // whoever is right behind the van makes room, out of its sight
       c = { g: roadCar, half: 2, heavy: false, ring: false, r: road, way, lane: 0, s: R.s - way * 36, v: 30, vv: 0, tgt: { d: 0 } }; rw.cars.push(c); v = Math.max(16, vv0 + 12); ph = 'come'; t = 0; put();
     }
     function end() { if (c) { const i = rw.cars.indexOf(c); if (i >= 0) rw.cars.splice(i, 1); c = null; } if (roadCar) { roadCar.removeFromParent(); skid.removeFromParent(); } ph = 'done'; }

@@ -194,6 +194,7 @@ export function createFiets(deps) {
   #ftsRev { right: calc(max(16px, env(safe-area-inset-right)) + 116px); bottom: 16px; width: 96px; height: 80px; border-radius: 20px; background: linear-gradient(180deg, #ff8a6a, #c8402a 50%, #a83020 51%, #b8382a); }
   #ftsBell { right: calc(max(16px, env(safe-area-inset-right)) + 128px); bottom: 108px; width: 72px; height: 44px; border-radius: 22px; font-size: 11px !important; background: linear-gradient(180deg, #ffe08a, #e8a33d 50%, #c8862a 51%, #d8962a); }
   #ftsCam { display: none !important; left: calc(50% + 70px); top: 52px; /* beside UITSTAPPEN: at the right edge it sat on the money's subline (playtest 2026-12-11 D6) */ width: 46px; height: 38px; border-radius: 19px; font-size: 17px !important; background: linear-gradient(180deg, rgba(90,60,36,.8), rgba(40,24,14,.85) 50%, rgba(28,16,8,.9) 51%); }
+  @media (min-width: 481px) { body.ritting #ftsCam { left: calc(50% + 74px); top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); } } /* on a drive: beside II and KAART, it hung over the road signs (playtest 2026-12-27) */
   body.touch #fts.car #ftsCam { display: flex !important; } html.aero #ftsCam { background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(200,228,246,.78) 48%, rgba(130,185,225,.74) 52%, rgba(170,214,240,.82)); }
   #ftsOff { left: 50%; top: 52px; transform: translateX(-50%); width: 120px; height: 38px; border-radius: 19px; font-size: 11px !important; background: linear-gradient(180deg, rgba(90,60,36,.8), rgba(40,24,14,.85) 50%, rgba(28,16,8,.9) 51%); }
   @media (max-height: 420px) { #ftsGas { height: 116px; width: 96px; } #ftsRev { right: calc(max(16px, env(safe-area-inset-right)) + 106px); } #ftsBell { right: calc(max(16px, env(safe-area-inset-right)) + 118px); bottom: 104px; } #ftsSteer { width: 200px; height: 84px; } }
@@ -205,7 +206,20 @@ export function createFiets(deps) {
   html.aero #fts .pd { border: 1px solid rgba(255,255,255,.85); box-shadow: 0 6px 16px rgba(0,30,60,.3), inset 0 1px 0 rgba(255,255,255,.9); font-family: "Aero Text", Selawik, Nunito, sans-serif; font-weight: 800; }
   html.aero #ftsSteer, html.aero #ftsOff { background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(200,228,246,.78) 48%, rgba(130,185,225,.74) 52%, rgba(170,214,240,.82)); color: #12304a; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
   html.aero #ftsGas { background: linear-gradient(180deg, #c8f0a8, #6ac24a 48%, #3f9a2a 52%, #5ab83a); } html.aero #ftsRev { background: linear-gradient(180deg, #ffc8b0, #f07050 48%, #c84a2a 52%, #e06040); }
-  html.aero #ftsBell { background: linear-gradient(180deg, #fff2c8, #f2c14e 48%, #d8962a 52%, #e8a83a); color: #4a2a08; text-shadow: 0 1px 0 rgba(255,255,255,.6); }`;
+  html.aero #ftsBell { background: linear-gradient(180deg, #fff2c8, #f2c14e 48%, #d8962a 52%, #e8a83a); color: #4a2a08; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+  /* (2026-12-27) in a car the two are real pedals: steel with rubber ribs, the gas on a hinge in the floor, the brake hanging from its arm. They tilt under your thumb; the place you press is as big as it was */
+  #fts.car #ftsGas, #fts.car #ftsRev { background: none; border: 0; box-shadow: none; perspective: 340px; filter: none; transform: none; border-radius: 0; }
+  #fts.car #ftsGas::before, #fts.car #ftsRev::before { content: ""; position: absolute; box-sizing: border-box; z-index: -1; border: 6px solid transparent; transition: transform .09s ease-out, box-shadow .09s ease-out;
+    background: linear-gradient(105deg, rgba(255,255,255,.16), rgba(255,255,255,0) 45%) padding-box, repeating-linear-gradient(180deg, #101215 0 3px, #3b4046 3px 6px, #24282d 6px 11px) padding-box, linear-gradient(160deg, #fbfcfd, #b4bbc3 30%, #eef1f4 48%, #868e97 72%, #c9cfd5) border-box;
+    box-shadow: 0 12px 14px rgba(0,0,0,.5), 0 3px 0 #5b6269, inset 0 0 0 1px rgba(0,0,0,.65); }
+  #fts.car #ftsGas::before { inset: 0 11px; border-radius: 20px 20px 13px 13px; transform-origin: 50% 100%; transform: rotateX(14deg); }
+  #fts.car #ftsRev::before { inset: 0; border-radius: 15px; transform-origin: 50% 0; transform: rotateX(-10deg); }
+  #fts.car #ftsRev::after { content: ""; position: absolute; z-index: -2; left: calc(50% - 9px); top: -20px; width: 18px; height: 34px; border-radius: 5px 5px 0 0; background: linear-gradient(90deg, #6d757d, #dfe4e8 40%, #8a929a 75%, #5b6269); box-shadow: 0 4px 8px rgba(0,0,0,.4); }
+  #fts.car #ftsBell { z-index: 1; }
+  #fts.car #ftsGas.on::before { transform: rotateX(38deg); box-shadow: 0 3px 5px rgba(0,0,0,.55), 0 1px 0 #5b6269, inset 0 0 0 1px rgba(0,0,0,.65), inset 0 0 22px rgba(120,230,90,.45); }
+  #fts.car #ftsRev.on::before { transform: rotateX(-32deg); box-shadow: 0 3px 5px rgba(0,0,0,.55), 0 1px 0 #5b6269, inset 0 0 0 1px rgba(0,0,0,.65), inset 0 0 22px rgba(255,90,60,.5); }
+  #fts .pl { padding: 3px 9px 4px; border-radius: 7px; background: rgba(12,14,17,.9); color: #fff; font-size: 15px; letter-spacing: .5px; text-shadow: none; border-bottom: 3px solid #6fdc4a; transition: transform .09s ease-out; } #ftsRev .pl { border-bottom-color: #ff5a3a; }
+  #ftsGas.on .pl { transform: translateY(9px) scale(.95); } #ftsRev.on .pl { transform: translateY(-5px) scale(.95); }`;
   document.head.appendChild(css);
   const hud = document.createElement('div'); hud.id = 'fts';
   hud.innerHTML = `<div class="spd" id="ftsSpd">0 km/u</div><div class="hint"><b>W</b> trappen · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>Shift</b> staan op de trappers · <b>H</b> bel · <b>E</b> afstappen</div>
@@ -241,7 +255,7 @@ export function createFiets(deps) {
     cur = v; B = v.B; seat = v.seat;
     if (v !== own) { const o = v.obj; B.x = o.position.x; B.z = o.position.z; B.h = o.rotation.y + Math.PI / 2; if (v.solid) v.solid.off = true; }
     B.on = true; B.v = 0; B.sa = 0; B.yr = 0; B.vh = null; B.t0 = performance.now(); hud.style.display = 'block'; document.body.classList.add('riding'); hud.classList.toggle('car', v.kind === 'car');
-    { const c2 = v.kind === 'car'; $('ftsGas').innerHTML = c2 ? '▲<br>GAS' : '▲<br>TRAP'; $('ftsOff').textContent = c2 ? 'UITSTAPPEN' : 'AFSTAPPEN'; $('ftsBell').textContent = c2 ? '📣 CLAXON' : '🔔 BEL';
+    { const c2 = v.kind === 'car'; $('ftsGas').innerHTML = c2 ? '<span class="pl">GAS</span>' : '▲<br>TRAP'; $('ftsRev').innerHTML = c2 ? '<span class="pl">REM</span>' : '▼<small>REM</small>'; $('ftsOff').textContent = c2 ? 'UITSTAPPEN' : 'AFSTAPPEN'; $('ftsBell').textContent = c2 ? '📣 CLAXON' : '🔔 BEL';
       hud.querySelector('.hint').innerHTML = (c2 ? '<span class="ctl-mouse"><b>W</b> gas · <b>S</b> remmen / achteruit · <b>A</b><b>D</b> sturen · <b>H</b> claxon · <b>V</b> camera · <b>E</b> uitstappen</span><span class="ctl-pad"><b>RT</b> gas · <b>LT</b> remmen / achteruit · <b>L</b> sturen · <b>B</b> claxon · <b>RB</b> camera · <b>A</b> uitstappen</span>' : '<span class="ctl-mouse"><b>W</b> trappen · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>Shift</b> staan op de trappers · <b>H</b> bel · <b>E</b> afstappen</span><span class="ctl-pad"><b>RT</b> trappen · <b>LT</b> remmen · <b>L</b> sturen · <b>LB</b> staan op de trappers · <b>B</b> bel · <b>A</b> afstappen</span>'); } // the pad's row too: body.pad shows it (js/input.js controlsLine CSS, controller pass)
     if (v.kind === 'car') player.visible = false;
     const touch = document.body.classList.contains('touch'), pad = document.body.classList.contains('pad');

@@ -3055,14 +3055,16 @@ function toggleDriveCam() {
   driveCam = driveCam === 'mee' ? 'vast' : 'mee'; try { localStorage.setItem('sme-drivecam', driveCam); } catch (e) { /* private mode */ }
   toast(driveCam === 'mee' ? 'CAMERA: DRAAIT MEE' : 'CAMERA: NOORD BOVEN', oofDrive && oofDrive.active ? 'On the snelweg the camera always rides behind the van; this is for town.' : driveCam === 'mee' ? 'The camera turns with the van: W is always up the screen. V to switch.' : 'The camera stays north-up, as on foot. V to switch.', 2.5);
 }
-const driveFocus = () => { const p = player.position.clone(), v = fiets && fiets.current; if (polderCam && !(v && v.kind === 'car')) { p.z -= 5.5; p.y += 2.2; } /* Almere: look up the road, the A6 on the horizon */ if (v && v.kind === 'car') { p.x += lookAhead.x; p.z += lookAhead.z; p.y = v.obj.position.y || 0; } else { p.x += footLook.x; p.z += footLook.z; } return p; };
+// k: how much of the look-ahead. Behind the van (the chase camera) the camera's own place takes a quarter of it, just what it lags at speed, and only its gaze goes
+// all the way: moving both carried it over the van, whose back dropped off the screen from 80 km/u and all of it at 140 (playtest 2026-12-27)
+const driveFocus = (k = 1) => { const p = player.position.clone(), v = fiets && fiets.current; if (polderCam && !(v && v.kind === 'car')) { p.z -= 5.5; p.y += 2.2; } /* Almere: look up the road, the A6 on the horizon */ if (v && v.kind === 'car') { p.x += lookAhead.x * k; p.z += lookAhead.z * k; p.y = v.obj.position.y || 0; } else { p.x += footLook.x; p.z += footLook.z; } return p; };
 const footLook = { x: 0, z: 0 }; // on foot the camera leads Eddy a little in the way he walks (eased in the loop), so what is ahead is on screen sooner
 // (2026-12-05) the camera's look-ahead eases after the car instead of swinging with every touch of the wheel: it leads where
 // the van is going, by more the faster it goes, and settles back over the van when it stops
 const lookAhead = new THREE.Vector3();
 function easeLookAhead(dt) {
   const v = fiets && fiets.current; let tx = 0, tz = 0;
-  if (v && v.kind === 'car') { const sp = Math.min(17, Math.abs(v.B.v) * 0.42) * Math.sign(v.B.v || 1); tx = Math.sin(v.B.h) * sp; tz = Math.cos(v.B.h) * sp; }
+  if (v && v.kind === 'car') { const a = Math.abs(v.B.v), sp = Math.min(17, a * (townMee ? 0.26 + 0.16 * chaseLow : 0.42) + (townMee ? 3 * Math.min(1, a / 4) : 0)) * Math.sign(v.B.v || 1); tx = Math.sin(v.B.h) * sp; tz = Math.cos(v.B.h) * sp; }
   else { lookAhead.set(0, 0, 0); return; }
   const k = 1 - Math.exp(-dt * 2.4); lookAhead.x += (tx - lookAhead.x) * k; lookAhead.z += (tz - lookAhead.z) * k;
 } // (y: up on a snelweg viaduct, js/rit.js)
@@ -4552,7 +4554,7 @@ function tick(ts) {
   const rc = roomCam(), wf = rc ? rc.camFocus(player.position) : null; // in Eddy's woning or a shop: frame the room, follow Eddy a little
   if (wf) { const ch = rc.camHeight(); off.set(0, ch * zoom, ch * 0.43 * zoom); }
   const jc = new THREE.Vector3(((JS.x0 + JS.x1) / 2) * 0.4 + player.position.x * 0.6, 0, -11.5 * 0.5 + player.position.z * 0.5);
-  if (!mOn) camPos.lerp((inJ ? jc.clone() : inShop ? new THREE.Vector3((PS.x0 + PS.x1) / 2 * 0.4 + player.position.x * 0.6, 0, -12.2 * 0.5 + player.position.z * 0.5) : wf ? wf.clone() : driveFocus()).add(off), fiets && fiets.riding() ? 1 - Math.exp(-dt * 7) : Math.min(1, dt * 4));
+  if (!mOn) camPos.lerp((inJ ? jc.clone() : inShop ? new THREE.Vector3((PS.x0 + PS.x1) / 2 * 0.4 + player.position.x * 0.6, 0, -12.2 * 0.5 + player.position.z * 0.5) : wf ? wf.clone() : driveFocus(townMee || (cv && polderCam) ? 0.45 * chaseLow - 0.2 : 1)).add(off), fiets && fiets.riding() ? 1 - Math.exp(-dt * 7) : Math.min(1, dt * 4));
   const lookAt = inJ ? jc.clone().setY(0.8) : inShop ? new THREE.Vector3((PS.x0 + PS.x1) / 2 * 0.4 + player.position.x * 0.6, 0.8, -12.2 * 0.5 + player.position.z * 0.5) : wf ? wf.clone().setY(0.8) : driveFocus().add(new THREE.Vector3(0, 0.8, 0));
   if (state.step === 'title') { const tt = performance.now() * 0.001; camPos.set(-14 + Math.sin(tt * 0.045) * 16, 5.2 + Math.sin(tt * 0.11) * 0.6, 7.5); camLook.set(camPos.x * 0.85 + 2, 1.6, -7); }
   else if (mOn) { const mc = mission.cameraFor(zoom); if (mission.snap) { camPos.copy(mc.pos); mission.snap = false; } camPos.lerp(mc.pos, Math.min(1, dt * 5)); camLook.copy(camPos).sub(mc.pos).add(mc.look); }

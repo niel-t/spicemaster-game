@@ -6,7 +6,7 @@
 // Map of Kaasland's (js/kaasmap.js warm()). It is drawn once when it opens, never while driving.
 import * as G from './kaasgeo.js';
 import { toMap, SC } from './ringweg.js';
-import { RAMP } from './wegplan.js';
+import { RAMP, DIV } from './wegplan.js';
 import { PAL } from './mapstyle.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -24,7 +24,7 @@ export function leadsTo(e, open, villa) {
 }
 
 // each exit's label on the map: where its edge sits, in map units, and which edge (l, r: left / right middle; t: top centre), clear of the roads
-const LAB = { S101: [434, 82, 'l'], A8: [640, 70, 'l'], S102: [900, 58, 't'], A1: [1168, 470, 'r'], A2: [980, 762, 'l'], S106: [828, 698, 'l'], S108: [648, 666, 'r'], S109: [494, 744, 'l'], S110: [354, 662, 'r'], A4: [246, 750, 'l'], S113: [44, 506, 'l'], A5: [52, 304, 'l'] };
+const LAB = { S101: [434, 82, 'l'], A8: [640, 70, 'l'], S102: [900, 58, 't'], A1: [1168, 470, 'r'], A2: [980, 762, 'l'], S106: [828, 698, 'l'], S108: [638, 548, 'r'], S109: [494, 744, 'l'], S110: [354, 662, 'r'], A4: [246, 750, 'l'], S113: [44, 506, 'l'], A5: [52, 304, 'l'] };
 
 // deps: state, rit (js/rit.js), buurt() (the route light), open(key), villa(), aerial() (a promise of the painted map's URL), busy(), beep
 export function createRijkaart(deps) {
@@ -70,7 +70,7 @@ body.riding.ritting #touchUI .tp[data-k=KeyM]{display:grid!important}`;
   function where() {
     const B = rit.vehicle().B, w = rit.ring(), T = trip();
     if (rit.phase === 'aring') { const [lx, lz] = w.lOf(B.x, B.z), h = B.h - (w.anchor ? w.anchor.d : 0), p = toMap(lx, lz), r = w.state.cur;
-      return { p, h, r, dir: r.kind === 'cross' ? (T ? (T.dir && r.X.e === (T.from && T.from.e || T.from) ? T.dir : wrap(T.exit.s - r.X.e.s) <= G.RING_LEN / 2 ? 1 : -1) : 0) : r.dir, onRing: r.kind !== 'cross', s: r.kind === 'cross' ? r.X.e.s : G.ringS(...p) }; }
+      return { p, h, r, dir: r.kind === 'cross' ? (T ? w.crossDir(r.X.e, T) : 0) : r.dir, via: T && r.kind !== 'cross' ? w.viaOf(T.exit) : null, left: T ? w.toAfrit(T) : null, onRing: r.kind !== 'cross', s: r.kind === 'cross' ? r.X.e.s : G.ringS(...p) }; }
     if (rit.phase === 'ring') { const L = leg(), back = rit.run.villaBack, f = Math.max(0, Math.min(1, (B.x - rit.X0) / (rit.RAMP.EXIT0 - rit.X0))), A1 = rit.run.route.a === 'A6' ? 'A1' : 'A4', in1 = L.filter(([x, y]) => x < G.W - 8 && y < G.H - 10), V = in1.length > 1 ? in1 : L.slice(0, 2), l = back ? V.slice().reverse() : V; // the motorway strip runs straight east: how far along it is how far along the line
       const i = Math.min(l.length - 2, Math.floor((back ? 1 - f : f) * (l.length - 1))), a = l[i], b = l[i + 1], h = Math.atan2(b[0] - a[0], b[1] - a[1]); return { p: a, h, leg: back ? l.slice(i) : L.slice(i), hw: A1, dir: 0 }; }
     return { p: G.HOME, h: Math.PI / 2, dir: 0 };
@@ -79,13 +79,14 @@ body.riding.ritting #touchUI .tp[data-k=KeyM]{display:grid!important}`;
   function wayTo(P, T) {
     if (P.leg) return P.leg; if (!T) return null; const E = T.exit, L = G.crossLine(E), out = E.kind === 'K' ? L.slice(0, near(L, E.at) + 1).reverse() : L.slice(near(L, E.at)), last = E.kind === 'K' ? tail(E) : [];
     if (P.r && P.r.kind === 'cross') { const X = P.r.X.e, l = G.crossLine(X); if (X === E) return [P.p, ...cut(l, P.p, E.kind === 'K' ? l[0] : l[l.length - 1]), ...last]; return [P.p, ...cut(l, P.p, X.at), ...arcOf(X.s, E.s, P.dir), ...out, ...last]; }
+    if (P.via) return [P.p, ...(P.r.kind === 'afrit' ? [] : arcOf(P.s, P.via.s, P.dir)), P.via.at, ...arcOf(P.via.s, E.s, -P.dir), ...out, ...last]; // round at the next exit (js/ringweg.js viaOf)
     if (P.r) return [P.p, ...(P.r.kind === 'afrit' && P.r.X.e === E ? [E.at] : arcOf(P.s, E.s, P.dir)), ...out, ...last];
     return null;
   }
   const tail = (E) => (rit.run.trip && E === rit.run.trip.exit ? leg().slice(8) : E.dest && E.dest.includes('villa') ? [...cut(HW.A4, G.crossLine(E)[0], HW.A9[0]), ...cut(HW.A9, HW.A9[0], G.VILLA.pin), G.VILLA.pin] : []);
   // every exit with how far it is from here, in driving order
-  function exits(P) { const T = trip();
-    return G.RING_EXITS.map((e) => { let d = P.dir ? wrap(P.dir * (e.s - P.s)) * SC - RAMP : null; if (d != null && d < (P.onRing ? 40 - RAMP : 1 - RAMP)) d += G.RING_LEN * SC; if (P.r && !P.onRing && P.r.X.e === e) d = null; return { e, L: leads(e), d, me: P.leg ? e.hw === P.hw : !!T && T.exit === e, here: !!P.leg }; }).sort((a, b) => (a.d ?? -1) - (b.d ?? -1)); }
+  function exits(P) { const T = trip(), W2 = rit.ring(), Lr = (e) => { const X = W2 && W2.EXITS.find((q) => q.e === e); return X && P.dir ? X.ramps['afrit' + P.dir].Lr : RAMP; };
+    return G.RING_EXITS.map((e) => { const l = Lr(e); let d = P.dir ? wrap(P.dir * (e.s - P.s)) * SC - l : null; if (d != null && d < (P.onRing ? DIV - l : 1 - l)) d += G.RING_LEN * SC; if (P.left != null && T && T.exit === e) d = P.left; if (P.r && !P.onRing && P.r.X.e === e) d = null; return { e, L: leads(e), d, me: P.leg ? e.hw === P.hw : !!T && T.exit === e, here: !!P.leg }; }).sort((a, b) => (a.d ?? -1) - (b.d ?? -1)); }
 
   // ---- drawing
   const dd = (l) => 'M' + l.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L');
@@ -112,8 +113,8 @@ body.riding.ritting #touchUI .tp[data-k=KeyM]{display:grid!important}`;
     const m = el.querySelector('.rm'); m.style.width = `${Math.floor(G.W * sc)}px`; m.style.height = `${Math.floor(G.H * sc)}px`; m.innerHTML = s;
     el.querySelector('.rl').innerHTML = list ? X.map((q) => `<button class="${cls(q)}" data-x="${q.L.id}">${plate(q)}<span>${esc(q.L.name)}</span><small>${q.L.open ? (q.me ? '◀ ' : '') + dist(q) : 'dicht'}</small></button>`).join('') : '';
     el.classList.toggle('aim', free() && !!T);
-    const me = X.find((q) => q.me), clock = P.dir && P.r && T ? `, ${P.dir > 0 ? 'with the clock' : 'against the clock'}` : '', to = rit.run.trip ? rit.run.opts.to : me ? me.L.house ? 'your house, over the A9' : me.L.name : '';
-    const base = P.leg ? `To <b>${esc(rit.run.opts.to)}</b> over the ${rit.run.route.a}.` : T && me ? `To <b>${esc(to)}</b>: ${me.e.kind === 'K' ? 'Knooppunt' : 'afrit'} <b>${me.L.id}</b>${me.d != null ? ` in ${km(Math.max(0, me.d))}` : ''}${clock}.` : 'Just driving. Tap an afrit to put it in the sat-nav.';
+    const me = X.find((q) => q.me), clock = P.dir && P.r && T ? `, ${P.dir > 0 ? 'with the clock' : 'against the clock'}` : '', turn = P.via ? ` Turn round at <b>${esc(P.via.kind === 'K' ? P.via.hw : P.via.id)}</b>.` : '', to = rit.run.trip ? rit.run.opts.to : me ? me.L.house ? 'your house, over the A9' : me.L.name : '';
+    const base = P.leg ? `To <b>${esc(rit.run.opts.to)}</b> over the ${rit.run.route.a}.` : T && me ? `To <b>${esc(to)}</b>: ${me.e.kind === 'K' ? 'Knooppunt' : 'afrit'} <b>${me.L.id}</b>${me.d != null ? ` in ${km(Math.max(0, me.d))}` : ''}${P.via ? '' : clock}.${turn}` : 'Just driving. Tap an afrit to put it in the sat-nav.';
     el.querySelector('.ri').innerHTML = pick || base;
   }
   function tap(id) {
