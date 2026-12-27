@@ -109,7 +109,7 @@ export function createRit(deps) {
   const atHome = (hp) => { if (hp < 100 && deps.homeDents) deps.homeDents(100 - Math.max(0, hp)); carry.v = 100; }; // Mo hammers out what the trip left
   const R = { active: false, phase: null, opts: null, t: 0, hp: 100, bumped: 0, wrecked: 0, smart: 0, ambush: 0, over: false, route: ROUTES.lampas, flashed: false };
   let van = null, veh = null, strip = null, scenery = null, ring = null, flash = null;
-  const cars = [], works = [], gang = [], sols = [], far = [], spinners = []; let lampPool = null, headPool = null; let johanCue = null, vBase = 19, crashT = 0;
+  const cars = [], works = [], gang = [], sols = [], far = [], spinners = []; let lampPool = null, headPool = null; let johanCue = null, johanRun = null, vBase = 19, crashT = 0;
   // ---- the fade and the trip card
   // the cover between places (js/transit.js): a loading card for the snelweg and the district at the end of it
   const fadeTo = (fn, card) => transit.go(fn, card ? { card } : {});
@@ -709,7 +709,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     R.villa = o.theme === 'villa'; R.villaBack = !!o.villaOut; // (2026-12-24) to Eddy's house off the A9, or from it back home
     Object.assign(R, { active: true, phase: 'street', t: 0, hp: carry.v, hp0: carry.v, tow: 0, towed: false, bumped: 0, wrecked: 0, smart: 0, bonus: 0, ambush: 0, over: false, hard: 0, lim: false, parkWarn: false });
     vBase = Math.max(15, ((o.van && o.van.maxV) || 26) * 0.72); Object.assign(veh.k, { vmax: vBase, acc: 7, curve: 0, turn: 1.5, grip: 4.5 }); veh.cruise.on = false; R.bananas = 3; veh.gripMul = Math.max(0.35, o.grip || 1);
-    johanCue = o.johan || null;
+    if (johanRun) johanRun.end(); johanRun = null; johanCue = o.johan || null;
     // (2026-12-07) Snelreis (js/snelreis.js): Mo's chauffeur drives, Eddy skips the ring. A district or home arrives at once, through
     // the usual arrival card; Schiptagat and Almere start on the last stretch of the A4/A6, where the forecourt and the hall are.
     const jumpKey = /kipkruiden/i.test(String(o.to)) ? null : o.airport || o.theme === 'air' ? 'air' : o.theme === 'almere' ? 'almere' : null;
@@ -845,7 +845,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   // arrives if this is where it was going; any other open quarter (home included) ends it unarrived, and Eddy is simply there
   function seamOut(e, key) { const t = R.trip, B = veh.B, arrived = !t || (e === t.exit);
     finish(arrived, arrived ? '' : 'OMGEKEERD', arrived ? '' : `Off the ${t && t.exit.hw ? t.exit.hw : 'A10'} somewhere else: the trip to ${R.opts.to} is off.`, { x: B.x, z: B.z, h: B.h, v: B.v, vh: B.vh, yr: B.yr, sa: B.sa, key, e }); }
-  function stopSeam() { // like stop(), but the van carries on in the quarter: nothing is put back, the camera is not touched, the roads stay drawn behind
+  function stopSeam() { if (johanRun) johanRun.end(); johanRun = johanCue = null; // like stop(), but the van carries on in the quarter: nothing is put back, the camera is not touched, the roads stay drawn behind
     if (!R.active) return;
     if (deps.fiets.current === veh) { veh.locked = () => false; deps.fiets.dismount(); veh.locked = () => R.active && !R.over; }
     R.active = false; R.phase = null; hudEl.style.display = 'none'; ladenEl.style.display = 'none'; ladenEl.dataset.k = ''; document.body.classList.remove('ritting'); if (R.kp) { R.kp.end(); R.kp = null; } R.kpo = null;
@@ -880,7 +880,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (res.air) { if (deps.home) deps.home(); if (J && J.aboard && !J.done) { J.done = true; if (J.onHome) J.onHome(res); } } // off the A4 at home: back on the kade at the wheel, the passenger with you
     }, card), R.jump && arrived && !(sch && sch.on) ? 0 : arrived ? 900 : 1400);
   }
-  function stop() { // everything back where it was: the van on its parking, Eddy next to it
+  function stop() { if (johanRun) johanRun.end(); johanRun = johanCue = null; // everything back where it was: the van on its parking, Eddy next to it
     if (!R.active) return;
     R.active = false; R.phase = null; hudEl.style.display = 'none'; ladenEl.style.display = 'none'; ladenEl.dataset.k = ''; document.body.classList.remove('ritting'); if (R.kp) { R.kp.end(); R.kp = null; } R.kpo = null;
     if (deps.fiets.current === veh) { veh.locked = () => false; deps.fiets.dismount(); veh.locked = () => R.active && !R.over; }
@@ -941,7 +941,6 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     { const n = deps.nightK ? deps.nightK() : 0; headPool.visible = n > 0.3; if (headPool.visible) { headPool.position.set(B.x + Math.sin(B.h) * 9, 0.09, B.z + Math.cos(B.h) * 9); headPool.rotation.y = B.h - Math.PI / 2; } } // the van's headlights on the road
     if (R.phase === 'street') {
       if (B.x >= deps.exit.x - 3 && Math.abs(B.z - deps.RC) < 6) toRing();
-      else if (johanCue && R.t > 6 && B.x > 30 && sp < 1.2 && !state.inDialogue && !state.inPC) { const c = johanCue; johanCue = null; if (c.onMeet) c.onMeet(() => {}); } // Johan pulls up when Eddy stops
       hud(); btnState(); return;
     }
     if (R.phase === 'aring') { // on the A10 itself (js/ringweg.js)
@@ -949,6 +948,8 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
         bump: (rel, car) => { if (car && R.kp && R.kp.core && R.kp.core.civ(rel)) deps.toast('112', 'A hard hit on a civilian car: someone else called it in too. The police clock: −10 s.', 2.2); if (rel > 2 && R.t - crashT > 0.6) { crashT = R.t; if (rel > 8) ev('crash'); damage((rel - 2) * 1.1); crashSound(rel);
           if (car && car.ring && rel > 10 && !R.over && !(R.kpo && R.kp && !R.kp.politie)) hardHit(); } } }); // (a kaping has its 112 clock for that, until it has run out)
       if (res) { reached(res); hud(); btnState(); return; }
+      if (johanCue && !johanRun && !R.gv && !R.kpo) { const st = rw.state; if (st.cur.kind === 'cross') johanRun = johanCue.scene(rw); } // Johan pulls up beside the van on a 2x2 road (js/johan.js)
+      if (johanRun) { const q = johanRun.tick(dt, B); if (q) { johanRun = null; if (q === 'done') johanCue = null; } else if (johanRun.ph === 'talk' || johanRun.ph === 'come') veh.cruise.on = false; }
       if (!R.prep && R.t > 3 && villaBound() && (R.beat = (R.beat | 0) + 1) % 3 === 0) R.prep = !(hoekhuis().prep() || net(true)); // on his way to the house: its neighbourhood and the neighbours, a piece every third frame, so there is nothing left to wait for when he gets there
       bananas(dt); if (rantT > 0 && (rantT -= dt) <= 0) rantEl.style.display = 'none';
       if (R.kpo && R.kp) pol.state.push = R.kp.carried ? KAPING_PUSH : 0; else if (R.gv) pol.state.push = R.gv.V.n ? GOUD.push : 0;
@@ -1054,5 +1055,5 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     hud(); btnState();
   }
   const prebuild = () => { if (!strip) buildStrip(); ringPol(); }; // (2026-12-09) build both snelwegen at a quiet moment, so no trip has to wait behind a card (js/naad.js)
-  return { get hoek() { return hoek; }, get gv() { return R.gv; }, _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, roadDir, lanePath, _net: net, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
+  return { get hoek() { return hoek; }, get gv() { return R.gv; }, get johan() { return johanRun; }, _toStrip: () => { if (R.active && R.phase === "aring") { if (rw) rw.stop(); enterRing(); return true; } return false; }, /* (debug) skip the ring lap: onto the trip's last stretch */ get kaping() { return R.active && R.phase === 'aring' ? kpRun().debug : null; }, get ringpol() { return rp; }, trigger: (why, o) => pol.trigger(why, polInfo(), o), /* (debug) */ reanchored: () => { R.gl = ''; R.gt = 0; }, prebuild, built: () => !!rw && !!strip, ring: () => rw, _air: () => ({ asking: R.asking, vis: !!(sch && sch.on), phase: R.phase, over: R.over, dlg: state.inDialogue, kr: R.kr, sch }), _flying: flying, RAMP: { XC, ZJ, ZJN, UP, TURN_X, RX0, RZS, RZN, EXIT0: X0 + EXIT0, DECKA, DECKB, FEDGE, SEDGE, PROF_S, PROF_N, at: (n, s) => rampAt(n ? RAMP_N : RAMP_S, s), L: [RAMP_S.L, RAMP_N.L] }, roadDir, lanePath, _net: net, groundAt, pol, traffic: cars, honked, cams, start, stop, update, crash, giveUp, get active() { return R.active; }, get phase() { return R.phase; }, get run() { return R; }, vehicle: () => veh, X0, Z0, LEN, PAR, PARK, ROUTES };
 }
