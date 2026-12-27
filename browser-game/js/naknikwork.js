@@ -281,7 +281,7 @@ export function createNaknikWork(deps) {
     if (Ln.haulA && Ln.haulB) lk.push('l-haul');
     const truck = !!(Ln.truckA && Ln.truckB), post = postOf(n); // a goods truck is in (js/goederen.js): the pallets come first
     if (post) { // at the line: his own part of it; nothing to do there, then whatever keeps it going; and the truck if there is hardly anyone else
-      const own = { tip: ['l-vat'], feed: ['l-feed', 'l-pack'], stack: ['l-belt', 'l-pack'] }[post.role].filter((k) => lk.includes(k)), idle = (W.idle | 0) >= 4 ? lk.filter((k) => k !== 'l-haul') : [];
+      const own = { tip: ['l-vat'], tip2: ['l-vat'], feed: ['l-feed', 'l-pack'], stack: ['l-belt', 'l-pack'] }[post.role].filter((k) => lk.includes(k)), idle = (W.idle | 0) >= 4 ? lk.filter((k) => k !== 'l-haul') : [];
       const others = truck ? deps.list().filter((m) => m.visible && !posts.has(m) && hauls(m)).length : 9, mine = others < 2 || (others < 4 && post.role === 'stack') ? ['l-truck'] : own.length ? own.slice(0, 1) : idle;
       if (!mine.length) { W.idle = (W.idle | 0) + 1; return false; } lk.length = 0; lk.push(...mine);
     } else if (posts.size) { // the line has its own men: the others keep out of their way, and haul

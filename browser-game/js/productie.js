@@ -7,6 +7,7 @@
 // The economy still does the real mixing overnight (economy.js mix()); this is the same batch, shown through the day:
 // state.prod {day, vat, sc, out, mix, belt, eddy, pep} counts today's kilos through each step, up to what tonight's mix will make.
 // Eddy tipping a vat himself adds HELP_KG to tonight's batch (at most HELP_MAX a day); stacking bags cheers the crew up.
+import { TOWER_AT, LIJN2_AT } from './loods.js';
 import { PLACE_KG, GRADES } from './economy.js';
 
 let MX = -2.4, MZ = -15.5; // the mixer (in the shed; it moves into De Hal once that is built)
@@ -53,11 +54,12 @@ export function createProductie(deps) {
   const skXp = (n, why) => { if (deps.xp) deps.xp('mengen', n, why); };
   const helpKg = () => { const p = state.prod; return p && p.day === day() ? Math.min(helpMax(), (+p.eddy || 0) * HELP_KG) : 0; };
   const have = (id) => GRADES.reduce((a, g) => a + econ.stockOf(id, g.id), 0);
-  function target() { // tonight's batch in kg: what the crew (and Eddy) can make from what's on the pallets
-    const e = econ.ensure(), b = blend(e.order); if (!b.mix || !state.table) return 0;
-    let kg = econ.dayKg(); for (const [id, w] of Object.entries(b.mix)) kg = Math.min(kg, Math.floor(have(id) * 10 / w));
-    return Math.max(0, kg);
+  let tgt = 0, tgtAt = -1e9, tgtDay = 0;
+  function target() { // tonight's batch in kg: what the crew (and Eddy) can make from what's on the pallets, all of tonight's blends together
+    if (!state.table) return 0; const t = performance.now(); if (t - tgtAt < 400 && tgtDay === day()) return tgt; // asked every frame, and by the orders it adds up all the clients
+    tgtAt = t; tgtDay = day(); return (tgt = Math.max(0, econ.mixPlan(econ.dayKg()).reduce((a, [, kg]) => a + kg, 0)));
   }
+  const tonightNeeds = () => [...new Set(econ.chosen().flatMap((b) => Object.keys(b.mix || {})))]; // the spices of tonight's blends
   const tier = () => (loods.has('menger3') ? 3 : loods.has('menger2') ? 2 : loods.has('menger1') ? 1 : 0);
   const machine = () => loods.has('inpak');
 
@@ -224,10 +226,10 @@ export function createProductie(deps) {
   { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.42), lam({ map: deps.signTex([{ t: 'OPSLAG · 10 PALLETS', size: 34 }], '#f2b21a', '#1a1a1a', 512, 144) })); s.position.set(0.82, 2.9, -12.4); s.rotation.y = -Math.PI / 2; marks.add(s); }
 
   // today's bags, first the one blend of tonight's plan, then the other
-  const madeIds = (n) => { const out = []; for (const [bl, kg] of econ.mixPlan(econ.dayKg())) for (let k = 0; k < Math.round(kg / BAG_KG) && out.length < n; k++) out.push(bl.id); return out; };
+  const madeIds = (n) => { const out = []; for (const [bl, kg] of econ.mixSeq(econ.dayKg())) for (let k = 0; k < Math.round(kg / BAG_KG) && out.length < n; k++) out.push(bl.id); return out; };
   let sig = '';
   function layout() { // which pallet place holds what: vaten from the north end, blue bags from the door end, overflow in De Hal
-    const e = econ.ensure(), p = P(), b = blend(e.order), need = b.mix ? Object.keys(b.mix) : [];
+    const e = econ.ensure(), p = P(), b = blend(e.order), need = tonightNeeds();
     const raw = {}; for (const [k, kg] of Object.entries(e.stock)) { const id = k.split(':')[0]; raw[id] = (raw[id] || 0) + kg; }
     const ids = Object.keys(raw).sort((a, c) => (need.includes(a) ? 1 : 0) - (need.includes(c) ? 1 : 0) || a.localeCompare(c)); // tonight's spices last: they are taken first
     let vats = []; for (const id of ids) for (let k = 0; k < Math.ceil(raw[id] / VAT_KG - 0.01); k++) vats.push(id);
@@ -347,8 +349,21 @@ export function createProductie(deps) {
     box(0.08, 0.08, 0.03, mt(0x40ff60, { emissive: 0x20a030 }), 0.66, 1.66, 0.7, g, false); box(0.08, 0.08, 0.03, mt(0xc2412d), 0.66, 1.52, 0.7, g, false);
     cyl(0.12, 0.09, 0.3, steel, -1.0, 0.55, 0, g, 8); // the discharge spout on the west end: the scoop place
   }
-  { // tier 3, De Reuzenmenger: a tall stainless vessel on legs, a screw conveyor from a low hopper up to the lid, a ladder, a porthole
-    const g = mixers[3];
+  // one mesh per kind of material instead of forty boxes and tubes (the tablet draws the hall): colours go into the corners, signs, turning parts and gauges stay loose
+  function bake(g, keep = []) {
+    g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), by = new Map(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), mm = new THREE.Matrix4();
+    g.traverse((o) => { if (!o.isMesh || keep.includes(o) || Array.isArray(o.material) || o.material.map || o.material.transparent) return; const m = o.material, e = m.emissive ? m.emissive.getHex() : 0, k = `${m.type}${m.shininess || 0}/${e}/${m.side}`; if (!by.has(k)) by.set(k, []); by.get(k).push(o); });
+    for (const L of by.values()) {
+      if (L.length < 2) continue; const pos = [], nor = [], col = [];
+      for (const o of L) { const q = o.geometry, ix = q.index, P = q.attributes.position, N = q.attributes.normal, c = o.material.color; mm.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(mm);
+        for (let i = 0, n = ix ? ix.count : P.count; i < n; i++) { const j = ix ? ix.getX(i) : i; v.fromBufferAttribute(P, j).applyMatrix4(mm); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, j).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
+        o.parent.remove(o); }
+      const q = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', col]]) q.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), 3));
+      const mat = L[0].material.clone(); mat.color.setHex(0xffffff); mat.vertexColors = true; const me = new THREE.Mesh(q, mat); me.castShadow = me.receiveShadow = true; g.add(me);
+    }
+    return g;
+  }
+  const reuzenmenger = (g, name) => { // tier 3, De Reuzenmenger: a tall stainless vessel on legs, a screw conveyor from a low hopper up to the lid, a ladder, a porthole
     for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; box(0.14, 1.0, 0.14, steel, Math.cos(a) * 1.0, 0.5, Math.sin(a) * 1.0, g); }
     cyl(1.15, 0.3, 0.6, steel, 0, 0.75, 0, g, 22); const v = cyl(1.15, 1.15, 1.9, steel, 0, 2.0, 0, g, 22); v.castShadow = true; cyl(0.5, 1.15, 0.3, steel, 0, 3.1, 0, g, 22);
     for (const y of [1.25, 2.0, 2.75]) { const h = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.03, 6, 30), mt(0x8a9098)); h.rotation.x = Math.PI / 2; h.position.y = y; g.add(h); }
@@ -361,7 +376,39 @@ export function createProductie(deps) {
     // ladder on the west side
     for (const z of [-0.2, 0.2]) box(0.04, 3.0, 0.04, mt(0xf2b21a), -1.21, 1.5, z, g, false); for (let y = 0.3; y < 3.0; y += 0.3) box(0.03, 0.03, 0.4, mt(0xf2b21a), -1.21, y, 0, g, false);
     box(0.44, 0.7, 0.14, mt(0xf2ead8), 0.95, 1.3, 0.85, g).rotation.y = 0.85; gauges.push(box(0.07, 0.5, 0.02, mt(0xe8862a, { emissive: 0x803000 }), 0.92, 1.3, 0.95, g, false)); gauges[gauges.length - 1].rotation.y = 0.85;
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.34), lam({ map: deps.signTex([{ t: 'DE REUZENMENGER', size: 40 }], '#1a2f6a', '#f6f0e0', 512, 116) })); sg.position.set(0, 2.55, 1.17); g.add(sg);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.34), lam({ map: deps.signTex([{ t: name, size: 40 }], '#1a2f6a', '#f6f0e0', 512, 116) })); sg.position.set(0, 2.55, 1.17); g.add(sg);
+    return bake(g, [fan, port, gauges[gauges.length - 1]]);
+  };
+  reuzenmenger(mixers[3], 'DE REUZENMENGER');
+  // ---- the late game (js/loods.js 'doseer' and 'lijn2'): De Doseertoren and the second Reuzenmenger, in De Overkapping next to the line
+  const TW = { x: HX + TOWER_AT[0], z: HZ + TOWER_AT[1] }, M2 = { x: HX + LIJN2_AT[0], z: HZ + LIJN2_AT[1] };
+  const mix2 = new THREE.Group(); mix2.position.set(M2.x, 0, M2.z); mix2.visible = false; scene.add(mix2); reuzenmenger(mix2, 'REUZENMENGER 2');
+  const mix2Sol = solid(M2.x - 1.25, M2.x + 1.25, M2.z - 1.25, M2.z + 1.25); mix2Sol.off = true;
+  const tower = new THREE.Group(); tower.position.set(TW.x, 0, TW.z); tower.visible = false; scene.add(tower);
+  const towerSol = solid(TW.x - 0.95, TW.x + 0.95, TW.z - 0.95, TW.z + 1.55); towerSol.off = true;
+  const scrCv = document.createElement('canvas'); scrCv.width = 320; scrCv.height = 200; const scrTex = new THREE.CanvasTexture(scrCv); scrTex.colorSpace = THREE.SRGBColorSpace;
+  { const g = tower, blue = mt(0x2a5aa8), yel = mt(0xf2b21a), pale = mt(0xa8aeb4);
+    for (const x of [-0.85, 0.85]) for (const z of [-0.85, 0.85]) box(0.12, 4.0, 0.12, blue, x, 2.0, z, g);
+    for (const y of [2.0, 3.95]) { for (const z of [-0.85, 0.85]) box(1.7, 0.12, 0.1, blue, 0, y, z, g, false); for (const x of [-0.85, 0.85]) box(0.1, 0.12, 1.7, blue, x, y, 0, g, false); }
+    for (const [x, z, c] of [[-0.42, -0.42, ING_COL.paprika], [0.42, -0.42, ING_COL.komijn], [-0.42, 0.42, ING_COL.kurkuma], [0.42, 0.42, ING_COL.knoflook]]) { // the silos, a band in the colour of their spice
+      cyl(0.38, 0.38, 1.35, steel, x, 3.2, z, g, 16); cyl(0.38, 0.1, 0.5, steel, x, 2.28, z, g, 16); cyl(0.392, 0.392, 0.34, mt(c), x, 3.3, z, g, 16); cyl(0.12, 0.38, 0.16, pale, x, 3.95, z, g, 16); }
+    cyl(0.72, 0.2, 0.75, steel, 0, 1.55, 0, g, 4).rotation.y = Math.PI / 4; box(1.2, 0.08, 1.2, pale, 0, 1.96, 0, g, false); // the weighing hopper under them, hung on its load cells
+    for (const x of [-0.62, 0.62]) box(0.1, 0.3, 0.1, yel, x, 1.86, 0, g, false);
+    cyl(0.16, 0.16, 0.3, pale, 0, 1.05, 0, g, 10); box(0.7, 0.55, 0.7, mt(0x2a6a3a), 0, 0.6, 0, g); box(1.9, 0.1, 1.9, dark, 0, 0.05, 0, g, false); // the valve, the blower that sends it to the mixers
+    box(1.84, 1.18, 0.1, mt(0x1a1c20), 0, 1.2, 1.2, g).rotation.x = -0.85; for (const x of [-0.7, 0.7]) box(0.1, 1.1, 0.1, blue, x, 0.55, 1.2, g); // the console, leaning back so it reads from above
+    for (const z of [-0.2, 0.2]) box(0.04, 3.9, 0.04, yel, 0.99, 1.95, z, g, false); for (let y = 0.3; y < 3.9; y += 0.32) box(0.03, 0.03, 0.4, yel, 0.99, y, 0, g, false); // a ladder
+    bake(g);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 1.075), new THREE.MeshBasicMaterial({ map: scrTex })); sc.position.set(0, 1.2 + 0.06 * Math.sin(0.85), 1.2 + 0.06 * Math.cos(0.85)); sc.rotation.x = -0.85; g.add(sc);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.34), lam({ map: deps.signTex([{ t: 'DE DOSEERTOREN', size: 40 }], '#1a2f6a', '#f6f0e0', 512, 104) })); sg.position.set(0, 2.24, 0.92); g.add(sg); }
+  // the blow pipe from the tower's top to each mixer's lid: one tube, stretched to wherever the mixer stands
+  const pipes = [0, 1].map(() => { const g = new THREE.Group(), m = mt(0xa8aeb4); g.visible = false; scene.add(g); g.userData.run = box(1, 0.14, 0.14, m, 0, 4.25, 0, g, false); g.userData.end = box(0.14, 0.7, 0.14, m, 0, 3.95, 0, g, false); return g; });
+  function layPipe(g, x, z) { const dx = x - TW.x, dz = z - TW.z, l = Math.hypot(dx, dz); g.position.set((x + TW.x) / 2, 0, (z + TW.z) / 2); g.rotation.y = -Math.atan2(dz, dx); g.userData.run.scale.x = l; g.userData.end.position.x = l / 2; }
+  let scrSig = '';
+  function drawScreen() { // what the tower weighs off tonight
+    const pl = econ.mixPlan(econ.dayKg()), max = Math.max(1, ...pl.map(([, kg]) => kg)), s = pl.map(([b, kg]) => b.id + kg).join(); if (s === scrSig) return; scrSig = s;
+    const g = scrCv.getContext('2d'), W = 320; g.fillStyle = '#08140c'; g.fillRect(0, 0, W, 200); g.fillStyle = '#123a1e'; g.fillRect(0, 0, W, 30); g.fillStyle = '#8af0a0'; g.font = '900 23px Arial'; g.textAlign = 'left'; g.fillText('VANNACHT', 10, 22); g.textAlign = 'right'; g.fillText(`${pl.reduce((a, [, kg]) => a + kg, 0)} KG`, W - 10, 22);
+    pl.forEach(([b, kg], i) => { const y = 38 + i * 40; g.fillStyle = BLEND_COL[b.id] || '#c8882a'; g.fillRect(10, y + 24, Math.max(3, (W - 20) * kg / max), 9); g.fillStyle = '#e8ffe8'; g.font = '800 23px Arial'; g.textAlign = 'left'; g.fillText(b.name, 10, y + 19, 205); g.textAlign = 'right'; g.fillText(`${kg} kg`, W - 10, y + 18); });
+    scrTex.needsUpdate = true;
   }
   const pourAt = () => { const t = TIER[tier()]; return t === TIER[2] ? { x: MX - 0.5, z: MZ + 1.55 } : t === TIER[3] ? { x: MX - 0.35, z: MZ + 2.35 } : { x: MX, z: MZ + t.rz + 0.5 }; };
   const scoopAt = () => { const t = TIER[tier()], sd = inHall() ? 1 : -1; return { x: MX + sd * (t.rx + (sd > 0 && tier() === 2 ? 1.0 : 0.5)), z: MZ + (tier() === 3 && sd < 0 ? 0.7 : 0.15) }; };
@@ -455,8 +502,8 @@ export function createProductie(deps) {
     for (const k of ['in', 'out']) { const j = st[k]; if (!j) continue; out.push({ k, t: `${k === 'in' ? 'In' : 'Uit'} ${hh(G.SLOTS[k][0])}: ${Math.round(j.kg)} kg`, done: j.st === 'done', here: j.st === 'here' ? Math.round(j.prog * 100) : -1 }); }
     const O = deps.orders && deps.orders(), c = O && O.count(); if (c && c.all) { const u = out.find((r) => r.k === 'out'), t = `Uit 16:00: ${c.done}/${c.all} klaar`; if (u) u.t = t; else out.push({ k: 'out', t, done: false, here: -1 }); } return out; }
   function drawBoard() {
-    const e = econ.ensure(), p = P(), T = target(), b = blend(e.order), n = econ.mixers(), isTv = tvOn(), rows = goodsRows();
-    const s = [isTv, e.order, T, Math.round(p.out * 2), econ.placesUsed(), econ.places(), n, helpKg(), JSON.stringify(rows), e.day].join();
+    const e = econ.ensure(), p = P(), T = target(), b = blend(e.order), n = econ.mixers(), isTv = tvOn(), rows = goodsRows(), more = econ.chosen().length > 2 ? econ.chosen().map((x) => x.name).join(' · ') : '';
+    const s = [isTv, more, e.order, T, Math.round(p.out * 2), econ.placesUsed(), econ.places(), n, helpKg(), JSON.stringify(rows), e.day].join();
     if (s === boardSig) return; boardSig = s; frame.visible = !isTv; tv.visible = isTv;
     const g = boardCv.getContext('2d'), W = 640, H = 256, done = Math.min(T, p.out), k = T ? done / T : 0, c = (v) => String(v).replace('.', ',');
     const status = T ? `${c(done)} / ${T} kg in blauwe zakken` : n || helpKg() ? 'Geen voorraad voor deze mix' : 'Nog geen Naknikim aan het werk';
@@ -479,7 +526,7 @@ export function createProductie(deps) {
       const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0e2a52'); bg.addColorStop(1, '#06162e'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
       const hd = g.createLinearGradient(0, 0, 0, 52); hd.addColorStop(0, '#5b9ae8'); hd.addColorStop(0.5, '#2a5aa8'); hd.addColorStop(1, '#1a3f86'); g.fillStyle = hd; g.fillRect(0, 0, W, 52); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, 0, W, 22);
       g.fillStyle = '#fff'; g.font = '900 30px Arial'; g.textAlign = 'left'; g.fillText("EDDY'S · BESTELLINGEN", 18, 37); g.textAlign = 'right'; g.font = '700 22px Arial'; g.fillText(`dag ${e.day}`, W - 18, 36);
-      g.textAlign = 'left'; g.fillStyle = '#ffd97a'; g.font = '900 32px Arial'; g.fillText(b.name, 18, 92);
+      g.textAlign = 'left'; g.fillStyle = '#ffd97a'; g.font = `900 ${more ? 26 : 32}px Arial`; g.fillText(more || b.name, 18, 92, W - 36);
       g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.roundRect(18, 104, W - 36, 36, 18); g.fill();
       if (k > 0) { const gr = g.createLinearGradient(0, 104, 0, 140); gr.addColorStop(0, '#9ef08a'); gr.addColorStop(0.5, '#3ac04a'); gr.addColorStop(1, '#22882e'); g.fillStyle = gr; g.beginPath(); g.roundRect(18, 104, Math.max(36, (W - 36) * k), 36, 18); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.roundRect(24, 107, Math.max(24, (W - 36) * k - 12), 12, 6); g.fill(); }
       g.fillStyle = '#fff'; g.font = '800 21px Arial'; g.textAlign = 'center'; g.fillText(status, W / 2, 129);
@@ -506,7 +553,7 @@ export function createProductie(deps) {
   function liftVat(sp) {
     const p = P(), t = topOf(sp); if (!t || !t.load.vats) return;
     if (p.eddy * HELP_KG >= helpMax()) return deps.toast('GENOEG GESJOUWD', `You tipped ${p.eddy} vaten today (+${comma(helpMax())} kg). The Naknikim do the rest; your back says thanks.`, 3);
-    const b = blend(econ.ensure().order), need = b.mix ? Object.keys(b.mix) : [];
+    const need = tonightNeeds();
     const id = t.load.vats.slice().reverse().find((v) => need.includes(v)) || t.load.vats[t.load.vats.length - 1];
     p.vat += VAT_KG; if (inHall()) p.feed = Math.max(0, (p.feed || 0) - 1); setHold({ kind: 'vat', id }); deps.beep(300, 0.08, 'triangle', 0.04); sig = ''; layout();
   }
@@ -538,14 +585,17 @@ export function createProductie(deps) {
   deps.addInteract({ pos: () => { if (!active() || !hold) return far; const s = standAt(hold.kind === 'zak' ? outSpot() : (nearSpot(inHall() ? FEED_SPOTS : SHED_SPOTS, 99) || SHED_SPOTS[0])); return V(s.x, s.z); }, r: 1.7, enabled: () => active() && !!hold && (hold.kind === 'zak' || Math.hypot(pourAt().x - player.position.x, pourAt().z - player.position.z) > 1.9),
     label: () => (hold.kind === 'zak' ? 'Stack the bag on the pallet' : 'Put the vat back'), act: () => { if (hold.kind === 'zak') stackBag(); else { P().vat = Math.max(0, P().vat - VAT_KG); if (inHall()) P().feed = (P().feed || 0) + 1; setHold(null); sig = ''; layout(); } } });
 
+  if (deps.openMeng) deps.addInteract({ pos: () => (tower.visible && active() && !hold ? V(TW.x, TW.z + 2.1) : far), r: 1.5, enabled: () => tower.visible && active() && !hold, label: () => `De Doseertoren · tonight's blends (${econ.chosen().length} of ${econ.mixMax()})`, act: () => deps.openMeng() });
+
   // ================================================================== what the Naknikim can do here (js/naknikwork.js)
   function stations() {
     if (!state.table) return [];
     const p = P(), T = target(), out = [], pa = pourAt(), sa = scoopAt(), t = TIER[tier()], hall = inHall(), area = hall ? 'hall' : 'shed', spots = hall ? FEED_SPOTS : SHED_SPOTS;
     if (p.vat < T - 0.01) for (const sp of vatSpots()) { const s = standAt(sp), top = topOf(sp);
       out.push({ key: `vat${spots.indexOf(sp)}`, prod: 'vat', carry: hall ? 'kar' : 'vat', kind: 'vat', area, far: true, x: s.x, z: s.z, fx: sp.x, fz: sp.z, h: top.level ? 'mid' : 'floor', grab: true,
-        onGrab: () => { const b = blend(econ.ensure().order), need = b.mix ? Object.keys(b.mix) : []; const vs = (top.load && top.load.vats) || []; /* another Naknik may have emptied this spot since the list was built */ carryVat = vs.slice().reverse().find((v) => need.includes(v)) || vs[vs.length - 1] || 'paprika'; P().vat += VAT_KG; if (hall) P().feed = Math.max(0, (P().feed || 0) - 1); sig = ''; return ING_COL[carryVat]; } }); }
+        onGrab: () => { const need = tonightNeeds(); const vs = (top.load && top.load.vats) || []; /* another Naknik may have emptied this spot since the list was built */ carryVat = vs.slice().reverse().find((v) => need.includes(v)) || vs[vs.length - 1] || 'paprika'; P().vat += VAT_KG; if (hall) P().feed = Math.max(0, (P().feed || 0) - 1); sig = ''; return ING_COL[carryVat]; } }); }
     out.push({ key: 'menger', prod: 'mixer', kind: 'machine', area, far: true, x: pa.x, z: pa.z, fx: pa.x, fz: pa.z - 1, h: 'pour', pour: true, ty: t.ty, onPour: () => { P().mix += VAT_KG; } });
+    if (mix2.visible) out.push({ key: 'menger2', prod: 'mixer', kind: 'machine', area, far: true, x: M2.x - 0.35, z: M2.z + 2.35, fx: M2.x - 0.35, fz: M2.z + 1.35, h: 'pour', pour: true, ty: TIER[3].ty, onPour: () => { P().mix += VAT_KG; } });
     if (p.mix >= BAG_KG && p.sc < T - 0.01) out.push({ key: 'schep', prod: 'scoop', carry: 'emmer', kind: 'machine', area, far: true, x: sa.x, z: sa.z, fx: MX, fz: sa.z, h: 'mid', grab: true, onGrab: (W) => { const q = P(), n = Math.max(1, Math.min(lot(), Math.floor(q.mix / BAG_KG))); W.lot = n; q.mix = Math.max(0, q.mix - BAG_KG * n); q.sc += BAG_KG * n; return 0xd0742a; } });
     if (machine()) {
       out.push({ key: 'trechter', prod: 'hopper', kind: 'machine', area, far: true, x: PX - 1.05, z: PZ + 0.55, fx: PX, fz: PZ + 0.55, h: 'pour', pour: true, ty: 1.1, onPour: (m) => { const W = m && m.userData.work, n = (W && W.lot) || 1; P().belt += n; let k = 0; for (const f of beltBags) if (f.t < 0 && !f.w && k < n) f.w = 0.01 + k++ * 0.9; } }); // they drop onto the belt one after the other
@@ -566,7 +616,7 @@ export function createProductie(deps) {
   function linePosts() {
     if (!state.table || !inHall() || !lineBusy() || deps.away()) return [];
     const p = pourAt(), f = standAt(FEED_SPOTS[0]), o = standAt(OUT_SPOT), m = machine();
-    return [{ role: 'tip', x: (p.x + f.x) / 2, z: (p.z + f.z) / 2 + 0.3, fx: MX, fz: MZ }, { role: 'feed', x: PX - 1.7, z: PZ + (m ? 1.0 : 0.6), fx: PX, fz: PZ }, { role: 'stack', x: o.x - 0.6, z: (o.z + PZ - 0.9) / 2, fx: PX, fz: PZ - 0.9 }];
+    return [{ role: 'tip', x: (p.x + f.x) / 2, z: (p.z + f.z) / 2 + 0.3, fx: MX, fz: MZ }, { role: 'feed', x: PX - 1.7, z: PZ + (m ? 1.0 : 0.6), fx: PX, fz: PZ }, { role: 'stack', x: o.x - 0.6, z: (o.z + PZ - 0.9) / 2, fx: PX, fz: PZ - 0.9 }, ...(mix2.visible ? [{ role: 'tip2', x: M2.x + 1.3, z: M2.z + 2.5, fx: M2.x, fz: M2.z }] : [])]; // the second mixer has its own man
   }
   const bagSpots = () => ALL_SPOTS.filter((sp) => sp !== OUT_SPOT && (inHall() ? sp.zone === 'uit' || sp.zone === 'hall' : sp.zone === 'shed')).filter((sp) => { const t = topOf(sp); return t && t.load.bags; });
   // where a Naknik gets the bags of a blend for an order: the pallets by the dock, any other floor pallet of it, the racking, the UIT place
@@ -577,9 +627,9 @@ export function createProductie(deps) {
     const n = loods.ensure().racks; if (inHall() && n > 1) { const f = loods.bays[1 + Math.floor(Math.random() * Math.min(n - 1, 5))].front; return { x: f.x, z: f.z + 1.3, fx: f.x, fz: f.z }; }
     const s = standAt(outSpot()), q = outSpot(); return { x: s.x, z: s.z, fx: q.x, fz: q.z };
   }
-  // bags a man moves in one go: one at the kuipmenger, up to four on a steekwagen when the batch runs into tonnes, or the line would never
+  // bags a man moves in one go: one at the kuipmenger, up to five on a steekwagen when the batch runs into tonnes, or the line would never
   // get through it in a day (late-game playtest 2026-12-26: 2.256 kg to do, 75 kg packed)
-  const lot = () => (machine() ? Math.max(1, Math.min(4, Math.ceil(target() / 800))) : 1);
+  const lot = () => (machine() ? Math.max(1, Math.min(5, Math.ceil(target() / 800))) : 1);
   const lineBusy = () => state.table && P().out < target() - 0.01;
 
   // ================================================================== per frame
@@ -591,7 +641,7 @@ export function createProductie(deps) {
     const p = P(), T = target(), made = Math.floor((p.out + 0.01) / BAG_KG);
     if (!jobs.feed && (p.feed || 0) <= 4 && spare > 0 && p.vat < T - 0.01) {
       const from = loods.rackPick ? loods.rackPick() : null, sp = FEED_SPOTS[(p.feed || 0) > 0 ? 1 : 0], add = () => { const q = P(); q.feed = (q.feed || 0) + Math.min(4, spare); sig = ''; jobs.feed = 0; jobs.feedWait = 0; };
-      const b = blend(econ.ensure().order), need = b.mix ? Object.keys(b.mix) : [];
+      const need = tonightNeeds();
       if (from && loods.forkJob({ from, to: sp.stop, col: ING_COL[need[0]] ?? 0xc2412d, onDrop: add, onAbort: () => { jobs.feed = 0; } })) jobs.feed = 1;
       else if ((jobs.feedWait += 1) > 7) add();
     }
@@ -601,17 +651,17 @@ export function createProductie(deps) {
       else if ((jobs.outWait += 1) > 7) { go(); jobs.outWait = 0; }
     }
   }
-  let slow = 0, shown = -1, wasTable = null, wasMach = null, wasHall = null, run = 0;
+  let slow = 0, shown = -1, wasTable = null, wasMach = null, wasHall = null, wasLate = '', run = 0;
   // ---- Inrichten (js/inrichten.js): the mixer and the packing stand where Eddy puts them
   // these move (into De Hal, or wherever Eddy puts them): js/main.js whCull must not file them under the shed's interior
-  for (const o of [...mixers, table, mach, dustMix, dustPack, hazard, hood, board, chains]) o.userData.mobile = true;
+  for (const o of [...mixers, table, mach, dustMix, dustPack, hazard, hood, board, chains, mix2, tower, ...pipes]) o.userData.mobile = true;
   function setSite(room, o) { Object.assign(SITE[room], o); wasTable = null; update(0); }
   const footprint = () => { const t = TIER[tier()]; return { mixer: [-t.rx, t.rx, -t.rz, t.rz], pack: machine() ? [-0.55, 0.5, -1.15, 1.0] : [-0.5, 0.5, -0.85, 0.85] }; };
   const standPts = () => ({ mixer: [pourAt(), scoopAt()], pack: machine() ? [{ x: PX - 1.05, z: PZ + 0.55 }, { x: PX - 0.95, z: PZ - 0.9 }] : [{ x: PX - 0.95, z: PZ }] });
   function update(dt) {
-    const on = !!state.table, tr = tier(), mc = machine(), hl = inHall();
-    if (on !== wasTable || tr !== shown || mc !== wasMach || hl !== wasHall) {
-      wasTable = on; shown = tr; wasMach = mc; wasHall = hl;
+    const on = !!state.table, tr = tier(), mc = machine(), hl = inHall(), tw = on && hl && loods.has('doseer'), l2 = tw && loods.has('lijn2'), late = `${tw}${l2}`;
+    if (late !== wasLate || on !== wasTable || tr !== shown || mc !== wasMach || hl !== wasHall) {
+      wasLate = late; wasTable = on; shown = tr; wasMach = mc; wasHall = hl;
       const S = SITE[hl ? 'hall' : 'shed']; MX = S.mx; MZ = S.mz; PX = S.px; PZ = S.pz; // the line stands in the shed, or on the hall floor
       mixers.forEach((g, i) => { g.position.set(MX, 0, MZ); setSol(mixSol[i], MX - TIER[i].rx, MX + TIER[i].rx, MZ - TIER[i].rz, MZ + TIER[i].rz); });
       table.position.set(PX, 0, PZ); mach.position.set(PX, 0, PZ); setSol(packSol, PX - 0.5, PX + 0.5, PZ - 0.85, PZ + 0.85); setSol(machSol, PX - 0.55, PX + 0.5, PZ - 1.15, PZ + 1.0); sig = '';
@@ -619,11 +669,12 @@ export function createProductie(deps) {
       dustMix.visible = dustPack.visible = hazard.visible = hood.visible = on; { const o = HOOD_AT[tr]; hood.position.set(MX + o[0], 0, MZ + o[1]); hood.scale.y = hl ? 0.94 : 1; } // the hood hangs over the feed point of this tier
       dustMix.position.set(MX, 0.05, MZ + 0.5); dustPack.position.set(PX - 0.4, 0.051, PZ); hazard.position.set(MX, 0.048, MZ); hazard.scale.set(TIER[tr].rx * 2 + 0.7, TIER[tr].rz * 2 + 0.7, 1);
       hallDress.visible = hl; hallDressSol.forEach((x) => { x.off = !hl; }); shedDress.visible = on; shedDressSol.off = !on;
+      tower.visible = tw; towerSol.off = !tw; mix2.visible = l2; mix2Sol.off = !l2; pipes[0].visible = tw; pipes[1].visible = l2; if (tw) layPipe(pipes[0], MX, MZ); if (l2) layPipe(pipes[1], M2.x, M2.z);
       table.visible = on && !mc; packSol.off = !(on && !mc); mach.visible = on && mc; machSol.off = !(on && mc); board.visible = on;
       board.position.set(...BOARD[hl ? 'hall' : 'shed']); board.scale.setScalar(hl ? 0.8 : 1); chains.position.set(board.position.x, 0, board.position.z - 0.02); chains.visible = on && hl;
     }
     if (deps.away()) { if (hold) setHold(null); return; }
-    slow -= dt; if (slow <= 0) { slow = 0.4; layout(); if (on) drawBoard(); const o = econ.ensure().order; tableBags.forEach((b) => b.userData.set(o)); beltBags.forEach((x) => x.b.userData.set(o)); }
+    slow -= dt; if (slow <= 0) { slow = 0.4; layout(); if (on) drawBoard(); if (tw) drawScreen(); const o = econ.ensure().order; tableBags.forEach((b) => b.userData.set(o)); beltBags.forEach((x) => x.b.userData.set(o)); }
     if (!on) return;
     if (hl) logistics(dt);
     const p = P(), busy = (econ.mixers() > 0 && lineBusy()) || p.mix > 0.1;

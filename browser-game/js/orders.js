@@ -51,7 +51,7 @@ export function createOrders(deps) {
   function there() {
     const e = econ.ensure(), out = {}; for (const id of Object.keys(e.blends || {})) out[id] = Math.floor(econ.blendOf(id).kg);
     const T = prod.target(), p = prod.state(), k = T > 0 ? Math.min(1, Math.max((p.out || 0) / T, (deps.hour() - OPEN) / 9)) : 0; let kg = Math.max(0, T * k);
-    if (deps.naknik() > 0) for (const [b, n] of econ.mixPlan(econ.dayKg())) { const t = Math.min(n, kg); kg -= t; if (t > 0) out[b.id] = (out[b.id] || 0) + t; }
+    if (deps.naknik() > 0) for (const [b, n] of econ.mixSeq(econ.dayKg())) { const t = Math.min(n, kg); kg -= t; if (t > 0) out[b.id] = (out[b.id] || 0) + t; }
     return out;
   }
   const planned = () => new Set(deps.naknik() > 0 ? econ.mixPlan(econ.dayKg()).filter(([, kg]) => kg > 0).map(([b]) => b.id) : []);
