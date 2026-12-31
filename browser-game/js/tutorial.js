@@ -79,7 +79,7 @@ export function createTutorial(d) {
   const shookiTip = () => ({
     beurs: 'The Kruidenbeurs, bro. On the PC at the back. Prices move every market day, buy low. What you order comes in two days.',
     meng: 'Now the Mengkamer. Your Naknik mixes a hundred kilo a night. Kip Shoarma is already picked.',
-    raid: 'Time to work. The Oofmobiel is out front. Spekbuurt, Lampas butcher, a whole crew inside. Sneak up behind them, bro, E for a takedown. Go.',
+    raid: 'Time to work. The Oofmobiel is out front. Spekbuurt, Lampas butcher, part of the crew inside. Sneak up behind them, bro, E for a takedown. Go.',
     rapport: 'The Dagrapport, bro. On the PC. See who paid you.',
     crew: 'You need more hands, bro. The Uitzendbureau, on the PC. Hire a second Naknik.',
     jobs: 'Klusbord! I put jobs there. Every day, new ones.',

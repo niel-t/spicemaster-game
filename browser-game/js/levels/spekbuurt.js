@@ -129,6 +129,7 @@ export default {
   start: [10, -1.4],             // world: where Eddy stands after the drive in (and on a restart)
   bounds: [0.3, W - 0.3, -H, 10], // world: x0, x1, z0, z1
   validateFrom: [10.5, 22.5],    // cell: the pavement by the van
+  tour: [1, 2, 5, 6, 10, 13],     // who is in during Shooki's tour, with Kees (js/mission.js tourCrowd)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss, extra ({ wave: 1 }: the backup car)
     [4, 13, 'machete', 0, 'shop'], [7.5, 15.5, 'makarov', -Math.PI / 2, 'shop'],                           // the slager watches the meter; a regular
     [4.5, 5, 'bat', Math.PI / 2, 'koelcel'], [8, 7, 'makarov', -Math.PI / 2, 'koelcel'], [2, 9.5, 'knife', 0, 'koelcel'], // the cold-room ambush

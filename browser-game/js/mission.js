@@ -2068,18 +2068,21 @@ export function initMission(ctx) {
     return v;
   }
   function takedownTarget() {
-    if (!HEIST || HS.loud || P.dead || !M.active || ARR) return null;
+    if ((HEIST ? HS.loud : DEF || VISIT || R.cleared || R.results) || P.dead || !M.active || ARR) return null; // a raid too (playtest 2026-12-31 #1: Shooki taught it for the first raid, where it did nothing)
     const pp = player.position;
-    for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.down > 0 || f.state === 'chase' || f.type || !e.visible) continue;
+    for (const e of enemies) { const f = e.userData.foe; if (!f.alive || f.down > 0 || f.state === 'chase' || f.type || !e.visible || (f.boss && !HEIST)) continue; // a raid's boss is too big for it
       const dx = pp.x - e.position.x, dz = pp.z - e.position.z, d = Math.hypot(dx, dz); if (d > 1.5 + 0.6 * sk('slReach')) continue;
       if (Math.abs(angDiff(e.rotation.y, Math.atan2(dx, dz))) > 1.75 - 0.45 * sk('slReach') || (f.argue && f.state === 'idle')) return e; }
     return null;
   }
   function knockOut(e) {
-    const f = e.userData.foe, u = e.userData; if (!f.alive) return;
+    const f = e.userData.foe, u = e.userData, w = f.weapon; if (!f.alive) return;
+    if (!HEIST && f.shield) dropShield(e, [0, 0]);
     f.alive = false; f.ko = true; f.body = false; f.vx = f.vz = 0; f.laser.visible = f.glint.visible = false; setFoeWeapon(e, null); poseDown(e, 1);
     say(u.bubble, 'Zzz...', '#9fb0d8'); popup(e.position, 'SLAAPGREEP', '#9fb0d8', true); beep(220, 0.06, 'triangle', 0.04); beep(140, 0.12, 'sine', 0.03);
-    HS.kos++; R.score += 150; P.fireT = 0.5; skXp('sluipen', 6, 'Slaapgreep.');
+    P.fireT = 0.5; skXp('sluipen', 6, 'Slaapgreep.');
+    if (HEIST) { HS.kos++; R.score += 150; }
+    else { if (w) dropItem(w, e.position, 0, 0); R.kills++; if (!f.saw) R.unseen++; addKillScore(e, 'ko', !f.saw); floorLeft(e); } // a raid: he counts like any other, his weapon lies beside him, and nobody heard a thing
     if (HS.fixer === e) HS.fixer = null;
   }
   let snLast = null;
@@ -2160,6 +2163,12 @@ export function initMission(ctx) {
   // do); fewer kills also means a lower score and so less pay. Seeded per joint, so a restart gives the same floor.
   const DAY_BUSY = new Set(['kurkumaloods', 'paprikapakhuis', 'peperhaven', 'kaneelsilos', 'kardemomdok', 'komijnkade', 'kruidnagelkade', 'nootmuskade', 'saffraanpier', 'smokkelsloot', 'containerchaos', 'mayonaisemarkt', 'zaatarmarkt', 'dadelplein', 'avocadoakkers', 'quinoaplantage', 'speltpolder', 'glutenvrijegaarde']);
   let TOD = null, CROWD = null;
+  // Shooki's tour, the very first raid: one or two in each room (the level's own `tour` list) and no backup car, whatever the hour.
+  // The quiet hours left five of the nine together in the prep room: harder than the second joint (playtest 2026-12-31 #2)
+  function tourCrowd() {
+    const off = new Set(enemies.map((e, i) => i).filter((i) => !LV.tour.includes(i) && !enemies[i].userData.foe.boss));
+    return { k: 0.5, off, tour: true, day: true, note: `<b>Delivery morning</b>: half the ${LV.factionName || 'Lampas'} crew is out on the road.` };
+  }
   function rollCrowd(id, td) {
     const day = (LV.busy || (DAY_BUSY.has(id) ? 'day' : 'night')) === 'day', k = day ? 1 - 0.4 * td.n : 0.6 + 0.4 * td.n, r = rng32(hashStr(id + '#drukte'));
     const pool = enemies.map((e, i) => i).filter((i) => { const f = enemies[i].userData.foe; return !f.boss && !f.type && !f.wave && (!REMIX || REMIX.keep.has(i)); });
@@ -2207,7 +2216,7 @@ export function initMission(ctx) {
       let [x, z, r, w] = f.spawn, off = done || !!VISIT;
       if (REMIX) { if (REMIX.place[i]) [x, z, r] = REMIX.place[i]; if (i in REMIX.weapons) w = REMIX.weapons[i]; off = !REMIX.keep.has(i); }
       if (CROWD && CROWD.off.has(i)) off = true; // the quiet hours: part of the crew is not in
-      if (f.wave && (HEIST || DEF)) off = true; // the backup car only comes to a raid
+      if (f.wave && (HEIST || DEF || (CROWD && CROWD.tour))) off = true; // the backup car only comes to a raid
       if (f.paraSkip && state.paravim && !REMIX) off = true;
       const pend = f.wave && !off; // backup: waits off-map until the alarm (waveTick brings it in)
       Object.assign(f, { alive: !off, down: 0, hp: (f.type ? FOE_TYPES[f.type].hp : f.boss ? 2 + (LV.foeHp || 1) - 1 : (LV.foeHp || 1)) + Math.min(2, state.ngp || 0) /* New Game+: tougher every round */ + (!f.boss && !VISIT && i % 4 === 1 && ctx.law && ctx.law('vest') < 0 ? 1 : 0) /* De Vestwet lost: one in four guards wears a vest */, dodgeT: 0, named: false, leanT: 0, flinch: 0, state: 'idle', react: 0, cd: 0, wind: 0, seeT: 99, path: null, pathT: 0, sx: 0, sz: 0, searchT: 0, turnT: Math.random() * 3, ta: r, vx: 0, vz: 0, vy: 0, y: 0, spin: 0, lkx: 0, lkz: 0, found: false, saw: false, wary: false, squint: 0, hold: 0, aiming: false, strT: 0, strD: 1, atkT: 0, body: false, mvx: 0, mvz: 0, headless: false, fountain: 0, smear: 0 });
@@ -2296,7 +2305,7 @@ export function initMission(ctx) {
       HEIST = opts.heist || null; DEF = opts.defend || null; VISIT = visit; JOINT = opts.joint || LV.joint || (ctx.joint ? ctx.joint(id) : null); ONFOOT = (!!opts.onFoot || !!VISIT) && !HEIST && !DEF; STREET = inStreet; outer.visible = !STREET;
       if (STREET) { STREET.p0 = player.position.clone(); STREET.r0 = player.rotation.y; } if (STREET) STREET.d = STREET.apply({ x0: OX, x1: OX + W, z0: Z0, z1: Math.max(LV.bounds[3], 0) + 2.5, door: { x: OX + LV.start[0], z: 0 } }); // walked up from the open world: no van pulling up
       REMIX = DEF || VISIT ? null : HEIST ? rollRemix({ seed: hashStr(`${id}#heist#${opts.heist.day || 0}`), mod: 'nacht' }) : opts.remix && ownsLevel(id) ? rollRemix(opts.remix) : null;
-      TOD = !HEIST && !DEF && ctx.tod ? ctx.tod() : null; CROWD = !VISIT && TOD && !(REMIX && REMIX.daily) && state.step === 'free' ? rollCrowd(id, TOD) : null;
+      TOD = !HEIST && !DEF && ctx.tod ? ctx.tod() : null; CROWD = !VISIT && TOD && !(REMIX && REMIX.daily) && state.step === 'free' ? (LV.tour && !HEIST && !REMIX && !ownsLevel(id) && ctx.tour && ctx.tour() ? tourCrowd() : rollCrowd(id, TOD)) : null;
       if (HEIST) { REMIX.loot = new Set(lootCrates.map((l, i) => i).slice(0, HEIST.lootN || 99)); // every crate is up for grabs
         if (HEIST.kind === 'kraak') { REMIX.place = {}; REMIX.weapons = {}; rounds(HEIST.alt ? LV.alt : null); REMIX.keep = new Set(enemies.map((e, i) => i).slice(0, HEIST.guards || 10)); if (HEIST.truck) REMIX.keep.delete(LV.dockGuard); if (HEIST.truck) START = () => L(LV.dockStart[0], LV.dockStart[1]); else START = () => new THREE.Vector3(OX + LV.start[0], 0, LV.start[1]); } // De Grote Kraak: every guard walks his own round, the stake decides how many
         if (HEIST.extra) for (const i of enemies.map((e, k) => k).filter((k) => !REMIX.keep.has(k)).slice(0, HEIST.extra)) REMIX.keep.add(i); // suspicion: more guards
@@ -2614,6 +2623,9 @@ export function initMission(ctx) {
     else if (heavyK && e.position.distanceTo(player.position) < 4.5) { slowmo(0.3, 0.35); punch(0.12); }
     if (f.type) { const FT = FOE_TYPES[f.type]; banner(FT.down[0], FT.down[1], 2.5); shake(0.6); FX.freeze = 0.15; slowmo(0.9, 0.2, true); punch(0.2); R.score += FT.score; }
     else if (f.boss) { skXp('vechten', 20, 'The boss is down.'); banner(LV.text.bossDown[0], LV.text.bossDown[1], 2.5); shake(0.6); FX.freeze = 0.15; slowmo(0.9, 0.2, true); punch(0.2); }
+    floorLeft(e);
+  }
+  function floorLeft(e) { // one man fewer: backup, the last one, the floor clear
     const left = alive().length, pend = wavePending();
     if (pend && left <= (LV.waveAt ?? 2)) callBackup(true);
     if (left === 1 && !pend && !R.lastOneShown) { R.lastOneShown = true; popup(alive()[0].position, 'LAST ONE', '#e8a33d', true); }
@@ -2794,6 +2806,7 @@ export function initMission(ctx) {
     if (R.results) { hideScreen(); R.results = false; fleeStart(); banner(ownedBan()[0], R.flee ? `Politie on its way: Oofmobiel within ${Math.round(R.flee.t)} s for +W ${R.flee.bonus}. Crates first, if you dare.` : ownedBan()[1], 3.5); return true; }
     { const dn = nearestDowned(); if (dn && !P.rl) { execute(dn); return true; } } // ACTIE on a floored Lampas: the execution (SLAAN does it too)
     if (HEIST && heistGrab()) return true;
+    { const e = HEIST ? null : takedownTarget(); if (e && !goldOn()) { knockOut(e); return true; } }
     if (goldOn()) return false; // no picking up a pistol with both hands full of gold
     for (const [i, l] of lootCrates.entries()) if (!l.taken && l.c.visible && Math.hypot(l.c.position.x - player.position.x, l.c.position.z - player.position.z) < CRATE_R) {
       l.taken = l.run = true; l.c.visible = l.glow.visible = false; state.loot = (state.loot || 0) + 1;
@@ -3261,7 +3274,7 @@ export function initMission(ctx) {
     const rage = f.rage > 0; if (rage) { f.rage -= dt; f.react -= dt; f.cd -= dt * 0.6; }
     if (mate && dist > 1.2) { /* arguing: blind and deaf past arm's length */ }
     else if (!P.dead && dist < Math.min(f.state === 'chase' ? 13 * (LV.see || 1) : HEIST && !HS.loud ? heistSight(e, f, ang) : NIGHT() ? nightSight(e, f, ang) : eyes(), sightCap)) {
-      const cone = f.state === 'chase' || dist < ((HEIST && !HS.loud) || NIGHT() ? 0.7 : 1.6) || Math.abs(angDiff(e.rotation.y, ang)) < (f.state === 'search' ? 1.3 : EASY.cone + (f.wary ? 0.35 : 0));
+      const cone = f.state === 'chase' || dist < (HEIST ? (HS.loud ? 1.6 : 0.7) : NIGHT() ? 0.7 : DEF ? 1.6 : LV.paravim ? 1.1 : 0.7) /* a raid was 1.6 all round: nobody could be crept up on */ || Math.abs(angDiff(e.rotation.y, ang)) < (f.state === 'search' ? 1.3 : EASY.cone + (f.wary ? 0.35 : 0));
       if (cone && los(e.position, pp)) see = true;
     }
     if (FT && FT.old && f.state !== 'chase') { // the night watchman: his eyes are 71 too. Step out of his torch within SQUINT seconds and it was nothing
