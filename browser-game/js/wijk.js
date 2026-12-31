@@ -15,7 +15,7 @@ import { tileMesh } from './tilesplit.js';
 import { SHADOW_GEO } from './richtex.js';
 import { makeBackdrop } from './wegzicht.js'; // (2026-12-09) the hazy skyline past the district's last houses
 import { SAND_SIGNS, buurtMoskee, buurthuis, FANCY_CARS, FANCY_PAINT } from './shoarma.js';
-import { createSurface, KR, zebra, zebraS } from './kruising.js'; import { gridOf } from './stadsplan.js'; import { createTrams } from './tram.js'; // (2026-12-25) real intersections, each town's own street measurements, and the trams of Oude Kaaswijk
+import { createSurface, KR, zebra, zebraS } from './kruising.js'; import { gridOf, KUST } from './stadsplan.js'; import { buildCoast } from './kaasveningen.js'; import { createTrams } from './tram.js'; // (2026-12-25) real intersections, each town's own street measurements, and the trams of Oude Kaaswijk
 import { laneNet, gridLanes, RING_R } from './rijstrook.js'; import { dressTown, dressPlein, CART_SIGN } from './cultuur.js'; // (2026-12-24) each quarter's own culture over the streets, on the facades and on the plein // De Zandwijk: the shoarmastraat and its buurtmoskee
 
 export const WIJKEN = {
@@ -214,7 +214,7 @@ export function createWijk(deps) {
     // a district is as long as its joints need: every joint gets a row of shops to itself (three rows a block, less the plein)
     const nB = Math.max(deps.low ? 3 : 4, Math.ceil((deps.joints(key).length + 1) / 3)), XS = Array.from({ length: nB + 1 }, (q, i) => i * 76), BLK = XS.slice(1).map((x, i) => [XS[i] + 6, x - 6]), XE = XS[XS.length - 1];
     const M = gridOf(key), { SZ, RW, PV, HZ, DW, tram: TR } = M, eN = (zs) => zs + M.bay; t.M = M; // eN: the north edge of the lanes, where the parking bays end
-    const RECT = { x0: -5.6, x1: XE + 5.6, z0: SZ[0] - RW - PV + 0.4, z1: SZ[SZ.length - 1] + RW + PV - 0.4 }; t.XS = XS;
+    const RECT = { x0: -5.6, x1: XE + 5.6, z0: SZ[0] - RW - PV + 0.4, z1: SZ[SZ.length - 1] + RW + PV - 0.4 }; t.XS = XS; const COAST = KUST[key] || null; if (COAST) RECT.z1 = COAST.end; // (the seaside of Den Kaas: js/kaasveningen.js)
     t.rect = { ...RECT, x0: XG - 8, ...(XS.length > 2 ? { z0: SA - RW - PV - 9.3 } : {}) }; t.vanAt = { x: XS[0] + KR.be + KR.bay / 2, z: SA + (M.bay - RW) / 2, w: true }; t.driveAt = { x: XS[0] - 9, z: SA + M.lanes[1] }; t.oprit = { x: XG + 18, z: SA - 3.5 }; if (!W.far) t.seam = { x: O.x + XG, z: O.z + SA, h: Math.PI / 2 }; /* (2026-12-09) the yellow patch is in the neck now: stop on it to pick where to go, or just drive on out */ /* (2026-12-07) the way out is the way in: the stadsroute to the A10 leaves from the west end (js/stadsplan.js, js/ringweg.js) */ t.lines = SZ.map((zs, i) => ({ x0: -4, x1: XE + 4, cx0: i ? 0 : -4, cx1: XE, lanes: M.lanes.map((q) => zs + q), walks: [zs - RW - 1.3, zs + RW + 1.5] }));
     const g = new THREE.Group(), K = deps.kit(), WH = 0xf4f2ec, X0 = XS[0] - 6, X1 = XE + 6, L = X1 - X0, ZN = SZ[SZ.length - 1];
     const cdeps = { THREE, scene, kit: deps.kit, low, solid: deps.solid, lam: deps.lam, signTex: deps.signTex }; // (js/cultuur.js)
@@ -231,7 +231,7 @@ export function createWijk(deps) {
       for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k);
       const p = new THREE.Mesh(geo, m); p.rotation.x = -Math.PI / 2; if (alongZ) p.rotation.z = Math.PI / 2; p.position.set(O.x + (x0 + x1) / 2, y, O.z + (z0 + z1) / 2); p.receiveShadow = true; g.add(p); return p; };
     const ground = W.ground ? deps.lam({ color: W.ground }) : deps.groundMat;
-    g.userData.ground = true; flat(XG, X1 + 60, SA - 42, ZN + 40, ground, 0); // (2026-12-09) not past the gate: west of it the snelweg network's own land lies (js/naad.js)
+    g.userData.ground = true; flat(XG, X1 + 60, SA - 42, COAST ? COAST.sea : ZN + 40, ground, 0); // (2026-12-09) not past the gate: west of it the snelweg network's own land lies (js/naad.js)
     // (2026-12-09, js/naad.js) de hals: the stadsroute's 2x2 road narrows into the first street over the 34 m from its gate (XG), with
     // pavements, kerbs and its double line; the snelweg network is laid down so its gate meets this end. Two walls keep the van on it.
     { const quad = (x0, a0, b0, x1, a1, b1, y, m) => { const geo = new THREE.BufferGeometry(), P = [x0, y, a0, x0, y, b0, x1, y, b1, x1, y, a1].map((v, i) => v + (i % 3 === 0 ? O.x : i % 3 === 2 ? O.z + SA : 0));
@@ -241,7 +241,7 @@ export function createWijk(deps) {
       for (const s of [-1, 1]) { const a = s * NECK, b = s * (NECK + 4.6), c = s * RW, d = s * (RW + PV); quad(XG, Math.min(a, b), Math.max(a, b), X0, Math.min(c, d), Math.max(c, d), 0.012, ST.paveN); // the pavement
         const len = Math.hypot(X0 - XG, NECK - RW), q = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 0.18), deps.kerbMat); q.position.set(O.x + (XG + X0) / 2, 0.08, O.z + SA + s * (NECK + RW) / 2 + s * 0.1); q.rotation.y = s * Math.atan2(NECK - RW, X0 - XG); q.receiveShadow = true; g.add(q); }
       const XL = X0 - 3; // the lines stop at the zebra
-      if (W.far) { flat(XG - 90, XG, SA - 42, ZN + 40, ground, 0); flat(XG - 60, XG, SA - NECK, SA + NECK, ST.road, 0.02); // nothing is stitched on here: the road runs on a little, with grass, trees and the blue A4 sign over it
+      if (W.far) { flat(XG - 90, XG, SA - 42, COAST ? COAST.sea : ZN + 40, ground, 0); flat(XG - 60, XG, SA - NECK, SA + NECK, ST.road, 0.02); // nothing is stitched on here: the road runs on a little, with grass, trees and the blue A4 sign over it
         for (const s of [-1, 1]) { K.box(60, 0.01, 0.12, WH, O.x + XG - 30, 0.032, O.z + SA + s * 0.22); K.box(60, 0.01, 0.14, WH, O.x + XG - 30, 0.032, O.z + SA + s * (NECK - 0.4)); K.box(60, 0.5, 0.12, 0xb8bcc0, O.x + XG - 30, 0.55, O.z + SA + s * (NECK + 0.9)); for (let x = XG - 58; x < XG; x += 7) { K.box(0.1, 0.8, 0.1, 0x8a8e94, O.x + x, 0.4, O.z + SA + s * (NECK + 1)); } K.cyl(0.14, 0.18, 6.4, 0x8a8e94, O.x + XG - 9, 3.2, O.z + SA + s * (NECK + 1.4), 8); for (let x = XG - 56; x < XG - 12; x += 15) deps.tree(O.x + x, O.z + SA + s * (NECK + 7), 1, K); }
         K.box(0.3, 0.3, NECK * 2 + 2.8, 0x8a8e94, O.x + XG - 9, 6.3, O.z + SA); const q = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.2), deps.lam({ map: deps.signTex([{ t: 'A4  Kaasland · Schiptagat', size: 44 }, { t: 'A10 · Kipkruidenkwartier', size: 34 }], '#14499a', '#ffffff', 512, 156) })); q.position.set(O.x + XG - 8.8, 5.1, O.z + SA - 3.4); q.rotation.y = Math.PI / 2; g.add(q); }
       if (TR) { const xs = XG + 12, L = XL - xs, at = (x, s) => s * 0.22 + (TR.bed[s < 0 ? 0 : 1] - s * 0.22) * (x - xs) / L; // (2026-12-25) the double line opens up to the tram bed, hatched in between
@@ -388,9 +388,9 @@ export function createWijk(deps) {
     { const rows = []; segs(X0, X1, GAP).forEach(([a, b]) => { if (!isStore(a)) rows.push([a, b, SA - HZ]); });
       for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { if (!isPlein(si, bi)) rows.push([a, b, SZ[si + 1] - HZ]); });
       rows.sort((p, q) => (p[0] + Math.max(0, p[2]) * 0.9) - (q[0] + Math.max(0, q[2]) * 0.9));
-      const free = rows.slice(rows.length > jl.length ? 1 : 0); // (the first row is right at the afrit: too easy)
-      jl.forEach((j, n) => { j.size = deps.jointSize ? deps.jointSize(j.id) : null; j.n = n;
-        const want = Math.floor(n * free.length / Math.max(1, jl.length)), ok = (r) => r && !r.used && j.size && r[1] - r[0] >= j.size.W;
+      const js = COAST ? jl.filter((j) => !COAST.doors[j.id]).sort((a, b) => (COAST.street[b.id] != null) - (COAST.street[a.id] != null)) : jl, free = rows.slice(rows.length > js.length ? 1 : 0); // (the first row is right at the afrit: too easy)
+      js.forEach((j, n) => { j.size = deps.jointSize ? deps.jointSize(j.id) : null; j.n = n; /* (the same choice as js/stadsplan.js townDoors) */
+        const st = COAST ? COAST.street[j.id] : null, want = Math.floor(n * free.length / Math.max(1, js.length)), ok = (r) => r && !r.used && j.size && r[1] - r[0] >= j.size.W && (st == null || r[2] === SZ[st] - HZ);
         let r = null; for (let d = 0; d < free.length && !r; d++) r = ok(free[want + d]) ? free[want + d] : ok(free[want - d]) ? free[want - d] : null;
         if (r) { r.used = true; jrow.set(r[0] + '|' + r[2], j); t.fit = (t.fit || 0) + 1; } else loose.push(j); }); }
     const jointBlock = (j, r0, zc, seed) => { const S = j.size, o2 = { color: JCOL[j.n % JCOL.length], brick: true, mi: j.n + W.seed, ...(W.flats ? { flat: true } : {}) };
@@ -402,7 +402,9 @@ export function createWijk(deps) {
     segs(X0, X1, GAP).forEach(([a, b], i) => { if (isStore(a)) { const f = deps.storeBuild(t, { x0: O.x + a, x1: O.x + b, zf: O.z + SA - RW - PV }); if (f && f.g) fadeLike(f.g, O.x + (a + b) / 2, O.z + SA - RW - PV); return; } /* (De Kaaskorf by the plein: the chase cam went under it too, C1) */ row(a, b, SA - HZ, 0, W.seed + i * 13, true); deps.solid(O.x + a, O.x + b, O.z + SA - HZ - 4.5, O.z + SA - RW - PV); }); // north of the first street, open where a rotonde is
     const trimA = (bi) => (ROT.includes(XS[bi]) ? 3 : 0), trimB = (bi) => (ROT.includes(XS[bi + 1]) ? 3 : 0);
     for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { if (isPlein(si, bi)) return; row(a + (si === 0 ? trimA(bi) : 0), b - (si === 0 ? trimB(bi) : 0), SZ[si] + HZ, Math.PI, W.seed + a + si * 5, false); row(a, b, SZ[si + 1] - HZ, 0, W.seed + a + 3 + si * 5, true); });
-    row(X0, X1, ZN + HZ, Math.PI, W.seed + 9, false); // south of the last street
+    if (!COAST) row(X0, X1, ZN + HZ, Math.PI, W.seed + 9, false); // south of the last street
+    else buildCoast({ THREE, scene, camera: deps.camera, t, O, kit: deps.kit, low, lam: deps.lam, solid: deps.solid, signTex: deps.signTex, addInteract: deps.addInteract, toast: deps.toast, beep: deps.beep, addMoney: deps.addMoney, money: deps.money, here: (q) => T === q && !deps.riding(), busy: () => deps.busy(), player, fade: fadeLike, X0, X1, XG, jl,
+      addDoor: (x, z, w, j) => addJoint({ w, x: x - (w * 0.9 / 2 - 0.72), zc: z - 5.1 }, j) }, key);
     // the joints take the shop fronts nearest the afrit first, the rest become ordinary shops
     spots.sort((p, q) => (p.x + Math.max(0, p.zc) * 0.9) - (q.x + Math.max(0, q.zc) * 0.9));
     const bayAt = (x, zs) => { let best = x, bd = 1e9; for (const [a, b] of t.bays.find((q) => q.zs === zs).segs) for (let c = a + BAY / 2; c < b; c += BAY) { const d = Math.abs(c - x); if (d < bd) { bd = d; best = c; } } return best; }; // the parking bay in front of a shop
@@ -435,7 +437,7 @@ export function createWijk(deps) {
         else deps.solid(O.x + a, O.x + b, O.z + za + RW + PV, O.z + zb - RW - PV); });
       const km = K3.build(), tm = T3.build(); if (km) { km.castShadow = !low; scene.add(km); } if (tm) { tm.castShadow = !low; scene.add(tm); } }
     // the ends of the district: a wall of houses, the afrit in the west and the oprit in the east
-    for (const [x, f] of [[X0 - 4.5, Math.PI / 2], [X1 + 4.5, -Math.PI / 2]]) { let z = SA - HZ - 4.5, k = 0; for (const w of deps.spanWidths(ZN - SA + 2 * HZ + 9, W.seed + 2)) { if (!(x < 0 && z < SA + RW + PV + 2 && z + w > SA - RW - PV - 2)) deps.house(O.x + x, O.z + z + w / 2, w, 9, 9.5 + (k % 3), f, k + W.seed, null, { ...opt(k), simple: true, fade: true }); /* fade: the chase cam goes into these at the ends of the streets (playtest 2026-12-14 C2) */ z += w; k++; } } // (the west end stays open where the first street runs out to the stadsroute)
+    for (const [x, f] of [[X0 - 4.5, Math.PI / 2], [X1 + 4.5, -Math.PI / 2]]) { let z = SA - HZ - 4.5, k = 0; for (const w of deps.spanWidths(COAST ? ZN - SA + HZ + 4.5 + RW + PV : ZN - SA + 2 * HZ + 9, W.seed + 2)) { if (!(x < 0 && z < SA + RW + PV + 2 && z + w > SA - RW - PV - 2)) deps.house(O.x + x, O.z + z + w / 2, w, 9, 9.5 + (k % 3), f, k + W.seed, null, { ...opt(k), simple: true, fade: true }); /* fade: the chase cam goes into these at the ends of the streets (playtest 2026-12-14 C2) */ z += w; k++; } } // (the west end stays open where the first street runs out to the stadsroute)
     { const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.3), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  Kipkruidenkwartier`, size: 34 }, { t: 'stap in de Oofmobiel', size: 22 }], '#14499a', '#ffffff', 512, 196) })); sg.position.set(O.x + XS[0] + 7.5, 3.2, O.z + SA + RW + 1.2); scene.add(sg);
       const pole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), deps.lam({ color: 0x8a8e94 })); pole.position.set(O.x + XS[0] + 7.5, 1.3, O.z + SA + RW + 1.14); scene.add(pole);
       const s2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  oprit`, size: 44 }, { t: 'alle richtingen · rij hier de wijk uit', size: 20 }], '#14499a', '#ffffff', 512, 184) })); s2.position.set(O.x + XS[0] + 1.5, 3.4, O.z + SA - RW - 1.6); scene.add(s2);
@@ -628,7 +630,7 @@ export function createWijk(deps) {
     if (T.W.custom) airJob(dt);
     if (skyline) { const r = deps.riding && deps.riding(), p = r && van ? van.position : player.position; skyline.userData.follow(p.x, 0, p.z, scene); }
     if (T.spins) for (const [m, v] of T.spins) m.rotation.z += v * dt;
-    if (T.lights) T.lights.tick(); if (T.trams) T.trams.update(dt);
+    if (T.tick) T.tick(dt); if (T.lights) T.lights.tick(); if (T.trams) T.trams.update(dt);
     const near = deps.riding() === veh && Math.abs(veh.B.x - (T.O.x + T.oprit.x)) < 3.2 && Math.abs(veh.B.z - (T.O.z + T.oprit.z)) < 3.2 && (!(T.seam || T.W.far) || Math.abs(veh.B.v) < 1.5) || (T.W.far && deps.riding() === veh && veh.B.x < T.O.x + XG + 4); // (far: Den Kaas has no stadsroute, so driving on out asks too) // (2026-12-09) stitched towns: only when the van stops on it (driving on out takes the stadsroute, js/naad.js)
     if (near && !atOprit && !deps.busy()) { atOprit = true; veh.B.v = 0; snelweg(); } else if (!near) atOprit = false;
   }

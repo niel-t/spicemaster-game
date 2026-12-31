@@ -6,12 +6,15 @@
 //  The town is a district like the others (js/wijk.js WIJKEN.haag), its joints are HAAG in js/main.js, its two kitchens are key
 //  accounts in js/economy.js, its police phone man is De Beller (js/specialists.js).
 // Eddy calls it Den Kaas. Johan calls it "the Hague of cheese" and nobody laughs.
-// state.haag = { called: day he told you, tried: day of the last try, miss: calls missed, told: [joint ids Johan has rung about] }
+//  How it ends (part 3): the last joint, Sociëteit De Witte Boord, has the first draft of De Kruidenwet. It has bullet points. Johan wrote it.
+//  He rings, and Eddy decides: 'in', Johan works for him (the Heeren buy no party back any more, a lunch bill per vote), or 'uit', he is out
+//  (the Heeren have lost their man inside: an open seat follows Eddy 4 times in 10 instead of 3). js/kaaskamer.js reads it.
+// state.haag = { called: day he told you, tried: day of the last try, miss: calls missed, told: [joint ids Johan has rung about], johan: 'in' | 'uit' }
 import { registerSave } from './save.js';
 registerSave('haag');
 
 export const TOWN = 'haag';
-export const HAAG_JOINTS = ['achterkamertje', 'drogegreen'];
+export const HAAG_JOINTS = ['achterkamertje', 'drogegreen', 'goudengraat', 'zoutekakker', 'casinodepier', 'witteboord'];
 
 const CALL = [
   ['Johan', 'What\'s up guys! Miata mods h... no. Sorry. Habit. Johan here. Public affairs.'],
@@ -39,6 +42,55 @@ const TOLD = {
     ['Johan', 'Jonkheer Pieter-Bas van Brie asked me for your name this morning. I spelled it wrong. You are welcome.'],
     ['Eddy Jr.', 'And tomorrow?'],
     ['Johan', 'Tomorrow he buys me lunch, and then I spell it right. Public affairs! Look after yourself, Spice... guy.'],
+    ['Johan', 'Oh, and they have moved their post. It goes through the herring hall now, on the boulevard in Kaasveningen. In BARRELS, Eddy. Wear shoes with a sole.'],
+  ],
+  goudengraat: [
+    ['Johan', 'You read their post? All three barrels?'],
+    ['Eddy Jr.', 'One letter was signed P.B. It says: "J. has written it all down, in bullet points."'],
+    ['Johan', '... J. is a very common letter. Jan. Joost. Jacqueline. The minister of Water is called J.'],
+    ['Eddy Jr.', 'I didn\'t say anything, Johan.'],
+    ['Johan', 'No. Exactly. Good. So! They still have the beach. A tent on the sand and the casino on the pier. Whichever you like. Mind the wind. Bye. Bye bye.'],
+  ],
+  zoutekakker: [
+    ['Johan', 'I was having a rosé there on Sunday, Eddy. As a visitor. There is sand in my phone.'],
+    ['Eddy Jr.', 'They had a chair with your name on it.'],
+    ['Johan', 'That is a RENTED chair. Everybody can rent a chair. It is by the season.'],
+    ['Eddy Jr.', 'By the season.'],
+    ['Johan', 'You are breaking up. It is the wind. Public affairs!'],
+  ],
+  casinodepier: [
+    ['Eddy Jr.', 'Johan. I have a red ledger here. It says: "Public affairs, J., W 2.000 a week."'],
+    ['Johan', 'That is a LOW amount for this sector, by the way. Off the record.'],
+    ['Eddy Jr.', '"For telling us what Eddy does."'],
+    ['Johan', 'I tell EVERYBODY what you do! You are my only story! At parties I have the Miata, and I have you.'],
+    ['Johan', 'Eddy. If you go to De Witte Boord, there is an archive. You don\'t need to look in the archive. That is all. That is my advice as a professional.'],
+  ],
+  witteboord: [
+    ['Johan', 'Eddy. So. You have been in the archive.'],
+    ['Eddy Jr.', '"A van should not smell of knoflooksaus. Make that a law." "No permit for people without a forklift." "He still owes somebody W 20 from groep 8."'],
+    ['Johan', 'Those are... general principles.'],
+    ['Eddy Jr.', 'It has bullet points, Johan. The law on spice is your LETTER. To ME. With a stamp of the Kaaskamer on it.'],
+    ['Johan', 'I was new! It was my second day! Pieter-Bas said: write down what is wrong with the spice sector. And I only know ONE person in the spice sector!'],
+    ['Johan', 'He read it and he said: this is the best thing anybody has ever written here. Nobody ever said that to me, Eddy. In groep 8 I got a five for my opstel.'],
+    ['Eddy Jr.', 'You tried to make me illegal.'],
+    ['Johan', 'As your oldest friend. Yes.'],
+  ],
+};
+
+const ASK = 'So what happens now, Eddy? I know every table in this town, and who sits at it. I can sit there for you. Or I hand in my blazer.<br><small><b>Work for me:</b> De Nette Heeren buy no party back any more. His lunches cost W 10.000 a vote.<br><b>You\'re out:</b> the Heeren lose their man inside. Every open seat follows you 4 times in 10 instead of 3. No bill.</small>';
+const END = {
+  in: [
+    ['Eddy Jr.', 'You work for me now. You have lunch with whoever they want to have lunch with. First.'],
+    ['Johan', 'That is... that is a JOB, Eddy. Do I get a van?'],
+    ['Eddy Jr.', 'You have a Miata.'],
+    ['Johan', 'I have a Miata. And Eddy? Point seven. I have crossed out point seven.'],
+  ],
+  uit: [
+    ['Eddy Jr.', 'You\'re out, Johan. Give them back their blazer.'],
+    ['Johan', 'It is a RENTED blazer. ... Okay. Okay. That is fair. My mother will want to know why.'],
+    ['Eddy Jr.', 'Send her a letter. With bullet points.'],
+    ['Johan', '... Sorry, but someone had to say it?'],
+    ['Eddy Jr.', 'Bye, Johan.'],
   ],
 };
 
@@ -54,7 +106,7 @@ const VOTE = [
   ['Johan', 'It is all on your pc. De Kaaskamer. Public affairs!'],
 ];
 
-// deps: kamer() -> js/kaaskamer.js, state, day(), phone(), dialogue(lines, done), toast(t, txt, s), save(), quiet() nothing else is going on, kroon() -> state.kroon,
+// deps: kamer() -> js/kaaskamer.js, choice(who, line, options, cb), state, day(), phone(), dialogue(lines, done), toast(t, txt, s), save(), quiet() nothing else is going on, kroon() -> state.kroon,
 //       owns(id), changed() the map and the objective may show the town now
 export function createDenKaas(deps) {
   const { state } = deps;
@@ -70,12 +122,19 @@ export function createDenKaas(deps) {
   }
   // the second call: Het Achterkamertje is his and he heard about it, so now the vote itself (js/kaaskamer.js)
   const vote = () => { const k = deps.kamer && deps.kamer(); return !!k && open() && deps.owns('achterkamertje') && S().told.includes('achterkamertje') && !k.S(); };
+  // the end of it: does Johan work for Eddy, or is he out? "Let me think" and he rings again tomorrow
+  function decide() {
+    const s = S(); deps.choice('Johan', ASK, ['You work for me now', 'You\'re out', 'Let me think'], (i) => {
+      const w = ['in', 'uit'][i]; if (!w) { deps.toast('JOHAN', '"Take your time. I am in the car. I am always in the car." He rings again tomorrow.', 4); return; }
+      s.johan = w; if (!s.told.includes('witteboord')) s.told.push('witteboord'); deps.save(); if (deps.changed) deps.changed();
+      deps.dialogue(END[w], () => deps.toast('DEN KAAS IS YOURS', w === 'in' ? 'Six houses, and a man at every table. <b>Johan works for Eddy & Zn</b>: the Heeren buy nobody back any more.' : 'Six houses, and no Johan. <b>The Heeren hear nothing any more</b>: open seats in De Kaaskamer follow you 4 times in 10.', 7)); });
+  }
   let wait = 25;
   function update(dt) {
     if ((wait -= dt) > 0) return; wait = 6;
     const id = due() ? 'call' : news() || (vote() ? 'vote' : null); if (!id || !deps.quiet()) return;
     const s = S(), d = deps.day(), ph = deps.phone(); if (!ph || !ph.ringWith || ph.ringing || ph.isOpen || s.tried === d) return;
-    const done = () => { if (id === 'call') opened(); else if (id === 'vote') deps.kamer().start(); else if (!s.told.includes(id)) { s.told.push(id); deps.save(); } };
+    const done = () => { if (id === 'call') opened(); else if (id === 'vote') deps.kamer().start(); else if (id === 'witteboord' && !s.johan) decide(); else if (!s.told.includes(id)) { s.told.push(id); deps.save(); } };
     const ok = ph.ringWith('johan', { name: 'Johan', img: './assets/face_johan.jpg', talk: () => deps.dialogue(id === 'call' ? CALL : id === 'vote' ? VOTE : TOLD[id], done),
       missed: () => { s.miss = (s.miss | 0) + 1; // he rings once a day; the third time he just sends it
         if (s.miss % 3) { deps.toast('GEMISTE OPROEP: JOHAN', id === 'call' ? '"Eddy! It\'s Johan. It is about a law. I will try you tomorrow. Bye. Bye bye."' : '"Johan here. It is about Den Kaas. Ring you tomorrow."', 5); deps.save(); return; }
@@ -84,6 +143,6 @@ export function createDenKaas(deps) {
   }
   const taken = () => HAAG_JOINTS.filter((id) => deps.owns(id)).length;
   // the line in the story card's Zijklussen (js/verhaal.js); null while he has not rung
-  const side = () => (!open() ? null : taken() === 0 ? 'De Nette Heeren feed the government. Start at brasserie Het Achterkamertje, down the A4.' : taken() === 1 ? 'Next: golf club De Droge Green, at the edge of town.' : 'Two of their houses are yours, and the ministries eat your spice. The gentlemen are "considering their position".');
+  const side = () => (!open() ? null : taken() === 0 ? 'De Nette Heeren feed the government. Start at brasserie Het Achterkamertje, down the A4.' : taken() === 1 ? 'Next: golf club De Droge Green, at the edge of town.' : taken() === 2 ? 'Their post goes through herring hall De Gouden Graat, on the boulevard of Kaasveningen.' : taken() < 5 ? 'The beach: strandtent De Zoute Kakker and the casino on the pier, in any order.' : taken() === 5 ? 'Only Sociëteit De Witte Boord is left. Jonkheer Pieter-Bas van Brie is expecting you, and pretending not to.' : S().johan ? `Den Kaas is yours. ${S().johan === 'in' ? 'Johan has lunch on your bill.' : 'Johan is out of public affairs.'}` : 'De Witte Boord is yours. Johan has something to explain: he will ring.');
   return { open, due, update, side, taken, S };
 }

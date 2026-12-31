@@ -50,6 +50,11 @@ export function water(g, r, px) {
   g.fillStyle = PAL.water; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
   const l = Math.max(0.4, 1.2 * px); g.fillStyle = 'rgba(203,231,238,.85)'; g.fillRect(r.x0, r.z0, r.x1 - r.x0, l); g.fillRect(r.x0, r.z1 - l, r.x1 - r.x0, l);
 }
+// (2026-12-27) a beach town: sand up to the tide line, then the sea to the edge of the paper; the pier lies over it (js/kaasveningen.js)
+export function beach(g, c, px) {
+  g.fillStyle = '#ead9a8'; g.fillRect(c.x0, c.wall, c.x1 - c.x0, c.sea - c.wall); g.fillStyle = PAL.water; g.fillRect(c.x0, c.sea, c.x1 - c.x0, c.end - c.sea); g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(c.x0, c.sea, c.x1 - c.x0, Math.max(0.6, 1.4 * px));
+  g.fillStyle = '#b98f5e'; for (const r of c.deck) g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
+}
 export function bridge(g, r, px) { const c = Math.max(0.4, 0.9 * px); g.fillStyle = '#a89a80'; g.fillRect(r.x0 - c, r.z0, r.x1 - r.x0 + 2 * c, r.z1 - r.z0); g.fillStyle = PAL.street; g.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
 // a building from above: drop shadow, roof, the far slope a shade darker, a thin outline
 export function house(g, x0, z0, w, d, col, px) {
@@ -80,7 +85,7 @@ export function you(g, x, y, ang, D = 1, s = 1) {
 // a blue snelweg sign box (A10, S109) as on the Map of Kaasland
 export function shield(g, text, x, y, D = 1, size = 9) { g.font = `900 ${size * D}px Arial,sans-serif`; const w = g.measureText(text).width + 9 * D, h = (size + 6) * D; g.fillStyle = '#fff'; g.fillRect(x - w / 2 - 1.4 * D, y - h / 2 - 1.4 * D, w + 2.8 * D, h + 2.8 * D); g.fillStyle = '#1f4fa0'; g.fillRect(x - w / 2, y - h / 2, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 0.5 * D); g.textBaseline = 'alphabetic'; }
 // the solids that read as buildings on a map (not lamp posts, not the huge invisible bounds)
-export const isBuilding = (q) => { if (q.off || q.tram) return false; const w = q.maxx - q.minx, d = q.maxz - q.minz; return !((w < 1.6 && d < 1.6) || w > 400 || d > 400); };
+export const isBuilding = (q) => { if (q.off || q.tram || q.open) return false; /* open: a barrier with nothing on it (the dunes, the tide line) */ const w = q.maxx - q.minx, d = q.maxz - q.minz; return !((w < 1.6 && d < 1.6) || w > 400 || d > 400); };
 // a big collision box (a whole bouwblok or a row of houses in js/wijk.js / main.js) drawn as the city map draws it:
 // separate houses of 4 to 7 m along every edge, and a green binnentuin with trees in the middle of a deep block
 const hsh = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
@@ -104,9 +109,17 @@ export function block(g, x0, z0, w, d, style, px) {
 // a tram line in the middle of a street: t = { x0, x1, z: [the middle of each track] }
 export function tramLine(g, t, px) { const z0 = Math.min(...t.z) - 1.4, z1 = Math.max(...t.z) + 1.4; g.fillStyle = PAL.path; g.fillRect(t.x0, z0, t.x1 - t.x0, z1 - z0); g.fillStyle = '#8a8f96';
   for (const z of t.z) for (const s of px < 0.3 ? [-0.72, 0.72] : [0]) g.fillRect(t.x0, z + s - Math.max(0.12, px * 0.35), t.x1 - t.x0, Math.max(0.24, px * 0.7)); }
+// the seaside of Den Kaas (js/stadsplan.js KUST): the wall, the sand with its windbreaks, the tent, the pier with the casino and the wheel. The sea is the picture's own
+function coast(g, P, px) { const C = P.coast, b = P.box, D = C.deck, rect = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(x0, z0, x1 - x0, z1 - z0); };
+  rect(b.x0, C.wall, b.x1, C.sea, '#ecdcae'); rect(b.x0, C.sea - 5, b.x1, C.sea, '#ddc88e'); rect(b.x0, C.wall - 0.5, b.x1, C.wall + 0.5, '#a89878'); for (const x of C.gaps) if (x < b.x1) rect(x - 1.8, C.wall - 0.7, x + 1.8, C.wall + 0.7, PAL.path);
+  const cols = ['#1f5a8a', '#c8303a', '#f6f2e6', '#e0951a']; for (let x = b.x0 + 8, i = 0; x < b.x1 - 4; x += 8.5, i++) { const z = C.wall + 9 + ((i * 7) % 5) * 6.2; if (Math.abs(x - C.pier.x) > 9 && Math.abs(x - C.doors.zoutekakker.x) > 15) rect(x - 1.6, z - 0.6, x + 1.6, z + 0.8, cols[i % 4]); }
+  const deck = '#c2a878', edge = '#7a6242'; for (const [x0, z0, x1, z1] of [[C.pier.x - C.pier.w / 2, C.wall, C.pier.x + C.pier.w / 2, D.z0 + 1], [D.x1 - 1, C.wheel.z - 7, D.x1 + 15, C.wheel.z + 7], [D.x0, D.z0, D.x1, D.z1]]) { rect(x0 - 0.6, z0, x1 + 0.6, z1 + 0.6, edge); rect(x0, z0, x1, z1, deck); }
+  const q = C.doors.casinodepier; house(g, q.x - q.w / 2, q.z - 17.6, q.w, 17, '#f2e8d2', px); g.fillStyle = '#4a8a70'; g.beginPath(); g.arc(q.x, q.z - 9, 5.6, 0, 7); g.fill();
+  const s = C.doors.zoutekakker; house(g, s.x - s.w / 2, s.z - 10, s.w, 9.6, '#f6f3ea', px); g.fillStyle = '#e0951a'; g.fillRect(C.wheel.x - 8.6, C.wheel.z - 0.8, 17.2, 1.6); g.beginPath(); g.arc(C.wheel.x, C.wheel.z, 1.8, 0, 7); g.fill(); }
 export function paintQuarter(g, P, px, o = {}) {
   const st = P.style, b = P.box, m = o.margin ?? 3;
-  g.fillStyle = PAL.ground[st] || PAL.ground.start; g.fillRect(b.x0 - m, b.z0 - m, b.x1 - b.x0 + 2 * m, b.z1 - b.z0 + 2 * m);
+  g.fillStyle = PAL.ground[st] || PAL.ground.start; g.fillRect(b.x0 - m, b.z0 - m, b.x1 - b.x0 + 2 * m, (P.coast ? P.coast.sea : b.z1) - b.z0 + 2 * m);
+  if (P.coast) coast(g, P, px);
   for (const q of P.quay || []) { g.fillStyle = PAL.path; g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); }
   for (const w of P.water || []) water(g, w, px);
   for (const q of P.gardens || []) { g.fillStyle = '#d5dcae'; g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); const n = Math.round((q.x1 - q.x0) * (q.z1 - q.z0) / 220); for (let i = 0; i < n; i++) tree(g, q.x0 + 2 + hsh(q.x0 + i, q.z0) * (q.x1 - q.x0 - 4), q.z0 + 2 + hsh(q.z0 + i * 3, q.x0) * (q.z1 - q.z0 - 4), 1.5 + hsh(i, q.x0) * 1.2); }

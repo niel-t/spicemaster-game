@@ -44,3 +44,9 @@ No portraits yet, except Johan's. Code: `browser-game/js/denkaas.js`, `browser-g
 - **De Beller**, one of them. Doesn't fight, phones the politie.
 - **Mr. drs. Duco van Swieten**, boss of brasserie Het Achterkamertje. Everything is agreed on a napkin.
 - **Floris-Jan van der Tee**, chairman of golf club De Droge Green. Worries about the grass first.
+- **Reinier van der Vloot**, boss of herring hall De Gouden Graat. The post of De Nette Heeren goes out under his fish.
+- **Beau van Duinen**, owner of strandtent De Zoute Kakker. Owns a beach club, a sail and his father's surname.
+- **Maximiliaan de Bank**, director of Casino De Pier. The house. It always wins.
+- **Jonkheer Pieter-Bas van Brie**, chairman of Sociëteit De Witte Boord and head of De Nette Heeren. Taps his hammer and the room comes. Halfway through the fight the jacket comes off.
+- **Johan, the ending.** After De Witte Boord it comes out who was at the Heeren's table all along. Eddy chooses: he works for Eddy & Zn now, or he is out. "Let me think" is allowed; he rings again.
+- Clients: **Hotelmanager Josephine** (Kurhotel Kaasveningen) and **chef Armand** (caterer of the embassies, asks no questions).

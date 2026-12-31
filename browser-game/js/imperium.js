@@ -33,6 +33,13 @@ const SAY = {
   bad: ['Smaakt een beetje naar meel vandaag.', 'Vroeger was het lekkerder.', 'Zout. Heel veel zout.'],
 };
 const LOOK_SAY = ['Doorlopen, kruidenjongen.', 'Wat kijk je nou?', 'Dit is Lampas-terrein, maat.', 'Freddy\'s zoontje. Schattig.', 'Nog een stap en ik bel Jan.'];
+// (2026-12-27) every gang has its own tag on the glass and its own man at the door; without an entry it stays the Lampas
+const TURF = {
+  'Noshgey Kariot': { tag: 'NOSHGEY', col: '#3a8a4a', say: ['Habibi, wrong terrace.', 'Je staat in beeld, bro.', 'This is Noshgey, cousin.', 'Freddy\'s zoontje. Cute.'] },
+  Abdavissies: { tag: 'ABDAVIS', col: '#2a6aa8', say: ['Haven is dicht, vriend.', 'Wat kijk je nou?', 'Hier lossen wij.', 'Loop door. Het is glad op de kade.'] },
+  Paravim: { tag: 'PARAVIM', col: '#c8862a', say: ['The desert is that way.', 'Ras al Gara sees you.', 'Keep walking, spice boy.'] },
+  'De Nette Heeren': { tag: 'BESLOTEN', col: '#c8a24a', say: ['Heeft meneer gereserveerd?', 'Dit is een besloten gelegenheid.', 'Leveranciers achterom, graag.', 'Wij kennen uw vader. Van de rekening.', 'Een das is hier verplicht, meneer.'] },
+};
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const STEP = 0.82; // between two people in the queue
 
@@ -48,9 +55,10 @@ export function createImperium(deps) {
   const boardTex = cv(256, 320, (g) => { g.fillStyle = '#2a2a26'; g.fillRect(0, 0, 256, 320); g.strokeStyle = '#c89a5a'; g.lineWidth = 14; g.strokeRect(7, 7, 242, 306);
     g.fillStyle = '#f4f2ec'; g.textAlign = 'center'; g.font = '700 34px Comic Sans MS, Arial'; g.fillText('VERS!', 128, 62); g.font = '700 30px Comic Sans MS, Arial'; g.fillText('Shoarma', 128, 112); g.font = '22px Comic Sans MS, Arial'; g.fillText('met kruiden van', 128, 160);
     g.fillStyle = '#f4b81a'; g.font = '700 34px Comic Sans MS, Arial'; g.fillText('Eddy & Zn', 128, 204); g.fillStyle = '#e8862c'; g.font = '700 26px Comic Sans MS, Arial'; g.fillText('★★★★★', 128, 252); g.fillStyle = '#f4f2ec'; g.font = '18px Comic Sans MS, Arial'; g.fillText('(zegt de buurt)', 128, 286); });
-  const tagTex = cv(256, 128, (g) => { g.clearRect(0, 0, 256, 128); g.save(); g.translate(128, 70); g.rotate(-0.12); g.font = 'italic 900 64px Impact, Arial'; g.textAlign = 'center'; g.lineWidth = 8; g.strokeStyle = '#141418'; g.strokeText('LAMPAS', 0, 0); g.fillStyle = '#c8202a'; g.fillText('LAMPAS', 0, 0); g.restore(); });
+  const tagTex = (word, col) => cv(256, 128, (g) => { g.clearRect(0, 0, 256, 128); g.save(); g.translate(128, 70); g.rotate(-0.12); g.font = `italic 900 ${word.length > 6 ? 50 : 64}px Impact, Arial`; g.textAlign = 'center'; g.lineWidth = 8; g.strokeStyle = '#141418'; g.strokeText(word, 0, 0); g.fillStyle = col; g.fillText(word, 0, 0); g.restore(); });
   const mats = { sticker: new THREE.MeshBasicMaterial({ map: stickerTex, transparent: true, alphaTest: 0.05 }), board: new THREE.MeshLambertMaterial({ map: boardTex }), frame: new THREE.MeshLambertMaterial({ color: 0x5a3a22 }),
-    blind: new THREE.MeshLambertMaterial({ color: 0x3a3836 }), slat: new THREE.MeshLambertMaterial({ color: 0x24221f }), tag: new THREE.MeshBasicMaterial({ map: tagTex, transparent: true, alphaTest: 0.1 }) };
+    blind: new THREE.MeshLambertMaterial({ color: 0x3a3836 }), slat: new THREE.MeshLambertMaterial({ color: 0x24221f }), tag: new THREE.MeshBasicMaterial({ map: tagTex('LAMPAS', '#c8202a'), transparent: true, alphaTest: 0.1 }) };
+  const tagMat = (gang) => { const T = TURF[gang]; return !T ? mats.tag : mats[gang] || (mats[gang] = new THREE.MeshBasicMaterial({ map: tagTex(T.tag, T.col), transparent: true, alphaTest: 0.1 })); };
 
   function build(j) {
     const g = new THREE.Group(); g.position.set(j.x, 0, j.z); scene.add(g);
@@ -66,7 +74,7 @@ export function createImperium(deps) {
     const lam = new THREE.Group(); g.add(lam);
     { const winC2 = winX1 - winW / 2; const b = new THREE.Mesh(new THREE.PlaneGeometry(winW, 1.75), mats.blind); b.position.set(winC2, 1.42, F + 0.05); lam.add(b);
       for (let y = 0.65; y < 2.3; y += 0.16) { const s = new THREE.Mesh(new THREE.PlaneGeometry(winW, 0.03), mats.slat); s.position.set(winC2, y, F + 0.055); lam.add(s); }
-      const t = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), mats.tag); t.position.set(winC2, 1.25, F + 0.07); lam.add(t); }
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), tagMat(j.gang)); t.position.set(winC2, 1.25, F + 0.07); lam.add(t); }
     const d = { j, key: j.key, g, ours, lam, q: [], want: 0, look: null, t: 3 + Math.random() * 6, said: 0 };
     deps.addInteract({ pos: () => new THREE.Vector3(j.x - 1.1 - Math.max(0, d.q.filter((p) => p.st === 'line').length - 1) * STEP - 0.6, 0, j.z + 0.5), r: 1.2,
       enabled: () => g.visible && d.mine && d.q.some((p) => p.st === 'line') && !deps.busy(), label: () => `De rij bij ${j.name || 'de zaak'} · luister`, act: () => listen(d) });
@@ -155,7 +163,7 @@ export function createImperium(deps) {
       const near = Math.hypot(d.j.x - P.x, d.j.z - P.z) < 40;
       stepQueue(d, dt, near);
       if (d.look && d.look.visible) { const dx = P.x - d.j.x - 0.9, dz = P.z - d.j.z - 0.05, dd = Math.hypot(dx, dz); const want = dd < 8 ? Math.atan2(dx, dz) : 0; d.look.rotation.y += Math.atan2(Math.sin(want - d.look.rotation.y), Math.cos(want - d.look.rotation.y)) * Math.min(1, dt * 3); if (near) deps.animate(d.look, 0, dt);
-        if (dd < 4 && sayCd <= 0 && !deps.busy()) { sayCd = 9; deps.say(d.look, pick(LOOK_SAY), '#c8202a'); } }
+        if (dd < 4 && sayCd <= 0 && !deps.busy()) { sayCd = 9; deps.say(d.look, pick((TURF[d.j.gang] || { say: LOOK_SAY }).say), (TURF[d.j.gang] || { col: '#c8202a' }).col); } }
       if (d.mine && sayCd <= 0 && !deps.busy()) { const p = d.q.find((q) => q.st === 'line' && Math.hypot(d.j.x + q.o.position.x - P.x, d.j.z + q.o.position.z - P.z) < 3); if (p) { sayCd = 10; deps.say(p.o, pick(SAY[d.m && SAY[d.m.k] ? d.m.k : 'good']), d.m && d.m.k === 'good' ? '#5a9a3a' : '#c88a2a'); } }
     }
   }

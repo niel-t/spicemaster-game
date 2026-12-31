@@ -352,9 +352,9 @@ export function dressKomijn(d, a, b, cross = [], rings = []) { // the Komijnstra
 const PARAVIM = ['couscouskade', 'zaatarmarkt', 'sumaksteeg', 'harissahof', 'dadelplein', 'kasbahalgara', 'zandwijk'];
 const ABD = ['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok', 'docks'];
 const NOSH = ['joppiehaven', 'frikandelhaven', 'havermelkhaven', 'kombuchakwartier', 'gembergracht', 'avocadoakkers', 'glutenvrijegaarde', 'quinoaplantage', 'oatoase', 'speltpolder', 'noshgey'];
-const HAAG = ['achterkamertje', 'drogegreen', 'heeren'];
+const HAAG = ['achterkamertje', 'drogegreen', 'goudengraat', 'zoutekakker', 'casinodepier', 'witteboord', 'heeren'];
 export function raidKey(id) { return PARAVIM.includes(id) ? 'sand' : ABD.includes(id) ? 'docks' : NOSH.includes(id) ? 'nosh' : HAAG.includes(id) ? 'haag' : id === 'goudenmolen' ? null : 'lampas'; }
-const OUT_ROOM = /^(street|terrace|garden|jetty|deck|quay|quayeast|alley|steeg|stairs|yard|court|wharf|bay|boat|pier|dock|lots?|plein|roof|pool|island|tuin|kade|marina|baan|terras|oprit)/;
+const OUT_ROOM = /^(street|terrace|garden|jetty|deck|quay|quayeast|alley|steeg|stairs|yard|court|wharf|bay|boat|pier|dock|lots?|plein|roof|pool|island|tuin|kade|marina|baan|terras|oprit|strand|balkon)/;
 const COLD_ROOM = /koel|vries|cold|silo|freez/;
 
 // what hangs on an indoor string (smaller than over the street)

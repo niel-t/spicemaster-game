@@ -31,8 +31,14 @@ export const TOWN_JOINTS = {
   docks: [['Komijnkade', 'komijnkade'], ["Kaneelsilo's", 'kaneelsilos'], ['Paprikapakhuis', 'paprikapakhuis'], ['Kruidnagelkade', 'kruidnagelkade'], ['Peperhaven', 'peperhaven'], ['Kurkumaloods', 'kurkumaloods'], ['Saffraanpier', 'saffraanpier'], ['Nootmuskade', 'nootmuskade'], ['Smokkelsloot', 'smokkelsloot'], ['Containerchaos', 'containerchaos'], ['Kardemomdok', 'kardemomdok'], ['De Gouden Molen', 'goudenmolen']],
   sand: [['Couscouskade', 'couscouskade'], ["Za'atarmarkt", 'zaatarmarkt'], ['Sumaksteeg', 'sumaksteeg'], ['Harissahof', 'harissahof'], ['Dadelplein', 'dadelplein'], ['Kasbah al Gara', 'kasbahalgara']],
   pijp: [],
-  haag: [['Het Achterkamertje', 'achterkamertje'], ['De Droge Green', 'drogegreen']], // Den Kaas, down the A4
+  haag: [['Het Achterkamertje', 'achterkamertje'], ['De Droge Green', 'drogegreen'], ['De Gouden Graat', 'goudengraat'], ['De Zoute Kakker', 'zoutekakker'], ['Casino De Pier', 'casinodepier'], ['De Witte Boord', 'witteboord']], // Den Kaas, down the A4
 };
+// (2026-12-27) a town with a seaside (js/kaasveningen.js builds it, in place of the last row of houses). wall: the boulevard wall, gaps: the ways
+// through it, sea: where the sand stops, end: how far south Eddy can walk. pier: its planks from the wall on, deck: the head of the pier round the
+// casino, doors: joints that don't stand in a street (a door faces south like every other; w: how wide the building is in town),
+// street: a joint that belongs in one particular street (0-2), wheel: the hub of the Ferris wheel, cart: the herring cart
+export const KUST = { haag: { wall: 124.6, sea: 172, end: 213.5, gaps: [20, 66, 122, 226, 280], pier: { x: 178, w: 10 }, deck: { x0: 150, x1: 206, z0: 172, z1: 214 }, wheel: { x: 215, z: 190 }, cart: { x: 131, z: 128 },
+  doors: { zoutekakker: { x: 72, z: 160, w: 22 }, casinodepier: { x: 178, z: 200, w: 28 } }, street: { goudengraat: 2 } } };
 // where each quarter lies on the map: the map position of its own (0, 0). For a town that is the west end of its first street
 // (where the afrit comes in); for home it is the kerb in front of the warehouse.
 export const AT = { home: [300, 600], lampas: [524, 345], nosh: [430, 150], docks: [850, 552], sand: [150, 440], pijp: [500, 606], haag: [150, 892] }; // (haag: off the painted picture, js/kaasmap.js draws it as vectors like Almere)
@@ -59,16 +65,17 @@ export function townPlan(key, low = IS_PHONE) {
     const ta = si === 0 && ROT.includes(XS[bi]) ? 3 : 0, tb = si === 0 && ROT.includes(XS[bi + 1]) ? 3 : 0;
     rows.push(R(a + ta, b - tb, SZ[si] + HZ - HD, SZ[si] + HZ + HD), R(a, b, SZ[si + 1] - HZ - HD, SZ[si + 1] - HZ + HD)); jrows.push([a, b, SZ[si + 1] - HZ]);
     gardens.push(R(a, b, SZ[si] + HZ + HD, SZ[si + 1] - HZ - HD)); });
-  rows.push(R(X0, X1, ZN + HZ - HD, ZN + HZ + HD));
+  const KU = KUST[key]; if (!KU) rows.push(R(X0, X1, ZN + HZ - HD, ZN + HZ + HD));
   jrows.sort((p, q) => (p[0] + Math.max(0, p[2]) * 0.9) - (q[0] + Math.max(0, q[2]) * 0.9));
-  return (planCache[ck] = { key, nB, XS, XE, SZ, roads, rows, gardens, jrows, tram: tram && SZ.map((zs) => ({ x0: 12, x1: XE - 12, z: tram.tracks.map((q) => zs + q) })), DW, RW, plein: R(BLK[1][0], BLK[1][1], SZ[0] + RW + PV, SZ[1] - RW - PV), rings: RING.map((X) => ({ x: X, z: 0 })),
-    lights: (tram ? SZ : [SZ[1]]).flatMap((z) => ROT.map((X) => ({ x: X, z }))), rot: ROT, gate: { x: X0, z: 0 }, oprit: { x: -2.6, z: -1.6 }, east: { x: X1, z: 0 }, box: R(X0, X1, -HZ - HD, ZN + HZ + HD), style: STYLE[key], name: NAMES[key] });
+  return (planCache[ck] = { key, nB, XS, XE, SZ, HZ, roads, rows, gardens, jrows, tram: tram && SZ.map((zs) => ({ x0: 12, x1: XE - 12, z: tram.tracks.map((q) => zs + q) })), DW, RW, plein: R(BLK[1][0], BLK[1][1], SZ[0] + RW + PV, SZ[1] - RW - PV), rings: RING.map((X) => ({ x: X, z: 0 })),
+    lights: (tram ? SZ : [SZ[1]]).flatMap((z) => ROT.map((X) => ({ x: X, z }))), rot: ROT, gate: { x: X0, z: 0 }, oprit: { x: -2.6, z: -1.6 }, east: { x: X1, z: 0 }, box: R(X0, X1, -HZ - HD, KU ? KU.deck.z1 : ZN + HZ + HD), coast: KU || null, style: STYLE[key], name: NAMES[key] });
 }
 // where each joint's door is: one row of shops per joint, spread over the rows from the afrit on, its door where the level's
 // front door is (js/wijk.js). size(id) -> { W, sx } is the joint's own width and door offset; without it the door is mid-row.
 export function townDoors(key, size = () => null, low = IS_PHONE) {
-  const P = townPlan(key, low), jl = TOWN_JOINTS[key] || [], free = P.jrows.slice(P.jrows.length > jl.length ? 1 : 0).map((r) => ({ r, used: false })), out = [];
-  jl.forEach(([name, id], n) => { const S = size(id) || { W: 30, sx: 15 }, want = Math.floor(n * free.length / Math.max(1, jl.length)), ok = (f) => f && !f.used && f.r[1] - f.r[0] >= S.W;
+  const P = townPlan(key, low), KU = KUST[key] || { doors: {}, street: {} }, jl = (TOWN_JOINTS[key] || []).filter(([, id]) => !KU.doors[id]).sort((a, b) => (KU.street[b[1]] != null) - (KU.street[a[1]] != null)), free = P.jrows.slice(P.jrows.length > jl.length ? 1 : 0).map((r) => ({ r, used: false })), out = [];
+  for (const [name, id] of TOWN_JOINTS[key] || []) if (KU.doors[id]) out.push({ name, id, x: KU.doors[id].x, z: KU.doors[id].z, row: null });
+  jl.forEach(([name, id], n) => { const S = size(id) || { W: 30, sx: 15 }, want = Math.floor(n * free.length / Math.max(1, jl.length)), st = KU.street[id], ok = (f) => f && !f.used && f.r[1] - f.r[0] >= S.W && (st == null || f.r[2] === P.SZ[st] - P.HZ);
     let f = null; for (let d = 0; d < free.length && !f; d++) f = ok(free[want + d]) ? free[want + d] : ok(free[want - d]) ? free[want - d] : null;
     if (!f) f = free.find((q) => !q.used) || free[n % free.length]; f.used = true;
     const [a, b, zc] = f.r, slack = b - a - S.W; let r0 = a + slack / 2; if (r0 - a < 5) r0 = a;
