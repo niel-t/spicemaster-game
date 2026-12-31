@@ -831,6 +831,7 @@ export function initMission(ctx) {
   }
   const shardDecalM = new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.55, depthWrite: false });
   // a level prop bursting (decorate's onShot calls spill): knocks down (or kills) everyone near it, Eddy included
+  const eyes = () => EASY.vision * ((LV && LV.see) || 1); // def.see: guards on open ground see further (De Zoute Kakker's sand)
   let levelShot = null, levelLit = null, sightCap = Infinity, envShot = false; // sightCap: a level can cut how far guards see (Dadelplein's sandstorm)
   const spillMs = {};
   function spill(at, r, { text = 'SPLASH!', color = 0xf3ecdc, kill = false, scorch = false, quiet = false, sweep = quiet, death = 'Caught in the blast.' } = {}) { // sweep: the level's own machinery (crane, waves), not Eddy: a guard it floors doesn't get up hunting him
@@ -1039,7 +1040,7 @@ export function initMission(ctx) {
       else if (f.state === 'search') want = 'search';
       else if (!HEIST && !NIGHT() && !(f.argue && f.state === 'idle')) { // at the edge of his view: in range and in sight, just outside (or just inside) the cone
         if (scan) { const dx = pp.x - e.position.x, dz = pp.z - e.position.z, d = Math.hypot(dx, dz), cn = EASY.cone + (f.wary ? 0.35 : 0);
-          f.edge = d < Math.min(EASY.vision + 1.5, sightCap) && Math.abs(angDiff(e.rotation.y, Math.atan2(dx, dz))) < cn + 0.45 && los(e.position, pp); }
+          f.edge = d < Math.min(eyes() + 1.5, sightCap) && Math.abs(angDiff(e.rotation.y, Math.atan2(dx, dz))) < cn + 0.45 && los(e.position, pp); }
         if (f.edge) want = 'edge'; }
       else f.edge = false;
       if (want && !f.mark) { f.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, transparent: true, depthWrite: false, depthTest: false, opacity: 0 })); f.mark.scale.set(0.34, 0.34, 1); f.mark.position.y = 2.2; f.mark.renderOrder = 6; e.add(f.mark); f.markA = 0; }
@@ -1074,7 +1075,7 @@ export function initMission(ctx) {
       const x = e.position.x, z = e.position.z, a0 = e.rotation.y, cn = EASY.cone + (f.wary ? 0.35 : 0), arr = f.cone.geometry.attributes.position.array, y = 0.04;
       let px = 0, pz = 0;
       for (let i = 0; i <= CONE_N; i++) {
-        const a = a0 - cn + 2 * cn * i / CONE_N, sa = Math.sin(a), ca = Math.cos(a), L = rayLen(x, z, sa, ca, EASY.vision), qx = x + sa * L, qz = z + ca * L;
+        const a = a0 - cn + 2 * cn * i / CONE_N, sa = Math.sin(a), ca = Math.cos(a), L = rayLen(x, z, sa, ca, Math.min(eyes(), sightCap)), qx = x + sa * L, qz = z + ca * L;
         if (i) { const k = (i - 1) * 9; arr.set([x, y, z, px, y, pz, qx, y, qz], k); }
         px = qx; pz = qz;
       }
@@ -3259,7 +3260,7 @@ export function initMission(ctx) {
     const mate = f.argue && f.state === 'idle' ? arguePartner(e) : null; if (f.argue && !mate && f.state === 'idle') f.argue = null; // partner gone: no more bickering
     const rage = f.rage > 0; if (rage) { f.rage -= dt; f.react -= dt; f.cd -= dt * 0.6; }
     if (mate && dist > 1.2) { /* arguing: blind and deaf past arm's length */ }
-    else if (!P.dead && dist < Math.min(f.state === 'chase' ? 13 : HEIST && !HS.loud ? heistSight(e, f, ang) : NIGHT() ? nightSight(e, f, ang) : EASY.vision, sightCap)) {
+    else if (!P.dead && dist < Math.min(f.state === 'chase' ? 13 * (LV.see || 1) : HEIST && !HS.loud ? heistSight(e, f, ang) : NIGHT() ? nightSight(e, f, ang) : eyes(), sightCap)) {
       const cone = f.state === 'chase' || dist < ((HEIST && !HS.loud) || NIGHT() ? 0.7 : 1.6) || Math.abs(angDiff(e.rotation.y, ang)) < (f.state === 'search' ? 1.3 : EASY.cone + (f.wary ? 0.35 : 0));
       if (cone && los(e.position, pp)) see = true;
     }

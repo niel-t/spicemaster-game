@@ -184,17 +184,17 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
       if (!openAct(a.r)) return `<div class="km-grp km-shut" data-frame="${a.r}"><b>${a.tag} · ${esc(a.name)}</b><small>Locked: ${esc(a.need)}</small></div>`;
       return `<div class="km-grp"><button class="km-gh" data-frame="${a.r}" title="Show on the map"><b>${a.tag} · ${esc(a.name)}</b><small>${kroonTag(o, a.r)}${mine}/${all}</small></button>${ts.map(row).join('')}</div>`;
     }).join('') + terr.filter((t) => t.almere).map((t) => `<div class="km-grp"><button class="km-gh km-gh-blk" data-go="${esc(t.n)}" title="Show on the map"><b>Rivals · Almere</b><small>over the IJmeer</small></button><div class="km-pnote">Hans and Conny Blokaas, of Blokaas Specijeren. Cheaper than you, and proud of it.</div>${row(t)}</div>`).join(''); // the rivals (js/blokaas.js)
-    { const hs = terr.filter((t) => t.haag); if (hs.length) groups += `<div class="km-grp"><button class="km-gh" data-go="${esc((hs.find((t) => t.st === 'open') || hs[0]).n)}" title="Show on the map"><b>Den Kaas · De Nette Heeren</b><small>${hs.filter((t) => t.st === 'own').length}/${hs.length}</small></button><div class="km-pnote">The government's town, down the A4. The gentlemen never raise their voice. They raise a phone.</div>${hs.map(row).join('')}</div>`; }
-    const own = terr.filter((t) => t.st === 'own').length + 1, nTerr = terr.filter((t) => !t.para && !t.air && !t.almere).length;
+    { const hs = terr.filter((t) => t.haag); if (hs.length) { const g = `<div class="km-grp"><button class="km-gh" data-go="${esc((hs.find((t) => t.st === 'open') || hs[0]).n)}" title="Show on the map"><b>Den Kaas · De Nette Heeren</b><small>${hs.filter((t) => t.st === 'own').length}/${hs.length}</small></button><div class="km-pnote">The government's town, down the A4. The gentlemen never raise their voice. They raise a phone.</div>${hs.map(row).join('')}</div>`; groups = hs.some((t) => t.st === 'open') ? g + groups : groups + g; } } // on top while there is something to take
+    const own = terr.filter((t) => t.st === 'own').length, nTerr = terr.filter((t) => !t.para && !t.air && !t.almere).length;
     return `<div class="kmap">
   <div class="km-side">
     <div class="well km-info"><div class="km-ihead"></div><div id="pininfo">${o.van ? 'Where to? Pick a place on the map or in the list.' : 'Click a place on the map or in the list.'}</div></div>
     <div class="km-list">${groups}</div>
   </div>
   <div class="km-main">
-    <div class="km-tools"><button class="b95 km-b" data-z="in" title="Zoom in">+</button><button class="b95 km-b" data-z="out" title="Zoom out">−</button><button class="b95" data-z="fit">Whole city</button><button class="b95" data-z="home">You are here</button><span class="km-tip">${document.body.classList.contains('touch') ? 'Drag to move · pinch to zoom' : 'Drag to move · scroll to zoom'}</span></div>
+    <div class="km-tools"><button class="b95 km-b" data-z="in" title="Zoom in">+</button><button class="b95 km-b" data-z="out" title="Zoom out">−</button><button class="b95" data-z="fit">Whole city</button>${o.haag ? '<button class="b95" data-z="haag">Den Kaas</button>' : ''}<button class="b95" data-z="home">You are here</button><span class="km-tip">${document.body.classList.contains('touch') ? 'Drag to move · pinch to zoom' : 'Drag to move · scroll to zoom'}</span></div>
     <div class="km-view" tabindex="0">${s}<div class="km-loading">Drawing Kaasland…</div></div>
-    <div class="km-status"><span class="km-st km-hover">${own}/${nTerr + 1} territories yours</span><span class="km-st km-scale"><i></i><span></span></span></div>
+    <div class="km-status"><span class="km-st km-hover">${own}/${nTerr} joints yours</span><span class="km-st km-scale"><i></i><span></span></span></div>
   </div>
 </div>`;
   }
@@ -206,7 +206,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
     const rn = svg.querySelector('.km-roadnames'), cn = svg.querySelector('.km-canalnames'), wn = svg.querySelector('.km-water');
     const ihead = root.querySelector('.km-ihead'), sbar = root.querySelector('.km-scale i'), stxt = root.querySelector('.km-scale span');
     const ZMAX = 16; let sc = 1, s0 = 1, vw = 800, vh = 450;
-    view = { cx: W / 2, cy: H / 2, z: 1 }; // always opens on the whole city
+    view = { cx: W / 2, cy: H / 2, z: 1 }; // opens on the whole city (or on Den Kaas, below)
     const lw = new Map();
     function measure() { for (const g of pls) { const t = g.querySelector('.km-lab text'), r = g.querySelector('.km-lab rect'); if (!t) continue; try { const w = t.getComputedTextLength(); if (w) { lw.set(g, w); r.setAttribute('width', w + 12); } } catch (e) { /* hidden */ } } }
     function apply() {
@@ -250,6 +250,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
       requestAnimationFrame(step);
     }
     function frame(r) { const q = QUARTER_OF[r], qb = q && G.mapBox(q), [x0, y0, x1, y1] = qb ? [qb[0] - 14, qb[1] - 10, qb[2] + 14, qb[3] + 10] : bboxOf(r); /* an act's header frames its own quarter: the streets you walk */ flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(vw / ((x1 - x0) * s0), vh / ((y1 - y0) * s0)) * 0.92); }
+    const haagView = () => { const [x0, y0, x1, y1] = G.mapBox('haag'); return [(x0 + x1) / 2, (y0 + y1) / 2, Math.min(vw / ((x1 - x0) * s0), vh / ((y1 - y0) * s0)) * 0.92]; };
     function drawRoute(t) {
       if (!t) { rt.setAttribute('d', ''); rtc.setAttribute('d', ''); return; }
       const d = 'M' + route([t.x, t.y], t.air ? 'air' : t.region).pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d);
@@ -308,7 +309,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
     });
     root.querySelectorAll('[data-z]').forEach((b) => b.onclick = () => {
       const r = vp.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2, z = b.dataset.z;
-      if (z === 'in') zoomAt(1.6, mx, my); else if (z === 'out') zoomAt(1 / 1.6, mx, my); else if (z === 'fit') flyTo(W / 2, H / 2, 1); else flyTo(cur.at[0], cur.at[1], 6 / s0);
+      if (z === 'in') zoomAt(1.6, mx, my); else if (z === 'out') zoomAt(1 / 1.6, mx, my); else if (z === 'fit') flyTo(W / 2, H / 2, 1); else if (z === 'haag') { const [a, c, m] = haagView(); flyTo(a, c, m); } else flyTo(cur.at[0], cur.at[1], 6 / s0);
     });
     root.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { const t = cur.terr.find((x) => x.n === b.dataset.go); if (!t) return; clickPin(t.n); flyTo(t.x, t.y, Math.max(view.z, (t.air || t.almere || t.n === 'De Gouden Molen' ? 2.6 : 5.2) / s0)); }); // (a zoom is so many pixels a map unit, whatever the window)
     root.querySelectorAll('[data-frame]').forEach((b) => b.onclick = () => frame(b.dataset.frame));
@@ -320,6 +321,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
     aerial().then(() => quarters()).then((U) => { if (svg.isConnected) setQ(U); });
     if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { if (!vp.isConnected) { ro.disconnect(); return; } apply(); }); ro.observe(vp); }
     measure(); apply();
+    { const st = (h) => cur.terr.some((t) => !!t.haag === h && (t.st === 'open' || (!h && t.st === 'lost'))); if (!sel && st(true) && !st(false)) { const [a, c, m] = haagView(); view = { cx: a, cy: c, z: Math.min(ZMAX, m) }; apply(); } } // the only joints left are in Den Kaas, south of the painted city: it opens there
     if (sel && svg.querySelector(`.km-pl[data-pin="${CSS.escape(sel)}"], .km-pl[data-para="${CSS.escape(sel)}"]`)) setTimeout(() => clickPin(sel), 0); else sel = null;
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (vp.isConnected) { measure(); apply(); } });
   }
