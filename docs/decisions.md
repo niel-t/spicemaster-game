@@ -54,6 +54,12 @@ Record each decision with a date and the reason. Newest at the top.
   - **Six laws**, each until the next vote: price per kilo ±5%, parking, cameras, truck hours, the pawnshop's prices, armour. Losing is two weeks of bother, never a joint, money or a weapon. "Stay out of politics" is a button.
   - **The trailer** (js/aanhanger.js) has no collision of its own: a knock of the van costs 2 of the 12 kazen, a bend above 7,2 m/s² sideways for half a second costs 1; 8 must arrive. It is the day's delivery run, without snelreis.
   - Starts with Johan's second call, once Het Achterkamertje is Eddy's.
+- **2026-12-27, Den Kaas part 3: Kaasveningen and De Witte Boord (Tristan: yes to building it as one push).** The south side of Den Kaas is beach now (`js/kaasveningen.js`): boulevard, sand, sea, pier, herring cart, wheel. `KUST` in `js/stadsplan.js` holds the measures; the doors of the two older joints moved a little because the rows are shared out again.
+  - **Every joint has one rule of its own.** De Gouden Graat: ice water, everybody slides, the Heeren fall. De Zoute Kakker: a gust every 17 s pushes you and cuts how far they see. Casino De Pier: a searchlight that calls the hall, and the sea behind the railing. De Witte Boord: the hammer every 15 s calls everybody within 20 m, until the chairman is down.
+  - **Order:** fish hall after the golf club, then beach and casino in any order, De Witte Boord after the other five.
+  - **Johan's choice** changes De Kaaskamer for good. In: nobody is bought back, W 10.000 a vote for lunch. Out: open seats follow Eddy 4 in 10 instead of 3 in 10.
+  - **Sixth district in De Kroon.** It joins a running season. The crown still takes 3 districts: six hardly change the odds.
+  - The men at a joint's door carry their own gang's tag and lines now, not the Lampas' everywhere.
 
 ## Open
 

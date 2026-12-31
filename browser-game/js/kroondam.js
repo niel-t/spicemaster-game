@@ -51,7 +51,7 @@ export function createKroonDam(deps) {
   // the lines: [shot, who, text] | { shot, fx, t }
   function script(E) {
     const names = E.names, all = names.length ? names.slice(0, -1).join(', ') + (names.length > 1 ? ' and ' : '') + names[names.length - 1] : 'no district at all';
-    const head = [['wide', 'Notaris Zoethout', 'Order on the Damp, please. Four weeks, five districts, one crown. I counted every receipt. Twice.'.replace('five', E.of === 5 ? 'five' : 'four')]];
+    const head = [['wide', 'Notaris Zoethout', 'Order on the Damp, please. Four weeks, five districts, one crown. I counted every receipt. Twice.'.replace('five', ['four', 'five', 'six'][Math.max(0, Math.min(2, E.of - 4))])]];
     const C = E.c, two = C.looks.length > 1, WHO = { r: [two ? 'rival2' : 'rival', Cap(C.nm)], n: ['note', 'Notaris Zoethout'], g: [two ? 'gerrit2' : 'gerrit', 'Oom Gerrit'], e: ['eddy', 'Eddy Jr.'] };
     return [...head, ...C.dam[E.won ? 'won' : 'lost'].flatMap((q) => (q !== 'read' ? [[...WHO[q[0]], q[1]]] : [
       ['note', 'Notaris Zoethout', `Eddy & Zn. holds ${E.held} of ${E.of}: ${all}. ${E.won ? 'Three is enough. The crown stays in Kaasland.' : `Three were needed. The crown goes to ${C.from}.`}`],

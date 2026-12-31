@@ -1,6 +1,6 @@
 // De Kroon van Kaasland (design 5-endgame.md, idea A, part 1): the seasons after De Gouden Molen. Oom Gerrit was pulled out of the
-// river with a good lawyer, and sells what he knows to Kruidenkoning Kemal from Zaandam. A season is 28 days, five districts (four
-// without De Zandwijk), each with a share 0-100; above 50 it is Eddy's. Every Maandag Kemal pushes the weakest district Eddy still
+// river with a good lawyer, and sells what he knows to Kruidenkoning Kemal from Zaandam. A season is 28 days, up to six districts (De
+// Zandwijk and, since 2026-12-27, Den Kaas once Eddy has a joint there), each with a share 0-100; above 50 it is Eddy's. Every Maandag Kemal pushes the weakest district Eddy still
 // holds. Each night every share goes up with the orders Eddy filled there and down with Kemal's vans. The answers: a raid there, one
 // of his trucks on the A10 (a kaping), a favour for a local (a gunst), or a week of lower prices. The second of a kind in one
 // district in one week counts half, the third a quarter. After four weeks the count: 3 districts or more is the crown.
@@ -27,6 +27,7 @@ export const DIST = [
   { id: 'hip', name: 'Hipsterheuvel', region: 'nosh', group: 'Hipsterheuvel', rep: ['hipster'] },
   { id: 'dok', name: 'De Duistere Dokken', region: 'abd', group: 'Dokken', rep: ['dokken'] },
   { id: 'zand', name: 'De Zandwijk', region: 'para', group: 'Zandwijk', rep: ['zandwijk'] },
+  { id: 'haag', name: 'Den Kaas', region: 'haag', group: 'Den Kaas', rep: ['denkaas'] }, // (2026-12-27) the sixth. The crown stays at 3 (scratch season sums: 0 / 5 / 64 / 99% with 0-3 answers a week, as with five)
 ];
 const BY = Object.fromEntries(DIST.map((d) => [d.id, d]));
 const fmt = (n) => 'W ' + Math.round(n).toLocaleString('nl-NL');
@@ -101,7 +102,7 @@ export function createKroon(deps) {
     if (k.phase === 'offer') k.phase = 'wait'; // not answered yet: he calls again (below)
     if (k.phase === 'wait') { if (wd >= 0 && wd <= 2 && d >= k.next) { k.phase = 'offer'; [k.who, k.extra] = nextWho(k.wins | 0, k.end); } return; }
     if (k.phase !== 'on') return;
-    const was = held(k), J = deps.joints(); if (!k.ids.includes('zand') && (J.zand || []).length) { k.ids.push('zand'); k.s.zand = KR.start; }
+    const was = held(k), J = deps.joints(); for (const i of ['zand', 'haag']) if (!k.ids.includes(i) && (J[i] || []).length) { k.ids.push(i); k.s[i] = KR.start; }
     for (const i of k.ids) { const x = c[i], serve = x && x[1] ? x[0] / x[1] : 0; (k.serve = k.serve || {})[i] = serve; k.s[i] = +clamp(k.s[i] + pace(k, i, serve), 0, 100).toFixed(2); }
     let show = ''; if (has(k, 'fame') && wd === 6 && k.hall !== 'won') { // last night was Zaterdag: the free show
       const saved = (k.did[`gunst:${k.tgt}`] | 0) > 0; if (!saved) k.s[k.tgt] = +clamp(k.s[k.tgt] - KR.fame, 0, 100).toFixed(2);

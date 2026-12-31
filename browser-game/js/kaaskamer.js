@@ -13,7 +13,8 @@ import { M } from './schaal.js';
 import { registerSave } from './save.js';
 registerSave('kamer');
 
-export const KK = { term: 14, day: 3 /* Donderdag */, first: 9, need: 8, seats: 3, chance: 0.3, giftMin: 2500 * M, giftMax: 25000 * M, giftPart: 0.03, groen: [50, 500, 0.25], cheeses: 12, cheeseNeed: 8, accijns: 0.05 };
+export const KK = { term: 14, day: 3 /* Donderdag */, first: 9, need: 8, seats: 3, chance: 0.3, giftMin: 2500 * M, giftMax: 25000 * M, giftPart: 0.03, groen: [50, 500, 0.25], cheeses: 12, cheeseNeed: 8, accijns: 0.05, uit: 0.4, lunch: 1000 * M };
+// uit: the chance of an open seat once Johan is out and the Heeren have lost their man inside; lunch: what Johan's lunches cost a vote when he works for Eddy (js/denkaas.js)
 // the order they sit in, left to right as in the real one
 export const PARTY = [
   { id: 'groen', name: 'Groen Kruid', col: '#3f9a44', want: 'a delivery of Groene Shoarma', who: 'Fractieleider Fleur Munt', say: 'We are against meat. We are for Groene Shoarma. It is a nuanced position.' },
@@ -41,6 +42,7 @@ const B = 'class="b95" style="min-height:44px;min-width:44px;padding:0 14px;marg
 //       to a raid there, ride() -> null | why not (Boer & Bord's trailer: main.js), openTab(t), openKrant(), beep, changed()
 export function createKaaskamer(deps) {
   const { state, econ } = deps, day = () => econ.ensure().day;
+  const jo = () => (deps.johan ? deps.johan() : null), chance = () => (jo() === 'uit' ? KK.uit : KK.chance);
   const S = () => { const k = state.kamer; return k && typeof k === 'object' ? k : null; };
   const live = () => { const k = S(); return !!state.finale && !!k && k.phase === 'on'; };
   const left = (k = S()) => k.vote - day();
@@ -87,6 +89,7 @@ export function createKaaskamer(deps) {
   function onDay(d) {
     const k = S(); if (!k || !state.finale) return; if (k.eff && d >= k.eff.until) k.eff = null; if (k.phase !== 'on') return;
     if (d >= k.vote) { count(k, d); return; }
+    if (d === k.vote - 1 && jo() === 'in') { if (!BUY.some((id) => has(k, id))) return; deps.addMoney(-Math.min(KK.lunch, Math.max(0, state.money))); deps.toast('JOHAN', `He had lunch with everybody the Heeren wanted to have lunch with. Nobody was bought back. The bill: ${fmt(KK.lunch)}. "There was turbot, Eddy."`, 6); return; }
     if (d === k.vote - 1) {
       const L = BUY.filter((id) => has(k, id)); if (k.raid || !L.length) return;
       k.bought = L[Math.floor(rng32(hashStr(`heeren#${k.n}#${k.begin}`))() * L.length)]; save();
@@ -95,7 +98,7 @@ export function createKaaskamer(deps) {
   }
   function count(k, d) {
     const r = rng32(hashStr(`stem#${k.n}#${k.begin}`)), seats = {}; let n = 0;
-    for (const p of PARTY) { let s = 0; for (let i = 0; i < KK.seats; i++) { const x = r(); if (has(k, p.id) || (!(p.id === 'orde' && k.fine) && k.bought !== p.id && x < KK.chance)) s++; } seats[p.id] = s; n += s; }
+    for (const p of PARTY) { let s = 0; for (let i = 0; i < KK.seats; i++) { const x = r(); if (has(k, p.id) || (!(p.id === 'orde' && k.fine) && k.bought !== p.id && x < chance())) s++; } seats[p.id] = s; n += s; }
     const win = n >= KK.need; k.last = { law: k.law, win, seats, n, day: d, bought: k.bought, seen: false }; k.eff = { law: k.law, win, until: d + KK.term }; k.hist = [...(k.hist || []), { law: k.law, win, n, day: d }].slice(-12);
     term(k, d, nextVote(d, KK.term)); k.eff.until = k.vote; save(); if (deps.changed) deps.changed();
   }
@@ -110,7 +113,7 @@ export function createKaaskamer(deps) {
   }
   const planCell = (k) => Object.assign((p, s) => { const q = PARTY[p]; return has(k, q.id) ? { fill: q.col, stroke: '#3a2000' } : (q.id === 'orde' && k.fine) || k.bought === q.id ? { fill: '#5a5a66', stroke: '#2a2a32' } : { fill: '#fff', stroke: q.col, dash: 1 }; }, { mid: `${sure(k)} / ${KK.need}` });
   const voteCell = (L) => Object.assign((p, s) => { const q = PARTY[p], mine = s < L.seats[q.id]; return mine ? { fill: q.col, stroke: '#3a2000' } : { fill: '#5a5a66', stroke: '#2a2a32' }; }, { mid: String(L.n) });
-  const odds = (k) => { const s = sure(k), open = PARTY.filter((p) => !has(k, p.id) && !(p.id === 'orde' && k.fine) && k.bought !== p.id).length * KK.seats, q = KK.need - s; if (q <= 0) return 1; let pr = 0; for (let i = q; i <= open; i++) { let c = 1; for (let j = 0; j < i; j++) c = c * (open - j) / (j + 1); pr += c * KK.chance ** i * (1 - KK.chance) ** (open - i); } return pr; };
+  const odds = (k) => { const s = sure(k), open = PARTY.filter((p) => !has(k, p.id) && !(p.id === 'orde' && k.fine) && k.bought !== p.id).length * KK.seats, q = KK.need - s; if (q <= 0) return 1; let pr = 0; for (let i = q; i <= open; i++) { let c = 1; for (let j = 0; j < i; j++) c = c * (open - j) / (j + 1); pr += c * chance() ** i * (1 - chance()) ** (open - i); } return pr; };
   const effLine = (k) => (k.eff ? `<b>${LAWS[k.eff.law].name}</b>, until day ${k.eff.until}: ${k.eff.win ? LAWS[k.eff.law].win : LAWS[k.eff.law].lose}` : '');
   function html() {
     const k = S(); if (!k) return ''; const eff = k.eff ? `<div class="well" style="margin-bottom:8px;background:${k.eff.win ? '#eefbe8' : '#fdeee8'}"><b style="color:${k.eff.win ? '#1d6b28' : '#8a1c0c'}">In force now.</b> ${effLine(k)}</div>` : '';
@@ -127,10 +130,10 @@ export function createKaaskamer(deps) {
     const pr = odds(k), say = pr >= 1 ? 'Enough, if it stays like this.' : pr > 0.55 ? 'More likely than not.' : pr > 0.25 ? 'It could go either way.' : pr > 0.08 ? 'Not likely yet.' : 'Hardly a chance yet.';
     return `${eff}<div class="well" style="margin-bottom:8px;background:#fff8e4;border:2px solid #b07a10"><b style="color:#7a4a00">🏛 ON THE TABLE: ${L.name.toUpperCase()}</b> · the vote is ${n <= 0 ? 'today' : eve ? '<b>tomorrow</b>' : `on Donderdag, in <b>${days(n)}</b>`}<br>${L.what}
       <div style="margin:4px 0"><b style="color:#1d6b28">You win:</b> ${L.win}<br><b style="color:#8a1c0c">They win:</b> ${L.lose}<br><small>It counts until the vote after this one.</small></div>
-      ${seatsSVG(planCell(k))}<div style="text-align:center"><b>${s} of the 15 seats are sure.</b> ${KK.need} is a majority. ${say}<br><small>Filled: yours. Open: 3 in 10 each. Grey: theirs.</small></div></div>
+      ${seatsSVG(planCell(k))}<div style="text-align:center"><b>${s} of the 15 seats are sure.</b> ${KK.need} is a majority. ${say}<br><small>Filled: yours. Open: ${Math.round(chance() * 10)} in 10 each. Grey: theirs.</small></div></div>
       <style>.kk-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:7px 10px;margin:0 0 6px;background:#fffdf6;border:1px solid #d8c49a;border-left:7px solid #888;border-radius:6px;line-height:1.35}@media(max-width:620px){.kk-row{grid-template-columns:1fr;gap:4px}}</style>
       ${PARTY.map(row).join('')}
-      <div class="well" style="margin-top:4px"><b>De Nette Heeren</b> ${k.raid ? `are busy with ${deps.jointName(k.raid)}. They buy nobody back this time.` : `${eve ? 'have been shopping.' : 'buy back one party you won, the day before the vote. A raid on one of their joints in these two weeks keeps them busy.'}<br>${J.map((id) => `<button ${B} data-kk="raid" data-id="${id}">Raid ${deps.jointName(id)}</button>`).join('')}`}</div>
+      <div class="well" style="margin-top:4px"><b>De Nette Heeren</b> ${jo() === 'in' ? `can buy nobody back: Johan works for you. The day before every vote he has lunch with all of them, ${fmt(KK.lunch)}.` : k.raid ? `are busy with ${deps.jointName(k.raid)}. They buy nobody back this time.` : `${eve ? 'have been shopping.' : 'buy back one party you won, the day before the vote. A raid on one of their joints in these two weeks keeps them busy.'}<br>${J.map((id) => `<button ${B} data-kk="raid" data-id="${id}">Raid ${deps.jointName(id)}</button>`).join('')}`}</div>
       <div style="margin-top:8px"><button ${B} data-kk="out">Stay out of politics</button><br><small>No votes, no new laws, nothing lost. You can come back whenever you like.</small></div>`;
   }
   function bind(body, rerender) {

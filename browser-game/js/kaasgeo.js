@@ -207,12 +207,12 @@ export const ALMERE = {
 };
 // Den Kaas, down the A4 past Schiptagat (js/denkaas.js): under the painted city, on the coast. Its streets are js/stadsplan.js's
 export const DENKAAS = {
-  land: [[92, 800], [330, 800], [352, 880], [330, 972], [210, 1004], [96, 990], [58, 930], [66, 850]],
-  sand: [[92, 800], [66, 850], [58, 930], [96, 990], [84, 990], [44, 932], [52, 846], [78, 800]], // het strand van Kaasveningen
-  roads: [[[232, 900], [262, 900], [288, 868]], [[150, 934], [150, 992]], [[226, 880], [320, 940]], [[70, 892], [76, 892]]],
+  land: [[92, 800], [352, 800], [384, 872], [396, 978], [84, 978], [58, 930], [66, 850]],
+  sand: [[92, 800], [66, 850], [60, 924], [84, 954.3], [397, 954.3], [398, 978], [74, 978], [44, 932], [52, 846], [78, 800]], // het strand van Kaasveningen, round the corner and along the last street (js/kaasveningen.js)
+  roads: [[[232, 900], [262, 900], [288, 868]], [[306, 948], [384, 948]], [[306, 892], [372, 872]], [[70, 892], [76, 892]]],
   a4: [[240, 828], [244, 852], [236, 872], [228, 884]], // from where the painted A4 stops to the end of the first street
-  names: [['DEN KAAS', 256, 838, 14], ['Kaasveningen', 92, 966, 8.5], ['Noordzee', 20, 906, 10], ['Westland', 292, 966, 8.5]],
-  south: 1016, // how far south the map may pan once Den Kaas is known
+  names: [['DEN KAAS', 256, 838, 14], ['Kaasveningen', 104, 969, 8.5], ['Noordzee', 150, 1006, 11], ['Westland', 350, 926, 8.5]],
+  south: 1030, // how far south the map may pan once Den Kaas is known
 };
 export function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
 export const regionOf = (x, y) => (inPoly(x, y, RIVER) ? 'water' : Object.keys(REGIONS).find((r) => inPoly(x, y, REGIONS[r])) || 'start');

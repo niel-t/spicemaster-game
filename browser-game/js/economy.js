@@ -96,7 +96,7 @@ const LAMPAS_JOINTS = ['frietwijk', 'sauzenbuurt', 'knoflooksteeg', 'mayonaisema
 const NOSH_JOINTS = ['joppiehaven', 'frikandelhaven', 'havermelkhaven', 'kombuchakwartier', 'gembergracht', 'avocadoakkers', 'glutenvrijegaarde', 'quinoaplantage', 'oatoase', 'speltpolder'];
 const ABD_JOINTS = ['komijnkade', 'kaneelsilos', 'paprikapakhuis', 'kruidnagelkade', 'peperhaven', 'kurkumaloods', 'saffraanpier', 'nootmuskade', 'smokkelsloot', 'containerchaos', 'kardemomdok'];
 const PARA_JOINTS = ['couscouskade', 'zaatarmarkt', 'sumaksteeg', 'harissahof', 'dadelplein', 'kasbahalgara'];
-const HAAG_JOINTS = ['achterkamertje', 'drogegreen']; // Den Kaas (js/denkaas.js): no heat, no campaigns: the gentlemen don't send anybody round
+const HAAG_JOINTS = ['achterkamertje', 'drogegreen', 'goudengraat', 'zoutekakker', 'casinodepier', 'witteboord']; // Den Kaas (js/denkaas.js): no heat, no campaigns: the gentlemen don't send anybody round
 // Rival pressure after Act 1 (gameplay audit T3): the faction of the act in progress hits the trade, not just one client. While its
 // heat is at a campaign's `heat`, a faction starts one new campaign on `daily` of the market days. undercut (both): their biggest
 // district's key accounts pay `pay` for `days`, ended by a raid on any joint there; poach (Abdavissies): one key account in `per` buys
@@ -143,6 +143,8 @@ export const KEY_ACCOUNTS = [
   { id: 'zw_souk', group: 'Zandwijk', ids: PARA_JOINTS, need: 4, name: 'Souk Zandwijk (spice stalls)', who: 'Broer Rachid', blend: 'woestijn', alt: 'kip', kg: 15, minQ: 2, kind: 'haggler' },
   { id: 'dk_ministerie', group: 'Den Kaas', ids: HAAG_JOINTS, need: 1, name: 'Bedrijfskantine Ministerie van Zaken', who: 'Facilitair manager Annemiek', blend: 'speciaal', alt: 'kebab', kg: 12, minQ: 4, kind: 'late' }, // the government pays late, and it always pays (never a bad debt)
   { id: 'dk_kamer', group: 'Den Kaas', ids: HAAG_JOINTS, need: 2, name: 'Restaurant van de Kaaskamer', who: 'Bode Wijnand', blend: 'speciaal', alt: 'kebab', kg: 14, minQ: 4, kind: 'late' },
+  { id: 'dk_kurhaus', group: 'Den Kaas', ids: HAAG_JOINTS, need: 3, name: 'Kurhotel Kaasveningen', who: 'Hotelmanager Josephine', blend: 'speciaal', alt: 'kebab', kg: 14, minQ: 4, kind: 'late' }, // two weddings a week and a congress about water
+  { id: 'dk_ambassade', group: 'Den Kaas', ids: HAAG_JOINTS, need: 5, name: 'Cateraar van de Ambassades', who: 'Chef de cuisine Armand', blend: 'woestijn', alt: 'speciaal', kg: 15, minQ: 4, kind: 'late' }, // forty embassies, one kitchen, no questions
 ];
 for (const a of KEY_ACCOUNTS) { a.kg *= K; a.acct = true; }
 const ACCT_VOL = (t) => 0.6 + 0.6 * t / 100;

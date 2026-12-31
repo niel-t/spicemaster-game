@@ -50,7 +50,7 @@ import bitterbalbuurt from './levels/bitterbalbuurt.js';
 import loempialaan from './levels/loempialaan.js'; // the night raid (2026-11-29)
 import pindasausplein from './levels/pindasausplein.js';
 import joppiehaven from './levels/joppiehaven.js';
-import achterkamertje from './levels/achterkamertje.js'; import drogegreen from './levels/drogegreen.js'; // Den Kaas, De Nette Heeren (js/denkaas.js)
+import achterkamertje from './levels/achterkamertje.js'; import drogegreen from './levels/drogegreen.js'; import goudengraat from './levels/goudengraat.js'; import zoutekakker from './levels/zoutekakker.js'; import casinodepier from './levels/casinodepier.js'; import witteboord from './levels/witteboord.js'; // Den Kaas, De Nette Heeren (js/denkaas.js)
 import frikandelhaven from './levels/frikandelhaven.js';
 import havermelkhaven from './levels/havermelkhaven.js';
 import kombuchakwartier from './levels/kombuchakwartier.js';
@@ -86,7 +86,7 @@ import { KROONHALLEN } from './levels/kroonhallen.js'; import { WIE, isKroon } f
 // the challenger's men stand in the joints of the district they push or hold (js/kroon.js; ctx.gang in main.js), in their own colours (js/kroonwie.js)
 const SIEGE_LOOKS = { noshgey: NOSHGEY, abdavissies: ABDAVISSIES, ...Object.fromEntries(Object.values(WIE).map((c) => [c.id, c.gang])) }; // a rival siege dresses the attackers in that faction's colours
 
-export const LEVELS = { achterkamertje, drogegreen, blokaashal, veilinghal, goudbank, kruidmuseum, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara, ...KROONHALLEN };
+export const LEVELS = { achterkamertje, drogegreen, goudengraat, zoutekakker, casinodepier, witteboord, blokaashal, veilinghal, goudbank, kruidmuseum, warehouse, spekbuurt, kroketkade, uitjesbuurt, frietwijk, sauzenbuurt, knoflooksteeg, mayonaisemarkt, halvekipplein, loempialaan, bitterbalbuurt, pindasausplein, joppiehaven, frikandelhaven, havermelkhaven, kombuchakwartier, gembergracht, avocadoakkers, glutenvrijegaarde, quinoaplantage, oatoase, speltpolder, komijnkade, kaneelsilos, paprikapakhuis, kruidnagelkade, peperhaven, kurkumaloods, saffraanpier, nootmuskade, smokkelsloot, containerchaos, kardemomdok, goudenmolen, couscouskade, zaatarmarkt, sumaksteeg, harissahof, dadelplein, kasbahalgara, ...KROONHALLEN };
 
 export function initMission(ctx) {
   const { THREE, scene, camera, player, state, box, cyl, lam, makePerson, animate, toast, beep, addMoney,
@@ -279,7 +279,7 @@ export function initMission(ctx) {
     }
     // the level's own props (street, signs, vehicles, ...)
     const carIn = (...a) => { const g = ctx.car(...a); root.add(g); return g; };
-    const deco = def.decorate({ THREE, root, OX, Z0, W, H, G, L, box, cyl, lam, front, solid, solidRun, floorW, T: floorT, WALL_H, neonTube, neonRect, signTex, canvasTex, brand: ctx.brand ? ctx.brand() : 'zn', car: carIn, wallM, capM, makePerson, animate, player, path, run: () => R, LOOKS, alarm: alertNoise, ray: (...a) => rayLen(...a), raise: (n, why) => heistAlarm(n, why), hs: () => HS, say: (b, t, c) => say(b, t, c), popup, spill, smokeAt, sight: (m) => { sightCap = m; }, banner, shake, reinforce, reserves: () => enemies.filter((e) => e.userData.foe.res).length, alive: () => alive().length, foes: () => enemies, paraAlarm: (at) => paraAlarm(at), beep, bank: (n, at) => { addMoney(n); R.bank = (R.bank || 0) + n; popup(at || player.position, `+W ${n.toLocaleString('nl-NL')}`, '#6ed36e', true); sfx('pick'); hud(); }, keep: () => { const k = state.lvlKeep || (state.lvlKeep = {}); return k[def.id] || (k[def.id] = {}); }, checkClear: () => { if (!alive().length && !tasksLeft() && !wavePending() && !R.cleared && !R.results) { R.cleared = true; banner('FLOOR CLEAR', '', 1.5); setTimeout(results, 1500); hud(); } } }) || {};
+    const deco = def.decorate({ THREE, root, OX, Z0, W, H, G, L, box, cyl, lam, front, solid, solidRun, floorW, T: floorT, WALL_H, neonTube, neonRect, signTex, canvasTex, brand: ctx.brand ? ctx.brand() : 'zn', car: carIn, wallM, capM, makePerson, animate, player, path, run: () => R, LOOKS, alarm: alertNoise, ray: (...a) => rayLen(...a), raise: (n, why) => heistAlarm(n, why), hs: () => HS, say: (b, t, c) => say(b, t, c), popup, spill, smokeAt, kit, slipAt, shove: (x, z) => { P.vx += x; P.vz += z; }, floored: (e, dir, lines) => { knockdown(e, dir, true); say(e.userData.bubble, lines[Math.floor(Math.random() * lines.length)], '#9ad8ff'); }, sight: (m) => { sightCap = m; }, banner, shake, reinforce, reserves: () => enemies.filter((e) => e.userData.foe.res).length, alive: () => alive().length, foes: () => enemies, paraAlarm: (at) => paraAlarm(at), beep, bank: (n, at) => { addMoney(n); R.bank = (R.bank || 0) + n; popup(at || player.position, `+W ${n.toLocaleString('nl-NL')}`, '#6ed36e', true); sfx('pick'); hud(); }, keep: () => { const k = state.lvlKeep || (state.lvlKeep = {}); return k[def.id] || (k[def.id] = {}); }, checkClear: () => { if (!alive().length && !tasksLeft() && !wavePending() && !R.cleared && !R.results) { R.cleared = true; banner('FLOOR CLEAR', '', 1.5); setTimeout(results, 1500); hud(); } } }) || {};
     levelShot = deco.onShot || null; levelReset = deco.reset || null; levelNight = deco.night || null; levelUse = deco.use || null; levelLine = deco.line || null; levelVault = deco.vaultSt || null; levelLit = deco.lit || null;
     frontsReady();
     tasks = deco.tasks || []; for (const t of tasks) t.done = false; // objective props: sabotage these as well as clearing the floor
@@ -502,7 +502,7 @@ export function initMission(ctx) {
   // boss hp (gameplay audit R5): guns now do 1-4 a hit and a shell is capped, so a boss lasts about 6-15 s against a mid-tier gun (CZ, .357, pump)
   // instead of 0.3-2 s. gen = a level's own boss by its LV.foeHp (was 2/3/4); the named bosses by FOE_TYPES key (was 7, 6, 5, 5, 5, 10, 4).
   // Melee, thrown knives and doors hit a boss for their old share x (new hp / old hp), so a bat still takes him in the same number of swings.
-  const BOSS_HP = { gen: { 1: 25, 2: 30, 3: 35 }, rasalgara: 40, gerrit: 36, abdavis: 30, goeroe: 30, janvankaas: 30, lowie: 35, zeegaal: 20, kemal: 30, noot: 24, muskaat: 24, zeegaalfin: 38 };
+  const BOSS_HP = { gen: { 1: 25, 2: 30, 3: 35 }, rasalgara: 40, pieterbas: 40, gerrit: 36, abdavis: 30, goeroe: 30, janvankaas: 30, lowie: 35, zeegaal: 20, kemal: 30, noot: 24, muskaat: 24, zeegaalfin: 38 };
   // grade and pay (gameplay audit R7): the combo used to multiply a kill by up to x8, so only chain-rushing scored (16 kills one by one: a D).
   // Now a chain adds +COMBO.step per kill up to x COMBO.max, and the results add fixed bonuses per Lampas in the level (N):
   // accuracy (nothing below acc[0], the full acc[2] x N at acc[1]; no shots fired counts as full), no hits taken (clean x N, a third less per hit),
@@ -884,6 +884,18 @@ export function initMission(ctx) {
       disarm: ['Dit geweer was van mijn vader.'],
       phase2Say: ['DRIE ZENDINGEN!', 'GENOEG GEPRAAT!'],
       down: ['RAS AL GARA IS DOWN', 'The Paravim are beaten. Take the ledger.'],
+    },
+    //   pieterbas: JONKHEER PIETER-BAS VAN BRIE, chairman of De Nette Heeren (the finale of Den Kaas, Sociëteit De Witte Boord). Navy blazer, cream
+    //   trousers, hair that has never been wet. A duelling revolver; under half he puts it down and picks up his grandfather's hockey stick.
+    pieterbas: {
+      name: 'JONKHEER PIETER-BAS VAN BRIE', title: 'Chairman of De Nette Heeren', hp: 7, speed: 1.0, dodge: 0.12, mass: 2.4, score: 9000, phase2: { at: 3.5, weapon: 'bat', dodge: 0.35, sub: 'Pieter-Bas picks up his grandfather\'s hockey stick. The gentlemen take off their jackets.' },
+      look: { head: { skin: 0xf0c8a8, hair: '#d8c088', brow: '#a89058', hairLine: 48, mouth: 'smile', iris: '#5a7a9a', slick: true }, front: '#16223e', shirt: 0x16223e, pants: 0xf0e8d4, shoes: 0x5a2a1a, belt: 0xc8a040, belly: 0.5, scale: 1.1 },
+      alert: ['Ah. De specerijenman. U staat op het kleed.', 'Meneer Spicemaster, u bent geen lid.', 'Wij bestaan sinds 1748. U sinds vanmiddag.', 'Wie heeft deze persoon binnengelaten?'],
+      hurt: ['Mijn BLAZER!', 'Dit komt in de notulen.', 'Au. Hoogst onaangenaam!', 'Ik bel mijn neef. Hij is minister.'],
+      dodgeSay: ['Tennis. Elke woensdag.', 'Mis, beste man.'],
+      disarm: ['Dat laten we bij de garderobe.'],
+      phase2Say: ['NU BEN IK ONTSTEMD!', 'GEEN HEER MEER!'],
+      down: ['PIETER-BAS VAN BRIE IS DOWN', 'The meeting is closed.'],
     },
     //   gerrit: OOM GERRIT, Freddy Sr.'s old partner who sold him out (the finale, De Gouden Molen). Gold waistcoat, white hair; 6 hits.
     gerrit: {
@@ -2664,7 +2676,7 @@ export function initMission(ctx) {
     const f = e.userData.foe, FT = FOE_TYPES[f.type]; f.phase = 2; f.dodge = P2.dodge; f.rage = 1e9;
     if (f.weapon) dropItem(f.weapon, e.position, rnd(-2, 2), rnd(-2, 2)); setFoeWeapon(e, P2.weapon);
     const line = FT.phase2Say[Math.floor(Math.random() * FT.phase2Say.length)];
-    say(e.userData.bubble, line, '#ff3a2a'); banner(line, `${FT.name} draws his scimitar. Every Paravim is furious.`, 2.4); shake(0.9); FX.freeze = 0.2; sfx('alert');
+    say(e.userData.bubble, line, '#ff3a2a'); banner(line, P2.sub || `${FT.name} draws his scimitar. Every Paravim is furious.`, 2.4); shake(0.9); FX.freeze = 0.2; sfx('alert');
     for (const o of enemies) { const of = o.userData.foe; if (!of.alive || o === e) continue; of.rage = 10; of.seen = true; of.argue = null; if (of.state !== 'chase') { of.state = 'search'; of.sx = player.position.x; of.sz = player.position.z; of.searchT = 0; of.path = null; } }
   }
   function skDown(e) { // Eddy floored someone: Vechten XP and its two late perks (js/vaardigheden.js)
@@ -3053,6 +3065,7 @@ export function initMission(ctx) {
     if (!P.dead) { if (P.lockT > 0) P.lockT -= dt; if (P.exec > 0) P.exec -= dt; else if (P.lockT > 0) player.rotation.y += angDiff(player.rotation.y, P.lockA) * Math.min(1, dt * 30); else aimAtMouse(dt); holdPose(dt); } // a Maboota swing locked onto a Lampas keeps facing him until it lands
     else { P.deadT += dt; const u = player.userData; u.body.rotation.x = Math.max(-1.5, -P.deadT * 6); u.body.position.y = 0.1; slide(player, P, dt, 0.38); }
     if (!P.dead && (P.vx || P.vz)) { player.position.x += P.vx * dt; player.position.z += P.vz * dt; ctx.collide(player.position, 0.38); P.vx *= Math.exp(-dt * 8); P.vz *= Math.exp(-dt * 8); if (Math.hypot(P.vx, P.vz) < 0.05) P.vx = P.vz = 0; }
+    if (LV.slip) slipTick(dt);
     const pv = [(player.position.x - P.last.x) / Math.max(dt, 1e-4), (player.position.z - P.last.z) / Math.max(dt, 1e-4)];
     if (!P.dead) collideDoors(player.position, 0.42, pv[0], pv[1], true);
     reloadTick(dt); drawReload(); aimTick(); touchAimTick();
@@ -3089,6 +3102,17 @@ export function initMission(ctx) {
       if (p.t > 1.4) { p.el.remove(); pops.splice(i, 1); }
     }
     P.last.copy(player.position);
+  }
+  // a slippery floor (def.slip = [room ids], De Gouden Graat): Eddy's speed there lags behind his legs. slow to start, and he slides on when he
+  // lets go; the slide is added on top of the walk of js/main.js, so walls still stop him. Off the ice the slide stops.
+  const slipAt = (x, z) => { const cx = x - OX, cz = z - Z0; return !!LV && !!LV.slip && LV.rooms.some((r) => LV.slip.includes(r[0]) && cx >= r[1] && cx < r[3] + 1 && cz >= r[2] && cz < r[4] + 1); };
+  function slipTick(dt) {
+    const wx = (player.position.x - P.last.x) / Math.max(dt, 1e-4), wz = (player.position.z - P.last.z) / Math.max(dt, 1e-4), on = !P.dead && !(P.lockT > 0) && !(P.exec > 0) && slipAt(player.position.x, player.position.z);
+    if (Math.hypot(wx, wz) > 14 || !(P.sx || P.sz || on)) { P.sx = P.sz = 0; return; } // (put somewhere else, or on dry floor)
+    if (!on) { P.sx *= Math.exp(-dt * 10); P.sz *= Math.exp(-dt * 10); if (Math.hypot(P.sx, P.sz) < 0.2) P.sx = P.sz = 0; return; }
+    const k = Math.min(1, dt * 2.4); P.sx = (P.sx || 0) + (wx - (P.sx || 0)) * k; P.sz = (P.sz || 0) + (wz - (P.sz || 0)) * k;
+    player.position.x += (P.sx - wx) * 0.7 * dt; player.position.z += (P.sz - wz) * 0.7 * dt; const x1 = player.position.x, z1 = player.position.z; ctx.collide(player.position, 0.38);
+    if (Math.abs(player.position.x - x1) > 1e-3) P.sx *= 0.3; if (Math.abs(player.position.z - z1) > 1e-3) P.sz *= 0.3;
   }
   // story notes and the quiet way in (js/levels/story.js): walk up to a note and Eddy reads it (not in the middle of a fight);
   // come in through the level's side door (def.side) before anyone has seen you and it pays a bonus

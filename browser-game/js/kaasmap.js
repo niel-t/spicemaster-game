@@ -120,6 +120,7 @@ function quarterNames(haag) {
     for (const r of P.roads) if (r.name) for (const f of r.x1 - r.x0 > 400 ? [0.2, 0.5, 0.8] : [0.3, 0.72]) s += T(r.x0 + (r.x1 - r.x0) * f, (r.z0 + r.z1) / 2 + 1.5, r.name, r.main ? 'km-qmain' : '');
     if (P.plein) s += T((P.plein.x0 + P.plein.x1) / 2, P.plein.z1 - 3, k === 'pijp' ? 'Albert Kuipmarkt' : 'Plein', 'km-qsq');
     for (const r of P.rows) if (r.store) s += T((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2 + 1.2, r.store, 'km-qsq');
+    if (P.coast) s += T(P.coast.pier.x, P.coast.deck.z1 + 5, 'De Pier', 'km-qsq') + T(24, P.coast.sea - 8, 'Strand', 'km-qsq');
     if (k !== 'home') { const e = G.exitFor(k); s += T(P.gate.x + 6, P.gate.z - 6, k === 'haag' ? 'A4 · van en naar Kaasland' : `${e.id} ${e.street} · van en naar de A10`, 'km-qsq', 'start');
       (WIJK_LANDMARKS[k] || []).forEach((id, i) => { if (P.rot[i] != null && LANDMARKS[id]) s += T(P.rot[i], P.box.z0 - 2.5, LANDMARKS[id].name, 'km-qsq'); }); } // the landmark behind each rotonde (js/landmarks.js)
     else { s += T(P.warehouse.x0 + 7.5, P.warehouse.z0 + 8, 'Eddy & Zn', 'km-qsq') + T(P.gate.x - 4, P.gate.z - 6, 'S110 Eddylaan · naar de A10 →', 'km-qsq', 'end'); for (const w of P.water) s += T(60, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater') + T(-250, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater'); } }
