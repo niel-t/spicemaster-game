@@ -123,6 +123,7 @@ export function createParkeren(deps) {
         if (free) due = null; else if (auto) payNow(true); else { chipT = 0; hideChip(); if (deps.tip) deps.tip('parkstreet'); } }
       return;
     }
+    if (deps.autoPay && deps.autoPay()) { chipT = 0; hideChip(); return; } // Chapter 0 and Shooki's tour: nobody writes him up yet, and the first raid's door has enough on screen (playtest 2026-12-31 #4)
     showChip(j.kind, j.fine ? 'bekeuring dreigt' : 'handhaving loopt rond', colOf(j), 3);
     if (!v.own) return; // a borrowed car: its owner gets the post
     if (j.soft && Math.random() < 0.5) return; // a bit crooked: most handhavers let it go

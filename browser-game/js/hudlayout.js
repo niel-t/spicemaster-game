@@ -191,6 +191,10 @@ html.hux body.hux-compact #money{font-size:17px!important;top:calc(6px + env(saf
 html.hux body.hux-compact #toast{font-size:13px!important;padding:5px 14px 6px!important;max-width:min(48vw,400px)!important;bottom:calc(58px + env(safe-area-inset-bottom))!important}
 html.hux body.hux-compact #toast small{font-size:11.5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px!important}
 html.hux body.hux-compact.inraid #toast{top:auto!important} /* a phone on its side in a raid: only the bottom edge, low between the sticks (the raid rule's top edge stretched it) */
+/* with a program open on the PC: on the window's own bar, right of File / View / Help (main.js toastClear sets the place), one or two small lines */
+html.hux body #toast.inbar.inbar.inbar{transform:none!important;width:max-content!important;max-width:var(--tw)!important;font-size:14px!important;line-height:1.2;padding:4px 12px 5px!important;text-align:left}
+html.hux body #toast.inbar.inbar.inbar::before{border-radius:8px;background:linear-gradient(180deg,rgba(110,72,42,.96),rgba(46,28,14,.98))}
+html.hux body #toast.inbar.inbar.inbar small{display:inline!important;margin:0 0 0 8px!important;font-size:12px!important;white-space:normal!important}
 html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open){top:calc(6px + env(safe-area-inset-top))!important;bottom:auto!important;left:calc(min(46vw,380px) + 22px)!important;transform:none!important;max-width:calc(100vw - min(46vw,380px) - 190px)!important;width:auto!important;padding:4px 12px 4px 4px!important;border-radius:999px!important;align-items:center!important;cursor:pointer;gap:7px!important}
 html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-text,html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open) .st-btns{display:none!important}
 html.hux body.hux-compact.touch:not(.ui-modal) #shookitip:not(.st-open){pointer-events:auto!important} /* the pill takes the tap that opens it (index.html lets touches through the tip) */
