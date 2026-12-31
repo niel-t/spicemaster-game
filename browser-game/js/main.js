@@ -505,7 +505,7 @@ box(5, 0.4, 7.8, lam({ map: tex('paving.jpg', 2, 3) }), 14, -0.15, CZ);
   scene.add(K.build()); }
 // trees between the fietspad and the pavement: Dutch lindens and the odd Vice palm, half-way between the lamps
 const treeKit = kit(), decals = []; // all lindens in one mesh; flat ground decals collected and batched per texture below
-function tree(x, z, s = 1, TK = treeKit) { // TK: another kit for a free-roaming street piece // Dutch linden: tapered trunk, a fork, and a lumpy canopy of overlapping blobs in a few greens
+function tree(x, z, s = 1, TK = treeKit, det = 2) { // det: 1 for a crown of 800 triangles in place of 1800; TK: another kit for a free-roaming street piece // Dutch linden: tapered trunk, a fork, and a lumpy canopy of overlapping blobs in a few greens
   const r = rng(Math.round(x * 13 + 1000)), bark = 0x5e4636;
   TK.cyl(0.11 * s, 0.19 * s, 2.3 * s, bark, x, 1.15 * s, z, 9);
   TK.cyl(0.24 * s, 0.26 * s, 0.12, 0x4a3a2c, x, 0.06, z, 9); // root flare
@@ -514,7 +514,7 @@ function tree(x, z, s = 1, TK = treeKit) { // TK: another kit for a free-roaming
   const blobs = [[0, 3.35, 0, 1.35], [0.85, 3.05, 0.3, 0.95], [-0.8, 3.1, -0.25, 1.0], [0.2, 3.0, -0.85, 0.9], [-0.25, 3.15, 0.85, 0.92], [0.1, 4.05, 0.1, 0.9], [0.6, 3.75, -0.5, 0.7], [-0.6, 3.8, 0.45, 0.72], [0.95, 3.5, -0.2, 0.62], [-0.95, 3.45, 0.6, 0.6]]; // a round linden crown of overlapping clumps
   blobs.forEach(([bx, by, bz, br], i) => {
     const c = autumn && i === 4 ? 0xa89a3a : greens[Math.floor(r() * greens.length)];
-    TK.geo(blobGeo(1 + (i % 4), 2), c, x + bx * s * 0.8, by * s * 0.95, z + bz * s * 0.8, r() * 3, r() * 3, 0, br * s * 0.82, br * s * 0.74, br * s * 0.82);
+    TK.geo(blobGeo(1 + (i % 4), det), c, x + bx * s * 0.8, by * s * 0.95, z + bz * s * 0.8, r() * 3, r() * 3, 0, br * s * 0.82, br * s * 0.74, br * s * 0.82);
   });
   if (TK === treeKit) decals.push(['grate', x, z, 1.5, r() * 6]);
   if (TK === treeKit && r() < 0.7) decals.push(['leaves', x + (r() - 0.5) * 1.6, z + (r() - 0.5) * 0.6, 1.8 + r(), r() * 6]);
@@ -692,7 +692,7 @@ const archGeos = {}, triGeos = {}, finGeo = new THREE.IcosahedronGeometry(1, 0);
 const archGeo = (r) => archGeos[r.toFixed(2)] || (archGeos[r.toFixed(2)] = new THREE.TorusGeometry(r, 0.1, 3, 10, Math.PI));
 // one side of a zandloper luik: a white triangle from the edge to the middle (the red or green hourglass is what is left)
 const triGeo = (sw, sh) => { const k = sw.toFixed(2) + sh.toFixed(2); if (triGeos[k]) return triGeos[k]; const t = new THREE.Shape(); t.moveTo(-sw / 2 + 0.04, -sh / 2 + 0.05); t.lineTo(-sw / 2 + 0.04, sh / 2 - 0.05); t.lineTo(-0.03, 0); t.closePath(); return (triGeos[k] = new THREE.ShapeGeometry(t)); };
-const ballGeo = new THREE.SphereGeometry(1, 10, 7), ringGeo = new THREE.TorusGeometry(1, 0.1, 6, 20);
+const ballGeo = new THREE.SphereGeometry(1, 10, 7), ringGeo = new THREE.TorusGeometry(1, 0.1, 6, 20), flatRing = new THREE.RingGeometry(0.88, 1.12, 12);
 // what is in each shop window, and how its front is dressed. seg: the glass panes [{ x, wd }]; S: { w, SW, F, top, dx }
 const SHOPLOOK = {
   bitterbal: { trim: 0x3a2412, door: 'r', awn: 'stripe', props(K, g, S, seg) { const x = seg[0].x; K.box(seg[0].wd, 0.07, 0.5, 0xd8d0c0, x, 1.05, S.F + 0.62); K.box(0.9, 0.6, 0.04, 0x1a1a1a, x, 2.0, S.F + 0.08); for (let i = 0; i < 5; i++) K.geo(ballGeo, 0xa8601e, x - 0.5 + i * 0.25, 1.16, S.F + 0.62, 0, 0, 0, 0.075, 0.075, 0.075); K.cyl(0.12, 0.1, 0.2, 0xf2c14e, x + 0.75, 1.19, S.F + 0.6, 10); } },
@@ -769,7 +769,7 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   const wi = PAK ? [1, 2, 4, 5, 8, 2][mi % 6] : (mi * 7 + 3) % OLD_WALLS.length, K = kit(), F = d / 2, PLR = style === 'haags' && mi % 5 !== 1 && mi % 5 !== 3, wall = PLR ? HAAG_WALLS[mi % HAAG_WALLS.length] : opt.pastel != null ? PASTEL_WALLS[opt.pastel % PASTEL_WALLS.length] : OLD_WALLS[wi], kind = GL[(mi * 3) % GL.length]; // (2026-12-24, js/cultuur.js) De Duistere Dokken: some pakhuizen painted Willemstad pastel
   const dark = wi === 5 && opt.pastel == null && !PLR, door = PAK ? [0x1f3a2c, 0x5a1a1a, 0x2a2a2a][mi % 3] : OLD_DOORS[(mi * 5 + 1) % OLD_DOORS.length], STONE = 0xe6dcc6, CORN = kind === 'cornice' || kind === 'crest';
   if (style === 'haags') { // Den Kaas: the fronts of Den Haag (js/haags.js)
-    haagHouse({ THREE, K, g, box, w, d, h, F, mi, shopSign, opt, low: LOWQ, shopfront: () => shopfront(g, K, w, F, mi, shopSign), M: { ...HAAG_M, frame: frameMat, glass: oldGlass, lit: oldGlassLit, ring: ringGeo, ball: ballGeo } });
+    haagHouse({ THREE, K, g, box, w, d, h, F, mi, shopSign, opt, low: LOWQ, shopfront: () => shopfront(g, K, w, F, mi, shopSign), M: { ...HAAG_M, frame: frameMat, glass: oldGlass, lit: oldGlassLit, ring: flatRing, ball: ballGeo } });
     { const km = K.build(); if (km) g.add(km); } if (opt.simple) return simpleEnd(g, opt);
     mergeStatic(g); g.traverse((c) => { if (c.isMesh) { c.material = c.material.clone(); c.material.transparent = true; } }); return g; }
   box(w, h, d, wall, 0, h / 2, 0, g);

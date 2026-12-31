@@ -10,8 +10,19 @@ const WH = 0xf4f1e8, STONE = 0xe2d8c0, SLATE = 0x434a56, IRON = 0x1c2024, BLUE =
 // bands, a bay window and a small top gable; 2 jugendstil, pale brick with a horseshoe window, green ironwork and a tile frieze; 3 a sandstone front
 // with pilasters and a pediment, as on the Lange Voorhout
 export const haagKind = (mi) => [0, 1, 3, 0, 2, 1, 0][mi % 7];
+// A kit for what hangs on a wall that looks along +z: only the faces somebody can see. A plate or a bar against the wall is a front
+// (and a top, where it lies flat); a sill or a band has no back; what stands out further than half a metre stays a whole box.
+// (2026-12-31: the glazing bars and frames were twelve triangles each, a white house with a balcony 6300)
+const FACES = new Map();
+function facesOf(THREE, w, h, d, which) { // which: BoxGeometry's faces, one bit each: +x -x +y -y +z -z
+  const k = [w, h, d, which].map((v) => +v.toFixed(3)).join(); let g = FACES.get(k); if (g) return g; if (FACES.size > 900) FACES.clear();
+  const b = new THREE.BoxGeometry(w, h, d), ix = []; g = new THREE.BufferGeometry(); for (let f = 0; f < 6; f++) if (which & (1 << f)) for (let i = 0; i < 6; i++) ix.push(b.index.getX(f * 6 + i)); for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, b.attributes[a]); g.setIndex(ix); FACES.set(k, g); return g; }
+const seen = (w, h, d) => (d > 0.5 ? 63 : d <= 0.1 || (d <= 0.16 && w <= 0.08) ? (h <= 0.1 ? 20 : 16) : 31); // 16 the front, 4 the top, 31 all but the back
+const wallKit = (THREE, K) => ({ ...K, get count() { return K.count; }, box(w, h, d, col, x, y, z, ry = 0, rx = 0, rz = 0) { const q = seen(w, h, d); if (q === 63) K.box(w, h, d, col, x, y, z, ry, rx, rz); else K.geo(facesOf(THREE, w, h, d, q), col, x, y, z, rx, ry, rz); } });
+
 export function haagHouse(c) {
-  const { THREE, K, g, box, w, d, h, F, mi, shopSign, opt, low, M, shopfront } = c, V = haagKind(mi), simple = !!opt.simple;
+  const { THREE, g, box, w, d, h, F, mi, shopSign, opt, low, M, shopfront } = c, K = wallKit(THREE, c.K), V = haagKind(mi), simple = !!opt.simple;
+  const plate = (ww, hh, dd, m, x, y, z) => { const p = new THREE.Mesh(facesOf(THREE, ww, hh, dd, 16), m); p.position.set(x, y, z); g.add(p); }; // glass, and the frame round it
   const wall = V === 0 ? M.white[mi % M.white.length] : V === 1 ? M.red[mi % M.red.length] : V === 2 ? M.pale : M.sand, trim = V === 2 ? 0xe9e4d2 : WH;
   box(w, h, d, wall, 0, h / 2, 0, g);
   // the roof: a slate mansard along the street
@@ -20,10 +31,10 @@ export function haagHouse(c) {
   if (simple) return true;
   // the cornice: deep, with blocks under it, and dormers behind
   K.box(w + 0.1, 0.5, 0.12, trim, 0, h - 0.42, F + 0.05); K.box(w + 0.36, 0.2, 0.62, trim, 0, h - 0.06, F + 0.12); K.box(w + 0.24, 0.12, 0.42, trim, 0, h + 0.1, F + 0.06); if (!low) for (let i = 0, n = Math.floor(w / 0.55); i < n; i++) K.box(0.13, 0.2, 0.34, trim, -w / 2 + (i + 0.5) * w / n, h - 0.25, F + 0.2);
-  const glass = (x, y, ww, hg, z, lit) => box(ww, hg, 0.07, lit ? M.lit : M.glass, x, y, z, g, false);
+  const glass = (x, y, ww, hg, z, lit) => plate(ww, hg, 0.07, lit ? M.lit : M.glass, x, y, z);
   const ground = shopSign ? 3.75 : 3.5, floors = Math.max(1, Math.min(3, Math.floor((h - 0.6 - ground) / 2.7))), ST = (h - 0.75 - ground) / floors, nW = w >= 6.4 ? 3 : 2, cols = nW === 3 ? [-w * 0.31, 0, w * 0.31] : [-w * 0.235, w * 0.235], ww = Math.min(1.25, (w / nW) * 0.52), HG = [2.15, 1.8, 1.5].map((q) => q * Math.min(1.25, ST / 3)); // (the storeys fill the front up to the cornice)
   // a tall window: a white frame, a T of glazing bars, a sill; the hood over it is the front's own
-  const win = (x, y, wd, hg, k, z = F) => { box(wd + 0.2, hg + 0.16, 0.06, M.frame, x, y, z + 0.02, g, false); glass(x, y, wd, hg, z + 0.045, (mi * 5 + k * 3) % 4 === 0); K.box(wd, 0.07, 0.05, WH, x, y + hg * 0.2, z + 0.09); K.box(0.06, hg, 0.05, WH, x, y, z + 0.09); K.box(wd + 0.34, 0.1, 0.22, V === 3 ? 0xd8cca8 : trim, x, y - hg / 2 - 0.12, z + 0.1); };
+  const win = (x, y, wd, hg, k, z = F) => { plate(wd + 0.2, hg + 0.16, 0.06, M.frame, x, y, z + 0.02); glass(x, y, wd, hg, z + 0.045, (mi * 5 + k * 3) % 4 === 0); K.box(wd, 0.07, 0.05, WH, x, y + hg * 0.2, z + 0.09); K.box(0.06, hg, 0.05, WH, x, y, z + 0.09); K.box(wd + 0.34, 0.1, 0.22, V === 3 ? 0xd8cca8 : trim, x, y - hg / 2 - 0.12, z + 0.1); };
   const hood = (x, y, wd, f) => { if (V === 0) { K.box(wd + 0.42, 0.12, 0.26, trim, x, y + 0.2, F + 0.13); if (f === 0) for (const e of [-1, 1]) K.box(0.13, 0.3, 0.2, trim, x + e * (wd / 2 + 0.12), y, F + 0.1); K.box(wd + 0.3, 0.16, 0.1, trim, x, y + 0.08, F + 0.05); }
     else if (V === 3) { if (f === 0) { K.box(wd + 0.5, 0.12, 0.28, STONE, x, y + 0.18, F + 0.14); for (const e of [-1, 1]) K.box(wd / 2 + 0.3, 0.09, 0.26, STONE, x + e * (wd / 4 + 0.08), y + 0.4, F + 0.13, 0, 0, -e * 0.42); } else K.box(wd + 0.36, 0.16, 0.12, STONE, x, y + 0.1, F + 0.06); }
     else if (V === 1) { K.box(wd + 0.36, 0.26, 0.08, WH, x, y + 0.14, F + 0.05); K.box(0.2, 0.34, 0.12, STONE, x, y + 0.16, F + 0.07); }
@@ -51,7 +62,7 @@ export function haagHouse(c) {
   // ---- the ground floor
   if (shopSign) { K.box(w - 0.04, 0.16, 0.12, trim, 0, ground - 0.02, F + 0.06); shopfront(); }
   else if (!opt.noDoor) { const dx = cols[nW - 1], col = [0x1f3a2c, 0x1c2430, 0x5a1a1a, 0x17191c][mi % 4]; // a pair of high doors up two steps
-    box(1.5, 3.05, 0.08, M.frame, dx, 1.72, F + 0.02, g, false); for (const e of [-1, 1]) { K.box(0.62, 2.2, 0.1, col, dx + e * 0.33, 1.42, F + 0.05); for (const [py, ph] of [[1.95, 0.85], [0.85, 0.7]]) K.box(0.4, ph, 0.03, (col >> 1) & 0x7f7f7f, dx + e * 0.33, py, F + 0.11); K.geo(M.ball, 0xd8b040, dx + e * 0.1, 1.4, F + 0.13, 0, 0, 0, 0.05, 0.05, 0.05); }
+    plate(1.5, 3.05, 0.08, M.frame, dx, 1.72, F + 0.02); for (const e of [-1, 1]) { K.box(0.62, 2.2, 0.1, col, dx + e * 0.33, 1.42, F + 0.05); for (const [py, ph] of [[1.95, 0.85], [0.85, 0.7]]) K.box(0.4, ph, 0.03, (col >> 1) & 0x7f7f7f, dx + e * 0.33, py, F + 0.11); K.geo(M.ball, 0xd8b040, dx + e * 0.1, 1.4, F + 0.13, 0, 0, 0, 0.05, 0.05, 0.05); }
     glass(dx, 2.86, 1.25, 0.52, F + 0.06, true); K.box(0.05, 0.52, 0.04, WH, dx, 2.86, F + 0.1); for (const e of [-1, 1]) { K.box(0.2, 3.1, 0.2, trim, dx + e * 0.86, 1.7, F + 0.1); K.box(0.28, 0.2, 0.28, trim, dx + e * 0.86, 3.2, F + 0.13); } K.box(2.2, 0.18, 0.42, trim, dx, 3.36, F + 0.2);
     K.box(1.9, 0.16, 0.8, 0x6a6e72, dx, 0.08, F + 0.42); K.box(1.7, 0.16, 0.45, 0x74787c, dx, 0.24, F + 0.24); for (let k = 0; k < nW - 1; k++) { win(cols[k], 1.95, ww, 2.05, 9 + k); hood(cols[k], 2.98, ww, 1); }
     if (!low) for (let k = 0; k < nW - 1; k++) { K.box(ww, 0.3, 0.03, 0x1a2228, cols[k], 0.24, F + 0.075); for (let q = 0; q < 5; q++) K.box(0.025, 0.32, 0.03, 0x0e0e10, cols[k] - ww / 2 + 0.1 + q * (ww - 0.2) / 4, 0.24, F + 0.09); } }
@@ -67,16 +78,16 @@ const BR = 0x7c4a3c, BR2 = 0x8a5444, BAND = 0xe0d4b8, WIN = 0x26323e, LIT = 0xff
 export function buildHof(c) {
   const { THREE, O, low, lam } = c, X = (x) => O.x + x, Z = (z) => O.z + z, H = HOF, T = THREE, solid = (a, b, d, e) => c.solid(X(a), X(b), Z(d), Z(e));
   // a kit with its own group, that fades when it stands between Eddy and the camera
-  const part = (fn, cx, cz, fades = true) => { const g = new T.Group(), K = c.kit(); const h = {
+  const part = (fn, cx, cz, fades = true) => { const g = new T.Group(), KB = c.kit(), K = wallKit(T, KB); const h = {
       bx: (w, hh, d, col, x, y0, zf, ry = 0) => K.box(w, hh, d, col, X(x), y0 + hh / 2, Z(zf - d / 2), ry), cy: (rt, rb, hh, col, x, y0, z, n = 10, rx = 0, ry = 0, rz = 0) => K.cyl(rt, rb, hh, col, X(x), y0 + hh / 2, Z(z), low ? Math.max(5, Math.round(n * 0.6)) : n, rx, ry, rz),
       geo: (q, col, x, y, z, ...r) => K.geo(q, col, X(x), y, Z(z), ...r), K,
       roof(w, hh, d, col, x, y0, zf, alongX = true) { const s = new T.Shape(), a = alongX ? d : w; s.moveTo(-a / 2, 0); s.lineTo(a / 2, 0); s.lineTo(0, hh); s.closePath(); const q = new T.ExtrudeGeometry(s, { depth: alongX ? w : d, bevelEnabled: false }); q.translate(0, 0, -(alongX ? w : d) / 2); if (alongX) q.rotateY(Math.PI / 2); K.geo(q, col, X(x), y0, Z(zf - d / 2)); },
       sign(lines, w, hh, x, y, z, bg, fg) { const m = new T.Mesh(new T.PlaneGeometry(w, hh), lam({ map: c.signTex(lines.map(([t, size]) => ({ t, size })), bg, fg, 512, Math.max(64, Math.round(512 * hh / w))) })); m.position.set(X(x), y, Z(z)); g.add(m); return m; } };
-    fn(h, g); const m = K.build(); if (m) { m.castShadow = !low; m.receiveShadow = true; g.add(m); c.tile(m); } c.scene.add(g); if (fades) c.fade(g, X(cx), Z(cz)); return g; };
+    fn(h, g); const m = KB.build(); if (m) { m.castShadow = !low; m.receiveShadow = true; g.add(m); c.tile(m); } c.scene.add(g); if (fades) c.fade(g, X(cx), Z(cz)); return g; };
   // a wing: brick with stone bands, rows of cross windows, a steep slate roof with dormers and chimneys. face: 1 to the street, -1 to the court, 0 both
   const wing = (h, x0, x1, zf, d, hh, o = {}) => { const { bx, K, roof } = h, w = x1 - x0, x = (x0 + x1) / 2; bx(w, hh, d, o.col || BR, x, 0, zf); for (const y of [0.0, 3.5, hh - 0.35]) bx(w + 0.12, y ? 0.24 : 0.7, d + 0.12, y ? BAND : 0x8a8478, x, y, zf + 0.06); roof(w + 0.3, o.rh || 4, d + 0.5, SLATE, x, hh, zf + 0.25, true);
-    const st = low ? 3.4 : 2.3, n = Math.max(1, Math.floor((w - 1) / st)); for (const [z, s] of [[zf, 1], [zf - d, -1]]) if (!o.face || o.face === s) for (let i = 0; i < n; i++) { const q = x0 + (i + 0.5) * w / n; if (o.skip && o.skip(q, s)) continue; for (let r = 0; r < Math.floor(hh / 3.6); r++) { const y = 1.95 + r * 3.55, lit = (i * 7 + r * 3) % 5 === 0; K.box(1.35, 2.15, 0.1, 0xf0ece0, X(q), y, Z(z + s * 0.03)); K.box(1.12, 1.92, 0.12, lit ? LIT : WIN, X(q), y, Z(z + s * 0.05)); K.box(0.08, 1.92, 0.14, 0xf0ece0, X(q), y, Z(z + s * 0.06)); K.box(1.12, 0.08, 0.14, 0xf0ece0, X(q), y + 0.25, Z(z + s * 0.06)); K.box(1.6, 0.2, 0.16, BAND, X(q), y + 1.2, Z(z + s * 0.05)); } }
-    for (let q = x0 + 3; q < x1 - 2; q += low ? 9 : 5.2) for (const [z, s] of [[zf, 1], [zf - d, -1]]) if (!o.face || o.face === s) { K.box(1.3, 1.4, 1.2, 0xeae2ce, X(q), hh + 1.0, Z(z - s * 0.95)); K.box(0.8, 0.95, 0.1, WIN, X(q), hh + 1.0, Z(z - s * 0.33)); K.cyl(0, 1.05, 1.1, SLATE, X(q), hh + 2.2, Z(z - s * 0.95), 4, 0, Math.PI / 4); }
+    const st = low ? 3.4 : 2.3, n = Math.max(1, Math.floor((w - 1) / st)); for (const [z, s] of [[zf, 1], [zf - d, -1]]) if (!o.face || o.face === s) for (let i = 0; i < n; i++) { const q = x0 + (i + 0.5) * w / n; if (o.skip && o.skip(q, s)) continue; for (let r = 0, ry = s > 0 ? 0 : Math.PI; r < Math.floor(hh / 3.6); r++) { const y = 1.95 + r * 3.55, lit = (i * 7 + r * 3) % 5 === 0; K.box(1.35, 2.15, 0.1, 0xf0ece0, X(q), y, Z(z + s * 0.03), ry); K.box(1.12, 1.92, 0.1, lit ? LIT : WIN, X(q), y, Z(z + s * 0.06), ry); K.box(0.08, 1.92, 0.1, 0xf0ece0, X(q), y, Z(z + s * 0.08), ry); K.box(1.12, 0.08, 0.1, 0xf0ece0, X(q), y + 0.25, Z(z + s * 0.08), ry); K.box(1.6, 0.2, 0.16, BAND, X(q), y + 1.2, Z(z + s * 0.05), ry); } }
+    for (let q = x0 + 3; q < x1 - 2; q += low ? 9 : 5.2) for (const [z, s] of [[zf, 1], [zf - d, -1]]) if (!o.face || o.face === s) { K.box(1.3, 1.4, 1.2, 0xeae2ce, X(q), hh + 1.0, Z(z - s * 0.95)); K.box(0.8, 0.95, 0.1, WIN, X(q), hh + 1.0, Z(z - s * 0.33), s > 0 ? 0 : Math.PI); K.cyl(0, 1.05, 1.1, SLATE, X(q), hh + 2.2, Z(z - s * 0.95), 4, 0, Math.PI / 4); }
     for (let q = x0 + 5; q < x1 - 3; q += 11) bx(1, 2.4, 1, BR2, q, hh + (o.rh || 4) - 0.9, zf - d / 2 + 0.5); };
   const spire = (h, x, z, r, hh, sh, n = 8, col = BR2) => { const { cy, geo } = h; cy(r, r, hh, col, x, 0, z, n); for (const y of [0.1, hh * 0.45, hh - 0.35]) cy(r + 0.12, r + 0.12, 0.3, BAND, x, y, z, n); cy(0, r + 0.35, sh, SLATE, x, hh, z, n); cy(0.05, 0.05, 1.1, GOLD, x, hh + sh - 0.2, z, 5); geo(new T.SphereGeometry(0.22, 6, 4), GOLD, x, hh + sh + 0.1, z); };
   // ---- ground: klinkers on the Buitenhof and along the pond, cobbles in the court
@@ -95,7 +106,7 @@ export function buildHof(c) {
     // the grey stone of the court: a cross of paths through the cobbles
     const [ca, cb, c0, c1] = H.court; for (const [x, z, w, d] of [[H.gate.x, (c1 - 42.6) / 2, 3, 3.2], [(H.gate.x + H.kamer.x) / 2, -44.2, H.kamer.x - H.gate.x + 3, 2.6], [H.kamer.x, -48.6, 3, 6.4], [H.hall.x, -48, 3.6, 5]]) K.box(w, 0.02, d, 0xb0aa9c, X(x), 0.018, Z(z));
     const m = K.build(); m.receiveShadow = true; c.scene.add(m); c.tile(m); }
-  { const TK = c.kit(); for (let x = 81; x < 127; x += low ? 9 : 5.7) c.tree(X(x), Z(-12.4), 0.62, TK); for (const [x, z] of [[78, -18], [78, -25], [H.court[0] + 8.5, -58], [H.court[0] + 15, -60], [H.court[1] - 26, -42.4]]) c.tree(X(x), Z(z), 0.85, TK); const m = TK.build(); if (m) { m.castShadow = !low; c.scene.add(m); } }
+  { const TK = c.kit(); for (let x = 81; x < 127; x += low ? 9 : 5.7) c.tree(X(x), Z(-12.4), 0.62, TK, 1); for (const [x, z] of [[78, -18], [78, -25], [H.court[0] + 8.5, -58], [H.court[0] + 15, -60], [H.court[1] - 26, -42.4]]) c.tree(X(x), Z(z), 0.85, TK, 1); const m = TK.build(); if (m) { m.castShadow = !low; c.scene.add(m); } }
   // ---- the wing out of the water, with the Torentje at its corner
   const g = H.gate; part((h) => { wing(h, 76, 121, -29.4, 10, 8.2, { rh: 4.6 }); h.bx(45, 1.1, 0.4, 0x6a4236, 98.5, -0.1, -29.1); for (const x of [84, 108]) spire(h, x, -29.6, 1.5, 9.6, 4.6); h.bx(6, 11.2, 10.6, BR2, 96, 0, -29.1); { const s = new T.Shape(); s.moveTo(-3, 0); for (const [x, y] of [[-3, 0.9], [-2.1, 0.9], [-2.1, 1.9], [-1.2, 1.9], [-1.2, 2.9], [-0.4, 2.9], [-0.4, 3.7], [0.4, 3.7], [0.4, 2.9], [1.2, 2.9], [1.2, 1.9], [2.1, 1.9], [2.1, 0.9], [3, 0.9], [3, 0]]) s.lineTo(x, y); h.geo(new T.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: false }), BR2, 96, 11.2, -29.8); }
       h.roof(6, 3.2, 9.6, SLATE, 96, 11.2, -29.8, false); for (const y of [1.2, 4.9, 8.4]) for (const x of [-1.5, 1.5]) { h.bx(1.4, 2.2, 0.12, 0xf0ece0, 96 + x, y, -29.0); h.bx(1.1, 1.9, 0.14, y > 8 ? LIT : WIN, 96 + x, y + 0.15, -28.97); } }, 98.5, -34);
@@ -110,7 +121,7 @@ export function buildHof(c) {
       h.sign([['HET BINNENHOF', 56], ['stil a.u.b. · er wordt nagedacht', 28]], 4.2, 0.9, x - 4.15, 3.55, zf + 0.12, '#1f3a2a', '#e8c868'); }, g.x, -37);
   // ---- the court: wings all round it
   const [ca, cb, c0] = H.court; part((h) => { wing(h, H.x0, H.x1, c0, 6.5, 8.4, { face: 1, rh: 4.4, skip: (q) => Math.abs(q - H.hall.x) < 8 || q > H.kamer.x - 11 }); }, 101, -69, false);
-  part((h) => { const { bx, K } = h; for (const [x, s] of [[H.x0 + 0.7, 1], [H.x1 - 0.9, -1]]) { bx(1.6, 8, 27, BR, x, 0, -39.5); bx(1.9, 0.35, 27.2, BAND, x, 7.8, -39.4); bx(1.9, 1.2, 27.2, SLATE, x, 8.1, -39.4); for (let z = -42.5; z > -65; z -= low ? 4.2 : 2.8) for (const y of [1.95, 5.4]) { K.box(0.1, 2.1, 1.3, 0xf0ece0, X(x + s * 0.82), y, Z(z)); K.box(0.12, 1.85, 1.05, WIN, X(x + s * 0.84), y, Z(z)); } } }, 101, -52, false);
+  part((h) => { const { bx, K } = h; for (const [x, s] of [[H.x0 + 0.7, 1], [H.x1 - 0.9, -1]]) { bx(1.6, 8, 27, BR, x, 0, -39.5); bx(1.9, 0.35, 27.2, BAND, x, 7.8, -39.4); bx(1.9, 1.2, 27.2, SLATE, x, 8.1, -39.4); for (let z = -42.5; z > -65; z -= low ? 4.2 : 2.8) for (const y of [1.95, 5.4]) { K.box(1.3, 2.1, 0.1, 0xf0ece0, X(x + s * 0.82), y, Z(z), s * Math.PI / 2); K.box(1.05, 1.85, 0.1, WIN, X(x + s * 0.85), y, Z(z), s * Math.PI / 2); } } }, 101, -52, false);
   // ---- the Ridderzaal
   part((h) => { const { bx, cy, geo, K, roof } = h, x = H.hall.x, hw = H.hall.hw, zf = H.hall.zf, d = 16.4; bx(hw * 2, 10, d, BR2, x, 0, zf); bx(hw * 2 + 0.2, 0.7, d + 0.2, 0x8a8478, x, 0, zf + 0.1); for (const y of [4.6, 9.7]) bx(hw * 2 + 0.16, 0.26, d + 0.16, BAND, x, y, zf + 0.08); roof(hw * 2 + 0.4, 9.4, d + 0.2, SLATE, x, 10, zf - 0.3, false);
       { const s = new T.Shape(); s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(0, 9.8); s.closePath(); geo(new T.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: false }), BR2, x, 10, zf - 0.6); for (const e of [-1, 1]) K.box(Math.hypot(hw, 9.8) + 0.2, 0.34, 0.8, BAND, X(x + e * hw / 2), 15, Z(zf - 0.3), 0, 0, -e * Math.atan2(9.8, hw)); geo(new T.SphereGeometry(0.3, 6, 4), GOLD, x, 20.3, zf - 0.3); }
