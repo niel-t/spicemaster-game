@@ -11,18 +11,20 @@ const WH = 0xf4f1e8, STONE = 0xe2d8c0, SLATE = 0x434a56, IRON = 0x1c2024, BLUE =
 // with pilasters and a pediment, as on the Lange Voorhout
 export const haagKind = (mi) => [0, 1, 3, 0, 2, 1, 0][mi % 7];
 // A kit for what hangs on a wall that looks along +z: only the faces somebody can see. A plate or a bar against the wall is a front
-// (and a top, where it lies flat); a sill or a band has no back; what stands out further than half a metre stays a whole box.
+// (and a top, where it lies flat); a sill or a band has no back; what stands out further than half a metre stays a whole box, and so does what
+// stands behind the wall (F): a vase on the roof is seen from the back too. A bar that stands free of the wall keeps its sides.
 // (2026-12-31: the glazing bars and frames were twelve triangles each, a white house with a balcony 6300)
 const FACES = new Map();
 function facesOf(THREE, w, h, d, which) { // which: BoxGeometry's faces, one bit each: +x -x +y -y +z -z
   const k = [w, h, d, which].map((v) => +v.toFixed(3)).join(); let g = FACES.get(k); if (g) return g; if (FACES.size > 900) FACES.clear();
   const b = new THREE.BoxGeometry(w, h, d), ix = []; g = new THREE.BufferGeometry(); for (let f = 0; f < 6; f++) if (which & (1 << f)) for (let i = 0; i < 6; i++) ix.push(b.index.getX(f * 6 + i)); for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, b.attributes[a]); g.setIndex(ix); FACES.set(k, g); return g; }
-const seen = (w, h, d) => (d > 0.5 ? 63 : d <= 0.1 || (d <= 0.16 && w <= 0.08) ? (h <= 0.1 ? 20 : 16) : 31); // 16 the front, 4 the top, 31 all but the back
-const wallKit = (THREE, K) => ({ ...K, get count() { return K.count; }, box(w, h, d, col, x, y, z, ry = 0, rx = 0, rz = 0) { const q = seen(w, h, d); if (q === 63) K.box(w, h, d, col, x, y, z, ry, rx, rz); else K.geo(facesOf(THREE, w, h, d, q), col, x, y, z, rx, ry, rz); } });
+const seen = (w, h, d, z, F, thin = 0.07) => (d > 0.5 || z + d / 2 < F - 0.02 ? 63 : z - d / 2 > F + 0.15 && w <= 0.08 ? 23 : d <= thin || (d <= 0.16 && w <= 0.08) ? (h <= 0.1 ? 20 : 16) : 31); // 16 the front, 4 the top, 3 the ends, 31 all but the back
+export const wallKit = (THREE, K, F = null) => ({ ...K, get count() { return K.count; }, box(w, h, d, col, x, y, z, ry = 0, rx = 0, rz = 0) { const q = F === null ? seen(w, h, d, 0, 0, 0.1) : seen(w, h, d, z, F); if (q === 63) K.box(w, h, d, col, x, y, z, ry, rx, rz); else K.geo(facesOf(THREE, w, h, d, q), col, x, y, z, rx, ry, rz); } });
 
+export function plateOn(THREE, g, w, h, d, m, x, y, z) { const p = new THREE.Mesh(facesOf(THREE, w, h, d, 16), m); p.position.set(x, y, z); p.receiveShadow = true; g.add(p); return p; } // only the front: glass, the frame round it, a glazing bar
 export function haagHouse(c) {
-  const { THREE, g, box, w, d, h, F, mi, shopSign, opt, low, M, shopfront } = c, K = wallKit(THREE, c.K), V = haagKind(mi), simple = !!opt.simple;
-  const plate = (ww, hh, dd, m, x, y, z) => { const p = new THREE.Mesh(facesOf(THREE, ww, hh, dd, 16), m); p.position.set(x, y, z); g.add(p); }; // glass, and the frame round it
+  const { THREE, g, box, w, d, h, F, mi, shopSign, opt, low, M, shopfront } = c, K = wallKit(THREE, c.K, F), V = haagKind(mi), simple = !!opt.simple;
+  const plate = (ww, hh, dd, m, x, y, z) => plateOn(THREE, g, ww, hh, dd, m, x, y, z); // glass, and the frame round it
   const wall = V === 0 ? M.white[mi % M.white.length] : V === 1 ? M.red[mi % M.red.length] : V === 2 ? M.pale : M.sand, trim = V === 2 ? 0xe9e4d2 : WH;
   box(w, h, d, wall, 0, h / 2, 0, g);
   // the roof: a slate mansard along the street
@@ -106,7 +108,7 @@ export function buildHof(c) {
     // the grey stone of the court: a cross of paths through the cobbles
     const [ca, cb, c0, c1] = H.court; for (const [x, z, w, d] of [[H.gate.x, (c1 - 42.6) / 2, 3, 3.2], [(H.gate.x + H.kamer.x) / 2, -44.2, H.kamer.x - H.gate.x + 3, 2.6], [H.kamer.x, -48.6, 3, 6.4], [H.hall.x, -48, 3.6, 5]]) K.box(w, 0.02, d, 0xb0aa9c, X(x), 0.018, Z(z));
     const m = K.build(); m.receiveShadow = true; c.scene.add(m); c.tile(m); }
-  { const TK = c.kit(); for (let x = 81; x < 127; x += low ? 9 : 5.7) c.tree(X(x), Z(-12.4), 0.62, TK, 1); for (const [x, z] of [[78, -18], [78, -25], [H.court[0] + 8.5, -58], [H.court[0] + 15, -60], [H.court[1] - 26, -42.4]]) c.tree(X(x), Z(z), 0.85, TK, 1); const m = TK.build(); if (m) { m.castShadow = !low; c.scene.add(m); } }
+  { const TK = c.kit(); for (let x = 81; x < 127; x += low ? 9 : 5.7) c.tree(X(x), Z(-12.4), 0.62, TK); for (const [x, z] of [[78, -18], [78, -25], [H.court[0] + 8.5, -58], [H.court[0] + 15, -60], [H.court[1] - 26, -42.4]]) c.tree(X(x), Z(z), 0.85, TK); const m = TK.build(); if (m) { m.castShadow = !low; c.scene.add(m); } }
   // ---- the wing out of the water, with the Torentje at its corner
   const g = H.gate; part((h) => { wing(h, 76, 121, -29.4, 10, 8.2, { rh: 4.6 }); h.bx(45, 1.1, 0.4, 0x6a4236, 98.5, -0.1, -29.1); for (const x of [84, 108]) spire(h, x, -29.6, 1.5, 9.6, 4.6); h.bx(6, 11.2, 10.6, BR2, 96, 0, -29.1); { const s = new T.Shape(); s.moveTo(-3, 0); for (const [x, y] of [[-3, 0.9], [-2.1, 0.9], [-2.1, 1.9], [-1.2, 1.9], [-1.2, 2.9], [-0.4, 2.9], [-0.4, 3.7], [0.4, 3.7], [0.4, 2.9], [1.2, 2.9], [1.2, 1.9], [2.1, 1.9], [2.1, 0.9], [3, 0.9], [3, 0]]) s.lineTo(x, y); h.geo(new T.ExtrudeGeometry(s, { depth: 0.7, bevelEnabled: false }), BR2, 96, 11.2, -29.8); }
       h.roof(6, 3.2, 9.6, SLATE, 96, 11.2, -29.8, false); for (const y of [1.2, 4.9, 8.4]) for (const x of [-1.5, 1.5]) { h.bx(1.4, 2.2, 0.12, 0xf0ece0, 96 + x, y, -29.0); h.bx(1.1, 1.9, 0.14, y > 8 ? LIT : WIN, 96 + x, y + 0.15, -28.97); } }, 98.5, -34);

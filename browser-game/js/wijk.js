@@ -215,7 +215,7 @@ export function createWijk(deps) {
     // a district is as long as its joints need: every joint gets a row of shops to itself (three rows a block, less the plein)
     const nB = Math.max(deps.low ? 3 : 4, Math.ceil((deps.joints(key).length + 1) / 3)), XS = Array.from({ length: nB + 1 }, (q, i) => i * 76), BLK = XS.slice(1).map((x, i) => [XS[i] + 6, x - 6]), XE = XS[XS.length - 1];
     const M = gridOf(key), { SZ, RW, PV, HZ, DW, tram: TR } = M, eN = (zs) => zs + M.bay; t.M = M; // eN: the north edge of the lanes, where the parking bays end
-    const HF = key === 'haag' ? HOF : null, TD = HF ? 1 : 2 /* the crowns of its trees: 800 triangles, not 1800 */, taller = W.old === 'haags' ? 1.4 : 0; /* the parliament stands on the north side of the first street; Den Haag builds a storey higher */
+    const HF = key === 'haag' ? HOF : null, taller = W.old === 'haags' ? 1.4 : 0; /* the parliament stands on the north side of the first street; Den Haag builds a storey higher */
     const RECT = { x0: -5.6, x1: XE + 5.6, z0: SZ[0] - RW - PV + 0.4, z1: SZ[SZ.length - 1] + RW + PV - 0.4 }; t.XS = XS; const COAST = KUST[key] || null; if (COAST) RECT.z1 = COAST.end; // (the seaside of Den Kaas: js/kaasveningen.js)
     t.rect = { ...RECT, x0: XG - 8, ...(XS.length > 2 ? { z0: HF ? HF.court[2] : SA - RW - PV - 9.3 } : {}) }; t.vanAt = { x: XS[0] + KR.be + KR.bay / 2, z: SA + (M.bay - RW) / 2, w: true }; t.driveAt = { x: XS[0] - 9, z: SA + M.lanes[1] }; t.oprit = { x: XG + 18, z: SA - 3.5 }; t.seam = { x: O.x + XG, z: O.z + SA, h: Math.PI / 2 }; /* (2026-12-09) the yellow patch is in the neck now: stop on it to pick where to go, or just drive on out */ /* (2026-12-07) the way out is the way in: the stadsroute to the A10 leaves from the west end (js/stadsplan.js, js/ringweg.js) */ t.lines = SZ.map((zs, i) => ({ x0: -4, x1: XE + 4, cx0: i ? 0 : -4, cx1: XE, lanes: M.lanes.map((q) => zs + q), walks: [zs - RW - 1.3, zs + RW + 1.5] }));
     const g = new THREE.Group(), K = deps.kit(), WH = 0xf4f2ec, X0 = XS[0] - 6, X1 = XE + 6, L = X1 - X0, ZN = SZ[SZ.length - 1];
@@ -299,7 +299,7 @@ export function createWijk(deps) {
       for (let z = za + (ring ? 8 : litA ? KR.stopS + 1 : 4); z < e - (litB ? KR.stopS + 3 : 5); z += 4) K.box(0.12, 0.01, 2, WH, O.x + X, 0.036, O.z + z + 1); // the dashed middle line
       for (const s of [-1, 1]) { const xk = X + s * (DW + 0.35), xw = X + s * 5.55; let k = 0;
         for (let z = pa + 1.6; z < pb - 1.4; z += low ? 5.2 : 2.6) { k++; const tree = k % 5 === 3, lmp = k % 10 === (s > 0 ? 7 : 2);
-          if (tree) deps.tree(O.x + xk + s * 0.25, O.z + z, 0.7, DT, TD); else if (lmp) { deps.lamp(O.x + xk + s * 0.15, O.z + z, DS); dLamps.push([O.x + xk, O.z + z]); } else deps.bollard(O.x + xk, O.z + z, DS); }
+          if (tree) deps.tree(O.x + xk + s * 0.25, O.z + z, 0.7, DT); else if (lmp) { deps.lamp(O.x + xk + s * 0.15, O.z + z, DS); dLamps.push([O.x + xk, O.z + z]); } else deps.bollard(O.x + xk, O.z + z, DS); }
         // against the garden wall: a few bikes, a kliko, a planter with flowers
         if (!low) for (let z = pa + 3, i = 0; z < pb - 3; z += 3.7, i++) { const r = (seed * 31 + i * 17 + (s > 0 ? 5 : 0)) % 7;
           if (r < 3) for (let b = 0; b < 1 + (r % 2); b++) bike(O.x + xw - s * b * 0.05, O.z + z + b * 0.55, [0x1a3a6a, 0x2a2a2a, 0x8a1a1a, 0x2f5a34, 0xe8e4da][(i + b + seed) % 5]);
@@ -346,7 +346,7 @@ export function createWijk(deps) {
       const K2 = deps.kit(), T2 = deps.kit(), inS = (x) => x >= sa && x < sa + 40;
       for (const zs of SZ) {
         for (const x of LAMPX) if (inS(x) && !(zs === SA && nearRot(x, 11))) { deps.lamp(O.x + x, O.z + zs - RW - 0.5, K2); }
-        if (W.tree !== 0) for (let x = X0 + 5; x < X1; x += W.tree === 2 ? 9 : 14) if (inS(x) && XS.every((X) => Math.abs(x - X) > (LZ.includes(zs) && LX.includes(X) ? 14 : 9.4)) /* (keep the verkeerslichten in view) */ && !(zs === SA && nearRot(x, 10))) deps.tree(O.x + x, O.z + zs + RW + 0.9, 0.8, T2, TD);
+        if (W.tree !== 0) for (let x = X0 + 5; x < X1; x += W.tree === 2 ? 9 : 14) if (inS(x) && XS.every((X) => Math.abs(x - X) > (LZ.includes(zs) && LX.includes(X) ? 14 : 9.4)) /* (keep the verkeerslichten in view) */ && !(zs === SA && nearRot(x, 10))) deps.tree(O.x + x, O.z + zs + RW + 0.9, 0.8, T2);
         for (let x = X0 + 1.4; x < X1; x += 2.8) if (inS(x) && XS.every((X) => Math.abs(x - X) > 8.4) && !(zs === SA && nearRing(x, 9.4))) deps.bollard(O.x + x, O.z + zs + RW + 0.25, K2);
         if (W.messy) rubbish(K2, sa, zs, (x) => inS(x) && XS.every((X) => Math.abs(x - X) > 7) && !(zs === SA && nearRot(x, 12)));
       }
@@ -420,7 +420,7 @@ export function createWijk(deps) {
       for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { const za = SZ[si], zb = SZ[si + 1], zm = (za + zb) / 2;
         if (isPlein(si, bi)) { // klinkers, lindens round the edge, benches, a bandstand in the middle and a herring cart
           flat(a, b, za + RW + PV, zb - RW - PV, ST.paveN, 0.013);
-          for (let x = a + 5; x < b - 3; x += 9) for (const z of [za + RW + PV + 3, zb - RW - PV - 3]) deps.tree(O.x + x, O.z + z, 0.95, T3, TD);
+          for (let x = a + 5; x < b - 3; x += 9) for (const z of [za + RW + PV + 3, zb - RW - PV - 3]) deps.tree(O.x + x, O.z + z, 0.95, T3);
           const cx = O.x + (a + b) / 2, cz = O.z + zm;
           if (W.market) { for (let i = 0; i < (low ? 4 : 8); i++) stall(K3, cx - 13.5 + (i % 4) * 9, cz + (i < 4 ? -4.2 : 4.2), i, low, i < 4 ? 0 : Math.PI); deps.solid(cx - 15.5, cx + 15.5, cz - 5.2, cz - 3.2); deps.solid(cx - 15.5, cx + 15.5, cz + 3.2, cz + 5.2); } else if (!dressPlein(cdeps, key, { K: K3, cx, cz })) { // (2026-12-24) a fountain, birdcages or a food truck instead, by quarter (js/cultuur.js); Oude Kaaswijk keeps its bandstand
           K3.cyl(4.2, 4.4, 0.6, 0xcfc8b8, cx, 0.3, cz, 8); for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2 + Math.PI / 8; K3.cyl(0.09, 0.09, 3.0, 0x2a5a3a, cx + Math.cos(an) * 3.8, 2.1, cz + Math.sin(an) * 3.8, 8); } K3.cyl(0.4, 4.6, 1.3, 0x2a5a3a, cx, 4.25, cz, 8); K3.cyl(0.12, 0.12, 0.7, 0xd8b040, cx, 5.2, cz, 6);
@@ -432,7 +432,7 @@ export function createWijk(deps) {
           return; }
         for (const x of [a, b]) K3.box(0.3, 2.3, zb - za - 2 * (HZ + 4.5) + 0.2, 0x8a4a3a, O.x + x + (x === a ? 0.15 : -0.15), 1.15, O.z + zm);
         if (si === 0 && (trimA(bi) || trimB(bi))) { deps.solid(O.x + a + trimA(bi), O.x + b - trimB(bi), O.z + za + RW + PV, O.z + za + HZ + 4.5); deps.solid(O.x + a, O.x + b, O.z + za + HZ + 4.5, O.z + zb - RW - PV);
-          for (const [x0, x1] of [trimA(bi) ? [a, a + 3] : null, trimB(bi) ? [b - 3, b] : null].filter(Boolean)) { flat(x0, x1, za + RW + PV, za + HZ + 4.5, ST.paveN, 0.013, true); deps.tree(O.x + (x0 + x1) / 2, O.z + za + HZ + 2.6, 0.75, T3, TD); } }
+          for (const [x0, x1] of [trimA(bi) ? [a, a + 3] : null, trimB(bi) ? [b - 3, b] : null].filter(Boolean)) { flat(x0, x1, za + RW + PV, za + HZ + 4.5, ST.paveN, 0.013, true); deps.tree(O.x + (x0 + x1) / 2, O.z + za + HZ + 2.6, 0.75, T3); } }
         else deps.solid(O.x + a, O.x + b, O.z + za + RW + PV, O.z + zb - RW - PV); });
       const km = K3.build(), tm = T3.build(); if (km) { km.castShadow = !low; scene.add(km); } if (tm) { tm.castShadow = !low; scene.add(tm); } }
     // the ends of the district: a wall of houses, the afrit in the west and the oprit in the east
@@ -458,7 +458,7 @@ export function createWijk(deps) {
       ROT.forEach((X, i) => { if (HF && X > HF.x0 && X < HF.x1) return;
         const kind = (WIJK_LANDMARKS[key] || [])[i], LM = LANDMARKS[kind], zf = (LM && LM.wide ? -16 : -10.5) - (HZ - 11);
         flat(X - GAP, X + GAP, SA - RW - PV - 9.5, SA - RW - PV, ST.paveN, 0.011); // the plein: klinkers from the pavement to the landmark
-        const KP = deps.kit(), TP = deps.kit(); for (const s of [-1, 1]) { deps.tree(O.x + X + s * 11.2, O.z + SA - HZ, 0.8, TP, TD); KP.box(1.8, 0.08, 0.5, 0x7a5a3a, O.x + X + s * 7.8, 0.48, O.z + SA - HZ - 0.3); KP.box(1.8, 0.5, 0.08, 0x7a5a3a, O.x + X + s * 7.8, 0.78, O.z + SA - HZ - 0.55); }
+        const KP = deps.kit(), TP = deps.kit(); for (const s of [-1, 1]) { deps.tree(O.x + X + s * 11.2, O.z + SA - HZ, 0.8, TP); KP.box(1.8, 0.08, 0.5, 0x7a5a3a, O.x + X + s * 7.8, 0.48, O.z + SA - HZ - 0.3); KP.box(1.8, 0.5, 0.08, 0x7a5a3a, O.x + X + s * 7.8, 0.78, O.z + SA - HZ - 0.55); }
         const pm = KP.build(), tm = TP.build(); if (pm) RG.add(pm); if (tm) { tm.castShadow = !low; RG.add(tm); }
         if (!LM) return;
         if (!t.lm) t.lm = { name: LM.name, x: O.x + X, z: O.z + SA - RW - 1.9 }; // the tourist asks the way here (js/wijkleven.js)

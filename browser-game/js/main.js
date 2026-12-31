@@ -505,7 +505,7 @@ box(5, 0.4, 7.8, lam({ map: tex('paving.jpg', 2, 3) }), 14, -0.15, CZ);
   scene.add(K.build()); }
 // trees between the fietspad and the pavement: Dutch lindens and the odd Vice palm, half-way between the lamps
 const treeKit = kit(), decals = []; // all lindens in one mesh; flat ground decals collected and batched per texture below
-function tree(x, z, s = 1, TK = treeKit, det = 2) { // det: 1 for a crown of 800 triangles in place of 1800; TK: another kit for a free-roaming street piece // Dutch linden: tapered trunk, a fork, and a lumpy canopy of overlapping blobs in a few greens
+function tree(x, z, s = 1, TK = treeKit) { // (2026-12-31: a crown of 800 triangles, it was 1800 up close) TK: another kit for a free-roaming street piece // Dutch linden: tapered trunk, a fork, and a lumpy canopy of overlapping blobs in a few greens
   const r = rng(Math.round(x * 13 + 1000)), bark = 0x5e4636;
   TK.cyl(0.11 * s, 0.19 * s, 2.3 * s, bark, x, 1.15 * s, z, 9);
   TK.cyl(0.24 * s, 0.26 * s, 0.12, 0x4a3a2c, x, 0.06, z, 9); // root flare
@@ -514,7 +514,7 @@ function tree(x, z, s = 1, TK = treeKit, det = 2) { // det: 1 for a crown of 800
   const blobs = [[0, 3.35, 0, 1.35], [0.85, 3.05, 0.3, 0.95], [-0.8, 3.1, -0.25, 1.0], [0.2, 3.0, -0.85, 0.9], [-0.25, 3.15, 0.85, 0.92], [0.1, 4.05, 0.1, 0.9], [0.6, 3.75, -0.5, 0.7], [-0.6, 3.8, 0.45, 0.72], [0.95, 3.5, -0.2, 0.62], [-0.95, 3.45, 0.6, 0.6]]; // a round linden crown of overlapping clumps
   blobs.forEach(([bx, by, bz, br], i) => {
     const c = autumn && i === 4 ? 0xa89a3a : greens[Math.floor(r() * greens.length)];
-    TK.geo(blobGeo(1 + (i % 4), det), c, x + bx * s * 0.8, by * s * 0.95, z + bz * s * 0.8, r() * 3, r() * 3, 0, br * s * 0.82, br * s * 0.74, br * s * 0.82);
+    TK.geo(blobGeo(1 + (i % 4), 1), c, x + bx * s * 0.8, by * s * 0.95, z + bz * s * 0.8, r() * 3, r() * 3, 0, br * s * 0.82, br * s * 0.74, br * s * 0.82);
   });
   if (TK === treeKit) decals.push(['grate', x, z, 1.5, r() * 6]);
   if (TK === treeKit && r() < 0.7) decals.push(['leaves', x + (r() - 0.5) * 1.6, z + (r() - 0.5) * 0.6, 1.8 + r(), r() * 6]);
@@ -667,7 +667,7 @@ const OLD_WALLS = [
 ];
 // (2026-12-24) the Curaçao colours of the Handelskade, for the pakhuizen in De Duistere Dokken (js/cultuur.js): plaster in yellow, pink, turquoise, mint, coral and sky blue
 const PASTEL_WALLS = [0xf2c84a, 0xe89ab0, 0x4ab8b8, 0x9ad09a, 0xf0906a, 0x8ab8e8].map((c) => pbr('plaster2.jpg', 2, 3, c, 0.95, 0.4));
-import { haagHouse, HOF } from './haags.js'; // (2026-12-31) Den Kaas in the building style of Den Haag
+import { haagHouse, HOF, wallKit, plateOn } from './haags.js'; // (2026-12-31) Den Kaas in the building style of Den Haag
 const HAAG_WALLS = [0xf4efe2, 0xe8dfc8, 0xf6f3ea].map((c) => pbr('plaster2.jpg', 2, 3, c, 0.95, 0.3)); // Den Kaas: white and cream plaster under a cornice
 const HAAG_M = { roof: lam({ color: 0x565e6e }), white: HAAG_WALLS, red: [pbr('brick_red.jpg', 3, 4, 0xb0604a), pbr('brick_red2.jpg', 3, 4, 0xa8705c)], pale: pbr('brick_cream2.jpg', 3, 4, 0xe4d6b4), sand: pbr('plaster2.jpg', 2, 3, 0xd8c8a4, 0.95, 0.4) };
 for (const m of [...OLD_WALLS, ...PASTEL_WALLS, ...HAAG_M.red, HAAG_M.pale]) macro(m, 0.12, 0.35, 0.28); // 2026-12-06: each house wears its brick a little differently (world-space tint) and the foot of the wall is splashed dark
@@ -766,7 +766,8 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = facing; scene.add(g);
   g.userData.fade = 1; fadeables.push(g);
   const style = opt.old || 'gracht', GL = STYLE_GABLES[style] || OLD_GABLES, PAK = style === 'pakhuis', PIJP = style === 'pijp', LOWQ = IS_PHONE;
-  const wi = PAK ? [1, 2, 4, 5, 8, 2][mi % 6] : (mi * 7 + 3) % OLD_WALLS.length, K = kit(), F = d / 2, PLR = style === 'haags' && mi % 5 !== 1 && mi % 5 !== 3, wall = PLR ? HAAG_WALLS[mi % HAAG_WALLS.length] : opt.pastel != null ? PASTEL_WALLS[opt.pastel % PASTEL_WALLS.length] : OLD_WALLS[wi], kind = GL[(mi * 3) % GL.length]; // (2026-12-24, js/cultuur.js) De Duistere Dokken: some pakhuizen painted Willemstad pastel
+  const wi = PAK ? [1, 2, 4, 5, 8, 2][mi % 6] : (mi * 7 + 3) % OLD_WALLS.length, K0 = kit(), F = d / 2, PLR = style === 'haags' && mi % 5 !== 1 && mi % 5 !== 3, wall = PLR ? HAAG_WALLS[mi % HAAG_WALLS.length] : opt.pastel != null ? PASTEL_WALLS[opt.pastel % PASTEL_WALLS.length] : OLD_WALLS[wi], kind = GL[(mi * 3) % GL.length]; // (2026-12-24, js/cultuur.js) De Duistere Dokken: some pakhuizen painted Willemstad pastel
+  let K = K0; const plate = (ww, hh, dd, m, px, py, pz) => plateOn(THREE, g, ww, hh, dd, m, px, py, pz);
   const dark = wi === 5 && opt.pastel == null && !PLR, door = PAK ? [0x1f3a2c, 0x5a1a1a, 0x2a2a2a][mi % 3] : OLD_DOORS[(mi * 5 + 1) % OLD_DOORS.length], STONE = 0xe6dcc6, CORN = kind === 'cornice' || kind === 'crest';
   if (style === 'haags') { // Den Kaas: the fronts of Den Haag (js/haags.js)
     haagHouse({ THREE, K, g, box, w, d, h, F, mi, shopSign, opt, low: LOWQ, shopfront: () => shopfront(g, K, w, F, mi, shopSign), M: { ...HAAG_M, frame: frameMat, glass: oldGlass, lit: oldGlassLit, ring: flatRing, ball: ballGeo } });
@@ -788,6 +789,7 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   rm.position.set(0, h, -F); rm.castShadow = true; g.add(rm);
   roofDetail(K, w, d, h, R, F, mi, !opt.simple);
   if (opt.simple) { { const km = K.build(); if (km) g.add(km); } return simpleEnd(g, opt); } // back-row filler: silhouette only
+  K = wallKit(THREE, K0, F); // from here on what hangs on the front: without the faces nobody sees (js/haags.js)
   if (!opt.simple) { const P = gs.getPoints(5); for (let i = 0; i < P.length - 1; i++) if (P[i].y > 0.01 || P[i + 1].y > 0.01) edge(g, P[i].x, h + P[i].y, P[i + 1].x, h + P[i + 1].y, F + 0.02, stoneMat, 0.13); }
   box(w + 0.06, 0.14, 0.12, stoneMat, 0, h, F + 0.03, g, false); // a stone band where the gable starts
   // hoist beam with its hook, and under it a loft hatch (warehouse gables) or a round window
@@ -800,7 +802,7 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
     K.box(0.11, 0.11, 0.85, 0x2a2420, 0, h + apex + 1.55, F + 0.25); K.box(0.03, 0.2, 0.03, 0x1a1a1a, 0, h + apex + 1.41, F + 0.62); K.geo(finGeo, 0xd8b040, 0, h + apex + 1.98, F - 0.2, 0, 0, 0, 0.1, 0.1, 0.1);
   } else if (kind === 'cornice') { // lijstgevel: a deep white cornice and a dormer that carries the beam
     K.box(w + 0.34, 0.3, 0.55, 0xf0ece0, 0, h + apex + 0.05, F - 0.05); for (let i = 0; i < Math.floor(w / 0.9); i++) K.box(0.14, 0.22, 0.3, 0xf0ece0, -w / 2 + 0.5 + i * 0.9, h + apex - 0.2, F + 0.12);
-    K.box(1.3, 1.25, 0.7, 0xf0ece0, 0, h + apex + 0.8, F - 0.75); box(0.8, 0.75, 0.05, oldGlass, 0, h + apex + 0.78, F - 0.38, g, false); K.box(0.05, 0.75, 0.07, 0xf0ece0, 0, h + apex + 0.78, F - 0.37);
+    K.box(1.3, 1.25, 0.7, 0xf0ece0, 0, h + apex + 0.8, F - 0.75); plate(0.8, 0.75, 0.05, oldGlass, 0, h + apex + 0.78, F - 0.38); K.box(0.05, 0.75, 0.07, 0xf0ece0, 0, h + apex + 0.78, F - 0.37);
     K.box(0.95, 0.09, 0.85, 0x55555e, -0.36, h + apex + 1.6, F - 0.72, 0, 0, 0.6); K.box(0.95, 0.09, 0.85, 0x55555e, 0.36, h + apex + 1.6, F - 0.72, 0, 0, -0.6);
     K.box(0.11, 0.11, 0.9, 0x2a2420, 0, h + apex + 1.52, F - 0.1); K.box(0.03, 0.2, 0.03, 0x1a1a1a, 0, h + apex + 1.38, F + 0.3);
   } else {
@@ -820,8 +822,8 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
   // little lights over it; a stone lintel with a keystone, or a brick segmental arch (the 19th-century houses)
   const SASH = PAK ? 0 : PIJP ? [1, 2, 1][mi % 3] : [0, 1, 2, 0, 0][mi % 5], ARCH = PIJP || (!PAK && mi % 3 === 1);
   const pane = (wx, y, ww, hg, lit) => {
-    box(ww + 0.18, hg + 0.18, 0.06, frameMat, wx, y, F + 0.02, g, false); box(ww, hg, 0.07, lit ? oldGlassLit : oldGlass, wx, y, F + 0.04, g, false);
-    const bar = (bx, by, bw, bh, dz = 0.05) => box(bw, bh, 0.09, frameMat, bx, by, F + dz, g, false);
+    plate(ww + 0.18, hg + 0.18, 0.06, frameMat, wx, y, F + 0.02); plate(ww, hg, 0.07, lit ? oldGlassLit : oldGlass, wx, y, F + 0.04);
+    const bar = (bx, by, bw, bh, dz = 0.05) => plate(bw, bh, 0.09, frameMat, bx, by, F + dz);
     if (SASH === 2) { const ty = y + hg * 0.27; bar(wx, ty, ww, 0.07, 0.06); bar(wx, y - hg * 0.11, 0.045, hg * 0.76); if (!LOWQ) for (const k of [-1, 1]) bar(wx + k * ww / 6, y + hg * 0.38, 0.035, hg * 0.22); }
     else { bar(wx, y, ww, 0.075, 0.07); // the meeting rail
       if (SASH === 1) bar(wx, y, 0.045, hg); else { for (const k of [-1, 1]) bar(wx + k * ww / 6, y, 0.04, hg); if (!LOWQ) for (const k of [-1, 1]) bar(wx, y + k * hg / 4, ww, 0.04); } }
@@ -852,16 +854,16 @@ function oldHouse(x, z, w, d, h, facing, mi, shopSign, opt = {}) {
     }
   }
   if (PIJP || mi % 6 === 3) for (let f = 0; f <= floors; f++) { const y0 = ground + f * ST; K.box(w - 0.02, 0.13, 0.04, dark ? 0xf4f0e6 : STONE, 0, y0 + 0.5, F + 0.025); if (f < floors) K.box(w - 0.02, 0.1, 0.04, dark ? 0xf4f0e6 : STONE, 0, y0 + 0.6 + HG[Math.min(f, 3)] + 0.42, F + 0.025); } // speklagen: bands of stone through the brick
-  if (shopSign) shopfront(g, K, w, F, mi, shopSign);
+  if (shopSign) shopfront(g, K0, w, F, mi, shopSign);
   else if (!opt.noDoor) { // a painted door with a fanlight up two bluestone steps, and the tall windows of the voorkamer
     const dx = cols[nW - 1]; // the door stands under the right-hand column of windows
-    box(1.12, 2.95, 0.08, frameMat, dx, 1.48, F + 0.02, g, false); K.box(0.92, 2.12, 0.1, door, dx, 1.08, F + 0.04);
+    plate(1.12, 2.95, 0.08, frameMat, dx, 1.48, F + 0.02); K.box(0.92, 2.12, 0.1, door, dx, 1.08, F + 0.04);
     for (const [py, ph] of [[1.6, 0.8], [0.62, 0.8]]) K.box(0.62, ph, 0.03, ((door >> 1) & 0x7f7f7f), dx, py, F + 0.1);
-    box(0.92, 0.6, 0.07, oldGlassLit, dx, 2.52, F + 0.04, g, false); box(0.04, 0.6, 0.09, frameMat, dx, 2.52, F + 0.05, g, false);
+    plate(0.92, 0.6, 0.07, oldGlassLit, dx, 2.52, F + 0.04); plate(0.04, 0.6, 0.09, frameMat, dx, 2.52, F + 0.05);
     K.geo(ballGeo, 0xd8b040, dx - 0.32, 1.12, F + 0.12, 0, 0, 0, 0.045, 0.045, 0.045);
     K.box(0.14, 0.26, 0.14, 0x16181a, dx + 0.78, 2.3, F + 0.14); K.box(0.1, 0.16, 0.1, 0xffd9a0, dx + 0.78, 2.3, F + 0.16); // the lantern by the door
     for (const sx of [-1, 1]) K.box(0.13, 2.95, 0.09, 0xf0ece0, dx + sx * 0.62, 1.48, F + 0.06); K.box(1.5, 0.16, 0.22, 0xf0ece0, dx, 3.03, F + 0.12); K.box(1.36, 0.08, 0.16, 0xf0ece0, dx, 3.15, F + 0.1); // the door case: pilasters and a deurlijst
-    if (!LOWQ) { for (const sx of [-1, 1]) box(0.03, 0.6, 0.09, frameMat, dx + sx * 0.23, 2.52, F + 0.05, g, false);
+    if (!LOWQ) { for (const sx of [-1, 1]) plate(0.03, 0.6, 0.09, frameMat, dx + sx * 0.23, 2.52, F + 0.05);
       for (const sx of [-1, 1]) { const rx = dx + sx * 0.74; for (const rz of [0.12, 0.62]) K.box(0.04, 0.9, 0.04, 0x16181a, rx, 0.77, F + rz); K.box(0.045, 0.045, 0.56, 0x16181a, rx, 1.2, F + 0.37); K.geo(finGeo, 0x16181a, rx, 1.25, F + 0.64, 0, 0, 0, 0.05, 0.05, 0.05); } // the stoephek
       if (nW > 1) { const sx0 = cols[0]; K.box(ww, 0.3, 0.03, 0x1a2228, sx0, 0.22, F + 0.075); for (let q = 0; q < 5; q++) K.box(0.025, 0.32, 0.03, 0x0e0e10, sx0 - ww / 2 + 0.1 + q * (ww - 0.2) / 4, 0.22, F + 0.09); } } // a souterrain window with bars
     for (let k = 0; k < nW - 1; k++) pane(cols[k], 1.7, ww, 1.9, (mi + k) % 3 === 0); // the voorkamer: 0.75 to 2.65, under the lintel band at 3.2

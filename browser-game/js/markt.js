@@ -16,6 +16,7 @@
 //       choice, toast, beep, busy(), econ, addMoney, rep(d, why), hour(), cal() -> { wd, holi, season }, day(), night() 0..1,
 //       FAR { edge, front }, BRIDGES, low, save(), hidden()
 import { mk } from './buurtfolk.js';
+import { tileMesh } from './tilesplit.js';
 import { BLENDS, blendOpenSt } from './economy.js';
 
 const V = (o) => mk({ calm: 0.9, ...o });
@@ -82,7 +83,7 @@ export function createMarkt(deps) {
         people.push({ look: STALLS[n % STALLS.length].look, x: x + 0.9, z: ZK - 0.45, s: STALLS[n % STALLS.length], vrij: true }); n++; continue; }
       const s = STALLS[n % STALLS.length]; kraam(K, x, s.awn, s.goods); people.push({ look: s.look, x, z: ZK - 0.55, s }); n++;
     }
-    const m = K.build(); if (m) { m.castShadow = !deps.low; g.add(m); }
+    const m = K.build(); if (m) { m.castShadow = !deps.low; g.add(m); tileMesh(THREE, m, 32); } // (in tiles: the whole quay's stalls were drawn for the one in view)
     g.add(signMesh('EDDY & ZN', kind === 'vrij' ? 'Koningsdag: gratis kraam' : 'kruiden · te huur ' + fmt(RENT), '#7a1712', '#f4b81a', EDDY_X, 2.0, ZK + 0.98));
     return { g, people, kind };
   }
@@ -145,7 +146,7 @@ export function createMarkt(deps) {
         else bulbs.push([x, y - 0.05, z]);
         if (i < N) K.box(0.012, 0.012, (z1 - z0) / N + 0.01, 0x2a2a2a, x, y, z + (z1 - z0) / N / 2); }
     }
-    const m = K.build(); if (m) g.add(m);
+    const m = K.build(); if (m) { g.add(m); tileMesh(THREE, m, 32); }
     if (bulbs.length) { const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd890 }), bulbs.length); const o = new THREE.Object3D(); bulbs.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); g.add(im); g.userData.bulbs = im; }
     return g;
   }
