@@ -463,7 +463,7 @@ export function dressLoods(d, WH, group) {
   const { THREE, low } = d, K = d.kit(), r = rng(77);
   for (const [i, x] of [-11.2, -0.8].entries()) { if (low && i === 1) continue; const n = low ? 14 : 22, P = [C.nlR, C.nlW, C.nlB, C.oranje];
     string(K, x, WH.z0 + 0.2, WH.z1 - 0.2, WH.h - 0.35, 0.55, n, (t, sx, y, z, k) => { if (k < n) pennant(THREE, K, P[(k + i) % 4], sx, y, z + (WH.z1 - WH.z0 - 0.4) / n / 2, k, 0.28); }); }
-  draped(THREE, K, 'nl', -1.2, WH.h - 0.2, WH.z0 + 0.15, 1, 1.8, 1.2); draped(THREE, K, 'ams', 0.0 - 3.6, WH.h - 0.2, WH.z0 + 0.15, 1, 1.5, 1.0);
+  draped(THREE, K, 'nl', -1.0, WH.h - 0.2, WH.z0 + 0.15, 1, 1.8, 1.2); draped(THREE, K, 'ams', -2.75, WH.h - 0.2, WH.z0 + 0.15, 1, 1.5, 1.0);
   for (let k = 0; k < 3; k++) { const px = -9.6 + k * 0.5, py = WH.h - 0.75 - (k === 1 ? 0.12 : 0), f = WH.z0 + 0.17; K.cyl(0.2, 0.2, 0.02, 0xf4f4f8, px, py, f, 16, Math.PI / 2); K.cyl(0.15, 0.15, 0.02, 0x2a50a0, px, py, f + 0.01, 16, Math.PI / 2); K.cyl(0.11, 0.11, 0.02, 0xf4f4f8, px, py, f + 0.02, 16, Math.PI / 2); K.geo(blob(THREE), 0x2a50a0, px, py, f + 0.035, 0, 0, k, 0.06, 0.08, 0.01); }
   const m = K.build(); if (m) { m.castShadow = false; m.receiveShadow = true; group.add(m); } return m;
 }

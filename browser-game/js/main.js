@@ -1245,7 +1245,7 @@ const whFloor = new THREE.Mesh(new THREE.PlaneGeometry(WH.x1 - WH.x0, WH.z1 - WH
 whFloor.rotation.x = -Math.PI / 2; whFloor.position.set((WH.x0 + WH.x1) / 2, 0.03, (WH.z0 + WH.z1) / 2); whFloor.receiveShadow = true; wh.add(whFloor);
 // back + side walls
 // back wall: a doorway at x -4.6 into the corridor to De Hal (plugged until the hall is built)
-box(-5.7 - WH.x0, WH.h, 0.3, corr, (WH.x0 - 5.7) / 2, WH.h / 2, WH.z0, wh); box(WH.x1 + 3.5, WH.h, 0.3, corr, (WH.x1 - 3.5) / 2, WH.h / 2, WH.z0, wh); box(2.2, WH.h - 2.6, 0.3, corr, -4.6, 2.6 + (WH.h - 2.6) / 2, WH.z0, wh);
+box(-5.7 - WH.x0, WH.h, 0.3, corr, (WH.x0 - 5.7) / 2, WH.h / 2, WH.z0, wh); box(WH.x1 + 3.5, WH.h, 0.3, corr, (WH.x1 - 3.5) / 2, WH.h / 2, WH.z0, wh); const backOver = box(2.2, WH.h - 2.6, 0.3, corr, -4.6, 2.6 + (WH.h - 2.6) / 2, WH.z0, wh); // over that doorway: it lifts while Eddy is in De Hal
 const backPlug = box(2.2, 2.6, 0.3, corr, -4.6, 1.3, WH.z0, wh);
 box(0.3, WH.h, WH.z1 - WH.z0, corr, WH.x0, WH.h / 2, (WH.z0 + WH.z1) / 2, wh);
 // east wall: a doorway into Het Hok at z -16.6 (js/woning.js builds the room behind the parking)
@@ -2165,12 +2165,16 @@ function streetHush() {
 let toastNudge = '', toastTop0 = 0;
 function toastClear() {
   const o = ui.obj, T = ui.toast, B = document.body; let k = '';
-  if (T.style.display === 'block' && !B.classList.contains('inraid') && o && o.getClientRects().length && getComputedStyle(o).visibility !== 'hidden') {
+  const bar = state.inPC && T.style.display === 'block' ? $('pcmenubar') : null, m = bar && bar.getBoundingClientRect(), btn = bar && $('pcmin').getBoundingClientRect(), lh = bar && bar.lastElementChild && bar.lastElementChild.getBoundingClientRect();
+  if (m && m.width && btn.width) { // a program is open: the toast goes on the window's own bar, right of File / View / Help, never over what he reads (playtest 2026-12-31 #3)
+    const x0 = Math.round((lh && lh.width ? lh.right : m.left) + 10), x1 = Math.round(btn.left - 10); k = `w${x0}:${x1}:${Math.round(innerHeight - m.bottom)}:${Math.round(m.bottom)}`;
+  } else if (T.style.display === 'block' && !B.classList.contains('inraid') && o && o.getClientRects().length && getComputedStyle(o).visibility !== 'hidden') {
     if (toastNudge[0] !== 't') toastTop0 = T.getBoundingClientRect().top; const r = o.getBoundingClientRect(), tw = T.offsetWidth, top = toastTop0, W = innerWidth; // the top it has when not pushed down
     if (r.width && r.bottom > top && W / 2 - tw / 2 < r.right + 8) k = r.right + 16 + tw <= W - 8 ? 'l' + Math.round(r.right + 16 + tw / 2) : 't' + Math.round(r.bottom + 8);
   }
   if (k === toastNudge) return; toastNudge = k;
-  T.style.removeProperty('left'); T.style.removeProperty('top');
+  for (const p of ['left', 'top', 'bottom', '--tw']) T.style.removeProperty(p); T.classList.toggle('inbar', k[0] === 'w');
+  if (k[0] === 'w') { const [x0, x1, b] = k.slice(1).split(':').map(Number), S = (p, v) => T.style.setProperty(p, v, 'important'); T.style.setProperty('--tw', Math.max(140, x1 - x0) + 'px'); S('left', x0 + 'px'); S('top', 'auto'); S('bottom', b + 'px'); return; }
   if (k) T.style.setProperty(k[0] === 'l' ? 'left' : 'top', k.slice(1) + 'px', 'important');
 }
 function showToast(big, small, t) { kas.noteToast(big); ui.toast.innerHTML = big + (small ? `<small>${small}</small>` : ''); ui.toast.style.display = 'block'; ui.toast.dataset.inWin = document.body.classList.contains('ui-modal') ? '1' : ''; /* fired from inside a window (a PC button's result): it stays visible there (js/mobileui.js) */ toastT = t; toastAt = performance.now(); toastLong = t >= 4; }
@@ -4513,10 +4517,11 @@ function tick(ts) {
   shutter.position.y = 1.7 + shutterOpen * 3.1; shutter.scale.y = 1 - shutterOpen * 0.9;
   // inside the warehouse: hide roof + front wall, switch on lights
   const inside = isInside(player.position) && state.step !== 'title'; // the title backdrop shows the street with the roof on
+  const open = inside || !!(loods && loods.inside() && state.step !== 'title'); // the shed's roof lies between the camera and the first metres of De Hal: it hid Eddy in the doorway (playtest 2026-12-31 #1)
   shedFront(!!(loods && loods.has('hal'))); yardTick(!!(loods && loods.has('hal')));
-  roofShade(ROOFED.wh || (ROOFED.wh = { g: wh, B: WH, skip: [roof, frontHigh, shutter] }), !inside); roofShade(ROOFED.shop || (ROOFED.shop = { g: shop, B: PS, skip: [shopRoof, shopFrontHigh] }), !isInShop(player.position));
-  roof.visible = !inside; frontHigh.visible = !inside; shutter.visible = !doorOnly.on && (!inside || shutterOpen < 0.5);
-  whCull(inside); whZoneTick(); doorGuard(dt);
+  roofShade(ROOFED.wh || (ROOFED.wh = { g: wh, B: WH, skip: [roof, frontHigh, shutter] }), !open); roofShade(ROOFED.shop || (ROOFED.shop = { g: shop, B: PS, skip: [shopRoof, shopFrontHigh] }), !isInShop(player.position));
+  roof.visible = !open; backOver.visible = inside || !open; frontHigh.visible = !inside; shutter.visible = !doorOnly.on && (!inside || shutterOpen < 0.5);
+  whCull(open); whZoneTick(); doorGuard(dt);
   const li = inside ? 2.2 : 0; inLight1.intensity += (li - inLight1.intensity) * dt * 4; inLight2.intensity = inLight1.intensity;
   // pawnshop: door swings open, roof + façade hide while you're inside, bunker lights come on
   shopDoorOpen += (shopDoorTarget - shopDoorOpen) * Math.min(1, dt * 3); shopDoor.rotation.y = shopDoorOpen * 1.7;
@@ -4902,7 +4907,7 @@ blokaas = createBlokaas({ letter: (n, l) => cjibPost && cjibPost.issue('blokaas'
     stockCell: () => { const b = document.querySelector('#winbody [data-sellst]'); return b ? b.closest('td') : null; },
     table: (t) => [...document.querySelectorAll('#winbody table.list')].find((e) => e.textContent.includes(t)) || null,
     cell: (t) => [...document.querySelectorAll('#winbody td')].find((e) => e.textContent.includes(t)) || null,
-    canRaid: () => !econ.raidWhy(), ordered: () => econ.ensure().inbound.length > 0, canOrder: () => { const r = econ.recipePlan(); return r.lines.length > 0 && state.money >= r.cost; }, stockKg: () => Math.round(Object.values(econ.ensure().stock).reduce((a, k) => a + k, 0)), wantKg: () => Object.values(econ.wants()).reduce((a, k) => a + k, 0),
+    canRaid: () => !econ.raidWhy(), ordered: () => econ.ensure().inbound.length > 0, canOrder: () => { const r = econ.orderPlan(); return r.lines.length > 0 && state.money >= r.cost; }, stockKg: () => Math.round(Object.values(econ.ensure().stock).reduce((a, k) => a + k, 0)), wantKg: () => Object.values(econ.wants()).reduce((a, k) => a + k, 0),
     noHire: () => state.naknik >= nakCap() || !solli.pool().some((x) => !x.hired && state.money >= solli.feeOf(x)),
     junkLeft: () => junkDefs.length - state.listed.size, isInShop: () => isInShop(player.position), isInJoint: () => isInJoint(player.position), inVan: () => !!(fiets && oofVeh && fiets.current === oofVeh),
     pos: {
@@ -5127,7 +5132,7 @@ razmeet = createRazMeet({ win: () => razWin(), bail: () => (phone ? phone.razimB
   joints: () => (roam ? roam.chunks.filter((c) => c.door && owns(c.joint) && !econ.isRetaken(c.joint)).map((c) => ({ id: c.joint, name: c.jointSign.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase()), x: c.door.x, z: c.door.z })) : []),
   rep: (jid, d, why) => { const r = repOfJoint(jid); if (r && brep) brep.add(r, d, why); }, trust: (jid, d) => { const e = econ.ensure(); e.trust = e.trust || {}; e.trust[jid] = Math.min(100, (e.trust[jid] ?? 60) + d); } });
 imperium = createImperium({ glassZ, THREE, scene, player, state, econ, addInteract, dialogue, low: IS_PHONE, joints: imperiumJoints, owns: (id) => owns(id), retaken: (id) => econ.isRetaken(id),
-  makePerson: (look) => makePerson({ ps2: look, lazy: true }), /* queue and lookout models finish in the background model queue (js/characters.js), not all in the tick that dresses a door as Eddy walks up (perf audit C12) */ animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), busy: () => !!(mission.active || state.inDialogue || choiceOpen),
+  makePerson: (look) => makePerson({ ps2: look, lazy: true }), /* queue and lookout models finish in the background model queue (js/characters.js), not all in the tick that dresses a door as Eddy walks up (perf audit C12) */ animate: (p, v, dt) => animate(p, v, dt), say: (p, t, c) => personBubble(p, t, c), busy: () => !!(mission.active || state.inDialogue || choiceOpen || tutorial.active()), /* the lookout's remark sat on the first raid's door prompt (playtest 2026-12-31 #4) */
   hour: () => (klok ? klok.hour() : 12), out: () => (world ? world.weather().out : 1), nameOf: (id) => { const c = CLIENTS.find((x) => x.id === id); return c && c.name; },
   rep: (jid, d, why) => { const r = repOfJoint(jid); if (r && brep) brep.add(r, d, why); }, logo: () => logoImages().then((m) => m.eddy || null) });
 kroonStraat = createKroonStraat({ glassZ, THREE, scene, player, low: IS_PHONE, kroon: () => kroon, joints: imperiumJoints, solids, solid: (...a) => solid(...a), streets: () => (state.step === 'free' && !mission.active ? parkStreets() : []), leven: () => leven, kit, makeKangoo: (c) => makeKangoo(THREE, canvasTex, { plate: c.plate, livery: c.id, paint: c.hex, simple: true }),
