@@ -13,7 +13,7 @@ const FREE_S = 1.2;    // Eddy stands free this long before the card opens
 const MISS_S = 25;     // no card by then (he drove straight off): the lines go out as before
 const GUARD_MS = 350;  // a tap or key meant for the scene before it does not close the card
 
-const ICON = [[/KROON|👑/, '👑'], [/^(POST|DEURWAARDER|BOETE)/, '✉️'], [/^PRESTATIE/, '🏅'], [/^(VANDAAG|ALLEBEI|HATTRICK|ALLE )/, '🎯'], [/^(NEW|RECIPE|NIEUW)/, '✨'], [/^BUURTWACHT/, '🛡️'], [/STRIKE|TEGENZET|KAPING|HIJACK|WATCHING/, '⚠️'], [/^(UITZEND|NAKNIKIM)/, '👷'], [/^POTJES/, '🫙'], [/^DAGDOEL/, '🎯'], [/YOURS|KAMPIOEN|TOP 10/, '🏆'], [/BELASTING|MAANDAG|REKENING|BILLS/, '🧾']];
+const ICON = [[/KROON|👑/, '👑'], [/^(POST|DEURWAARDER|BOETE)/, '✉️'], [/^PRESTATIE/, '🏅'], [/^(VANDAAG|ALLEBEI|HATTRICK|ALLE )/, '🎯'], [/^(NEW|RECIPE|NIEUW)/, '✨'], [/^BUURTWACHT/, '🛡️'], [/^(DE NETTE HEEREN|JOHAN|DE KAASKAMER)/, '🏛'], [/STRIKE|TEGENZET|KAPING|HIJACK|WATCHING/, '⚠️'], [/^(UITZEND|NAKNIKIM)/, '👷'], [/^POTJES/, '🫙'], [/^DAGDOEL/, '🎯'], [/YOURS|KAMPIOEN|TOP 10/, '🏆'], [/BELASTING|MAANDAG|REKENING|BILLS/, '🧾']];
 const plain = (s) => String(s || '').replace(/<[^>]*>/g, '').trim();
 const key = (big) => plain(big).replace(/[^a-z]/gi, '').slice(0, 7).toUpperCase();
 
@@ -37,7 +37,7 @@ export function createOchtend(d) {
   function take(big, small, t, opts) {
     if (!(on || open) || (opts && (opts.raid || opts.urgent))) return false;
     if (!open && !sync && d.acting() && !d.cardUp()) return false;
-    const k = key(big), i = lines.findIndex((l) => l.k === k), l = { k, big, small, t };
+    const k = key(big), i = lines.findIndex((l) => l.k === k), l = { k, big, small, t, top: !!(opts && opts.top), go: opts && opts.go, goLabel: opts && opts.goLabel };
     if (i >= 0) lines[i] = l; else lines.push(l); // the newer line on the same subject wins, as with toasts
     if (open) el.querySelector('.oc-l').innerHTML = list(); // a straggler, with the card already up: it joins the list
     return true;
@@ -45,9 +45,10 @@ export function createOchtend(d) {
 
   function rows() {
     const out = [], n = night || {}, add = (icon, title, text, bad) => { if (plain(title) || plain(text)) out.push({ icon, title, text, bad }); };
+    for (const l of lines) if (l.top) add('🏛', l.big, l.small, true); // his last chance to do something about it (js/kaaskamer.js): on top, in red, with a button
     if (n.strikes) add('⚠️', n.who || '', n.strikes, true);
     const late = [];
-    for (const l of lines) { const p = plain(l.big), ic = (ICON.find(([re]) => re.test(p.toUpperCase())) || [, '•'])[1]; if (ic === '🏆' || ic === '👑') add(ic, String(l.big).replace(/^👑 /, ''), l.small); else late.push([ic, l.big, l.small]); } // a district that fell, or De Kroon's Maandag, comes first
+    for (const l of lines) { if (l.top) continue; const p = plain(l.big), ic = (ICON.find(([re]) => re.test(p.toUpperCase())) || [, '•'])[1]; if (ic === '🏆' || ic === '👑') add(ic, String(l.big).replace(/^👑 /, ''), l.small); else late.push([ic, l.big, l.small]); } // a district that fell, or De Kroon's Maandag, comes first
     if (n.mix) add('🥣', '', n.mix); if (n.pay) add('💰', '', n.pay); if (n.truck) add('🚚', '', n.truck); if (n.news) add('📈', '', n.news); if (n.wacht) add('🛡️', '', n.wacht);
     for (const [ic, b, s] of late) add(ic, b, s);
     return out;
@@ -60,9 +61,9 @@ export function createOchtend(d) {
       el = document.createElement('div'); el.id = 'ochtend'; document.body.appendChild(el);
       for (const ev of ['pointerdown', 'mousedown', 'touchstart']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     }
-    const h = d.head();
-    el.innerHTML = `<div class="oc-k">${h.k}</div><div class="oc-t">${h.t}</div><div class="oc-l">${list()}</div><div class="oc-b">${d.report() ? '<button class="rep">Dagrapport</button>' : ''}<button class="go">Aan de slag</button></div>`;
-    el.querySelector('.go').onclick = () => close(); const rp = el.querySelector('.rep'); if (rp) rp.onclick = () => { if (close()) d.openReport(); };
+    const h = d.head(), T = lines.find((l) => l.top && l.go);
+    el.innerHTML = `<div class="oc-k">${h.k}</div><div class="oc-t">${h.t}</div><div class="oc-l">${list()}</div><div class="oc-b">${T ? `<button class="top">${T.goLabel}</button>` : ''}${d.report() ? '<button class="rep">Dagrapport</button>' : ''}<button class="go">Aan de slag</button></div>`;
+    el.querySelector('.go').onclick = () => close(); const tb = el.querySelector('.top'); if (tb) tb.onclick = () => { if (close()) T.go(); }; const rp = el.querySelector('.rep'); if (rp) rp.onclick = () => { if (close()) d.openReport(); };
     el.style.display = 'flex'; open = true; openAt = performance.now(); state.inPC = true; // the clock and the street wait, as with the "Nieuw op je pc" card
     if (d.beep) { d.beep(660, 0.07, 'triangle', 0.04); setTimeout(() => d.beep(880, 0.09, 'triangle', 0.04), 110); }
   }

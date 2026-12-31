@@ -1,16 +1,17 @@
 // Den Kaas, joint 4: strandtent De Zoute Kakker, on the beach of Kaasveningen. A beach club on three sides open to the sand: no front door
 // to hold, no back door either, they come round the corner of the terrace. The twist is the wind: every so often a gust of force eight
-// comes in off the sea. It shoves Eddy to the east wherever he has no cover, and in the flying sand nobody sees further than six metres:
-// that is when Eddy crosses the open sand. Striped windbreaks stop bullets and wind.
+// comes in off the sea. And the waiters: a few of them carry a tray, and a tray stops bullets. It shoves Eddy to the east wherever he has no cover, and in the flying sand nobody sees further than six metres:
+// that is when Eddy crosses the open sand. So do they: once the first man is down, every gust the six nearest
+// run with it, and they stand around him when the sand settles. Striped windbreaks stop bullets and wind.
 //   grid 50 x 31: the pavilion x13-36 z1-12 · terrace z14-19 · sand all round · the beach path z27-30
 import { HEEREN, HEER_FLOORS, signer } from './heeren.js';
 import { glowSprite, STREET_FURN } from './props.js';
 
 const W = 50, H = 31, N = Math.PI, E = Math.PI / 2, Wt = -Math.PI / 2;
-export const GUST = { every: 17, first: 9, warn: 1.4, len: 3.2, push: 3.1, sight: 6 };
+export const GUST = { every: 17, first: 9, warn: 1.4, len: 3.2, push: 3.1, sight: 6, flank: 6, ring: 6.5 };
 
 export default {
-  ...HEEREN, id: 'zoutekakker', name: 'De Zoute Kakker', W, H, politie: 90,
+  ...HEEREN, id: 'zoutekakker', name: 'De Zoute Kakker', W, H, politie: 90, busy: 'day', /* full while the sun is out: by day it stood half empty, like a snackbar (playtest 2026-12-31) */ see: 1.5, // nothing on the sand to look past: from behind a windbreak, or in the gust, he is as good as gone
   bel: [[31.5, 10], [16, 17], [44, 12], [6, 9]],
   rooms: [['strandwest', 1, 1, 11, 19, 'zand'], ['strandoost', 38, 1, 48, 19, 'zand'], ['keuken', 13, 1, 21, 5, 'tiles'], ['opslag', 23, 1, 27, 5, 'vlonder'], ['loge', 29, 1, 36, 5, 'tapijt'], ['bar', 13, 7, 36, 12, 'vlonder'], ['terras', 12, 14, 37, 19, 'vlonder'], ['strand', 1, 20, 48, 26, 'zand'], ['street', 0, 27, W - 1, H - 1, 'zand']],
   layout({ carve, put, putR }) {
@@ -42,22 +43,22 @@ export default {
   van: { park: [31, 4.6], rot: N, from: W + 14, exit: [31.6, 3.0], solid: [27.7, 33.8, 3.45, 5.75] },
   start: [25, -0.7], bounds: [0.5, W - 0.3, -H, 10], validateFrom: [25, 28.5], minimap: true,
   bossLook: { front: '#e8a0a8', shirt: 0xe8a0a8, pants: 0xf2efe6, belly: 0.4, head: { hair: '#d8b468', brow: '#a8884a', hairLine: 44, iris: '#3a7a9a', slick: true } }, // salmon shirt, hair by the wind
-  spawns: [[14, 28.4, 'bat', E, 'street'], [38, 28.4, 'cz', Wt, 'street'],
+  spawns: [[14, 28.4, 'bat', E, 'street', false, { shield: true }], [38, 28.4, 'cz', Wt, 'street'],
     [5, 7.5, 'cz', 0, 'strandwest'], [9.5, 14, 'bat', 0, 'strandwest'], [5, 17.5, 'cz', E, 'strandwest'], [44, 6.5, 'cz', 0, 'strandoost'], [42, 14, 'pump', Wt, 'strandoost'], [46, 11, 'bat', 0, 'strandoost', false, { shield: true }],
     [18, 24.5, 'cz', 0, 'strand', false, { argue: 'zon' }], [19.5, 24.5, 'bat', 0, 'strand', false, { argue: 'zon' }], [31, 21, 'shotgun', 0, 'strand'],
-    [18, 16, 'cz', 0, 'terras'], [30, 16.5, 'pump', 0, 'terras'], [25, 14.8, 'bat', 0, 'terras'],
-    [18, 11, 'cz', 0, 'bar'], [25, 7.7, 'shotgun', 0, 'bar'], [31.5, 10.5, 'cz', Wt, 'bar'], [17, 4.6, 'machete', 0, 'keuken'], [25, 4, 'cz', 0, 'opslag'],
+    [18, 16, 'cz', 0, 'terras'], [30, 16.5, 'pump', 0, 'terras'], [25, 14.8, 'machete', 0, 'terras', false, { shield: true }],
+    [18, 11, 'cz', 0, 'bar'], [25, 7.7, 'shotgun', 0, 'bar'], [31.5, 10.5, 'cz', Wt, 'bar'], [17, 4.6, 'machete', 0, 'keuken', false, { shield: true }], [25, 4, 'cz', 0, 'opslag'],
     [30.5, 2.5, 'cz', E, 'loge'], [35, 4.6, 'bat', Wt, 'loge', false, { shield: true }], [32.5, 1.8, 'dual', 0, 'loge', true]],
   loot: [[1.5, 1.5], [48, 1.5], [21.5, 4.5], [24.5, 1.5], [36, 11.5], [47.5, 19]],
   text: { area: 'DEN KAAS · DE ZOUTE KAKKER', banner: ['DE ZOUTE KAKKER', 'Beach club. The sea is included, the chair is not.'],
-    objective: 'Take beach club <b>De Zoute Kakker</b>. It is open on <b>three sides</b>: watch the corners. When the <b>gust</b> comes nobody sees far: cross the sand then, or hide behind a striped <b>windbreak</b>. <span style="color:#ffd36b">Leave nobody standing.</span>',
+    objective: 'Take beach club <b>De Zoute Kakker</b>. It is open on <b>three sides</b>, and on the sand they <b>see far</b>. When the <b>gust</b> comes nobody sees far: cross the sand then, or hide behind a striped <b>windbreak</b>. <span style="color:#ffd36b">Leave nobody standing.</span>',
     objectiveOwned: 'De Zoute Kakker is <b>yours</b>. There is sand in everything. Drive home in the <b>Oofmobiel</b>.',
     objectiveCleared: '<b style="color:#6ed36e">De Zoute Kakker is yours.</b> Grab any spice crates (E), then drive home in the <b>Oofmobiel</b>.',
     resultsTitle: 'DE ZOUTE KAKKER TAKEN', resultsHint: 'The last sundowner is on you. Grab the spice crates (E), then drive home.',
     ownedBanner: ['DE ZOUTE KAKKER IS YOURS', 'Grab the spice crates, then drive home in the Oofmobiel.'], bossDown: ['BEAU VAN DUINEN IS DOWN', 'His hair did not move.'],
-    tips: ['You hear the gust coming. In the flying sand nobody sees further than six metres: that is when you run.', 'Striped windbreaks stop bullets, and behind one the wind does not move you.', 'The building has three open sides. Clear the terrace first and they come to you one by one.'] },
+    tips: ['You hear the gust coming. In the flying sand nobody sees further than six metres: that is when you run.', 'A waiter with a tray stops your bullets. Kick him or go round: walking backwards across the sand only brings the rest.', 'They use the wind too: once the first one is down, every gust brings a few of them round the corners, on all sides. Have something at your back when it blows.', 'Striped windbreaks stop bullets, and behind one the wind does not move you.', 'The building has three open sides. Clear the terrace first and they come to you one by one.'] },
   decorate(ctx) {
-    const { THREE, root, OX, Z0, box, cyl, lam, floorW, T, G, player, banner, popup, sight, shove, beep, run, kit } = ctx, sign = signer(ctx);
+    const { THREE, root, OX, Z0, box, cyl, lam, floorW, T, G, player, banner, popup, sight, shove, beep, run, kit, foes } = ctx, sign = signer(ctx);
     floorW(OX - 14, OX + W + 14, 0, 8.4, T.zand, 5);
     sign('DE ZOUTE KAKKER', 8, 0.9, 25, 3.0, 14.03, '#f4f0e4', '#1f5a8a', 62); { const gl = glowSprite(THREE, 0xffd8a0, 9, 3, 0.25); gl.position.set(OX + 25, 2, Z0 + 15); root.add(gl); }
     sign('HANDDOEK NEERLEGGEN = W 45', 3.8, 0.42, 34.6, 2.5, 14.03, '#1f5a8a', '#ffffff', 42); sign('GEEN ZAND NAAR BINNEN', 3.2, 0.4, 15.4, 2.5, 7.03, '#1f5a8a', '#ffffff', 42);
@@ -69,13 +70,17 @@ export default {
     const nS = 90, sm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.025, 0.025), new THREE.MeshBasicMaterial({ color: 0xf4e2b0, transparent: true, opacity: 0.55, depthWrite: false }), nS); sm.userData.kit = true; sm.frustumCulled = false; sm.visible = false; root.add(sm); const o3 = new THREE.Object3D(), S = Array.from({ length: nS }, () => [Math.random() * 30 - 15, 0.3 + Math.random() * 2.2, Math.random() * 22 - 11, 11 + Math.random() * 7]);
     const rooms = [[13, 1, 37, 6]], inside = (x, z) => rooms.some(([a, b, c, d]) => x >= a && x < c && z >= b && z < d); let t = GUST.first, on = 0, told = false, warned = false;
     const lee = (x, z) => { const cx = Math.floor(x), cz = Math.floor(z); for (let i = 1; i <= 2; i++) { const c = (G[cz] || [])[cx - i]; if (c && '#q%BCR'.includes(c)) return true; } return false; };
+    const flank = () => { if (!run().kills) return; const p = player.position, near = foes().filter((e) => { const q = e.userData.foe; return q.alive && !(q.down > 0) && q.state !== 'chase'; }).sort((a, b) => a.position.distanceToSquared(p) - b.position.distanceToSquared(p)).slice(0, GUST.flank);
+      near.forEach((e, i) => { const q = e.userData.foe, a = Math.atan2(e.position.x - p.x, e.position.z - p.z) + [0, 1.1, -1.1, 2.1, -2.1, 3.1][i]; q.state = 'search'; q.argue = null; q.sx = Math.max(OX + 1.5, Math.min(OX + W - 1.5, p.x + Math.sin(a) * GUST.ring)); q.sz = Math.max(Z0 + 1.5, Math.min(Z0 + H - 1.5, p.z + Math.cos(a) * GUST.ring)); // from all sides: a bunch is one shell of the pump
+        q.searchT = 0; q.path = null; q.spdX = 2; q.windy = true; }); };
+    const land = () => { for (const e of foes()) { const q = e.userData.foe; if (!q.windy) continue; q.windy = false; q.spdX = 1; if (q.alive && !(q.down > 0) && q.state !== 'chase' && e.position.distanceTo(player.position) < 13) { q.state = 'chase'; q.react = 0.5; } } };
     const off = () => { on = 0; sm.visible = false; sight(null); };
     return { reset() { off(); t = GUST.first; warned = false; }, tick(dt) {
       const k = on > 0 ? 1 : warned ? 0.6 : 0.15; for (const f of flags) { f.rotation.z += (-1.1 * (1 - k) - f.rotation.z) * Math.min(1, dt * 5); f.rotation.y = Math.sin(performance.now() * 0.02) * 0.2 * k; }
       if (run().results) { if (on) off(); return; }
       if (on > 0) { on -= dt; const px = player.position.x, pz = player.position.z; S.forEach((s, i) => { s[0] += s[3] * dt; if (s[0] > 15) s[0] -= 30; o3.position.set(px + s[0], s[1], pz + s[2]); o3.updateMatrix(); sm.setMatrixAt(i, o3.matrix); }); sm.instanceMatrix.needsUpdate = true;
-        const x = px - OX, z = pz - Z0; if (z > 0 && z < H && !inside(x, z) && !lee(x, z)) shove(GUST.push * dt * 8, 0); if (on <= 0) { off(); t = GUST.every; warned = false; } return; }
+        const x = px - OX, z = pz - Z0; if (z > 0 && z < H && !inside(x, z) && !lee(x, z)) shove(GUST.push * dt * 8, 0); if (on <= 0) { off(); land(); t = GUST.every; warned = false; } return; }
       t -= dt; if (!warned && t < GUST.warn) { warned = true; for (let i = 0; i < 5; i++) setTimeout(() => beep(120 + i * 25, 0.3, 'sawtooth', 0.02), i * 180); popup(player.position, 'WIND!', '#f4e2b0', true); }
-      if (t <= 0) { on = GUST.len; sm.visible = true; sight(GUST.sight); if (!told) { told = true; banner('WINDKRACHT 8', 'Nobody sees further than six metres now, you neither. Cross the sand.', 2.6); } } } };
+      if (t <= 0) { on = GUST.len; sm.visible = true; sight(GUST.sight); flank(); if (!told) { told = true; banner('WINDKRACHT 8', 'Nobody sees further than six metres now, you neither. Cross the sand.', 2.6); } } } };
   },
 };

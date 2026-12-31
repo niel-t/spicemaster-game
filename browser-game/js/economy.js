@@ -120,7 +120,7 @@ export const NEWS_MIN = 0.3, NEWS_MAX = 0.55;
 export const REST_EVERY = 3; // balance 2026-11-19: one lazy day in three, the others need an outing first
 // raid day or work day (gameplay audit T7): on a raid day the van is at the raid, so Shooki's courier does tonight's round and keeps
 // COURIER_CUT of what the clients and joints pay; the day's delivery run earns a sales visit: one buyer pays VISIT_PAY more tonight, or takes VISIT_KG more
-export const COURIER_CUT = 0.25, VISIT_PAY = 0.2, VISIT_KG = 0.5;
+export const COURIER_CUT = 0.25, COURIER_MAX = 0.5 /* of what the raid paid: a raid that was won never costs money (playtest 2026-12-31) */, VISIT_PAY = 0.2, VISIT_KG = 0.5;
 // Key accounts (gameplay audit T4 + T5): every joint taken in Acts 1-3 used to buy a flat 50 kg a day of its district's blend, with no
 // trust, quality bar or penalty, and Friet, Groene and Speciaal had no buyer at all. Now each district has named buyers that open as Eddy
 // holds more of its joints (need), each with a blend (alt until that recipe opens), a kind, a minimum quality and trust like a client.
@@ -196,6 +196,8 @@ export const MACHINES = [
 ];
 for (const m of MACHINES) { m.used *= M; m.new *= M; m.sell *= M; }
 const MACHINE_CAP = 4; // machines the home warehouse can hold besides the spice
+const COMPLAINTS_HAAG = ['The minister left it on his plate. He never leaves anything on his plate.', 'This tastes like a coalition. Better spice, please.', 'We had a caterer before you, meneer. He still has our number.']; // nobody in Den Kaas ever bought from the Lampas
+const rivalOf = (c) => (c.group === 'Den Kaas' ? 'the Heeren\'s caterer' : 'the Lampas');
 const CONDITION = ['a bit rusty', 'smells of 1994', 'one knob missing', 'like new (allegedly)', 'from a closed-down Lampas joint', 'Dad sold this one in 1998'];
 export const PLACE_KG = 20 * K; // one pallet place: four 50 kg vaten, or eight 25 kg blue bags
 export const STOCK_CAP = 200 * K; // kg in the home warehouse
@@ -411,14 +413,14 @@ export function createEconomy(deps) {
   const NEXT_DAY = 'Sleep in your bed at home, or press <b>Dag afsluiten</b> on the PC (Dagrapport), and raid tomorrow.';
   function planLine() { // one line for the HUD
     const t = today();
-    if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day · ${t.remix ? 'a remix at your own joint: the van does the round on the way, no courier cut' : `the van is out, so Shooki's courier does tonight's round and keeps ${pct(COURIER_CUT)}`}`;
+    if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day · ${t.remix ? 'a remix at your own joint: the van does the round on the way, no courier cut' : `the van is out, so Shooki's courier does tonight's round and keeps ${pct(COURIER_CUT)}, at most half of what the raid pays`}`;
     if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${[...Object.keys(t.did).map((k) => DID[k] + ' ✓'), ...(t.spoedOn ? ['Klusbord delivery under way'] : [])].join(', ')}${t.did.rit ? t.visit && !t.visit.id ? ' · <b>sales visit</b>: pick a buyer (Dagrapport)' : '' : ' · a delivery run still fits'} · <b>no raid today</b> · <i>sleep to end the day</i>`;
     return `<b>Day ${t.day}</b> · Free: a raid (the van is out, so a courier delivers for ${pct(COURIER_CUT)}), or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
   }
   function planHTML() { // the "Vandaag" box on the Dagrapport and Kruidenbeurs
     const t = today(), arr = ensure().inbound.filter((o) => o.day === t.day + 1);
     return `<div class="well" style="margin-bottom:8px;background:#f0fff0"><b>Vandaag · market day ${t.day}</b> · ${t.plan === 'raid' ? 'Raid day' : t.plan === 'werk' ? 'Work day' : 'Nothing planned yet'}<br>
-      <small>A <b>raid</b> takes the whole day: only on a day you haven't worked yet, and the day ends after it. The van is out, so Shooki's courier does tonight's round and keeps <b>${pct(COURIER_CUT)}</b> of what clients and joints pay (not on a <b>remix</b> night at a joint you own: the van does the round on the way). <b>Warehouse work</b> (racking pallets) and <b>deliveries</b> (one delivery drive, Klusbord orders) fit in one day together; the delivery drive also earns a <b>sales visit</b>: one buyer pays ${pct(VISIT_PAY)} more tonight, or takes ${pct(VISIT_KG)} more. Done? Sleep in your bed or end the day here: the Naknikim mix overnight, clients pay, prices move. Ending a day with nothing done is a <b>rest day</b>: one every ${REST_EVERY} days${t.plan ? '' : restOK() ? ' (you have one now)' : ` (next one on day ${restNext()})`}.</small><br>
+      <small>A <b>raid</b> takes the whole day: only on a day you haven't worked yet, and the day ends after it. The van is out, so Shooki's courier does tonight's round and keeps <b>${pct(COURIER_CUT)}</b> of what clients and joints pay, but never more than half of what the raid paid (not on a <b>remix</b> night at a joint you own: the van does the round on the way). <b>Warehouse work</b> (racking pallets) and <b>deliveries</b> (one delivery drive, Klusbord orders) fit in one day together; the delivery drive also earns a <b>sales visit</b>: one buyer pays ${pct(VISIT_PAY)} more tonight, or takes ${pct(VISIT_KG)} more. Done? Sleep in your bed or end the day here: the Naknikim mix overnight, clients pay, prices move. Ending a day with nothing done is a <b>rest day</b>: one every ${REST_EVERY} days${t.plan ? '' : restOK() ? ' (you have one now)' : ` (next one on day ${restNext()})`}.</small><br>
       ${t.plan === 'werk' ? `Done today: ${Object.keys(t.did).map((k) => DID[k]).join(', ')}. ` : ''}${arr.length ? `Tomorrow morning the truck brings ${arr.map((o) => `${Math.round(o.kg)} kg ${INGREDIENTS.find((g) => g.id === o.id).name}`).join(', ')}. ` : ''}<button class="b95" data-endday="1">Dag afsluiten · end the day</button>${visitHTML()}</div>`;
   }
   function visitHTML() { // the delivery run's sales visit (gameplay audit T7): pick a buyer and what to ask for; unpicked, Eddy calls on the biggest buyer for the better price
@@ -651,7 +653,7 @@ export function createEconomy(deps) {
     for (const c of [...activeClients(), ...accounts()].sort((a, b) => fr(a) - fr(b))) { // the joints' clients, then the key accounts (gameplay audit T4)
       const cb = blendFor(c);
       if (deps.fresh && deps.fresh(c.id)) { rows.push({ name: c.name, note: 'new client: the first order goes out tonight', pay: 0 }); continue; } // won today, in Shooki's tour (js/tutorial.js)
-      if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? 'buying from the Lampas for now' : 'willing to talk again tomorrow', pay: 0 }); continue; }
+      if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? `buying from ${rivalOf(c)} for now` : 'willing to talk again tomorrow', pay: 0 }); continue; }
       let pp = c.acct ? pressOn(c) : null; const bomb0 = e.bombed && e.bombed[c.id]; // rival campaigns on a key account (gameplay audit T3)
       const guard = (bomb0 || (pp && pp.poached)) && Math.floor(blendOf(cb).kg) > 0 && deps.wacht ? deps.wacht(c.id, c.acct ? c.group : null) : null; // Een van ons: one night in 14 days the buurt keeps the rivals off (js/buurtrep.js wacht)
       if (guard) { wacht.push(`${c.name} (${guard}) ${pp && pp.poached ? 'bought from you, not from the smugglers' : 'paid full price, whatever the reviews say'}`); if (pp) pp = pressOn(c, true); }
@@ -667,7 +669,7 @@ export function createEconomy(deps) {
         if (pp && pp.f < 1) lost(pay / pp.f * (1 - pp.f));
         if (bomb0 && !guard) lost(pay / PRESSURE.bomb * (1 - PRESSURE.bomb));
         let gain = up > 1 ? pay - pay / up : Math.max(0, kg - want) * per;
-        if (Math.round(have.q) < c.minQ && c.kind !== 'loyal') { pay = Math.round(pay / 2); gain /= 2; addTrust(c.id, -10); note = `"${pick(COMPLAINTS)}" paid half`; }
+        if (Math.round(have.q) < c.minQ && c.kind !== 'loyal') { pay = Math.round(pay / 2); gain /= 2; addTrust(c.id, -10); note = `"${pick(c.group === 'Den Kaas' ? COMPLAINTS_HAAG : COMPLAINTS)}" paid half`; }
         else { addTrust(c.id, kg < want ? 0 : slow ? 1 : 4); if (kg >= want) addControl(c.id, 5); }
         seen(c.id, c.name, Math.max(0, kg - want), gain); pay = take(pay);
         if (c.kind === 'haggler' && Math.random() < 0.35 && !e.cards.some((x) => x.id === c.id)) { e.cards.push({ id: c.id, name: c.name, who: c.who, text: pick(HAGGLES), amount: pay }); note += ', wants to haggle'; pay = 0; }
@@ -678,7 +680,7 @@ export function createEconomy(deps) {
         rows.push({ name: c.name, want: `${want} kg ${b.name}`, kg, q: have.q, note, pay });
         paid += pay; sold(c, kg >= want);
       }
-      if (trustOf(c.id) < 20 && !e.pause[c.id]) { e.pause[c.id] = 2; rows.at(-1).note += '. Fed up: back to the Lampas for 2 days'; }
+      if (trustOf(c.id) < 20 && !e.pause[c.id]) { e.pause[c.id] = 2; rows.at(-1).note += `. Fed up: back to ${rivalOf(c)} for 2 days`; }
     }
     for (const c of ownedClients().filter((x) => e.retaken[x.id])) rows.push({ name: c.name, note: 'TAKEN BACK BY THE LAMPAS: raid it to win it back', pay: 0 });
     const po = e.phoneOrder; // Hakan's kipkruiden, ordered by phone yesterday: Shooki drops it off after the joints are served
@@ -694,6 +696,7 @@ export function createEconomy(deps) {
       }
     }
     paid += deps.tender ? deps.tender('post', rows) : 0; // 'clients first' tenders take the rest; the deadline is settled here
+    if (cut > 0 && t.raid > 0) { const back = Math.round(cut - t.raid * COURIER_MAX); if (back > 0) { cut -= back; paid += back; rows.push({ name: "Shooki's courier", note: `gave ${fmt(back)} back: he never keeps more than half of what the raid paid`, pay: back }); } }
     if (paid) { deps.addMoney(paid, null, 'verkoop|Night deliveries to clients'); addRep(paid / (20 * M) / salesDim()); } // rep per Wilder stays where it was (the money is x M now): W 200 a point; trade with no client (Groothandel, Potjes) gets half, REP_TRADE
     return { day: e.day, rows, paid, missed, short, shortKg, courier: Math.round(cut), visit, remix: t.plan === 'raid' && !!t.remix, heist: t.heist || null, wacht: wacht.length ? wacht : null };
   }
