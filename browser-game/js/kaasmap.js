@@ -74,13 +74,15 @@ ${A.names.map(([t, x, y, f]) => `<text x="${x}" y="${y}" text-anchor="middle" fo
 </g>`;
 }
 // Den Kaas, down the A4 (kaasgeo DENKAAS, js/denkaas.js): vectors under the painted city, its own streets painted on top (quarters())
-function haagSVG() {
+export function haagSVG() { // (js/rijkaart.js draws it under the driving map too, on the way there)
   const D = G.DENKAAS, pl = (p) => 'M' + p.map(([x, y]) => `${x},${y}`).join('L'), [x0, y0, x1, y1] = G.mapBox('haag');
   return `<g class="km-haag"><clipPath id="kmSouth"><rect x="-200" y="${H - 1}" width="${W + 400}" height="700"/></clipPath><g clip-path="url(#kmSouth)">
 <path d="${path(D.land)}" fill="#dfe8cc" stroke="#b8c49a" stroke-width="2"/><path d="${path(D.sand)}" fill="#ecdcae"/>
-${[0, 1, 2, 3].map((i) => `<path d="M${246 + i * 26},806 L${236 + i * 26},${990 - i * 14}" stroke="#cddab4" stroke-width="7" opacity=".55"/>`).join('')}
+${[0, 1, 2, 3, 4, 5, 6].map((i) => `<path d="M${92 + i * 42},806 L${84 + i * 42},${984 - i * 4}" stroke="#cddab4" stroke-width="7" opacity=".55"/>`).join('')}
 ${D.roads.map((r) => `<path d="${pl(r)}" fill="none" stroke="#e5c46a" stroke-width="5" stroke-linecap="round"/><path d="${pl(r)}" fill="none" stroke="#fde9a4" stroke-width="3.4" stroke-linecap="round"/>`).join('')}
-<path d="${pl(D.a4)}" fill="none" stroke="#6a2a1e" stroke-width="9.4" stroke-linecap="round" stroke-linejoin="round"/><path d="${pl(D.a4)}" fill="none" stroke="#e8643a" stroke-width="7.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+${D.kassen.map(([x, y]) => `<rect x="${x - 13}" y="${y - 8}" width="26" height="16" fill="#d6ebee" stroke="#9cc0c8" stroke-width=".8"/>${[-6.5, 0, 6.5].map((d) => `<path d="M${x + d},${y - 8}V${y + 8}" stroke="#9cc0c8" stroke-width=".7"/>`).join('')}`).join('')}
+${D.molens.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#6a4a32"/><path d="M${x - 7},${y - 7}L${x + 7},${y + 7}M${x + 7},${y - 7}L${x - 7},${y + 7}" stroke="#4a3626" stroke-width="1.3"/>`).join('')}
+${['#6a2a1e', '#e8643a', '#f6e9c8'].map((c, i) => `<path d="${pl(G.HIGHWAYS.find((h) => h.id === 'A4').pts)}" fill="none" stroke="${c}" stroke-width="${[9.4, 7.6, 1.5][i]}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g>
 <image class="km-q" data-q="haag" href="${quarterURL.haag || ''}" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" preserveAspectRatio="none" ${quarterURL.haag ? '' : 'style="opacity:0"'}/>
 ${D.names.map(([t, x, y, f]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${f}" font-weight="${f > 12 ? 900 : 700}" font-family="Arial, sans-serif" fill="${t === 'Noordzee' ? '#4a7f94' : '#4a5a3a'}" letter-spacing="${f > 12 ? 2 : 0.5}" ${t === 'Noordzee' ? 'font-style="italic"' : ''}>${t}</text>`).join('')}
 </g>`;
@@ -122,7 +124,7 @@ function quarterNames(haag) {
     for (const r of P.rows) if (r.store) s += T((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2 + 1.2, r.store, 'km-qsq');
     if (P.coast) s += T(P.coast.pier.x, P.coast.deck.z1 + 5, 'De Pier', 'km-qsq') + T(24, P.coast.sea - 8, 'Strand', 'km-qsq');
     if (k !== 'home') { const e = G.exitFor(k); s += T(P.gate.x + 6, P.gate.z - 6, k === 'haag' ? 'A4 · van en naar Kaasland' : `${e.id} ${e.street} · van en naar de A10`, 'km-qsq', 'start');
-      (WIJK_LANDMARKS[k] || []).forEach((id, i) => { if (P.rot[i] != null && LANDMARKS[id]) s += T(P.rot[i], P.box.z0 - 2.5, LANDMARKS[id].name, 'km-qsq'); }); } // the landmark behind each rotonde (js/landmarks.js)
+      (WIJK_LANDMARKS[k] || []).forEach((id, i) => { if (P.rot[i] != null && LANDMARKS[id]) s += P.hof ? (i ? T(P.rot[i], -30, LANDMARKS[id].name, 'km-qsq') : T(P.hof.hall.x, P.hof.back - 3, LANDMARKS[id].name, 'km-qsq') + T(P.hof.kamer.x, P.hof.kamer.zf - 6, 'De Kaaskamer', 'km-qsq')) : T(P.rot[i], P.box.z0 - 2.5, LANDMARKS[id].name, 'km-qsq'); }); } // the landmark behind each rotonde (js/landmarks.js)
     else { s += T(P.warehouse.x0 + 7.5, P.warehouse.z0 + 8, 'Eddy & Zn', 'km-qsq') + T(P.gate.x - 4, P.gate.z - 6, 'S110 Eddylaan · naar de A10 →', 'km-qsq', 'end'); for (const w of P.water) s += T(60, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater') + T(-250, (w.z0 + w.z1) / 2 + 1.5, w.name, 'km-qwater'); } }
   return s;
 }
@@ -266,7 +268,7 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
       } else if (t && t.haag) {
         const a4 = G.HIGHWAYS.find((h) => h.id === 'A4').pts, r = route(a4[0], 'haag');
         ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-${t.st}">${STLABEL[t.st]}</span><small>De Nette Heeren · Den Kaas · about ${Math.round((r.km + 44) * 0.62)} min drive (A10, then the A4 past Schiptagat)</small>`;
-        if (cur.van) { const d = 'M' + r.pts.concat(a4, G.DENKAAS.a4, [[t.x, t.y]]).map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d); } else drawRoute(null);
+        if (cur.van) { const d = 'M' + r.pts.concat(a4, [[t.x, t.y]]).map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d); } else drawRoute(null);
       } else if (t) {
         const r = route([t.x, t.y], t.air ? 'air' : t.region);
         ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-${t.st}">${STLABEL[t.st]}</span><small>${ACT[t.region].tag} · ${esc(ACT[t.region].name)} · ${Math.max(1, Math.round(r.km * 2.2))} min drive (${r.km.toFixed(1).replace('.', ',')} km${r.via ? ` via ${esc(r.via)}` : ''})${t.st === 'locked' ? `<br>Opens after ${esc(PARENT[t.n] || 'the one before it')}.` : ''}</small>`;

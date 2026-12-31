@@ -222,10 +222,24 @@ export function makeBackdrop(THREE, R = 272, H = 72) {
     x += w; }
   for (let x = 0; x < W; x += 6) { const h = 6 + r() * 10; g.fillStyle = '#9a9a9a'; g.beginPath(); g.arc(x, BOT - h * 0.4, h, Math.PI, 0); g.fill(); } // the tree line in front
   const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(3, 1); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  // (2026-12-31) Den Kaas has a skyline of its own: the ministries, a cluster of towers over a low town, dunes and sea to the south and the west.
+  // Same mesh, another picture (skin): drawn once, the first time he sees it
+  let haag = null; const haagTex = () => { if (haag) return haag; const c2 = document.createElement('canvas'), N = c2.width = 4096; c2.height = 256; const q = c2.getContext('2d'), r2 = rndOf(77), U = (u) => u * N, bar = (x, w, h, c) => { q.fillStyle = c; q.fillRect(x, BOT - h, w, h); };
+    for (let x = 0; x < N;) { const w = 14 + r2() * 30, h = 16 + r2() * 16; if (x / N > 0.02 && x / N < 0.60) { bar(x, w, h, r2() < 0.5 ? '#c4c4c4' : '#bababa'); if (r2() < 0.7) { q.beginPath(); q.moveTo(x, BOT - h); q.lineTo(x + 5, BOT - h - 9); q.lineTo(x + w - 5, BOT - h - 9); q.lineTo(x + w, BOT - h); q.fill(); } } x += w; }
+    const lit = (x, w, h, st = 9) => { q.fillStyle = 'rgba(255,240,200,.4)'; for (let y = BOT - h + 8; y < BOT - 30; y += st) for (let k = x + 4; k < x + w - 4; k += 6) if (r2() < 0.3) q.fillRect(k, y, 3, 4); }, slab = (x, w, h, c) => { bar(x, w, h, c); lit(x, w, h); };
+    const A = '#aeaeb0', B2 = '#c2c2c4', C = '#9c9ca0', D = '#d2d2d2';
+    const cluster = (u, s) => { const X = U(u); for (const [dx, w, h] of [[-190, 40, 88], [-120, 30, 110], [250, 46, 96], [330, 34, 78], [170, 30, 120]]) slab(X + dx * s, w * s, h * s, D);
+      for (const dx of [-70, -22]) { slab(X + dx * s, 40 * s, 150 * s, A); q.fillStyle = A; q.beginPath(); q.moveTo(X + (dx - 2) * s, BOT - 150 * s); q.lineTo(X + (dx + 20) * s, BOT - 192 * s); q.lineTo(X + (dx + 42) * s, BOT - 150 * s); q.fill(); } // Castalia: two brick towers with high pointed roofs
+      slab(X + 38 * s, 50 * s, 138 * s, B2); q.fillStyle = B2; q.beginPath(); q.moveTo(X + 38 * s, BOT - 138 * s); q.quadraticCurveTo(X + 63 * s, BOT - 178 * s, X + 88 * s, BOT - 138 * s); q.fill(); q.fillRect(X + 61 * s, BOT - 196 * s, 4 * s, 60 * s); // de citruspers
+      slab(X + 104 * s, 34 * s, 176 * s, C); q.fillStyle = C; q.beginPath(); q.moveTo(X + 104 * s, BOT - 176 * s); q.lineTo(X + 138 * s, BOT - 212 * s); q.lineTo(X + 138 * s, BOT - 176 * s); q.fill(); // the tower like a fountain pen
+      for (const dx of [204, 236]) slab(X + dx * s, 26 * s, 182 * s, dx < 220 ? A : B2); }; // the twins of Justitie
+    cluster(0.29, 0.95); cluster(0.47, 1.05); for (const u of [0.12, 0.38, 0.55]) { const x = U(u); q.fillStyle = '#c0c0c0'; q.fillRect(x - 9, BOT - 74, 18, 74); q.beginPath(); q.moveTo(x - 11, BOT - 74); q.lineTo(x, BOT - 128); q.lineTo(x + 11, BOT - 74); q.fill(); } // church towers
+    for (let x = 0; x < N; x += 7) { const u = x / N, dune = u < 0.02 || u > 0.60, h = dune ? 10 + 7 * Math.sin(u * 160) + r2() * 3 : 8 + r2() * 9; q.fillStyle = dune ? '#d8d4c8' : '#9a9a9a'; q.beginPath(); q.arc(x, BOT - h * 0.4, h, Math.PI, 0); q.fill(); }
+    haag = new THREE.CanvasTexture(c2); haag.wrapS = THREE.RepeatWrapping; haag.colorSpace = THREE.SRGBColorSpace; haag.anisotropy = 4; return haag; };
   const geo = new THREE.CylinderGeometry(R, R, H, 72, 1, true); geo.translate(0, H / 2 - 3, 0);
   const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.BackSide, fog: false, depthWrite: true });
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -1; m.castShadow = false; m.receiveShadow = false;
-  const c = new THREE.Color();
+  const c = new THREE.Color(); m.userData.skin = (key) => { const t = key === 'haag' ? haagTex() : tex; if (mat.map !== t) mat.map = t; };
   m.userData.follow = (x, y, z, scene) => { m.position.set(x, y, z); const f = scene && scene.fog; if (f) { m.scale.setScalar(Math.max(40, Math.min(R, f.far + 10)) / R); // just past the fog's end: whatever is nearer is still (faintly) seen, whatever is further is behind it
       c.copy(f.color).lerp(scene.background && scene.background.isColor ? scene.background : f.color, 0.25); mat.color.copy(c); } };
   return m;

@@ -37,9 +37,9 @@ export const WIJKEN = {
   air: { name: 'Schiptagat', gang: 'airport', seed: 71, at: 4, custom: true },
   // Almere (2026-11-28): the polder town over the IJmeer, off the A6. No joints: Blokaas Specijeren has its hall here (js/blokaas.js).
   // New, flat and tidy: yellow brick, wide streets, free parking, a woonboulevard and a kringloop.
-  // Den Kaas (part 1, js/denkaas.js): the seat of government, down the A4 past Schiptagat. A town like the others, but no stadsroute runs up to
-  // it (far): the A4 trip ends at its west end behind a card, and driving out west asks where to go
-  haag: { name: 'Den Kaas', real: 'Den Haag', gang: 'De Nette Heeren', road: 'A4', far: true, seed: 131, at: 7, colors: [0xf0ebdf, 0xe4dccb, 0xa5583f, 0xf6f2e8, 0x8f4a38], brick: true, old: 'haags', tree: 1,
+  // Den Kaas (part 1, js/denkaas.js): the seat of government, down the A4 past Schiptagat. A town like the others: the A4
+  // runs up to its west end and is stitched to the first street (js/naad.js), Het Binnenhof stands on the north side (js/haags.js)
+  haag: { name: 'Den Kaas', real: 'Den Haag', gang: 'De Nette Heeren', road: 'A4', seed: 131, at: 7, colors: [0xf0ebdf, 0xe4dccb, 0xa5583f, 0xf6f2e8, 0x8f4a38], brick: true, old: 'haags', tree: 1,
     signs: ['BRASSERIE DE MOTIE', 'HARINGKAR DE FRACTIE', 'KAPPER DE NETTE KOP', 'LOBBYKANTOOR V.D. BERG', 'TOKO SCHEVENINGSEWEG', 'KLEERMAKER VAN STAND', 'CAFE DE FORMATIE', 'ANTIEK & ZILVER', 'SIGAREN HOFLEVERANCIER', 'BAKKER HAAGSE HOPJES'] },
   almere: { name: 'Almere', real: 'Almere', gang: 'Blokaas', road: 'A6', polder: true, seed: 97, at: 6, colors: [0xe8d8a8, 0xd8c8a0, 0xc8b898, 0xe0d0b8, 0xb8a888, 0xd0c4b0], tree: 1, ground: 0x8aa860,
     shops: ['Blokaas Specijeren'],
@@ -53,6 +53,7 @@ export const WIJKEN = {
 // (2026-12-09, js/naad.js) where the stadsroute's gate meets the first street (XG, west of the first dwarsstraat) and the half width
 // of that 2x2 road (NECK, js/ringweg.js KHW): the town and the snelweg network are stitched together there, without a loading card
 export const XG = -40, NECK = 7.6;
+import { HOF, buildHof } from './haags.js'; // (2026-12-31) Het Binnenhof as a place in Den Kaas
 const SA = 0, PLEIN = [0, 1]; // the first street; strip, block
 
 // deps: THREE, scene, player, state, house, spanWidths, solid, solids, fadeables, car, kit, lam, lamp, tree, bollard, ST, kerbMat, groundMat,
@@ -214,8 +215,9 @@ export function createWijk(deps) {
     // a district is as long as its joints need: every joint gets a row of shops to itself (three rows a block, less the plein)
     const nB = Math.max(deps.low ? 3 : 4, Math.ceil((deps.joints(key).length + 1) / 3)), XS = Array.from({ length: nB + 1 }, (q, i) => i * 76), BLK = XS.slice(1).map((x, i) => [XS[i] + 6, x - 6]), XE = XS[XS.length - 1];
     const M = gridOf(key), { SZ, RW, PV, HZ, DW, tram: TR } = M, eN = (zs) => zs + M.bay; t.M = M; // eN: the north edge of the lanes, where the parking bays end
+    const HF = key === 'haag' ? HOF : null, taller = W.old === 'haags' ? 1.4 : 0; /* the parliament stands on the north side of the first street; Den Haag builds a storey higher */
     const RECT = { x0: -5.6, x1: XE + 5.6, z0: SZ[0] - RW - PV + 0.4, z1: SZ[SZ.length - 1] + RW + PV - 0.4 }; t.XS = XS; const COAST = KUST[key] || null; if (COAST) RECT.z1 = COAST.end; // (the seaside of Den Kaas: js/kaasveningen.js)
-    t.rect = { ...RECT, x0: XG - 8, ...(XS.length > 2 ? { z0: SA - RW - PV - 9.3 } : {}) }; t.vanAt = { x: XS[0] + KR.be + KR.bay / 2, z: SA + (M.bay - RW) / 2, w: true }; t.driveAt = { x: XS[0] - 9, z: SA + M.lanes[1] }; t.oprit = { x: XG + 18, z: SA - 3.5 }; if (!W.far) t.seam = { x: O.x + XG, z: O.z + SA, h: Math.PI / 2 }; /* (2026-12-09) the yellow patch is in the neck now: stop on it to pick where to go, or just drive on out */ /* (2026-12-07) the way out is the way in: the stadsroute to the A10 leaves from the west end (js/stadsplan.js, js/ringweg.js) */ t.lines = SZ.map((zs, i) => ({ x0: -4, x1: XE + 4, cx0: i ? 0 : -4, cx1: XE, lanes: M.lanes.map((q) => zs + q), walks: [zs - RW - 1.3, zs + RW + 1.5] }));
+    t.rect = { ...RECT, x0: XG - 8, ...(XS.length > 2 ? { z0: HF ? HF.court[2] : SA - RW - PV - 9.3 } : {}) }; t.vanAt = { x: XS[0] + KR.be + KR.bay / 2, z: SA + (M.bay - RW) / 2, w: true }; t.driveAt = { x: XS[0] - 9, z: SA + M.lanes[1] }; t.oprit = { x: XG + 18, z: SA - 3.5 }; t.seam = { x: O.x + XG, z: O.z + SA, h: Math.PI / 2 }; /* (2026-12-09) the yellow patch is in the neck now: stop on it to pick where to go, or just drive on out */ /* (2026-12-07) the way out is the way in: the stadsroute to the A10 leaves from the west end (js/stadsplan.js, js/ringweg.js) */ t.lines = SZ.map((zs, i) => ({ x0: -4, x1: XE + 4, cx0: i ? 0 : -4, cx1: XE, lanes: M.lanes.map((q) => zs + q), walks: [zs - RW - 1.3, zs + RW + 1.5] }));
     const g = new THREE.Group(), K = deps.kit(), WH = 0xf4f2ec, X0 = XS[0] - 6, X1 = XE + 6, L = X1 - X0, ZN = SZ[SZ.length - 1];
     const cdeps = { THREE, scene, kit: deps.kit, low, solid: deps.solid, lam: deps.lam, signTex: deps.signTex }; // (js/cultuur.js)
     // the dwarsstraten that run north into the first street end at a rotonde, with a plein and a landmark behind it
@@ -231,7 +233,7 @@ export function createWijk(deps) {
       for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k);
       const p = new THREE.Mesh(geo, m); p.rotation.x = -Math.PI / 2; if (alongZ) p.rotation.z = Math.PI / 2; p.position.set(O.x + (x0 + x1) / 2, y, O.z + (z0 + z1) / 2); p.receiveShadow = true; g.add(p); return p; };
     const ground = W.ground ? deps.lam({ color: W.ground }) : deps.groundMat;
-    g.userData.ground = true; flat(XG, X1 + 60, SA - 42, COAST ? COAST.sea : ZN + 40, ground, 0); // (2026-12-09) not past the gate: west of it the snelweg network's own land lies (js/naad.js)
+    g.userData.ground = true; flat(XG, X1 + 60, HF ? HF.back - 12 : SA - 42, COAST ? COAST.sea : ZN + 40, ground, 0); // (2026-12-09) not past the gate: west of it the snelweg network's own land lies (js/naad.js)
     // (2026-12-09, js/naad.js) de hals: the stadsroute's 2x2 road narrows into the first street over the 34 m from its gate (XG), with
     // pavements, kerbs and its double line; the snelweg network is laid down so its gate meets this end. Two walls keep the van on it.
     { const quad = (x0, a0, b0, x1, a1, b1, y, m) => { const geo = new THREE.BufferGeometry(), P = [x0, y, a0, x0, y, b0, x1, y, b1, x1, y, a1].map((v, i) => v + (i % 3 === 0 ? O.x : i % 3 === 2 ? O.z + SA : 0));
@@ -241,9 +243,6 @@ export function createWijk(deps) {
       for (const s of [-1, 1]) { const a = s * NECK, b = s * (NECK + 4.6), c = s * RW, d = s * (RW + PV); quad(XG, Math.min(a, b), Math.max(a, b), X0, Math.min(c, d), Math.max(c, d), 0.012, ST.paveN); // the pavement
         const len = Math.hypot(X0 - XG, NECK - RW), q = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 0.18), deps.kerbMat); q.position.set(O.x + (XG + X0) / 2, 0.08, O.z + SA + s * (NECK + RW) / 2 + s * 0.1); q.rotation.y = s * Math.atan2(NECK - RW, X0 - XG); q.receiveShadow = true; g.add(q); }
       const XL = X0 - 3; // the lines stop at the zebra
-      if (W.far) { flat(XG - 90, XG, SA - 42, COAST ? COAST.sea : ZN + 40, ground, 0); flat(XG - 60, XG, SA - NECK, SA + NECK, ST.road, 0.02); // nothing is stitched on here: the road runs on a little, with grass, trees and the blue A4 sign over it
-        for (const s of [-1, 1]) { K.box(60, 0.01, 0.12, WH, O.x + XG - 30, 0.032, O.z + SA + s * 0.22); K.box(60, 0.01, 0.14, WH, O.x + XG - 30, 0.032, O.z + SA + s * (NECK - 0.4)); K.box(60, 0.5, 0.12, 0xb8bcc0, O.x + XG - 30, 0.55, O.z + SA + s * (NECK + 0.9)); for (let x = XG - 58; x < XG; x += 7) { K.box(0.1, 0.8, 0.1, 0x8a8e94, O.x + x, 0.4, O.z + SA + s * (NECK + 1)); } K.cyl(0.14, 0.18, 6.4, 0x8a8e94, O.x + XG - 9, 3.2, O.z + SA + s * (NECK + 1.4), 8); for (let x = XG - 56; x < XG - 12; x += 15) deps.tree(O.x + x, O.z + SA + s * (NECK + 7), 1, K); }
-        K.box(0.3, 0.3, NECK * 2 + 2.8, 0x8a8e94, O.x + XG - 9, 6.3, O.z + SA); const q = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.2), deps.lam({ map: deps.signTex([{ t: 'A4  Kaasland · Schiptagat', size: 44 }, { t: 'A10 · Kipkruidenkwartier', size: 34 }], '#14499a', '#ffffff', 512, 156) })); q.position.set(O.x + XG - 8.8, 5.1, O.z + SA - 3.4); q.rotation.y = Math.PI / 2; g.add(q); }
       if (TR) { const xs = XG + 12, L = XL - xs, at = (x, s) => s * 0.22 + (TR.bed[s < 0 ? 0 : 1] - s * 0.22) * (x - xs) / L; // (2026-12-25) the double line opens up to the tram bed, hatched in between
         for (const s of [-1, 1]) { K.box(xs - XG, 0.01, 0.12, WH, O.x + (XG + xs) / 2, 0.032, O.z + SA + s * 0.22); const dz = at(XL, s) - s * 0.22; K.box(Math.hypot(L, dz), 0.01, 0.12, WH, O.x + (xs + XL) / 2, 0.032, O.z + SA + (at(XL, s) + s * 0.22) / 2, -Math.atan2(dz, L)); }
         for (let x = xs + 5; x < XL - 1.2; x += 2.2) { const a = at(x, -1) + 0.2, b = at(x, 1) - 0.2, w = b - a; K.box(Math.hypot(w, w * 0.35), 0.01, 0.3, WH, O.x + x + 0.4, 0.032, O.z + SA + (a + b) / 2, Math.atan2(w, w * 0.35)); } }
@@ -317,7 +316,7 @@ export function createWijk(deps) {
           if (TR) { zebra(KZ, O, x, zn, zs + TR.bed[0]); zebra(KZ, O, x, zs + TR.bed[1], zs + RW); } else zebra(KZ, O, x, zn, zs + RW); }
         if (lit) { if (i > 0) zebraS(KZ, O, eN(zs) - KR.zebraS, X - DW, X + DW); if (i < last) zebraS(KZ, O, zs + RW + KR.zebraS, X - DW, X + DW); } }));
       const km = KZ.build(); if (km) g.add(km); }
-    if (TR) t.trams = createTrams({ THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, solid: deps.solid, low, ...(deps.tram || {}), ...(W.far ? { gold: () => false, liv: 'htk' } : {}) }, { O, SZ, XS, M, X0, F, g, phase: () => lightPhase('main'), lit: LX, stop: STOP_M }); // (js/tram.js)
+    if (TR) t.trams = createTrams({ THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, solid: deps.solid, low, ...(deps.tram || {}), ...(key === 'haag' ? { gold: () => false, liv: 'htk' } : {}) }, { O, SZ, XS, M, X0, F, g, phase: () => lightPhase('main'), lit: LX, stop: STOP_M }); // (js/tram.js)
     F.build(g, { road: ST.road, bay: ST.bay, pave: ST.paveN, kerb: deps.kerbMat, tram: ST.bay, rail: RAIL.m || (RAIL.m = new THREE.MeshStandardMaterial({ color: 0xb4b8be, roughness: 0.4, metalness: 0.45 })), goot: RAIL.g || (RAIL.g = new THREE.MeshStandardMaterial({ color: 0x3c3c40, roughness: 0.95 })) });
     scene.add(g);
     // (2026-12-06) De Zandwijk is not well kept: bin bags by the kerb, an overflowing ondergrondse container with bags round it, paper,
@@ -365,7 +364,7 @@ export function createWijk(deps) {
       if (shops && h.k % 4 === 1 && w >= 5) spots.push(h); else place(h, shops && h.k % 4 === 3 ? signAt(h.k + seed) : null); } };
     let signN = W.seed; const signAt = (k) => (W.cycle ? W.signs[signN++ % W.signs.length] : W.signs[k % W.signs.length]); // (a cycling list never puts the same shop twice in a row)
     const shopNames = new Set((W.shops || []).map((n) => n.toUpperCase()));
-    const place = (h, sign, joint, o2) => { if (sign && !joint && !h.facing && deps.venue && !shopNames.has(sign)) deps.venue(t, sign, { x: O.x + h.x, z: O.z + h.zc + 4.5 + 0.7 }); /* a signed shop front is a venue you can walk into (js/wijkleven.js) */ if (!h.facing) t.fronts.push({ x: h.x, w: h.w, zs: h.zc + HZ, shop: !!(sign || joint), h: joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1 }); /* the fronts that face the camera get the quarter's own decorations (js/cultuur.js) */ const f0 = deps.fadeables.length; deps.house(O.x + h.x, O.z + h.zc, h.w, 9, joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1, h.facing, o2 ? o2.mi : h.k + W.seed, sign, o2 || opt(h.k)); if (h.facing) for (let i = f0; i < deps.fadeables.length; i++) deps.fadeables[i].userData.cut = true; }; // a row with its back to the camera is cut away where Eddy is
+    const place = (h, sign, joint, o2) => { if (sign && !joint && !h.facing && deps.venue && !shopNames.has(sign)) deps.venue(t, sign, { x: O.x + h.x, z: O.z + h.zc + 4.5 + 0.7 }); /* a signed shop front is a venue you can walk into (js/wijkleven.js) */ if (!h.facing) t.fronts.push({ x: h.x, w: h.w, zs: h.zc + HZ, shop: !!(sign || joint), h: (joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1) + taller }); /* the fronts that face the camera get the quarter's own decorations (js/cultuur.js) */ const f0 = deps.fadeables.length; deps.house(O.x + h.x, O.z + h.zc, h.w, 9, (joint ? 10.5 : 9 + ((h.k + W.seed) % 4) * 1.1) + taller, h.facing, o2 ? o2.mi : h.k + W.seed, sign, o2 || opt(h.k)); if (h.facing) for (let i = f0; i < deps.fadeables.length; i++) deps.fadeables[i].userData.cut = true; }; // a row with its back to the camera is cut away where Eddy is
     const isPlein = (si, bi) => si === PLEIN[0] && bi === PLEIN[1];
     const community = (h) => { const KB = deps.kit(), zf = O.z + h.zc + 4.5, bx = O.x + h.x; buurthuis(KB, THREE, bx, zf, h.w, low); const m = KB.build(); if (m) { m.castShadow = !low; scene.add(m); }
       const sg = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(4.2, h.w - 0.8), 0.6), deps.lam({ map: deps.signTex([{ t: 'BUURTHUIS DE OASE', size: 52 }], '#f6f4ee', '#2a7a6a', 512, 76) })); sg.position.set(bx, 3.55, zf + 0.12); scene.add(sg);
@@ -393,13 +392,13 @@ export function createWijk(deps) {
         const st = COAST ? COAST.street[j.id] : null, want = Math.floor(n * free.length / Math.max(1, js.length)), ok = (r) => r && !r.used && j.size && r[1] - r[0] >= j.size.W && (st == null || r[2] === SZ[st] - HZ);
         let r = null; for (let d = 0; d < free.length && !r; d++) r = ok(free[want + d]) ? free[want + d] : ok(free[want - d]) ? free[want - d] : null;
         if (r) { r.used = true; jrow.set(r[0] + '|' + r[2], j); t.fit = (t.fit || 0) + 1; } else loose.push(j); }); }
-    const jointBlock = (j, r0, zc, seed) => { const S = j.size, o2 = { color: JCOL[j.n % JCOL.length], brick: true, mi: j.n + W.seed, ...(W.flats ? { flat: true } : {}) };
+    const jointBlock = (j, r0, zc, seed) => { const S = j.size, o2 = { color: JCOL[j.n % JCOL.length], brick: true, mi: j.n + W.seed, ...(W.flats ? { flat: true } : {}), ...(W.old === 'haags' ? { old: 'haags' } : {}) };
       let wm = (S.sx + 0.72) / 0.95, left = 0; if (wm > 10 || wm < 5) { wm = 7; left = Math.max(0, S.sx + 0.72 - 0.95 * wm); } // the door house: its door lands on r0 + sx, the level's front door
       let x = r0, k = 0; const put = (w, sign) => { const h = { x: x + w / 2, w, k: k++, zc, facing: 0 }; place(h, sign, true, o2); x += w; return h; };
       if (left > 0) for (const w of left < 9 ? [left] : deps.spanWidths(left, seed)) put(w, null);
       addJoint(put(wm, j.name.toUpperCase()), j);
       for (const w of deps.spanWidths(r0 + S.W - x, seed + 1)) put(w, null); };
-    segs(X0, X1, GAP).forEach(([a, b], i) => { if (isStore(a)) { const f = deps.storeBuild(t, { x0: O.x + a, x1: O.x + b, zf: O.z + SA - RW - PV }); if (f && f.g) fadeLike(f.g, O.x + (a + b) / 2, O.z + SA - RW - PV); return; } /* (De Kaaskorf by the plein: the chase cam went under it too, C1) */ row(a, b, SA - HZ, 0, W.seed + i * 13, true); deps.solid(O.x + a, O.x + b, O.z + SA - HZ - 4.5, O.z + SA - RW - PV); }); // north of the first street, open where a rotonde is
+    segs(X0, X1, GAP).forEach(([a, b], i) => { if (HF && a >= HF.x0 && b <= HF.x1) return; if (isStore(a)) { const f = deps.storeBuild(t, { x0: O.x + a, x1: O.x + b, zf: O.z + SA - RW - PV }); if (f && f.g) fadeLike(f.g, O.x + (a + b) / 2, O.z + SA - RW - PV); return; } /* (De Kaaskorf by the plein: the chase cam went under it too, C1) */ row(a, b, SA - HZ, 0, W.seed + i * 13, true); deps.solid(O.x + a, O.x + b, O.z + SA - HZ - 4.5, O.z + SA - RW - PV); }); // north of the first street, open where a rotonde is
     const trimA = (bi) => (ROT.includes(XS[bi]) ? 3 : 0), trimB = (bi) => (ROT.includes(XS[bi + 1]) ? 3 : 0);
     for (let si = 0; si < SZ.length - 1; si++) BLK.forEach(([a, b], bi) => { if (isPlein(si, bi)) return; row(a + (si === 0 ? trimA(bi) : 0), b - (si === 0 ? trimB(bi) : 0), SZ[si] + HZ, Math.PI, W.seed + a + si * 5, false); row(a, b, SZ[si + 1] - HZ, 0, W.seed + a + 3 + si * 5, true); });
     if (!COAST) row(X0, X1, ZN + HZ, Math.PI, W.seed + 9, false); // south of the last street
@@ -437,7 +436,7 @@ export function createWijk(deps) {
         else deps.solid(O.x + a, O.x + b, O.z + za + RW + PV, O.z + zb - RW - PV); });
       const km = K3.build(), tm = T3.build(); if (km) { km.castShadow = !low; scene.add(km); } if (tm) { tm.castShadow = !low; scene.add(tm); } }
     // the ends of the district: a wall of houses, the afrit in the west and the oprit in the east
-    for (const [x, f] of [[X0 - 4.5, Math.PI / 2], [X1 + 4.5, -Math.PI / 2]]) { let z = SA - HZ - 4.5, k = 0; for (const w of deps.spanWidths(COAST ? ZN - SA + HZ + 4.5 + RW + PV : ZN - SA + 2 * HZ + 9, W.seed + 2)) { if (!(x < 0 && z < SA + RW + PV + 2 && z + w > SA - RW - PV - 2)) deps.house(O.x + x, O.z + z + w / 2, w, 9, 9.5 + (k % 3), f, k + W.seed, null, { ...opt(k), simple: true, fade: true }); /* fade: the chase cam goes into these at the ends of the streets (playtest 2026-12-14 C2) */ z += w; k++; } } // (the west end stays open where the first street runs out to the stadsroute)
+    for (const [x, f] of [[X0 - 4.5, Math.PI / 2], [X1 + 4.5, -Math.PI / 2]]) { let z = SA - HZ - 4.5, k = 0; for (const w of deps.spanWidths(COAST ? ZN - SA + HZ + 4.5 + RW + PV : ZN - SA + 2 * HZ + 9, W.seed + 2)) { if (!(x < 0 && z < SA + RW + PV + 2 && z + w > SA - RW - PV - 2)) deps.house(O.x + x, O.z + z + w / 2, w, 9, 9.5 + (k % 3) + taller, f, k + W.seed, null, { ...opt(k), simple: true, fade: true }); /* fade: the chase cam goes into these at the ends of the streets (playtest 2026-12-14 C2) */ z += w; k++; } } // (the west end stays open where the first street runs out to the stadsroute)
     { const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.3), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  Kipkruidenkwartier`, size: 34 }, { t: 'stap in de Oofmobiel', size: 22 }], '#14499a', '#ffffff', 512, 196) })); sg.position.set(O.x + XS[0] + 7.5, 3.2, O.z + SA + RW + 1.2); scene.add(sg);
       const pole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), deps.lam({ color: 0x8a8e94 })); pole.position.set(O.x + XS[0] + 7.5, 1.3, O.z + SA + RW + 1.14); scene.add(pole);
       const s2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  oprit`, size: 44 }, { t: 'alle richtingen · rij hier de wijk uit', size: 20 }], '#14499a', '#ffffff', 512, 184) })); s2.position.set(O.x + XS[0] + 1.5, 3.4, O.z + SA - RW - 1.6); scene.add(s2);
@@ -453,7 +452,10 @@ export function createWijk(deps) {
     if (ROT.length) {
       const RG = new THREE.Group(); scene.add(RG);
       buildRotondes(deps, ROT.map((X, i) => ({ x: O.x + X, z: O.z + SA, arms: ['e', 'w', 's'], art: (WIJK_ART[key] || [])[i] })).filter((r, i) => RING.includes(ROT[i])), RD, RG);
-      ROT.forEach((X, i) => {
+      if (HF) { buildHof({ THREE, O, kit: deps.kit, low, lam: deps.lam, signTex: deps.signTex, water: waterPlane, pave: ST.paveN, tree: deps.tree, solid: deps.solid, scene, fade: fadeLike, spins: t.spins, addInteract: deps.addInteract, toast: deps.toast, here: () => T === t && !deps.busy() && !deps.riding(), vote: () => deps.vote && deps.vote(), tile: (m) => tileMesh(THREE, m, 32) });
+        for (const [a, b] of [[XG - 10, HF.x0 - 1], [HF.x1 + 1, X1 + 12]]) deps.solid(O.x + a, O.x + b, O.z + HF.back - 8, O.z + SA - RW - PV - 9.3).open = true; // behind the rows there is nothing to walk to
+        t.lm = { name: 'Het Binnenhof', x: O.x + HF.gate.x, z: O.z - 12.6 }; }
+      ROT.forEach((X, i) => { if (HF && X > HF.x0 && X < HF.x1) return;
         const kind = (WIJK_LANDMARKS[key] || [])[i], LM = LANDMARKS[kind], zf = (LM && LM.wide ? -16 : -10.5) - (HZ - 11);
         flat(X - GAP, X + GAP, SA - RW - PV - 9.5, SA - RW - PV, ST.paveN, 0.011); // the plein: klinkers from the pavement to the landmark
         const KP = deps.kit(), TP = deps.kit(); for (const s of [-1, 1]) { deps.tree(O.x + X + s * 11.2, O.z + SA - HZ, 0.8, TP); KP.box(1.8, 0.08, 0.5, 0x7a5a3a, O.x + X + s * 7.8, 0.48, O.z + SA - HZ - 0.3); KP.box(1.8, 0.5, 0.08, 0x7a5a3a, O.x + X + s * 7.8, 0.78, O.z + SA - HZ - 0.55); }
@@ -591,7 +593,7 @@ export function createWijk(deps) {
   function enter(key, o = {}) {
     if (!WIJKEN[key] || T) return false;
     const t = towns[key] || build(key); setVis(t, true); T = t; target = o.target || null; back = null;
-    placeVan(t); deps.setBounds(bounds(t)); if (!skyline) { skyline = makeBackdrop(THREE); scene.add(skyline); } skyline.visible = true;
+    placeVan(t); deps.setBounds(bounds(t)); if (!skyline) { skyline = makeBackdrop(THREE); scene.add(skyline); } skyline.userData.skin(key); skyline.visible = true;
     player.visible = true; player.position.set(van.position.x + 0.4, 0, van.position.z + (t.vanAt.w ? -2.1 : 2.4)); player.rotation.set(0, 0, 0); // (out on the pavement side)
     const sm = o.seam; // (2026-12-09, js/naad.js) rolled in over the seam: the van carries on exactly where and how it was, the camera is not touched
     if (sm) { van.position.set(sm.x, 0, sm.z); van.rotation.set(0, sm.h - Math.PI / 2, 0); vanSol.off = true; deps.mount(veh); if (deps.riding() === veh) Object.assign(veh.B, { x: sm.x, z: sm.z, h: sm.h, hp: sm.h, v: sm.v || 0, vh: sm.vh ?? sm.h, yr: sm.yr || 0, sa: sm.sa || 0 }); }
@@ -608,15 +610,15 @@ export function createWijk(deps) {
       deps.toast('SCHIPTAGAT', J && J.kind === 'pickup' ? `${J.who} is at <b>Aankomst</b>. Step into the Oofmobiel, drive up the forecourt and stop on the yellow bay.` : J ? `${J.who} has a plane to catch: stop on the blue bay at <b>Vertrek</b>.` : 'Aankomst to pick people up, Vertrek to drop them off. The A4 oprit is at the far end.', 6);
       return true; }
     if (t.W.intro && !d) { deps.toast(t.W.name.toUpperCase(), t.W.intro, 5); if (deps.onEnter) deps.onEnter(t); return true; }
-    const wayOut = t.W.far ? `The way back is the way you came in: drive out west to the ${t.W.road} and pick where to go.` : 'The way back to the A10 is the way you came in: drive out west and the sat-nav takes you home (stop on the yellow patch to go somewhere else).';
+    const wayOut = t.W.road ? `The way back is the way you came in: drive out west onto the <b>${t.W.road}</b> and the sat-nav takes you home (stop on the yellow patch to go somewhere else).` : 'The way back to the A10 is the way you came in: drive out west and the sat-nav takes you home (stop on the yellow patch to go somewhere else).';
     deps.toast(t.W.name.toUpperCase(), d ? `${d.j.name} is down the street. Walk or drive there. ${wayOut}` : `${t.W.gang} turf. Every joint has its own door. ${wayOut}`, 5);
     return true;
   }
   // ---- the seam (2026-12-09, js/naad.js): a town is stitched onto the end of its stadsroute. ghost: drawn (and built, the first time)
   // while the van is still on the stadsroute or has just left; seamOf: where the gate meets the first street; leaveSeam: the van rolls
   // out onto the stadsroute, the town stays drawn behind it until it is out of sight (ghost(key, false))
-  function ghost(key, on) { if (T && T.key === key) return towns[key]; const W = WIJKEN[key]; if (!W || W.custom || W.polder || W.far) return null; const t = towns[key] || (on ? build(key) : null); if (t) setVis(t, on); return t; }
-  const seamOf = (key) => { const W = WIJKEN[key]; if (!W || W.custom || W.polder || W.far) return null; const O = origin(W); return { x: O.x + XG, z: O.z + SA, h: Math.PI / 2 }; };
+  function ghost(key, on) { if (T && T.key === key) return towns[key]; const W = WIJKEN[key]; if (!W || W.custom || W.polder) return null; const t = towns[key] || (on ? build(key) : null); if (t) setVis(t, on); return t; }
+  const seamOf = (key) => { const W = WIJKEN[key]; if (!W || W.custom || W.polder) return null; const O = origin(W); return { x: O.x + XG, z: O.z + SA, h: Math.PI / 2 }; };
   function leaveSeam() { const t = T; if (!t) return null; if (deps.riding() === veh) { const L = veh.locked; veh.locked = null; deps.dismount(); veh.locked = L; } T = null; target = null; back = null; atOprit = false; if (t.fig) t.fig.visible = false; if (van) { van.visible = false; vanSol.off = true; } if (skyline) skyline.visible = false; deps.route(null); const dest = t.dest || null; t.dest = null; return { key: t.key, dest }; }
   function leave(quiet) { if (!T) return; if (quiet) quit(); else deps.fadeTo(quit, 0, { kicker: 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }); } // straight home, without the drive
   function update(dt, inMission) {
@@ -631,7 +633,7 @@ export function createWijk(deps) {
     if (skyline) { const r = deps.riding && deps.riding(), p = r && van ? van.position : player.position; skyline.userData.follow(p.x, 0, p.z, scene); }
     if (T.spins) for (const [m, v] of T.spins) m.rotation.z += v * dt;
     if (T.tick) T.tick(dt); if (T.lights) T.lights.tick(); if (T.trams) T.trams.update(dt);
-    const near = deps.riding() === veh && Math.abs(veh.B.x - (T.O.x + T.oprit.x)) < 3.2 && Math.abs(veh.B.z - (T.O.z + T.oprit.z)) < 3.2 && (!(T.seam || T.W.far) || Math.abs(veh.B.v) < 1.5) || (T.W.far && deps.riding() === veh && veh.B.x < T.O.x + XG + 4); // (far: Den Kaas has no stadsroute, so driving on out asks too) // (2026-12-09) stitched towns: only when the van stops on it (driving on out takes the stadsroute, js/naad.js)
+    const near = deps.riding() === veh && Math.abs(veh.B.x - (T.O.x + T.oprit.x)) < 3.2 && Math.abs(veh.B.z - (T.O.z + T.oprit.z)) < 3.2 && (!T.seam || Math.abs(veh.B.v) < 1.5); // (2026-12-09) stitched towns: only when the van stops on it (driving on out takes the stadsroute, js/naad.js)
     if (near && !atOprit && !deps.busy()) { atOprit = true; veh.B.v = 0; snelweg(); } else if (!near) atOprit = false;
   }
   let lineKey = null, lineOut = null;

@@ -59,8 +59,10 @@ export function createNaad(deps) {
     const bd = rw.root.userData.backdrop, onRing = rit.active && rit.phase === 'aring'; if (bd) bd.visible = onRing; // a town has its own skyline
     if (onRing) {
       const st = rw.state, r = st.cur; let want = null, bkey = null;
-      if (r && (r.kind === 'cross' || r.kind === 'afrit') && r.X.e.road) { const key = r.X.e.dest[0];
-        if (canStitch(key)) { bkey = key; if (r.kind === 'cross') { const d = r.L - st.s; if (d < 280 || (anchorKey === key && d < 330)) want = key; } } }
+      const g = r && (r.kind === 'cross' || r.kind === 'afrit') ? rw.gateOf(r.X.e) : null;
+      if (g) { const key = g.key, k4 = g.back ? rw.a4Key(st.trip) : key; // (the A4 leads on to Schiptagat and the A9 too: Den Kaas is built only for who goes there)
+        if (canStitch(key) && (!k4 || k4 === key || (g.back && st.trip.fromKey === key))) { // (or who comes out of it: Den Kaas to Schiptagat)
+          bkey = key; if (r.kind === 'cross') { const d = rw.gateDist(g, st.s); if (d < 280 || (anchorKey === key && d < 330)) want = key; } } }
       if (bkey && bkey !== 'home' && !wijk.towns[bkey]) { wijk.ghost(bkey, true); wijk.ghost(bkey, false); } // built on the afrit at the latest (a hitch the first time; a planned trip built it earlier)
       if (rit.pol && rit.pol.on) want = anchorKey; // the snelweg politie lives in the snelweg's own coordinates: no moving the network under a chase
       if (want !== anchorKey) anchorTo(want, true);

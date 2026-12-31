@@ -9,13 +9,14 @@ import { ringTrip, RING_LEN } from './kaasgeo.js';
 import { M } from './schaal.js';
 
 export const RING_KM = 32; // the real A10 is 32 km round; the map's ring is scaled to it for the fare
-export const LEG = { air: 9, almere: 24, haag: 44 }; // past the knooppunt: the A4 to Schiptagat, the A6 over the IJmeer to Almere, the A4 all the way to Den Kaas
+export const LEG = { air: 9, almere: 24, haag: 38.4 }; // past the knooppunt: the A4 to Schiptagat, the A6 over the IJmeer to Almere, the rest of the A4 to Den Kaas (its map line counts as road too)
 export const START = 3, PER_KM = 1.4; // instap + per km, in real euros; x M like every fixed amount (js/schaal.js)
 
 // from / to: a district key from js/wijk.js WIJKEN, or 'home' (Kipkruidenkwartier)
 export function km(to, from = 'home') {
   if (to === from) return 0;
   const t = ringTrip(to, from);
+  if ((to === 'haag' && from === 'air') || (to === 'air' && from === 'haag')) return LEG.haag; // Schiptagat lies on the way
   return Math.max(2, (t.units + t.roadUnits) * RING_KM / RING_LEN + (LEG[to] || 0) + (LEG[from] || 0));
 }
 let fareMul = () => 1; export const setFareMul = (f) => { fareMul = f; }; // Rijden perk Chauffeurskorting (js/vaardigheden.js, set in main.js)

@@ -116,6 +116,15 @@ function coast(g, P, px) { const C = P.coast, b = P.box, D = C.deck, rect = (x0,
   const deck = '#c2a878', edge = '#7a6242'; for (const [x0, z0, x1, z1] of [[C.pier.x - C.pier.w / 2, C.wall, C.pier.x + C.pier.w / 2, D.z0 + 1], [D.x1 - 1, C.wheel.z - 7, D.x1 + 15, C.wheel.z + 7], [D.x0, D.z0, D.x1, D.z1]]) { rect(x0 - 0.6, z0, x1 + 0.6, z1 + 0.6, edge); rect(x0, z0, x1, z1, deck); }
   const q = C.doors.casinodepier; house(g, q.x - q.w / 2, q.z - 17.6, q.w, 17, '#f2e8d2', px); g.fillStyle = '#4a8a70'; g.beginPath(); g.arc(q.x, q.z - 9, 5.6, 0, 7); g.fill();
   const s = C.doors.zoutekakker; house(g, s.x - s.w / 2, s.z - 10, s.w, 9.6, '#f6f3ea', px); g.fillStyle = '#e0951a'; g.fillRect(C.wheel.x - 8.6, C.wheel.z - 0.8, 17.2, 1.6); g.beginPath(); g.arc(C.wheel.x, C.wheel.z, 1.8, 0, 7); g.fill(); }
+// Het Binnenhof in Den Kaas (js/haags.js HOF): the pond, the wings round the court, the Ridderzaal, De Kaaskamer, the Mauritshuis
+export function hof(g, H, px) { const rect = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(x0, z0, x1 - x0, z1 - z0); }, h = (x0, z0, x1, z1, c) => house(g, x0, z0, x1 - x0, z1 - z0, c, px), S = '#5a6070', [pa, pb, p0, p1] = H.pond, [ca, cb, c0, c1] = H.court;
+  rect(H.x0, H.back + 5, H.x1, -11.5, PAL.path); rect(pa - 0.8, p0, pb + 0.5, p1 + 0.8, '#a8a294'); rect(pa, p0, pb, p1, '#7fb4c4'); g.fillStyle = '#8fae66'; g.beginPath(); g.arc(96, -21.5, 3, 0, 7); g.fill(); tree(g, 96, -21.8, 2); g.fillStyle = '#f4fafc'; g.beginPath(); g.arc(112, -22, 1.3, 0, 7); g.fill();
+  h(H.x0, H.back, H.x1, c0, S); h(H.x0, c0, ca, c1, S); h(cb, c0, H.x1, c1, S); h(76, -39.4, 121, -29.4, S); h(H.x0, H.gate.z1, 76, H.gate.z0, '#8a5444'); rect(H.gate.x - H.gate.hw, H.gate.z1, H.gate.x + H.gate.hw, H.gate.z0, PAL.path); g.fillStyle = S; g.beginPath(); g.arc(124.2, -30.5, 3.4, 0, 7); g.fill(); h(127.6, -28.8, H.x1 - 0.4, -17, '#d8c090');
+  h(H.hall.x - H.hall.hw, c0, H.hall.x + H.hall.hw, H.hall.zf, '#8a5444'); for (const e of [-1, 1]) { g.fillStyle = S; g.beginPath(); g.arc(H.hall.x + e * (H.hall.hw + 0.4), H.hall.zf - 0.4, 1.5, 0, 7); g.fill(); } h(H.kamer.x - H.kamer.w / 2, c0, H.kamer.x + H.kamer.w / 2, H.kamer.zf, '#dfe8ea'); g.fillStyle = '#d8b040'; g.beginPath(); g.arc(H.fountain[0], H.fountain[1], 1.8, 0, 7); g.fill();
+  for (let x = 81; x < 127; x += 5.7) tree(g, x, -12.6, 1.5); }
+// the same on the radar and the district map, which draw a town from its solids: L.hof = { H, x, z }, the town's own corner. inHof: a solid that is part of it
+export const inHof = (L, q) => { const h = L.hof; if (!h) return false; const x = (q.minx + q.maxx) / 2 - h.x, z = (q.minz + q.maxz) / 2 - h.z; return z < -11.5 && x > h.H.x0 - 1 && x < h.H.x1 + 1; };
+export const hofAt = (g, L, px) => { if (!L.hof) return; g.save(); g.translate(L.hof.x, L.hof.z); hof(g, L.hof.H, px); g.restore(); };
 export function paintQuarter(g, P, px, o = {}) {
   const st = P.style, b = P.box, m = o.margin ?? 3;
   g.fillStyle = PAL.ground[st] || PAL.ground.start; g.fillRect(b.x0 - m, b.z0 - m, b.x1 - b.x0 + 2 * m, (P.coast ? P.coast.sea : b.z1) - b.z0 + 2 * m);
@@ -135,7 +144,8 @@ export function paintQuarter(g, P, px, o = {}) {
   g.fillStyle = 'rgba(255,255,255,.9)'; for (const r of P.roads) if (!r.cross && !P.tram && px < 0.6) for (let x = r.x0 + 2; x < r.x1; x += 6) g.fillRect(x, (r.z0 + r.z1) / 2 - 0.1, 3, 0.2);
   for (const c of P.rings || []) rotonde(g, c);
   if (P.parking) { const q = P.parking; g.fillStyle = PAL.street; g.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0); }
-  for (const r of P.rows) { if (r.store) { house(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, '#d9c08a', px); continue; } row(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, true, st, px); }
+  if (P.hof) hof(g, P.hof, px);
+  for (const r of P.rows) { if (r.hof) continue; if (r.store) { house(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, '#d9c08a', px); continue; } row(g, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0, true, st, px); }
   if (P.warehouse) { const q = P.warehouse; house(g, q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0, PAL.warehouse, px); }
   // lindens along the long streets, iepen along a canal
   if (px < 1.2) { for (const r of P.roads) if (!r.cross) for (let x = r.x0 + 5; x < r.x1; x += 14) if (!(P.rings || []).some((c) => Math.abs(c.x - x) < 11 && Math.abs(c.z - (r.z0 + r.z1) / 2) < 6)) tree(g, x, r.z1 + 1.2, 1.3);
