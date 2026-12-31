@@ -5,7 +5,7 @@
 // Opens with KAART (M) in a district and by tapping the minimap; Esc, M or ✕ closes it. The game waits while it is open.
 
 import { KIND_COL } from './minimap.js';
-import { PAL, roofCol, road, roadTop, tramLine, rotonde, water, beach, bridge, house, block, isBuilding, dot, you, shield, pill, grain } from './mapstyle.js'; // the Map of Kaasland's look (2026-12-06)
+import { PAL, roofCol, road, roadTop, tramLine, rotonde, water, beach, bridge, house, block, isBuilding, dot, you, shield, pill, grain, inHof, hofAt } from './mapstyle.js'; // the Map of Kaasland's look (2026-12-06)
 
 export const KIND_INFO = [ // order of the legend and the list
   ['joint', 'Joint · gang turf'], ['jointOwned', 'Joint · yours'], ['eten', 'Eten · snackbar'], ['cafe', 'Café · rumours'], ['gok', 'Gokhal'],
@@ -39,7 +39,7 @@ html.aero #smePlat .pbox{background:linear-gradient(180deg,rgba(90,56,30,.86),rg
   el.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target === el) close(); });
   addEventListener('keydown', (e) => { if (!on || performance.now() - openedAt < 250) return; if (e.code === 'Escape' || e.code === 'KeyM') { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
 
-  function bounds(Lx) { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const r of Lx.roads || []) { x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); z0 = Math.min(z0, r.z0); z1 = Math.max(z1, r.z1); }
+  function bounds(Lx) { let x0 = Infinity, x1 = -Infinity, z0 = Lx.hof ? Lx.hof.z + Lx.hof.H.back + 10 : Infinity, z1 = -Infinity; for (const r of Lx.roads || []) { x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); z0 = Math.min(z0, r.z0); z1 = Math.max(z1, r.z1); }
     for (const m of Lx.marks || []) { x0 = Math.min(x0, m.x); x1 = Math.max(x1, m.x); z0 = Math.min(z0, m.z); z1 = Math.max(z1, m.z); } return { x0: x0 - 12, x1: x1 + 12, z0: z0 - 14, z1: z1 + 10 }; }
   function draw() {
     const B = view, DPR = Math.min(2, devicePixelRatio || 1), cssW = cv.clientWidth || 900, aspect = (B.z1 - B.z0) / (B.x1 - B.x0), maxH = innerHeight * 0.5;
@@ -55,7 +55,8 @@ html.aero #smePlat .pbox{background:linear-gradient(180deg,rgba(90,56,30,.86),rg
     for (const r of L.water || []) water(g, r, px);
     for (const r of L.roads || []) road(g, r, px, r.main); for (const r of L.roads || []) roadTop(g, r, r.main); for (const t of L.trams || []) tramLine(g, t, px); for (const c of L.rings || []) rotonde(g, c);
     for (const r of L.bridges || []) bridge(g, r, px);
-    for (const q of deps.solids) { if (!isBuilding(q)) continue; if (q.maxx < B.x0 || q.minx > B.x1 || q.maxz < B.z0 || q.minz > B.z1) continue; block(g, q.minx, q.minz, q.maxx - q.minx, q.maxz - q.minz, style, px); }
+    for (const q of deps.solids) { if (inHof(L, q) || !isBuilding(q)) continue; if (q.maxx < B.x0 || q.minx > B.x1 || q.maxz < B.z0 || q.minz > B.z1) continue; block(g, q.minx, q.minz, q.maxx - q.minx, q.maxz - q.minz, style, px); }
+    hofAt(g, L, px);
     g.restore();
     grain(g, cv.width, cv.height, 0.16);
     const r0 = Math.max(3.2, Math.min(6, s * 1.3)) * DPR, labels = [];

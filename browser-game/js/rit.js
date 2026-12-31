@@ -707,7 +707,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (!R.trip) { R.off = EXIT0 - 200; R.ringM = R.roadM = 0; R.par = 0; } else {
       R.off = Math.round(360 * (1 - Math.max(0, Math.min(1, (R.trip.km - 0.5) / 5))));
       R.ringM = R.trip.units * RING_SC; R.off = EXIT0 - 200; // the ring is driven for real now (js/ringweg.js); the strip is only the last stretch to the afrit
-      R.roadM = R.trip.roadUnits * RING_SC; R.par = Math.round((22 + R.ringM / 30 + R.roadM / 19 + (key === 'air' || key === 'almere' || key === 'villa' || key === 'haag' ? 22 : 0)) * (deps.parMul ? deps.parMul() : 1)); } // parMul: Rijden perk Kaasland op je duim (js/vaardigheden.js)
+      R.roadM = R.trip.roadUnits * RING_SC; R.par = Math.round((22 + R.ringM / 30 + R.roadM / 19 + (key === 'air' || key === 'almere' || key === 'villa' ? 22 : 0)) * (deps.parMul ? deps.parMul() : 1)); } // parMul: Rijden perk Kaasland op je duim (js/vaardigheden.js)
     }
     if (R.kp) R.kp.end(); R.kp = null; R.kpo = o.kaping && !o.jump ? o.kaping : null; // (design 2) made on the A10, where js/ringweg.js is
     R.gv = o.goud ? createVlucht({ ...o.goud, keep: o.van && o.van.hidden ? GOUD.keep : 0, exit: exitName(R.trip.exit) }) : null; // De Grote Kraak, the bank
@@ -748,7 +748,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   // ---- the roads of the map (2026-12-07, js/ringweg.js): from the quarter's gate down its stadsroute (80), up the oprit, round
   // the A10, off at whichever afrit Eddy takes, over the viaduct and down the stadsroute of the quarter he is going to
   let rw = null, rp = null;
-  const ringweg = () => rw || (rw = createRingweg({ leads: deps.leads, fogFar: () => (scene.fog ? scene.fog.far : 140), gateAt: (e, out) => (deps.gateAt ? deps.gateAt(e, out) : 9), THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar, heavy: (k, i) => (k === 'coach' ? makeCoach() : k === 'caravan' ? makeCaravanCombo() : makeTruck(k, i)) }));
+  const ringweg = () => rw || (rw = createRingweg({ leads: deps.leads, open: deps.quarterOpen, airOpen: () => !!(deps.villaOpen && deps.villaOpen()), fogFar: () => (scene.fog ? scene.fog.far : 140), gateAt: (e, out) => (deps.gateAt ? deps.gateAt(e, out) : 9), THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar, heavy: (k, i) => (k === 'coach' ? makeCoach() : k === 'caravan' ? makeCaravanCombo() : makeTruck(k, i)) }));
   const ringPol = () => rp || (rp = createRingPolitie({ law: deps.camLaw, THREE, rw: ringweg(), pol, paal: makeFlitspaal, bus: makeFlitsbus, B: () => veh.B }));
   const exitName = (e) => (e.kind === 'K' ? `${e.name} (${e.hw})` : `afrit ${e.id} ${e.to || e.name}`);
   function placeOnRing(from, sm, outer) { // outer: up the S-road from Badkaasdorp, outside the ring
@@ -779,14 +779,16 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (ev.type === 'buiten' && villaBound()) { R.phase = 'fade'; if (!t) { R.villa = true; R.opts = { ...o, to: VILLA_NAME, theme: 'villa', noPay: true }; R.route = ROUTES.villa; }
       fadeTo(() => { if (rw) rw.stop(); enterRing(e.id); }, { ...roadCard(R.opts, R.route), kicker: `${e.id} · Badkaasdorp in` }); return; }
     if (ev.type === 'buiten') { R.phase = 'fade'; deps.beep(220, 0.12, 'square', 0.04); fadeTo(() => { placeOnRing(e, null, true); deps.toast('OMGEKEERD', `The ${e.id} runs on to Badkaasdorp, and Eddy has no business there now. Turned round: back to the A10.`, 4); }, { kicker: `${e.id} · omkeren`, title: 'Badkaasdorp', sub: 'terug naar de A10', theme: 'snelweg', art: `A10|${e.id}`, tips: 'drive' }); return; }
-    if (!t && ev.type !== 'gate' && ev.type !== 'buiten' && e.dest && e.dest.includes('villa') && deps.villaOpen && deps.villaOpen()) { // (2026-12-24) just driving, onto the A4 with a house on the A9: home to the villa
+    if (!t && ev.type !== 'gate' && ev.type !== 'buiten' && !(e.gate && ev.key === e.gate) && e.dest && e.dest.includes('villa') && deps.villaOpen && deps.villaOpen()) { // (js/ringweg.js: with Den Kaas open, only from the right-hand lane at the split)
+      // (2026-12-24) just driving, onto the A4 with a house on the A9: home to the villa
       R.phase = 'fade'; R.villa = true; R.opts = { ...o, to: VILLA_NAME, theme: 'villa', noPay: true }; R.route = ROUTES.villa; fadeTo(() => { if (rw) rw.stop(); enterRing(); }, roadCard(R.opts, R.route)); return; }
     if (!t) { R.phase = 'fade'; deps.beep(220, 0.12, 'square', 0.04); // just driving, and this road goes nowhere Eddy can go yet: turned round
       fadeTo(() => { placeOnRing(e); deps.toast('AFGESLOTEN', `${ev.type === 'gate' ? `${e.to || e.name} is not open to Eddy yet` : `The ${e.hw} leaves Kaasland here`}. Turned round: back to the A10.`, 4); }, { kicker: `${ev.type === 'gate' ? e.id + ' ' + e.street : e.hw} · omkeren`, title: ev.type === 'gate' ? e.to : e.name, sub: 'terug naar de A10', theme: 'snelweg', art: `A10|${e.name}`, tips: 'drive' }); return; }
-    if (e === t.exit && ev.type === 'gate') { veh.B.v *= 0.35; const B = deps.buurt(); if (B) B.clearRoute(); finish(true); return; }
+    if (e === t.exit && ev.type === 'gate' && (!e.gate || !t.key || t.key === e.gate)) { // (Den Kaas and Schiptagat share the A4: only the one he goes to)
+      veh.B.v *= 0.35; const B = deps.buurt(); if (B) B.clearRoute(); finish(true); return; }
     if (e === t.exit) { R.phase = 'fade'; fadeTo(() => { if (rw) rw.stop(); enterRing(); }, roadCard(o, R.route)); return; } // Schiptagat on the A4, Almere on the A6: the old snelweg does the last stretch
     R.phase = 'fade'; deps.beep(220, 0.12, 'square', 0.04);
-    const what = ev.type === 'gate' ? `${e.to} is not where you are going` : `The ${e.hw} leaves Kaasland here`;
+    const what = ev.type === 'gate' ? `${e.gate ? 'Den Kaas' : e.to} is not where you are going` : `The ${e.hw} leaves Kaasland here`;
     fadeTo(() => { placeOnRing(e); deps.toast('VERKEERD GEREDEN', `${what}. Turned round: back to the A10, <b>${exitName(t.exit)}</b>.`, 4.5); },
       { kicker: `${ev.type === 'gate' ? e.id + ' ' + e.street : e.hw} · omkeren`, title: ev.type === 'gate' ? e.to : e.name, sub: `terug naar de A10, richting ${exitName(t.exit)}`, theme: 'snelweg', art: `A10|${e.name}`, tips: 'drive' });
   }
@@ -803,7 +805,6 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       R.phase = 'ring'; deps.snapCam();
       if (via) deps.toast(`A10 → ${via}`, via === 'S108' ? 'Badkaasdorp from the south: straight on over the two roundabouts, past KAASHART, then <b>right</b> into the cross street and <b>left</b> along the flat.' : 'Badkaasdorp from the west: up the S109, <b>right</b> past KAASHART, straight over the S108 and <b>left</b> along the flat.', 5.5); else
       if (R.villa && !R.villaBack) deps.toast('A10 → A4 → A9', `Knooppunt Badkaasdorp behind you: the <b>A9</b>. Afrit <b>3 Badkaasdorp</b> on the right at the end. Before the ramp climbs, keep <b>right</b>: your house is the one beside the slip road.`, 5); else
-      if (o.theme === 'haag') deps.toast('A10 → A4', `Past Schiptagat, all the way down: afrit <b>${R.route.afrit} Den Kaas</b>, on the right at the end. Up the ramp, then right over the viaduct where the red barrier used to be. Trucks keep right, the works close a lane, and there is a flitspaal at 120.`, 5); else
       if (air) deps.toast('A10 → A4', `Schiptagat: afrit ${R.route.afrit}, on the right at the end. Keep <b>right</b> where the afrit splits and you roll straight into the airport. Trucks keep right, the works close a lane, and there is a flitspaal at 120.`, 4.4); else deps.toast(R.route.a === 'A10' ? 'A10 RING' : `A10 → ${R.route.a}`, `${o.to}: afrit ${R.route.afrit}, on the right at the end. Up the ramp, then right for the town (left takes you over the snelweg and back). Trucks keep right, the works close a lane, and there is a flitspaal at 120.`, 4);
     }
   }
@@ -849,7 +850,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       (i) => { if (i === 0) home(true, () => `Garage Mo towed the van back to the warehouse: −W ${R.tow.toLocaleString('nl-NL')}.`); else if (i === 1 && !R.over) finish(false, 'OMGEKEERD', `Eddy limps the Oofmobiel home himself. The wear goes on Mo's bill: ${W(fw)}.`); }); }
   // (2026-12-09, js/naad.js) through the gate into a quarter stitched onto it: the trip ends on the spot, no card. A planned trip
   // arrives if this is where it was going; any other open quarter (home included) ends it unarrived, and Eddy is simply there
-  function seamOut(e, key) { const t = R.trip, B = veh.B, arrived = !t || (e === t.exit);
+  function seamOut(e, key) { const t = R.trip, B = veh.B, arrived = !t || (e === t.exit && (!e.gate || !t.key || t.key === key));
     finish(arrived, arrived ? '' : 'OMGEKEERD', arrived ? '' : `Off the ${t && t.exit.hw ? t.exit.hw : 'A10'} somewhere else: the trip to ${R.opts.to} is off.`, { x: B.x, z: B.z, h: B.h, v: B.v, vh: B.vh, yr: B.yr, sa: B.sa, key, e }); }
   function stopSeam() { if (johanRun) johanRun.end(); johanRun = johanCue = null; // like stop(), but the van carries on in the quarter: nothing is put back, the camera is not touched, the roads stay drawn behind
     if (!R.active) return;
@@ -943,7 +944,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (!R.active || R.over || R.phase === 'fade' || !veh || deps.fiets.current !== veh) return;
     if (!state.inDialogue && !state.inPC) R.t += dt; // the run clock stops while someone is talking (Johan) or the PC is open
     const B = veh.B, sp = Math.abs(B.v);
-    { const bd = R.phase === 'aring' && rw ? rw.root.userData.backdrop : R.phase === 'ring' && strip ? strip.userData.backdrop : null, lp = R.phase === 'aring' && rw ? rw.lOf(B.x, B.z) : [B.x, B.z]; if (bd) bd.userData.follow(lp[0], van.position.y, lp[1], scene); } // the skyline stays round the van (in the network's own coordinates: js/ringweg.js setAnchor)
+    { const bd = R.phase === 'aring' && rw ? rw.root.userData.backdrop : R.phase === 'ring' && strip ? strip.userData.backdrop : null, lp = R.phase === 'aring' && rw ? rw.lOf(B.x, B.z) : [B.x, B.z]; if (bd) { const r = R.phase === 'aring' && rw.state.cur; bd.userData.skin(r === (rw && rw.A4X.K) && rw.state.s < r.split ? 'haag' : null); } /* the ministries, from the A4 */ if (bd) bd.userData.follow(lp[0], van.position.y, lp[1], scene); } // the skyline stays round the van (in the network's own coordinates: js/ringweg.js setAnchor)
     { const n = deps.nightK ? deps.nightK() : 0; headPool.visible = n > 0.3; if (headPool.visible) { headPool.position.set(B.x + Math.sin(B.h) * 9, 0.09, B.z + Math.cos(B.h) * 9); headPool.rotation.y = B.h - Math.PI / 2; } } // the van's headlights on the road
     if (R.phase === 'street') {
       if (B.x >= deps.exit.x - 3 && Math.abs(B.z - deps.RC) < 6) toRing();

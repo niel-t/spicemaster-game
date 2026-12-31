@@ -77,7 +77,9 @@ export const HIGHWAYS = [
   { id: 'A8', pts: [[620, 30], [632, 8], [640, -30]], shields: [[658, 14]] },
   { id: 'A1', pts: [[1192, 470], [1206, 500], [1278, 498]], shields: [[1178, 512]] },
   { id: 'A2', pts: [[955, 726], [962, 775], [968, 830]], shields: [[984, 772]] },
-  { id: 'A4', pts: [[222, 719], [230, 756], [240, 830]], shields: [[250, 770]] },
+  // (2026-12-31, Tristan: "have a highway road to it") the A4 is driven for real all the way: past the split for Schiptagat and the A9 (A4_SPLIT), through
+  // the polder and the kassen of the Westkaas, round the north of Den Kaas and in at the west end of its first street (the gate, as for any quarter)
+  { id: 'A4', pts: [[222, 719], [230, 756], [240, 830], [240, 896], [218, 942], [176, 970], [128, 982], [88, 982], [72.7, 985], [59.7, 993.7], [51, 1006.7], [48, 1022], [51, 1037.3], [59.7, 1050.3], [72.7, 1059], [88, 1062], [118, 1062], [147, 1062]], shields: [[250, 770], [226, 930]] },
   { id: 'A5', pts: [[32, 320], [8, 312], [-30, 300]], shields: [[24, 292]] },
   // the A9 (2026-12-24, Tristan: "when Eddy buys his house it's right next to the highway A9, like you take the exit and the house
   // is there"): off the A4 at Knooppunt Badkaasdorp just south of the ring, and (2026-12-25) east below the ring, past the S109 and the S108, the way
@@ -109,7 +111,7 @@ export const RING_EXITS = [
   { id: 'S108', kind: 'S', name: 'Centrum', to: NAMES.lampas, dest: ['lampas'], at: [655, 700], street: 'Mayolaan', buiten: 'Badkaasdorp', road: [[668, 640], [669, 604], [654, 566], [622, 530], [603, 500], [598, 474], [562, 444], [508, 406], [497, 372], [506, 349], gate('lampas')] },
   { id: 'S109', kind: 'S', name: 'Kaas-Zuid', to: NAMES.pijp, dest: ['pijp'], at: [482, 692], street: 'Kuiplaan', buiten: 'Badkaasdorp', road: [[474, 632], [472, 618], [480, 608], gate('pijp')] },
   { id: 'S110', kind: 'S', name: 'Kipkruidenkwartier', to: NAMES.home, dest: ['home'], home: true, at: [365, 704], street: 'Eddylaan', road: [[372, 651], [400, 641], [428, 636], [444, 623], [441, 608], [428, 601.3], gate('home')] },
-  { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [222, 719], dest: ['air', 'villa', 'haag'] },
+  { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [222, 719], dest: ['air', 'villa', 'haag'], gate: 'haag' }, // gate: its motorway ends at a quarter's gate, as an S-road does
   { id: 'S113', kind: 'S', name: 'Zandwijk', to: NAMES.sand, dest: ['sand'], at: [27, 470], street: 'Duinlaan', road: [[108, 463], [134, 443], gate('sand')] },
   { id: 'Kp. Westpoort', kind: 'K', hw: 'A5', name: 'Knooppunt Westpoort', at: [32, 320] },
 ].map((e) => ({ ...e, s: ringS(e.at[0], e.at[1]) })).map((e) => ({ ...e, at: ringAt(e.s) })).sort((a, b) => a.s - b.s);
@@ -123,7 +125,7 @@ const lines = {};
 export function crossLine(e) {
   if (lines[e.id]) return lines[e.id];
   const P = (m) => beside(e, m), farFrom = (m) => (p) => Math.hypot(p[0] - e.at[0], p[1] - e.at[1]) * SC > m; let pts;
-  if (e.kind === 'K') { const h = HW0[e.hw]; let acc = 0; const far = []; for (let i = 1; i < h.length && acc < 520; i++) { far.push(h[i]); acc += Math.hypot(h[i][0] - h[i - 1][0], h[i][1] - h[i - 1][1]) * SC; } pts = [...far.reverse().filter(farFrom(150)), P(-JD - 55), P(-JD), P(0), P(JD), P(JD + 12)]; }
+  if (e.kind === 'K') { const h = HW0[e.hw]; let acc = 0; const far = []; for (let i = 1; i < h.length && (acc < 520 || e.gate); i++) { far.push(h[i]); acc += Math.hypot(h[i][0] - h[i - 1][0], h[i][1] - h[i - 1][1]) * SC; } pts = [...far.reverse().filter(farFrom(150)), P(-JD - 55), P(-JD), P(0), P(JD), P(JD + 12)]; }
   else if (e.road) pts = [P(-JD - 150), P(-JD - 70), P(-JD), P(0), P(JD), P(JD + 55), ...e.road.filter(farFrom(130))]; // the outer side runs down its bank to the ground and stops at a hek, or goes on (buiten)
   else pts = [P(-JD - 12), P(-JD), P(0), P(JD), P(JD + 12)]; // an afrit to nowhere yet: the viaduct, closed at both ends
   return (lines[e.id] = curve(pts, STEP / SC));
@@ -142,6 +144,7 @@ export const RAMPS = RING_EXITS.flatMap((X) => [1, -1].flatMap((dir) => ['afrit'
 const inward = (e) => { const l = crossLine(e); return l.slice(nearest(l, e.at)); };
 export const HOME_EXIT = RING_EXITS.find((e) => e.home);
 export const exitFor = (key) => RING_EXITS.find((e) => e.dest && e.dest.includes(key)) || RING_EXITS.find((e) => e.id === 'S108');
+export const A4_SPLIT = [240, 812]; // where the A4 to Den Kaas leaves the lanes for Schiptagat and the A9 (js/ringweg.js)
 const plen = (p) => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
 // the way round the ring from one quarter's exit to another's: the shorter direction, the distance, and the exits passed on the way
 export function ringTrip(key, from = 'home') {
@@ -149,7 +152,8 @@ export function ringTrip(key, from = 'home') {
   const off = (e) => (dir > 0 ? (e.s - a + RING_LEN) % RING_LEN : (a - e.s + RING_LEN) % RING_LEN);
   const passed = RING_EXITS.filter((e) => e !== to && e !== fe && off(e) < d).sort((p, q) => off(p) - off(q));
   const pts = []; for (let k = 0; k <= d; k += 6) pts.push(ringAt(a + dir * k)); pts.push(ringAt(a + dir * d));
-  return { exit: to, from: fe, dir, km: d * M_PER_UNIT / 1000, units: d, roadUnits: (fe.road ? plen(inward(fe)) : 0) + (to.road ? plen(inward(to)) : 0), passed, pts, toward: (passed[0] || to) };
+  const own = (e, k) => (e.road ? plen(inward(e)) : e.gate === k ? plen(crossLine(e)) : 0);
+  return { key, fromKey: from, exit: to, from: fe, dir, km: d * M_PER_UNIT / 1000, units: d, roadUnits: own(fe, from) + own(to, key), passed, pts, toward: (passed[0] || to) };
 }
 
 // ---- what stands beside the ring and the stadsroutes (2026-12-07, Tristan: "get inspiration from the amsterdam ring buildings
@@ -207,12 +211,13 @@ export const ALMERE = {
 };
 // Den Kaas, down the A4 past Schiptagat (js/denkaas.js): under the painted city, on the coast. Its streets are js/stadsplan.js's
 export const DENKAAS = {
-  land: [[92, 800], [352, 800], [384, 872], [396, 978], [84, 978], [58, 930], [66, 850]],
-  sand: [[92, 800], [66, 850], [60, 924], [84, 954.3], [397, 954.3], [398, 978], [74, 978], [44, 932], [52, 846], [78, 800]], // het strand van Kaasveningen, round the corner and along the last street (js/kaasveningen.js)
-  roads: [[[232, 900], [262, 900], [288, 868]], [[306, 948], [384, 948]], [[306, 892], [372, 872]], [[70, 892], [76, 892]]],
-  a4: [[240, 828], [244, 852], [236, 872], [228, 884]], // from where the painted A4 stops to the end of the first street
-  names: [['DEN KAAS', 256, 838, 14], ['Kaasveningen', 104, 969, 8.5], ['Noordzee', 150, 1006, 11], ['Westland', 350, 926, 8.5]],
-  south: 1030, // how far south the map may pan once Den Kaas is known
+  land: [[60, 800], [372, 800], [392, 900], [404, 1042], [396, 1148], [84, 1148], [42, 1100], [28, 1020], [40, 900]],
+  sand: [[60, 800], [40, 900], [28, 1020], [46, 1092], [84, 1124.3], [397, 1124.3], [398, 1148], [74, 1148], [28, 1102], [12, 1020], [24, 896], [44, 800]], // het strand van Kaasveningen, round the corner and along the last street (js/kaasveningen.js)
+  roads: [[[306, 1118], [384, 1118]], [[306, 1062], [372, 1042]], [[300, 880], [372, 872]], [[240, 896], [300, 880]]],
+  kassen: [[262, 846], [262, 872], [300, 834], [300, 858], [270, 912], [308, 902], [262, 940], [300, 932], [150, 940], [118, 962]], // the glasshouses of the Westkaas, either side of the A4
+  molens: [[196, 912], [176, 922]],
+  names: [['DEN KAAS', 262, 1012, 14], ['Kaasveningen', 104, 1139, 8.5], ['Noordzee', 170, 1178, 11], ['Westkaas', 330, 890, 8.5], ['Leidsekaas', 116, 880, 8.5]],
+  south: 1206, // how far south the map may pan once Den Kaas is known
 };
 export function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
 export const regionOf = (x, y) => (inPoly(x, y, RIVER) ? 'water' : Object.keys(REGIONS).find((r) => inPoly(x, y, REGIONS[r])) || 'start');
