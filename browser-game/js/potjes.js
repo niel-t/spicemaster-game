@@ -511,8 +511,8 @@ export function createPotjes(deps) {
   const RX = 11.9, BAYZ = [-42.9, -40.15, -37.4], LEV = [0.06, 1.06, 2.06];
   for (const bz of BAYZ) { for (const dz of [-1.35, 1.35]) for (const dx of [-0.5, 0.5]) B(0.08, 3.2, 0.08, blueU, RX + dx, 1.6, bz + dz, G, false); for (const y of [1.0, 2.0, 3.0]) for (const dx of [-0.5, 0.5]) B(0.06, 0.1, 2.7, orangeB, RX + dx, y, bz, G, false); for (const y of [1.03, 2.03]) B(1.0, 0.03, 2.6, mt(0x8a8f94), RX, y, bz, G, false); }
   const SL = []; LEV.forEach((y) => [0, 1].forEach((up) => [-0.9, -0.45, 0, 0.45, 0.9].forEach((dz) => BAYZ.forEach((bz) => SL.push([RX + 0.05, y + 0.15 + up * 0.31, bz + dz]))))); // fills across the bays, bottom level first
-  const rackBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.3, 0.42), cartonM, SL.length); rackBoxes.castShadow = true; rackBoxes.frustumCulled = false; G.add(rackBoxes);
-  { const m = new THREE.Matrix4(); SL.forEach(([x, y, z], i) => { m.makeTranslation(x, y, z); rackBoxes.setMatrixAt(i, m); }); rackBoxes.count = 0; }
+  const rackBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.3, 0.42), cartonM, SL.length); rackBoxes.castShadow = true; G.add(rackBoxes);
+  { const m = new THREE.Matrix4(); SL.forEach(([x, y, z], i) => { m.makeTranslation(x, y, z); rackBoxes.setMatrixAt(i, m); }); rackBoxes.computeBoundingSphere(); rackBoxes.count = 0; } // (the outline of the full rack)
   let rackBonus = 0; // cartons a racker just put up (shown until the next refresh catches up)
   // anti-fatigue mats at the vullers' places; the Avondploeg's on the west side
   for (const [x, z] of [[13.45, -42.0], [13.45, -40.2], [13.45, -38.6], [16.4, -36.2]]) B(0.6, 0.02, 0.8, mt(0x2a2a2a), x, 0.085, z, shift2, false);
@@ -525,7 +525,7 @@ export function createPotjes(deps) {
   const N = 26, SPC = (Z1 - Z0) / N;
   const glassM = deps.lam({ color: 0xdff0f8, transparent: true, opacity: 0.45, depthWrite: false });
   const iJar = new THREE.InstancedMesh(jarGeo, glassM, N), iFill = new THREE.InstancedMesh(fillGeo, deps.lam({ color: 0xffffff }), N), iLid = new THREE.InstancedMesh(lidGeo, deps.lam({ color: 0xffffff }), N), iLab = new THREE.InstancedMesh(labGeo, deps.lam({ color: 0xffffff, side: THREE.DoubleSide }), N);
-  for (const m of [iJar, iFill, iLid, iLab]) { m.frustumCulled = false; G.add(m); }
+  { const s = new THREE.Sphere(new THREE.Vector3(LX, BY + 0.2, (Z0 + Z1) / 2), (Z1 - Z0) / 2 + 0.8); for (const m of [iJar, iFill, iLid, iLab]) { m.boundingSphere = s; G.add(m); } } // the belt's own outline, as the jars move: they were drawn in every street of the game
   const m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0), sc = new THREE.Vector3(), q0 = new THREE.Quaternion(), pos = new THREE.Vector3(), tc = new THREE.Color();
   const sizeScale = (g) => (g <= 50 ? 0.82 : g >= 250 ? 1.28 : 1);
   let off = 0, jarSkus = '';
