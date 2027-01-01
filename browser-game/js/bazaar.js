@@ -9,6 +9,10 @@
 // Nobody here is the villain: everybody works hard, everybody haggles, Pa most of all.
 // state.bazaar = { pre (jobs done in the Voorspel, 9 = over), debts: { id: { w, fault, day } }, trust: { id: n }, done: { day, ids }, visits, earned }
 import { tileMesh } from './tilesplit.js';
+import { createRondje, HOSTS, EXTRAS, SPOTS } from './rondje.js'; // Eddy takes you along and introduces you
+import { mk } from './buurtfolk.js';
+import { finishNow } from './characters.js';
+import { createSluiting } from './sluiting.js'; // six o'clock: the empty registers go home in trash bags
 
 const E = 'Eddy Jr.', PA = 'Freddy Sr.', HX0 = 34, HX1 = 130, HZ0 = -66, HZ1 = -13, DOOR = [54, 61], CTR = -60; // the hall, its entrance, the food counters
 export const OWNERS = [
@@ -146,13 +150,14 @@ export function createBazaar(deps) {
   // ---- the town side: owners, the lines at the counters, Pa behind Eddy
   const queueFull = () => (town && town.low ? 4 : 5);
   function syncQueue(o) { if (town) town.queue(o.id, job && job.o === o ? job.q : jobsNow().includes(o.id) ? queueFull() : 2); }
-  function nextRoute() { if (!town) return; for (const o of OWNERS) syncQueue(o); const id = pre() && S().pre === PRE.length ? 'hamdi' : OWNERS.map((o) => o.id).find((k) => owes(k)) || jobsNow()[0]; if (!id) { deps.route(null); return; } const O = town.t.O; deps.route(O.x + OF[id].x + 1.5, O.z + CTR + 1.6, OF[id].shop); }
+  function nextRoute() { if (!town) return; if (api.shut()) return deps.route(null); for (const o of OWNERS) syncQueue(o); const id = pre() && S().pre === PRE.length ? 'hamdi' : OWNERS.map((o) => o.id).find((k) => owes(k)) || jobsNow()[0]; if (!id) { deps.route(null); return; } const O = town.t.O; deps.route(O.x + OF[id].x + 1.5, O.z + CTR + 1.6, OF[id].shop); }
   function onEnter(t) {
-    const s = S(); s.visits++; driveT = -1; job = null; nextRoute(); deps.save();
+    const s = S(); s.visits++; driveT = -1; job = null; if (town.close) town.close.enter(); nextRoute(); deps.save();
     if (pre()) { if (!pa) pa = deps.makePa(); if (pa.parent !== town.g) town.g.add(pa); pa.visible = false; trail = [];
       setTimeout(() => dialogue([[PA, s.visits > 1 ? 'There we are again. Hands on your wallet, jongen.' : 'De Bazaar. Since 1980. I sold spice here when it was a shed with a puddle.'], [PA, `Through the tent, straight on to the food hall. ${s.pre === PRE.length ? 'Hamdi' : OF[PRE[Math.min(s.pre, 2)][0]].who} is at the back, where the smoke is not coming from.`]]), 900); }
   }
   function tick(dt) { // from the town's tick, only while Eddy is there
+    rondje.tick(dt);
     const P = deps.player.position, riding = deps.riding();
     if (pa) { const on = pre() && !riding; if (on && !pa.visible) { pa.position.set(P.x - town.t.O.x + 1, 0, P.z - town.t.O.z + 0.9); trail = []; } pa.visible = on;
       if (on) { const px = P.x - town.t.O.x, pz = P.z - town.t.O.z, L = trail[trail.length - 1]; if (!L || Math.hypot(L[0] - px, L[1] - pz) > 0.5) trail.push([px, pz]); if (trail.length > 60) trail.shift();
@@ -163,11 +168,13 @@ export function createBazaar(deps) {
   let wasOn = false; function update(dt) { // everywhere: Pa's stories at the wheel
     if (!pre()) return; const on = deps.driving(); if (on !== wasOn) { wasOn = on; deps.objective(); } if (driveT < 0 || !on) return; const a = driveT; driveT += dt; for (const [t, l] of PATTER) if (a < t && driveT >= t) toast('FREDDY SR.', `"${l}"`, 5);
   }
-  const setTown = (q) => { town = q; for (const o of OWNERS) syncQueue(o); };
+  const setTown = (q) => { town = q; rondje.setTown(q); for (const o of OWNERS) syncQueue(o); };
   const objective = () => { if (!pre()) return ''; const s = S(), k = PRE[s.pre]; if (deps.driving()) return s.pre > PRE.length ? 'Home with Pa: the A5 back to the A10, then the Eddylaan.' : 'With Pa to <b>De Bazaar</b> in Beverkaas: the A10 to Knooppunt Westpoort, then the A5 over the canal.'; if (!deps.there()) return s.pre > PRE.length ? 'Pa has something for you. Talk to <b>Freddy Sr.</b>, in front of the warehouse.' : 'Everything is sold. Pa wants to take you on <b>one last round</b>: talk to him in front of the warehouse.'; return k ? `Repair the grill at <b>${OF[k[0]].shop}</b> in the food hall, and get paid (${s.pre}/${PRE.length}).` : s.pre === PRE.length ? 'Back to <b>Hamdi</b> (Piramide Grill): collect what is in the bonnenboekje.' : 'Home with Pa.'; };
   const label = (o) => (owes(o.id) ? `${o.shop} · collect ${fmt(S().debts[o.id].w)}` : jobsNow().includes(o.id) ? `${o.shop} · repair the grill` : `${o.shop} · ${o.who}`);
   const broken = (id) => jobsNow().includes(id);
-  const api = { build: (t, w, c) => buildBazaar(t, w, c, api), S, talk, talkPa, label, objective, onEnter, tick, update, setTown, broken, pre, over: () => S().pre === 9, PRE, state: () => ({ job, pa }), jobsNow };
+  const rondje = createRondje({ S, player: deps.player, dialogue, choice, toast, beep, save: () => deps.save(), busy: () => pre() || deps.busy(), riding: () => deps.riding(), faces: deps.faces, place: deps.place, drive: deps.drive, route: (x) => deps.route(x), trust: (id, n) => trust(id, n), arrived: () => nextRoute(), shut: () => api.shut() });
+  const settle = (id) => { const d = S().debts[id]; if (!d) return; delete S().debts[id]; earn(d.w); toast('BONNENBOEKJE', `${OF[id].who} paid <b>${fmt(d.w)}</b>. Out of a trash bag, in fives.`, 3.5); deps.save(); deps.objective(); };
+  const api = { closeState: () => town && town.close.state(), fmt, settle, debt: (id) => S().debts[id], who: (id) => OF[id].who, day: () => deps.day(), hour: () => deps.hour(), waitUntil: (h) => deps.waitUntil(h), canWait: () => state.step === 'free', fade: deps.fade, place: deps.place, say: deps.say, save: () => deps.save(), route: (x) => deps.route(x), shut: () => !!(town && town.close && town.close.phase()), rondje, host: deps.host, build: (t, w, c) => buildBazaar(t, w, c, api), S, talk, talkPa, label, objective, onEnter, tick, update, setTown, broken, pre, over: () => S().pre === 9, PRE, state: () => ({ job, pa }), jobsNow };
   return api;
 }
 
@@ -176,7 +183,7 @@ const PAARS = 0x5a2a82, GEEL = 0xf6c93a, CREAM = 0xf2e8d2, STEEL = 0x8a9098;
 // t: the town record of js/wijk.js; w: its deps; c: { XG, NECK }; B: createBazaar's api
 function buildBazaar(t, w, c, B) {
   const { THREE, scene, kit, lam, signTex, ST, low } = w, { XG, NECK } = c, O = t.O, WH = 0xf4f2ec, X0 = -6, X1 = 152;
-  const g = new THREE.Group(), K = kit(), IN = new THREE.Group(), KI = kit(), GL = kit(), RF = new THREE.Group(), KR = kit(); g.position.set(O.x, 0, O.z); scene.add(g); g.add(IN); g.add(RF); // everything in the town's own coordinates
+  const g = new THREE.Group(), K = kit(), IN = new THREE.Group(), KI = kit(), GL = kit(), RF = new THREE.Group(), KR = kit(), KO = kit(); g.position.set(O.x, 0, O.z); scene.add(g); g.add(IN); g.add(RF); // everything in the town's own coordinates
   let seed = 1980; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)];
   const flat = (x0, x1, z0, z1, m, y, to = g) => { const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0), uv = geo.attributes.uv, k = (x1 - x0) / 200; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k);
     const p = new THREE.Mesh(geo, m); p.rotation.x = -Math.PI / 2; p.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); p.receiveShadow = true; to.add(p); return p; };
@@ -193,13 +200,13 @@ function buildBazaar(t, w, c, B) {
   flat(X0, X1, -4, 4, ST.road, 0.02); flat(X0, X1, -7, -4, ST.paveN, 0.012); flat(X0, X1, 4, 6.4, ST.paveN, 0.012);
   flat(30, 134, HZ1, -7, lam({ color: 0xa8604a }), 0.011); flat(X0, 30, -14, -7, ST.paveN, 0.01); flat(134, X1, -14, -7, ST.paveN, 0.01); // red brick before the hall
   for (let x = 31; x < 134; x += 2.4) K.box(0.05, 0.012, 6, 0x8a4a38, x, 0.014, -10); for (let z = -12; z > -13; z--) K.box(104, 0.012, 0.05, 0x8a4a38, 82, 0.014, z + 2);
-  for (const [a, b, z] of [[X0, 42, 4.1], [52, X1, 4.1], [X0, X1, -4.1]]) { const q = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.16, 0.18), w.kerbMat); q.position.set((a + b) / 2, 0.08, z); g.add(q); }
+  for (const [a, b, z] of [[X0, 16, 4.1], [22, 42, 4.1], [52, X1, 4.1], [X0, X1, -4.1]]) { const q = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.16, 0.18), w.kerbMat); q.position.set((a + b) / 2, 0.08, z); g.add(q); }
   for (let x = X0 + 2; x < X1 - 10; x += 4) K.box(2, 0.01, 0.12, WH, x, 0.035, 0);
   for (let i = 0; i < 7; i++) K.box(0.5, 0.012, 7.2, WH, 50 + i * 1.1 + 4.2, 0.034, 0); // the zebra to the entrance
   // the car parks across the road (P0) and the loading bay where the Oofmobiel stands, by the zebra
-  flat(X0, X1, 6.4, 25, ST.road, 0.015); flat(42, 52, 4, 7, ST.road, 0.021); for (const x of [42, 52]) K.box(0.14, 0.012, 2.8, 0xf2c31a, x, 0.036, 5.5); K.box(10, 0.012, 0.14, 0xf2c31a, 47, 0.036, 6.9);
-  for (let x = X0 + 3; x < 58; x += 2.7) { if (x > 40 && x < 54) continue; K.box(0.1, 0.01, 5, WH, x, 0.03, 10); K.box(0.1, 0.01, 5, WH, x, 0.03, 21); }
-  const CARS = [[-1.6, 10], [3.8, 10], [9.2, 21], [14.6, 10], [22.7, 21], [28.1, 10], [33.5, 21], [36.2, 10]]; CARS.slice(0, low ? 4 : 8).forEach(([x, z], i) => w.car(O.x + x, O.z + z, null, i % 2 ? Math.PI / 2 : -Math.PI / 2, true));
+  flat(X0, X1, 6.4, 25, ST.road, 0.015); flat(42, 52, 4, 7, ST.road, 0.021); flat(16, 22, 4, 6.5, ST.road, 0.021); /* the way in and out of P0 */ for (const x of [42, 52]) K.box(0.14, 0.012, 2.8, 0xf2c31a, x, 0.036, 5.5); K.box(10, 0.012, 0.14, 0xf2c31a, 47, 0.036, 6.9);
+  for (let x = X0 + 3; x < 58; x += 2.7) { if (x > 40 && x < 54) continue; if (x < 15.5 || x > 22.5) K.box(0.1, 0.01, 5, WH, x, 0.03, 10); K.box(0.1, 0.01, 5, WH, x, 0.03, 21); }
+  const CARS = [[-1.6, 10], [3.8, 10], [9.2, 21], [14.6, 10], [22.7, 21], [28.1, 10], [33.5, 21], [36.2, 10]]; const P0 = []; CARS.slice(0, low ? 4 : 8).forEach(([x, z]) => { const q = w.car(O.x + x, O.z + z, null, z < 15 ? Math.PI / 2 : -Math.PI / 2, true); if (q) P0.push({ g: q, x, z }); }); /* boots to the aisle */
   const pole = (x, z, h = 3) => K.cyl(0.06, 0.06, h, STEEL, x, h / 2, z, 6);
   board([['P0', 90], ['W 5 · hele dag', 30]], 1.9, 1.4, 2, 2.6, 6.9, '#14499a', '#ffffff', { ry: -Math.PI / 2 - 0.17 }); pole(2.15, 6.9, 3.2); // at the kerb, for who drives in
   board([['DE BAZAAR', 60], ['hal · foodcourt  ↖', 30]], 2.8, 1.1, 30, 2.7, 5.4, '#5a2a82', '#f6c93a', { ry: -Math.PI / 2 - 0.17 }); pole(30.15, 5.4, 3.1);
@@ -231,6 +238,7 @@ function buildBazaar(t, w, c, B) {
     board([['Welkom op', 46, '#ffffff'], ['De Bazaar', 96]], 6.4, 2, 57.5, 5.1, z1 + 0.1, '#5a2a82', '#f6c93a', { to: RF }); for (const x of [x0 - 0.8, x1 + 0.8]) { K.cyl(0.5, 0.36, 0.7, 0xb0542a, x, 0.35, z1 - 0.4, 10); for (let i = 0; i < 6; i++) K.geo(ball, pick([0xd8202a, 0xf2c31a, 0xd84a9a]), x + (rnd() - 0.5) * 0.7, 0.9 + rnd() * 0.2, z1 - 0.4 + (rnd() - 0.5) * 0.7, 0, 0, 0, 0.16, 0.16, 0.16); }
     for (let i = 0; i <= 24; i++) GL.geo(ball, 0xffe9a0, x0 + i * 0.5, 2.5 + 0.35 * Math.abs(Math.sin(i * 0.52)), z1 + 0.15, 0, 0, 0, 0.07, 0.07, 0.07); }
 
+  board([['RONDJE MET EDDY', 60], ['start hier', 36]], 1.7, 0.9, 54.2, 0.95, HZ1 + 3.9, '#5a2a82', '#f6c93a', { rx: -0.25 }); K.box(1.8, 0.06, 0.5, 0x6a4a2a, 54.2, 0.4, HZ1 + 3.75);
   // ---- the market street: shops with their backs to the food court, stalls in the middle
   const SHOPS = [[42, 'ABIBAS', 'drie en een halve streep', '#14499a', 'kleding'], [51, 'NIKKIE', 'gewoon doen, maar goedkoper', '#1a1a1a', 'schoen'], [64, 'LOUIS FETTON', 'handtassen · per kilo', '#5a3a1a', 'tas'], [73, 'GUCCHEESE', 'Milaan · Beverkaas', '#1f5a3a', 'tas'], [82, 'KAASVIN KLEIN', 'onderbroeken 5 voor 10', '#3a3a40', 'kleding'], [95, 'GAME PALEIS', 'KaasStation · nieuw en bijna nieuw', '#3a1a8a', 'game'], [104, 'EXOTIC LAMP', 'mozaïek · uit eigen werkplaats', '#8a2a5a', 'lamp'], [113, 'GSM DOKTER', 'scherm kapot? klaar terwijl u wacht', '#c8102e', 'gsm'], [122, 'GOUDSOUK', '18, 22 en 24 karaat', '#1a4a3a', 'goud']];
   const LC = [0xe8402a, 0x2a8ad8, 0xf2c31a, 0x2aa86a, 0xd84a9a, 0x8a4ae8, 0xff9a3a], CL = [0xc8102e, 0x2a5a9a, 0xf2f2f0, 0x1a1a1a, 0x2f7a4a, 0xf2c31a, 0xd84a7a, 0x8a8e94];
@@ -244,6 +252,11 @@ function buildBazaar(t, w, c, B) {
     if (kind === 'lamp') { for (let i = 0; i < 15; i++) lantern(x - 3.4 + (i % 5) * 1.7, 1.5 + (i % 3) * 0.45, -33 + Math.floor(i / 5) * 1.3, 0.75); for (let i = 0; i < 5; i++) { GL.geo(ball, pick(LC), x - 3.2 + i * 1.6, 1.0, -30, 0, 0, 0, 0.3, 0.25, 0.3); KI.cyl(0.08, 0.16, 0.8, 0xc8a04a, x - 3.2 + i * 1.6, 0.4, -30, 8); } }
     if (kind === 'gsm') { KI.box(6.8, 1, 0.9, 0xe8e8ea, x, 0.5, -30.4); for (let i = 0; i < 16; i++) GL.box(0.16, 0.02, 0.3, pick([0x4ac8ff, 0xffffff, 0x8affc8]), x - 3 + i * 0.4, 1.03, -30.4); for (let i = 0; i < 24; i++) KI.box(0.26, 0.5, 0.05, pick(LC), x - 3.3 + (i % 12) * 0.6, 1.1 + Math.floor(i / 12) * 0.7, -33.8); }
     if (kind === 'goud') { for (const z of [-32.6, -30.4]) { KI.box(7, 0.9, 0.9, 0x6a1a2a, x, 0.45, z); KI.box(7, 0.04, 0.9, 0x1a0a12, x, 0.92, z); for (let i = 0; i < 20; i++) GL.cyl(0.09, 0.09, 0.05, i % 5 ? 0xffc83a : 0xfff0a8, x - 3.3 + i * 0.35, 0.97, z + (i % 2 ? 0.18 : -0.18), 8); } } }
+  // the prayer room, in the quiet corner beside the first shop: a closed front, a green door, the shoes in pairs
+  { const x0 = 34.15, x1 = 37.75, z = -29.5, cx = (x0 + x1) / 2; KI.box(x1 - x0, 3, 0.16, 0xf6f0e2, cx, 1.5, z); KI.box(x1 - x0, 0.14, 0.3, 0x1f7a6a, cx, 3.02, z); KI.box(1.3, 2.1, 0.06, 0x1f6a5a, cx - 0.7, 1.05, z + 0.1); KI.cyl(0.65, 0.65, 0.06, 0x1f6a5a, cx - 0.7, 2.1, z + 0.1, 16, Math.PI / 2); KI.geo(ball, 0xf6c93a, cx - 0.2, 1.05, z + 0.16, 0, 0, 0, 0.05, 0.05, 0.05);
+    for (let i = 0; i < 6; i++) KI.box(0.3, 0.3, 0.03, i % 2 ? 0x2a8a9a : 0xe8dcc0, x0 + 0.25 + i * 0.62, 2.72, z + 0.1, 0, 0, Math.PI / 4); // tiles along the top
+    for (const y of [0.3, 0.62]) { KI.box(1.3, 0.05, 0.36, 0x8a5a2a, cx + 0.95, y, z + 0.3); for (let i = 0; i < 4; i++) for (const e of [-0.06, 0.06]) KI.box(0.09, 0.09, 0.26, [0x1a1a1a, 0x5a3a1a, 0xe8e8e8, 0x2a4a7a][(i + (y > 0.5 ? 2 : 0)) % 4], cx + 0.5 + i * 0.3 + e, y + 0.07, z + 0.32); }
+    board([['STILTERUIMTE', 70], ['gebedsruimte · schoenen uit', 34]], 2.9, 0.75, cx, 3.5, z + 0.2, '#1f6a5a', '#f6f0e2', { rx: -0.35, to: IN }); solid(x0, x1, -34, z + 0.15); }
   const STANDS = [[41, 'OLIJVEN & NOTEN', 0x2f6a3a], [49.5, 'BRILLEN 2 VOOR 5', 0x2a8a8a], [66, 'TAPIJT ALI', 0x9a2438], [74.5, 'PARFUM 3 VOOR 10', 0xd84a9a], [83, 'KRUIDENBAZAAR', 0xe8862c], [94.5, 'SLOFFEN · SOKKEN', 0x6a4a2a], [103, 'DADELS & VIJGEN', 0x8a5a1a], [111.5, 'KOFFERS', 0x3a3c40], [120, 'KAAS · GEWOON KAAS', 0xd8a020]].map((q) => [...q, -23.4])
     .concat([[41, 'SPEELGOED', 0xc8102e], [49.5, 'PANNEN XXL', 0x3a3c40], [66, 'SJAALS 1 = 2', 0x8a4ae8], [74.5, 'BATTERIJEN', 0x2a5a9a], [83, 'BAKLAVA', 0xb87a1a], [94.5, 'TELEFOONHOESJES', 0x1a8a5a], [103, 'RIEMEN', 0x5a3a1a], [111.5, 'GROENTE 1 KG = 1', 0x2f7a3a], [120, 'GORDIJNEN', 0x9a3a6a]].map((q) => [...q, -16.9]));
   for (const [x, name, col, z] of STANDS) { KI.box(6.4, 0.85, 1.9, 0xb08a5a, x, 0.42, z); KI.box(6.5, 0.3, 2, col, x, 0.75, z); for (let i = 0; i < 6; i++) { KI.box(6.8 / 6, 0.06, 1.3, i % 2 ? WH : col, x - 2.83 + i * 1.133, 2.5, z - 0.9, 0, -0.35); } for (const s of [-3.2, 3.2]) KI.box(0.07, 2.4, 0.07, STEEL, x + s, 1.2, z - 0.9);
@@ -272,12 +285,12 @@ function buildBazaar(t, w, c, B) {
     const add = (geo, col, a, y, b, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => { const [u, v] = P(a * k, b * k); Q.geo(geo, col, u, y * k, v, rx, ry, rz, sx * k * 1.2, sy * k, sz * k * 1.2); };
     if (long) add(RNG, shirt, 0, 0.5, 0); else for (const e of [-0.09, 0.09]) add(LEG, pants, e, 0.43, 0); add(TORSO, shirt, 0, 1.12, 0, 1.05, 1.1, 0.8); for (const e of [-1, 1]) add(ARM, shirt, e * 0.24, 1.1, 0.06, 1, 1, 1, -0.3, e * 0.12);
     add(HEAD, skin, 0, 1.56, 0.01, 0.12, 0.155, 0.13); add(HEAD, scarf ? pick(CL) : pick(HAIR), 0, 1.6, -0.02, 0.13, scarf ? 0.16 : 0.125, 0.135); if (!kid && rnd() < 0.55) { add(BOX, pick(BAGS), 0.3, 0.66, 0.08, 0.26, 0.32, 0.12); } };
-  const stand = (x, z, ry) => { stander(x, z, ry); solid(x - 0.2, x + 0.2, z - 0.2, z + 0.2); }, N = low ? 0.45 : 1, UP = Math.PI;
+  const stand = (x, z, ry) => { if (SPOTS.some(([a, b]) => Math.hypot(a - x, b - z) < 1.15)) return; stander(x, z, ry); solid(x - 0.2, x + 0.2, z - 0.2, z + 0.2); }, N = low ? 0.45 : 1, UP = Math.PI;
   for (const [x] of SHOPS) for (let i = 0; i < 5; i++) if (rnd() < N * 0.85 && Math.abs(i - 2) > 0) stand(x - 3.4 + i * 1.7 + rnd() * 0.5, -28.7 + rnd() * 0.5, UP + (rnd() - 0.5) * 0.8); // at the shops, the middle left free for Eddy
   for (const [x, , , z] of STANDS) for (let i = 0; i < 4; i++) if (rnd() < N * 0.8) stand(x - 2.6 + i * 1.7 + rnd() * 0.5, z + 1.55 + rnd() * 0.3, UP + (rnd() - 0.5) * 0.9);
   for (const x of [115.2, 117, 124.6, 126.2, 127.6]) for (let i = 0; i < (low ? 2 : 4); i++) stand(x + Math.sin(i * 2 + x) * 0.2, CTR + 1.5 + i * 0.95, UP + (rnd() - 0.5) * 0.4); // the lines at the two that always work
   for (let i = 0; i < 16 * N; i++) { const a = rnd() * 6.28, x = pick([38, 46, 52, 70, 78, 86, 99, 107, 124]) + rnd() * 2, z = pick([-54.6, -35.9]); stand(x, z, a); stand(x + 0.75 * Math.sin(a), z + 0.3, a + UP); } // two people, one conversation
-  for (let i = 0; i < 26 * N; i++) { const x = 36 + rnd() * 94; if (Math.abs(x - 57.5) < 4) continue; stander(x, -8 - rnd() * 3.6, rnd() * 6.28, K); } // and outside on the bricks
+  for (let i = 0; i < 26 * N; i++) { const x = 36 + rnd() * 94; if (Math.abs(x - 57.5) < 4 || Math.abs(x - 64.6) < 1.8) continue; stander(x, -8 - rnd() * 3.6, rnd() * 6.28, KO); } // and outside on the bricks
   for (const x of [57.5, 90.5]) for (const z of [-36, -52]) { KI.cyl(0.3, 0.24, 0.9, 0x3a3c40, x + 2.3, 0.45, z, 10); } // bins
   const pools = []; for (let x = 42; x < 130; x += 12) for (const z of [-56, -45, -26, -20]) pools.push([x, z]); if (w.lampPool) w.lampPool(pools, IN);
 
@@ -291,29 +304,35 @@ function buildBazaar(t, w, c, B) {
   w.halte().place(g, { x: XG + 16.5, z: -4.5, dir: -1, len: 10, w: 2.4, kerb: 3.4 });
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   const put = (q, to, m, sh = true) => { const r = q.build(m); if (!r) return; r.castShadow = sh && !low; if (m) { r.castShadow = false; r.receiveShadow = false; } to.add(r); tileMesh(THREE, r, 32); };
-  put(K, g); put(KI, IN); put(GL, IN, glow); put(KR, RF);
+  K.box(2, 0.08, 0.5, 0x8a5a2a, 64.6, 0.46, -9.9); K.box(2, 0.4, 0.07, 0x8a5a2a, 64.6, 0.78, -10.14); for (const a of [-0.8, 0.8]) K.box(0.08, 0.46, 0.44, 0x3a3c40, 64.6 + a, 0.23, -9.9); solid(63.6, 65.6, -10.2, -9.65); // the bench by the tent: js/sluiting.js
+  const OUT = new THREE.Group(); g.add(OUT); put(KO, OUT); put(K, g); put(KI, IN); put(GL, IN, glow); put(KR, RF);
 
   // ---- who is there: an owner behind each grill, the line in front, some shoppers on the move (all asleep from 34 m)
   const folk = {}, walkers = [], QZ = CTR + 1.7;
   const person = (sd, opt, x, z, ry) => { const p = w.person(sd, opt); IN.add(p); p.position.set(x, 0, z); p.rotation.y = ry; return p; };
   OWNERS.forEach((o, i) => { const f = folk[o.id] = { x: o.x, n: 0, q: [], owner: person(900 + i, { look: { ...o.look, bald: false }, female: !!o.look.female, lazy: false }, o.x + 0.2, CTR - 1, 0) }; for (let k = 0; k < (low ? 4 : 5); k++) { const q = kit(); stander(0, 0, 0, q); const m = q.build(); m.castShadow = !low; m.position.set(o.x - 1.4, 0, QZ + k * 0.95); IN.add(m); f.q.push(m); }
-    w.addInteract({ pos: () => new THREE.Vector3(O.x + o.x + 0.9, 0, O.z + QZ - 0.3), r: 1.9, enabled: () => w.hereTown() === t && !w.busy() && !w.riding(), label: () => B.label(o), act: () => B.talk(o) }); });
+    w.addInteract({ pos: () => new THREE.Vector3(O.x + o.x + 0.9, 0, O.z + QZ - 0.3), r: 1.9, enabled: () => w.hereTown() === t && !w.busy() && !w.riding() && !B.rondje.on() && !B.shut(), label: () => B.label(o), act: () => B.talk(o) }); });
   for (let i = 0; i < (low ? 3 : 7); i++) walkers.push({ p: person(600 + i * 7, {}, 44 + i * 11, i % 2 ? -26 : -27.3, 0), dir: i % 2 ? 1 : -1, v: 1 + rnd() * 0.5, stop: 0 });
   // the shops: a word at the counter
   const SAY = { ABIBAS: ['"Original, brother! Look: one, two, three, and a bit."', 'Trainingspak (W 25)', 25, 'It fits. The sleeves are not the same length, but neither are Eddy\'s plans.'], NIKKIE: ['"Real leather. Real. It was a very real sofa."', 'Gympen (W 20)', 20, 'Left: 43. Right: also 43, emotionally.'], 'LOUIS FETTON': ['"For your mother? For your wife? For both? Two is cheaper."', 'Handtas (W 30)', 30, 'The zip is a drawing. A very good drawing.'], GUCCHEESE: ['"Straight from Milaan. Milaan is my cousin."', 'Riem (W 15)', 15, 'The belt has eleven holes and one of them is for the belt.'], 'KAASVIN KLEIN': ['"Five for ten. Ten for fifteen. Please, take twenty."', 'Vijf onderbroeken (W 10)', 10, 'The elastic says KAASVIN all the way round. Eddy feels like a brand.'],
     'GAME PALEIS': ['"KaasStation 2, with the box! What is IN the box I cannot promise."', 'Game zonder hoesje (W 15)', 15, '"Grand Theft Kaas: Beverkaas". The disc says FIFA.'], 'EXOTIC LAMP': ['"Each one by hand, each one different. Like my cousins."', 'Mozaïeklamp (W 40)', 40, 'Eddy has no idea where to hang it. He loves it.'], 'GSM DOKTER': ['"Screen? Battery? Ear full of shoarma sauce? Ten minutes."', 'Telefoon schoonmaken (W 10)', 10, 'Out came: garlic sauce, sand, half a pistachio. Eddy can hear his father again. Hm.'], GOUDSOUK: ['"For you, special price. For everybody, special price. But for you I say it softly."', 'Only look', 0, 'It shines so much that Eddy checks whether his wallet is still there. It is. It is empty. Like a register.'] };
-  const stop = (x, z, name) => w.addInteract({ pos: () => new THREE.Vector3(O.x + x, 0, O.z + z), r: 1.7, enabled: () => w.hereTown() === t && !w.busy() && !w.riding(), label: () => `${name} · even kijken`, act: () => { const [hi, it, cost, out] = SAY[name]; w.choice(name, hi, [it, 'Tot ziens'], (i) => { if (i) return; if (cost && w.money() < cost) return w.toast(name, 'Not enough Wilders. "I keep it for you till five o\'clock."', 2.5); if (cost) w.addMoney(-cost); w.beep(880, 0.06, 'triangle', 0.04); w.toast(name, out, 3.6); }); } });
-  for (const [x, name] of SHOPS) stop(x, -28.6, name);
+  const stop = (x, z, name) => w.addInteract({ pos: () => new THREE.Vector3(O.x + x, 0, O.z + z), r: 1.7, enabled: () => w.hereTown() === t && !w.busy() && !w.riding() && !B.rondje.on() && !B.shut(), label: () => { const h = B.rondje.met(name); return `${name} · ${h ? h.who : 'even kijken'}`; }, act: () => { const [hi, it0, c0, out] = SAY[name], h = B.rondje.met(name), cost = h ? Math.ceil(c0 * 0.8) : c0, it = h && c0 ? it0.replace(`W ${c0}`, `W ${cost}, for you`) : it0; w.choice(h ? h.who : name, hi, [it, 'Tot ziens'], (i) => { if (i) return; if (cost && w.money() < cost) return w.toast(name, 'Not enough Wilders. "I keep it for you till five o\'clock."', 2.5); if (cost) w.addMoney(-cost); w.beep(880, 0.06, 'triangle', 0.04); w.toast(name, out, 3.6); }); } });
+  for (const [x, name] of SHOPS) stop(x, -28.2, name);
 
+  // the people of the round (js/rondje.js) by their shops, and the board at the tent where it starts
+  const hosts = HOSTS.concat(EXTRAS).filter((h) => h.at).map((h) => { const p = B.host(mk({ calm: 0.8, smile: 1, ...h.look })); IN.add(p); p.position.set(h.at[0], 0, h.at[1]); p.visible = false; solid(h.at[0] - 0.22, h.at[0] + 0.22, h.at[1] - 0.22, h.at[1] + 0.22); return { p, h }; });
+  w.addInteract({ pos: () => new THREE.Vector3(O.x + 55, 0, O.z - 8.4), r: 2, enabled: () => w.hereTown() === t && !w.busy() && !w.riding() && !B.rondje.on() && !B.shut() && !B.pre(), label: () => 'Rondje met Eddy', act: () => B.rondje.offer() });
   const at = () => { const p = w.player.position; return [p.x - O.x, p.z - O.z]; };
-  t.indoor = () => { if (w.riding()) return false; const [x, z] = at(); return x > HX0 - 1 && x < HX1 + 1 && z < HZ1 + (x > 51 && x < 64 ? 5.4 : -0.1) && z > HZ0 - 1; };
+  t.indoor = () => { if (w.riding() || (town.close && town.close.phase() >= 1)) return false; const [x, z] = at(); return x > HX0 - 1 && x < HX1 + 1 && z < HZ1 + (x > 51 && x < 64 ? 5.4 : -0.1) && z > HZ0 - 1; };
   const show = (f) => { const n = f.n; f.q.forEach((p, i) => { p.userData.want = i < n; }); };
-  const town = { t, g, low, fix(id, on = true) { const G = grills[id]; if (!G) return; G.on = on; G.meat.material = on ? meatM : rawM; G.heat.material = on ? heatM : coldM; }, queue(id, n) { const f = folk[id]; if (!f) return; f.n = n; show(f); town.fix(id, !B.broken(id)); } };
+  const town = { t, g, low, ready(id) { const q = hosts.find((k) => k.h.id === id); if (q) finishNow(q.p); }, /* built by the time Eddy gets there */ fix(id, on = true) { const G = grills[id]; if (!G) return; G.on = on; G.meat.material = on ? meatM : rawM; G.heat.material = on ? heatM : coldM; }, queue(id, n) { const f = folk[id]; if (!f) return; f.n = n; show(f); town.fix(id, !B.broken(id)); } };
+  town.close = createSluiting({ w, t, g, IN, kit, hosts, folk, cars: P0, crowd: [OUT], XG, B });
   B.setTown(town);
   const DOF = 34, near = (x, z, px, pz) => Math.abs(x - px) < DOF && Math.abs(z - pz) < DOF;
-  let clk = 0; t.tick = (dt) => { const [px, pz] = at(), inn = t.indoor(); RF.visible = !inn; IN.visible = inn || (pz < 6 && Math.abs(px - 57.5) < 24);
+  let clk = 0; t.tick = (dt) => { town.close.tick(dt); if (town.close.phase() >= 1) { RF.visible = true; IN.visible = false; return B.tick(dt); } const [px, pz] = at(), inn = t.indoor(); RF.visible = !inn; IN.visible = inn || (pz < 6 && Math.abs(px - 57.5) < 24);
     for (const o of OWNERS) { const f = folk[o.id], G = grills[o.id], on = inn && near(f.x, CTR, px, pz); if (G.on) G.meat.rotation.y += dt * 1.1; f.owner.visible = on; if (on) { const look = near(f.x, CTR, px, pz) && Math.hypot(px - f.x, pz - CTR) < 4; f.owner.rotation.y = look ? Math.atan2(px - f.owner.position.x, pz - f.owner.position.z) : 0; w.animate(f.owner, 0, dt); } f.q.forEach((p, i) => { const go = p.userData.want; p.visible = on && (go || p.userData.leave > 0);
         const hx = f.x - 1.4 + Math.sin(i * 2.1 + f.x) * 0.18, hz = QZ + i * 0.95; if (!go && p.visible) { p.userData.leave -= dt; p.position.z += dt * 2; p.position.x -= dt * 1.2; p.rotation.y = -0.55; p.position.y = Math.abs(Math.sin(p.position.z * 4)) * 0.05; } else if (go) { if (!p.userData.leave) p.userData.leave = 2; p.position.set(hx, 0, hz); if (on) { clk += dt * 0.2; p.rotation.y = Math.PI + Math.sin(i + f.x) * 0.25 + Math.sin(clk * 1.3 + i * 2) * 0.16; p.rotation.z = Math.sin(clk * 1.9 + i * 3) * 0.03; } } if (go) p.userData.leave = 2; }); }
+    for (const { p } of hosts) { const dx = px - p.position.x, dz = pz - p.position.z, on = inn && Math.abs(dx) < DOF && Math.abs(dz) < DOF; p.visible = on; if (on) { const a = Math.hypot(dx, dz) < 5 ? Math.atan2(dx, dz) : 0; p.rotation.y += Math.atan2(Math.sin(a - p.rotation.y), Math.cos(a - p.rotation.y)) * Math.min(1, dt * 5); w.animate(p, 0, dt); } }
     for (const q of walkers) { const p = q.p, on = inn && near(p.position.x, p.position.z, px, pz); p.visible = on; if (q.stop > 0) q.stop -= dt; else { const nx = p.position.x + q.dir * q.v * dt; if (nx < 38 || nx > 126) q.dir = -q.dir; else if (Math.hypot(nx - px, p.position.z - pz) < 0.9) q.stop = 0.8; else p.position.x = nx; if (rnd() < dt * 0.06) q.stop = 2 + rnd() * 3; } if (on) { p.rotation.y = q.stop > 0 ? Math.PI : q.dir > 0 ? Math.PI / 2 : -Math.PI / 2; w.animate(p, q.stop > 0 ? 0 : q.v, dt); } }
     B.tick(dt); };
   t.rect = { x0: XG - 8, x1: X1 - 1.6, z0: HZ0 + 0.4, z1: 25 }; t.vanAt = { x: 47, z: 5.5 }; t.driveAt = { x: -12, z: 1.9 }; t.oprit = { x: XG + 18, z: -3.5 }; t.seam = { x: O.x + XG, z: O.z, h: Math.PI / 2 };

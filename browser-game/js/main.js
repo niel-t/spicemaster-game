@@ -2702,7 +2702,8 @@ function bindMap() {
     }
     if (n === 'De Bazaar') {
       const S = bazaar.S(), owe = Object.values(S.debts).reduce((a, d) => a + d.w, 0);
-      info.innerHTML = `The market hall of Beverkaas: a food hall, lamps, gold, and brands with one letter too many. Every market day <b>two grills</b> are broken, and every register is empty.${owe ? ` In the bonnenboekje: <b>W ${owe.toLocaleString('nl-NL')}</b>.` : ''}<br><button class="b95" id="goBaz" style="margin-top:6px">Drive to De Bazaar</button>`;
+      info.innerHTML = `The market hall of Beverkaas: a food hall, lamps, gold, and brands with one letter too many. Every market day <b>two grills</b> are broken, and every register is empty. Open until six.${owe ? ` In the bonnenboekje: <b>W ${owe.toLocaleString('nl-NL')}</b>.` : ''}<br><button class="b95" id="goBaz" style="margin-top:6px">Drive to De Bazaar</button><button class="b95" id="goRond" style="margin-top:6px">Rondje met Eddy</button><br><small>Eddy takes you along and introduces you to the people who run the place. Nico drives.</small>`;
+      const gr = $('goRond'); if (gr) gr.onclick = () => { closePC(); if (klok && klok.hour() >= 18) toast('RONDJE MET EDDY', 'De Bazaar closed at six. Tomorrow they are all back.', 4); else if (tripOn()) toast('RONDJE MET EDDY', wijk.active && wijk.town.key === 'bazaar' ? 'You are in De Bazaar already: the round starts at the tent.' : 'Go home first, the round starts from there.', 4); else bazaar.rondje.visit(); };
       const gb = $('goBaz'); if (gb) gb.onclick = () => { closePC(); startDrive(null, 'bazaar'); };
       return;
     }
@@ -4449,6 +4450,7 @@ function tick(ts) {
   }
   if (mOn || BOUNDS.cur) ctrlFlip = false; else if (!mx && !mz) ctrlFlip = camFlip; // screen-relative, also with the camera turned round (latched while a key is held, so crossing never reverses you)
   if (ctrlFlip) { mx = -mx; mz = -mz; }
+  if (canMove && bazaar && bazaar.rondje.on()) { const L = bazaar.rondje.lead(mx, mz, dt); if (L) { mx = L.x; mz = L.z; } } // Eddy leads the way: Rondje met Eddy (js/rondje.js)
   if (knock.t > 0 || riding || (loods && loods.driving())) { mx = mz = 0; canMove = false; } // on the heftruck, js/loods.js drives
   let len = Math.hypot(mx, mz); if (len < 0.15) { mx = mz = 0; len = 0; }
   // feel pass 2026-11-27: a stick pushed part way walks (keys are always a full push), and Eddy takes ~0.1 s to reach speed
@@ -4627,6 +4629,7 @@ function tick(ts) {
   if (inside || inShop || inJ) off.set(0, 14 * zoom, 4.5 * zoom);
   if (loods && loods.inside()) off.set(0, 16 * zoom, 5.5 * zoom); // De Hal is big
   if (!mOn && wijk && wijk.town && wijk.town.indoor && wijk.town.indoor()) off.set(0, wijk.town.indoorCam[0] * zoom, wijk.town.indoorCam[1] * zoom); // the market hall (js/bazaar.js)
+  else if (!mOn && wijk && wijk.town && wijk.town.wideCam && !(fiets && fiets.riding())) off.set(0, wijk.town.wideCam[0] * zoom, wijk.town.wideCam[1] * zoom); // closing time: back far enough for the whole procession (js/sluiting.js)
   const rc = roomCam(), wf = rc ? rc.camFocus(player.position) : null; // in Eddy's woning or a shop: frame the room, follow Eddy a little
   if (wf) { const ch = rc.camHeight(); off.set(0, ch * zoom, ch * 0.43 * zoom); }
   const jc = new THREE.Vector3(((JS.x0 + JS.x1) / 2) * 0.4 + player.position.x * 0.6, 0, -11.5 * 0.5 + player.position.z * 0.5);
@@ -5204,7 +5207,7 @@ shoarmawijk = createShoarmaWijk({ THREE, scene, player, makePerson: (look) => ma
   hour: () => (klok ? klok.hour() : 12), here: () => (wijk && wijk.active && !mission.active && !(zaak && zaak.inside()) && !(binnen && binnen.inside()) && state.step === 'free' ? wijk.town : null), busy: () => !!(mission.active || state.inDialogue || choiceOpen), riding: () => !!(fiets && fiets.current), low: IS_PHONE, eddySay: (t) => personBubble(player, t, '#e8c46a') });
 const eddyAt = () => (fiets && fiets.current ? { x: fiets.state.x, z: fiets.state.z, r: fiets.current.kind === 'car' ? 1.6 : 0.8, car: fiets.current.kind === 'car', v: fiets.state.v, h: fiets.state.h } : { x: player.position.x, z: player.position.z, r: 0.4 });
 const TRAM_CARS = []; // what a tram brakes for: every car on wheels in the street, parked, driving, or with Eddy in it (js/tram.js)
-bazaar = createBazaar({ state, day: () => econ.ensure().day | 0, rank: () => rankNow(), dialogue, choice, toast, beep, addMoney: mny('overig', 'overig'), save: () => writeSave(), objective: () => updateObjective(), player, makePa, animate: (p, v, dt) => animate(p, v, dt),
+bazaar = createBazaar({ hour: () => (klok ? klok.hour() : 12), waitUntil: (h) => klok && klok.waitUntil(h), fade: (fn, o) => transit.go(fn, o), say: (p, t) => personBubble(p, t, '#e8a33d'), faces, host: (look) => makePerson({ ps2: look, lazy: true }), busy: () => !!(mission.active || state.inDialogue || choiceOpen || state.inPC || isPaused() || transit.busy), place: (x, z) => { const far = Math.hypot(player.position.x - x, player.position.z - z) > 8; player.position.set(x, 0, z); if (far) window.__sme.snapCam(); }, state, day: () => econ.ensure().day | 0, rank: () => rankNow(), dialogue, choice, toast, beep, addMoney: mny('overig', 'overig'), save: () => writeSave(), objective: () => updateObjective(), player, makePa, animate: (p, v, dt) => animate(p, v, dt),
   riding: () => !!(fiets && fiets.riding()), there: () => !!(wijk && wijk.active && wijk.town.key === 'bazaar'), driving: () => !!(oofDrive && oofDrive.active), keys: () => paKeys(),
   known: () => { try { if (localStorage.getItem('sm_voorspel')) return true; } catch (e) { /* private mode */ } return listSlots().some((s) => s.d && s.d.state && ['hire', 'map', 'batch', 'dad2', 'russian', 'free'].includes(s.d.state.step)); },
   route: (x, z, label) => { if (!buurt) return; if (x == null) buurt.clearRoute(); else buurt.setPoint(x, z, label); },
