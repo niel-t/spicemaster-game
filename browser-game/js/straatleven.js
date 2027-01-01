@@ -47,19 +47,27 @@ export function createStraatLeven(deps) {
       c.s = s; c.dir = dir; c.on = true; c.z0 = s.lanes[dir > 0 ? 1 : 0]; c.g.position.set(x1, 0, c.z0); c.g.rotation.set(0, dir > 0 ? 0 : Math.PI, 0); c.g.visible = true; c.v = c.vmax; c.off = 0; c.hold = false; c.progX = undefined; c.stuckT = 0; c.R = fresh(); return true; }
     return false;
   }
+  // a car that comes in through the gate off the stadsroute (js/ringweg.js intoStreet): on from where it is, at the speed it has
+  function join(c, x, z, v, G) { if (!streets || !built) return false; const s = streets.filter((q) => Math.abs((q.lanes[0] + q.lanes[1]) / 2 - G.z) < 8).sort((a, b) => a.x0 - b.x0)[0]; if (!s) return false;
+    c.s = s; c.dir = 1; c.on = true; c.z0 = s.lanes[1]; c.off = z - c.z0; c.g.position.set(x, 0, z); c.g.rotation.set(0, 0, 0); c.g.visible = true; c.v = v; c.vmax = 7.5; c.hold = false; c.shoved = null; c.progX = undefined; c.stuckT = 0; c.R = fresh(); return true; }
   const bikes = [];
   function buildBikes() { if (bikes.built) return; bikes.built = true; if (!deps.ringBike || deps.low) return;
     for (let i = 0; i < 2; i++) { const g = deps.ringBike(i); g.visible = false; bikes.push({ g, on: false, wait: 1 + i * 4, v: 0, vmax: 3.6 + i * 0.5, len: g.userData.len || 0.9 }); } }
   const fresh = () => ({ blockT: 0, honkT: 0, hornT: 0, sayT: 0, tier: 0, warnT: 0, nmT: 0, rubber: 0, hurry: 0, swerve: null, wait: 0 });
   const shout = (c, list, col = '#e8a33d') => { if (c.bub && deps.say && c.R.sayT <= 0) { deps.say(c.bub, pick(list), col); c.R.sayT = 2.4; } };
   const toot = (c, long, why = 'block') => { const E = deps.eddy(); return aiHorn(deps.beep, Math.hypot(c.g.position.x - E.x, c.g.position.z - E.z), long, c.hz, why); };
+  // where the life is centred: on Eddy, or while he is still on the stadsroute on the first stretch past the gate
+  const hub = { x: 0, z: 0 }, centre = () => { const S = deps.seam && deps.seam(), p = player.position; hub.x = S ? Math.max(p.x, S.x + 70) : p.x; hub.z = S ? S.z : p.z; return hub; };
+  const seen = (x, z) => !!(deps.seen && deps.seen(x, z));
+  const outGate = (c, p, E) => { const G = deps.gate ? deps.gate() : null; if (!G || Math.abs(c.z0 - G.z) > 8 || p.x < G.x - 34) return false; return c.dir > 0 ? true /* just in */ : Math.abs(p.x - E.x) < 110 && seen(p.x, p.z); }; // out through the gate while Eddy is watching: it drives on down the stadsroute instead of vanishing beside him
   function drop(e, isCar, anywhere) { // put it down on a street near Eddy, out of sight if it can be
-    const px = player.position.x, pz = player.position.z;
+    const { x: px, z: pz } = centre();
     if (streets.cap) { const L = isCar ? cars : folk, n = isCar ? streets.cap.cars : streets.cap.folk; let on = 0; for (const o of L) if (o !== e && o.on && !o.guest) on++; if (on >= n) { hide(e, isCar); return; } } // a town that wants fewer (js/wijk.js streets(): Almere)
     const near = streets.filter((s) => Math.abs((s.lanes[0] + s.lanes[1]) / 2 - pz) < 60), s = (near.length ? near : streets)[Math.floor(rnd() * (near.length || streets.length))];
     e.dir = rnd() < 0.5 ? 1 : -1;
     let x = anywhere ? px + (rnd() * 2 - 1) * 70 : px - e.dir * (46 + rnd() * 30); // ahead of the screen edge it will come in from
     if (x < s.x0 + 4 || x > s.x1 - 4) { x = px + e.dir * (46 + rnd() * 30); if (x < s.x0 + 4 || x > s.x1 - 4) { hide(e, isCar); return; } }
+    if (isCar && !anywhere && seen(x, s.lanes[0])) { x = px + Math.sign(x - px) * (112 + rnd() * 30); if (x < s.x0 + 4 || x > s.x1 - 4) { hide(e, isCar); return; } } // the low camera at the wheel looks down the street: out in the haze then
     if (Math.abs(x - px) < 22 && Math.abs((s.lanes[0] + s.lanes[1]) / 2 - pz) < 18) { hide(e, isCar); return; } // never pop up in view
     e.s = s; e.on = true;
     if (isCar) { if (cars.some((c) => c !== e && c.on && c.s === s && c.dir === e.dir && Math.abs(c.g.position.x - x) < 14)) { hide(e, true); return; }
@@ -149,7 +157,7 @@ export function createStraatLeven(deps) {
   function update(dt) {
     if (!streets || !built) return;
     updateBikes(dt);
-    const E = deps.eddy(), px = player.position.x, pz = player.position.z, BL = deps.blockers ? deps.blockers() : []; // BL: cars standing in the road (main.js roadCars)
+    const E = deps.eddy(), { x: px, z: pz } = centre(), BL = deps.blockers ? deps.blockers() : []; // BL: cars standing in the road (main.js roadCars)
     for (const c of cars) {
       if (!c.on) { if (c.guest) continue; c.wait = (c.wait || 0) - dt; if (c.wait <= 0) drop(c, true); continue; }
       const p = c.g.position, R = c.R; R.sayT -= dt; R.honkT -= dt; R.hornT -= dt; R.warnT -= dt; R.nmT -= dt; R.rubber -= dt; R.hurry -= dt;
@@ -201,7 +209,7 @@ export function createStraatLeven(deps) {
       if (!c.shoved) { const b = c.s.rings && c.s.ring ? bend(c.s.rings, p.x, c.z0, c.s.ring.car, c.s.ring.L) : null, lat = Math.abs(dOff) > 0.02 && c.v > 0.3 ? Math.sign(dOff) * Math.min(1.9, Math.abs(dOff) * 4) : 0;
         p.z = (b ? b.z : c.z0) + c.off; c.g.rotation.y = Math.atan2(-(b ? b.slope : 0) * c.dir, c.dir) - c.dir * Math.atan2(lat, Math.max(c.v, 1.5)); c.g.rotation.z = c.pitch || 0; c.g.rotation.x = (b ? b.slope : 0) * 0.04; } // the body dips on the brakes, leans into the rotonde, and noses out round a stopped van
       if (!c.shoved) Object.assign(c.sol, { minx: p.x - c.half, maxx: p.x + c.half, minz: p.z - c.hw, maxz: p.z + c.hw, off: false }); // its own width (2026-11-30). (rammed: js/ramming.js moves its box)
-      if (p.x < (c.s.cx0 ?? c.s.x0) || p.x > (c.s.cx1 ?? c.s.x1) || Math.abs(p.x - px) > 100 || Math.abs(p.z - pz) > 95) hide(c, true);
+      if ((p.x < (c.s.cx0 ?? c.s.x0) && !outGate(c, p, E)) || p.x > (c.s.cx1 ?? c.s.x1) || Math.abs(p.x - px) > 100 && (Math.abs(p.x - px) > 165 || !seen(p.x, p.z)) || Math.abs(p.z - pz) > 95) hide(c, true);
     }
     for (const f of folk) {
       if (!f.on) { f.wait = (f.wait || 0) - dt; if (f.wait <= 0) drop(f, false); continue; }
@@ -251,5 +259,5 @@ export function createStraatLeven(deps) {
     let n = 0; for (const f of folk) { if (!f.on || f.p.userData.down > 0 || f.p.userData.chasing) continue; const p = f.p.position; if (!near(p.x, p.z, x, z, 18)) continue;
       f.startle = 2.5 + Math.random() * 2; f.p.rotation.y = Math.atan2(x - p.x, z - p.z); if (deps.personSay && n++ < 2) deps.personSay(f.p, pick(LINES.gawk), '#9a9a9a'); }
   }
-  return { set, update, honked, crashed, guest, enter, leave: (c) => { if (c.on) hide(c, true); }, get cars() { return cars; }, get folk() { return folk; }, get bikes() { return bikes; }, get on() { return !!streets; } };
+  return { set, update, honked, crashed, guest, enter, join, leave: (c) => { if (c.on) hide(c, true); }, get cars() { return cars; }, get folk() { return folk; }, get bikes() { return bikes; }, get on() { return !!streets; } };
 }
