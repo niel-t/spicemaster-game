@@ -819,7 +819,7 @@ export function createDealer(deps) {
       ['Deurwaarder Dekker', 'Meneer Tryshtahn. Dekker, gerechtsdeurwaarder. I am here for one Koninklijke Phantom, gold. It stands, according to my file, on a podium.'],
       ['Tryshtahn', 'A Phantom? Here? Look around, meneer Dekker. Kombi. Zuidwester. An orange Uruskaas. A sofa. This is a family business.'],
       ['Deurwaarder Dekker', 'There is a podium. With a velvet rope. And a sign that says "tijdelijk uitverkocht".'],
-      ['Tryshtahn', 'Decoration. Very Amsterdam School. Ask my neef, he has a diploma in podiums.'],
+      ['Tryshtahn', 'Decoration. Very Kaasterdam School. Ask my neef, he has a diploma in podiums.'],
       ['Deurwaarder Dekker', '...I will be back, meneer Tryshtahn. Deurwaarders always come back. It is the only thing we enjoy.'],
       ['Tryshtahn', 'Goedemorgen! Drive safe! Mind the bollards! ...Eddy. EDDY. Did you see his face? Here. Twenty thousand. A local would get forty. A local would also be in prison.'],
     ], () => { bailiff.visible = false; setT(T_HOME.x, T_HOME.z, T_HOME.ry); addMoney(2000 * MX); s.d = day(); save(); toast('DE DEURWAARDER', `+${fmt(2000 * MX)}. The Phantom stays under its zeil at your kerb for now.`, 4); refresh(); });

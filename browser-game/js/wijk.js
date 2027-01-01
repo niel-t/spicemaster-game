@@ -21,12 +21,12 @@ import { laneNet, gridLanes, RING_R } from './rijstrook.js'; import { dressTown,
 export const WIJKEN = {
   lampas: { name: 'Oude Kaaswijk', real: 'het Centrum', gang: 'Lampas', seed: 11, at: 0, store: true, // (2026-12-06) De Kaaskorf faces the plein across the first street (js/kaaskorf.js)
     signs: ['FRITUUR DE VETTE HAP', 'CAFE HET VETTE VARKEN', 'GOKHAL JACKPOT', 'SLAGERIJ VAN KAAS', 'TABAK & LOTTO', 'SNACKBAR OUD-VET', 'KROEG DE LAMP', 'PATAT SPECIAAL'] },
-  nosh: { name: 'Hipsterheuvel', real: 'Amsterdam-Noord', gang: 'Noshgey Kariot', seed: 23, at: 1, colors: [0xf2c8d0, 0xcfe8d8, 0xf6e7b0, 0xc8dcf2, 0xe8d0f0, 0xf4d4b8], tree: 2,
+  nosh: { name: 'Hipsterheuvel', real: 'Kaasterdam-Noord', gang: 'Noshgey Kariot', seed: 23, at: 1, colors: [0xf2c8d0, 0xcfe8d8, 0xf6e7b0, 0xc8dcf2, 0xe8d0f0, 0xf4d4b8], tree: 2,
     signs: ['HAVERMELKBAR', 'YOGA & KOMBUCHA', 'FIETSCAFE DE KETTING', 'VINTAGE', 'BARBIER BAARD', 'PLANTENWINKEL', 'BROODJE AVOCADO', 'COWORKING'] },
   docks: { name: 'De Duistere Dokken', real: 'het Oosterdok', gang: 'Abdavissies', seed: 37, at: 2, colors: [0x3a4450, 0x4a4038, 0x2e3a44, 0x5a5048, 0x38424a], brick: true, old: 'pakhuis', tree: 0, pastel: true,
     // (2026-12-24, Tristan: "Abdavissies focus on Suriname and Curaçao stuff") the harbour trades sit between tokos, roti shops and an Antillean snack bar
     signs: ['TOKO PARAMARIBO', 'HAVENCAFE HET ANKER', 'ROTI SHOP MOKSI', 'SCHEEPSHANDEL', 'SNACK DUSHI', 'KAPPER FRESH FADE', 'CAFE BON BINI', 'VISHAL', 'BAKKERIJ WARUNG', 'TOKO WILLEMSTAD', 'ZEEMANSHUIS', 'ROTI & BARA TANTE LYDIA'] },
-  sand: { name: 'De Zandwijk', real: 'Amsterdam-West', gang: 'Paravim', seed: 53, at: 3, colors: [0xe8d2a0, 0xf2ead8, 0xd8a868, 0xc87848, 0xf0dcb0], ground: 0xd8b878, tree: 0,
+  sand: { name: 'De Zandwijk', real: 'Kaasterdam-West', gang: 'Paravim', seed: 53, at: 3, colors: [0xe8d2a0, 0xf2ead8, 0xd8a868, 0xc87848, 0xf0dcb0], ground: 0xd8b878, tree: 0,
     signs: SAND_SIGNS, cycle: true, flats: true, messy: true }, // (2026-12-06) 90s galerijflats, not well kept, rubbish on the street // (2026-12-06) a shoarma zaak on every corner, each with its own logo (js/shoarma.js), in turn up the street
   // De Peperpijp (2026-11-27): no gang, no joints. The old quarter round the Albert Kuipmarkt, off the A10 at S109, where the
   // spoed customers have their kitchens (js/spoed.js). Always open: Eddy drives the bags here and unloads at the kerb.
@@ -176,12 +176,12 @@ export function createWijk(deps) {
     { const vz = -78; K.box(X1 - X0 + 240, 1.4, 22, 0xb8b4aa, O.x + (X0 + X1) / 2, 9, O.z + vz); K.box(X1 - X0 + 240, 1.0, 0.4, 0x9a968e, O.x + (X0 + X1) / 2, 10.2, O.z + vz + 11); K.box(X1 - X0 + 240, 1.0, 0.4, 0x9a968e, O.x + (X0 + X1) / 2, 10.2, O.z + vz - 11);
       for (let x = X0 - 100; x < X1 + 120; x += 24) K.cyl(0.9, 0.9, 8.4, 0xaaa69c, O.x + x, 4.2, O.z + vz, 10);
       for (let x = X0 - 90, i = 0; x < X1 + 110; x += 13 + (i * 7) % 11, i++) K.box(4.2, 1.5, 1.8, [0xc8102e, 0xf4f2ec, 0x2a5a9a, 0x3a3c40, 0xd8b020][i % 5], O.x + x, 10.5, O.z + vz + (i % 2 ? 4 : -4)); // traffic, stuck as always
-      board([['A6', 60], ['Lelystad · Amsterdam', 30]], 6, 2.2, 60, 14, vz + 11.3, '#14499a', '#ffffff'); }
+      board([['A6', 60], ['Lelystad · Kaasterdam', 30]], 6, 2.2, 60, 14, vz + 11.3, '#14499a', '#ffffff'); }
     for (const tx of [-60, 40, 150, 260]) { K.cyl(0.6, 1.0, 34, 0xf4f4f0, O.x + tx, 17, O.z - 130, 10); K.box(1.2, 1.2, 2.6, 0xf4f4f0, O.x + tx, 34, O.z - 130); for (let a = 0; a < 3; a++) K.box(0.6, 15, 0.2, 0xf4f4f0, O.x + tx + Math.sin(a * 2.09) * 7.5, 34 + Math.cos(a * 2.09) * 7.5, O.z - 128.6, 0, 0, -a * 2.09); }
     // lamps, a row of young trees that never grew, the oprit
     for (let x = 4; x < X1; x += 22) deps.lamp(O.x + x, O.z - 6.8, K);
     for (let x = 8; x < X1; x += 9) if (Math.abs(x - POL.hal.x) > POL.hal.w / 2 + 4 && Math.abs(x - 26) > 10 && Math.abs(x - 166) > 10) deps.tree(O.x + x, O.z + 7.4, 0.55, K);
-    { const x = POL.oprit.x - 12, z = 6.6; board([['A6  oprit ↑', 74], ['Amsterdam · Kipkruidenkwartier', 30]], 2.8, 1.1, x, 2.8, z, '#14499a', '#ffffff', -Math.PI / 2 - 0.17); K.box(0.04, 1.1, 2.8, 0x8a8e94, O.x + x + 0.05, 2.8, O.z + z, -0.17); K.cyl(0.06, 0.06, 3.3, 0x8a8e94, O.x + x + 0.12, 1.65, O.z + z, 6); } // (at the kerb, facing who drives up)
+    { const x = POL.oprit.x - 12, z = 6.6; board([['A6  oprit ↑', 74], ['Kaasterdam · Kipkruidenkwartier', 30]], 2.8, 1.1, x, 2.8, z, '#14499a', '#ffffff', -Math.PI / 2 - 0.17); K.box(0.04, 1.1, 2.8, 0x8a8e94, O.x + x + 0.05, 2.8, O.z + z, -0.17); K.cyl(0.06, 0.06, 3.3, 0x8a8e94, O.x + x + 0.12, 1.65, O.z + z, 6); } // (at the kerb, facing who drives up)
     deps.halte().place(g, { x: O.x + POL.oprit.x, z: O.z + POL.oprit.z + 0.9, dir: 1, len: 10, kerb: 4.4 });
     for (const [x, z, r] of [[60, -9, 0], [70, -9, 0], [194, -9, Math.PI], [30, -22, 0.4]]) deps.car(O.x + x, O.z + z, null, r, true);
     { const km = K.build(); if (km) { km.castShadow = !low; g.add(km); tileMesh(THREE, km, 32); } } // in 32 m tiles, as the towns: one 470 m kit was drawn whole into every shadow redraw (35k triangles, gameplay audit F2)

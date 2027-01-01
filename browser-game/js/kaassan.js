@@ -649,7 +649,7 @@ export function createKaassan(deps) {
       ['Moos de slijper', 'A brilliant has fifty-seven facets. I put them on one by one, with this dop. Two days for one carat. Two weeks for the Kaasster in the hall.'],
       ['Moos de slijper', 'The four C\'s: carat, colour, clarity, cut. At Kaassan there is a fifth: cheese. Old Kaassan was a cheese trader. He cut his first stone like a wedge of Gouda, for a joke. Now it is the house cut: the Kaasslijpsel.'],
       ['Eddy Jr.', 'And the tour ends... in the shop?'],
-      ['Moos de slijper', 'Every tour in Amsterdam ends in the shop, jongen. Ours gives you five percent for listening. Today only. Bram knows.'],
+      ['Moos de slijper', 'Every tour in Kaasterdam ends in the shop, jongen. Ours gives you five percent for listening. Today only. Bram knows.'],
     ], () => { s.tour = d; s.tours++; if (deps.addRep) deps.addRep(5); if (deps.kadeRep) deps.kadeRep(1, 'took the Kaassan tour'); deps.save(); deps.toast('RONDLEIDING', 'Free tour done: +5 rep and <b>5% off</b> in the showroom for the rest of today.', 4); });
   }
   // ---- the close look (js/kaassanview.js): the assistant brings the piece to a tray, the camera comes down to it

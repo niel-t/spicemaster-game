@@ -81,7 +81,7 @@ export const INTROS = {
   sauzenbuurt: { crew: 'lampas', boss: 'Mayo-Mo', role: 'Waters the sauce down and sells it as "light".',
     inside: 'Het Dunne Sausje. Four dilution kettles in the back. The workers in blue caps are just doing their job.',
     stake: 'Kick the kettles over and every snackbar in the street buys real sauce again. Yours.',
-    call: [[S, 'Mayo-Mo cuts the sauce with tap water and sells it to half of Amsterdam-Kaas.'], [E, 'That\'s a crime.'], [S, 'It\'s the crime. Tip the four kettles. Leave the blue caps alone, they don\'t fight.']] },
+    call: [[S, 'Mayo-Mo cuts the sauce with tap water and sells it to half of Kaasterdam.'], [E, 'That\'s a crime.'], [S, 'It\'s the crime. Tip the four kettles. Leave the blue caps alone, they don\'t fight.']] },
   knoflooksteeg: { crew: 'lampas', boss: 'De Kaartgever', role: 'Deals cards, deals spice, never folds.',
     inside: 'De Knoflookbol and three dens down a dark alley. Gunfire carries back here: go quiet and the other dens won\'t hear.',
     stake: 'The alley card games and the garlic trade that runs through them.',

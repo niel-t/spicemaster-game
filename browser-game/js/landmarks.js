@@ -24,7 +24,7 @@ export const LANDMARKS = {
   westerkerk: { name: 'Westerkruidkerk', real: 'Westerkerk', blurb: 'Built 1631. Rembrandt is buried here somewhere, nobody knows exactly where. The crown on the tower was a gift from an emperor who wanted his spice cut.' },
   haringpoort: { name: 'Haringpoort', real: 'Haarlemmerpoort', blurb: 'The old city gate to the west. Herring came in, tax went out. Now a gate to nowhere with flats inside.' },
   noordermarkt: { name: 'Noorderkruidmarkt', real: 'Noordermarkt', blurb: 'Saturday: organic market. Monday: flea market. Every day: someone selling “artisanal” paprika at four times Eddy’s price.' },
-  krul: { name: 'De Krul', real: 'a plaskrul', blurb: 'The green curly urinal of Amsterdam. One person at a time, no roof, no shame. Free since 1870.' },
+  krul: { name: 'De Krul', real: 'a plaskrul', blurb: 'The green curly urinal of Kaasterdam. One person at a time, no roof, no shame. Free since 1870.' },
   centraal: { wide: true, name: 'Centraal Frietstation', real: 'Centraal Station', blurb: 'Two towers: one tells the time, the other the wind. Trains to everywhere, frites to everyone. The Lampas run the snack bar on platform 2.' },
   paleis: { wide: true, name: 'Paleis op de Damp', real: 'Paleis op de Dam', blurb: 'Once the city hall, now the palace. The weathervane is a ship full of spice. The knee-high stone on the rotonde is the Nationaal Frietmonument. It used to be eight metres tall, until drivers kept missing the cyclists behind it.' },
   munt: { name: 'Frietmunttoren', real: 'Munttoren', blurb: 'They minted coins here in 1673. Now it mints selfies. The carillon plays the Lampas jingle at noon.' },
@@ -35,8 +35,8 @@ export const LANDMARKS = {
   scheepvaart: { name: 'Kruidvaartmuseum', real: 'Het Scheepvaartmuseum', blurb: 'Kaasland got rich on spice ships. The replica in the dock is De Kaneel: three masts, forty cannons, zero paperwork.' },
   gooyer: { name: 'Molen De Gierige', real: 'Molen De Gooyer', blurb: 'The tallest wooden mill in the country, next to a brewery. Grinds pepper on Tuesdays, beer the rest of the week.' },
   gashouder: { wide: true, name: 'Westershishafabriek', real: 'Westergasfabriek', blurb: 'The old gasworks: the gas went, the shisha came. The round gasholder is a concert hall, the chimney a lookout for the Paravim.' },
-  hetschip: { wide: true, name: 'Het Woestijnschip', real: 'Het Schip', blurb: 'Amsterdamse School: brick that waves, windows that dance and a tower that has no purpose at all. The ship of the desert, says Ras al Gara.' },
-  moskee: { wide: true, name: 'Moskee Al-Nour', real: 'the Westermoskee', blurb: 'Amsterdam brick, a dome and two minarets, built by Dutch masons from the neighbourhood. On Friday at noon the whole street goes quiet, and after the prayer every shoarma zaak on the Lange straat is full. Visitors are welcome between prayers: shoes off at the door, tea in the courtyard.' },
+  hetschip: { wide: true, name: 'Het Woestijnschip', real: 'Het Schip', blurb: 'Kaasterdamse School: brick that waves, windows that dance and a tower that has no purpose at all. The ship of the desert, says Ras al Gara.' },
+  moskee: { wide: true, name: 'Moskee Al-Nour', real: 'the Westermoskee', blurb: 'Kaasterdam brick, a dome and two minarets, built by Dutch masons from the neighbourhood. On Friday at noon the whole street goes quiet, and after the prayer every shoarma zaak on the Lange straat is full. Visitors are welcome between prayers: shoes off at the door, tea in the courtyard.' },
   dadelmarkt: { name: 'Ten Dadelmarkt', real: 'Ten Katemarkt', blurb: 'Dates, nuts, olives, fabric, phone cases. Haggle hard: the first price is for tourists from Hipsterheuvel.' },
   brouwerij: { wide: true, name: 'Brouwerij Heinekaas', real: 'the old Heineken brewery', blurb: 'The old brewery, now an “experience”. You pay twenty-five guilders to watch a kettle and get two small beers.' },
   rijks: { wide: true, name: 'Rijkskruidmuseum', real: 'Rijksmuseum', opa: true, /* false: Eddy took him home (js/kraak.js, js/main.js hangClock) */ get blurb() { return this.opa ? 'The Nachtwacht hangs inside, and a painting of Eddy’s great-great-grandfather selling cumin. You can cycle right through the middle.' : 'The Nachtwacht hangs inside, and next to it a nail with a little sign: "on loan". You can cycle right through the middle.'; } },
@@ -44,7 +44,7 @@ export const LANDMARKS = {
   binnenhof: { wide: true, name: 'Het Binnenhof', real: 'Binnenhof and Hofvijver', blurb: 'Eight hundred years of meetings behind one pond. The little tower is where the minister-president thinks. The light is always on. Nobody has ever seen anyone think in there.' },
   vrede: { wide: true, name: 'Kruidvredespaleis', real: 'Vredespaleis', blurb: 'Where countries come to settle who had the recipe first. The case of the Two Knoflooksauzen has been running since 1913.' },
   desindes: { name: 'Hotel Des Kruides', real: 'Hotel Des Indes', blurb: 'Lobbyists sleep here, spies used to. High tea is W 95 and comes with one very small sandwich. De Nette Heeren have a table by the window that is never free.' },
-  letters: { name: 'I KAASTERDAM', real: 'the I amsterdam letters', blurb: 'Climb on them for a photo. Everybody does. Then go home and tell people you saw Kaasland.' },
+  letters: { name: 'I KAASTERDAM', real: 'the big letters', blurb: 'Climb on them for a photo. Everybody does. Then go home and tell people you saw Kaasland.' },
 };
 // which landmark stands at which rotonde, west to east. Phones have one fewer dwarsstraat in a district, so they get the first two.
 export const WIJK_LANDMARKS = {

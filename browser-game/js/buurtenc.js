@@ -84,7 +84,7 @@ export const buurtEnc = (L) => {
       { rep: 4, say: ['(He hands over the jar with both hands, crying a little.) Feed him on Sundays. Talk to him. Send me photos. Not too many. Some.'] },
       { rep: 1, say: ['A warehouse is just a very big kitchen, man. (He walks off holding Brian against his chest.)'] }] },
     // ---------------------------------------------------------------- Oude Kaaswijk
-    { id: 'a-orgel', at: ['lampas'], w: 5, look: A.orgel, who: 'Gerrit, organ man', line: '(The draaiorgel plays "Aan de Amsterdamse grachten". He rattles his copper cup in rhythm, right under your nose.) Eén muntje voor de kunst, jongen. One coin for the art.', opts: ['Rattle W 5 into the cup', 'Request "Bloed, zweet en tranen" (W 15)', 'Walk on'], res: [
+    { id: 'a-orgel', at: ['lampas'], w: 5, look: A.orgel, who: 'Gerrit, organ man', line: '(The draaiorgel plays "Aan de Kaasterdamse grachten". He rattles his copper cup in rhythm, right under your nose.) Eén muntje voor de kunst, jongen. One coin for the art.', opts: ['Rattle W 5 into the cup', 'Request "Bloed, zweet en tranen" (W 15)', 'Walk on'], res: [
       { money: -5, rep: 2, say: ['(Rattle rattle.) Dank je! My grandfather played this organ for your grandfather. He didn\'t tip either. You are better.'] },
       { money: -15, rep: 4, say: ['(The organ plays Hazes. A tourist cries. A Lampas boy across the plein sings along without noticing.)', 'Every time. Every time, jongen.'] },
       { say: ['(The cup follows you three metres down the street, rattling sadly.)'] }] },
@@ -92,7 +92,7 @@ export const buurtEnc = (L) => {
       { rep: 2, say: ['(It crunches. It bites back. Your eyes water.)', 'E: That is... strong.', 'Two years in the cellar, meneer. Like my brother-in-law.'] },
       { money: -25, rep: 4, say: ['A wheel! A man of taste. (He rolls it to you like a tyre.) Do not put it in the fridge. If anybody puts it in the fridge, I hear about it.'] }] },
     { id: 'a-haring', at: ['lampas'], w: 4, look: A.opa, who: 'A man at the haringkar', line: 'Hollandse Nieuwe, jongen. Look how I eat him: by the tail, head back, like a gull. Onions? Pickles? Or are you one of those broodje people?', opts: ['Eat one by the tail (W 4)', '"Broodje, please."'], res: [
-      { money: -4, rep: 3, say: ['(You eat it by the tail. Half the plein applauds. A tourist takes a photo.)', 'A real Amsterdammer. My heart is warm. My hands are fishy.'] },
+      { money: -4, rep: 3, say: ['(You eat it by the tail. Half the plein applauds. A tourist takes a photo.)', 'A real Kaasterdammer. My heart is warm. My hands are fishy.'] },
       { rep: 1, say: ['Broodje. (He looks at the sky.) My father would have walked away. I will stay. I am modern.'] }] },
     { id: 'a-fietstoerist', at: ['lampas'], w: 3, look: A.kids, who: 'A tourist on a rental bike', line: '(Wobbling, in the tram lane, phone in one hand.) EXCUSE ME! Is this the bike road? Why is everybody ringing at me? Why is the tram ringing at me?', opts: ['Steer him onto the fietspad', '"Keep going, you\'re doing great."'], res: [
       { rep: 3, say: ['(You guide him onto the red tarmac. Six locals nod at you. One says "eindelijk".)', 'Thank you! Your city is very beautiful and very aggressive!'] },
