@@ -410,11 +410,25 @@ export function prepModel(look) {
 }
 const meshKey = (cfg) => P.MESHQ.k + JSON.stringify(cfg.B); // (the fine and the light mesh of the same build are two)
 function meshesOf(cfg) { const key = meshKey(cfg); let geos = geoCache.get(key); if (!geos) { geos = [geometry(P.buildBody(cfg.B)), geometry(P.buildHead(cfg.B))]; geoCache.set(key, geos); } return geos; }
-// the same person on the light mesh (about a quarter of the triangles) or back on the fine one: paint, bones and pose stay (js/markt.js, the stallholders)
+// the same person on the light mesh (about a quarter of the triangles) or back on the fine one: paint, bones and pose stay
 export function lightMesh(p, on) {
-  const q = p && p.userData.ps2, md = q && q.md; if (!md || !md.done || P.MESHQ.k < 2 || !!md.light === !!on) return;
+  const q = p && p.userData.ps2, md = q && q.md; if (!md || !md.done || md.k < 2 || P.MESHQ.k < 2 || !!md.light === !!on) return;
   const k = P.MESHQ.k; if (on) P.MESHQ.k = 1;
   try { meshesOf(md.cfg).forEach((g, i) => { md.meshes[i].geometry = g; }); md.light = !!on; } finally { P.MESHQ.k = k; }
+}
+// Who is drawn light: outside the raids, everyone more than a few metres from Eddy, unless the camera is close to them (a
+// conversation or a close-up shot keeps the fine mesh). Ten passers-by were half the street's triangles and two thirds of its
+// shadow's, the ones just out of view included. main.js sets the spot every frame; null: everybody fine.
+const LOD = { at: null, near: 2.5, far: 3.1, cam: 9, built: false };
+export function lodAround(pos) { LOD.at = pos; }
+function pickMesh(p, camera) {
+  const md = p.userData.ps2.md; if (md.k < 2 || md.look.glam) return;
+  if (!LOD.at || !camera) { if (md.light) lightMesh(p, false); return; }
+  const e = p.userData.body.matrixWorld.elements, c = camera.matrixWorld.elements, d = Math.hypot(e[12] - LOD.at.x, e[14] - LOD.at.z);
+  const cam = Math.hypot(e[12] - c[12], e[13] + 1 - c[13], e[14] - c[14]), lim = md.light ? LOD.cam : LOD.cam + 1;
+  const want = cam > lim && d > (md.light ? LOD.near : LOD.far); if (want === !!md.light) return;
+  if (want && !md.lit) { if (LOD.built) return; LOD.built = true; md.lit = true; } // a first light mesh may have to be built: one a frame, or a full street did them all in the same one
+  lightMesh(p, want);
 }
 // the paint and the mesh of a character, 20-40 ms of work: in one go, or a piece a frame (js/hoekhuis.js, the neighbours)
 export function finishModel(md) { const w = finishing(md); while (!w.next().done); return md; }
@@ -449,7 +463,7 @@ export function* finishing(md) {
     m.customDepthMaterial = SKIN_DEPTH; // own shadow-depth material: sharing three's one with the static world made it swap shader variants at every character (~70 a frame)
     md.body.add(m); md.mats.push(mat); md.meshes.push(m);
   });
-  md.done = true;
+  md.done = true; md.k = P.MESHQ.k;
   stats.built++; stats.ms += performance.now() - t0;
 }
 export function buildModel(look) { return finishModel(prepModel(look)); }
@@ -747,13 +761,14 @@ export function syncCharacters(camera) {
   const now = performance.now();
   // finish queued extras within a small time budget per frame (always at least one)
   for (let n = 0; queue.length && (n === 0 || performance.now() - now < 6); n++) finishModel(queue.shift());
-  stats.queued = queue.length;
+  stats.queued = queue.length; LOD.built = false;
   if (bloodQ.length) paintBlood(bloodQ.shift());
   if (camera) { pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pv); }
   for (const p of live) {
     if (!visibleInScene(p)) { const q = p.userData.ps2; if (++q.away > 600 && !inScene(p)) live.delete(p); continue; }
     p.userData.ps2.away = 0;
     if (!p.userData.ps2.md.done) continue;
+    pickMesh(p, camera); // before the frustum check: who is off screen still casts a shadow
     if (camera) { ball.copy(SPHERE).applyMatrix4(p.userData.body.matrixWorld); if (!frustum.intersectsSphere(ball)) continue; } // off screen: keep the last pose
     { const rg = p.userData.rag, q = p.userData.ps2; // a dead body that has stopped moving keeps its last pose (perf audit: corpses were re-posed every frame); a hit un-settles it
       if (rg && rg.dead && rg.settled) { if ((q.still = (q.still || 0) + 1) > 2) continue; } else q.still = 0; }

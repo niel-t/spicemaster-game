@@ -23,7 +23,7 @@ import { createAeroWorld } from './aeroworld.js'; // the Aero setting's 3D look:
 import { bindAudio, horn as carHorn, crash as carCrash2 } from './carsound.js'; // real car horns and crash sounds
 import { bindEngines, engines, engineFor } from './enginesound.js'; // the van's five-cylinder diesel and every car's engine (2026-12-07)
 import { makeBikeModel, createFiets, BIKE_PAINT } from './bikes.js'; // Dutch street bikes + Eddy's own omafiets to ride
-import { makePS2Person, ps2Animate, installCharacters, lookFromPerson, LOOKS, stats as charStats, repaint } from './characters.js';
+import { makePS2Person, ps2Animate, installCharacters, lookFromPerson, LOOKS, stats as charStats, repaint, lodAround } from './characters.js';
 import { createWoning } from './woning.js'; // Eddy's homes, furniture, morning visitors, knacks and outfits (from Neon Vice, in spice colours)
 import { makeOofmobiel, makeKangoo, makeCar, setLivery, MODERN_CARS, vanLodChase } from './vehicles.js';
 import { makeSloep, makeTourBoat, makeArk, makeBarge, rockBoat, PAL } from './boats.js'; // canal boats: sloep, rondvaartboot, woonark, tjalk
@@ -4628,6 +4628,7 @@ function tick(ts) {
     }
   }
   skipHiddenMatrices();
+  lodAround(mOn || state.step === 'title' ? null : player.position); // who is further off gets the light body mesh (js/characters.js)
   // the painted city covers the street on the title screen: keep the 3D scene warm with an occasional frame
   if (lucht) { lucht.update(camera, dt); lucht.mesh.rotation.y = sunYaw; } sunYaw *= Math.exp(-dt / 45); // (js/naad.js) a sun turned with the network drifts back over a minute
   if (!warmHold && !(state.step === 'title' && titleCity && titleCity.ready && (++titleSkip % 20))) { rootCull.begin(); post.sun = sun.intensity; try { post.render(scene, camera); } finally { rootCull.end(); } } // off-screen roots skip the render (js/rootcull.js)
