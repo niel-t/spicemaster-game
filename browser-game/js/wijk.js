@@ -86,7 +86,7 @@ export function createWijk(deps) {
     for (let x = 14; x < 200; x += 2.9) for (const z of [9.5, 20]) K.box(0.08, 0.01, 4.6, WH, O.x + x, 0.03, O.z + z); // the car park
     // the two bays that matter, painted on the tarmac
     for (const [p, col] of [[AIR.pick, 0xffd23a], [AIR.drop, 0x3aa0ff]]) { const ar = new THREE.Mesh(new THREE.PlaneGeometry(7, 2.6), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4, depthWrite: false })); ar.rotation.x = -Math.PI / 2; ar.position.set(O.x + p.x, 0.05, O.z + p.z); g.add(ar); }
-    { const ar = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.35, depthWrite: false })); ar.rotation.x = -Math.PI / 2; ar.position.set(O.x + AIR.oprit.x, 0.05, O.z + AIR.oprit.z); g.add(ar); }
+    deps.halte().place(g, { x: O.x + AIR.oprit.x, z: O.z + AIR.oprit.z + 0.9, dir: 1, len: 10, kerb: 3.2 });
     // the terminal: a long glass hall under a white roof, yellow boards the Dutch way
     const glass = new THREE.MeshStandardMaterial({ color: 0x2a4a66, roughness: 0.12, metalness: 0.5, emissive: 0x1a3048, emissiveIntensity: 0.5 });
     { const hall = new THREE.Mesh(new THREE.BoxGeometry(188, 8.6, 14.6), glass); hall.position.set(O.x + 104, 4.3, O.z - 17); hall.castShadow = true; g.add(hall); }
@@ -99,8 +99,9 @@ export function createWijk(deps) {
       board([[nl === 'AANKOMST' ? 'Kiss & Ride · ophalen' : 'Kiss & Ride · afzetten', 50]], 3.6, 0.8, x - 9, 2.6, -6.9); K.cyl(0.05, 0.05, 2.6, 0x8a8e94, O.x + x - 9, 1.3, O.z - 6.95, 6);
     }
     board([['SCHIPTAGAT', 60]], 30, 4.2, 100, 11.6, -9.4, '#f4f4f0', '#14499a'); K.box(30.6, 0.3, 0.3, 0x8a8e94, O.x + 100, 9.45, O.z - 9.5);
-    board([['← P  Parkeren', 60], ['Aankomst · Vertrek  →', 60]], 6, 2.2, 6, 3.6, -7.2); for (const dx of [-2.6, 2.6]) K.cyl(0.07, 0.07, 3.6, 0x8a8e94, O.x + 6 + dx, 1.8, O.z - 7.26, 6);
-    board([['A4  oprit', 74], ['Kipkruidenkwartier', 42]], 5, 1.9, AIR.oprit.x - 2, 3.3, -7.2, '#14499a', '#ffffff'); K.cyl(0.07, 0.07, 3.3, 0x8a8e94, O.x + AIR.oprit.x - 2, 1.65, O.z - 7.26, 6);
+    const bord = (lines, x, z) => { board(lines, 2.8, 1.1, x, 2.8, z, '#14499a', '#ffffff', -Math.PI / 2 - 0.17); K.box(0.04, 1.1, 2.8, 0x8a8e94, O.x + x + 0.05, 2.8, O.z + z, -0.17); K.cyl(0.06, 0.06, 3.3, 0x8a8e94, O.x + x + 0.12, 1.65, O.z + z, 6); }; // at the kerb on the right, facing who drives up
+    bord([['P  Parkeren →', 60], ['← Aankomst · Vertrek', 46]], 16, 5.9);
+    bord([['A4  oprit ↑', 74], ['Kipkruidenkwartier', 42]], AIR.oprit.x - 12, 5.9);
     // the tower, and a Kaasland Air 737 nose-in behind the glass
     K.cyl(2.2, 3.0, 30, 0xe8e8e4, O.x + 176, 15, O.z - 34, 12); K.cyl(4.6, 3.4, 3.2, 0x2a4a66, O.x + 176, 31.6, O.z - 34, 12); K.cyl(5.0, 5.0, 0.5, 0xf4f4f0, O.x + 176, 33.4, O.z - 34, 12); K.cyl(0.06, 0.06, 4, 0xd8202a, O.x + 176, 35.6, O.z - 34, 5);
     for (const [px, livery] of [[70, 0x14499a], [128, 0xe8862c]]) { const pz = O.z - 44;
@@ -180,8 +181,8 @@ export function createWijk(deps) {
     // lamps, a row of young trees that never grew, the oprit
     for (let x = 4; x < X1; x += 22) deps.lamp(O.x + x, O.z - 6.8, K);
     for (let x = 8; x < X1; x += 9) if (Math.abs(x - POL.hal.x) > POL.hal.w / 2 + 4 && Math.abs(x - 26) > 10 && Math.abs(x - 166) > 10) deps.tree(O.x + x, O.z + 7.4, 0.55, K);
-    board([['A6  oprit', 74], ['Amsterdam · Kipkruidenkwartier', 30]], 5, 1.9, POL.oprit.x - 2, 3.3, -7.2, '#14499a', '#ffffff'); K.cyl(0.07, 0.07, 3.3, 0x8a8e94, O.x + POL.oprit.x - 2, 1.65, O.z - 7.26, 6);
-    { const ar = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.35, depthWrite: false })); ar.rotation.x = -Math.PI / 2; ar.position.set(O.x + POL.oprit.x, 0.05, O.z + POL.oprit.z); g.add(ar); }
+    { const x = POL.oprit.x - 12, z = 6.6; board([['A6  oprit ↑', 74], ['Amsterdam · Kipkruidenkwartier', 30]], 2.8, 1.1, x, 2.8, z, '#14499a', '#ffffff', -Math.PI / 2 - 0.17); K.box(0.04, 1.1, 2.8, 0x8a8e94, O.x + x + 0.05, 2.8, O.z + z, -0.17); K.cyl(0.06, 0.06, 3.3, 0x8a8e94, O.x + x + 0.12, 1.65, O.z + z, 6); } // (at the kerb, facing who drives up)
+    deps.halte().place(g, { x: O.x + POL.oprit.x, z: O.z + POL.oprit.z + 0.9, dir: 1, len: 10, kerb: 4.4 });
     for (const [x, z, r] of [[60, -9, 0], [70, -9, 0], [194, -9, Math.PI], [30, -22, 0.4]]) deps.car(O.x + x, O.z + z, null, r, true);
     { const km = K.build(); if (km) { km.castShadow = !low; g.add(km); tileMesh(THREE, km, 32); } } // in 32 m tiles, as the towns: one 470 m kit was drawn whole into every shadow redraw (35k triangles, gameplay audit F2)
     scene.add(g);
@@ -196,7 +197,7 @@ export function createWijk(deps) {
     if (Math.abs(veh.B.x - (T.O.x + P.x)) < 4.2 && Math.abs(veh.B.z - (T.O.z + P.z)) < 2.2 && Math.abs(veh.B.v) < 1.6) {
       veh.B.v = 0;
       if (J.kind === 'pickup') { J.aboard = true; if (T.fig) T.fig.visible = false; if (T.luggage) T.luggage.visible = false; deps.beep(660, 0.1, 'triangle', 0.05); if (J.onAboard) J.onAboard();
-        deps.dialogue(J.lines || [[J.who, 'There you are.']], () => { deps.route(T.O.x + AIR.oprit.x, T.O.z + AIR.oprit.z, 'A4 oprit'); deps.toast(`${J.who.toUpperCase()} IS IN`, 'Suitcases in the back. The A4 oprit is at the end of the forecourt: drive on to the yellow patch.', 5); }); }
+        deps.dialogue(J.lines || [[J.who, 'There you are.']], () => { deps.route(T.O.x + AIR.oprit.x, T.O.z + AIR.oprit.z, 'A4 oprit'); deps.toast(`${J.who.toUpperCase()} IS IN`, 'Suitcases in the back. The A4 oprit is at the end of the forecourt: drive on to Mo\'s halte, the blue sign.', 5); }); }
       else { J.done = true; deps.beep(523, 0.12, 'triangle', 0.05); deps.dialogue(J.lines || [[J.who, 'This is me. Vertrek. Do not wait, I hate goodbyes.']], () => { deps.route(null); deps.toast(`${J.who.toUpperCase()} IS OFF`, 'Through the sliding doors and gone. The A4 oprit is at the end of the forecourt.', 4.5); if (J.onDone) J.onDone(); }); }
     }
   }
@@ -217,7 +218,7 @@ export function createWijk(deps) {
     const M = gridOf(key), { SZ, RW, PV, HZ, DW, tram: TR } = M, eN = (zs) => zs + M.bay; t.M = M; // eN: the north edge of the lanes, where the parking bays end
     const HF = key === 'haag' ? HOF : null, taller = W.old === 'haags' ? 1.4 : 0; /* the parliament stands on the north side of the first street; Den Haag builds a storey higher */
     const RECT = { x0: -5.6, x1: XE + 5.6, z0: SZ[0] - RW - PV + 0.4, z1: SZ[SZ.length - 1] + RW + PV - 0.4 }; t.XS = XS; const COAST = KUST[key] || null; if (COAST) RECT.z1 = COAST.end; // (the seaside of Den Kaas: js/kaasveningen.js)
-    t.rect = { ...RECT, x0: XG - 8, ...(XS.length > 2 ? { z0: HF ? HF.court[2] : SA - RW - PV - 9.3 } : {}) }; t.vanAt = { x: XS[0] + KR.be + KR.bay / 2, z: SA + (M.bay - RW) / 2, w: true }; t.driveAt = { x: XS[0] - 9, z: SA + M.lanes[1] }; t.oprit = { x: XG + 18, z: SA - 3.5 }; t.seam = { x: O.x + XG, z: O.z + SA, h: Math.PI / 2 }; /* (2026-12-09) the yellow patch is in the neck now: stop on it to pick where to go, or just drive on out */ /* (2026-12-07) the way out is the way in: the stadsroute to the A10 leaves from the west end (js/stadsplan.js, js/ringweg.js) */ t.lines = SZ.map((zs, i) => ({ x0: -4, x1: XE + 4, cx0: i ? 0 : -4, cx1: XE, lanes: M.lanes.map((q) => zs + q), walks: [zs - RW - 1.3, zs + RW + 1.5] }));
+    t.rect = { ...RECT, x0: XG - 8, ...(XS.length > 2 ? { z0: HF ? HF.court[2] : SA - RW - PV - 9.3 } : {}) }; t.vanAt = { x: XS[0] + KR.be + KR.bay / 2, z: SA + (M.bay - RW) / 2, w: true }; t.driveAt = { x: XS[0] - 9, z: SA + M.lanes[1] }; t.oprit = { x: XG + 18, z: SA - 3.5 }; t.seam = { x: O.x + XG, z: O.z + SA, h: Math.PI / 2 }; /* (2026-12-09) the halte (js/halte.js) is in the neck: stop at it to pick where to go, or just drive on out */ /* (2026-12-07) the way out is the way in: the stadsroute to the A10 leaves from the west end (js/stadsplan.js, js/ringweg.js) */ t.lines = SZ.map((zs, i) => ({ x0: -4, x1: XE + 4, cx0: i ? 0 : -4, cx1: XE, lanes: M.lanes.map((q) => zs + q), walks: [zs - RW - 1.3, zs + RW + 1.5] }));
     const g = new THREE.Group(), K = deps.kit(), WH = 0xf4f2ec, X0 = XS[0] - 6, X1 = XE + 6, L = X1 - X0, ZN = SZ[SZ.length - 1];
     const cdeps = { THREE, scene, kit: deps.kit, low, solid: deps.solid, lam: deps.lam, signTex: deps.signTex }; // (js/cultuur.js)
     // the dwarsstraten that run north into the first street end at a rotonde, with a plein and a landmark behind it
@@ -437,11 +438,10 @@ export function createWijk(deps) {
       const km = K3.build(), tm = T3.build(); if (km) { km.castShadow = !low; scene.add(km); } if (tm) { tm.castShadow = !low; scene.add(tm); } }
     // the ends of the district: a wall of houses, the afrit in the west and the oprit in the east
     for (const [x, f] of [[X0 - 4.5, Math.PI / 2], [X1 + 4.5, -Math.PI / 2]]) { let z = SA - HZ - 4.5, k = 0; for (const w of deps.spanWidths(COAST ? ZN - SA + HZ + 4.5 + RW + PV : ZN - SA + 2 * HZ + 9, W.seed + 2)) { if (!(x < 0 && z < SA + RW + PV + 2 && z + w > SA - RW - PV - 2)) deps.house(O.x + x, O.z + z + w / 2, w, 9, 9.5 + (k % 3) + taller, f, k + W.seed, null, { ...opt(k), simple: true, fade: true }); /* fade: the chase cam goes into these at the ends of the streets (playtest 2026-12-14 C2) */ z += w; k++; } } // (the west end stays open where the first street runs out to the stadsroute)
-    { const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.3), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  Kipkruidenkwartier`, size: 34 }, { t: 'stap in de Oofmobiel', size: 22 }], '#14499a', '#ffffff', 512, 196) })); sg.position.set(O.x + XS[0] + 7.5, 3.2, O.z + SA + RW + 1.2); scene.add(sg);
-      const pole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), deps.lam({ color: 0x8a8e94 })); pole.position.set(O.x + XS[0] + 7.5, 1.3, O.z + SA + RW + 1.14); scene.add(pole);
-      const s2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  oprit`, size: 44 }, { t: 'alle richtingen · rij hier de wijk uit', size: 20 }], '#14499a', '#ffffff', 512, 184) })); s2.position.set(O.x + XS[0] + 1.5, 3.4, O.z + SA - RW - 1.6); scene.add(s2);
-      const p2 = pole.clone(); p2.position.set(O.x + XS[0] + 1.5, 1.3, O.z + SA - RW - 1.66); scene.add(p2);
-      const ar = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.35, depthWrite: false })); ar.rotation.x = -Math.PI / 2; ar.position.set(O.x + t.oprit.x, 0.05, O.z + t.oprit.z); scene.add(ar); }
+    // the way out: at the kerb on the right, facing whoever drives to it (2027-01-01, Tristan: "signs should always be pointed towards the road and not against the building"; it hung along the facade)
+    { const wx = -12, hw = NECK + (RW - NECK) * (wx - XG) / (X0 - XG), sz = O.z + SA - hw - 1.7, grey = deps.lam({ color: 0x8a8e94 }), s2 = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1), deps.lam({ map: deps.signTex([{ t: `${W.road || 'A10'}  oprit ↑`, size: 54 }, { t: 'alle richtingen', size: 34 }], '#14499a', '#ffffff', 512, 196) })); s2.position.set(O.x + wx + 0.1, 2.9, sz); s2.rotation.y = Math.PI / 2 - 0.17; scene.add(s2);
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1, 2.6), grey); bk.position.set(O.x + wx + 0.06, 2.9, sz); bk.rotation.y = -0.17; scene.add(bk); const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.3, 0.1), grey); p2.position.set(O.x + wx - 0.02, 1.65, sz); scene.add(p2);
+      deps.halte().place(scene, { x: O.x + t.oprit.x - 1.5, z: O.z + t.oprit.z - 1.0, dir: -1, len: 10, w: 2.4, kerb: 3.4 }); }
     // parked cars to borrow, along the north kerbs
     { let k = W.seed; for (const B of t.bays) for (const [a, b] of B.segs) for (let x = a + BAY / 2; x < b; x += BAY) { k++; if ((k * 7) % (low ? 6 : 3) !== 0 || (B.zs === SA && Math.abs(x - t.vanAt.x) < 6) /* (the Oofmobiel's own bay) */ || Object.values(t.shops || {}).some((q) => Math.abs(O.x + x - q.kerb.x) < 6.5 && Math.abs(O.z + B.zs - RW + 1 - q.kerb.z) < 2)) continue; /* (the customers' loading bays stay free) */ deps.car(O.x + x, O.z + (B.z0 + B.z1) / 2, W.cycle ? FANCY_PAINT[(k * 3 + (k >> 3)) % FANCY_PAINT.length] : null, (k % 2) * Math.PI, true, W.cycle ? FANCY_CARS[(k + (k >> 2)) % FANCY_CARS.length] : -1); } } // (De Zandwijk: every parked car is a fancy SUV or a sports car)
     if (LIGHTS.length) { const LG = new THREE.Group(); scene.add(LG); t.lights = buildLights(deps, LIGHTS.map((q) => ({ ...q, x: O.x + q.x, z: O.z + q.z })), { n: M.bay, s: RW, west: [M.bay, TR ? TR.bed[0] : M.mid], east: [TR ? TR.bed[1] : M.mid, RW], hwS: DW, stopM: STOP_M, stopS: KR.stopS }, LG); }
@@ -497,7 +497,7 @@ export function createWijk(deps) {
   }
   // JS memory (playtest 2026-12-14 M1, gameplay audit M1): a hidden town kept its JS side, ~13 MB of heap each (117 -> 160 MB over a
   // tour). Only the last town left stays built (home and back, or the next district and back, build nothing); older ones are dropped
-  // and built again on the next visit, where the first visit builds them: under the PC menu of a planned trip, at the yellow patch, on the stadsroute
+  // and built again on the next visit, where the first visit builds them: under the PC menu of a planned trip, at the halte, on the stadsroute
   const KEEP = 1;
   function trim() { const hid = Object.values(towns).filter((t) => !t.vis && t !== T).sort((a, b) => (b.left || 0) - (a.left || 0)); for (const t of hid.slice(KEEP)) drop(t); }
   function drop(t) {
@@ -566,7 +566,7 @@ export function createWijk(deps) {
   }
   function placeVan(t) {
     if (!van) { van = deps.makeVan(); scene.add(van); vanSol = deps.solid(0, 0, 0, 0); veh = deps.adoptVan(van, vanSol);
-      deps.addInteract({ pos: () => van.position, r: 3.2, enabled: () => !!T && !deps.busy() && !deps.riding(), label: () => `Oofmobiel · get in (the ${T.W.road || 'A10'} ${T.W.polder || T.W.custom ? 'oprit is at the east end' : 'is the way you came in, west: drive out to go home, or stop on the yellow patch for elsewhere'})`, act: () => deps.mount(veh) }); } // (2026-11-30) no menu: drive to the oprit to leave
+      deps.addInteract({ pos: () => van.position, r: 3.2, enabled: () => !!T && !deps.busy() && !deps.riding(), label: () => `Oofmobiel · get in (the ${T.W.road || 'A10'} ${T.W.polder || T.W.custom ? 'oprit is at the east end' : 'is the way you came in, west: drive out to go home, or stop at Mo\'s halte for elsewhere'})`, act: () => deps.mount(veh) }); } // (2026-11-30) no menu: drive to the oprit to leave
     const x = t.O.x + t.vanAt.x, z = t.O.z + t.vanAt.z; van.position.set(x, 0, z); van.rotation.y = t.vanAt.w ? Math.PI : 0; van.visible = true; // nose east, down the street; in a district town in the first bay, the nose to the way out
     Object.assign(veh.B, { x, z, h: t.vanAt.w ? -Math.PI / 2 : Math.PI / 2, v: 0 });
     Object.assign(vanSol, { minx: x - 2.6, maxx: x + 2.6, minz: z - 1.05, maxz: z + 1.05, off: false });
@@ -577,12 +577,12 @@ export function createWijk(deps) {
     const aboard = T.job && T.job.aboard && !T.job.done; // with a passenger from the airport there is one way: home
     const dests = [null, ...(aboard ? [] : Object.keys(WIJKEN).filter((k) => k !== T.key && deps.isOpen(k)))];
     const snel = !!deps.snelreis; // (2026-12-07) or let Mo's chauffeur drive (js/snelreis.js, main.js snelreisFrom)
-    deps.choice(T.W.road || 'A10', `From ${T.W.name}. Where to?`, [...dests.map((k) => (k ? `${WIJKEN[k].name} (${WIJKEN[k].gang})`.replace(' (airport)', ' (airport, A4)') : 'Kipkruidenkwartier (home)')), ...(snel ? ["Snelreis · Mo's chauffeur drives"] : []), 'Stay here'], (i) => { if (i < dests.length) travel(dests[i]); else if (snel && i === dests.length) deps.snelreis(T.key, dests, (d) => travel(d, { jump: true })); });
+    deps.choice(deps.halte().NAME, `"Had enough of ${T.W.name.replace(' (airport)', '')}? Where to, boss?"`, [...dests.map((k) => (k ? `${WIJKEN[k].name} (${WIJKEN[k].gang})`.replace(' (airport)', ' (airport, A4)') : 'Kipkruidenkwartier (home)')), ...(snel ? ['Snelreis · Nico drives'] : []), 'Stay here'], (i) => { if (i < dests.length) travel(dests[i]); else if (snel && i === dests.length) deps.snelreis(T.key, dests, (d) => travel(d, { jump: true })); });
   }
   function travel(dest, x = {}) { // onto the snelweg in the Oofmobiel: to another district, or home (x.jump: snelreis, no driving)
     if (!T) return;
     if (!x.jump && T.seam && deps.seamless && deps.seamless()) { // (2026-12-09, js/naad.js) no loading card: the destination is set and Eddy drives on out to the stadsroute
-      T.dest = dest || 'home'; if (dest && !towns[dest]) setTimeout(() => { if (!towns[dest]) { ghost(dest, true); ghost(dest, false); } }, 60); /* built now, at the yellow patch, not on the afrit */ deps.route(T.seam.x - 30, T.seam.z - 3.5, `${T.W.road || 'A10'} · ${dest ? WIJKEN[dest].name : 'Kipkruidenkwartier'}`);
+      T.dest = dest || 'home'; if (dest && !towns[dest]) setTimeout(() => { if (!towns[dest]) { ghost(dest, true); ghost(dest, false); } }, 60); /* built now, at the halte, not on the afrit */ deps.route(T.seam.x - 30, T.seam.z - 3.5, `${T.W.road || 'A10'} · ${dest ? WIJKEN[dest].name : 'Kipkruidenkwartier'}`);
       deps.toast(dest ? WIJKEN[dest].name.toUpperCase() : 'NAAR HUIS', `Drive on out of ${T.W.name} the way you came in: the stadsroute takes you to the <b>${T.W.road || 'A10'}</b>, and the sat-nav takes it from there.`, 4); return; } const from = T.W.name, J = T.job && T.job.aboard && !T.job.done ? T.job : null;
     deps.fadeTo(() => { quit(); deps.trip({ from, to: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', theme: dest || (from === 'Schiptagat' ? 'air' : 'lampas'), ...(x.jump ? { jump: true } : {}), onDone: (res) => { if (J) { J.done = true; if (J.onHome) J.onHome(res); } else if (dest && res && res.arrived && !res.air) enter(dest, { drive: true, speed: res.speed }); } }); }, 0, x.jump ? null : { kicker: `${T.W.road || 'A10'} · oprit`, title: dest ? WIJKEN[dest].name : 'Kipkruidenkwartier', sub: `from ${from}`, theme: 'snelweg', art: `${T.W.road || 'A10'}|${dest ? WIJKEN[dest].name : 'Kipkruiden'}`, tips: 'drive' });
   }
@@ -610,7 +610,7 @@ export function createWijk(deps) {
       deps.toast('SCHIPTAGAT', J && J.kind === 'pickup' ? `${J.who} is at <b>Aankomst</b>. Step into the Oofmobiel, drive up the forecourt and stop on the yellow bay.` : J ? `${J.who} has a plane to catch: stop on the blue bay at <b>Vertrek</b>.` : 'Aankomst to pick people up, Vertrek to drop them off. The A4 oprit is at the far end.', 6);
       return true; }
     if (t.W.intro && !d) { deps.toast(t.W.name.toUpperCase(), t.W.intro, 5); if (deps.onEnter) deps.onEnter(t); return true; }
-    const wayOut = t.W.road ? `The way back is the way you came in: drive out west onto the <b>${t.W.road}</b> and the sat-nav takes you home (stop on the yellow patch to go somewhere else).` : 'The way back to the A10 is the way you came in: drive out west and the sat-nav takes you home (stop on the yellow patch to go somewhere else).';
+    const wayOut = t.W.road ? `The way back is the way you came in: drive out west onto the <b>${t.W.road}</b> and the sat-nav takes you home (stop at <b>Mo's halte</b> to go somewhere else).` : 'The way back to the A10 is the way you came in: drive out west and the sat-nav takes you home (stop at <b>Mo\'s halte</b> to go somewhere else).';
     deps.toast(t.W.name.toUpperCase(), d ? `${d.j.name} is down the street. Walk or drive there. ${wayOut}` : `${t.W.gang} turf. Every joint has its own door. ${wayOut}`, 5);
     return true;
   }
@@ -628,13 +628,13 @@ export function createWijk(deps) {
       wasMission = false; unline(); deps.setBounds(bounds(T)); const p = back || { x: van.position.x + 0.4, z: van.position.z + 2.4 }; back = null;
       player.position.set(p.x, 0, p.z); deps.setArea(`KAASLAND · ${T.W.name.toUpperCase()}`); deps.route(null); deps.snapCam();
     }
-    // the oprit: drive the Oofmobiel onto the yellow patch (west end of the first street in a district town; east end at Schiptagat and Almere)
+    // the oprit: stop the Oofmobiel at Mo's halte (js/halte.js; west end of the first street in a district town; east end at Schiptagat and Almere)
     if (T.W.custom) airJob(dt);
     if (skyline) { const r = deps.riding && deps.riding(), p = r && van ? van.position : player.position; skyline.userData.follow(p.x, 0, p.z, scene); }
     if (T.spins) for (const [m, v] of T.spins) m.rotation.z += v * dt;
     if (T.tick) T.tick(dt); if (T.lights) T.lights.tick(); if (T.trams) T.trams.update(dt);
-    const near = deps.riding() === veh && Math.abs(veh.B.x - (T.O.x + T.oprit.x)) < 3.2 && Math.abs(veh.B.z - (T.O.z + T.oprit.z)) < 3.2 && (!T.seam || Math.abs(veh.B.v) < 1.5); // (2026-12-09) stitched towns: only when the van stops on it (driving on out takes the stadsroute, js/naad.js)
-    if (near && !atOprit && !deps.busy()) { atOprit = true; veh.B.v = 0; snelweg(); } else if (!near) atOprit = false;
+    const near = deps.riding() === veh && (T.seam ? deps.halte().ready() : Math.abs(veh.B.x - (T.O.x + T.oprit.x)) < 3.2 && Math.abs(veh.B.z - (T.O.z + T.oprit.z)) < 3.2); // (2026-12-09) stitched towns: only when the van stops on it (driving on out takes the stadsroute, js/naad.js)
+    if (near && !atOprit && !deps.busy()) { atOprit = true; veh.B.v = 0; deps.halte().asked(); snelweg(); } else if (!near) atOprit = false;
   }
   let lineKey = null, lineOut = null; const townNow = () => T;
   const streets = (key) => { const T = key ? towns[key] : townNow(); /* key: a town drawn ahead, not entered yet (js/naad.js ghost) */ if (!T) return null; if (lineKey !== T) { lineKey = T; lineOut = T.lines.map((l, i) => ({ x0: T.O.x + l.x0, x1: T.O.x + l.x1, cx0: T.O.x + (l.cx0 ?? l.x0), cx1: T.O.x + (l.cx1 ?? l.x1), ...(T.trams ? { pass: T.M.tram.tracks.map((q, k) => q - T.M.lanes[k]), free: (a, b) => T.trams.free(i, a, b) } : {}), lanes: l.lanes.map((z) => T.O.z + z), walks: l.walks.map((z) => T.O.z + z), rings: l.rings && l.rings.map((r) => ({ x: T.O.x + r.x, z: T.O.z + r.z })), ring: RING_WIJK, lights: l.lights && { ...l.lights, list: l.lights.list.map((q) => ({ x: T.O.x + q.x, z: T.O.z + q.z })) } })); lineOut.quarter = T.key; if (T.W.polder) lineOut.cap = { cars: 3, folk: 5 }; } return lineOut; }; // (quarter: js/straatleven.js dresses the walkers for it; cap: Almere's one straight road shows the whole pool at once, 6 cars and 12 walkers, ~30k triangles: half of it, and nobody around is the point of Almere)
