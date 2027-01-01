@@ -25,6 +25,7 @@ export function dressA4(c) {
   // the limits: 100 past the split, 70 and 50 down to the gate; the town's own name board, green and yellow with its stork
   const paal = (key, s, way) => { const q = dirAt(s, way), l = KHW + 1.5, x = q.x + q.rx * l, z = q.z + q.rz * l; rond(key, x, q.y + 2.6, z, -q.hx, -q.hz); K.box(0.12, 2.6, 0.12, STEEL, x, q.y + 1.3, z); };
   paal('100', sp - 70, -1); paal('100', sp - 700, -1); paal('70', 770, -1); paal('70', 620, -1); paal('50', 128, -1); // (70 through the long bend by the dunes)
+  { const j = Math.min(r.X.sJ[1], r.X.sJ[-1]); paal('70', j - 220, 1); paal('50', j - 110, 1); } // and down again before the turn to the A10
   for (let s = 690; s > 340; s -= 32) { const q = dirAt(s, -1), o = KHW + 1.9, ox = q.x + q.rx * o, oz = q.z + q.rz * o; K.box(0.1, 1.5, 0.1, STEEL, ox, 0.75, oz); K.box(1.5, 0.62, 0.05, 0xf4f2ec, ox, 1.6, oz, q.ry + 0.35); for (const e of [-0.36, 0.12]) for (const v of [-1, 1]) K.box(0.42, 0.13, 0.07, 0xd8202a, ox + q.rx * e * 1.1, 1.6 + v * 0.13, oz + q.rz * e * 1.1, q.ry + 0.35, 0, v * 0.75); } // the red arrows on the outside of it paal('100', 150, 1); paal('100', 760, 1);
   { const q = dirAt(140, -1), l = KHW + 3, x = q.x + q.rx * l, z = q.z + q.rz * l; board([['DEN KAAS', 52], ['gemeente Den Kaas · regeringszetel', 22]], 4.2, 1.6, x, 2.7, z, -q.hx, -q.hz); for (const e of [-1.6, 1.6]) K.box(0.12, 2.2, 0.12, STEEL, x + q.rx * e, 1.1, z + q.rz * e);
     // the stork with a wheel of cheese for a baby

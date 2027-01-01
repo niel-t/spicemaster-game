@@ -591,12 +591,14 @@ export function createRingweg(deps) {
   function update0(dt, B, hooks = {}) {
     if (!R.on) return null;
     // which road is under the van, at the van's own height
-    let best = null, mine = null; UNDER.length = 0;
+    let best = null, mine = null, ring = null; UNDER.length = 0;
     for (const [ri, i0] of around(B.x, B.z)) { const r = roads[ri], q = near(r, B.x, B.z, r === R.cur && R.i != null ? R.i : i0, r === R.cur ? 14 : 8); if (Math.abs(q.y - R.y) > 1.6) continue;
       const end = !r.closed && (q.s <= 0.01 || q.s >= r.L - 0.01), inside = end ? q.q < 1.2 : Math.abs(q.d) <= q.hw;
-      if (inside) UNDER.push(r, q.s); if (r === R.cur) mine = { r, q, inside }; if (inside && (!best || Math.abs(q.d) / q.hw < Math.abs(best.q.d) / best.q.hw)) best = { r, q }; }
+      if (inside) UNDER.push(r, q.s); if (inside && r.kind === 'ring') ring = { r, q }; if (r === R.cur) mine = { r, q, inside }; if (inside && (!best || Math.abs(q.d) / q.hw < Math.abs(best.q.d) / best.q.hw)) best = { r, q }; }
     if (!mine) { const q = near(R.cur, B.x, B.z, null); mine = { r: R.cur, q, inside: Math.abs(q.d) <= q.hw && Math.abs(q.y - R.y) < 2 }; }
-    if (mine.inside) best = mine; // stay on the road you are on while it is under you
+    // stay on the road you are on while it is under you. Only in a weefvak is the blokmarkering the border: over it he is on the A10 (2027-01-01: the ramp
+    // kept him 2 m longer, so the sat-nav took a van that had merged off again with the afrit)
+    if (mine.inside) best = mine.r.weave && ring && mine.q.d < -(mine.r.LW[Math.min(mine.q.i, mine.r.LW.length - 1)] / 2 + 0.2) ? ring : mine;
     if (best) { R.cur = best.r; R.s = best.q.s; R.d = best.q.d; R.i = best.q.i; R.y = best.q.y; }
     else { // off the tarmac: the rail (or the kerb) puts the van back on the edge of its road, with a scrape
       const r = R.cur, q = mine.q, end = !r.closed && (q.s <= 0.01 || q.s >= r.L - 0.01);
@@ -696,6 +698,9 @@ export function createRingweg(deps) {
     if (r.kind === 'ring') { const V = viaOf(XT), XG = V || XT, name = V ? `keer om: afrit ${exLabel(V.e)}` : `afrit ${exLabel(T.exit)} ${exName(T.exit)}`, ramp = XG.ramps['afrit' + r.dir], p0 = at(ramp, 0), sg = near(r, p0.x, p0.z, null).s, d = ahead(r, R.s, sg);
       const toX = wrap(r.dir * (XG.s - ringS(r, R.s))); if (d < 0 && toX >= gone() && toX < 700) return { road: r, s: R.s, way: 1, dist: 0, ...P(ramp, -d + 25), next: P(ramp, -d + 45), label: name, lane: RL, to: () => ({ run: 0, road: ramp, s: -d + 45, way: 1, d: 0 }) }; // alongside the uitvoegstrook: keep pointing into it
       return { road: r, s: sg, way: 1, dist: d < -5 ? d + r.L : d, ...P(ramp, 10), next: P(ramp, 55), label: name, lane: RL, to: () => ({ run: (d < -5 ? d + r.L : d) + 4, road: ramp, s: 50, way: 1, d: 0 }) }; }
+    // (2027-01-01) the far half of a weefvak, and it is not his afrit: the A10 is still right beside him, so the way is over to it, not down the ramp
+    // and up again (whoever was a metre late merging was led off the snelweg at every knooppunt)
+    if (r.kind === 'afrit' && r.weave && r.X !== XT && viaOf(XT) !== r.X && r.L - R.s > DIV + 30) { const c = CWAY[r.dir], m = at(r, Math.min(r.L, R.s + 25)), sc = near(c, m.x, m.z, null).s; return { road: r, s: R.s, way: 1, dist: 0, ...P(c, sc, RL), next: P(c, sc + 20, RL), label: 'A10: invoegen', lane: 0, to: () => { const q = at(r, Math.min(r.L, R.s + 30)); return { run: 0, road: c, s: near(c, q.x, q.z, null).s, way: 1, d: RL }; } }; }
     if (r.kind === 'afrit') { const K = r.X.K, sJ = r.X.sJ[r.dir];
       if (r.X === XT || viaOf(XT) === r.X) { const way = (r.X === XT ? goalEnd(K) : r.X.sJ[-r.dir]) > sJ ? 1 : -1; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(K, sJ + way * 22, way * (KLANE + 0.25)), next: P(K, sJ + way * 30, way * (KLANE + 0.25)), label: `${way * r.dir > 0 ? 'rechts' : 'links'}: ${r.X === XT ? exName(T.exit) : 'over de A10, terug'}`, lane: way * r.dir * LANE / 2, slow: 9, to: () => ({ run: r.L - KHW - 3 - R.s, road: K, s: sJ + way * 13, way, d: way * KOUT }) }; }
       const op = r.X.ramps['oprit' + r.dir]; return { road: r, s: r.L, way: 1, dist: r.L - R.s, ...P(op, 14), next: P(op, 26), label: 'rechtdoor: terug de A10 op', lane: LANE / 2, slow: 9, to: () => ({ run: r.L - KHW - 3 - R.s, road: op, s: 14, way: 1, d: 0 }) }; }
@@ -717,8 +722,8 @@ export function createRingweg(deps) {
     const g = guide0(); if (!g || !R.cur) return null; const r = R.cur, way = g.way || 1, to = g.to ? g.to() : null, run = to ? Math.max(0, to.run) : Math.max(0, g.dist), want = to && to.lane != null ? to.lane : g.lane != null ? g.lane : R.d;
     // beside the lane he has to be in (the uitvoegstrook, or merging from the oprit): the arrows lie along that lane and the way over to it is
     // short. A bend drawn afresh from the van every step never got there: whoever followed the first arrows drove past his afrit (2026-12-27)
-    const flow = to && to.run <= 0 && !R.aimCar && ((r.kind === 'ring' && to.road.kind === 'afrit') || (r.kind === 'oprit' && to.road.kind === 'ring')) ? to.road : null;
-    if (flow) { const here = pos(r, R.s, R.d), q = near(flow, here[0], here[1], null), over = r.kind === 'ring' ? 26 : 42, k0 = step - (((q.s % step) + step) % step), out = []; for (let t = k0; t <= max; t += step) { const s = q.s + t; if (!flow.closed && s > flow.L - 1) break; out.push(pos(flow, s, q.d + (to.d - q.d) * ss((t + 6) / over))); } if (out.length > 3) return A.on ? out.map(([x, z, y]) => [...wOf(x, z), y]) : out; }
+    const flow = to && to.run <= 0 && !R.aimCar && ((r.kind === 'ring' && to.road.kind === 'afrit') || ((r.kind === 'oprit' || r.kind === 'afrit') && to.road.kind === 'ring')) ? to.road : null;
+    if (flow) { const here = pos(r, R.s, R.d), q = near(flow, here[0], here[1], null), over = r.kind === 'ring' ? 26 : 30, k0 = step - (((q.s % step) + step) % step), out = []; for (let t = k0; t <= max; t += step) { const s = q.s + t; if (!flow.closed && s > flow.L - 1) break; out.push(pos(flow, s, q.d + (to.d - q.d) * ss((t + 6) / over))); } if (out.length > 3) return A.on ? out.map(([x, z, y]) => [...wOf(x, z), y]) : out; }
     const LANES = r.kind === 'ring' ? [RL, RL - LANE, RL - 2 * LANE] : r.kind === 'cross' ? [way * KOUT, way * KIN] : r.kind === 'afrit' ? [0] : [want]; if (g.road === r && R.aimCar) LANES.push(want);
     let own = LANES[0]; for (const l of LANES) if (Math.abs(l - R.d) < Math.abs(own - R.d)) own = l;
     const af = r.kind === 'afrit', hold = r.kind === 'ring' ? (R.aimCar ? 90 : 500) : 150, from = af ? run - 46 : Math.max(8, run - hold), over = af ? 24 : Math.max(1, Math.min(run - from, 45 * Math.abs(want - own) / LANE)), V = []; // (an afrit: into the lane of its opstelvak where that opens)
@@ -730,13 +735,16 @@ export function createRingweg(deps) {
     return A.on ? out.map(([x, z, y]) => [...wOf(x, z), y]) : out;
   }
   const shorter = (A, B2) => (wrap(B2.s - A.s) <= C.L / 2 ? 1 : -1);
+  // (2027-01-01) towards the A10 the motorway ends in a sharp turn: the limit comes down before it, and the HUD says so in time
+  const limitAt = (r, g) => { const to = g && g.slow ? g.dist : 1e9; return to < 110 ? 50 : to < 220 ? 70 : R.s < 130 ? 50 : R.s < (r.X === A4X ? 620 : 420) ? 70 : 100; };
+  const bend = (g) => (g && g.slow && g.dist < 220 ? ' <b style="color:#ffb02a">⚠ scherpe bocht</b>' : '');
   // what the HUD says
   function hud() {
     if (!R.cur) return ''; const r = R.cur, fmt = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${d < 9.5 ? Math.max(0, Math.ceil(d)) : Math.round(d / 10) * 10} m`), tag = (e) => (e.kind === 'K' ? `<span class="an">${e.hw}</span>` : `<span class="an" style="background:#14499a">${e.id}</span>`), g = guide();
     if (r.kind === 'ring') { // (2026-12-27) the next exits one under the other: number, where it leads, how far. Your own is yellow and always there. A tap opens the map (js/rijkaart.js)
       const all = nextOn(r.dir, ringS(r, R.s), 99).filter((q) => q.d >= gone()) /* (past the uitvoegstrook it is gone) */, T = R.aimCar ? null : R.aimT || R.trip, mine = T && all.find((q) => q.X.e === T.exit), nx = all.slice(0, 3), far = mine && !nx.includes(mine); if (far) nx[2] = mine; const V = T ? viaOf(XTOf(T)) : null; // (js/kaping.js: none while the sat-nav is on the truck)
       return `<span class="an">A10</span> <b>${A10_MAX}</b><div class="xs">${nx.map((q) => { const e = q.X.e, L = (deps.leads && deps.leads(e)) || { name: exName(e), open: true }; const d = q === mine ? toAfrit(T) : q.d - q.X.ramps['afrit' + r.dir].Lr; return `<div class="${q === mine || q.X === V ? 'me' : ''}${q === mine && far ? ' far' : ''}${L.open ? '' : ' shut'}">${tag(e)}<i>${q.X === V ? 'keer hier om' : `${L.name}${L.open ? '' : ' · dicht'}`}</i><b>${d < 6 ? 'nu ↗' : fmt(d)}</b></div>`; }).join('')}</div>`; }
-    if (r.kind === 'cross') return `${r.X.e.kind === 'K' ? `<span class="an">${r.X.e.hw}</span> · <b>${r.X === A4X ? (R.s < 130 ? 50 : R.s < 620 ? 70 : 100) : r.X === A5X ? (R.s < 130 ? 50 : R.s < 420 ? 70 : 100) : 80}</b>` : `${tag(r.X.e)} ${r.X.e.street} · <b>${r.X.e.road && R.s > r.L - 250 ? 50 : 80}</b>`} · ${g ? `${g.label} ${fmt(g.dist)}` : ''}`;
+    if (r.kind === 'cross') return `${r.X.e.kind === 'K' ? `<span class="an">${r.X.e.hw}</span> · <b>${r.X === A4X || r.X === A5X ? limitAt(r, g) : 80}</b>${bend(g)}` : `${tag(r.X.e)} ${r.X.e.street} · <b>${r.X.e.road && R.s > r.L - 250 ? 50 : 80}</b>${bend(g)}`} · ${g ? `${g.label} ${fmt(g.dist)}` : ''}`;
     return `${r.name}${r.kind === 'afrit' ? ' · <b>50</b>' : ''} · ${g ? g.label : ''}`;
   }
   const tripM = (T) => ({ ring: T.units * SC, road: (EXITS.find((q) => q.e === T.from).K.L - 70) + (EXITS.find((q) => q.e === T.exit).K.L - 70) });
