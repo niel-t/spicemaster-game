@@ -19,9 +19,9 @@ const HW = Object.fromEntries(G.HIGHWAYS.map((h) => [h.id, h.pts]));
 export function leadsTo(e, open, villa) {
   if (e.kind === 'S') { const ok = !!e.road && (!!e.home || open(e.dest[0])); return { id: e.id, name: e.to || e.name, open: ok, pick: ok }; }
   const on = [], own = (k) => e.dest && e.dest.includes(k);
-  if (own('air')) on.push('Schiptagat'); if (own('haag') && open('haag')) on.push('Den Kaas'); if (own('almere') && open('almere')) on.push('Almere');
+  if (own('air')) on.push('Schiptagat'); if (own('haag') && open('haag')) on.push('Den Kaas'); if (own('bazaar') && open('bazaar')) on.push('De Bazaar'); if (own('almere') && open('almere')) on.push('Almere');
   const house = own('villa') && villa;
-  return { id: e.hw, name: on.join(' · ') || e.name.replace('Knooppunt ', 'Kp. '), open: house || (own('air') && open('air')) || on.some((n) => n !== 'Schiptagat'), pick: house || (own('haag') && open('haag')), house };
+  return { id: e.hw, name: on.join(' · ') || e.name.replace('Knooppunt ', 'Kp. '), open: house || (own('air') && open('air')) || on.some((n) => n !== 'Schiptagat'), pick: house || (own('haag') && open('haag')) || (own('bazaar') && open('bazaar')), house };
 }
 
 // each exit's label on the map: where its edge sits, in map units, and which edge (l, r: left / right middle; t: top centre), clear of the roads
@@ -64,9 +64,9 @@ body.riding.ritting #touchUI .tp[data-k=KeyM]{display:grid!important}`;
   const arcOf = (a, b, dir) => { const d = wrap(dir * (b - a)), pts = []; for (let k = 0; k < d; k += 6) pts.push(G.ringAt(a + dir * k)); pts.push(G.ringAt(b)); return pts; };
   const cut = (l, a, b) => { const i = near(l, a), j = near(l, b); return i <= j ? l.slice(i, j + 1) : l.slice(j, i + 1).reverse(); };
   function leg(key) { // key: where on the A4; without it, where this trip goes. The last stretch, off the ring: the A4 to the airport or on to Den Kaas, the A4 and the A9 to Eddy's house, the A1 and the A6 to Almere
-    const a = key ? key : rit.run.route && rit.run.route.props === 'villa' ? 'villa' : rit.run.opts.theme === 'almere' ? 'almere' : rit.run.opts.theme === 'haag' ? 'haag' : 'air';
+    const a = key ? key : rit.run.route && rit.run.route.props === 'villa' ? 'villa' : rit.run.opts.theme === 'almere' ? 'almere' : ['haag', 'bazaar'].includes(rit.run.opts.theme) ? rit.run.opts.theme : 'air';
     if (a === 'villa') return [...cut(HW.A4, HW.A4[0], HW.A9[0]), ...cut(HW.A9, HW.A9[0], G.VILLA.pin), G.VILLA.pin];
-    if (a === 'almere') return [...cut(HW.A1, HW.A1[0], HW.A6[0]), ...HW.A6]; if (a === 'haag') return HW.A4;
+    if (a === 'almere') return [...cut(HW.A1, HW.A1[0], HW.A6[0]), ...HW.A6]; if (a === 'haag') return HW.A4; if (a === 'bazaar') return HW.A5;
     return [...cut(HW.A4, HW.A4[0], [230, 762]), G.AIRPORT.pin]; }
   function where() {
     const B = rit.vehicle().B, w = rit.ring(), T = trip();
@@ -78,8 +78,8 @@ body.riding.ritting #touchUI .tp[data-k=KeyM]{display:grid!important}`;
   }
   // the way still to go: the road he is on, the ring the way he is going (or will), and the exit's own road
   function wayTo(P, T) {
-    if (P.leg) return P.leg; if (!T) return null; const E = T.exit, L = G.crossLine(E), A4 = E.gate ? leg(rit.ring() ? rit.ring().a4Key(T) : E.gate) : null; // the A4 splits: Schiptagat, Den Kaas, or the A9
-    if (A4 && P.r && P.r.kind === 'cross' && P.r.X.e === E) { const south = P.p[1] > G.A4_SPLIT[1] + 10, end = A4[A4.length - 1]; return south && A4 !== HW.A4 ? [P.p, ...cut(HW.A4, P.p, G.A4_SPLIT), ...A4.slice(near(A4, G.A4_SPLIT))] : [P.p, ...cut(A4, P.p, end)]; }
+    if (P.leg) return P.leg; if (!T) return null; const E = T.exit, L = G.crossLine(E), A4 = E.gate ? leg((rit.ring() && rit.ring().a4Key(T)) || E.gate) : null; // the A4 splits: Schiptagat, Den Kaas, or the A9
+    if (A4 && P.r && P.r.kind === 'cross' && P.r.X.e === E) { const south = E.gate === 'haag' && P.p[1] > G.A4_SPLIT[1] + 10, end = A4[A4.length - 1]; return south && A4 !== HW.A4 ? [P.p, ...cut(HW.A4, P.p, G.A4_SPLIT), ...A4.slice(near(A4, G.A4_SPLIT))] : [P.p, ...cut(A4, P.p, end)]; }
     const out = A4 ? A4.slice(near(A4, E.at)) : E.kind === 'K' ? L.slice(0, near(L, E.at) + 1).reverse() : L.slice(near(L, E.at)), last = E.kind === 'K' && !A4 ? tail(E) : [];
     if (P.r && P.r.kind === 'cross') { const X = P.r.X.e, l = G.crossLine(X); if (X === E) return [P.p, ...cut(l, P.p, E.kind === 'K' ? l[0] : l[l.length - 1]), ...last]; return [P.p, ...cut(l, P.p, X.at), ...arcOf(X.s, E.s, P.dir), ...out, ...last]; }
     if (P.via) return [P.p, ...(P.r.kind === 'afrit' ? [] : arcOf(P.s, P.via.s, P.dir)), P.via.at, ...arcOf(P.via.s, E.s, -P.dir), ...out, ...last]; // round at the next exit (js/ringweg.js viaOf)
@@ -109,7 +109,7 @@ body.riding.ritting #touchUI .tp[data-k=KeyM]{display:grid!important}`;
     if (ahead) s += chev(ahead, 1.25 * k, 30 * k, '#fff');
     if (names) for (const q of [...G.QUARTERS]) { const [x0, y0, x1, y1] = G.mapBox(q), e = G.exitFor(q), o = leads(e).open; s += `<text x="${(x0 + x1) / 2}" y="${(y0 + y1) / 2 + 5}" text-anchor="middle" font-size="${13.5 * k}" font-weight="900" font-family="Rubik,Arial" fill="${o ? PAL.ink : '#7d756a'}" stroke="#fffdf7" stroke-width="${3.6 * k}" paint-order="stroke">${esc(e.to)}</text>`; }
     if (deps.villa()) s += `<g transform="translate(${G.VILLA.pin[0]},${G.VILLA.pin[1] - 4}) scale(${1.5 * k})"><path d="M-6,1 L0,-5 L6,1 L6,6 L-6,6 Z" fill="#f2ead8" stroke="#6a2a1e" stroke-width="1.4"/><path d="M-7,1.5 L0,-5.6 L7,1.5" fill="none" stroke="#d2582e" stroke-width="2.2"/></g>`;
-    if (way) { const g = way.slice().reverse().find((p) => p[0] < G.W && p[1] < GH) || way[0], x = Math.min(G.W - 14, g[0]), y = Math.max(40, Math.min(GH - 6, g[1])); /* off the picture (Almere, Den Kaas): where the road leaves it */ s += `<g transform="translate(${x},${y}) scale(${1.15 * k})"><path d="M0,0 C-3,-8 -11,-13 -11,-22 A11,11 0 0 1 11,-22 C11,-13 3,-8 0,0Z" fill="#ea4335" stroke="#fff" stroke-width="1.6"/><circle cy="-22" r="4.2" fill="#7a1a0e"/></g>`; }
+    if (way) { const g = way.slice().reverse().find((p) => p[0] < G.W && p[0] > 0 && p[1] < GH) || way[0], x = Math.max(14, Math.min(G.W - 14, g[0])), y = Math.max(40, Math.min(GH - 6, g[1])); /* off the picture (Almere, Den Kaas): where the road leaves it */ s += `<g transform="translate(${x},${y}) scale(${1.15 * k})"><path d="M0,0 C-3,-8 -11,-13 -11,-22 A11,11 0 0 1 11,-22 C11,-13 3,-8 0,0Z" fill="#ea4335" stroke="#fff" stroke-width="1.6"/><circle cy="-22" r="4.2" fill="#7a1a0e"/></g>`; }
     { const x = Math.max(14, Math.min(G.W - 14, P.p[0])), y = Math.max(14, Math.min(GH - 14, P.p[1])); s += `<g class="van" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${1.25 * k})"><circle r="19" fill="rgba(26,115,232,.28)"/><circle r="12.5" fill="#fff" stroke="#0d3f8a" stroke-width="1"/><path transform="rotate(${(180 - P.h * 57.2958).toFixed(1)})" d="M0,-10L7.2,7.4L0,3.6L-7.2,7.4Z" fill="${PAL.you}"/></g>`; }
     s += '</svg>';
     const plate = (q) => `<i class="${q.e.kind === 'K' ? 'k' : ''}">${q.L.id}</i>`, dist = (q) => (q.d == null ? '' : q.d < 0 ? 'nu' : km(q.d)), cls = (q) => `${q.me ? 'me' : ''} ${q.L.open ? '' : 'shut'}`;

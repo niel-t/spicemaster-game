@@ -80,7 +80,9 @@ export const HIGHWAYS = [
   // (2026-12-31, Tristan: "have a highway road to it") the A4 is driven for real all the way: past the split for Schiptagat and the A9 (A4_SPLIT), through
   // the polder and the kassen of the Westkaas, round the north of Den Kaas and in at the west end of its first street (the gate, as for any quarter)
   { id: 'A4', pts: [[222, 719], [230, 756], [240, 830], [240, 896], [218, 942], [176, 970], [128, 982], [88, 982], [72.7, 985], [59.7, 993.7], [51, 1006.7], [48, 1022], [51, 1037.3], [59.7, 1050.3], [72.7, 1059], [88, 1062], [118, 1062], [147, 1062]], shields: [[250, 770], [226, 930]] },
-  { id: 'A5', pts: [[32, 320], [8, 312], [-30, 300]], shields: [[24, 292]] },
+  // (2027-01-01, Tristan: "build the Bazaar and then road from Amsterdam to Beverkaas") the A5, later the A9, driven for real to its end: over the
+  // Kaasnoordzeekanaal by the steelworks, round the north of Beverkaas and in at the west end of its street (js/a5.js dresses it, js/bazaar.js is the town)
+  { id: 'A5', pts: [[32, 320], [8, 312], [-62, 306], [-98, 282], [-134, 244], [-162, 206], [-186, 166], [-199, 136], [-199, 116], [-191, 101], [-178, 92], [-162, 88], [-138, 88]], shields: [[24, 292], [-150, 232]] },
   // the A9 (2026-12-24, Tristan: "when Eddy buys his house it's right next to the highway A9, like you take the exit and the house
   // is there"): off the A4 at Knooppunt Badkaasdorp just south of the ring, and (2026-12-25) east below the ring, past the S109 and the S108, the way
   // you drive it: from both S-roads you reach the same neighbourhood (js/badkaasdorp.js), and the house stands beside the S108.
@@ -113,7 +115,7 @@ export const RING_EXITS = [
   { id: 'S110', kind: 'S', name: 'Kipkruidenkwartier', to: NAMES.home, dest: ['home'], home: true, at: [365, 704], street: 'Eddylaan', road: [[372, 651], [400, 641], [428, 636], [444, 623], [441, 608], [428, 601.3], gate('home')] },
   { id: 'Kp. De Nieuwe Kaas', kind: 'K', hw: 'A4', name: 'Knooppunt De Nieuwe Kaas', at: [222, 719], dest: ['air', 'villa', 'haag'], gate: 'haag' }, // gate: its motorway ends at a quarter's gate, as an S-road does
   { id: 'S113', kind: 'S', name: 'Zandwijk', to: NAMES.sand, dest: ['sand'], at: [27, 470], street: 'Duinlaan', road: [[108, 463], [134, 443], gate('sand')] },
-  { id: 'Kp. Westpoort', kind: 'K', hw: 'A5', name: 'Knooppunt Westpoort', at: [32, 320] },
+  { id: 'Kp. Westpoort', kind: 'K', hw: 'A5', name: 'Knooppunt Westpoort', at: [32, 320], dest: ['bazaar'], gate: 'bazaar', lead: 'Beverkaas' }, // lead: what the boards say under the number
 ].map((e) => ({ ...e, s: ringS(e.at[0], e.at[1]) })).map((e) => ({ ...e, at: ringAt(e.s) })).sort((a, b) => a.s - b.s);
 // ---- the lines you really drive (2026-12-25, Tristan: the map and the roads "should align with the actual roads"). The map used to paint
 // straight pieces between the points above while js/ringweg.js drove a smooth line through some of them, so roads lay up to 25 map
@@ -219,6 +221,17 @@ export const DENKAAS = {
   names: [['DEN KAAS', 262, 1012, 14], ['Kaasveningen', 104, 1139, 8.5], ['Noordzee', 170, 1178, 11], ['Westkaas', 330, 890, 8.5], ['Leidsekaas', 116, 880, 8.5]],
   south: 1206, // how far south the map may pan once Den Kaas is known
 };
+// Beverkaas, up the A5 past the steelworks (js/bazaar.js): west of the painted city, drawn as vectors like Almere
+export const BEVERKAAS = {
+  land: [[-3, 20], [-40, 6], [-300, 6], [-322, 90], [-316, 420], [-3, 420]],
+  sand: [[-300, 6], [-342, 6], [-360, 90], [-352, 420], [-316, 420], [-322, 90]],
+  canal: [[-400, 196], [-210, 192], [-120, 200], [-3, 214]], // het Kaasnoordzeekanaal
+  roads: [[[-138, 88], [-58, 88]], [[-58, 88], [-58, 40]], [[-230, 60], [-199, 126]], [[-250, 130], [-199, 126]]],
+  hal: [-117, 53, 50, 27], // the market hall: x, y, w, h
+  pin: [-92, 66],
+  names: [['BEVERKAAS', -200, 46, 13], ['Kaasmuiden', -290, 176, 8.5], ['Hoogovens', -232, 148, 8.5], ['Kaasnoordzeekanaal', -84, 192, 7.5], ['Spaarnkaas', -70, 372, 8.5]],
+  west: -372, // how far west the map may pan
+};
 export function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
 export const regionOf = (x, y) => (inPoly(x, y, RIVER) ? 'water' : Object.keys(REGIONS).find((r) => inPoly(x, y, REGIONS[r])) || 'start');
 export function bboxOf(r) {
@@ -228,7 +241,7 @@ export function bboxOf(r) {
 
 // the way from the warehouse to a place. On Eddy's own street: down the Kruidenstraat. Anywhere else it is a drive: the
 // street to its east end, the Eddylaan to the A10, round the ring (ringTrip), off at the quarter's exit and down its stadsroute.
-const DRIVE_KEY = { lampas: 'lampas', nosh: 'nosh', abd: 'docks', para: 'sand', fin: 'docks', air: 'air', pijp: 'pijp', almere: 'almere', haag: 'haag' };
+const DRIVE_KEY = { lampas: 'lampas', nosh: 'nosh', abd: 'docks', para: 'sand', fin: 'docks', air: 'air', pijp: 'pijp', almere: 'almere', haag: 'haag', bazaar: 'bazaar' };
 const streetY = toMap('home', 0, 1.6)[1];
 export function route(to, region) {
   const key = DRIVE_KEY[region]; if (key) return ringRoute(to, key);

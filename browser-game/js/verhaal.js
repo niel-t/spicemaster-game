@@ -19,13 +19,15 @@
 import { RANKS } from './economy.js'; // the rank thresholds, for the act gates' progress line
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const ORDER = ['title', 'talk', 'list', 'sell', 'hire', 'map', 'batch', 'dad2', 'russian', 'free'];
+const ORDER = ['title', 'talk', 'list', 'sell', 'bazaar', 'hire', 'map', 'batch', 'dad2', 'russian', 'free'];
 const JOOP = { x: -6, z: 11.9, name: 'Ome Joop' };
 const listN = (a) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 
 export const CHAPTERS = [
+  { id: 'voorspel', n: -1, title: 'Voorspel', name: 'De laatste ronde', where: 'Kipkruidenkwartier · De Bazaar', // (2027-01-01) before the keys: Pa's machines sold, and one last round past the grills of De Bazaar (js/bazaar.js)
+    stake: 'Pa is stopping. Thirty years of shoarma machines have to go, and before you get the keys he wants to see one thing: can you get paid by somebody whose register is empty?' },
   { id: 'proloog', n: 0, title: 'Proloog', name: 'De sleutels van Pa', where: 'Kipkruidenkwartier',
-    stake: 'Pa hands you the keys to his old warehouse, full of junk, and one secret: somewhere in Kaasland is the recipe for De Gouden Mix.' },
+    stake: 'Pa hands you the keys to his old warehouse, empty at last, and one secret: somewhere in Kaasland is the recipe for De Gouden Mix.' },
   { id: 'lampas', n: 1, title: 'Hoofdstuk 1', name: 'De Lampas', where: 'Oude Kaaswijk', faction: 'Lampas', boss: 'Jan van Kaas',
     stake: 'The Lampas pushed Pa off his own streets with cheap, diluted spice. Take Oude Kaaswijk back, joint by joint, and win his old customers home.' },
   { id: 'nosh', n: 2, title: 'Hoofdstuk 2', name: 'De Noshgey Kariot', where: 'Hipsterheuvel', faction: 'Noshgey Kariot', boss: 'Goeroe Granola',
@@ -68,11 +70,19 @@ export function createVerhaal(deps) {
     return out;
   }
   function steps(ch) {
-    if (ch === 'proloog') {
-      const i = idx(), d1 = deps.D1;
+    if (ch === 'voorspel') {
+      const i = idx(), b = state.bazaar || {}, n = Math.min(3, b.pre | 0);
       return [
         { t: 'Talk to <b>Freddy Sr.</b> in the warehouse', done: i > ORDER.indexOf('talk') },
         { t: 'Sell Pa\'s old shoarma junk on <b>Kaasplaats</b>', done: i > ORDER.indexOf('sell') },
+        { t: `Repair three grills in <b>De Bazaar</b> with Pa, and get paid (${i > ORDER.indexOf('bazaar') ? 3 : n}/3)`, done: i > ORDER.indexOf('bazaar') || n >= 3 },
+        { t: 'Collect from <b>Hamdi</b>, who has forgotten you', done: i > ORDER.indexOf('bazaar') || (b.pre | 0) > 3 },
+        { t: 'Get the keys from Pa', done: i > ORDER.indexOf('bazaar') },
+      ];
+    }
+    if (ch === 'proloog') {
+      const i = idx(), d1 = deps.D1;
+      return [
         { t: state.table ? 'Hire your first <b>Naknik</b> on the PC' : 'Buy a mixing table and hire your first <b>Naknik</b>', done: !!state.table && ((state.naknik | 0) > 0 || !!state.firstSale) && i > ORDER.indexOf('hire') }, // firstSale: hired once already (a lost siege can take every Naknik; the story card fell back to the Proloog)
         { t: 'Mix the first batch and sell it to <b>Shoarma Schmatzel</b>', done: i > ORDER.indexOf('batch') },
         { t: 'Say goodbye to Pa', done: i > ORDER.indexOf('dad2') },
@@ -92,7 +102,7 @@ export function createVerhaal(deps) {
       { t: 'De Gouden Mix is yours', done: !!state.finale },
     ];
   }
-  const doneCh = (ch) => (ch === 'proloog' ? steps(ch).every((s) => s.done) : ch === 'lampas' ? !!state.act1 : ch === 'nosh' ? !!state.act2 : ch === 'abd' ? !!state.act3 : !!state.finale);
+  const doneCh = (ch) => (ch === 'voorspel' || ch === 'proloog' ? steps(ch).every((s) => s.done) : ch === 'lampas' ? !!state.act1 : ch === 'nosh' ? !!state.act2 : ch === 'abd' ? !!state.act3 : !!state.finale);
 
   // the chapter you are in and its next step
   function now() {
@@ -105,7 +115,7 @@ export function createVerhaal(deps) {
   function line(short) {
     if (state.step === 'title') return '';
     const { ch, next, end } = now();
-    const label = `<span class="vh-k">${ch.n ? `H${ch.n}` : 'Proloog'} · ${ch.name}</span>`;
+    const label = `<span class="vh-k">${ch.n > 0 ? `H${ch.n}` : ch.title} · ${ch.name}</span>`;
     if (end) return `<div class="vh-line">${label}<span>De Gouden Mix is yours. New Game+ waits at De Gouden Molen.</span></div>`;
     if (!next) return `<div class="vh-line">${label}<span>Chapter done. Drive home and see Pa.</span></div>`;
     const t = next.wait ? `${next.t} (${next.when})` : next.t;
@@ -118,7 +128,7 @@ export function createVerhaal(deps) {
     const { ch, steps: st, end } = now();
     let shown = false;
     const li = st.map((s) => { const isNext = !shown && !s.done && !s.wait; if (isNext) shown = true; return `<div class="hx-li${s.done ? ' ok' : ''}${isNext ? ' vh-nx' : ''}"${isNext && s.go ? ' data-vh="1"' : ''}><span class="d"></span><span>${s.t}${s.wait && !s.done ? ` <small>(${s.when})</small>` : ''}</span></div>`; }).join('');
-    return `<div class="vh-cardh"><span class="vh-k">${ch.n ? ch.title : 'Proloog'} · ${esc(ch.name)}</span></div>${end ? '<div class="hx-li ok"><span class="d"></span><span>De Gouden Mix is yours.</span></div>' : li}<div class="vh-more">Tab: the whole story and the side quests</div>`;
+    return `<div class="vh-cardh"><span class="vh-k">${ch.title} · ${esc(ch.name)}</span></div>${end ? '<div class="hx-li ok"><span class="d"></span><span>De Gouden Mix is yours.</span></div>' : li}<div class="vh-more">Tab: the whole story and the side quests</div>`;
   }
   // the Verhaal tab in the Overzicht: every chapter, the current one open
   function html() {
@@ -135,7 +145,7 @@ export function createVerhaal(deps) {
           h += `<div class="gl${s.done ? ' ok' : ''}${isNext ? ' vh-next' : ''}"><i></i><span>${s.t}${s.wait && !s.done ? ` <small>(${s.when})</small>` : ''}</span>${isNext && s.go ? '<button class="ovb go" data-vhgo="1">Wijs de weg</button>' : ''}</div>`;
         }
       } else if (done) h += `<div class="vh-sum">${c.boss ? `${esc(c.boss)} is beaten.` : 'Done.'}</div>`;
-      else h += `<div class="vh-sum">Opens after ${esc(CHAPTERS[c.n - 1].name)}.</div>`;
+      else h += `<div class="vh-sum">Opens after ${esc(CHAPTERS[CHAPTERS.indexOf(c) - 1].name)}.</div>`;
       h += '</div>';
     }
     return h;
@@ -225,7 +235,7 @@ export function createVerhaal(deps) {
     if (sceneQ.length) { const q = sceneQ.shift(); deps.dialogue(q.lines, q.then); return; } // a chapter's closing scene comes before the next card
     const v = V(); if (!v.settled) { settle(); v.settled = true; }
     const { ch, end } = now();
-    if (end || ch.id === 'proloog' || v.seen[ch.id]) return;
+    if (end || ch.id === 'voorspel' || ch.id === 'proloog' || v.seen[ch.id]) return;
     v.seen[ch.id] = econ.ensure().day; deps.save();
     chapterCard(ch.id, () => { const lines = deps.scene && deps.scene(ch.id); if (lines && lines.length) deps.dialogue(lines); });
   }

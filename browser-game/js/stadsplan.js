@@ -42,9 +42,9 @@ export const KUST = { haag: { wall: 124.6, sea: 172, end: 213.5, gaps: [20, 66, 
   doors: { zoutekakker: { x: 72, z: 160, w: 22 }, casinodepier: { x: 178, z: 200, w: 28 } }, street: { goudengraat: 2 } } };
 // where each quarter lies on the map: the map position of its own (0, 0). For a town that is the west end of its first street
 // (where the afrit comes in); for home it is the kerb in front of the warehouse.
-export const AT = { home: [300, 600], lampas: [524, 345], nosh: [430, 150], docks: [850, 552], sand: [150, 440], pijp: [500, 606], haag: [150, 1062] }; // (haag: off the painted picture, js/kaasmap.js draws it as vectors like Almere)
-export const STYLE = { home: 'start', lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp', haag: 'haag' };
-export const NAMES = { home: 'Kipkruidenkwartier', lampas: 'Oude Kaaswijk', nosh: 'Hipsterheuvel', docks: 'De Duistere Dokken', sand: 'De Zandwijk', pijp: 'De Peperpijp', haag: 'Den Kaas' };
+export const AT = { home: [300, 600], lampas: [524, 345], nosh: [430, 150], docks: [850, 552], sand: [150, 440], pijp: [500, 606], haag: [150, 1062], bazaar: [-135, 88] }; // (haag: off the painted picture, js/kaasmap.js draws it as vectors like Almere)
+export const STYLE = { home: 'start', lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp', haag: 'haag', bazaar: 'para' };
+export const NAMES = { home: 'Kipkruidenkwartier', lampas: 'Oude Kaaswijk', nosh: 'Hipsterheuvel', docks: 'De Duistere Dokken', sand: 'De Zandwijk', pijp: 'De Peperpijp', haag: 'Den Kaas', bazaar: 'De Bazaar' };
 export const toMap = (key, x, z) => [AT[key][0] + x / TS, AT[key][1] + z / TS];
 export const blocksOf = (key, low = IS_PHONE) => Math.max(low ? 3 : 4, Math.ceil(((TOWN_JOINTS[key] || []).length + 1) / 3));
 
@@ -99,7 +99,9 @@ export const HOME_PLAN = (() => {
     buurten: [{ name: 'Uitjesbuurt', id: 'uitjesbuurt', x: -280, z: -5.6 }, { name: 'Spekbuurt', id: 'spekbuurt', x: -160, z: -5.6 }, { name: 'Kroketkade', id: 'kroketkade', x: 160, z: -5.6 }],
     gate: { x: HX1, z: 1.6 }, pin: { x: -6.5, z: -14 }, box: R(HX0, HX1, -69.5, 33.6), style: 'start', name: NAMES.home };
 })();
-export const planOf = (key, low) => (key === 'home' ? HOME_PLAN : townPlan(key, low));
+// De Bazaar in Beverkaas (js/bazaar.js): one street with the car parks and the market hall on its north side
+export const BAZAAR_PLAN = { key: 'bazaar', roads: [R(-6, 152, -4, 4, { main: true, name: 'Montageweg' })], rows: [], gardens: [], gate: { x: -6, z: 0 }, hall: R(34, 130, -66, -13), box: R(-6, 152, -68, 26), style: STYLE.bazaar, name: NAMES.bazaar };
+export const planOf = (key, low) => (key === 'home' ? HOME_PLAN : key === 'bazaar' ? BAZAAR_PLAN : townPlan(key, low));
 export const QUARTERS = ['home', 'lampas', 'nosh', 'docks', 'sand', 'pijp'];
 // the quarter's bounding box on the map: [x0, y0, x1, y1] in map units
 export const mapBox = (key, low) => { const b = planOf(key, low).box, [x0, y0] = toMap(key, b.x0, b.z0), [x1, y1] = toMap(key, b.x1, b.z1); return [x0, y0, x1, y1]; };
