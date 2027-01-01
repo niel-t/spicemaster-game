@@ -582,6 +582,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     crossOff: (off) => { for (const s of [cross.median, cross.fedge, cross.fedgeE, verge[0]]) if (s) s.off = off; } }));
   const turnX = () => (sch && sch.on ? X0 + 200 : TURN_X); // (2026-12-06) on an airport trip the flyover lands west of the usual knooppunt, so it is further on
   // the knooppunt after the flyover: home, or round again for another go at Schiptagat (the return loop)
+  const airDone = () => !!(sch && sch.on && R.job && (R.job.done || R.job.aboard)); // Pa is in the van, or off at Vertrek: nothing left to turn round for, so no question (playtest 2027-01-01)
   function airKnoop(B) {
     const J = R.job, waiting = J && J.kind === 'pickup' && !J.aboard;
     deps.choice('Knooppunt A4 / A10', waiting ? `${J.who} is still waiting at Schiptagat. Home without him, or turn round for another go?` : 'Home along the A10, or turn round for another lap of Schiptagat?', ['Home · A10 Kipkruidenkwartier', 'Keren · terug naar Schiptagat'], (i) => {
@@ -860,22 +861,23 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (strip) { strip.visible = false; solidsOff(true); } if (rp) rp.stop(); if (rw) rw.stop(true);
     deps.setBounds(null); const B = deps.buurt(); if (B) B.clearRoute(); deps.oof.visible = true; deps.oofSolid.off = false;
   }
+  const fastPay = () => Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M)); // the seconds under par; on the bill too (playtest 2027-01-01: fee and wrecks did not add up to the total)
   function finish(arrived, title, sub, sm) {
     if (R.over) return; { const n = !arrived && (title === 'OMGEKEERD' || title === 'OOFMOBIEL KAPOT') ? kpAtRisk() : 0; if (n) { if (R.gv) { R.gv.lost(); sub += ` The politie takes ${R.gv.bars(n)} out of the van.`; } else { R.kpSeized = true; sub += ` The politie was right behind you: the ${n} crates are seized.`; } } } R.over = true;
-    if (sm) { const o = R.opts, free = !R.trip, pay = !arrived || free ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M))) + (R.bonus | 0);
+    if (sm) { const o = R.opts, free = !R.trip, pay = !arrived || free ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + fastPay()) + (R.bonus | 0);
       if (arrived && !free) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(R.hp0 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160);
-        deps.toast('AANGEKOMEN!', `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}`, 4.5); }
+        deps.toast('AANGEKOMEN!', `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${fastPay() ? ` · ${fmtT((R.par || PAR) - R.t)} under par +W ${fastPay()}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}`, 4.5); }
       else if (!arrived) { ev('fail', { title }); deps.toast('ANDERE AFSLAG', sub, 3.6); }
       const res = { speed: Math.abs(sm.v || 0), arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: false, job: R.job, why: arrived ? '' : title, seam: sm, place: sm.key, cancelled: !arrived, free, target: R.opts && R.opts.raidId || null };
       if (sm.key === 'home') atHome(R.hp); else carry.v = R.hp; stopSeam(); if (deps.seamArrive) deps.seamArrive(res); if (o.onDone) o.onDone(res); return; }
-    const o = R.opts, pay = !arrived ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + Math.max(0, Math.round(((R.par || PAR) - R.t) * 3 * M))) + (R.bonus | 0); // the flitsboetes went to the CJIB on the spot (deps.onFine)
+    const o = R.opts, pay = !arrived ? 0 : o.noPay ? (R.bonus | 0) : Math.max(0, BASE_PAY + R.wrecked * BOUNTY + fastPay()) + (R.bonus | 0); // the flitsboetes went to the CJIB on the spot (deps.onFine)
     if (arrived) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(R.hp0 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160); }
     else { ev('fail', { title, towed: R.towed, kaping: !!R.kpOff }); deps.beep(160, 0.3, 'sawtooth', 0.06); if (R.tow && deps.tow) deps.tow(R.tow, title === 'OMGEKEERD' ? 'Omkeren' : 'a wreck'); }
     const villaIn = arrived && R.villa && !R.villaBack, villaHome = arrived && R.villaBack; // (2026-12-24) Eddy's house off the A9
     if (arrived && R.jump && !(sch && sch.on)) deps.toast('SNELREIS', `${o.to}. Mo's chauffeur hands Eddy the keys and takes the tram back.${o.arrived ? ' ' + o.arrived : ''}`, 3.4); else
     if (villaIn) deps.toast('THUIS', `Afrit 3, keep right, and there it is: ${VILLA_NAME}. The Oofmobiel on your own paving, the A9 humming behind the wall.`, 3.6);
     else if (villaHome) deps.toast('A9 · NAAR HUIS', 'The knooppunt, the A4, the A10 and the Eddylaan: home to Kipkruidenkwartier.', 3);
-    else deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
+    else deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${fastPay() ? ` · ${fmtT((R.par || PAR) - R.t)} under par +W ${fastPay()}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
     const J = R.job, res = { villa: villaIn, villaHome, speed: veh ? Math.abs(veh.B.v) : 0, arrived, pay, time: R.t, wrecked: R.wrecked, bumped: R.bumped, air: arrived && !!(sch && sch.on), job: J, why: arrived ? '' : title, kaping: R.kpo ? { ...(R.kp ? R.kp.result(title) : { crates: 0, spawned: false }), seized: !!R.kpSeized, lost: R.kpLost || 0 } : null, goud: R.gv ? R.gv.result(title) : null };
     if (R.kp) R.kp.end(); R.kpSeized = R.kpOff = false; R.kpLost = 0;
     const wk = WIJKEN[o.theme], home = !arrived || res.air || villaIn || /kipkruiden/i.test(o.to); if (home) atHome(R.hp); else carry.v = R.hp;
@@ -1040,9 +1042,9 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     { const inDeck = Math.abs(B.x - XC) < RW2 + 1.2 && B.z > DECKA - 0.5 && B.z < DECKB + 0.5;
       if (!inDeck) { const up = groundAt(B.x, B.z) > 2.5; if (up !== R.up) setLevel(up); }
       if (!R.west && B.z < NEDGE - 1 && B.z > FEDGE - 4 && !R.up && R.villaBack) { R.west = true; deps.toast('A9 · RICHTING A10', 'On the A9 towards the knooppunt: keep going and the A4 and the A10 take you home.', 3.4); const Bu = deps.buurt(); if (Bu) Bu.setPoint(turnX(), NEDGE - 6.5, 'knooppunt · naar huis'); }
-      if (!R.west && B.z < NEDGE - 1 && B.z > FEDGE - 4 && !R.up) { R.west = true; deps.toast('DE ANDERE KANT OP', `Back the other way on the ${R.route.a}. At the knooppunt you can turn round, or call it a day and go home.`, 3.6); const Bu = deps.buurt(); if (Bu) Bu.setPoint(turnX(), NEDGE - 6.5, 'knooppunt'); }
+      if (!R.west && B.z < NEDGE - 1 && B.z > FEDGE - 4 && !R.up) { R.west = true; deps.toast('DE ANDERE KANT OP', airDone() ? `The ${R.route.a} back to the city. Past the knooppunt and ${R.job.aboard ? `${R.job.who} is home` : 'you are home'}.` : `Back the other way on the ${R.route.a}. At the knooppunt you can turn round, or call it a day and go home.`, 3.6); const Bu = deps.buurt(); if (Bu) Bu.setPoint(turnX(), NEDGE - 6.5, 'knooppunt'); }
       if (R.west && B.z > NEDGE + 0.5 && !R.villaBack) { R.west = false; const Bu = deps.buurt(); if (Bu) { if (sch && sch.on) Bu.setPoint(sch.EX, sch.ZR + 20, 'Schiptagat'); else Bu.setPoint(parkAt().x, parkAt().z, o.to); } }
-      if (R.west && !R.asking && B.x < turnX()) { R.asking = true; B.v = 0; if (sch && sch.on) { airKnoop(B); return; }
+      if (R.west && !R.asking && B.x < turnX()) { R.asking = true; if (airDone()) { finish(true); return; } B.v = 0; if (sch && sch.on) { airKnoop(B); return; }
         if (R.villaBack) { finish(true); return; } // from the villa: the knooppunt, the A4, the A10 and the Eddylaan home
         deps.choice('Knooppunt', `${R.route.a}, the other way. Turn round and try afrit ${R.route.afrit} again, or give up and drive home?`, [`Turn round to ${o.to}`, 'Go home'], (i) => {
           if (i === 1) { finish(false, 'OMGEKEERD', `You turned round and drove home. ${o.to} will have to wait.`); return; }

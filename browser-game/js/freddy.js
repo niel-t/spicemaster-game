@@ -184,7 +184,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
   function landed() { // three days later
     const f = F(); if (!f.away || f.back || f.called || today() < f.away || d.busy()) return;
     f.away = 0; f.called = true; f.day = today(); d.save(); d.objective();
-    dialogue([['Freddy Sr. (telefoon)', 'Eddy! I am at Schiptagat. Aankomst. I am the colour of a kroket, I have bought too much, and the girl at the passport desk wants to know who the handsome man is. Come and get me before I miss you on purpose.']], () => toast('PICK UP PA', 'Freddy Sr. is back at Schiptagat, at <b>Aankomst</b>. Get in the Oofmobiel and take the A10 oprit at the end of the kade, then the A4 (or set the route on the PC map).', 5.5));
+    dialogue([['Freddy Sr. (telefoon)', 'Eddy! I am at Schiptagat. Aankomst. I am the colour of a kroket, I have bought too much, and the girl at the passport desk wants to know who the handsome man is. Come and get me before I miss you on purpose.']], () => toast('PICK UP PA', 'Freddy Sr. is back at Schiptagat. He says Aankomst, but parking there costs W 15: stop at <b>Vertrek</b>, up the ramp, and he comes upstairs. Get in the Oofmobiel and take the A10 oprit at the end of the kade, then the A4 (or set the route on the PC map).', 5.5));
   }
   function pickup() {
     if (!due() || d.drive().active) return;
@@ -192,7 +192,7 @@ body.driving #freddyline.fl-top{top:calc(138px + env(safe-area-inset-top))}
       arrived: 'Now the forecourt: Pa is at Aankomst.', doneLabel: 'To the terminal',
       onDone: (res) => {
         d.afterDrive();
-        if (!res.arrived) { toast('NO PA', 'The Oofmobiel never made it to Schiptagat. Pa is still waiting at Aankomst. Try again.', 4); d.save(); return; }
+        if (!res.arrived) { toast('NO PA', 'The Oofmobiel never made it to Schiptagat. Pa is still waiting at Schiptagat. Try again.', 4); d.save(); return; }
         if (res.pay < 0) d.addMoney(res.pay); // smartengeld
         if (res.air) { d.save(); return; } // fetched (or not) on the A4 forecourt, home again: js/rit.js ran the job (onHome)
         if (d.airport && d.airport(airJob())) return; // the forecourt, in 3D

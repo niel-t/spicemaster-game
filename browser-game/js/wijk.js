@@ -134,16 +134,26 @@ export function createWijk(deps) {
   // behind it all. The Blokaas hall stands on its own paved lot (js/blokaas.js draws it through deps.shopBuild).
   const POL = { rect: { x0: -5.6, x1: 215.6, z0: -44, z1: 24 }, van: { x: 2, z: 1.6 }, oprit: { x: 210, z: 1 }, lanes: [-1.6, 1.8], walks: [-6.4, 6.4], hal: { x: 133, w: 26, zf: -13, zb: -31 } };
   function buildPolder(t) {
-    const O = t.O, ST = deps.ST, low = deps.low, g = new THREE.Group(), K = deps.kit(), WH = 0xf4f2ec, X0 = -6, X1 = 216;
+    const O = t.O, ST = deps.ST, low = deps.low, g = new THREE.Group(), K = deps.kit(), WH = 0xf4f2ec, X0 = -6, X1 = 216, RX = 292;
     const flat = (x0, x1, z0, z1, m, y) => { const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0), uv = geo.attributes.uv, k = (x1 - x0) / 200; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k);
       const pl = new THREE.Mesh(geo, m); pl.rotation.x = -Math.PI / 2; pl.position.set(O.x + (x0 + x1) / 2, y, O.z + (z0 + z1) / 2); pl.receiveShadow = true; g.add(pl); return pl; };
     const board = (lines, w, h, x, y, z, bg, fg, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), deps.lam({ map: deps.signTex(lines.map(([tx, size]) => ({ t: tx, size })), bg, fg, 512, Math.round(512 * h / w)) })); m.position.set(O.x + x, y, O.z + z); m.rotation.y = ry; g.add(m); return m; };
     const solid = (x0, x1, z0, z1) => deps.solid(O.x + x0, O.x + x1, O.z + z0, O.z + z1);
     flat(X0 - 120, X1 + 120, -160, 120, deps.lam({ color: 0x86a25a }), 0); // grass, as far as you can see
-    flat(X0, X1, -4, 4, ST.road, 0.02); flat(X0, X1, -6.2, -4.4, deps.lam({ color: 0xb04a3a }), 0.014); flat(X0, X1, 4.4, 6.2, deps.lam({ color: 0xb04a3a }), 0.014); // red fietspaden both sides
+    flat(X0, X1, -4, 4, ST.road, 0.02); flat(X0, X1, -6.2, -4.4, deps.lam({ color: 0xb04a3a }), 0.014); // red fietspaden both sides (the south one: below, it runs on)
     for (const z of [-4.2, 4.2]) { const q = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0, 0.16, 0.18), deps.kerbMat); q.position.set(O.x + (X0 + X1) / 2, 0.08, O.z + z); g.add(q); }
     for (let x = X0 + 2; x < X1; x += 4) K.box(2, 0.01, 0.12, WH, O.x + x, 0.035, O.z);
-    flat(X0, X1, 10, 12.5, deps.lam({ color: 0x3a6a7a }), 0.012); // the sloot along the south side
+    flat(X0 - 120, X1 + 120, 10, 12.5, deps.lam({ color: 0x3a6a7a }), 0.012); // the sloot along the south side
+    // the road goes on where Eddy turns back: west the way he came, east as the oprit that bends north and climbs to the A6 (playtest 2027-01-01: it stopped in the grass)
+    flat(X0 - 120, X0, -4, 4, ST.road, 0.02); flat(X0 - 120, X0, -6.2, -4.4, deps.lam({ color: 0xb04a3a }), 0.014); flat(X0 - 120, X1 + 120, 4.4, 6.2, deps.lam({ color: 0xb04a3a }), 0.014);
+    for (let x = X0 - 118; x < X0; x += 4) K.box(2, 0.01, 0.12, WH, O.x + x, 0.035, O.z);
+    { const P = [[X1, 0]]; for (let x = X1 + 8; x < RX - 36; x += 8) P.push([x, 0]); for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI / 2; P.push([RX - 36 + Math.sin(a) * 36, -36 + Math.cos(a) * 36]); } for (let z = -42; z > -67; z -= 6) P.push([RX, z]); P.push([RX, -67]);
+      const C = [0]; for (let i = 1; i < P.length; i++) C.push(C[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = C[C.length - 1], up = (s) => { const t = Math.max(0, (s - 40) / (L - 40)); return 9.7 * t * t * (3 - 2 * t); };
+      // a strip along it between two edges, each [metres to the right, height above the road; 'g': down at the grass]
+      const strip = (e0, e1, mat, uvL) => { const v = [], uv = [], ix = []; P.forEach((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, y = up(C[i]); [e0, e1].forEach(([o, h], k) => { const off = h === 'g' ? o + Math.sign(o) * y * 1.5 : o; v.push(p[0] + nx * off, h === 'g' ? 0.005 : y + h, p[1] + nz * off); uv.push(C[i] / (uvL || 200), k); }); if (i) { const q = i * 2; ix.push(q - 2, q - 1, q, q, q - 1, q + 1); } });
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix); geo.computeVertexNormals(); mat.side = THREE.DoubleSide; const m = new THREE.Mesh(geo, mat); m.position.set(O.x, 0, O.z); m.receiveShadow = true; g.add(m); };
+      const grass = deps.lam({ color: 0x7a9852 }), line = deps.lam({ color: WH }), steel = deps.lam({ color: 0xb4b8bc });
+      strip([-4, 0.02], [4, 0.02], ST.road.clone()); for (const d of [-1, 1]) { strip([d * 3.55, 0.035], [d * 3.7, 0.035], line); strip([d * 4, 0.02], [d * 4.35, 0.01], grass); strip([d * 4.35, 0.01], [d * 4.35, 'g'], grass); strip([d * 4.2, 0.5], [d * 4.2, 0.8], steel); } }
     // the Blokaas lot: klinkers from the road to the hall, a fence round the back
     flat(POL.hal.x - POL.hal.w / 2 - 4, POL.hal.x + POL.hal.w / 2 + 4, POL.hal.zf, -6.2, ST.paveN, 0.013);
     for (let x = POL.hal.x - POL.hal.w / 2 - 4; x <= POL.hal.x + POL.hal.w / 2 + 4; x += 2.5) K.box(0.06, 1.8, 0.06, 0x5a6a5a, O.x + x, 0.9, O.z + POL.hal.zb - 2);
@@ -173,7 +183,7 @@ export function createWijk(deps) {
     K.box(5, 3, 4, 0xf4e8c8, O.x + 80, 1.5, O.z + 9); K.box(5.6, 0.5, 4.6, 0xe8862c, O.x + 80, 3.25, O.z + 9); board([['FRITUUR DE A6', 40]], 4, 0.9, 80, 2.4, 6.92, '#e8862c', '#ffffff', Math.PI); solid(77.5, 82.5, 7, 11);
     K.box(0.4, 7, 0.4, 0x8a8e94, O.x + 146, 3.5, O.z + 16); board([['ALMERE', 60], ['hier is ruimte', 34]], 9, 3.6, 146, 8, 15.8, '#2a8ac8', '#ffffff', Math.PI);
     // the A6 on a viaduct behind the estate, and wind turbines on the horizon
-    { const vz = -78; K.box(X1 - X0 + 240, 1.4, 22, 0xb8b4aa, O.x + (X0 + X1) / 2, 9, O.z + vz); K.box(X1 - X0 + 240, 1.0, 0.4, 0x9a968e, O.x + (X0 + X1) / 2, 10.2, O.z + vz + 11); K.box(X1 - X0 + 240, 1.0, 0.4, 0x9a968e, O.x + (X0 + X1) / 2, 10.2, O.z + vz - 11);
+    { const vz = -78; K.box(X1 - X0 + 240, 1.4, 22, 0xb8b4aa, O.x + (X0 + X1) / 2, 9, O.z + vz); for (const [a, b] of [[X0 - 120, RX - 4.6], [RX + 4.6, X1 + 120]]) K.box(b - a, 1.0, 0.4, 0x9a968e, O.x + (a + b) / 2, 10.2, O.z + vz + 11); /* (open where the oprit comes up) */ K.box(X1 - X0 + 240, 1.0, 0.4, 0x9a968e, O.x + (X0 + X1) / 2, 10.2, O.z + vz - 11);
       for (let x = X0 - 100; x < X1 + 120; x += 24) K.cyl(0.9, 0.9, 8.4, 0xaaa69c, O.x + x, 4.2, O.z + vz, 10);
       for (let x = X0 - 90, i = 0; x < X1 + 110; x += 13 + (i * 7) % 11, i++) K.box(4.2, 1.5, 1.8, [0xc8102e, 0xf4f2ec, 0x2a5a9a, 0x3a3c40, 0xd8b020][i % 5], O.x + x, 10.5, O.z + vz + (i % 2 ? 4 : -4)); // traffic, stuck as always
       board([['A6', 60], ['Lelystad · Kaasterdam', 30]], 6, 2.2, 60, 14, vz + 11.3, '#14499a', '#ffffff'); }
