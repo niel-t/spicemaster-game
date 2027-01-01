@@ -408,6 +408,14 @@ export function prepModel(look) {
   const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));
   return { look, body, bones, skeleton, meshes: [], mats: [], cfg, done: false };
 }
+const meshKey = (cfg) => P.MESHQ.k + JSON.stringify(cfg.B); // (the fine and the light mesh of the same build are two)
+function meshesOf(cfg) { const key = meshKey(cfg); let geos = geoCache.get(key); if (!geos) { geos = [geometry(P.buildBody(cfg.B)), geometry(P.buildHead(cfg.B))]; geoCache.set(key, geos); } return geos; }
+// the same person on the light mesh (about a quarter of the triangles) or back on the fine one: paint, bones and pose stay (js/markt.js, the stallholders)
+export function lightMesh(p, on) {
+  const q = p && p.userData.ps2, md = q && q.md; if (!md || !md.done || P.MESHQ.k < 2 || !!md.light === !!on) return;
+  const k = P.MESHQ.k; if (on) P.MESHQ.k = 1;
+  try { meshesOf(md.cfg).forEach((g, i) => { md.meshes[i].geometry = g; }); md.light = !!on; } finally { P.MESHQ.k = k; }
+}
 // the paint and the mesh of a character, 20-40 ms of work: in one go, or a piece a frame (js/hoekhuis.js, the neighbours)
 export function finishModel(md) { const w = finishing(md); while (!w.next().done); return md; }
 export function* finishing(md) {
@@ -424,9 +432,7 @@ export function* finishing(md) {
   yield;
   // extras get 256 px sheets (a quarter of the memory); the named cast keeps 512 (look.tex)
   const ts = look.tex || 256, shrink = (cv) => { if (cv.width <= ts) return cv; const c = document.createElement('canvas'); c.width = c.height = ts; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, ts, ts); return c; };
-  const key = P.MESHQ.k + JSON.stringify(cfg.B); // (the fine and the light mesh of the same build are two)
-  let geos = geoCache.get(key);
-  if (!geos) { geos = [geometry(P.buildBody(cfg.B)), geometry(P.buildHead(cfg.B))]; geoCache.set(key, geos); yield; }
+  const had = geoCache.has(meshKey(cfg)), geos = meshesOf(cfg); if (!had) yield;
   foldPaint(bc, look);
   if (!look.glam) grain(bc); /* bare skin stays smooth */
   if (look.pxMat === 'clay' || look.pxMat === 'latex') skinGrain(hc, look.pxMat === 'clay' ? 0.12 : 0.1);
