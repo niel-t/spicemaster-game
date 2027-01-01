@@ -570,7 +570,7 @@ export function createSchiptagat(C) {
   // ---- what the HUD says
   function hud() {
     const J = R.job, z = R.krZone, B = C.veh().B;
-    if (z && R.kr > 0.4) { const left = Math.max(0, Math.ceil(z.max - R.kr)); return `${z === KR ? '<b>Kiss & Ride</b>' : '<b>Stopverbod</b> (taxi)'} · <b style="color:${left < 10 ? '#ff6a5a' : '#ffd36b'}">${left} s</b>${R.boa ? ' · <b>BOA on the way!</b>' : ''}`; }
+    if (z && R.kr > 0.4) { const left = Math.max(0, Math.ceil(z.max - R.kr)); return `${z === KR ? '<b>Kiss & Ride</b>' : '<b>Stopverbod</b> (taxi)'} · <b style="color:${left < 10 ? '#ff6a5a' : '#ffd36b'}">${left} s</b>${R.boa ? ' · <b>BOA on the way!</b>' : ''}${R.paWalk === true && J ? `<br>${J.who} is coming out · <b>stay put</b>` : ''}`; }
     if (J && !J.done && !(J.kind === 'pickup' && J.aboard)) return R.paWalk === true ? `${J.who} is coming out · stay put` : `Schiptagat: keep <b>left</b> for <b>Vertrek</b>, stop in the pink Kiss & Ride lane · P1 W ${P1_FEE}`;
     return `Schiptagat · one way round · <b>A4 oprit</b> ${Math.max(0, Math.round(Math.abs(OPRIT.x - B.x) + Math.abs(OPRIT.z - B.z)))} m`;
   }
