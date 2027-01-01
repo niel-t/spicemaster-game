@@ -147,7 +147,7 @@ export function createKapingRun(o) {
   let livT = null; const livTex = () => livT || (livT = o.signTex(spec.liv[0], spec.liv[1], spec.liv[2], 512, 102)); // the faction's made-up livery: 512 px, made once a run
   // a chaser's paint: its own copy of the paint material (street cars share one per colour, js/carmix.js repaint), ringweg repaints it when it recycles the car
   function paint(g, hex) { const u = g.userData; let m = u.paint; if (!m || !m.color) return; if (!u.ownPaint) { const c = m.clone(); g.traverse((q) => { if (q.material === m) q.material = c; }); u.paint = m = c; u.ownPaint = true; } m.color.setHex(hex); }
-  function chaserCar() { const far = (c) => c.r !== R.cur || Math.abs(rw.ahead(c.r, R.s, c.s)) > 150, ok = (c) => !c.heavy && c.ring && !c.tgt && c.g.userData.paint && c.g.userData.mix !== 'taxi' && c.g.userData.mix !== 'van'; return rw.cars.find((c) => ok(c) && far(c)) || rw.cars.find(ok); }
+  function chaserCar() { const far = (c) => c.r !== R.cur || Math.abs(rw.ahead(c.r, R.s, c.s)) > 150, ok = (c) => !c.heavy && c.ring && !c.tgt && !c.guest && c.g.userData.paint && c.g.userData.mix !== 'taxi' && c.g.userData.mix !== 'van'; return rw.cars.find((c) => ok(c) && far(c)) || rw.cars.find(ok); }
   function freeCh(k) { const c = chCars[k]; if (!c) return; smoke(c.g, 0); c.lane = core ? core.laneOf(c.tgt.d) : 1; delete c.tgt; c.vv = c.v; chCars[k] = null; }
   let amber = null;
   function spawn(m = 420, lane = 2, v = KP.cruise) {

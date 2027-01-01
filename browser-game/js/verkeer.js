@@ -59,6 +59,7 @@ export function conflict(E, px, pz, dir, v, half, hw) {
   const vx = Math.sin(E.h) * E.v, vz = Math.cos(E.h) * E.v;
   const ghost = Math.abs(E.z - pz) < hw + 1.0 && vx * dir < -2 && (E.x - px) * dir > 0; // in our lane, coming at us
   if (ghost) return { d: (E.x - px) * dir, ghost: true };
+  if ((E.x - px) * dir < -half - 1) return { d: Infinity }; // he is still behind us: coming out of the bend at the gate he is not cutting across (2027-01-01: the car in front stood on its brakes there)
   if (Math.abs(vz) < 1.2) return { d: Infinity }; // only a car moving across the lanes cuts us off
   for (let t = 0.2; t <= 1.6; t += 0.2) {
     const ex = E.x + vx * t, ez = E.z + vz * t, d = (ex - px) * dir;

@@ -119,9 +119,22 @@ export function createRamming(deps) {
       o.position.x = t.x0; o.position.z = t.z0; o.rotation.y = t.ry0; fitSol(o, t.s);
     }
   }
+  // (2027-01-01) hit in the back by Eddy and he is still behind it: after the fright its driver drives on, straightening out as it goes. It
+  // used to wait until he had backed off, with the two of them standing nose to tail in the lane. True when it has moved the car.
+  function driveOn(o, s, dt) {
+    const c = s.ctl, D = c && c.dir, r = deps.riding(), P = player.position, half = s.e.half || 2; if (!D || c.hold || !r || (o.position.x - P.x) * D < half + 1 || Math.abs(o.position.z - P.z) > 2.6) return false;
+    const dz = s.z0 - o.position.z, dr = Math.atan2(Math.sin(s.ry0 - o.rotation.y), Math.cos(s.ry0 - o.rotation.y)); if (Math.abs(dz) > 1.2 || Math.abs(dr) > 0.6) return false; // thrown right out of its lane: not like this
+    const own = s.sol, was = own && own.off, nose = new THREE.Vector3(o.position.x + D * (half + 1.2), 0, o.position.z), n0 = nose.clone(); if (own) own.off = true; deps.collide(nose, 0.9); if (own) own.off = was;
+    if (nose.distanceToSquared(n0) > 1e-4) return false; // something stands in front of it
+    const v = Math.min(7, Math.max(0, s.vx * D) + 4 * dt), e = Math.min(1, dt * Math.min(2, v)); s.vx = v * D; s.vz = s.spin = 0;
+    o.position.x += s.vx * dt; o.position.z += dz * e; o.rotation.y += dr * e; if (s.kind !== 'traffic') fitSol(o, s); s.lx = o.position.x;
+    if (Math.abs(dz) < 0.05 && Math.abs(dr) < 0.02) { o.position.z = s.z0; o.rotation.y = s.ry0; done(o, s); if ('v' in c) c.v = v; }
+    return true;
+  }
   function carTick(o, s, dt) {
     if (s.lx !== undefined && Math.abs(o.position.x - s.lx) > 8) { done(o, s); return; } // traffic put it back at the far end of the street: forget it
-    s.t += dt;
+    s.t += dt; s.age = (s.age || 0) + dt;
+    if (s.age > 1.2 && driveOn(o, s, dt)) return;
     const k = Math.max(0, 1 - dt * 3.2); s.vx *= k; s.vz *= k; s.spin *= Math.max(0, 1 - dt * 3.5);
     const step = new THREE.Vector3(o.position.x + s.vx * dt, 0, o.position.z + s.vz * dt), w = step.clone();
     const own = s.sol, was = own && own.off; if (own) own.off = true; // (not against its own box)

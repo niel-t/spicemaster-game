@@ -227,13 +227,15 @@ export function createFiets(deps) {
     <div class="pd" id="ftsBell">🔔 BEL</div><div class="pd" id="ftsRev">▼<small>REM</small></div><div class="pd" id="ftsGas">▲<br>TRAP</div><div class="pd" id="ftsOff">AFSTAPPEN</div><div class="pd" id="ftsCam" title="Camera (V)">🎥</div>`;
   document.body.appendChild(hud);
   const $ = (id) => document.getElementById(id);
-  const tp = { gas: 0, rev: 0, steer: 0 };
+  const tp = { gas: 0, rev: 0, steer: 0 }, down = {}; let was = null; // down: the fingers on each pedal; was: what they asked for when Eddy was taken out of the van (see mount)
   function pedal(id, on, off) {
-    const el = $(id), ptrs = new Set();
+    const el = $(id), ptrs = down[id] = new Set();
     const up = (e) => { if (!ptrs.delete(e.pointerId)) return; if (!ptrs.size) { el.classList.remove('on'); off && off(); } };
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); ptrs.add(e.pointerId); try { el.setPointerCapture(e.pointerId); } catch (_) { /* fine */ } el.classList.add('on'); on(e); });
     el.addEventListener('pointermove', (e) => { if (ptrs.has(e.pointerId) && el._move) el._move(e); });
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+    for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, up, true); // (on the window: a pedal that was hidden for a moment no longer gets them)
+    // the browser lets go of the finger when the pedals are hidden: for a moment at a gate (see mount), the thumb is still there
+    el.addEventListener('lostpointercapture', (e) => { if (hud.style.display === 'none') return; if (performance.now() - B.t0 < 600 && ptrs.has(e.pointerId)) { try { el.setPointerCapture(e.pointerId); return; } catch (_) { /* it is gone */ } } up(e); });
     el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   }
   pedal('ftsGas', () => { tp.gas = 1; }, () => { tp.gas = 0; });
@@ -254,6 +256,7 @@ export function createFiets(deps) {
     if (B.on || (deps.busy && deps.busy())) return;
     cur = v; B = v.B; seat = v.seat;
     if (v !== own) { const o = v.obj; B.x = o.position.x; B.z = o.position.z; B.h = o.rotation.y + Math.PI / 2; if (v.solid) v.solid.off = true; }
+    if (was) { if (down.ftsGas.size) tp.gas = was.gas; if (down.ftsRev.size) tp.rev = was.rev; if (down.ftsSteer.size) tp.steer = was.steer; was = null; for (const id in down) for (const p of down[id]) try { $(id).setPointerCapture(p); } catch (_) { /* fine */ } } // (2027-01-01) rolled through a gate (js/naad.js: out of one van and into the other): a thumb that is still on the pedal still counts
     B.on = true; B.v = 0; B.sa = 0; B.yr = 0; B.vh = null; B.t0 = performance.now(); hud.style.display = 'block'; document.body.classList.add('riding'); hud.classList.toggle('car', v.kind === 'car');
     { const c2 = v.kind === 'car'; $('ftsGas').innerHTML = c2 ? '<span class="pl">GAS</span>' : '▲<br>TRAP'; $('ftsRev').innerHTML = c2 ? '<span class="pl">REM</span>' : '▼<small>REM</small>'; $('ftsOff').textContent = c2 ? 'UITSTAPPEN' : 'AFSTAPPEN'; $('ftsBell').textContent = c2 ? '📣 CLAXON' : '🔔 BEL';
       hud.querySelector('.hint').innerHTML = (c2 ? '<span class="ctl-mouse"><b>W</b> gas · <b>S</b> remmen / achteruit · <b>A</b><b>D</b> sturen · <b>H</b> claxon · <b>V</b> camera · <b>E</b> uitstappen</span><span class="ctl-pad"><b>RT</b> gas · <b>LT</b> remmen / achteruit · <b>L</b> sturen · <b>B</b> claxon · <b>RB</b> camera · <b>A</b> uitstappen</span>' : '<span class="ctl-mouse"><b>W</b> trappen · <b>S</b> remmen · <b>A</b><b>D</b> sturen · <b>Shift</b> staan op de trappers · <b>H</b> bel · <b>E</b> afstappen</span><span class="ctl-pad"><b>RT</b> trappen · <b>LT</b> remmen · <b>L</b> sturen · <b>LB</b> staan op de trappers · <b>B</b> bel · <b>A</b> afstappen</span>'); } // the pad's row too: body.pad shows it (js/input.js controlsLine CSS, controller pass)
@@ -265,7 +268,7 @@ export function createFiets(deps) {
   }
   function dismount() {
     if (!B.on || (cur.locked && cur.locked())) return; // the Oofmobiel on a trip: no stepping out half-way (js/rit.js)
-    const v = cur; B.on = false; B.v = 0; tp.gas = tp.rev = tp.steer = 0; hud.style.display = 'none'; document.body.classList.remove('riding');
+    const v = cur; B.on = false; B.v = 0; was = { ...tp }; tp.gas = tp.rev = tp.steer = 0; hud.style.display = 'none'; document.body.classList.remove('riding');
     const side = new THREE.Vector3(Math.cos(B.h), 0, -Math.sin(B.h)), out = v.kind === 'car' ? (v.width || 1.7) / 2 + 0.55 : 0.75; // step off to the right
     player.visible = true; player.rotation.set(0, B.h, 0);
     player.position.set(B.x + side.x * out, 0, B.z + side.z * out); deps.collide(player.position, 0.38);

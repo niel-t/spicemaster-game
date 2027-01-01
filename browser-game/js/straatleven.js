@@ -50,6 +50,10 @@ export function createStraatLeven(deps) {
   // a car that comes in through the gate off the stadsroute (js/ringweg.js intoStreet): on from where it is, at the speed it has
   function join(c, x, z, v, G) { if (!streets || !built) return false; const s = streets.filter((q) => Math.abs((q.lanes[0] + q.lanes[1]) / 2 - G.z) < 8).sort((a, b) => a.x0 - b.x0)[0]; if (!s) return false;
     c.s = s; c.dir = 1; c.on = true; c.z0 = s.lanes[1]; c.off = z - c.z0; c.g.position.set(x, 0, z); c.g.rotation.set(0, 0, 0); c.g.visible = true; c.v = v; c.vmax = 7.5; c.hold = false; c.shoved = null; c.progX = undefined; c.stuckT = 0; c.R = fresh(); return true; }
+  // (2027-01-01) out through the gate while somebody is looking: the stadsroute takes the car (js/ringweg.js takeOut) and it is ours again once the mist has it
+  function gone(c) { const p = c.g.position, G = deps.gate ? deps.gate() : null; if (!G || !deps.ontoRoad || c.dir > 0 || c.guest || c.shoved || Math.abs(c.z0 - G.z) > 8 || p.x > G.x - 4 || !seen(p.x, p.z)) return false;
+    if (!deps.ontoRoad(c.g, c.half, p.x, p.z, c.v, (x, z, v) => { const S = deps.gate && deps.gate(); deps.scene.add(c.g); c.g.rotation.set(0, 0, 0); c.g.scale.setScalar(1); c.out = false; hide(c, true); if (c.swap) { wear(c, c.swap); c.swap = null; } else if (x !== undefined && S) join(c, x, z, v, S); })) return false;
+    c.on = false; c.out = true; c.sol.off = true; return true; }
   const bikes = [];
   function buildBikes() { if (bikes.built) return; bikes.built = true; if (!deps.ringBike || deps.low) return;
     for (let i = 0; i < 2; i++) { const g = deps.ringBike(i); g.visible = false; bikes.push({ g, on: false, wait: 1 + i * 4, v: 0, vmax: 3.6 + i * 0.5, len: g.userData.len || 0.9 }); } }
@@ -143,23 +147,24 @@ export function createStraatLeven(deps) {
     if (!cpools[q]) cpools[q] = cpools.base.map((g0, i) => { const g = deps.quarterCar(q, i); if (!g) return g0; g.visible = false; deps.scene.add(g); return g; });
     return cpools[q];
   }
+  function wear(c, g) { c.g.visible = false; g.visible = false; c.g = g; c.half = g.userData.half || 2.2; c.hw = (g.userData.width || 1.7) / 2 + 0.03; if (c.bub) { g.add(c.bub); c.bub.position.set(0, 2.6, 0); } }
   function set(list) {
     if (list === streets || (list && streets && list.length === streets.length && list[0].x0 === streets[0].x0 && list[0].lanes[0] === streets[0].lanes[0])) return;
     streets = list && list.length ? list : null;
     if (!built) { if (!streets) return; build(); }
-    for (const c of cars) hide(c, true); for (const f of folk) hide(f, false);
+    for (const c of cars) if (!c.out) hide(c, true); for (const f of folk) hide(f, false);
     const q = streets && streets.quarter && deps.quarterFolk ? streets.quarter : null;
     if (q !== quarter) { const ps = dress(q); let k = 0; for (const f of folk) if (!f.police) { f.p.visible = false; f.p = ps[k++]; }
-      const gs = fleet(q); cars.forEach((c, i) => { const g = gs[i]; if (c.guest || g === c.g) return; c.g.visible = false; g.visible = false; c.g = g; c.half = g.userData.half || 2.2; c.hw = (g.userData.width || 1.7) / 2 + 0.03; if (c.bub) { g.add(c.bub); c.bub.position.set(0, 2.6, 0); } });
+      const gs = fleet(q); cars.forEach((c, i) => { const g = gs[i]; if (c.out) { c.swap = g === c.g ? null : g; return; } /* (still out on the stadsroute: when it is back) */ if (c.guest || g === c.g) return; wear(c, g); });
       quarter = q; }
-    if (streets) { for (const c of cars) if (!c.guest) drop(c, true, true); for (const f of folk) drop(f, false, true); }
+    if (streets) { for (const c of cars) if (!c.guest && !c.out) drop(c, true, true); for (const f of folk) drop(f, false, true); }
   }
   function update(dt) {
     if (!streets || !built) return;
     updateBikes(dt);
     const E = deps.eddy(), { x: px, z: pz } = centre(), BL = deps.blockers ? deps.blockers() : []; // BL: cars standing in the road (main.js roadCars)
     for (const c of cars) {
-      if (!c.on) { if (c.guest) continue; c.wait = (c.wait || 0) - dt; if (c.wait <= 0) drop(c, true); continue; }
+      if (!c.on) { if (c.guest || c.out) continue; c.wait = (c.wait || 0) - dt; if (c.wait <= 0) drop(c, true); continue; }
       const p = c.g.position, R = c.R; R.sayT -= dt; R.honkT -= dt; R.hornT -= dt; R.warnT -= dt; R.nmT -= dt; R.rubber -= dt; R.hurry -= dt;
       // brake for Eddy (on foot or at the wheel), for the car in front, and for one coming the other way in our lane (a car
       // steering round something); who holds us up decides whether we honk at Eddy
@@ -209,6 +214,7 @@ export function createStraatLeven(deps) {
       if (!c.shoved) { const b = c.s.rings && c.s.ring ? bend(c.s.rings, p.x, c.z0, c.s.ring.car, c.s.ring.L) : null, lat = Math.abs(dOff) > 0.02 && c.v > 0.3 ? Math.sign(dOff) * Math.min(1.9, Math.abs(dOff) * 4) : 0;
         p.z = (b ? b.z : c.z0) + c.off; c.g.rotation.y = Math.atan2(-(b ? b.slope : 0) * c.dir, c.dir) - c.dir * Math.atan2(lat, Math.max(c.v, 1.5)); c.g.rotation.z = c.pitch || 0; c.g.rotation.x = (b ? b.slope : 0) * 0.04; } // the body dips on the brakes, leans into the rotonde, and noses out round a stopped van
       if (!c.shoved) Object.assign(c.sol, { minx: p.x - c.half, maxx: p.x + c.half, minz: p.z - c.hw, maxz: p.z + c.hw, off: false }); // its own width (2026-11-30). (rammed: js/ramming.js moves its box)
+      if (gone(c)) continue;
       if ((p.x < (c.s.cx0 ?? c.s.x0) && !outGate(c, p, E)) || p.x > (c.s.cx1 ?? c.s.x1) || Math.abs(p.x - px) > 100 && (Math.abs(p.x - px) > 165 || !seen(p.x, p.z)) || Math.abs(p.z - pz) > 95) hide(c, true);
     }
     for (const f of folk) {
