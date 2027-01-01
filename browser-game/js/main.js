@@ -2776,7 +2776,7 @@ function letGo(i) { // the Uitzendbureau's 'Let go' (js/sollicitanten.js): a loc
 }
 function onHire(c) { // a candidate from the Uitzendbureau signs: he becomes crew and walks in
   if (c.local) brep.join(c.local); crew.add(c); if (contracten && contracten.temps()) respawnCrew(); else spawnNaknik(true); // temps stay last, so the regulars keep the table places (js/contracten.js)
-  toast(`${c.name.toUpperCase()} HIRED`, state.naknik > 3 ? `At the mixing table in ${state.naknik > 5 ? 'De Overkapping' : 'De Hal'}: about ${solli.kgOf(c)} kg of blend a market day.` : `On the way to the mixing table: about ${solli.kgOf(c)} kg of blend a market day. Watch him work the line, or lend a hand.`);
+  toast(`${c.name.toUpperCase()} HIRED`, state.naknik > 3 ? `At the mixing table in ${state.naknik > 5 ? 'De Overkapping' : 'De Hal'}: about ${solli.kgOf(c)} kg of blend a market day.` : `On the way to the mixing table: about ${solli.kgOf(c)} kg of blend a market day. Watch the line at work, or lend a hand.`);
   updateObjective(); writeSave();
 }
 function respawnCrew() { // temps last, everyone back on a spot: after a hire next to temps, or a temp going home (js/contracten.js)
@@ -2810,7 +2810,7 @@ const FIRST_KG = 10 * K, firstPay = () => FIRST_KG * econ.BLENDS.find((b) => b.i
 let firstMixing = false; // the 2.7 s while the mixer runs: a second E on the Naknik must not start another batch (review of #27)
 function firstBatch(n) {
   const m = crew.info(naknikim.indexOf(n)), who = m ? m.name : 'Naknik';
-  if (firstMixing) { toast('MIXING', `${who} is busy at the mixer. Give him a second, boss.`, 1.6); return; }
+  if (firstMixing) { toast('MIXING', `${who} is busy at the mixer. One second, boss.`, 1.6); return; }
   firstMixing = true;
   dialogue([[who, 'Boss! The table came with three sacks: paprika, knoflook, komijn. That is Kip Shoarma, ja? Four, three, three. Watch.']], () => {
     toast('MIXING', `${who} tips the sacks into the mixer… ${FIRST_KG} kg of Kip Shoarma.`, 2.6); beep(440, 0.08, 'square', 0.03);
@@ -4528,7 +4528,7 @@ function tick(ts) {
   work.tick(dt);
   if (state.table) spiceInBowl.rotation.y += dt * (state.naknik ? 2 : 0);
   // a finished mission ends the market day (checked back in the hub, so the toast doesn't cover the results screen)
-  if (!mission.active && !state.inDialogue && econ.update()) garage.afterMission(); // a mission ended: maybe a wheel clamp
+  if (!mission.active && !state.inDialogue && econ.update() && !tutorial.active()) garage.afterMission(); // a mission ended: maybe a wheel clamp (not during Shooki's tour: nobody has explained a clamp yet)
   if (stations) stations.update(dt);
   if (performance.now() >= progT) { progT = performance.now() + 1000; if (state.step === 'free' && !mission.active && !tripOn() && !state.inDialogue) { econ.checkUnlocks(); if (stations) { stations.apply(); const a = !toastQ.length && toastT <= 0 ? stations.announce() : null; if (a) toast(a.title, a.text, 7); } checkShookiWires(); } } // recipes, spices and stations open with the story
   if (state.step === 'free' && !mission.active) { const dp = document.getElementById('dayplan'), l = econ.planLine(); if (dp && dp.dataset.l !== l) { dp.dataset.l = l; dp.innerHTML = l; }
@@ -4766,7 +4766,7 @@ function endDay() {
 }; }
 // a raid or remix left with no results (back to the van, DRIVE HOME from the death screen) still took the day, as a cleared one does: a heist could follow it (pt14 s2)
 let raidIn = null;
-function raidLeft() { if (raidIn !== null && (state.raids || 0) === raidIn) econ.raidLeft(); raidIn = null; }
+function raidLeft() { if (raidIn !== null && (state.raids || 0) === raidIn) { if (tutorial.active() && tutorial.at('raid')) state.tut.lost = (state.tut.lost | 0) + 1; /* Shooki has something to say about it (js/guide.js) */ econ.raidLeft(); } raidIn = null; }
 // (2026-11-30, open world) a trip is a plan, not a teleport: this sets the destination and the route, Eddy gets in the Oofmobiel
 // in the street and drives it onto the A10 himself (OPEN DRIVE below). A joint in Kipkruidenkwartier gets the route to its door.
 function startDrive(id = null, wk = null, noRun = false) {
@@ -4971,7 +4971,7 @@ blokaas = createBlokaas({ letter: (n, l) => cjibPost && cjibPost.issue('blokaas'
     cell: (t) => [...document.querySelectorAll('#winbody td')].find((e) => e.textContent.includes(t)) || null,
     canRaid: () => !econ.raidWhy(), ordered: () => econ.ensure().inbound.length > 0, canOrder: () => { const r = econ.orderPlan(); return r.lines.length > 0 && state.money >= r.cost; }, stockKg: () => Math.round(Object.values(econ.ensure().stock).reduce((a, k) => a + k, 0)), wantKg: () => Object.values(econ.wants()).reduce((a, k) => a + k, 0),
     noHire: () => state.naknik >= nakCap() || !solli.pool().some((x) => !x.hired && state.money >= solli.feeOf(x)),
-    junkLeft: () => junkDefs.length - state.listed.size, isInShop: () => isInShop(player.position), isInJoint: () => isInJoint(player.position), inVan: () => !!(fiets && oofVeh && fiets.current === oofVeh),
+    home: () => !(wijk && wijk.active), junkLeft: () => junkDefs.length - state.listed.size, isInShop: () => isInShop(player.position), isInJoint: () => isInJoint(player.position), inVan: () => !!(fiets && oofVeh && fiets.current === oofVeh),
     pos: {
       dad: () => (dad.visible ? at(dad) : null), desk: () => V(-8.8, -19.2, 2.4), door: () => V((PS.doorX0 + PS.doorX1) / 2, PS.z1 + 0.4, 2.6),
       naknik: () => (naknikim[0] && naknikim[0].visible ? at(naknikim[0]) : null), schmatzel: () => at(schmatzel), jointDoor: () => V((JS.doorX0 + JS.doorX1) / 2, JS.z1 + 0.4, 2.6),
@@ -5426,12 +5426,14 @@ function shoveCarAhead(v, sp) {
   dents.hit(v.obj, P, new THREE.Vector3(-fx, 0, -fz), sp * (best ? 0.85 : 0.6)); // Eddy's own bonnet
   if (best) { best.obj.userData.half = best.obj.userData.half || best.half; dents.hit(best.obj, P, new THREE.Vector3(fx, 0, fz), sp); if (best.ctl) best.ctl.crashT = 1.6; }
 }
+const OMA = { x: -0.5, z: -6.55, h: Math.PI / 2 };
 fiets = createFiets({ talkedAt: () => dlgClosedAt, honk: () => { claxon(); if (oofDrive.active) oofDrive.honked(); else streetHonked({ x: fiets.state.x, z: fiets.state.z, h: fiets.state.h, v: fiets.state.v }); }, onBorrow: (v) => { v.obj.userData.moved = true; if (v.solid) v.solid.moved = true; if (v.kind === 'car') { stats.add('borrowed'); if (!(autobestel && autobestel.onBorrow(v))) politie.witness('theft', v.obj.position.x, v.obj.position.z); } },
   onLeave: (v) => { if (seamSwap || (oofDrive && v === oofDrive.vehicle())) return; if (autobestel) autobestel.onLeave(v); if (parkeren && !oofDrive.active) parkeren.onLeave(v); }, onMount: (v) => { if (parkeren && !seamSwap) parkeren.onMount(v); }, camToggle: () => toggleDriveCam(),
   touch: (v, p, dt) => vanTouch(v, p, dt), roadDir: (v, B) => roadDir(v, B),
   onMove: (v, d, sp) => { stats.add(v.kind === 'car' ? 'driven' : 'biked', d); if (sp > 3) ramSweep(v, sp); },
-  THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: { x: -0.5, z: -6.55, h: Math.PI / 2 }, // against the loods front, east of the roller door (Tristan 2026-12-06: not in the PRIVÉ drive)
+  THREE, scene, player, keys, collide, addInteract, toast, beep, bell, canvasTex, park: OMA, // against the loods front, east of the roller door (Tristan 2026-12-06: not in the PRIVÉ drive)
   onCrash: (v, sp) => { if (!oofDrive.active && v.kind === 'car' && sp > 4) streetCrashed(fiets.state.x, fiets.state.z); if (oofDrive.active && v === oofDrive.vehicle()) oofDrive.crash(sp); if (autobestel) autobestel.onCrash(v, sp); if (ramming) shoveCarAhead(v, sp); },
+  waits: () => state.step !== 'free' && dad.visible && !dad.userData.leaving && Math.hypot(dad.position.x - OMA.x, dad.position.z - OMA.z) < 3, // Pa stands beside it with something to say: his talk first
   busy: () => mission.active, frozen: () => state.inDialogue || state.inPC || !!(phone && phone.isOpen) || isPaused(), knocked: () => knock.t > 0 && !tripOn() });
 // ================================================================== OPEN DRIVE (2026-11-30, Tristan: "driving to and from every location
 // should be open world"). The Oofmobiel on the kade is a car in the ride system like any other: E gets Eddy behind the wheel, he

@@ -238,11 +238,11 @@ export function createRoam(deps) {
   }
   const distTo = (c, x) => (x < c.a ? c.a - x : x > c.b ? x - c.b : 0);
   const regionAt = (x) => { const c = chunks.find((q) => x >= q.a && x < q.b); return c ? c.name : 'Kipkruidenkwartier'; };
-  let lastArea = '', frame = 0, wasMission = false; const all = [homeBack, ...chunks];
+  let lastArea = '', frame = 0, wasMission = false, hush = false; const all = [homeBack, ...chunks];
   function update(dt, inMission) {
     if (inMission) { wasMission = true; return; }
     const on = deps.canRoam();
-    if (wasMission) { wasMission = false; lastArea = ''; if (back && on) { player.position.set(back.x, 0, back.z); if (deps.snapCam) deps.snapCam(); } else if (back && deps.offRoam) deps.offRoam(); back = null; } // the first raid ends the tour's 'raid' step and the kade shuts again: stay where the raid dropped him (the shed), not at the clamp at x -70 (playtest 2026-12-10 B7)
+    if (wasMission) { wasMission = false; lastArea = ''; hush = true; /* back where he was: no greeting, and the joint he just took is only his a frame later */ if (back && on) { player.position.set(back.x, 0, back.z); if (deps.snapCam) deps.snapCam(); } else if (back && deps.offRoam) deps.offRoam(); back = null; } // the first raid ends the tour's 'raid' step and the kade shuts again: stay where the raid dropped him (the shed), not at the clamp at x -70 (playtest 2026-12-10 B7)
     deps.WALK.x0 = on ? chunks[0].a + 4 : deps.HOME.x0; deps.WALK.x1 = on ? chunks[chunks.length - 1].b - 4 : deps.HOME.x1; deps.WALK.z0 = on ? BZ.pN + 0.3 : -37.2;
     if (!on) { if (homeBack.st !== 'done') buildStep(homeBack); homeBack.vis = true; return; } // the Komijnstraat is the view behind the plot from day one
     const x = player.position.x; frame++;
@@ -251,7 +251,7 @@ export function createRoam(deps) {
       if (d < NEAR) { if (c.st !== 'done' && (deps.low ? frame % 2 === 0 : true)) { buildStep(c); if (!c.vis) { c.vis = true; } } else if (c.st === 'done') setVis(c, true); }
       else if (d > FAR_HIDE && c.vis && c.st === 'done') setVis(c, false);
     }
-    const a = regionAt(x); if (a !== lastArea) { lastArea = a; deps.setArea(`KAASLAND · ${a.toUpperCase()}`); if (a !== 'Kipkruidenkwartier') deps.toast(a.toUpperCase(), chunks.find((q) => q.name === a).joint && deps.owns(chunks.find((q) => q.name === a).joint) ? 'Your turf.' : 'Lampas turf.', 2.2); }
+    const a = regionAt(x); if (a !== lastArea) { lastArea = a; deps.setArea(`KAASLAND · ${a.toUpperCase()}`); if (a !== 'Kipkruidenkwartier' && !hush) deps.toast(a.toUpperCase(), chunks.find((q) => q.name === a).joint && deps.owns(chunks.find((q) => q.name === a).joint) ? 'Your turf.' : 'Lampas turf.', 2.2); } hush = false;
   }
   const stats = () => all.map((c) => ({ id: c.id, st: c.st, built: c.built, total: c.total, vis: c.vis, objs: c.objs.length, houses: c.houses.length }));
   function prebuild(id) { const c = all.find((q) => q.id === id); while (c && c.st !== 'done') buildStep(c); if (c) { c.vis = true; } return c; } // tests

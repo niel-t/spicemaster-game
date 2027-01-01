@@ -211,6 +211,8 @@ export function lessons(c) {
   // worked on the day of the first raid: no raid until tomorrow, so he says how to get there (the card kept sending Eddy to the van)
   const SLEEP = 'You worked today, bro, and a raid takes a <b>whole day</b>. End the day first: <b>Dag afsluiten</b> in the <b>Kruidenbeurs</b> on the PC. Tomorrow we take Spekbuurt.';
   const sleepAt = () => (c.canRaid() || !c.pcReady() ? null : c.tab('beurs') ? c.q('#winbody [data-endday]') : c.icon('Kruidenbeurs'));
+  const lost = () => (state.tut && state.tut.lost) | 0; // raids of Spekbuurt he walked or was carried out of (js/main.js raidLeft)
+  const LOST = () => (lost() > 1 ? 'Again? Bro. Even the Lampas feel bad for you.' : 'You came back without the butcher. Happens, bro. My first time I ran too, and I was only there for a sandwich.');
   const S = {
     'c0:talk': [
       { say: 'Bro! It\'s me, cousin <b>Shooki</b>. Your dad called me: "help the boy". So I help. One thing at a time. Click <b>Next</b>, or just do what I say. Lost? Your <b>objective</b>, top left, always says what\'s next.' }, // the HUD-naming cards (objective, Wilders) went: they taught no action (gameplay audit G9)
@@ -227,9 +229,10 @@ export function lessons(c) {
     ],
     'c0:bazaar': [
       { world: c.pos.dad, skip: () => !!(state.bazaar && state.bazaar.visits), wait: () => state.step !== 'bazaar' || !!(state.bazaar && state.bazaar.visits), doing: 'Talk to Dad', say: () => `${W()}, and an empty warehouse. Log off and go to your dad, in front of the door. He wants to show you something before you get the keys. I know what it is, bro. Bring patience.` },
+      { world: c.pos.dad, skip: () => !(state.bazaar && state.bazaar.visits), wait: () => state.step !== 'bazaar', doing: 'Talk to Dad', say: 'You got <b>paid</b>? By those people? Bro. Nobody gets paid there. Go to your dad, in front of the door. I think he has something in his pocket for you.' },
     ],
     'c0:hire': [
-      { pc: true, skip: () => state.table, say: () => `${W()}. Look at you. Now we make money <i>work</i>: a mixing table and a Naknik to mix spice on it.` }, // (skip once the table is bought: after a reload Shooki sent Eddy back to the PC instead of to Dad)
+      { world: c.pos.desk, skip: () => state.table, wait: () => c.pcReady(), doing: 'Go to the PC', say: () => `The keys, boss! ${W()}, a whole warehouse, and not one bag of spice in it. You need two things: a <b>mixing table</b>, and a <b>Naknik</b> to work at it. Both on the PC at the back. Walk over and press <b>E</b>.` }, // (skip once the table is bought: after a reload Shooki sent Eddy back to the PC instead of to Dad)
       { pc: true, at: () => c.icon('mixing table'), wait: () => state.table || c.tab('shop'), doing: 'Open it', say: 'First a <b>mixing table</b>. No table, no spice. Click <b>Buy mixing table</b> on the desktop.' },
       { pc: true, at: '#tableBtn', wait: () => state.table, doing: 'Buy the table', say: 'Steel table, bowls, sacks. W 6.000. Buy it.' },
       { pc: true, at: () => c.icon('Naknik'), wait: () => state.naknik > 0 || c.tab('hire'), doing: 'Open it', say: 'Now somebody to mix. Open the <b>Naknik Uitzendbureau</b>.' },
@@ -244,7 +247,7 @@ export function lessons(c) {
     'c0:russian': [
       { world: c.pos.door, wait: () => c.isInShop() || state.metRussian, doing: 'Go to the pawn shop', say: '<b>The Russian</b>, Dad\'s old friend. His pawn shop is at the east end of the street, past the van. Walk in.' },
       { world: c.pos.russian, wait: () => state.metRussian, doing: 'Talk to him', say: 'That\'s him behind the counter. Press <b>E</b>. He talks a lot. Nod.' },
-      { at: '#shop .shopbox', dim: false, wait: () => state.step === 'free', doing: 'Esc to leave', say: 'His shop. Guns only work on <b>missions</b>; in the street you have the stick. Buy something if you want, or keep your Wilders. <b>Esc</b> to leave.' },
+      { at: '#shopclose', dim: false, wait: () => state.step === 'free', doing: 'Esc to leave', say: 'His shop. Guns only work on <b>missions</b>; in the street you have the stick. Buy something if you want, or keep your Wilders. <b>Esc</b> to leave.' },
     ],
     'tour:shooki': [
       { world: c.pos.shooki, wait: () => !tut.at('shooki'), doing: 'Talk to Shooki', say: 'You\'re armed, bro! Now the real trade. I\'m outside the warehouse, come talk to me. I brought you something.' },
@@ -262,8 +265,8 @@ export function lessons(c) {
     ],
     'tour:raid': [
       { at: '#pcoff', wait: () => !state.inPC, doing: 'Log off', say: 'Enough reading. Time for work. Log off.' },
-      { world: () => (c.canRaid() ? c.pos.oof() : c.pos.desk()), at: () => sleepAt(), wait: () => (c.canRaid() && c.inVan && c.inVan()) || !tut.at('raid'), doing: () => (c.canRaid() ? 'Get in the van' : 'End the day'), say: () => !c.canRaid() ? SLEEP : 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). First job: <b>Spekbuurt</b>, a butcher west along the kade, full of Lampas. Take it, and they buy your spice.' },
-      { world: () => (c.canRaid() ? null : c.pos.desk()), at: () => sleepAt(), wait: () => !tut.at('raid'), doing: () => (c.canRaid() ? 'Take Spekbuurt' : 'End the day'), say: () => !c.canRaid() ? SLEEP : 'Drive <b>west</b> along the kade to <b>Spekbuurt</b> (follow the arrow). Park by the butcher, get out (<b>E</b>), kick the door in. Inside: creep up behind them, <b>E</b> is a quiet takedown.' },
+      { world: () => (c.canRaid() ? c.pos.oof() : c.pos.desk()), at: () => sleepAt(), wait: () => (c.canRaid() && c.inVan && c.inVan()) || !tut.at('raid'), doing: () => (c.canRaid() ? 'Get in the van' : 'End the day'), say: () => !c.canRaid() ? SLEEP : lost() ? `${LOST()} The <b>Oofmobiel</b> is out front (<b>E</b>). Same butcher, <b>Spekbuurt</b>. We go again.` : 'The <b>Oofmobiel</b> is out front. Get in (<b>E</b>). First job: <b>Spekbuurt</b>, a butcher west along the kade, full of Lampas. Take it, and they buy your spice.' },
+      { world: () => (c.canRaid() ? null : c.pos.desk()), at: () => sleepAt(), wait: () => !tut.at('raid'), doing: () => (c.canRaid() ? 'Take Spekbuurt' : 'End the day'), say: () => !c.canRaid() ? SLEEP : lost() ? 'Back <b>west</b> along the kade to <b>Spekbuurt</b> (follow the arrow). This time slow, bro: stay out of their <b>yellow cones</b>, come from <b>behind</b>, <b>E</b> for a quiet takedown. One by one.' : 'Drive <b>west</b> along the kade to <b>Spekbuurt</b> (follow the arrow). Park by the butcher, get out (<b>E</b>), kick the door in. Inside: creep up behind them, <b>E</b> is a quiet takedown.' },
     ],
     'tour:rapport': [
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'Spekbuurt is yours! Respect. A market day went by while you were out. To the PC: see who paid.' },
@@ -288,7 +291,7 @@ export function lessons(c) {
   const NAMES = { c0: 'Proloog', tour: 'Spice trade' }; // the story's name for it (js/verhaal.js), not "Chapter 0" (playtest 2026-12-14 s1 #7)
   function current() {
     const st = state.step; if (!st || st === 'title') return null;
-    const id = st === 'talk' ? 'c0:talk' : st === 'list' ? 'c0:list' : st === 'sell' ? 'c0:sell' : st === 'bazaar' ? 'c0:bazaar' : st === 'hire' || st === 'batch' || st === 'dad2' ? 'c0:hire' : st === 'russian' ? 'c0:russian'
+    const id = st === 'talk' ? 'c0:talk' : st === 'list' ? 'c0:list' : st === 'sell' ? 'c0:sell' : st === 'bazaar' ? (!(state.bazaar && state.bazaar.visits) || (state.bazaar.pre > 3 && c.home()) ? 'c0:bazaar' : null) : st === 'hire' || st === 'batch' || st === 'dad2' ? 'c0:hire' : st === 'russian' ? 'c0:russian'
       : st === 'free' && tut.active() && tut.step() ? 'tour:' + tut.step().id : null;
     return id && S[id] ? { id, steps: S[id] } : null;
   }
