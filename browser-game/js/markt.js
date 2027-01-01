@@ -18,6 +18,9 @@
 import { mk } from './buurtfolk.js';
 import { tileMesh } from './tilesplit.js';
 import { BLENDS, blendOpenSt } from './economy.js';
+import { lightMesh } from './characters.js';
+
+const FINE = 2.5; // metres from Eddy: the stallholder he stands with is drawn on the fine body mesh, the rest of the row on the light one (27 fine ones doubled the quay's triangles on a Saturday)
 
 const V = (o) => mk({ calm: 0.9, ...o });
 const STALLS = [
@@ -185,7 +188,7 @@ export function createMarkt(deps) {
       if (built && built.kind !== want && want) { scene.remove(built.g); for (const v of built.people) if (v.p) v.p.parent && v.p.parent.remove(v.p); built = build(want); }
       mode = want;
       if (built) built.g.visible = !!want && !hide && h >= OPEN - 1 && h < CLOSE + 0.5;
-      if (built && built.g.visible) { let n = 0; for (const v of built.people) { if (!v.p && n < 1 && Math.hypot(v.x - P.x, v.z - P.z) < 60) { v.p = deps.makePerson(v.look); v.p.position.set(v.x, 0, v.z); v.p.rotation.y = 0; built.g.add(v.p); n++; } if (v.p) v.p.visible = h >= OPEN && h < CLOSE; } }
+      if (built && built.g.visible) { let n = 0; for (const v of built.people) { if (!v.p && n < 1 && Math.hypot(v.x - P.x, v.z - P.z) < 60) { v.p = deps.makePerson(v.look); v.p.position.set(v.x, 0, v.z); v.p.rotation.y = 0; built.g.add(v.p); lightMesh(v.p, true); n++; } if (v.p) v.p.visible = h >= OPEN && h < CLOSE; } }
       // the takings when the market closes
       const m = M(); if (m.rent && !m.shut && h >= CLOSE) { m.shut = true; deps.save(); deps.toast('DE MARKT IS VOORBIJ', m.n ? `${m.n} customers, ${+m.kg.toFixed(1)} kg, ${fmt(m.sold)} at the kraam today.` : 'Nobody bought anything. Next Saturday: stock up first.', 4.5); }
       // Oudejaarsdag: the oliebollenkraam
@@ -197,7 +200,7 @@ export function createMarkt(deps) {
       if (flags) flags.visible = wantS === 'vlag' && !hide; if (lights) { lights.visible = wantS === 'lamp' && !hide; if (lights.userData.bulbs) lights.userData.bulbs.material.color.setScalar(0.35 + 0.65 * deps.night()).multiply(new THREE.Color(0xffd890)); }
     }
     if (built && built.g.visible) {
-      for (const v of built.people) if (v.p && v.p.visible && Math.abs(v.x - P.x) < 30) { deps.animate(v.p, 0, dt); if (sayCd <= 0 && Math.hypot(v.x - P.x, v.z - P.z) < 4.5 && !deps.busy()) { sayCd = 8; deps.say(v.p, v.vrij ? pick(['Alles moet weg!', 'Een euro! Nee, twee!', 'Oranje boven!']) : pick(v.s.shout), '#e8862c'); } }
+      for (const v of built.people) if (v.p && v.p.visible && Math.abs(v.x - P.x) < 30) { deps.animate(v.p, 0, dt); const far = Math.hypot(v.x - P.x, v.z - P.z); if (far > FINE + 0.6) lightMesh(v.p, true); else if (far < FINE) lightMesh(v.p, false); if (sayCd <= 0 && Math.hypot(v.x - P.x, v.z - P.z) < 4.5 && !deps.busy()) { sayCd = 8; deps.say(v.p, v.vrij ? pick(['Alles moet weg!', 'Een euro! Nee, twee!', 'Oranje boven!']) : pick(v.s.shout), '#e8862c'); } }
       stepBuyers(dt); awning(dt);
     }
   }
