@@ -283,7 +283,7 @@ export function createFiets(deps) {
     if (e.code === 'KeyE' || e.code === 'Enter') { e.stopImmediatePropagation(); dismount(); } else if (e.code === 'KeyH' || e.code === 'Space') { e.stopImmediatePropagation(); e.preventDefault(); ring(); }
     else if (e.code === 'KeyV' && cur.kind === 'car' && deps.camToggle) { e.stopImmediatePropagation(); deps.camToggle(); }
   }, true);
-  deps.addInteract({ obj: bike, pos: () => bike.position, r: 1.7, enabled: () => !B.on && !(deps.busy && deps.busy()), label: () => "Eddy's omafiets · opstappen", act: () => mount(own) });
+  deps.addInteract({ obj: bike, pos: () => bike.position, r: 1.7, enabled: () => !B.on && !(deps.busy && deps.busy()) && !(deps.waits && deps.waits()), label: () => "Eddy's omafiets · opstappen", act: () => mount(own) });
   // any parked bike or car on the street can be borrowed (js/main.js adopts them): the same pedals, the same HUD
   function adopt(obj, cfg) {
     const v = { own: !!cfg.own, quiet: !!cfg.quiet, locked: cfg.locked || null, k: cfg.k || null, gripMul: 1, obj, kind: cfg.kind || 'bike', name: cfg.name || '', solid: cfg.solid || null, half: cfg.half, width: cfg.width, seat: cfg.seat || (obj.userData.seats && obj.userData.seats[0]) || [0, 0.95, 0],

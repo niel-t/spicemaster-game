@@ -37,6 +37,7 @@ export function createOchtend(d) {
   function take(big, small, t, opts) {
     if (!(on || open) || (opts && (opts.raid || opts.urgent))) return false;
     if (!open && !sync && d.acting() && !d.cardUp()) return false;
+    if (key(big) === key('TOO FAR')) return false; // the answer to a tap on the street, not news from the night
     const k = key(big), i = lines.findIndex((l) => l.k === k), l = { k, big, small, t, top: !!(opts && opts.top), go: opts && opts.go, goLabel: opts && opts.goLabel };
     if (i >= 0) lines[i] = l; else lines.push(l); // the newer line on the same subject wins, as with toasts
     if (open) el.querySelector('.oc-l').innerHTML = list(); // a straggler, with the card already up: it joins the list

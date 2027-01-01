@@ -24,7 +24,7 @@ const HATC = [0xe8a33d, 0xc2412d, 0x2a5aa8, 0x6a8a3a, 0xf2ead8, 0x7a4a22];
 const HS = ['normal', 'normal', 'buzz', 'curly', 'slick', null];
 const HAT = ['beanie', 'beanie', 'ballcap', null, null, 'chef'];
 const BODY = ['stocky', 'stocky', 'fat', 'normal'];
-export const STATS = [['skill', 'Mengen', 'Fewer mixing mistakes, better errands'], ['tempo', 'Tempo', 'Kilos mixed a market day'], ['ethic', 'Werkethiek', 'How long he keeps going before he naps']];
+export const STATS = [['skill', 'Mengen', 'Fewer mixing mistakes, better errands'], ['tempo', 'Tempo', 'Kilos mixed a market day'], ['ethic', 'Werkethiek', 'How long before the first nap']];
 
 const rng32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hx = (n) => '#' + n.toString(16).padStart(6, '0');
