@@ -225,6 +225,9 @@ export function lessons(c) {
       { world: c.pos.desk, wait: () => c.pcReady(), doing: 'Go to the PC', say: 'All listed. Now the <b>Kaasdows XL</b> PC at the back of the warehouse. Walk over and press <b>E</b> to log in.' },
       { pc: true, at: () => document.querySelector('#winbody [data-sell]'), wait: () => state.step !== 'sell', doing: () => `Sell all (${state.sold.size}/6)`, say: 'Buyers <b>bid</b> what they want, more or less than you asked. Today you take them all: click <b>Sell</b>, all six, bro.' }, // folds in the bids card (gameplay audit G9)
     ],
+    'c0:bazaar': [
+      { world: c.pos.dad, skip: () => !!(state.bazaar && state.bazaar.visits), wait: () => state.step !== 'bazaar' || !!(state.bazaar && state.bazaar.visits), doing: 'Talk to Dad', say: () => `${W()}, and an empty warehouse. Log off and go to your dad, in front of the door. He wants to show you something before you get the keys. I know what it is, bro. Bring patience.` },
+    ],
     'c0:hire': [
       { pc: true, skip: () => state.table, say: () => `${W()}. Look at you. Now we make money <i>work</i>: a mixing table and a Naknik to mix spice on it.` }, // (skip once the table is bought: after a reload Shooki sent Eddy back to the PC instead of to Dad)
       { pc: true, at: () => c.icon('mixing table'), wait: () => state.table || c.tab('shop'), doing: 'Open it', say: 'First a <b>mixing table</b>. No table, no spice. Click <b>Buy mixing table</b> on the desktop.' },
@@ -285,7 +288,7 @@ export function lessons(c) {
   const NAMES = { c0: 'Proloog', tour: 'Spice trade' }; // the story's name for it (js/verhaal.js), not "Chapter 0" (playtest 2026-12-14 s1 #7)
   function current() {
     const st = state.step; if (!st || st === 'title') return null;
-    const id = st === 'talk' ? 'c0:talk' : st === 'list' ? 'c0:list' : st === 'sell' ? 'c0:sell' : st === 'hire' || st === 'batch' || st === 'dad2' ? 'c0:hire' : st === 'russian' ? 'c0:russian'
+    const id = st === 'talk' ? 'c0:talk' : st === 'list' ? 'c0:list' : st === 'sell' ? 'c0:sell' : st === 'bazaar' ? 'c0:bazaar' : st === 'hire' || st === 'batch' || st === 'dad2' ? 'c0:hire' : st === 'russian' ? 'c0:russian'
       : st === 'free' && tut.active() && tut.step() ? 'tour:' + tut.step().id : null;
     return id && S[id] ? { id, steps: S[id] } : null;
   }

@@ -16,6 +16,7 @@ export const START = 3, PER_KM = 1.4; // instap + per km, in real euros; x M lik
 export function km(to, from = 'home') {
   if (to === from) return 0;
   const t = ringTrip(to, from);
+  if (to === 'bazaar' || from === 'bazaar') return Math.max(2, (t.units + t.roadUnits) * RING_KM / RING_LEN + 14); // the A9 past the steelworks
   if ((to === 'haag' && from === 'air') || (to === 'air' && from === 'haag')) return LEG.haag; // Schiptagat lies on the way
   return Math.max(2, (t.units + t.roadUnits) * RING_KM / RING_LEN + (LEG[to] || 0) + (LEG[from] || 0));
 }

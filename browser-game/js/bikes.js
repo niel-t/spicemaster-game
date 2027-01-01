@@ -289,7 +289,7 @@ export function createFiets(deps) {
     const v = { own: !!cfg.own, quiet: !!cfg.quiet, locked: cfg.locked || null, k: cfg.k || null, gripMul: 1, obj, kind: cfg.kind || 'bike', name: cfg.name || '', solid: cfg.solid || null, half: cfg.half, width: cfg.width, seat: cfg.seat || (obj.userData.seats && obj.userData.seats[0]) || [0, 0.95, 0],
       B: { x: obj.position.x, z: obj.position.z, h: obj.rotation.y + Math.PI / 2, v: 0, on: false, phase: 0, lean: 0, ring: 0 }, tilt: cfg.tilt || 0 };
     fleet.push(v); if (cfg.quiet) return v; // driven by a trip, never borrowed
-    deps.addInteract({ obj, pos: () => obj.position, r: cfg.kind === 'car' ? 2.6 : 1.5, enabled: () => !B.on && obj.visible && !(deps.busy && deps.busy()) && (!cfg.enabled || cfg.enabled()),
+    deps.addInteract({ obj, pos: () => obj.position, r: cfg.kind === 'car' ? 2.6 : 1.5, enabled: () => !B.on && obj.visible && !obj.userData.away /* its owner is about to drive off */ && !(deps.busy && deps.busy()) && (!cfg.enabled || cfg.enabled()),
       label: () => (cfg.kind === 'car' ? `${v.name || 'Auto'} · even lenen` : `${v.name || 'Fiets'} · even lenen`), act: () => mount(v) });
     return v;
   }

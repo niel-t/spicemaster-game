@@ -28,7 +28,7 @@ export const PAL = {
   warehouse: '#e8a33d', ink: '#3c3026', label: 'rgba(255,253,247,.95)', labelEdge: 'rgba(90,70,50,.45)', you: '#1a73e8',
 };
 // the district towns of js/wijk.js (and the home street) to a roof palette
-export const STYLE_OF = { lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp', air: 'abd', almere: 'almere', haag: 'haag', home: 'start' };
+export const STYLE_OF = { lampas: 'lampas', nosh: 'nosh', docks: 'abd', sand: 'para', pijp: 'pijp', air: 'abd', almere: 'almere', haag: 'haag', bazaar: 'para', home: 'start' };
 
 export function shade(hex, f) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, c = (v) => Math.max(0, Math.min(255, Math.round(v * f))); return `rgb(${c(r)},${c(g)},${c(b)})`; }
 // the same roof for the same building every time (a hash of where it stands)

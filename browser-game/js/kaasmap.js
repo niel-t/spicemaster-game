@@ -38,11 +38,11 @@ const C = {
   water: '#a9d3e8', land: '#f3f0ea', street: '#ffffff', park: '#cde8c4', parkInk: '#3b7a3b',
   tint: { start: '#f3f0ea', lampas: '#f6eee8', nosh: '#eef3e6', abd: '#ebf0f3', fin: '#f6efd6' },
   edge: '#b9b2a6', road: '#fde9a4', roadCase: '#e5c46a', ink: '#3c4043', sub: '#70757a', blue: '#1a73e8',
-  st: { open: '#e8710a', own: '#188038', lost: '#d93025', locked: '#80868b', para: '#b4542c', air: '#1a73e8', due: '#e8710a', blk: '#6a4a8a' },
+  st: { open: '#e8710a', own: '#188038', lost: '#d93025', locked: '#80868b', para: '#b4542c', air: '#1a73e8', due: '#e8710a', blk: '#6a4a8a', baz: '#5a2a82' },
 };
 const STATUS = { own: 'own', lost: 'lost', m1: 'open', m2: 'open', m3: 'open' };
 const statusOf = (k) => STATUS[k] || 'locked';
-const STLABEL = { open: 'Mission open', own: 'Yours', lost: 'Retaken', locked: 'Locked', para: 'Paravim turf', air: 'Airport', due: 'Pick up Pa', blk: 'Rival · Almere' };
+const STLABEL = { open: 'Mission open', own: 'Yours', lost: 'Retaken', locked: 'Locked', para: 'Paravim turf', air: 'Airport', due: 'Pick up Pa', blk: 'Rival · Almere', baz: 'Two grills a day' };
 const path = (poly) => 'M' + poly.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L') + 'Z';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 // place icons (screen px around 0,0)
@@ -71,6 +71,21 @@ ${A.roads.map((r) => `<path d="${pl(r)}" fill="none" stroke="#e5c46a" stroke-wid
 <g clip-path="url(#kmEast)">${hw.map((h) => `<path d="${pl(h.pts)}" fill="none" stroke="#6a2a1e" stroke-width="9.4" stroke-linecap="round"/><path d="${pl(h.pts)}" fill="none" stroke="#e8643a" stroke-width="7.6" stroke-linecap="round"/>`).join('')}</g>
 ${hw.filter((h) => h.bridge).map((h) => `<path d="${pl(h.bridge)}" fill="none" stroke="#f6f2e8" stroke-width="2" stroke-dasharray="4 3" transform="translate(5,4)"/>`).join('')}
 ${A.names.map(([t, x, y, f]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${f}" font-weight="${f > 12 ? 900 : 700}" font-family="Arial, sans-serif" fill="${t === 'IJmeer' ? '#4a7f94' : '#4a5a3a'}" letter-spacing="${f > 12 ? 3 : 0.5}" ${t === 'IJmeer' ? 'font-style="italic"' : ''}>${t}</text>`).join('')}
+</g>`;
+}
+// Beverkaas, up the A5 (kaasgeo BEVERKAAS, js/bazaar.js): vectors west of the painted city
+export function bazaarSVG() {
+  const A = G.BEVERKAAS, pl = (p) => 'M' + p.map(([x, y]) => `${x},${y}`).join('L'), a5 = pl(G.HIGHWAYS.find((h) => h.id === 'A5').pts), [hx, hy, hw, hh] = A.hal;
+  return `<g class="km-bazaar"><clipPath id="kmWest"><rect x="-900" y="-100" width="901" height="${H + 200}"/></clipPath><g clip-path="url(#kmWest)">
+<path d="${path(A.land)}" fill="#e6ebd2" stroke="#b8c49a" stroke-width="2"/><path d="${path(A.sand)}" fill="#ecdcae"/>
+${[0, 1, 2, 3, 4].map((i) => `<path d="M${-290 + i * 58},300 L${-286 + i * 58},408" stroke="#cddab4" stroke-width="7" opacity=".55"/>`).join('')}
+<path d="${pl(A.canal)}" fill="none" stroke="#7ab4c4" stroke-width="17"/><path d="${pl(A.canal)}" fill="none" stroke="#94c9d7" stroke-width="14"/>
+${[[-252, 160, 30, 12], [-226, 172, 28, 7], [-234, 152, 17, 7]].map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#b8b4ac" stroke="#8a867e" stroke-width=".8"/>`).join('')}${[-212, -207, -217, -202].map((x, i) => `<circle cx="${x}" cy="${164 - (i % 2) * 5}" r="2.6" fill="#8a4a36"/>`).join('')}
+${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => `<rect x="${-236 + (i % 6) * 22}" y="${i < 6 ? 22 : 116}" width="15" height="9" fill="#dcc8a8" stroke="#b8a47e" stroke-width=".7"/>`).join('')}
+${A.roads.map((r) => `<path d="${pl(r)}" fill="none" stroke="#e5c46a" stroke-width="5" stroke-linecap="round"/><path d="${pl(r)}" fill="none" stroke="#fde9a4" stroke-width="3.4" stroke-linecap="round"/>`).join('')}
+${['#6a2a1e', '#e8643a', '#f6e9c8'].map((col, i) => `<path d="${a5}" fill="none" stroke="${col}" stroke-width="${[9.4, 7.6, 1.5][i]}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
+<rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" rx="2" fill="#8a5ab8" stroke="#5a2a82" stroke-width="1.6"/>${[1, 2, 3].map((i) => `<path d="M${hx + 2},${hy + hh * i / 4}H${hx + hw - 2}" stroke="#f6c93a" stroke-width="1"/>`).join('')}</g>
+${A.names.map(([t, x, y, f]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${f}" font-weight="${f > 12 ? 900 : 700}" font-family="Arial, sans-serif" fill="${/kanaal/.test(t) ? '#4a7f94' : '#4a5a3a'}" letter-spacing="${f > 12 ? 2 : 0.5}" ${/kanaal/.test(t) ? 'font-style="italic"' : ''}>${t}</text>`).join('')}
 </g>`;
 }
 // Den Kaas, down the A4 (kaasgeo DENKAAS, js/denkaas.js): vectors under the painted city, its own streets painted on top (quarters())
@@ -149,6 +164,7 @@ export function createKaasMap() {
     for (const [n, [x, y]] of Object.entries(PARA_PLACES)) { const pk = openAct('para') && o.para && o.para[n]; terr.push(pk ? { n, k: pk, st: statusOf(pk), region: 'para', boss: BOSS.includes(n), x, y } : { n, k: 'para', st: 'para', region: 'para', boss: BOSS.includes(n), x, y, para: true }); }
     if (o.air) terr.push({ n: 'Schiptagat', k: 'air', st: o.air, region: 'start', air: true, x: G.AIRPORT.pin[0], y: G.AIRPORT.pin[1] }); // the airport: a landmark, and where Pa lands
     if (o.almere && o.almere.known) terr.push({ n: 'Blokaas Specijeren', k: 'blk', st: 'blk', region: 'almere', almere: true, x: G.ALMERE.hal[0], y: G.ALMERE.hal[1] - 2 }); // the rivals' hall (js/blokaas.js)
+    if (o.bazaar) terr.push({ n: 'De Bazaar', k: 'baz', st: 'baz', region: 'bazaar', bazaar: true, x: G.BEVERKAAS.pin[0], y: G.BEVERKAAS.pin[1] }); // the market hall (js/bazaar.js)
     if (o.haag) for (const [n, hk] of Object.entries(o.haag)) if (PLACES[n]) terr.push({ n, k: hk, st: statusOf(hk), region: 'haag', haag: true, x: PLACES[n][0], y: PLACES[n][1] }); // De Nette Heeren (js/denkaas.js)
     const at = (o.here && o.here.p) || HOME; // where Eddy is now, not always the warehouse
     cur = { ...o, terr, openAct, at };
@@ -169,25 +185,26 @@ ${G.QUARTERS.map((k) => { const [x0, y0, x1, y1] = G.mapBox(k); return `<image c
 <text class="km-water"><textPath href="#kmRiver" startOffset="50%" text-anchor="middle">D e   K a a s</textPath></text>
 ${o.almere && o.almere.known ? almereSVG() : ''}
 ${o.haag ? haagSVG() : ''}
+${o.bazaar ? bazaarSVG() : ''}
 ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILLA.pin[1]})"><title>${G.VILLA.name} · Eddy's house · A9 afrit ${G.VILLA.afrit}</title><path d="M-6,1 L0,-5 L6,1 L6,6 L-6,6 Z" fill="#f2ead8" stroke="#6a2a1e" stroke-width="1.4"/><path d="M-7,1.5 L0,-5.6 L7,1.5" fill="none" stroke="#d2582e" stroke-width="2.2"/><rect x="-1.4" y="2.2" width="2.8" height="3.8" fill="#2e5444"/></g><g class="km-t km-sight" data-x="${G.VILLA.pin[0]}" data-y="${G.VILLA.pin[1] - 11}"><text text-anchor="middle">Eddy · A9 afrit ${G.VILLA.afrit}</text></g>` : ''}
 <path class="km-route-case" d="" fill="none"/><path class="km-route" d="" fill="none"/>
 <g class="km-txt">${ACTS.filter((a) => a.r !== 'fin').map((a) => `<g class="km-t km-district km-d-${a.r}" data-x="${ACT_AT[a.r][0]}" data-y="${ACT_AT[a.r][1]}"><text text-anchor="middle">${a.name.toUpperCase()}</text>${openAct(a.r) ? kroonBar(o, a.r) : `<text text-anchor="middle" y="14" class="km-dsub">${a.r === 'para' ? 'PARAVIM · RAS AL GARA' : `LOCKED · ${a.tag.toUpperCase()}`}</text>`}</g>`).join('')}<g class="km-t km-district km-d-pijp" data-x="${G.PIJP.label[0]}" data-y="${G.PIJP.label[1]}"><text text-anchor="middle" class="km-pijp">De Peperpijp</text><text text-anchor="middle" y="11" class="km-dsub">ALBERT KUIPMARKT · A10 S109</text></g><g class="km-t km-district km-d-bay" data-x="1120" data-y="232"><text text-anchor="middle" class="km-bay">Kaasbaai</text></g></g>
 <g class="km-places">`;
-    for (const t of terr) s += `<g class="km-pl km-${t.st}${t.boss ? ' km-boss' : ''}" ${t.para ? 'data-para' : 'data-pin'}="${esc(t.n)}" data-k="${t.k}" data-x="${t.x}" data-y="${t.y}" data-pri="${t.st === 'open' || t.st === 'lost' || t.st === 'due' ? 3 : t.boss ? 2 : t.st === 'own' ? 1 : 0}"><circle r="12" fill="transparent"/>${icon(t.air ? 'air' : t.almere ? 'person' : t.boss ? 'boss' : 'joint', t.st)}<g class="km-lab"><rect x="10" y="-8" height="16" rx="8"/><text x="16" y="4">${esc(t.n)}${t.extra ? ` · ${esc(t.extra)}` : ''}</text></g></g>`;
+    for (const t of terr) s += `<g class="km-pl km-${t.st}${t.boss ? ' km-boss' : ''}" ${t.para ? 'data-para' : 'data-pin'}="${esc(t.n)}" data-k="${t.k}" data-x="${t.x}" data-y="${t.y}" data-pri="${t.st === 'open' || t.st === 'lost' || t.st === 'due' ? 3 : t.boss ? 2 : t.st === 'own' ? 1 : 0}"><circle r="12" fill="transparent"/>${icon(t.air ? 'air' : t.almere || t.bazaar ? 'person' : t.boss ? 'boss' : 'joint', t.st)}<g class="km-lab"><rect x="10" y="-8" height="16" rx="8"/><text x="16" y="4">${esc(t.n)}${t.extra ? ` · ${esc(t.extra)}` : ''}</text></g></g>`;
     for (const w of o.warehouses || []) { const t = terr.find((x) => x.n === w.n); if (t) s += `<g class="km-pl km-wh" data-x="${t.x + 12}" data-y="${t.y - 12}" data-pri="-1"><title>${esc(w.name)}</title>${icon('wh')}</g>`; }
     s += `<g class="km-pl km-home" data-pin="Kipkruidenkwartier" data-k="own" data-x="${at[0]}" data-y="${at[1]}" data-pri="4"><circle r="14" fill="transparent"/>${ICON_DOT}<g class="km-lab"><rect x="11" y="-8" height="16" rx="8"/><text x="17" y="4">You are here</text></g></g>`;
     s += `<g class="km-selpin" style="display:none">${ICON_SEL}</g></g></svg>`;
 
     const row = (t) => `<button class="km-item km-i-${t.st}${sel === t.n ? ' on' : ''}" data-go="${esc(t.n)}"><svg width="20" height="20" viewBox="-10 -10 20 20">${icon(t.air ? 'air' : t.boss ? 'boss' : 'joint', t.st)}</svg><span>${esc(t.n)}</span><em>${STLABEL[t.st]}</em></button>`;
-    const ord = { open: 0, lost: 0, due: 0, own: 1, air: 1, locked: 2, para: 2 };
+    const ord = { open: 0, lost: 0, due: 0, own: 1, air: 1, baz: 1, locked: 2, para: 2 };
     let groups = ACTS.map((a) => {
       const ts = terr.filter((t) => t.region === a.r).sort((x, y) => ord[x.st] - ord[y.st]), mine = ts.filter((t) => t.st === 'own').length + (a.r === 'start' ? 1 : 0), all = ts.filter((t) => !t.air).length + (a.r === 'start' ? 1 : 0);
       if (a.r === 'para') return `<div class="km-grp"><button class="km-gh km-gh-para" data-frame="para" title="Show on the map"><b>Paravim · De Zandwijk</b><small>${kroonTag(o, a.r)}${openAct('para') ? `${mine}/${all}` : 'side act'}</small></button><div class="km-pnote">Ras al Gara's desert clan. Always angry, the toughest crew in Kaasland.${openAct('para') ? ' Optional, and hard: three hits each.' : ' Opens once the Noshgey Kariot are beaten.'}</div>${ts.map(row).join('')}</div>`;
       if (!openAct(a.r)) return `<div class="km-grp km-shut" data-frame="${a.r}"><b>${a.tag} · ${esc(a.name)}</b><small>Locked: ${esc(a.need)}</small></div>`;
       return `<div class="km-grp"><button class="km-gh" data-frame="${a.r}" title="Show on the map"><b>${a.tag} · ${esc(a.name)}</b><small>${kroonTag(o, a.r)}${mine}/${all}</small></button>${ts.map(row).join('')}</div>`;
-    }).join('') + terr.filter((t) => t.almere).map((t) => `<div class="km-grp"><button class="km-gh km-gh-blk" data-go="${esc(t.n)}" title="Show on the map"><b>Rivals · Almere</b><small>over the IJmeer</small></button><div class="km-pnote">Hans and Conny Blokaas, of Blokaas Specijeren. Cheaper than you, and proud of it.</div>${row(t)}</div>`).join(''); // the rivals (js/blokaas.js)
+    }).join('') + terr.filter((t) => t.almere).map((t) => `<div class="km-grp"><button class="km-gh km-gh-blk" data-go="${esc(t.n)}" title="Show on the map"><b>Rivals · Almere</b><small>over the IJmeer</small></button><div class="km-pnote">Hans and Conny Blokaas, of Blokaas Specijeren. Cheaper than you, and proud of it.</div>${row(t)}</div>`).join('') + terr.filter((t) => t.bazaar).map((t) => `<div class="km-grp"><button class="km-gh" data-go="${esc(t.n)}" title="Show on the map"><b>Markt · Beverkaas</b><small>A5, past the Hoogovens</small></button>${row(t)}</div>`).join(''); // the rivals (js/blokaas.js); De Bazaar
     { const hs = terr.filter((t) => t.haag); if (hs.length) { const g = `<div class="km-grp"><button class="km-gh" data-go="${esc((hs.find((t) => t.st === 'open') || hs[0]).n)}" title="Show on the map"><b>Den Kaas · De Nette Heeren</b><small>${hs.filter((t) => t.st === 'own').length}/${hs.length}</small></button><div class="km-pnote">The government's town, down the A4. The gentlemen never raise their voice. They raise a phone.</div>${hs.map(row).join('')}</div>`; groups = hs.some((t) => t.st === 'open') ? g + groups : groups + g; } } // on top while there is something to take
-    const own = terr.filter((t) => t.st === 'own').length, nTerr = terr.filter((t) => !t.para && !t.air && !t.almere).length;
+    const own = terr.filter((t) => t.st === 'own').length, nTerr = terr.filter((t) => !t.para && !t.air && !t.almere && !t.bazaar).length;
     return `<div class="kmap">
   <div class="km-side">
     <div class="well km-info"><div class="km-ihead"></div><div id="pininfo">${o.van ? 'Where to? Pick a place on the map or in the list.' : 'Click a place on the map or in the list.'}</div></div>
@@ -216,8 +233,8 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
       s0 = Math.min(vw / W, vh / H); // (2026-12-07) Whole city shows the whole city, the ring and Schiptagat included; water fills what is left of the window
       view.z = Math.max(1, Math.min(ZMAX, view.z)); sc = s0 * view.z;
       const bw = vw / sc, bh = vh / sc;
-      const EW = cur && cur.almere && cur.almere.known ? G.ALMERE.east : W; // Almere lies east of the painted city
-      view.cx = bw >= EW ? EW / 2 : Math.max(bw / 2, Math.min(EW - bw / 2, view.cx)); const EH = cur && cur.haag ? G.DENKAAS.south : H; view.cy = bh >= EH ? EH / 2 : Math.max(bh / 2, Math.min(EH - bh / 2, view.cy)); // Den Kaas lies south of it
+      const EW = cur && cur.almere && cur.almere.known ? G.ALMERE.east : W, WW = cur && cur.bazaar ? G.BEVERKAAS.west : 0; // Almere lies east of the painted city, Beverkaas west
+      view.cx = bw >= EW - WW ? (EW + WW) / 2 : Math.max(WW + bw / 2, Math.min(EW - bw / 2, view.cx)); const EH = cur && cur.haag ? G.DENKAAS.south : H; view.cy = bh >= EH ? EH / 2 : Math.max(bh / 2, Math.min(EH - bh / 2, view.cy)); // Den Kaas lies south of it
       const x0 = view.cx - bw / 2, y0 = view.cy - bh / 2;
       svg.setAttribute('viewBox', `${x0} ${y0} ${bw} ${bh}`);
       const k = 1 / sc;
@@ -265,6 +282,10 @@ ${o.villa ? `<g class="km-villa" transform="translate(${G.VILLA.pin[0]},${G.VILL
       if (t && t.almere) {
         ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-blk">${STLABEL.blk}</span><small>Rival spice mixer · Almere-Buiten · about 38 min drive (A10, A1, then the A6 over the IJmeer)</small>`;
         if (cur.van) { const a6 = G.HIGHWAYS.find((h) => h.id === 'A6').pts, r = route(a6[0], 'almere').pts.concat(a6, [G.ALMERE.hal]); const d = 'M' + r.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d); } else drawRoute(null);
+      } else if (t && t.bazaar) {
+        const a5 = G.HIGHWAYS.find((h) => h.id === 'A5').pts, r = route(a5[0], 'bazaar');
+        ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-own">${STLABEL.baz}</span><small>Beverkaas · about ${Math.round((r.km + 14) * 1.1)} min drive (A10, then the A5 past the Hoogovens)</small>`;
+        if (cur.van) { const d = 'M' + r.pts.concat(a5, [[t.x, 88], [t.x, 81]]).map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L'); rt.setAttribute('d', d); rtc.setAttribute('d', d); } else drawRoute(null);
       } else if (t && t.haag) {
         const a4 = G.HIGHWAYS.find((h) => h.id === 'A4').pts, r = route(a4[0], 'haag');
         ihead.innerHTML = `<b>${esc(t.n)}</b><span class="km-tag km-tag-${t.st}">${STLABEL[t.st]}</span><small>De Nette Heeren · Den Kaas · about ${Math.round((r.km + 44) * 0.62)} min drive (A10, then the A4 past Schiptagat)</small>`;

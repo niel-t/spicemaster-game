@@ -95,6 +95,7 @@ export const ROUTES = {
   air: { a: 'A4', afrit: 2, via: 'Den Kaas', other: ['A9', 'Kaasstelveen'], gang: '', props: 'air', ground: 0x7a9a5a },
   villa: { a: 'A9', afrit: 3, via: 'Badkaasdorp', other: ['A4', 'Den Kaas'], gang: '', props: 'villa', ground: 0x7a9a5a }, // (2026-12-24) Eddy's villa at the foot of afrit 3 (js/woning.js)
   almere: { a: 'A6', afrit: 5, via: 'Almere', other: ['A1', 'Kaasfoort'], gang: 'Blokaas', props: 'polder', ground: 0x86a25a }, // over the IJmeer to Almere (js/blokaas.js)
+  bazaar: { a: 'A5', afrit: 8, via: 'Beverkaas', other: ['A10', 'Kaasland'], gang: '', props: 'air', ground: 0x7a9a5a }, // over the canal to De Bazaar (js/bazaar.js)
   haag: { a: 'A4', afrit: 8, via: 'Den Kaas', other: ['A12', 'Uitkaas'], gang: 'De Nette Heeren', props: 'air', ground: 0x7a9a5a }, // past Schiptagat and over the viaduct (js/denkaas.js)
 };
 
@@ -789,7 +790,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       veh.B.v *= 0.35; const B = deps.buurt(); if (B) B.clearRoute(); finish(true); return; }
     if (e === t.exit) { R.phase = 'fade'; fadeTo(() => { if (rw) rw.stop(); enterRing(); }, roadCard(o, R.route)); return; } // Schiptagat on the A4, Almere on the A6: the old snelweg does the last stretch
     R.phase = 'fade'; deps.beep(220, 0.12, 'square', 0.04);
-    const what = ev.type === 'gate' ? `${e.gate ? 'Den Kaas' : e.to} is not where you are going` : `The ${e.hw} leaves Kaasland here`;
+    const what = ev.type === 'gate' ? `${e.gate ? e.lead || 'Den Kaas' : e.to} is not where you are going` : `The ${e.hw} leaves Kaasland here`;
     fadeTo(() => { placeOnRing(e); deps.toast('VERKEERD GEREDEN', `${what}. Turned round: back to the A10, <b>${exitName(t.exit)}</b>.`, 4.5); },
       { kicker: `${ev.type === 'gate' ? e.id + ' ' + e.street : e.hw} · omkeren`, title: ev.type === 'gate' ? e.to : e.name, sub: `terug naar de A10, richting ${exitName(t.exit)}`, theme: 'snelweg', art: `A10|${e.name}`, tips: 'drive' });
   }

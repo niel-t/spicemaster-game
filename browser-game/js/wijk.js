@@ -35,6 +35,9 @@ export const WIJKEN = {
     signs: ['ALBERT KUIPMARKT', 'BRUIN CAFE DE ZWAAN', 'FIETSENMAKER', 'STROOPWAFELS', 'HARING & ZO', 'BLOEMEN', 'KAPPER', 'SIGARENMAGAZIJN'],
     intro: 'Albert Kuipmarkt, terrasjes, bakfietsen. Your spoed customers have their kitchens here. The road back to the A10 is at the west end, where you came in.' },
   air: { name: 'Schiptagat', gang: 'airport', seed: 71, at: 4, custom: true },
+  // De Bazaar in Beverkaas (2027-01-01, js/bazaar.js builds it): the market hall up the A5 past the Hoogovens. First seen with Pa in the Voorspel, open to everybody after it
+  bazaar: { name: 'De Bazaar', real: 'Beverwijk', gang: 'customers', road: 'A5', bazaar: true, seed: 53, at: 8, colors: [0xe8d4a8, 0xd8c8a0, 0xc8b898], tree: 1, ground: 0x8aa860, signs: [],
+    intro: 'The food hall is through the purple tent and straight on. Two grills a day are broken, and every register is empty. The A5 home is the way you came in, west.' },
   // Almere (2026-11-28): the polder town over the IJmeer, off the A6. No joints: Blokaas Specijeren has its hall here (js/blokaas.js).
   // New, flat and tidy: yellow brick, wide streets, free parking, a woonboulevard and a kringloop.
   // Den Kaas (part 1, js/denkaas.js): the seat of government, down the A4 past Schiptagat. A town like the others: the A4
@@ -222,6 +225,7 @@ export function createWijk(deps) {
     const track = () => { if (reg) t.undo = reg(); if (!W.custom && !W.polder) for (const o of scene.children.slice(n0)) for (const m of o.isMesh ? [o] : o.isGroup ? o.children.slice() : []) if (m.isMesh) tileMesh(THREE, m, 32); // the town's street-long kits in 32 m tiles: only what is in view draws (playtest F1)
       for (let i = n0; i < scene.children.length; i++) t.objs.push(scene.children[i]); for (let i = s0; i < deps.solids.length; i++) t.sols.push(deps.solids[i]); for (let i = f0; i < deps.fadeables.length; i++) t.houses.push(deps.fadeables[i]); return (towns[key] = t); };
     if (W.polder) { buildPolder(t); return track(); }
+    if (W.bazaar) { deps.bazaar().build(t, { ...deps, hereTown: () => T }, { XG, NECK }); return track(); }
     if (W.custom) { buildAir(t); return track(); }
     // a district is as long as its joints need: every joint gets a row of shops to itself (three rows a block, less the plein)
     const nB = Math.max(deps.low ? 3 : 4, Math.ceil((deps.joints(key).length + 1) / 3)), XS = Array.from({ length: nB + 1 }, (q, i) => i * 76), BLK = XS.slice(1).map((x, i) => [XS[i] + 6, x - 6]), XE = XS[XS.length - 1];
