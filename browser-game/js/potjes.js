@@ -42,7 +42,7 @@ const AW_START = 5; // Freddy Sr.'s name still rings a bell
 // minAw: bekendheid before the inkoper calls back, fee: one-off listing fee, max: products they list (null = all).
 export const CHAINS = [
   { id: 'dirk', name: 'Dirk van de Brug', slogan: 'Scherp aan de gracht', stores: 60, minAw: 10, minQ: 1, fee: 25000, px: 0.85, margin: 0.30, max: null, col: '#d81e1e',
-    who: 'Inkoper Ruud Brug', note: "Amsterdam's own discounter, a store on every other bridge. Takes Lampas grade too, as long as the price is sharp." },
+    who: 'Inkoper Ruud Brug', note: "Kaasterdam's own discounter, a store on every other bridge. Takes Lampas grade too, as long as the price is sharp." },
   { id: 'eko', name: 'EkoPlasma', slogan: 'Puur. Eerlijk. Peperduur.', stores: 25, minAw: 10, minQ: 4.5, fee: 15000, px: 1.5, margin: 0.40, max: null, col: '#3f8a2a',
     who: 'Inkoopster Fleur Spelt', note: 'The organic chain from Hipsterheuvel. Bio grade only (4½ stars and up), but they pay half as much again on the shelf.' },
   { id: 'oldi', name: 'Oldi', slogan: 'Op = op.', stores: 90, minAw: 20, minQ: 1, fee: 40000, px: 0.8, margin: 0.28, max: 2, col: '#1c3f94',
@@ -60,7 +60,7 @@ export const CHAINS = [
 export const CAMPAIGNS = [
   { id: 'krant', kind: 'brand', name: 'Advertentie in de Krant', cost: 12000, gain: 6, days: 3, text: 'A quarter page in the Krant voor het Kaasvolk, between the weather and the CJIB notices.' },
   { id: 'kaapra', kind: 'brand', name: 'McWey in zijn Kaapra', cost: 18000, gain: [3, 16], days: 2, text: "McWey films himself in his Kaapra Formaggio, eating Eddy's Kip Shoarma kruiden straight from the jar. Could go viral. Could be McWey. Erik is not told." },
-  { id: 'abri', kind: 'brand', name: 'Abri-posters in Amsterdam', cost: 45000, gain: 14, days: 7, text: "Eddy's grin on two hundred bus shelters, from the Dam to Osdorp. Somebody will draw a moustache on it." },
+  { id: 'abri', kind: 'brand', name: 'Abri-posters in Kaasterdam', cost: 45000, gain: 14, days: 7, text: "Eddy's grin on two hundred bus shelters, from the Dam to Osdorp. Somebody will draw a moustache on it." },
   { id: 'radio', kind: 'brand', name: 'Radiospot op Radio Kaas FM', cost: 70000, gain: 20, days: 7, text: 'Thirty seconds between the traffic jams on the A10. The jingle is in Hijaz. It sticks.' },
   { id: 'tv', kind: 'brand', name: 'Tv-reclame met Pa', cost: 180000, gain: 40, days: 10, rank: 4, text: 'Freddy Sr. at the grill, looking into the camera: "Rule Number One: always Eddy\'s." Prime time, before the news.' },
   { id: 'proef', kind: 'chain', name: 'Proeverij', cost: 4000, gain: 2, days: 3, mult: 1.35, text: 'Shooki in an apron at the entrance, shoarma bites on cocktail sticks.' },

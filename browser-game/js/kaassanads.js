@@ -24,7 +24,7 @@ export const BRANDS = {
     watch: { shape: 'tonneau', cs: '#2a2a2e', dial: '#b8bcc4', band: '#c8202a', ice: true } },
   omekaas: { name: 'OMEKAAS', sub: 'Biel · Bolsward', slogan: 'De eerste kaas op de maan', bg: '#0e2a5a', bg2: '#06142e', fg: '#d8dde4', ink: '#f4f6f8', from: 22000, emblem: 'moon',
     watch: { shape: 'round', cs: '#c8ccd2', bz: '#141416', dial: '#141416', band: '#c8ccd2' } },
-  kaassan: { name: 'KAASSAN', sub: 'Diamonds · Amsterdam', slogan: 'Gesleepen aan de gracht sinds 1879', bg: '#14284a', bg2: '#0a1630', fg: '#f4fbff', ink: '#d8c48a', from: 9500, emblem: 'gem' },
+  kaassan: { name: 'KAASSAN', sub: 'Diamonds · Kaasterdam', slogan: 'Gesleepen aan de gracht sinds 1879', bg: '#14284a', bg2: '#0a1630', fg: '#f4fbff', ink: '#d8c48a', from: 9500, emblem: 'gem' },
   heren: { name: 'KAASSAN', sub: 'Heren · De Kaasslijpsel', slogan: 'Voor mannen die niets meer hoeven te bewijzen', bg: '#101018', bg2: '#000000', fg: '#f6c84a', ink: '#f4efe0', from: 9500, emblem: 'gem' },
 };
 export const BRAND_OF = { Omekaas: 'omekaas', Rolkaas: 'rolkaas', 'Patat Philippe': 'patat', 'Oude Mars Pikant': 'omp', Kaartier: 'kaartier', Hutspot: 'hutspot', 'Rijkaard Mild': 'rijkaard', Kaassan: 'kaassan' };
