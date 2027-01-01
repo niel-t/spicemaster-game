@@ -112,7 +112,7 @@ export function createRingweg(deps) {
   // (2026-12-09, Tristan: "district <-> highway seamless, maybe even open world") every stadsroute ends at a gate where its quarter
   // begins: the quarter (js/wijk.js, or the home streets themselves) is stitched on there (js/naad.js), so nothing of the ring may
   // stand where the quarter's streets lie. How far a quarter reaches past its gate: ahead (L), to the right (R) and to the left (Lf).
-  const TOWN = { home: { L: 640, R: 165, Lf: 95 }, haag: { L: 430, R: 330, Lf: 150 }, def: { L: 600, R: 145, Lf: 48 } };
+  const TOWN = { home: { L: 640, R: 165, Lf: 95, canal: [31, 592, -18.75, -11.25] /* the Kipkruidengracht, x 219 to -342: metres past the gate, metres to the right (js/main.js CZ) */ }, haag: { L: 430, R: 330, Lf: 150 }, def: { L: 600, R: 145, Lf: 48 } };
   const GATES = EXITS.filter((X) => X.e.road).map((X) => { const a = at(X.K, X.K.L), b = TOWN[X.e.dest[0]] || TOWN.def; return { e: X.e, X, key: X.e.dest[0], x: a.x, z: a.z, tx: a.tx, tz: a.tz, h: Math.atan2(a.tx, a.tz), ...b }; });
   { const a = at(A4X.K, 0); GATES.push({ e: A4X.e, X: A4X, key: A4X.e.gate, back: true, x: a.x, z: a.z, tx: -a.tx, tz: -a.tz, h: Math.atan2(-a.tx, -a.tz), ...TOWN[A4X.e.gate] }); }
   const gateDist = (g, s) => (g.back ? s : g.X.K.L - s); // metres to a quarter's gate along its road
@@ -273,7 +273,11 @@ export function createRingweg(deps) {
       if (A.length > 1) grass.push(strip(A, B)); } // (double-sided: a ramp's samples run either way along the ring)
     const verge = new THREE.Mesh(merge(grass), lam({ color: 0x6f8f52, side: THREE.DoubleSide })); verge.receiveShadow = true; root.add(verge);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const r of roads) for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.P[i * 2]); x1 = Math.max(x1, r.P[i * 2]); z0 = Math.min(z0, r.P[i * 2 + 1]); z1 = Math.max(z1, r.P[i * 2 + 1]); }
-    const base = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 1600, z1 - z0 + 1600).rotateX(-Math.PI / 2), lam({ color: hex(PAL.ground.start), polygonOffset: true, polygonOffsetFactor: 8, polygonOffsetUnits: 8 })); base.position.set((x0 + x1) / 2, -0.03, (z0 + z1) / 2); root.add(base);
+    // the ground under it all, open over the home canal: its water lies 1.1 m down, and the plane lay over it like a lid as soon as
+    // the network was stitched onto the kade (x > 40, once a drive had built it)
+    const W2 = (x1 - x0) / 2 + 800, H2 = (z1 - z0) / 2 + 800, land = new THREE.Shape([[-W2, -H2], [W2, -H2], [W2, H2], [-W2, H2]].map(([x, y]) => new THREE.Vector2(x, y)));
+    for (const g of GATES) if (g.canal) { const [a0, a1, l0, l1] = g.canal; land.holes.push(new THREE.Path([[a0, l0], [a1, l0], [a1, l1], [a0, l1]].map(([a, l]) => new THREE.Vector2(g.x + g.tx * a - g.tz * l - (x0 + x1) / 2, (z0 + z1) / 2 - g.z - g.tz * a - g.tx * l)))); }
+    const base = new THREE.Mesh(new THREE.ShapeGeometry(land).rotateX(-Math.PI / 2), lam({ color: hex(PAL.ground.start), polygonOffset: true, polygonOffsetFactor: 8, polygonOffsetUnits: 8 })); base.position.set((x0 + x1) / 2, -0.03, (z0 + z1) / 2); root.add(base);
     root.userData.box = { x0: x0 - 500, x1: x1 + 500, z0: z0 - 500, z1: z1 + 500 };
     // rows of populieren on the far side of the berm, the Dutch windbreak, in runs of 12 to 30
     for (let s = 40; s < C.L; s += 230) for (const side of [1, -1]) { if (rnd() > 0.32 || EXITS.some((X) => Math.abs(wrap(s - X.s + C.L / 2) - C.L / 2) < 300)) continue; const n = 12 + Math.floor(rnd() * 18), l0 = HW + 15 + rnd() * 5;

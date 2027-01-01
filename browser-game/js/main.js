@@ -25,7 +25,7 @@ import { bindEngines, engines, engineFor } from './enginesound.js'; // the van's
 import { makeBikeModel, createFiets, BIKE_PAINT } from './bikes.js'; // Dutch street bikes + Eddy's own omafiets to ride
 import { makePS2Person, ps2Animate, installCharacters, lookFromPerson, LOOKS, stats as charStats, repaint, lodAround } from './characters.js';
 import { createWoning } from './woning.js'; // Eddy's homes, furniture, morning visitors, knacks and outfits (from Neon Vice, in spice colours)
-import { makeOofmobiel, makeKangoo, makeCar, setLivery, MODERN_CARS, vanLodChase } from './vehicles.js';
+import { makeOofmobiel, makeKangoo, makeCar, setLivery, MODERN_CARS } from './vehicles.js';
 import { makeSloep, makeTourBoat, makeArk, makeBarge, rockBoat, PAL } from './boats.js'; // canal boats: sloep, rondvaartboot, woonark, tjalk
 import { signFace } from './livery.js'; // the warehouse sign follows the van's brand // shared van and street cars
 import { createNaad } from './naad.js'; // (2026-12-09) the seam: the snelweg network stitched onto the towns and the home kade, no loading card
@@ -4560,7 +4560,6 @@ function tick(ts) {
   const cv = fiets && fiets.current, carNow = !!(cv && cv.kind === 'car' && fiets.riding() && !mOn && state.step === 'free'), polderNow = !!(wijk && wijk.town && wijk.town.W.polder && !mOn);
   const carV = cv && cv.kind === 'car' ? Math.abs(cv.B.v) : -1; driveZoom += ((carV < 0 ? 1 : IS_PHONE && chaseLow < 0.5 ? 1.0 + Math.min(0.4, carV / 40) : 1.22 + Math.min(0.95, carV / 34)) - driveZoom) * (1 - Math.exp(-dt * 1.6)); // a car pulls the camera back, more at speed (less on a phone in town: half the draw calls, 2026-11-30)
   const off = new THREE.Vector3(0, CAM_H[0] * zoom * driveZoom, CAM_H[1] * zoom * driveZoom);
-  vanLodChase(!!(cv && cv.kind === 'car' && fiets.riding() && !mOn)); // at the wheel the chase cam (14.7-15.9 m) gets the coarse van; on foot, getting in, a zoomed-in camera keep the full one (playtest 2026-12-12 F1)
   polderCam = false;
   if ((oofDrive.active && cv) || (carNow && driveCam === 'mee' && !polderNow)) {
     if (!townMee) { townMee = true; chaseH = Math.PI + flipA; }
