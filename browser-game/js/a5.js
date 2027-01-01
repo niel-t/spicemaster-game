@@ -19,7 +19,7 @@ export function dressA5(c) {
   portaal(560, -1, [['A9', 44, RED], ['Beverkaas', 46], ['De Bazaar  ↑', 36, YEL]]);
   portaal(250, 1, [['A5', 44, RED], ['Kaasland', 50], ['Ring A10', 30]]);
   const paal = (key, s, way) => { const q = dirAt(s, way), l = KHW + 1.5, x = q.x + q.rx * l, z = q.z + q.rz * l; rond(key, x, q.y + 2.6, z, -q.hx, -q.hz); K.box(0.12, 2.6, 0.12, STEEL, x, q.y + 1.3, z); };
-  paal('100', end - 90, -1); paal('100', 900, -1); paal('70', 440, -1); paal('50', 128, -1); paal('100', 170, 1); paal('100', 800, 1);
+  paal('100', end - 90, -1); paal('100', 900, -1); paal('70', 440, -1); paal('50', 128, -1); paal('100', 170, 1); paal('100', 800, 1); paal('70', 935, 1); paal('50', 1045, 1); // and down again before the turn to the A10
   for (let s = 360; s > 150; s -= 30) { const q = dirAt(s, -1), o = -(KHW + 1.9), ox = q.x + q.rx * o, oz = q.z + q.rz * o; K.box(0.1, 1.5, 0.1, STEEL, ox, 0.75, oz); K.box(1.5, 0.62, 0.05, W, ox, 1.6, oz, q.ry - 0.35); for (const e of [-0.36, 0.12]) K.box(0.16, 0.5, 0.07, 0xd8202a, ox + q.rx * e, 1.6, oz + q.rz * e, q.ry - 0.35); } // the red and white boards on the outside of the last bend (it turns to the right)
   { const q = dirAt(112, -1), l = KHW + 3.4, x = q.x + q.rx * l, z = q.z + q.rz * l; board([['BEVERKAAS', 52], ['gemeente Beverkaas', 24]], 3.6, 1.4, x, 2.6, z, -q.hx, -q.hz); for (const e of [-1.4, 1.4]) K.box(0.12, 2.1, 0.12, STEEL, x + q.rx * e, 1.05, z + q.rz * e);
     const b = dirAt(210, -1), m = KHW + 4.6, bx = b.x + b.rx * m, bz = b.z + b.rz * m; board([['De Bazaar', 74, '#f6c93a'], ['SINDS 1980 · za en zo open', 30, '#f6c93a']], 6.4, 2.6, bx, 4.2, bz, -b.hx, -b.hz, PAARS, '#f6c93a'); for (const e of [-2.6, 2.6]) K.box(0.2, 3.2, 0.2, STEEL, bx + b.rx * e, 1.6, bz + b.rz * e); }

@@ -737,7 +737,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
       if (o.jump) { R.off = EXIT0 - 120; enterRing(); } // snelreis to Schiptagat / Almere: the chauffeur hands over just before the afrit
       else if (o.skipStreet) enterBig(); // from another district: straight onto the A10 at its exit (js/wijk.js)
     };
-    if (sm) begin(); else fadeTo(begin, o.jump ? { kicker: `Snelreis · ${R.route.a} · afrit ${R.route.afrit}`, title: o.to, sub: "Mo's chauffeur drives, Eddy naps in the passenger seat", theme: 'snelweg', art: `${R.route.a}|${o.to}`, tips: 'drive' } : roadCard(o, R.route));
+    if (sm) begin(); else fadeTo(begin, o.jump ? { kicker: `${o.driver ? 'Met Pa' : 'Snelreis'} · ${R.route.a} · afrit ${R.route.afrit}`, title: o.to, sub: o.driver ? 'Pa drives, Eddy gets the stories' : "Mo's chauffeur drives, Eddy naps in the passenger seat", theme: 'snelweg', art: `${R.route.a}|${o.to}`, tips: 'drive' } : roadCard(o, R.route));
     return true;
   }
   function fromVilla() { // the way back from the villa: the street behind the house, left up the crossing road, over the viaduct, down the oprit onto the A9 the other way, the knooppunt, home
@@ -875,7 +875,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (arrived) { ev('arrive', { t: R.t, par: R.par || PAR, bumped: R.bumped, dents: Math.round(R.hp0 - R.hp) }); deps.beep(523, 0.15, 'triangle', 0.06); setTimeout(() => deps.beep(784, 0.3, 'triangle', 0.06), 160); }
     else { ev('fail', { title, towed: R.towed, kaping: !!R.kpOff }); deps.beep(160, 0.3, 'sawtooth', 0.06); if (R.tow && deps.tow) deps.tow(R.tow, title === 'OMGEKEERD' ? 'Omkeren' : 'a wreck'); }
     const villaIn = arrived && R.villa && !R.villaBack, villaHome = arrived && R.villaBack; // (2026-12-24) Eddy's house off the A9
-    if (arrived && R.jump && !(sch && sch.on)) deps.toast('SNELREIS', `${o.to}. Mo's chauffeur hands Eddy the keys and takes the tram back.${o.arrived ? ' ' + o.arrived : ''}`, 3.4); else
+    if (arrived && R.jump && o.driver) deps.toast(String(o.to).toUpperCase(), o.driver, 4); else if (arrived && R.jump && !(sch && sch.on)) deps.toast('SNELREIS', `${o.to}. Mo's chauffeur hands Eddy the keys and takes the tram back.${o.arrived ? ' ' + o.arrived : ''}`, 3.4); else
     if (villaIn) deps.toast('THUIS', `Afrit 3, keep right, and there it is: ${VILLA_NAME}. The Oofmobiel on your own paving, the A9 humming behind the wall.`, 3.6);
     else if (villaHome) deps.toast('A9 · NAAR HUIS', 'The knooppunt, the A4, the A10 and the Eddylaan: home to Kipkruidenkwartier.', 3);
     else deps.toast(arrived ? (sch && sch.on ? 'A4 · NAAR HUIS' : 'AANGEKOMEN!') : title, arrived && sch && sch.on ? 'Off the forecourt, up the A4 and home to Kipkruidenkwartier.' : arrived ? `${o.to} in ${fmtT(R.t)} (par ${fmtT(R.par || PAR)}). ${o.noPay ? (o.arrived || '') : `Fee W ${BASE_PAY}${R.wrecked ? ` · ${R.wrecked} wrecked +W ${R.wrecked * BOUNTY}` : ''}${fastPay() ? ` · ${fmtT((R.par || PAR) - R.t)} under par +W ${fastPay()}` : ''}${R.smart ? ` · CJIB already took W ${R.smart}` : ''}${R.bonus ? ` · claxonbonus +W ${R.bonus}` : ''} · total W ${pay}.`}` : sub, 4.5);
@@ -883,7 +883,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
     if (R.kp) R.kp.end(); R.kpSeized = R.kpOff = false; R.kpLost = 0;
     const wk = WIJKEN[o.theme], home = !arrived || res.air || villaIn || /kipkruiden/i.test(o.to); if (home) atHome(R.hp); else carry.v = R.hp;
     const card = villaIn ? { kicker: `${R.route.a} · afrit ${R.route.afrit} · thuis`, title: VILLA_NAME, sub: "Badkaasdorp · Eddy's own front door", theme: 'home', tips: 'home' } : home ? { kicker: arrived ? `${R.route.a} · afslag naar huis` : 'Terug naar huis', title: 'Kipkruidenkwartier', sub: 'Eddy & Zn · the warehouse on the kade', theme: 'home', tips: 'home' }
-      : { kicker: `Afrit ${R.route.afrit} · welkom in`, title: o.to, sub: wk ? [wk.real, wk.gang && !wk.market && !wk.custom ? `${wk.gang} turf` : ''].filter(Boolean).join(' · ') : '', theme: o.airport ? 'air' : o.theme || 'lampas', art: o.to, tips: o.airport || o.theme === 'air' ? 'air' : 'wijk' };
+      : { kicker: `Afrit ${R.route.afrit} · welkom in`, title: o.to, sub: wk ? [wk.real, wk.gang && wk.gang !== 'customers' && !wk.market && !wk.custom ? `${wk.gang} turf` : ''].filter(Boolean).join(' · ') : '', theme: o.airport ? 'air' : o.theme || 'lampas', art: o.to, tips: o.airport || o.theme === 'air' ? 'air' : 'wijk' };
     setTimeout(() => fadeTo(() => { stop(); if (o.onDone) o.onDone(res);
       if (villaIn && deps.villaArrive) deps.villaArrive(); // straight in through the front door, behind the same card (js/main.js -> js/woning.js)
       if (villaHome && deps.home) deps.home(); // back on the kade at the wheel, as from the airport

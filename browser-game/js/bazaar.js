@@ -19,9 +19,9 @@ export const OWNERS = [
   { id: 'hamdi', who: 'Hamdi', shop: 'PIRAMIDE GRILL', sub: 'sinds 1994 · altijd vers', x: 46, bg: '#8a1a1a', need: 3, look: { shirt: '#f2f2f0', skin: '#b87a52', hair: '#1a1410', belly: 0.8 },
     sick: 'Eddy! My brother! My grill, she is sick. Since this morning. Look at the line, they will eat the chairs!', broke: 'Money? Habibi. Look." <i>He opens the register. It holds one button and a raisin.</i> "Empty. A desert.', shame: 'Shh, shh, not in front of the people! Okay. Okay! Under the tray there is some. I forgot the tray.', glad: 'Look! She lives! You are an artist, a surgeon! Next, please, who is next!', gone: 'Repair? What repair? My grill is from the Germans, she never breaks. Who are you, my friend? Shoarma?' },
   { id: 'truus', who: 'Truus', shop: 'PATAT VAN TRUUS', sub: 'kapsalon · kroket · gezellig', x: 60, bg: '#1a5a9a', need: 4, look: { female: true, shirt: '#f2b8c8', skin: '#f0cdb4', hair: '#e8d08a', belly: 0 },
-    sick: 'Ah, there you are, schat. The kapsalon grill is on the fritz. And it is Saturday, hè. They come for the kapsalon.', broke: 'Oh, what a pity now. The PIN is broken, and cash, well, who still pays cash?" <i>Behind you a man puts twenty Wilders in her apron.</i> "Next week, schat.', shame: 'Well excuse me! That is my apron money, that is different money. Oh, all right. Here. Cheeky.', glad: 'Oh, lovely! It does it again! Who was next? You, schat?', gone: 'Repaired? By you? No no, my Cor does all that. Cor! ... Cor says he never saw you either, schat.' },
+    sick: 'Ah, there you are, schat. The kapsalon grill is on the fritz. And it is market day, hè. They come for the kapsalon.', broke: 'Oh, what a pity now. The PIN is broken, and cash, well, who still pays cash?" <i>Behind you a man puts twenty Wilders in her apron.</i> "Next week, schat.', shame: 'Well excuse me! That is my apron money, that is different money. Oh, all right. Here. Cheeky.', glad: 'Oh, lovely! It does it again! Who was next? You, schat?', gone: 'Repaired? By you? No no, my Cor does all that. Cor! ... Cor says he never saw you either, schat.' },
   { id: 'orhan', who: 'Orhan', shop: 'ISTANBUL EXPRES', sub: 'dürüm · lahmacun · snel', x: 74, bg: '#b8261e', need: 4, look: { shirt: '#1f1f24', skin: '#d8a67e', hair: '#241a12', belly: 0.4 },
-    sick: 'Abi, disaster. New grill. Well, new. Bought it on Kaasplaats. It stopped, and I have forty people and a wedding.', broke: 'Abi, I swear. The bank comes on Saturday, they take everything, whoosh. Not one Wilder in the house. Tea?', shame: 'You count my customers? Who counts customers! ... Fine, abi. Fine. You are your father\'s son.', glad: 'Abi! The wedding is saved! Next! Dürüm for who?', gone: 'Of course I know you! You are ... the man of the napkins. No? The Coca-Kaas? Abi, help me a little.' },
+    sick: 'Abi, disaster. New grill. Well, new. Bought it on Kaasplaats. It stopped, and I have forty people and a wedding.', broke: 'Abi, I swear. The bank came this morning, they took everything, whoosh. Not one Wilder in the house. Tea?', shame: 'You count my customers? Who counts customers! ... Fine, abi. Fine. You are your father\'s son.', glad: 'Abi! The wedding is saved! Next! Dürüm for who?', gone: 'Of course I know you! You are ... the man of the napkins. No? The Coca-Kaas? Abi, help me a little.' },
   { id: 'radj', who: 'Radj', shop: 'ROTI KONING', sub: 'roti · bara · shoarma ook', x: 88, bg: '#c87a14', need: 3, look: { shirt: '#f2d23a', skin: '#8a5a3a', hair: '#14100c', belly: 0.4 },
     sick: 'Mi boi! The shoarma corner is dead. My wife said: do not start with shoarma. Now she looks at me. Fix it, please, before she says it.', broke: 'Money is with my wife, and my wife is with her sister, and her sister is in Paramaribo. Till February.', shame: 'Not so loud, she hears everything! Here, here. And you were never here.', glad: 'It turns! She saw it, she saw that it turns! Who wanted shoarma? Hands!', gone: 'Repaired? Here? Mi boi, we do not even sell shoarma. ... Okay, we sell shoarma. But I do not know you.' },
   { id: 'farid', who: 'Farid', shop: 'FALAFEL FARID', sub: 'falafel · grill · thee gratis', x: 102, bg: '#1f6a3a', need: 4, look: { shirt: '#2a6a4a', skin: '#c48a5e', hair: '#1a1410', glasses: true, belly: 0 },
@@ -45,7 +45,7 @@ export function createBazaar(deps) {
   const { state, dialogue, choice, toast, beep } = deps;
   const S = () => { const s = state.bazaar && typeof state.bazaar === 'object' ? state.bazaar : (state.bazaar = {}); s.pre |= 0; s.debts = s.debts || {}; s.trust = s.trust || {}; s.done = s.done || { day: -1, ids: [] }; s.visits |= 0; s.earned |= 0; return s; };
   const pre = () => state.step === 'bazaar';
-  let town = null, job = null, pa = null, trail = [], driveT = -1;
+  let town = null, job = null, pa = null, trail = [];
   const today = () => { const s = S(), d = deps.day(); if (s.done.day !== d) s.done = { day: d, ids: [] }; return s.done; };
   // who has a broken grill: with Pa one after the other, later two a market day
   const jobsNow = () => { const s = S(); if (pre()) return s.pre < PRE.length ? [PRE[s.pre][0]] : []; const d = deps.day(), a = (d * 2 + 1) % OWNERS.length, b = (a + 1 + d % (OWNERS.length - 1)) % OWNERS.length, n = today().ids; return [...new Set([a, b])].map((i) => OWNERS[i].id).filter((id) => !n.includes(id) && !s.debts[id]); };
@@ -65,7 +65,7 @@ export function createBazaar(deps) {
     choice(o.who, low ? '"You. The man who turns grills off." <i>He keeps one hand on the plug.</i> "Broodje?"' : `"${['Everything runs, hamdulillah. Broodje?', 'The grill sings today. Hungry?', 'No work for you, only food. Sit!'][seedOf(o.id) % 3]}"`, ['Broodje shoarma (W 3)', 'Tot ziens'], (i) => { if (i === 0 && state.money >= 3) { deps.addMoney(-3); beep(330, 0.1, 'triangle'); dialogue([[E, '(Garlic sauce down to the elbow. Worth every Wilder.)']]); } });
   }
   function inspectStart(o) {
-    job = { o, f: faultOf(o.id), w: billOf(o.id), q: Math.min(5, queueFull()), seen: [], wrong: 0 };
+    job = { o, f: faultOf(o.id), w: billOf(o.id), q: Math.min(5, queueFull()), seen: [], wrong: 0, out: [] };
     const go = () => inspect();
     if (pre() && S().pre === 0) return dialogue([[o.who, 'Freddy Sr.! The king of the Kip! ' + o.sick], [PA, 'Watch, jongen. A grill is like a customer: it never tells you what is wrong. Smell, turn, look. One clue fits two parts. Two clues, and you know it.'], [PA, 'But do not take all day, and do not guess. That costs customers, and you will need those customers in a minute.']], go);
     if (pre() && S().pre === 2) return dialogue([[o.who, o.sick], [PA, 'Wait. That is my Döner Grill Turbo 3000.'], [o.who, 'Abi, this one? From Kaasplaats. This morning. "Hardly used, one old owner."'], [E, '(I sold him a broken grill, and now I get paid to fix it.)'], [PA, 'Jongen. I have never been so proud.']], go);
@@ -78,11 +78,11 @@ export function createBazaar(deps) {
       [...left.map((c) => c[1]), ...(seen.length ? ['I know which part'] : [])], (i) => { if (i < left.length) { seen.push(left[i][0]); beep(left[i][0] === 'knob' ? 1200 : 300, 0.05, 'square', 0.03); const late = seen.length === CHECKS.length; if (late) { job.q = Math.max(0, job.q - 1); syncQueue(o); } inspect(late ? '<i>"How long is this going to take?" Somebody looks at his watch and leaves the line.</i><br>' : ''); } else part(); }, seen.length ? left.length : 0);
   }
   function part() {
-    const { f, seen } = job;
-    choice(E, `Which part comes out of the toolbox?<br><small>${seen.map((k) => FAULTS[f][k]).join(' ')}</small>`, FK.map((k) => FAULTS[k].part), (i) => {
-      if (FK[i] === f) return fixed();
-      job.wrong++; job.q = Math.max(0, job.q - 1); syncQueue(job.o); beep(90, 0.3, 'sawtooth', 0.05); setTimeout(() => beep(1800, 0.04, 'square', 0.04), 60);
-      inspect(`<b>Pang.</b> Sparks. Not ${FAULTS[FK[i]].what}. Somebody in the line sighs and walks off.<br>`);
+    const { f, seen, out } = job, left = FK.filter((k) => !out.includes(k)); // what sparked once stays in the box
+    choice(E, `Which part comes out of the toolbox?<br><small>${seen.map((k) => FAULTS[f][k]).join(' ')}</small>`, left.map((k) => FAULTS[k].part), (i) => {
+      if (left[i] === f) return fixed();
+      out.push(left[i]); job.wrong++; job.q = Math.max(0, job.q - 1); syncQueue(job.o); beep(90, 0.3, 'sawtooth', 0.05); setTimeout(() => beep(1800, 0.04, 'square', 0.04), 60);
+      inspect(`<b>Pang.</b> Sparks. Not ${FAULTS[left[i]].what}. Somebody in the line sighs and walks off.<br>`);
     }, 0);
   }
   function fixed() {
@@ -138,21 +138,35 @@ export function createBazaar(deps) {
   function talkPa() { // at home, in the step 'bazaar'
     const s = S();
     if (s.pre > PRE.length) return keys();
-    const go = (i) => { if (i === 2) { s.pre = PRE.length + 2; earn(2400); deps.save(); dialogue([[E, 'Been there, pa. The register is empty, and they forget who you are.'], [PA, 'Ha! Then you know everything already. Here is what they still owed me.']], keys); return; } driveT = i === 0 ? 0 : -1; deps.drive({ jump: i === 1 }); };
+    const go = (i) => { if (i === 2) { s.pre = PRE.length + 2; earn(2400); deps.save(); dialogue([[E, 'Been there, pa. The register is empty, and they forget who you are.'], [PA, 'Ha! Then you know everything already. Here is what they still owed me.']], keys); return; } deps.drive({ jump: i === 1 }); };
     const opts = ['I drive, pa', 'You drive, pa', ...(deps.known() ? ['Skip the Bazaar'] : [])];
     if (s.visits) return choice(PA, 'Ready? They are waiting for us in Beverkaas. Well, they are not. That is the whole problem.', opts, go, 0);
-    dialogue([[PA, 'Empty. Thirty years of grills, gone in one morning. To people with nicknames.'], [E, 'And now the keys?'], [PA, 'Now my last round. Saturday is Bazaar, jongen. Beverkaas. They have the biggest food hall in Kaasland, and every grill in it was broken at least twice.'],
+    dialogue([[PA, 'Empty. Thirty years of grills, gone in one morning. To people with nicknames.'], [E, 'And now the keys?'], [PA, 'Now my last round. Today we go to De Bazaar, jongen. In Beverkaas. They have the biggest food hall in Kaasland, and every grill in it was broken at least twice.'],
       [E, 'So we repair grills.'], [PA, 'No. Repairing is easy. We are going to GET PAID. That is the trade. Once you can do that, you get the keys.']], () => choice(PA, 'Over the A5, past the chimneys, half an hour. Who drives?', opts, go, 0));
   }
   function keys() { const s = S(); s.pre = 9; try { localStorage.setItem('sm_voorspel', '1'); } catch (e) { /* private mode */ } deps.keys(); }
-  const PATTER = [[7, 'Gently, jongen. This van has never been over ninety. Nor have I.'], [22, 'You see those chimneys? Hoogovens. They melt iron. Hamdi still gets his shoarma cold in the middle.'], [40, 'Beverkaas, Saturday. Half of Kaasland comes here to save two Wilders, and pays five for parking.'], [60, 'If they offer you tea, drink the tea. But hold on to the bill.']];
+  // Pa at the passenger window: a line belongs to a place, not to a clock (he pointed at the Hoogovens on the Eddylaan, and had nothing left for the A5).
+  // [there or back, where, line]; w: { a5, ring, s (metres from Beverkaas), t (seconds on this kind of road) }
+  const on5 = (a, b) => (w) => w.a5 && w.s < a && w.s > b, PATTER = [
+    [0, (w) => w.home && w.t > 5, 'Gently, jongen. This van has never been over ninety. Nor have I.'],
+    [0, (w) => w.ring && w.t > 4, 'Your mother and I drove this every week. She slept, I sang. She always said she was not asleep.'],
+    [0, (w) => w.ring && w.t > 22, 'One thing about today. They will call you brother. That is not a discount, that is a warning.'],
+    [0, on5(1130, 850), 'The A5. When I started there was no A5. There was a dike, and a cow with opinions.'],
+    [0, on5(680, 500), 'Het Kaasnoordzeekanaal. That ship was already waiting here when you were born.'],
+    [0, on5(470, 300), 'You see those chimneys? Hoogovens. They melt iron. Hamdi still gets his shoarma cold in the middle.'],
+    [0, on5(270, 120), 'Beverkaas. Half of Kaasland comes here to save two Wilders, and pays five for parking.'],
+    [0, on5(110, 0), 'If they offer you tea, drink the tea. But hold on to the bill.'],
+    [1, (w) => w.a5 && w.s > 190 && w.s < 420, 'Did you count it? Count it again. I did, twice, while you were looking at the road.'],
+    [1, (w) => w.a5 && w.s > 860 && w.s < 1080, 'Brake in time, jongen. At the end it goes sharp, and the A10 does not come to you.'],
+    [1, (w) => w.ring && w.t > 5, 'Thirty years this road. I know every lamp post. That one I know personally.'],
+    [1, (w) => w.home && w.t > 4, 'When we are home I have something for you. No, not a broodje.']];
 
   // ---- the town side: owners, the lines at the counters, Pa behind Eddy
   const queueFull = () => (town && town.low ? 4 : 5);
   function syncQueue(o) { if (town) town.queue(o.id, job && job.o === o ? job.q : jobsNow().includes(o.id) ? queueFull() : 2); }
   function nextRoute() { if (!town) return; if (api.shut()) return deps.route(null); for (const o of OWNERS) syncQueue(o); const id = pre() && S().pre === PRE.length ? 'hamdi' : OWNERS.map((o) => o.id).find((k) => owes(k)) || jobsNow()[0]; if (!id) { deps.route(null); return; } const O = town.t.O; deps.route(O.x + OF[id].x + 1.5, O.z + CTR + 1.6, OF[id].shop); }
   function onEnter(t) {
-    const s = S(); s.visits++; driveT = -1; job = null; if (town.close) town.close.enter(); nextRoute(); deps.save();
+    const s = S(); s.visits++; job = null; if (town.close) town.close.enter(); nextRoute(); deps.save();
     if (pre()) { if (!pa) pa = deps.makePa(); if (pa.parent !== town.g) town.g.add(pa); pa.visible = false; trail = [];
       setTimeout(() => dialogue([[PA, s.visits > 1 ? 'There we are again. Hands on your wallet, jongen.' : 'De Bazaar. Since 1980. I sold spice here when it was a shed with a puddle.'], [PA, `Through the tent, straight on to the food hall. ${s.pre === PRE.length ? 'Hamdi' : OF[PRE[Math.min(s.pre, 2)][0]].who} is at the back, where the smoke is not coming from.`]]), 900); }
   }
@@ -165,8 +179,10 @@ export function createBazaar(deps) {
         if (d > 16) { pa.position.set(px + 0.9, 0, pz + 1.1); trail = []; } else if (d > 1.9 && trail.length) { while (trail.length > 1 && Math.hypot(trail[0][0] - pa.position.x, trail[0][1] - pa.position.z) < 0.4) trail.shift(); const q = trail[0], dx = q[0] - pa.position.x, dz = q[1] - pa.position.z, l = Math.hypot(dx, dz) || 1; v = d > 5 ? 7 : 4; const st = Math.min(l, v * dt); pa.position.x += dx / l * st; pa.position.z += dz / l * st; pa.rotation.y = Math.atan2(dx, dz); } else if (d < 1.9) { trail.length = Math.min(trail.length, 1); pa.rotation.y = Math.atan2(px - pa.position.x, pz - pa.position.z); }
         deps.animate(pa, v, dt); } }
   }
-  let wasOn = false; function update(dt) { // everywhere: Pa's stories at the wheel
-    if (!pre()) return; const on = deps.driving(); if (on !== wasOn) { wasOn = on; deps.objective(); } if (driveT < 0 || !on) return; const a = driveT; driveT += dt; for (const [t, l] of PATTER) if (a < t && driveT >= t) toast('FREDDY SR.', `"${l}"`, 5);
+  let wasOn = false, said = new Set(), kind = '', kindT = 0, quiet = 0; function update(dt) { // everywhere: Pa's stories at the wheel
+    if (!pre()) return; const on = deps.driving(); if (on !== wasOn) { wasOn = on; said = new Set(); kind = ''; quiet = 0; deps.objective(); }
+    const w = on && !deps.busy() ? deps.road() : null; if (!w) return; if (w.k !== kind) { kind = w.k; kindT = 0; } kindT += dt; w.t = kindT; if ((quiet -= dt) > 0) return;
+    const back = S().pre > PRE.length ? 1 : 0, i = PATTER.findIndex(([b, at], n) => b === back && !said.has(n) && at(w)); if (i >= 0) { said.add(i); quiet = 6.5; toast('FREDDY SR.', `"${PATTER[i][2]}"`, 5.5); }
   }
   const setTown = (q) => { town = q; rondje.setTown(q); for (const o of OWNERS) syncQueue(o); };
   const objective = () => { if (!pre()) return ''; const s = S(), k = PRE[s.pre]; if (deps.driving()) return s.pre > PRE.length ? 'Home with Pa: the A5 back to the A10, then the Eddylaan.' : 'With Pa to <b>De Bazaar</b> in Beverkaas: the A10 to Knooppunt Westpoort, then the A5 over the canal.'; if (!deps.there()) return s.pre > PRE.length ? 'Pa has something for you. Talk to <b>Freddy Sr.</b>, in front of the warehouse.' : 'Everything is sold. Pa wants to take you on <b>one last round</b>: talk to him in front of the warehouse.'; return k ? `Repair the grill at <b>${OF[k[0]].shop}</b> in the food hall, and get paid (${s.pre}/${PRE.length}).` : s.pre === PRE.length ? 'Back to <b>Hamdi</b> (Piramide Grill): collect what is in the bonnenboekje.' : 'Home with Pa.'; };
@@ -335,7 +351,7 @@ function buildBazaar(t, w, c, B) {
     for (const { p } of hosts) { const dx = px - p.position.x, dz = pz - p.position.z, on = inn && Math.abs(dx) < DOF && Math.abs(dz) < DOF; p.visible = on; if (on) { const a = Math.hypot(dx, dz) < 5 ? Math.atan2(dx, dz) : 0; p.rotation.y += Math.atan2(Math.sin(a - p.rotation.y), Math.cos(a - p.rotation.y)) * Math.min(1, dt * 5); w.animate(p, 0, dt); } }
     for (const q of walkers) { const p = q.p, on = inn && near(p.position.x, p.position.z, px, pz); p.visible = on; if (q.stop > 0) q.stop -= dt; else { const nx = p.position.x + q.dir * q.v * dt; if (nx < 38 || nx > 126) q.dir = -q.dir; else if (Math.hypot(nx - px, p.position.z - pz) < 0.9) q.stop = 0.8; else p.position.x = nx; if (rnd() < dt * 0.06) q.stop = 2 + rnd() * 3; } if (on) { p.rotation.y = q.stop > 0 ? Math.PI : q.dir > 0 ? Math.PI / 2 : -Math.PI / 2; w.animate(p, q.stop > 0 ? 0 : q.v, dt); } }
     B.tick(dt); };
-  t.rect = { x0: XG - 8, x1: X1 - 1.6, z0: HZ0 + 0.4, z1: 25 }; t.vanAt = { x: 47, z: 5.5 }; t.driveAt = { x: -12, z: 1.9 }; t.oprit = { x: XG + 18, z: -3.5 }; t.seam = { x: O.x + XG, z: O.z, h: Math.PI / 2 };
+  t.rect = { x0: XG - 8, x1: X1 - 1.6, z0: HZ0 + 0.4, z1: 25 }; t.vanAt = { x: 47, z: 5.5 }; t.footAt = { x: 57.5, z: -5.4, ry: Math.PI }; /* over the zebra already, facing the tent: not behind the van with a hand on its door */ t.driveAt = { x: -12, z: 1.9 }; t.oprit = { x: XG + 18, z: -3.5 }; t.seam = { x: O.x + XG, z: O.z, h: Math.PI / 2 };
   t.lines = [{ x0: X0, x1: X1 - 8, lanes: [-1.9, 1.9], walks: [-5.5, 5.2] }]; t.spins = []; t.indoorCam = [10.4, 11.6]; t.hall = { x0: O.x + HX0, x1: O.x + HX1, z0: O.z + HZ0, z1: O.z + HZ1 };
   t.shops = { 'De Bazaar': { door: { x: O.x + 57.5, z: O.z + HZ1 + 2 }, kerb: { x: O.x + 47, z: O.z + 5.5 }, w: 7 } };
 }
