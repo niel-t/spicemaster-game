@@ -748,7 +748,7 @@ body.touch.ritting #ritBtns{display:flex}#ritBtns div{width:104px;height:42px;bo
   // ---- the roads of the map (2026-12-07, js/ringweg.js): from the quarter's gate down its stadsroute (80), up the oprit, round
   // the A10, off at whichever afrit Eddy takes, over the viaduct and down the stadsroute of the quarter he is going to
   let rw = null, rp = null;
-  const ringweg = () => rw || (rw = createRingweg({ leads: deps.leads, open: deps.quarterOpen, airOpen: () => !!(deps.villaOpen && deps.villaOpen()), fogFar: () => (scene.fog ? scene.fog.far : 140), gateAt: (e, out) => (deps.gateAt ? deps.gateAt(e, out) : 9), THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar, heavy: (k, i) => (k === 'coach' ? makeCoach() : k === 'caravan' ? makeCaravanCombo() : makeTruck(k, i)) }));
+  const ringweg = () => rw || (rw = createRingweg({ leads: deps.leads, open: deps.quarterOpen, airOpen: () => !!(deps.villaOpen && deps.villaOpen()), fogFar: () => (scene.fog ? scene.fog.far : 140), seen: deps.seen, streetAt: deps.streetAt, handIn: deps.handIn, lentOn: deps.lentOn, gateAt: (e, out) => (deps.gateAt ? deps.gateAt(e, out) : 9), THREE, scene, kit: deps.kit, lam: deps.lam, signTex: deps.signTex, makeCar: deps.makeCar, heavy: (k, i) => (k === 'coach' ? makeCoach() : k === 'caravan' ? makeCaravanCombo() : makeTruck(k, i)) }));
   const ringPol = () => rp || (rp = createRingPolitie({ law: deps.camLaw, THREE, rw: ringweg(), pol, paal: makeFlitspaal, bus: makeFlitsbus, B: () => veh.B }));
   const exitName = (e) => (e.kind === 'K' ? `${e.name} (${e.hw})` : `afrit ${e.id} ${e.to || e.name}`);
   function placeOnRing(from, sm, outer) { // outer: up the S-road from Badkaasdorp, outside the ring

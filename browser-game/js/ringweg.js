@@ -115,6 +115,7 @@ export function createRingweg(deps) {
   const TOWN = { home: { L: 640, R: 165, Lf: 95, canal: [31, 592, -18.75, -11.25] /* the Kipkruidengracht, x 219 to -342: metres past the gate, metres to the right (js/main.js CZ) */ }, haag: { L: 430, R: 330, Lf: 150 }, def: { L: 600, R: 145, Lf: 48 } };
   const GATES = EXITS.filter((X) => X.e.road).map((X) => { const a = at(X.K, X.K.L), b = TOWN[X.e.dest[0]] || TOWN.def; return { e: X.e, X, key: X.e.dest[0], x: a.x, z: a.z, tx: a.tx, tz: a.tz, h: Math.atan2(a.tx, a.tz), ...b }; });
   { const a = at(A4X.K, 0); GATES.push({ e: A4X.e, X: A4X, key: A4X.e.gate, back: true, x: a.x, z: a.z, tx: -a.tx, tz: -a.tz, h: Math.atan2(-a.tx, -a.tz), ...TOWN[A4X.e.gate] }); }
+  for (const g of GATES) g.X.K.gate = g.key;
   const gateDist = (g, s) => (g.back ? s : g.X.K.L - s); // metres to a quarter's gate along its road
   const inTown = (x, z, m = 0) => GATES.some((g) => { const dx = x - g.x, dz = z - g.z, a = dx * g.tx + dz * g.tz, l = dx * -g.tz + dz * g.tx; return a > -m && a < g.L + m && l > -g.Lf - m && l < g.R + m; });
 
@@ -480,7 +481,7 @@ export function createRingweg(deps) {
   function setCar(c) { setCar0(c); if (!c.tgt && R.px != null && Math.hypot(c.g.position.x - R.px, c.g.position.z - R.pz) > ((deps.fogFar && deps.fogFar()) || 140) + 15) { c.g.visible = false; c.hid = true; } else if (c.hid) { c.hid = false; c.g.visible = true; } }
   function setCar0(c) { if (c.tr && !c.tgt) { const q = c.tr, p = bz(q, q.t), e = bz(q, Math.min(1, q.t + 0.02)), b = q.t > 0.97 ? bz(q, q.t - 0.02) : p, f = q.t > 0.97 ? p : e; c.g.position.set(p[0], q.y0 + (q.y1 - q.y0) * q.t, p[1]); c.hx = f[0] - b[0]; c.hz = f[1] - b[1]; const l = Math.hypot(c.hx, c.hz) || 1; c.hx /= l; c.hz /= l; c.g.rotation.y = Math.atan2(-c.hz, c.hx); c.g.scale.setScalar(1); c.g.visible = true; return; }
     const a = at(c.r, c.s), d = laneD(c); c.g.position.set(a.x - a.tz * d, a.y, a.z + a.tx * d); c.g.rotation.y = Math.atan2(-a.tz * c.way, a.tx * c.way) - (c.w || c.mvv ? Math.max(-0.25, Math.min(0.25, ((c.w || 0) + (c.mvv || 0)) * c.way / Math.max(9, c.vv))) : 0);
-    if (c.r.kind === 'cross' && !c.tgt) { const k = Math.max(0.02, Math.min(1, ((c.r.inn > 0 ? c.r.L - c.s : c.s) - 5) / 8)); c.g.scale.setScalar(k); c.g.visible = true; } else c.g.scale.setScalar(1); } // (it grows in and out at the gate; nowhere else)
+    if (c.r.kind === 'cross' && !c.tgt && !streetAt(c.r)) { const k = Math.max(0.02, Math.min(1, ((c.r.inn > 0 ? c.r.L - c.s : c.s) - 5) / 8)); c.g.scale.setScalar(k); c.g.visible = true; } else c.g.scale.setScalar(1); } // (it grows in and out at the far end of a motorway or a gate with no street behind it; nowhere else)
   // ---- (2026-12-27, playtest: "cars vanish on the crossing road, 29 m away, and nobody uses the ramps") the cars on the crossing roads take the
   // oprit and drive onto the ring, and cars on the ring take the afrit and stop at its light. A turn at a junction runs along a bend (c.tr),
   // and a car is only ever picked up and put down elsewhere where the van cannot see it: beyond the mist or well behind it
@@ -488,6 +489,7 @@ export function createRingweg(deps) {
   const afS = (X, dir) => (X.aS || (X.aS = {}))[dir] ?? (X.aS[dir] = afritS(CWAY[dir], X)); // where each afrit leaves its carriageway
   const opRight = (X, dir, way) => { const m = X.oR || (X.oR = {}); if (m[dir] == null) { const o = at(X.ramps['oprit' + dir], KHW + 3); m[dir] = near(X.K, o.x, o.z, null).d > 0 ? 1 : -1; } return m[dir] * way > 0; };
   const sees = (B, x, z) => { const dx = x - B.x, dz = z - B.z, q = Math.hypot(dx, dz); return q < ((deps.fogFar && deps.fogFar()) || 140) + 30 && !(dx * Math.sin(B.h) + dz * Math.cos(B.h) < -42 && q > 42); };
+  const inView = (x, z) => { if (!deps.seen) return false; const [wx, wz] = wOf(x, z); return deps.seen(wx, wz); }; // the camera itself: it swings round after the van in a turn, and can be turned
   const roomAt = (x, z, m, not) => !cars.some((o) => o !== not && o.r && Math.hypot(o.g.position.x - x, o.g.position.z - z) < m);
   const TURNV = 6.5;
   function turn(c, road, s, way, lane) { const r = c.r, w = r.kind === 'cross' ? c.way : 1, a = at(r, c.s), d0 = laneD(c), p0 = pos(r, c.s, d0), sv = [c.r, c.s, c.way, c.lane, c.ring, c.mv, c.off]; c.r = road; c.s = s; c.way = way; c.lane = lane; c.ring = false; c.mv = c.off = 0; const p1 = pos(road, s, laneD(c)), b = at(road, s); [c.r, c.s, c.way, c.lane, c.ring, c.mv, c.off] = sv;
@@ -518,12 +520,22 @@ export function createRingweg(deps) {
   function maybeOff(c, s0) { const r = c.r; if (c.heavy || c.lane !== 2 || c.mv || R.aimCar) return; for (const X of EXITS) { const sa = afS(X, r.dir) + (X.ramps['afrit' + r.dir].weave ? 14 : TAP + 4); if (!(ahead(r, s0, sa) >= 0 && ahead(r, c.s, sa) < 0 && ahead(r, c.s, sa) > -20)) continue; if (trnd() > 0.3) return;
       const f = X.ramps['afrit' + r.dir], p = pos(r, c.s, laneD(c)), q = near(f, p[0], p[1], null), t = pos(f, q.s, 0); if (!roomAt(t[0], t[1], 10, c) || (R.cur === f && Math.abs(q.s - R.s) < 14)) return; c.r = f; c.s = q.s; c.ring = false; c.way = 1; c.mv = q.d; c.mvv = 0; c.side = trnd() < 0.8 ? X.K.inn * r.dir : -X.K.inn * r.dir; return; } }
   // out of the van's sight: put a car back to work where it is wanted (the crossing road he is on or coming to; the ring round him)
-  function recycle(c, B) { const vr = R.cur, p = c.g.position; if (c.heavy && c.home !== 'cross') { if (c.r.kind === 'ring') return; } if (sees(B, p.x, p.z)) return;
+  function recycle(c, B) { const vr = R.cur, p = c.g.position; if (c.heavy && c.home !== 'cross') { if (c.r.kind === 'ring') return; } if (Math.hypot(p.x - B.x, p.z - B.z) < ((deps.fogFar && deps.fogFar()) || 140) + 30) return; // gone into the mist first, on every side (playtest 2027-01-01: whoever turned onto the A10 was taken away 105 m behind the van, and in a turn at the junction the camera still looked there)
     if (c.home === 'ring') { if (vr.kind === 'ring' && !c.ring) { c.s = (R.s + 380 + Math.random() * 220) % vr.L; c.r = vr; reset(c, true, c.lane0); } return; }
     let K = vr.kind === 'ring' ? null : vr.X.K; if (!K) { const n = nextOn(vr.dir, ringS(vr, R.s), 1)[0]; if (!n || n.d > 900) return; K = n.X.K; }
     if (c.r === K || (c.r.X && c.r.X.K === K && c.r.kind !== 'ring')) { if (Math.hypot(p.x - B.x, p.z - B.z) < 420) return; }
-    for (let i = 0; i < 4; i++) { const X = K.X, off = !c.heavy && Math.random() < 0.35, dir = Math.random() < 0.5 ? 1 : -1, r = off ? X.ramps['afrit' + dir] : K, a = K.inn > 0 ? X.sC0 : 14, b = K.inn > 0 ? K.L - 12 : X.sC0, m = X === A4X && vr === K ? 430 : 1e9 /* (the A4 is 1.7 km: keep them round him) */, a1 = Math.max(a, R.s - m), b1 = Math.min(b, R.s + m), s = off ? 40 + Math.random() * 60 : a1 + Math.random() * Math.max(0, b1 - a1), q = pos(r, s, 0); if (sees(B, q[0], q[1]) || !roomAt(q[0], q[1], 15, c)) continue;
-      c.r = r; c.s = s; reset(c, false, Math.random() < 0.5 && !c.heavy ? 0 : 1); c.way = off ? 1 : Math.random() < 0.5 ? 1 : -1; c.side = Math.random() < 0.8 ? K.inn * dir : -K.inn * dir; return; } }
+    putOn(c, B, K); }
+  function putOn(c, B, K) { const vr = R.cur; // somewhere along crossing road K where nobody sees it appear
+    for (let i = 0; i < 4; i++) { const X = K.X, off = !c.heavy && Math.random() < 0.35, dir = Math.random() < 0.5 ? 1 : -1, r = off ? X.ramps['afrit' + dir] : K, a = K.inn > 0 ? X.sC0 : 14, b = K.inn > 0 ? K.L - 12 : X.sC0, m = X === A4X && vr === K ? 430 : 1e9 /* (the A4 is 1.7 km: keep them round him) */, a1 = Math.max(a, R.s - m), b1 = Math.min(b, R.s + m), s = off ? 40 + Math.random() * 60 : a1 + Math.random() * Math.max(0, b1 - a1), q = pos(r, s, 0); if (sees(B, q[0], q[1]) || inView(q[0], q[1]) || !roomAt(q[0], q[1], 15, c)) continue;
+      c.r = r; c.s = s; reset(c, false, Math.random() < 0.5 && !c.heavy ? 0 : 1); c.way = off ? 1 : Math.random() < 0.5 ? 1 : -1; c.side = Math.random() < 0.8 ? K.inn * dir : -K.inn * dir; return true; } return false; }
+  // (2027-01-01) the gate: a car that reaches it drives on into the street behind it (deps.handIn: js/main.js puts it among the street's own
+  // traffic) and is away here until that street is done with it. It comes back out of the gate, or elsewhere on the road, when nobody is looking.
+  const away = [], streetAt = (r) => !!(r.gate && deps.streetAt && deps.streetAt(r.gate));
+  function intoStreet(c) { const p = c.g.position, [wx, wz] = wOf(p.x, p.z); if (!deps.handIn(c, c.r.gate, wx, wz)) return false; away.push(c); return true; }
+  function comeBack(dt, B) { for (let i = away.length - 1; i >= 0; i--) { const c = away[i]; if ((c.aw = (c.aw || 0) - dt) > 0) continue; c.aw = 0.5; if (c.lent) { if (deps.lentOn(c)) continue; c.lent = null; root.add(c.g); c.g.rotation.set(0, 0, 0); c.g.scale.setScalar(1); c.g.visible = false; }
+      const r = c.r, e = r.inn > 0 ? r.L - 5 : 5, q = pos(r, e, 0);
+      if (!sees(B, q[0], q[1]) && !inView(q[0], q[1]) && roomAt(q[0], q[1], 14, c)) { c.s = e - r.inn * 0.3; reset(c, c.ring, trnd() < 0.5 && !c.heavy ? 0 : 1); c.way = -r.inn; c.vv = 6; } else if (!putOn(c, B, r)) continue;
+      away.splice(i, 1); cars.push(c); setCar(c); c.g.visible = !c.hid; } }
   const reset = (c, ring, lane) => { c.ring = ring; c.lane = lane; c.way = 1; c.tr = c.pl = null; c.off = c.w = c.mv = c.mvv = c.push = c.hit = 0; c.vv = c.v; repaint(c.g, trnd); };
   const ahead = (r, from, to) => (r.closed ? ((to - from + r.L * 1.5) % r.L) - r.L / 2 : to - from); // signed distance along r from 'from' to 'to'
 
@@ -591,6 +603,7 @@ export function createRingweg(deps) {
     // traffic
     R.px = B.x; R.pz = B.z; R.still = Math.abs(B.v) < 0.6 ? (R.still || 0) + dt : 0; const mg = R.cur.kind === 'oprit' && R.s > R.cur.L - 150 ? near(CWAY[R.cur.dir], B.x, B.z, null).s : null; // the van merging: the right-hand lane leaves him room
     const vr = R.cur, va = at(vr, R.s), cosv = Math.sin(B.h) * va.tx + Math.cos(B.h) * va.tz, vway = vr.kind === 'cross' ? (cosv >= 0 ? 1 : -1) : 1, vAlong = B.v * cosv, across = Math.abs(cosv) < 0.8; // the van along its road: which way, how fast, or turning across it
+    comeBack(dt, B); let gone = null;
     for (const c of cars) {
       if (c.tgt) { c.tr = null; continue; } // (js/kaping.js drives the kaping truck: speed, lane, touches)
       const kind0 = c.r.kind, free0 = kind0 === 'ring' && c.home === 'cross' ? c.v + 6 : kind0 === 'cross' && c.r === A4X.K && c.s > 260 && c.s < A4X.K.L - 330 ? c.v + (c.heavy ? 5 : 8) : kind0 === 'cross' && c.home === 'ring' ? Math.min(c.v, 21) : c.v; /* (a real motorway: they drive 90 there) */ let want = c.hit > 0 ? 0 : c.push > 0 ? Math.max(c.v, Math.min(Math.abs(B.v) + 1.5, c.heavy ? c.v + 3 : 99)) : free0; const r = c.r, free = c.hit > 0 ? -1 : want; if (c.push > 0) c.push -= dt; // hit from behind: he puts his foot down and gets away from it; head-on: he stands on the brake
@@ -606,11 +619,12 @@ export function createRingweg(deps) {
       c.vv += Math.max((want === free ? -4 : -16) * dt, Math.min(4 * dt, Math.max(0, want) - c.vv)); const s0 = c.s; if (c.tr) { c.tr.t += c.vv * dt / c.tr.len; if (c.tr.t >= 1) { const q = c.tr; c.tr = c.pl = null; c.r = q.road; c.s = q.s; c.way = q.way; c.lane = q.lane; c.mv = c.mvv = c.off = c.w = 0; } } else c.s += c.way * c.vv * dt; if (c.r !== r) { setCar(c); continue; } // (nothing in front of him: he lets it roll out, no need to brake)
       if (c.ring) { c.s = ((c.s % r.L) + r.L) % r.L; const ringCur = vr.kind === 'ring' ? vr : null, ref = ringCur === r ? R.s : null;
         if (ref != null) { const t = ahead(r, ref, c.s); if (t < -200) { c.s = (ref + 380 + Math.random() * 220) % r.L; c.vv = c.v; repaint(c.g, trnd); } else if (t > 680) { c.s = (ref - 150 - Math.random() * 40 + r.L) % r.L; if (R.pol && R.pol.some((u) => u.r === r && Math.abs(ahead(r, c.s, u.sr)) < 45)) c.s = (ref + 380 + Math.random() * 220) % r.L; /* never on top of a police car */ c.vv = c.v; repaint(c.g, trnd); } } maybeOff(c, s0); } // (back on the road in a new colour)
-      else if (r.kind === 'cross') { if (c.way !== r.inn && (c.s < 2 || c.s > r.L - 2)) c.way = r.inn; const e = r.inn > 0 ? r.L - 5 : 5; if (c.way === r.inn && c.way * (c.s - e) > 0) { c.s = e - r.inn * 0.3; c.way = -c.way; c.lane = trnd() < 0.5 && !c.heavy ? 0 : 1; c.pl = null; c.vv = 6; repaint(c.g, trnd); } } // in at the gate, and another one out of it
+      else if (r.kind === 'cross') { if (c.way !== r.inn && (c.s < 2 || c.s > r.L - 2)) c.way = r.inn; const e = r.inn > 0 ? r.L - 5 : 5; if (c.way === r.inn && c.way * (c.s - e) > 0) { if (streetAt(r) && intoStreet(c)) { (gone || (gone = [])).push(c); continue; } c.s = e - r.inn * 0.3; c.way = -c.way; c.lane = trnd() < 0.5 && !c.heavy ? 0 : 1; c.pl = null; c.vv = 6; repaint(c.g, trnd); } } // in at the gate, and another one out of it
       if (!c.tr && (c.rt = (c.rt ?? Math.random()) - dt) < 0) { c.rt = 0.5; recycle(c, B); if (c.r !== r) { setCar(c); continue; } }
       setCar(c);
       if (c.tr) { if (Math.abs(R.y - c.g.position.y) < 2.5 && Math.hypot(c.g.position.x - B.x, c.g.position.z - B.z) < c.half + 4) touchTurn(c); } else if (r === vr && Math.abs(R.d - laneD(c)) < 4.5) touch(c, r);
     }
+    if (gone) for (const c of gone) cars.splice(cars.indexOf(c), 1);
     // hit from behind he does what anybody would: off to the next lane, the right one first, if there is room. A truck stays where it is
     function makeWay(c, r) { if (!c.ring || c.heavy || c.mv) return; for (const l of [c.lane + 1, c.lane - 1]) { if (l < 0 || l > 2) continue; const d = laneD(c) + (l - c.lane) * LANE, near1 = (od, s, h) => Math.abs(od - d) < 2.2 && Math.abs(ahead(r, c.s, s)) < c.half + h + 7;
       if (cars.some((o) => o !== c && o.r === r && near1(laneD(o), o.s, o.half)) || (R.pol && R.pol.some((u) => u.r === r && near1(u.d, u.sr, u.half)))) continue; c.mv = (c.lane - l) * LANE; c.mvv = 0; c.lane = l; c.push = 2; return; } }
