@@ -266,18 +266,15 @@ function lampTex(THREE, canvasTex, kind) {
   return (V[k] = new THREE.MeshPhysicalMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: kind === 'tail' ? 0.35 : 0.22, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, polygonOffset: true, polygonOffsetFactor: -3 }));
 }
 // (2026-12-11, playtest F1) the vans' far LOD. The Oofmobiel is ~48k triangles (Shooki's Kangoo ~51k): 40-65% of a drive's
-// frame. Each van is built twice: the full model for close-ups (walking up to it, getting in, a zoomed-in camera) and a coarse
-// twin for the chase cam (body split at 0.45 m instead of 0.16, skins and bumpers at 0.3, fewer bevel and wheel segments: ~15k),
+// frame, and the two parked ones nearly two thirds of the picture on the PRIVÉ lot. Each van is built twice: the full model for a zoomed-in camera and a coarse
+// twin for the chase cam and the camera on foot (body split at 0.45 m instead of 0.16, skins and bumpers at 0.3, fewer bevel and wheel segments: ~15k),
 // swapped by THREE.LOD on the camera's distance. Side by side at the chase cam's 18-20 m the two read the same.
 // The twin shares the full model's materials (share()), so paint, livery swaps and syncVans() reach both; dents.js bends the
 // meshes of both levels (it walks hidden levels too), so a dent shows whichever is drawn. Phones only ever build the coarse one.
 let LO = false, REC = null, RI = 0;
 const lo = () => IS_PHONE || LO;
 const share = (f) => { if (!REC) return f(); if (!LO) { const m = f(); REC.push(m); return m; } return REC[RI++] || f(); }; // the twin gets the full build's materials, in creation order
-export const VAN_LOD_M = 17; // camera distance (m) past which the coarse twin is drawn: on foot by the van ~15 m, the chase cam 18-20 m
-export const VAN_LOD_CHASE_M = 11; // at the wheel the chase cam sits 14.7-15.9 m off, under VAN_LOD_M, so the 48k model was always drawn (63% of a snelweg frame): there the switch comes nearer (playtest 2026-12-12 F1)
-let lodM = VAN_LOD_M, lodHook = false;
-export function vanLodChase(on) { lodM = on ? VAN_LOD_CHASE_M : VAN_LOD_M; }
+export const VAN_LOD_M = 11; // camera distance (m) past which the coarse twin is drawn: on foot by the van it is ~15 m, at the wheel 14.7 m and up
 function vanLOD(THREE, build, simple) { // simple: only ever the coarse one (street traffic: Kemal's vans)
   if (IS_PHONE) return build();
   if (simple) { LO = true; try { return build(); } finally { LO = false; } }
@@ -285,7 +282,6 @@ function vanLOD(THREE, build, simple) { // simple: only ever the coarse one (str
   try { hi = build(); LO = true; low = build(); } finally { LO = false; REC = null; }
   const L = new THREE.LOD(); L.addLevel(hi, 0); L.addLevel(low, VAN_LOD_M, 0.06);
   L.userData = hi.userData; hi.userData = {}; low.userData = { vanLow: true }; // paint, livery, size, engine: on the root only (setLivery walks every userData.livery)
-  if (!lodHook) { lodHook = true; const up = THREE.LOD.prototype.update; THREE.LOD.prototype.update = function (cam) { const l = this.levels[1]; if (l && l.object.userData.vanLow) l.distance = lodM; return up.call(this, cam); }; } // vanLodChase() moves the switch for every van, the district's oof.clone(true) too (a per-instance update would not survive clone)
   return L;
 }
 // helpers bound to one van group
