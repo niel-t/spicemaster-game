@@ -118,6 +118,9 @@ export function createPost(renderer) {
     const px = retro ? 1 : Math.max(1.25, Math.min(2.2, renderer.getPixelRatio() * 1.1)); // line width ~1 css px
     finalM.uniforms.uTexel.value.set(px / rt.width, px / rt.height); finalM.uniforms.uPaper.value = Math.max(1, renderer.getPixelRatio());
   }
+  // until every one of these materials has its program. renderer.compileAsync does the same, but throws in its timer, and then never answers, when a
+  // material is disposed while it waits: the end of a raid, which clears its level behind the loading card. The card then sat out its full 6 s (2027-01-01)
+  const compiled = (mats) => new Promise((done) => { const look = () => { for (const m of mats) { const p = renderer.properties.get(m).currentProgram; if (!p || p.isReady()) mats.delete(m); } if (mats.size) setTimeout(look, 10); else done(); }; setTimeout(look, 10); });
   function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qs, cam); }
   return {
     get mode() { return mode; },
@@ -128,7 +131,7 @@ export function createPost(renderer) {
     // can (KHR_parallel_shader_compile); without it this still compiles, just in one go, as the first frame did. Capped at 25 s.
     async warm(scene, camera, target = null) { // target: the scene whose lights and fog count, when `scene` is only part of it
       if (mode === 'simple') renderer.setRenderTarget(null); else { fit(); renderer.setRenderTarget(rt); }
-      try { await Promise.race([renderer.compileAsync(scene, camera, target), new Promise((r) => setTimeout(r, 25000))]); } finally { renderer.setRenderTarget(null); }
+      try { await Promise.race([compiled(renderer.compile(scene, camera, target)), new Promise((r) => setTimeout(r, 25000))]); } finally { renderer.setRenderTarget(null); }
     },
     render(scene, camera) {
       if (mode === 'simple') { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
