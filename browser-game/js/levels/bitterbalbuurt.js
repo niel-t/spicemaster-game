@@ -84,6 +84,7 @@ export default eastSide({
   bounds: [0.5, W - 0.3, -H, 10],
   validateFrom: [5, 25],
   bossLook: { cap: 0x1a1a1a, shirt: 0x2a2a3a, front: '#2a2a3a', pants: 0x1a1a24, belly: 0.8, head: { hair: '#8a8a8a', brow: '#5a5a5a', hairLine: 38, glasses: true, iris: '#2a2a2a' } }, // the Penningmeester: grey suit, glasses
+  help: { first: 12 }, // at most this many men on the first visit, and Shooki's help after every death (js/mission.js soft2off)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss
     [10, 25.5, 'bat', Math.PI / 2, 'street'], [28, 25.5, 'makarov', -Math.PI / 2, 'street'],
     [4, 18.5, 'bat', Math.PI, 'shop'], [8, 15, 'makarov', -Math.PI / 2, 'shop'], [5, 10, 'bat', 0, 'hall'], [6, 5, 'makarov', Math.PI, 'kitchen'],

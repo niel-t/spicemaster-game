@@ -68,6 +68,7 @@ export default eastSide({
   bounds: [0.5, W - 0.3, -H, 10], // world: x0, x1, z0, z1
   validateFrom: [5, 26],         // cell: the square
   bossLook: { cap: 0xe8a33d, shirt: 0x2a4a2a, front: '#2a4a2a', pants: 0x2a2a2a, belly: 1.0, head: { hair: '#3a2a1a', brow: '#3a2a1a', hairLine: 50, iris: '#3a2a1a' } }, // the Depotbaas: hi-vis cap, green overall
+  help: { first: 13 }, // at most this many men on the first visit, and Shooki's help after every death (js/mission.js soft2off)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss
     [9, 26.5, 'bat', Math.PI / 2, 'market'], [30, 26, 'makarov', -Math.PI / 2, 'market'],
     [4, 19.5, 'bat', Math.PI, 'shop'], [8, 22, 'makarov', -Math.PI / 2, 'shop'], [6, 10, 'bat', 0, 'mixing'], [6, 5.5, 'makarov', -Math.PI / 2, 'office'],

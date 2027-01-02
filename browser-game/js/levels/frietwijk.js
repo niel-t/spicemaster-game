@@ -128,6 +128,7 @@ export default {
   bounds: [0.5, W - 0.3, -H, 10], // world: x0, x1, z0, z1
   validateFrom: [10, 25],         // cell: the terrace
   bossLook: { cap: 0xc2412d, shirt: 0xf3e6c8, front: '#f3e6c8', pants: 0x2a2a2a, belly: 0.9, head: { hair: '#5a3a1a', brow: '#3a2414', hairLine: 46, iris: '#4a3a1a' } }, // Friet-Fred: paper hat red, cream chef's whites
+  help: { first: 11 }, // at most this many men on the first visit, and Shooki's help after every death (js/mission.js soft2off)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss
     [5, 24, 'bat', Math.PI / 2, 'terrace'], [22, 23, 'makarov', Math.PI, 'terrace'], [34, 25, 'bat', -Math.PI / 2, 'terrace'],
     [2, 15, 'makarov', Math.PI, 'side'], [9.5, 10.5, 'bat', Math.PI / 2, 'store'],

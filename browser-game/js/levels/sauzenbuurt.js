@@ -88,6 +88,7 @@ export default eastSide({
   bounds: [-4, W + 4, -H, 7.5],  // world: x0, x1, z0, z1 (the canal edge is the south limit)
   validateFrom: [4.5, 24.5],     // cell: inside the shop door
   bossLook: { cap: 0xf3e6c8, shirt: 0xf3e6c8, front: '#f3e6c8', pants: 0x2a2a3a, belly: 1.0, head: { hair: '#2a1a12', brow: '#2a1a12', hairLine: 52, glasses: true, iris: '#3a2a1a' } }, // Sausmeester Mayo-Mo: white coat, chef's cap
+  help: { first: 12 }, // at most this many men on the first visit, and Shooki's help after every death (js/mission.js soft2off)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss, { cap }
     [3, 19, 'bat', Math.PI, 'shop'], [8, 15.5, 'makarov', 0, 'shop'], [6, 23, 'bat', Math.PI / 2, 'shop'],
     [3, 11, 'makarov', Math.PI / 2, 'hall'], [9, 10, 'bat', -Math.PI / 2, 'hall'],
