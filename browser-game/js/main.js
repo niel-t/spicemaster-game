@@ -31,7 +31,7 @@ import { makeSloep, makeTourBoat, makeArk, makeBarge, rockBoat, PAL } from './bo
 import { signFace } from './livery.js'; // the warehouse sign follows the van's brand // shared van and street cars
 import { createNaad } from './naad.js'; // (2026-12-09) the seam: the snelweg network stitched onto the towns and the home kade, no loading card
 import { createRit } from './rit.js'; // every drive in the Oofmobiel, in 3D: the home street, then the ring road to the district
-import { createEconomy, ACT1_REP, rankGated, CLIENTS, BLENDS, NAK_BY_RANK } from './economy.js';
+import { createEconomy, ACT1_REP, ACT2_REP, rankGated, CLIENTS, BLENDS, NAK_BY_RANK } from './economy.js';
 import { createHeists } from './heist.js'; // Nachtklussen: the Plannenbord, tools and the fence
 import { createBazaar } from './bazaar.js'; // De Bazaar in Beverkaas, and the Voorspel with Pa
 import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, errands
@@ -2587,9 +2587,9 @@ function checkAct3() { // Kardemomdok has fallen: the Abdavissies are finished; 
 const ACT2_BONUS = 15000 * M;
 function checkAct2() { // the Commune has fallen: the Noshgey Kariot are finished, and Eddy holds his dad's first notebook page
   if (state.act2 || !owns('speltpolder') || (mission && mission.active)) return false;
-  state.act2 = true; addMoney(ACT2_BONUS, null, 'buit'); if (verhaal) verhaal.closing('nosh'); econ.rankCheck(true); // banked rep: Kruidenbaron lands today (T1 A3)
+  state.act2 = true; addMoney(ACT2_BONUS, null, 'buit'); act2Rep(); if (verhaal) verhaal.closing('nosh'); econ.rankCheck(true); // banked rep: Kruidenbaron lands today (T1 A3)
   if (!state.rasCall && phone) { state.rasCall = 1; phone.callRas(); } // the Paravim want their money: De Zandwijk opens
-  toast('THE NOSHGEY KARIOT ARE FINISHED', `Hipsterheuvel is yours. Bonus: W ${ACT2_BONUS.toLocaleString('nl-NL')}. In the chest: a page from Dad's notebook. "De Gouden Mix begint waar de schepen aanleggen." Next: the Abdavissies in De Duistere Dokken.`, 10);
+  toast('THE NOSHGEY KARIOT ARE FINISHED', `Hipsterheuvel is yours. Bonus: W ${ACT2_BONUS.toLocaleString('nl-NL')} and +${ACT2_REP.toLocaleString('nl-NL')} reputation. In the chest: a page from Dad's notebook. "De Gouden Mix begint waar de schepen aanleggen." Next: the Abdavissies in De Duistere Dokken.`, 10);
   [523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
 }
@@ -2614,6 +2614,7 @@ function onUnlock(o) { // js/economy.js checkUnlocks (Tristan 2026-11-29): a new
   if (o.feats.length) toast('NEW ON YOUR PC', o.feats.map((f) => econ.FEAT_TEXT[f]).join('<br>'), 7);
 }
 const act1Rep = () => { const e = econ.ensure(); if (e.act1Rep) return false; e.act1Rep = 1; econ.addRep(ACT1_REP); return true; };
+const act2Rep = () => { const e = econ.ensure(); if (e.act2Rep) return false; e.act2Rep = 1; econ.addRep(ACT2_REP); return true; };
 function checkAct1() { // Fort Pindasaus has fallen: the Lampas are finished (no more Lampas heat, retakes or raids)
   if (state.act1 || !owns('pindasausplein') || (mission && mission.active)) return false;
   state.act1 = true; addMoney(ACT1_BONUS, null, 'buit'); act1Rep(); if (verhaal) verhaal.closing('lampas'); setTimeout(() => tips.show('potjesgoal'), 12000); // the money's goal from here on (gameplay audit T2)
@@ -3064,6 +3065,7 @@ function updateObjective() {
   if (state.step === 'free' && checkDistrict()) updateObjective();
   if (state.step === 'free' && checkAct1()) updateObjective();
   if (state.step === 'free' && state.act1 && !state.act2 && rankNow() < 2 && act1Rep()) { toast('YOUR NAME GOES ROUND', `All of Kaasland talks about who finished the Lampas: <b>+${ACT1_REP.toLocaleString('nl-NL')} reputation</b>.`, 6); writeSave(); updateObjective(); } // a save from before the fall of the Lampas gave reputation, still waiting for the next chapter
+  if (state.step === 'free' && state.act2 && !state.act3 && rankNow() < 3 && act2Rep()) { toast('YOUR NAME GOES ROUND', `All of Kaasland talks about who finished the Noshgey: <b>+${ACT2_REP.toLocaleString('nl-NL')} reputation</b>.`, 6); writeSave(); updateObjective(); } // the same for a save waiting for the docks
   if (state.step === 'free' && checkAct2()) updateObjective();
   if (state.step === 'free' && checkAct3()) updateObjective();
   if (state.step === 'free' && checkPara()) updateObjective();
