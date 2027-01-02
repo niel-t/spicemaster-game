@@ -651,7 +651,9 @@ export function createEconomy(deps) {
     paid += deps.tender ? deps.tender('pre', rows) : 0; // a signed tender takes its kilos first, unless the player put the clients first (js/contracten.js, T3 option L)
     const sold = (c, ok) => (c.acct ? deps.onGroup && deps.onGroup(c.group, ok) : deps.onSale && deps.onSale(c.id, ok)); // a key account counts for its district's buurt
     const F = Array.isArray(e.first) ? e.first : [], fr = (c) => (F.includes(c.id) ? F.indexOf(c.id) : 9); // who Eddy put first is served first when a blend runs short (js/orders.js)
-    for (const c of [...activeClients(), ...accounts()].sort((a, b) => fr(a) - fr(b))) { // the joints' clients, then the key accounts (gameplay audit T4)
+    const settles = new Set(accounts().filter((c) => takesAlt(c)).map((c) => c.id)); // who settles for Kip waits until everybody who ordered it is served: Vet & Co took the Kantine's 74 kg and it walked away
+    const part = {}, partOf = (id) => part[id] ?? (part[id] = Math.min(1, blendOf(id).kg / Math.max(1, accounts().filter((c) => settles.has(c.id) && !F.includes(c.id) && !(e.pause[c.id] > 0) && second(c) === id).reduce((n, c) => n + orderKg(c), 0)))); // and they share what is left, or the last one goes without every night
+    for (const c of [...activeClients(), ...accounts()].sort((a, b) => fr(a) - fr(b) || settles.has(a.id) - settles.has(b.id))) { // the joints' clients, then the key accounts (gameplay audit T4)
       const own = blendFor(c), alt = takesAlt(c) ? second(c) : null, sub = alt && blendOf(alt).kg >= 1 ? alt : null, cb = sub || own; // sub: none of their own blend, so they take the second choice for less
       if (deps.fresh && deps.fresh(c.id)) { rows.push({ name: c.name, note: 'new client: the first order goes out tonight', pay: 0 }); continue; } // won today, in Shooki's tour (js/tutorial.js)
       if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? `buying from ${rivalOf(c)} for now` : 'willing to talk again tomorrow', pay: 0 }); continue; }
@@ -659,7 +661,7 @@ export function createEconomy(deps) {
       const guard = (bomb0 || (pp && pp.poached)) && Math.floor(blendOf(cb).kg) > 0 && deps.wacht ? deps.wacht(c.id, c.acct ? c.group : null) : null; // Een van ons: one night in 14 days the buurt keeps the rivals off (js/buurtrep.js wacht)
       if (guard) { wacht.push(`${c.name} (${guard}) ${pp && pp.poached ? 'bought from you, not from the smugglers' : 'paid full price, whatever the reviews say'}`); if (pp) pp = pressOn(c, true); }
       if (pp && pp.poached) { rows.push({ name: c.name, want: `${orderKg(c)} kg ${BLENDS.find((x) => x.id === cb).name}`, note: pp.note, pay: 0 }); lost(orderKg(c) * Math.max(0, clientPrice(cb, Math.max(1, blendOf(cb).q || 3), c.id) - wholesalePrice(cb))); continue; } // its kilos can still go to the Groothandel
-      const b = BLENDS.find((x) => x.id === cb), have = blendOf(cb), all = orderKg(c), want = deps.easy && deps.easy(c.id) && have.kg >= 1 ? Math.min(all, Math.floor(have.kg)) : all, kg = Math.min(want + (vis(c.id, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg));
+      const b = BLENDS.find((x) => x.id === cb), have = blendOf(cb), all = orderKg(c), want = deps.easy && deps.easy(c.id) && have.kg >= 1 ? Math.min(all, Math.floor(have.kg)) : all, kg = Math.min(want + (vis(c.id, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg), sub && settles.has(c.id) && !F.includes(c.id) ? Math.max(1, Math.round(want * partOf(cb))) : Infinity);
       if (kg <= 0) {
         missed++; addTrust(c.id, c.kind === 'loyal' ? -5 : -15); addControl(c.id, -10); sold(c, false); // the buurt notices (js/buurtrep.js)
         rows.push({ name: c.name, want: `${want} kg ${b.name}`, note: c.kind === 'loyal' ? '"No spice today? Next time, jongen."' : 'MISSED: no stock', pay: 0 });
