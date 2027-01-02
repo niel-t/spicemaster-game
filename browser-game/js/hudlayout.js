@@ -127,7 +127,7 @@ html.hux body:not(.in-mission) #objective :is(.hx-tabs button,.hx-li,[data-vh],.
     const T = (k, label, extra = '') => `<button data-hxt="${k}" class="${tab === k ? 'on' : ''}${popTab === k ? ' pop' : ''}">${label}${extra}</button>`;
     let body = '';
     if (tab === 'nu') {
-      const td = (deps.todo ? deps.todo() : []).slice(0, 2);
+      const td = (deps.todo ? deps.todo() : []).filter((x) => x.hud !== '').slice(0, 2).map((x) => [x[0], (document.body.classList.contains('touch') ? (x.hud || x[1]).replace(/\bE (on|at) /g, 'ACTIE $1 ') : x.hud || x[1])]); // .hud: the short version (js/pchelp.js)
       const mainLine = deps.main ? deps.main() : ''; // story mode: the main story is always the first line (js/verhaal.js)
       body = mainLine + (td.length ? td.map(([t, s]) => `<div class="hx-li" data-hxn="${t}"><span class="d"></span><span>${s}</span></div>`).join('') : `<div class="ob-main">${(mainLine ? story.replace(VH_LINE, '') : story) || 'Nothing urgent. Take a joint, or let the Naknikim work.'}</div>`);
       body += plan;
