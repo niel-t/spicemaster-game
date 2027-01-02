@@ -34,7 +34,7 @@
 //       serve(f) (js/winkels.js klusje for Eddy's street), low
 import * as THREE from '../vendor/three.module.min.js';
 import { mk } from './buurtfolk.js';
-import { BLENDS, INGREDIENTS, blendOpenSt, ingOpen } from './economy.js';
+import { BLENDS, INGREDIENTS, blendOpenSt, ingOpen, rivalSpice } from './economy.js';
 import { transit } from './transit.js';
 import { K } from './schaal.js';
 import { meubelKit, look, WOOD, PLAIN } from './meubel.js'; // bevelled furniture, plants and goods, painted from one atlas
@@ -392,7 +392,7 @@ export function createBinnen(deps) {
       return deps.dialogue([[who, `Every <b>${WD_NAME[c.wd]}</b> my nephew picks up <b>${c.kg} kg ${c.name}</b> at your loods, ${fmt(c.pay)}. ${have(c) >= c.kg ? 'You have it on the shelf. Good.' : `You are short right now (${Math.floor(have(c))} kg). Do not let me down.`}`]]);
     }
     const lapsed = c && c.miss >= 2, wd = hash(v.id + 'wd') % 7;
-    deps.choice(who, `${lapsed ? 'You missed my order twice, so I went to the Lampas. Their stuff tastes of a paint bucket. ' : 'Spice? Our supplier is a disaster. '}Bring me <b>${kg} kg ${w.name}</b> today, ${fmt(pay)}, and I take it every <b>${WD_NAME[wd]}</b>.${h >= kg ? '' : ` <span style="color:#c33">(You have ${Math.floor(h)} kg in the warehouse.)</span>`}`,
+    deps.choice(who, `${lapsed ? 'You missed my order twice, so I went to ${rivalSpice(state)}. Their stuff tastes of a paint bucket. ' : 'Spice? Our supplier is a disaster. '}Bring me <b>${kg} kg ${w.name}</b> today, ${fmt(pay)}, and I take it every <b>${WD_NAME[wd]}</b>.${h >= kg ? '' : ` <span style="color:#c33">(You have ${Math.floor(h)} kg in the warehouse.)</span>`}`,
       [h >= kg ? `Deal: ${kg} kg (+${fmt(pay)})` : 'I\'ll bring it', 'No'], (i) => {
         if (i !== 0 || h < kg) { if (i === 0) deps.dialogue([[who, `${w.blend ? 'Mix it' : 'Buy it'} and come back. I am here every day but the bad ones.`]]); return; }
         take(w, kg); deps.addMoney(pay); S().klant[v.id] = { ...w, kg, pay, wd, miss: 0, served: 1, shop: v.name, who }; wl.rep(v.key, 3, `a new vaste klant: ${v.name}`); deps.save(); deps.beep(880, 0.08, 'triangle', 0.05);

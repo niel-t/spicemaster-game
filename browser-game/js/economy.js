@@ -197,7 +197,8 @@ export const MACHINES = [
 for (const m of MACHINES) { m.used *= M; m.new *= M; m.sell *= M; }
 const MACHINE_CAP = 4; // machines the home warehouse can hold besides the spice
 const COMPLAINTS_HAAG = ['The minister left it on his plate. He never leaves anything on his plate.', 'This tastes like a coalition. Better spice, please.', 'We had a caterer before you, meneer. He still has our number.']; // nobody in Den Kaas ever bought from the Lampas
-const rivalOf = (c) => (c.group === 'Den Kaas' ? 'the Heeren\'s caterer' : 'the Lampas');
+export const rivalSpice = (st) => (!st.act1 ? 'the Lampas' : !st.act2 ? 'the Noshgey' : !st.act3 ? 'the Abdavissies' : 'Kruidenkoning Kemal'); // who still sells spice next to Eddy: a beaten gang does not (playtest 2027-01-02: clients went "back to the Lampas" weeks after their end)
+const rivalOf = (c, st) => (c.group === 'Den Kaas' ? 'the Heeren\'s caterer' : rivalSpice(st));
 const CONDITION = ['a bit rusty', 'smells of 1994', 'one knob missing', 'like new (allegedly)', 'from a closed-down Lampas joint', 'Dad sold this one in 1998'];
 export const PLACE_KG = 20 * K; // one pallet place: four 50 kg vaten, or eight 25 kg blue bags
 export const STOCK_CAP = 200 * K; // kg in the home warehouse
@@ -224,6 +225,7 @@ const WH_NAKNIK_COST = 450 * M;
 export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [7000, 'Kruidenhandelaar'], [24000, 'Kruidenbaron'], [48000, 'Spice Master']]; // T1 A2 (playtest 2026-12-11): was 5.500/16.000/44.000 (T3 S+M+L, 2026-12-10). Sales rep now thins out by rank (SALES_DIM), so the late ranks need deeds, not volume. T1 model (real game, P7's policy) on main: a raider at 32 / 69 / 110, a steady player (raid every 4 days) Kruidenbaron on day 80, 42 days before Act 2; now raider 35 / 101 / 163, steady 46 / 100 / 169 (Act 2 on day 126). Spice Master 48.000 (not 46.000) pays for the Nalatenschap projects' rep (naam.js tier 4)
 export const REP_TRADE = 40 * M; // W 400 of Groothandel or Potjes sales a rep point: half the client rate (deliver: W 200), so money alone doesn't buy rank (T3 S)
 export const ACT1_REP = 2300; // the Lampas fall: the whole city hears it. 3.574 reputation that day against a gate at 7.000 was 11 days of waiting with the projects and 15 to 20 without (playtest 2027-01-02, chapter two); meant to be about 5
+export const ACT2_REP = 7500; // the Noshgey fall: 14.605 reputation that day against a gate at 24.000 was more than 32 days of waiting for the docks (same playtest, days 49 to 81); meant to be about a week
 export const SALES_DIM = [1, 1, 1.5, 2, 3]; // a bigger name needs bigger deeds (T1 A2): client sales give 1 rep a W 200 x this at each rank (Kruidenhandelaar W 300, Kruidenbaron W 400), the Groothandel and Potjes the same on top of REP_TRADE; raids, jobs, projects and tenders stay whole
 const RANKS_V3 = [0, 500, 5500, 16000, 44000]; // before T1 A2 (2026-12-11): a save keeps the rank it had (ensure(), e.rankV 4)
 const RANKS_V2 = [0, 500, 5000, 14000, 30000]; // before T3 (2026-12-10): a save keeps the rank it had (ensure(), e.rankV 3)
@@ -656,7 +658,7 @@ export function createEconomy(deps) {
     for (const c of [...activeClients(), ...accounts()].sort((a, b) => fr(a) - fr(b) || settles.has(a.id) - settles.has(b.id))) { // the joints' clients, then the key accounts (gameplay audit T4)
       const own = blendFor(c), alt = takesAlt(c) ? second(c) : null, sub = alt && blendOf(alt).kg >= 1 ? alt : null, cb = sub || own; // sub: none of their own blend, so they take the second choice for less
       if (deps.fresh && deps.fresh(c.id)) { rows.push({ name: c.name, note: 'new client: the first order goes out tonight', pay: 0 }); continue; } // won today, in Shooki's tour (js/tutorial.js)
-      if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? `buying from ${rivalOf(c)} for now` : 'willing to talk again tomorrow', pay: 0 }); continue; }
+      if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? `buying from ${rivalOf(c, state)} for now` : 'willing to talk again tomorrow', pay: 0 }); continue; }
       let pp = c.acct ? pressOn(c) : null; const bomb0 = e.bombed && e.bombed[c.id]; // rival campaigns on a key account (gameplay audit T3)
       const guard = (bomb0 || (pp && pp.poached)) && Math.floor(blendOf(cb).kg) > 0 && deps.wacht ? deps.wacht(c.id, c.acct ? c.group : null) : null; // Een van ons: one night in 14 days the buurt keeps the rivals off (js/buurtrep.js wacht)
       if (guard) { wacht.push(`${c.name} (${guard}) ${pp && pp.poached ? 'bought from you, not from the smugglers' : 'paid full price, whatever the reviews say'}`); if (pp) pp = pressOn(c, true); }
@@ -672,7 +674,7 @@ export function createEconomy(deps) {
         if (pp && pp.f < 1) lost(pay / pp.f * (1 - pp.f));
         if (bomb0 && !guard) lost(pay / PRESSURE.bomb * (1 - PRESSURE.bomb));
         let gain = up > 1 ? pay - pay / up : Math.max(0, kg - want) * per;
-        if (Math.round(have.q) < c.minQ && c.kind !== 'loyal') { pay = Math.round(pay / 2); gain /= 2; addTrust(c.id, -10); note = `"${pick(c.group === 'Den Kaas' ? COMPLAINTS_HAAG : COMPLAINTS)}" paid half`; }
+        if (Math.round(have.q) < c.minQ && c.kind !== 'loyal') { pay = Math.round(pay / 2); gain /= 2; addTrust(c.id, -10); note = `"${pick(c.group === 'Den Kaas' ? COMPLAINTS_HAAG : COMPLAINTS).replace('go back to the Lampas', state.act1 ? `go to ${rivalSpice(state)}` : 'go back to the Lampas')}" paid half`; }
         else { addTrust(c.id, kg < want ? 0 : slow || sub ? 1 : 4); if (kg >= want && !sub) addControl(c.id, 5); }
         if (sub) note = `no ${BLENDS.find((x) => x.id === own).name}: took ${b.name} for ${Math.round((1 - ALT_PAY) * 100)}% less, ${note}`;
         seen(c.id, c.name, Math.max(0, kg - want), gain); pay = take(pay);
@@ -684,7 +686,7 @@ export function createEconomy(deps) {
         rows.push({ name: c.name, want: `${want} kg ${b.name}`, kg, q: have.q, note, pay });
         paid += pay; sold(c, kg >= want);
       }
-      if (trustOf(c.id) < 20 && !e.pause[c.id]) { e.pause[c.id] = 2; rows.at(-1).note += `. Fed up: back to ${rivalOf(c)} for 2 days`; }
+      if (trustOf(c.id) < 20 && !e.pause[c.id]) { e.pause[c.id] = 2; rows.at(-1).note += `. Fed up: ${state.act1 && c.group !== 'Den Kaas' ? 'off' : 'back'} to ${rivalOf(c, state)} for 2 days`; }
     }
     for (const c of ownedClients().filter((x) => e.retaken[x.id])) rows.push({ name: c.name, note: 'TAKEN BACK BY THE LAMPAS: raid it to win it back', pay: 0 });
     const po = e.phoneOrder; // Hakan's kipkruiden, ordered by phone yesterday: Shooki drops it off after the joints are served

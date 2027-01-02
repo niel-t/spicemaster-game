@@ -12,6 +12,7 @@
 //       busy(), state, econ, owns(id), retaken(id), joints() -> [{ id, x, z, w, name }], hour(), out() (share of people
 //       outdoors, js/kaasweer.js), rep(jointId, d, why), low (phone), logo() -> Promise<Image|null> (the Eddy & Zn badge)
 import { mk } from './buurtfolk.js';
+import { rivalSpice } from './economy.js';
 
 const Q = (o) => mk({ calm: 0.8, ...o });
 const QLOOKS = [
@@ -99,7 +100,7 @@ export function createImperium(deps) {
   }
   function listen(d) {
     const m = mood(d.j.id), nm = d.j.name || 'the joint', who = pick(['A man in the queue', 'A woman in the queue', 'Somebody in the queue']);
-    const tr = m.tr >= 75 ? 'They swear by it here.' : m.tr >= 50 ? 'Most of the street comes here now.' : m.tr >= 30 ? 'People still come. For now.' : 'Half the street went back to the Lampas.';
+    const tr = m.tr >= 75 ? 'They swear by it here.' : m.tr >= 50 ? 'Most of the street comes here now.' : m.tr >= 30 ? 'People still come. For now.' : `Half the street went ${state.act1 ? 'over' : 'back'} to ${rivalSpice(state)}.`;
     const line = { good: `Since ${nm} switched to Eddy & Zn the shoarma tastes like it did in the old days. ${tr}`, short: `They ran out early yesterday. ${m.row && m.row.want ? `The owner says he wanted ${m.row.want} and got less.` : ''} ${tr}`, missed: `No shoarma at all yesterday! The owner says his kruiden man let him down. ${tr}`, bad: `It tasted of flour last time. The owner says the spice was cheap stuff. ${tr}` }[m.k] || tr;
     const first = !(state.imperium && state.imperium.day === dayNow() && state.imperium.heard && state.imperium.heard[d.j.id]);
     deps.dialogue([[who, line], ['Eddy Jr.', m.k === 'good' ? '(Pa\'s recipe. On a whole street.)' : '(Noted. Mix more. Mix better.)']], () => {

@@ -378,6 +378,16 @@ export function initMission(ctx) {
     return !doorBlocks(a.x, a.z, b.x, b.z);
   }
   const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  function shotBlocked(a, b) { // a guard's bullet stops here, though he can see over it: a bar, a rack of crates, a car (bulletHitsCell; the cell he stands in doesn't count)
+    const dx = b.x - a.x, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dz) / 0.2), own = cellAt(a.x, a.z), goal = cellAt(b.x, b.z);
+    for (let i = 1; i < n; i++) { const ch = cellAt(a.x + dx * i / n, a.z + dz * i / n); if (ch !== 'X' && ch !== own && ch !== goal && isCover(ch)) return true; }
+    return false;
+  }
+  const FLANK = 1.6; // seconds a gunman keeps firing into cover before he walks round it. A boss stood behind his own bar and shot it for a full minute (playtest 2027-01-02, Kombucha-kwartier)
+  function flanking(e, f, pp, dt) {
+    if (!shotBlocked(e.position, pp)) { if (f.blkT >= FLANK) f.path = null; f.blkT = 0; return false; }
+    f.blkT = (f.blkT || 0) + dt; return f.blkT >= FLANK;
+  }
   function path(from, to) {
     const sx = Math.floor(from.x - OX), sz = Math.floor(from.z - Z0), tx = Math.floor(to.x - OX), tz = Math.floor(to.z - Z0);
     if (sx < 0 || sz < 0 || sx >= W || sz >= H || tx < 0 || tz < 0 || tx >= W || tz >= H) return null;
@@ -3379,6 +3389,7 @@ export function initMission(ctx) {
               if (direct) { tvx = dx / dist * sp; tvz = dz / dist * sp; } else goTo(pp.x, pp.z, sp);
               if (gunOut() && dist > 2.2 && direct) { const zz = Math.sin(R.time * 5 + f.id * 1.7) * 0.85; tvx += dz / dist * sp * zz; tvz -= dx / dist * sp * zz; } }
             if (dist < 1.05 && f.wind <= 0 && f.cd <= 0 && !(FT && FT.harmless) && !(f.dazeT > 0)) { f.wind = 0.34 * Math.min(EASY.react, 1.6); beep(560, 0.05, 'square', 0.025); } } // the tell: arm back, a click. Hit him now for a counter
+          else if (flanking(e, f, pp, dt) && goTo(pp.x, pp.z, 2.4)) { f.react = Math.max(f.react, 0.35); f.tellS = false; } // round the furniture, no shots; a breath before the first one once the line is clear
           else { f.aiming = true; f.react -= dt; const want = f.pers === 'rush' ? 3.2 : f.pers === 'careful' ? 6.5 : 4.8;
             if (dist > want + 1.5) { tvx = dx / dist * 2.2; tvz = dz / dist * 2.2; } else if (dist < want - 1.5 && f.pers !== 'rush') { tvx = -dx / dist * 1.8; tvz = -dz / dist * 1.8; }
             f.strT -= dt; if (f.strT <= 0) { f.strT = 0.7 + Math.random() * 0.9; f.strD = Math.random() < 0.5 ? -1 : 1; } if (f.pers === 'rush') { tvx += dz / dist * 1.5 * f.strD; tvz -= dx / dist * 1.5 * f.strD; }
