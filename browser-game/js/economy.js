@@ -415,7 +415,7 @@ export function createEconomy(deps) {
     const t = today();
     if (t.plan === 'raid') return `<b>Day ${t.day}</b> · Raid day: the raid takes the whole day · ${t.remix ? 'a remix at your own joint: the van does the round on the way, no courier cut' : `the van is out, so Shooki's courier does tonight's round and keeps ${pct(COURIER_CUT)}, at most half of what the raid pays`}`;
     if (t.plan === 'werk') return `<b>Day ${t.day}</b> · Work day: ${[...Object.keys(t.did).map((k) => DID[k] + ' ✓'), ...(t.spoedOn ? ['Klusbord delivery under way'] : [])].join(', ')}${t.did.rit ? t.visit && !t.visit.id ? ' · <b>sales visit</b>: pick a buyer (Dagrapport)' : '' : ' · a delivery run still fits'} · <b>no raid today</b> · <i>sleep to end the day</i>`;
-    return `<b>Day ${t.day}</b> · Free: a raid (the van is out, so a courier delivers for ${pct(COURIER_CUT)}), or work and deliveries · ${restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
+    return `<b>Day ${t.day}</b> · Free: a raid (the van is out, so a courier delivers for ${pct(COURIER_CUT)}), or work and deliveries · ${deps.dayDone && deps.dayDone() ? 'done for today: sleep when you like' : restOK() ? 'rest day OK' : `rest on day ${restNext()}`}`; // short enough for the HUD card (playtest 2026-12-06)
   }
   function planHTML() { // the "Vandaag" box on the Dagrapport and Kruidenbeurs
     const t = today(), arr = ensure().inbound.filter((o) => o.day === t.day + 1);

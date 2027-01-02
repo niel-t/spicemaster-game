@@ -56,8 +56,8 @@ const GOALS = {
   // week one (lead designer P3, 2026-12-06): the loop in order, not three random chores (see GUIDED_DAYS below)
   buy: { r: 0, label: () => '<b>Buy</b>: order spice on the Kruidenbeurs', n: [1], kind: 'note', guided: true },
   mix: { r: 0, label: (n) => `<b>Mix</b>: ${n} kg of blend tonight (the Naknikim mix after dark, from the spice on the shelves)`, kind: 'night', guided: true, nOf: (c) => tens(supply(c).tonight), night: mixKg, past: mixPast }, // was "check the Mengkamer": paid for opening a tab
-  lever: { r: 0, label: (n, c, g) => (g && g.mix ? '<b>Mix and deliver</b>: ' + fedLabel(n, c, g) + ' (the Naknikim mix after dark, from the spice on the shelves; no raid: a new joint orders more than you can mix)' : '<b>Deliver</b>: ' + fedLabel(n, c, g) + ' (no raid: a new joint orders more than you can mix)'), kind: 'night', guided: true, nOf: fedN, all: (c) => supply(c).spare, night: fedKg, past: fedPast }, // instead of "raid" when there is no spare blend (G2)
-  dag: { r: 0, label: (n, c) => (c && c.state.drives && Object.keys(c.state.drives).length ? '<b>Deliver or raid</b>: a delivery run, a Klusbord order, or take a joint' : '<b>Raid</b>: take a joint (the Oofmobiel is out front)'), n: [1], kind: 'poll', guided: true,
+  lever: { r: 0, label: (n, c, g) => (g && g.mix ? '<b>Mix and deliver</b>: ' + fedLabel(n, c, g) + '. The Naknikim do it tonight; no raid today, first the orders you have' : '<b>Deliver</b>: ' + fedLabel(n, c, g) + '. No raid today, first the orders you have'), kind: 'night', guided: true, nOf: fedN, all: (c) => supply(c).spare, night: fedKg, past: fedPast }, // instead of "raid" when there is no spare blend (G2)
+  dag: { r: 0, label: (n, c, g) => (g && g.grow ? '<b>Raid</b>: take the next joint. The shelves cover tonight, and with a bigger name you may hire more Naknikim' : c && c.state.drives && Object.keys(c.state.drives).length ? '<b>Deliver or raid</b>: a delivery run, a Klusbord order, or take a joint' : '<b>Raid</b>: take a joint (the Oofmobiel is out front)'), n: [1], kind: 'poll', guided: true,
     val: (c) => { const t = c.econ.today().did; return t.rit || t.levering || (c.state.vandaag && c.state.vandaag.raid === c.econ.ensure().day) ? 1 : 0; } },
 };
 // The first GUIDED_DAYS market days after the tour, Shooki's card walks the loop instead of rolling goals: buy, mix, then
@@ -86,7 +86,8 @@ export function createVandaag(deps) {
     if (v.g == null) v.g = v.day == null && !state.ngp ? 0 : GUIDED_DAYS; // a fresh game gets week one; an older save or New Game+ does not
     else if (v.g < GUIDED_DAYS && v.day !== d) v.g++; // (the same day again: a save with a retired goal re-rolls)
     const mk = (id) => { const G = GOALS[id], n = G.nOf ? safe(() => G.nOf(ctx), 0) : G.grow ? Math.ceil((Math.max(0, valOf(G)) + nFor(G)) / G.grow) * G.grow : nFor(G); return { id, n, base: G.kind === 'poll' && !G.abs ? valOf(G) : 0, prog: 0, done: false, ...(G.all && safe(() => G.all(ctx), false) ? { all: true } : {}) }; };
-    if (guided()) { const sp = safe(() => supply(ctx), null), mixOk = !!sp && tens(sp.tonight) >= 10, dag = !sp || sp.spare || tens(sp.can) < 10; v.day = d; v.bonus = false; v.goals = ['buy', mixOk && dag ? 'mix' : null, dag ? 'dag' : 'lever'].filter(Boolean).map(mk); if (mixOk && !dag) v.goals[1].mix = true; render(true); return; } // no blend to mix tonight: two goals; no spare blend: deliver, not raid (G2); mix and deliver are one night's work, so one goal that pays once (gameplay audit G3)
+    if (guided()) { const sp = safe(() => supply(ctx), null), mixOk = !!sp && tens(sp.tonight) >= 10, full = !!sp && sp.tonight > 0 && sp.tonight >= econ.dayKg() * 0.95, grow = !!sp && !sp.spare && full && v.g > 0 && v.dagDay !== d - 1, // two Naknikim never cover every order, so "no raid" stood there all week beside the story's "take Kroketkade" (playtest 2027-01-01): with a full night's mix on the shelves, every other day is a raid day
+      dag = !sp || sp.spare || tens(sp.can) < 10 || grow, buy = safe(() => deps.needSpice(), true); v.dagDay = dag ? d : v.dagDay; v.day = d; v.bonus = false; v.goals = [buy ? 'buy' : dag ? null : 'talk', mixOk && dag ? 'mix' : null, dag ? 'dag' : 'lever'].filter(Boolean).map(mk); if (grow) v.goals.forEach((g) => { if (g.id === 'dag') g.grow = true; }); if (mixOk && !dag) v.goals.forEach((g) => { if (g.id === 'lever') g.mix = true; }); render(true); return; } // no blend to mix tonight: two goals; no spare blend: deliver, not raid (G2); mix and deliver are one night's work, so one goal that pays once (gameplay audit G3)
     const ok = Object.entries(GOALS).filter(([, G]) => !G.guided && r >= G.r && (!G.when || safe(() => G.when(ctx), false)) && (!G.nOf || safe(() => G.nOf(ctx), 0) >= 10));
     const must = ok.filter(([, G]) => G.must).map(([id]) => id), pool = ok.filter(([, G]) => !G.must).map(([id]) => id);
     if (pool.includes('mixn') && pool.includes('full')) pool.splice(pool.indexOf(R() < 0.5 ? 'mixn' : 'full'), 1); // never both: the night's mix is what goes out in the morning, so it would pay twice (gameplay audit G3)
@@ -176,6 +177,9 @@ body.touch #vandaag{top:auto;bottom:auto;top:calc(150px + env(safe-area-inset-to
   let t = 0;
   function update(dt) { t += dt; if (t < 0.4) return; t = 0; check(); render(); }
   const labelOf = (g) => (GOALS[g.id] ? GOALS[g.id].label(g.n, ctx, g) : g.id);
-  const weekNote = () => (guided() ? `Week one, day ${S().g + 1} of ${GUIDED_DAYS}: buy → mix → ${loop()}. That's the whole trade.` : '');
-  return { update, note, roll, render, ensure: S, GOALS, el, guided, labelOf, weekNote };
+  // Eddy's own part of today is done (what is left happens at night): he may end the day, rest day or not (js/main.js endDay)
+  const dayDone = () => { const v = S(), own = v.goals.filter((g) => GOALS[g.id] && GOALS[g.id].kind !== 'night'); return guided() && v.day === econ.ensure().day && own.length > 0 && own.every((g) => g.done); };
+  const noRaid = () => guided() && live() && S().goals.some((g) => g.id === 'lever'); // Shooki says: first the orders
+  const weekNote = () => (dayDone() ? "That's your part. End the day when you like: your bed, or Dag afsluiten on the PC." : guided() ? `Week one, day ${S().g + 1} of ${GUIDED_DAYS}: buy → mix → ${loop()}. That's the whole trade.` : '');
+  return { update, note, roll, render, ensure: S, GOALS, el, guided, labelOf, weekNote, dayDone, noRaid };
 }
