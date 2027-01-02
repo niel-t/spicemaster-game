@@ -223,6 +223,7 @@ const WH_NAKNIK_COST = 450 * M;
 // every 3 days: day ~38) and Kruidenbaron a few days after the Noshgey (14.000, was 16.500: with key accounts and the courier cut the docks waited ~20 days); raid faster and the trade has to catch up: Hipsterheuvel and the docks open when the business is big enough.
 export const RANKS = [[0, 'Hulpje'], [500, 'Mengmeester'], [7000, 'Kruidenhandelaar'], [24000, 'Kruidenbaron'], [48000, 'Spice Master']]; // T1 A2 (playtest 2026-12-11): was 5.500/16.000/44.000 (T3 S+M+L, 2026-12-10). Sales rep now thins out by rank (SALES_DIM), so the late ranks need deeds, not volume. T1 model (real game, P7's policy) on main: a raider at 32 / 69 / 110, a steady player (raid every 4 days) Kruidenbaron on day 80, 42 days before Act 2; now raider 35 / 101 / 163, steady 46 / 100 / 169 (Act 2 on day 126). Spice Master 48.000 (not 46.000) pays for the Nalatenschap projects' rep (naam.js tier 4)
 export const REP_TRADE = 40 * M; // W 400 of Groothandel or Potjes sales a rep point: half the client rate (deliver: W 200), so money alone doesn't buy rank (T3 S)
+export const ACT1_REP = 2300; // the Lampas fall: the whole city hears it. 3.574 reputation that day against a gate at 7.000 was 11 days of waiting with the projects and 15 to 20 without (playtest 2027-01-02, chapter two); meant to be about 5
 export const SALES_DIM = [1, 1, 1.5, 2, 3]; // a bigger name needs bigger deeds (T1 A2): client sales give 1 rep a W 200 x this at each rank (Kruidenhandelaar W 300, Kruidenbaron W 400), the Groothandel and Potjes the same on top of REP_TRADE; raids, jobs, projects and tenders stay whole
 const RANKS_V3 = [0, 500, 5500, 16000, 44000]; // before T1 A2 (2026-12-11): a save keeps the rank it had (ensure(), e.rankV 4)
 const RANKS_V2 = [0, 500, 5000, 14000, 30000]; // before T3 (2026-12-10): a save keeps the rank it had (ensure(), e.rankV 3)
@@ -650,15 +651,17 @@ export function createEconomy(deps) {
     paid += deps.tender ? deps.tender('pre', rows) : 0; // a signed tender takes its kilos first, unless the player put the clients first (js/contracten.js, T3 option L)
     const sold = (c, ok) => (c.acct ? deps.onGroup && deps.onGroup(c.group, ok) : deps.onSale && deps.onSale(c.id, ok)); // a key account counts for its district's buurt
     const F = Array.isArray(e.first) ? e.first : [], fr = (c) => (F.includes(c.id) ? F.indexOf(c.id) : 9); // who Eddy put first is served first when a blend runs short (js/orders.js)
-    for (const c of [...activeClients(), ...accounts()].sort((a, b) => fr(a) - fr(b))) { // the joints' clients, then the key accounts (gameplay audit T4)
-      const own = blendFor(c), sub = takesAlt(c) && blendOf(c.alt).kg >= 1 ? c.alt : null, cb = sub || own; // sub: none of their own blend, so they take the second choice for less
+    const settles = new Set(accounts().filter((c) => takesAlt(c)).map((c) => c.id)); // who settles for Kip waits until everybody who ordered it is served: Vet & Co took the Kantine's 74 kg and it walked away
+    const part = {}, partOf = (id) => part[id] ?? (part[id] = Math.min(1, blendOf(id).kg / Math.max(1, accounts().filter((c) => settles.has(c.id) && !F.includes(c.id) && !(e.pause[c.id] > 0) && second(c) === id).reduce((n, c) => n + orderKg(c), 0)))); // and they share what is left, or the last one goes without every night
+    for (const c of [...activeClients(), ...accounts()].sort((a, b) => fr(a) - fr(b) || settles.has(a.id) - settles.has(b.id))) { // the joints' clients, then the key accounts (gameplay audit T4)
+      const own = blendFor(c), alt = takesAlt(c) ? second(c) : null, sub = alt && blendOf(alt).kg >= 1 ? alt : null, cb = sub || own; // sub: none of their own blend, so they take the second choice for less
       if (deps.fresh && deps.fresh(c.id)) { rows.push({ name: c.name, note: 'new client: the first order goes out tonight', pay: 0 }); continue; } // won today, in Shooki's tour (js/tutorial.js)
       if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? `buying from ${rivalOf(c)} for now` : 'willing to talk again tomorrow', pay: 0 }); continue; }
       let pp = c.acct ? pressOn(c) : null; const bomb0 = e.bombed && e.bombed[c.id]; // rival campaigns on a key account (gameplay audit T3)
       const guard = (bomb0 || (pp && pp.poached)) && Math.floor(blendOf(cb).kg) > 0 && deps.wacht ? deps.wacht(c.id, c.acct ? c.group : null) : null; // Een van ons: one night in 14 days the buurt keeps the rivals off (js/buurtrep.js wacht)
       if (guard) { wacht.push(`${c.name} (${guard}) ${pp && pp.poached ? 'bought from you, not from the smugglers' : 'paid full price, whatever the reviews say'}`); if (pp) pp = pressOn(c, true); }
       if (pp && pp.poached) { rows.push({ name: c.name, want: `${orderKg(c)} kg ${BLENDS.find((x) => x.id === cb).name}`, note: pp.note, pay: 0 }); lost(orderKg(c) * Math.max(0, clientPrice(cb, Math.max(1, blendOf(cb).q || 3), c.id) - wholesalePrice(cb))); continue; } // its kilos can still go to the Groothandel
-      const b = BLENDS.find((x) => x.id === cb), have = blendOf(cb), all = orderKg(c), want = deps.easy && deps.easy(c.id) && have.kg >= 1 ? Math.min(all, Math.floor(have.kg)) : all, kg = Math.min(want + (vis(c.id, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg));
+      const b = BLENDS.find((x) => x.id === cb), have = blendOf(cb), all = orderKg(c), want = deps.easy && deps.easy(c.id) && have.kg >= 1 ? Math.min(all, Math.floor(have.kg)) : all, kg = Math.min(want + (vis(c.id, 'order') ? Math.round(want * VISIT_KG) : 0), Math.floor(have.kg), sub && settles.has(c.id) && !F.includes(c.id) ? Math.max(1, Math.round(want * partOf(cb))) : Infinity);
       if (kg <= 0) {
         missed++; addTrust(c.id, c.kind === 'loyal' ? -5 : -15); addControl(c.id, -10); sold(c, false); // the buurt notices (js/buurtrep.js)
         rows.push({ name: c.name, want: `${want} kg ${b.name}`, note: c.kind === 'loyal' ? '"No spice today? Next time, jongen."' : 'MISSED: no stock', pay: 0 });
@@ -708,8 +711,11 @@ export function createEconomy(deps) {
   }
   // while the crew mixes one blend a night a joint that wants another one got nothing at all: Kroketkade (Lams) missed every order from day 6 and fell four times in four weeks
   // (playtest 2027-01-02). Now it takes its second choice, for less. today: the one blend of tonight's mix may still be its own
-  const takesAlt = (c, today = false) => mixMax() < 2 && !c.acct && !!c.alt && c.alt !== blendFor(c) && blendOf(blendFor(c)).kg < 1 && !(today && ensure().order === blendFor(c)) && blendOpen(BLENDS.find((x) => x.id === c.alt));
-  const buys = (c) => (takesAlt(c, true) ? c.alt : blendFor(c));
+  // The key accounts too (playtest 2027-01-02, chapter two): De Gouden Patat and Vet & Co want Frietkruiden from the day the Lampas fall, 260 kg a night that one blend beside
+  // Kip can't make; they got nothing, and Vet & Co was gone in two days. Everybody settles for Kip in the end: what is mixed tonight or on the shelf goes before the favourite second choice
+  const second = (c) => { const own = blendFor(c), L = [c.alt, 'kip'].filter((id, i, a) => id && id !== own && a.indexOf(id) === i && blendOpen(BLENDS.find((x) => x.id === id))); return L.find((id) => blendOf(id).kg >= 1) || L.find((id) => ensure().order === id) || L[0] || null; };
+  const takesAlt = (c, today = false) => mixMax() < 2 && blendOf(blendFor(c)).kg < 1 && !(today && ensure().order === blendFor(c)) && !!second(c);
+  const buys = (c) => (takesAlt(c, true) ? second(c) : blendFor(c));
   // tonight's orders, a client a line (js/orders.js packs them during the day)
   const orders = () => [...activeClients(), ...accounts()].filter((c) => !(ensure().pause[c.id] > 0) && !(c.acct && pressOn(c).poached)).map((c) => ({ id: c.id, name: c.name, group: c.group || '', blend: buys(c), kg: orderKg(c) })).filter((o) => o.kg > 0);
   function earnVisit() { const t = today(); if (t.plan === 'raid' || t.visit) return false; t.visit = { id: null }; if (deps.save) deps.save(); return true; } // the day's delivery run arrived

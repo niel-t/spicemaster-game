@@ -108,7 +108,7 @@ export function createNaam(deps) {
     const rc = NAK_BY_RANK[r], capped = rc !== undefined && (state.naknik || 0) + econ.whNaknik() >= rc;
     return capped || (!!state.act1 && !state.act2 && r < 2) || (!!state.act2 && !state.act3 && r < 3);
   }
-  const suggest = () => (ensure().job ? null : open().sort((a, b) => a.cost - b.cost)[0] || null); // the cheapest project that can start now
+  const suggest = () => { if (ensure().job) return null; const L = open().sort((a, b) => a.cost - b.cost), rich = L.filter((p) => p.tier < 4 && (state.money || 0) >= 3 * p.cost).sort((a, b) => b.rep / b.days - a.rep / a.days); return rich[0] || L[0] || null; }; // the one that brings most a day of what the bank holds three times over, else the cheapest
   const nextLegacy = () => (act3() ? T4.find((p) => !has(p.id)) || (fondsOpen() ? fonds() : null) : null); // then the Kaasland fonds, round and round (P5) // the late money goal for "Wat nu?" (js/pchelp.js, T1 B1)
   function html() {
     const n = ensure(), r = rank(); if (r < 1) return '';

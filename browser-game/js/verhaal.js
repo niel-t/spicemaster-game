@@ -64,7 +64,10 @@ export function createVerhaal(deps) {
     const list = n === 2 ? deps.NOSH : deps.ABD; if (list.some((j) => owns(j[1]))) return [];
     const r = deps.rank(), out = [], rep = Math.round(deps.econ.ensure().rep || 0), need = (i) => (r >= i ? '' : ` <small>(reputation ${rep.toLocaleString('nl-NL')} of ${RANKS[i][0].toLocaleString('nl-NL')}: clients paying, raids, jobs${r >= 1 ? ', Naam maken projects on the Bank tab' : ''})</small>`); // the gate binds now (gameplay audit T9): say how far
     if (n === 2) {
-      out.push({ t: 'Grow the trade: become a <b>Kruidenhandelaar</b>' + need(2), done: r >= 2, go: { pc: 'bank' } });
+      // the quickest way up is a project, and that sat two taps deep: name the next one and go straight there (playtest 2027-01-02, chapter two)
+      const N = r < 2 && deps.naam && deps.naam(), j = N && N.ensure().job && N.PROJECTS.find((x) => x.id === N.ensure().job.id), p = N && !j && N.suggest(), W = (n) => 'W ' + n.toLocaleString('nl-NL');
+      const nm = j ? ` Being built: <b>${j.name}</b>, +${j.rep} on day ${N.ensure().job.done}.` : p ? ` Quickest way up: <b>${p.name}</b> (${W(p.cost)}, +${p.rep} in ${p.days} days).` : '';
+      out.push({ t: 'Grow the trade: become a <b>Kruidenhandelaar</b>' + (nm ? ` <small>(reputation ${rep.toLocaleString('nl-NL')} of ${RANKS[2][0].toLocaleString('nl-NL')})</small>.` + nm : need(2)), done: r >= 2, go: { pc: 'bank', sub: p || j ? 'naam' : 'rang' } });
       out.push({ t: 'A bigger warehouse: build <b>De Hal</b> behind the shed', done: !!deps.hasHal(), go: { pc: 'loods' } });
     } else out.push({ t: 'Become a <b>Kruidenbaron</b>: the docks only deal with a big name' + need(3), done: r >= 3, go: { pc: 'bank' } });
     return out;
@@ -163,7 +166,7 @@ export function createVerhaal(deps) {
   function go(target) {
     const g = target || (now().next || {}).go; if (!g) return false;
     if (g.map) { deps.openMap(); return true; }
-    if (g.pc) { deps.openPC(g.pc); return true; }
+    if (g.pc) { deps.openPC(g.pc, g.sub); return true; }
     if (g.x != null) { deps.route(g.x, g.z, g.name); return true; }
     if (typeof g === 'function') { g(); return true; }
     return false;

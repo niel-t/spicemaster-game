@@ -179,7 +179,7 @@ export function createPcHelp(deps) {
         if (nk && rota && naps) out.push(['meng', `${naps} of your ${cr.length} Naknikim ${naps === 1 ? 'naps' : 'nap'} at the table (mood under 25) and mix${naps === 1 ? 'es' : ''} half. The rest rota sends ${naps === 1 ? 'him' : 'them'} off tomorrow; a day off by hand now (Crew mood in the Mengkamer) gets ${naps === 1 ? 'him' : 'them'} back a night sooner.`]);
         else if (nk && !rota && (naps || low * 2 >= cr.length && low)) out.push(['meng', naps ? `${naps} of your ${cr.length} Naknikim ${naps === 1 ? 'naps' : 'nap'} at the table (mood under 25) and mix${naps === 1 ? 'es' : ''} half: give ${naps === 1 ? 'that one' : 'them'} a day off (Crew mood in the Mengkamer: no mixing tonight, +35 mood tomorrow), or switch the rest rota back on there.` : `Your crew is wearing down: ${low} of ${cr.length} Naknikim under 30 mood. A day off now (Crew mood in the Mengkamer) beats napping at half speed later, or switch the rest rota back on there.`]); }
       { const T = deps.tender && deps.tender(); if (T && has('tender')) out.push(['tender', T]); } // an open tender offer, or a signed one falling behind (js/contracten.js, T3 option L)
-      { const N = deps.naam && deps.naam(), p = N && N.gate() && N.suggest(); if (p && has('bank') && (state.money || 0) >= WELL * p.cost) out.push(['bank', `Turn your ${fmt(state.money || 0)} into reputation: start ${p.name} under Naam maken on the Bank tab (${fmt(p.cost)}, +${p.rep.toLocaleString('nl-NL')} rep in ${p.days} days).`, 'naam']); } // money into rank while a gate waits; the rep-sources line below says which rank (playtest 2026-12-10 T3)
+      { const N = deps.naam && deps.naam(), p = N && N.gate() && N.suggest(); if (p && has('bank') && (state.money || 0) >= WELL * p.cost) out.push(['bank', `Turn your ${fmt(state.money || 0)} into reputation: start ${p.name} under Naam maken on the Bank tab (${fmt(p.cost)}, +${p.rep.toLocaleString('nl-NL')} rep in ${p.days} days).`, 'naam']); const r = out[out.length - 1]; if (r && r[2] === 'naam' && state.act1 && !state.act2 && econ.rank().i < 2) r.hud = ''; /* the story line above it on the street says the same */ } // money into rank while a gate waits; the rep-sources line below says which rank (playtest 2026-12-10 T3)
       { const N = deps.naam && deps.naam(), p = N && N.nextLegacy && !N.ensure().job && N.nextLegacy(); if (p && has('bank') && !out.some((x) => x[2] === 'naam')) out.push(['bank', `${(state.money || 0) >= p.cost ? 'Build' : 'Save up for'} ${p.name} under Naam maken, ${p.id === 'fonds' ? 'after the ending' : 'Nalatenschap'} (${fmt(p.cost)}${(state.money || 0) < p.cost ? `, you have ${fmt(state.money || 0)}` : ''}): ${N.repOf(p) ? `+${N.repOf(p).toLocaleString('nl-NL')} rep toward Spice Master` : 'a legacy star'}.`, 'naam']); } // after Act 3 the money's goal: the legacy projects (T1 B1)
       { const N = deps.naam && deps.naam(); if (state.finale && N && N.ensure().done.dam && has('map')) out.splice(Math.min(out.length, 3), 0, ['map', 'The story is told. New Game+ waits at De Gouden Molen on the Map of Kaasland: tap its pin. It keeps your Wilders, rank, kit, stock and legacy stars; the joints go back to their factions.']); } // after the ending the list only said "save up for the fonds" (playtest 2026-12-14 s3 E2)
       const B = deps.bills && deps.bills(); if (B && B.owing && B.owing()) out.push(['bills', `Pay the open bills (${fmt(B.owing())}) before Van der Belasting adds interest.`]);
@@ -258,7 +258,7 @@ export function createPcHelp(deps) {
     el.innerHTML = `<div class="pch-top"><span class="i">i</span><span class="d"><b>Wat kan ik hier?</b> ${doe.split(/(?<=\.)\s/)[0]}</span><span class="lv"></span><span class="tg">${open ? 'minder ▴' : 'meer ▾'}</span></div>
       <div class="pch-body"><div><h4>Hier doe je</h4><p>${doe}</p></div><div><h4>Je hebt nodig</h4><p>${nodig}</p></div><div><h4>En daarna</h4><div class="pch-go">${go.filter(([t]) => !deps.has || deps.has(t)).map(([t, why]) => `<button data-go="${t}"><b>${name(t)}</b>: ${why}</button>`).join('') || '<p>That\'s it.</p>'}</div></div></div>`;
     el.querySelector('.pch-top').onclick = (ev) => { ev.stopPropagation(); const on = !el.classList.contains('open'); el.classList.toggle('open', on); h.open[tab] = on; el.querySelector('.tg').textContent = on ? 'minder ▴' : 'meer ▾'; };
-    el.querySelectorAll('[data-go]').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); deps.open(b.dataset.go); });
+    el.querySelectorAll('[data-go]').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); deps.open(b.dataset.go, b.dataset.gosub); });
     refreshBar(el, tab); body.insertBefore(el, body.firstChild);
   }
   function refreshBar(el, tab) { const l = live(tab), lv = el.querySelector('.lv'); if (!lv) return; lv.style.display = l ? '' : 'none'; if (l) { lv.textContent = l.t; lv.className = 'lv' + (l.warn ? ' w' : ''); } }
@@ -285,7 +285,7 @@ export function createPcHelp(deps) {
     const td = todo(), ar = '<span class="ar">→</span>';
     const L = (id) => lv(id).t, W = (id) => !!lv(id).warn;
     let h = '<div class="wz">';
-    h += `<h3>Wat nu?</h3><div class="now">${td.length ? td.map(([t, s]) => `<button data-go="${t}"><i>${name(t)}</i><span>${s}</span></button>`).join('') : '<p>Nothing urgent. Go take a joint, or sleep and let the Naknikim work.</p>'}</div>`;
+    h += `<h3>Wat nu?</h3><div class="now">${td.length ? td.map(([t, s, sub]) => `<button data-go="${t}"${sub === 'naam' ? ' data-gosub="naam"' : ''}><i>${name(t)}</i><span>${s}</span></button>`).join('') : '<p>Nothing urgent. Go take a joint, or sleep and let the Naknikim work.</p>'}</div>`;
     h += '<h3>Zo verdien je je geld · the spice chain</h3><div class="chain">' + [
       card('beurs', 'Buy spice. It arrives in 2 days.', L('beurs')),
       card('loods', 'The shelves where it waits.', L('loods')),
@@ -299,7 +299,7 @@ export function createPcHelp(deps) {
     h += '<h3>Kosten en risico</h3><div class="row">' + card('bills', 'Paid every Maandag.', L('bills'), W('bills')) + card('garage', 'Van wear, tickets, upgrades.', L('garage'), W('garage')) + card('rep', 'What the buurt thinks of you.', '') + card('krant', 'Weather and demand.', '') + '</div>';
     return h + '</div>';
   }
-  function bindWijzer(body) { body.querySelectorAll('[data-go]').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); deps.open(b.dataset.go); }); }
+  function bindWijzer(body) { body.querySelectorAll('[data-go]').forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); deps.open(b.dataset.go, b.dataset.gosub); }); }
   // ------------------------------------------------------------------ the "Nieuw op je pc" card
   function unlockHTML(id, line) {
     const a = app(id); if (!a) return line;
