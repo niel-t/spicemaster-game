@@ -75,6 +75,7 @@ export default {
   bounds: [0.5, W - 0.3, -H, 10], // world: x0, x1, z0, z1
   validateFrom: [9, 26.5],       // cell: the pavement
   bossLook: { cap: 0x1a1a1a, shirt: 0x1a1a1a, front: '#1a1a1a', pants: 0x2a2a3a, belly: 0.6, head: { hair: '#1a1a1a', brow: '#1a1a1a', hairLine: 50, glasses: true, iris: '#3a3a3a' } },
+  soft: [14, 9, 7, 4, 1, 3], // who leaves first when Eddy keeps dying here (js/mission.js soft2off)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss, { cap }
     [4, 24, 'bat', Math.PI, 'terrace'], [20, 25, 'makarov', Math.PI / 2, 'terrace'], [29, 16, 'bat', Math.PI, 'side'], [30, 8, 'makarov', 0, 'side'],
     [4, 17.5, 'makarov', Math.PI, 'shop'], [12, 18, 'bat', -Math.PI / 2, 'shop'], [6, 15.5, 'bat', Math.PI / 2, 'shop'],

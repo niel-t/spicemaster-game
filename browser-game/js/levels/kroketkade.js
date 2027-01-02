@@ -85,6 +85,7 @@ export default {
   bounds: [0.5, W - 0.4, -H, -0.6], // world: the canal stops you
   validateFrom: [8, 17.5],       // cell: the front door
   bossLook: { shirt: 0xf2efe6, front: '#f2efe6', pants: 0x2a2a3a, belly: 1.4, head: { hair: '#3a2a1a', brow: '#2a1a0a', glasses: false, hairLine: 60, iris: '#3a2a1a' } },
+  soft: [9, 3, 11, 1, 15, 13], // who leaves first when Eddy keeps dying here (js/mission.js soft2off)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss, { cap }
     [3, 13, 'bat', Math.PI, 'shop'], [8, 11.5, 'makarov', -Math.PI / 2, 'shop'],
     [8, 8, 'bat', Math.PI / 2, 'kitchen'], [12.5, 6.5, 'makarov', -Math.PI / 2, 'kitchen'], [8, 5, null, Math.PI, 'kitchen'],
