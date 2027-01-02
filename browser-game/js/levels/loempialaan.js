@@ -126,6 +126,7 @@ export default {
   bounds: [0.5, W - 0.3, -H, 10],
   validateFrom: [6, 66],
   bossLook: { cap: null, shirt: 0xd8a040, front: '#d8a040', pants: 0x1a1a1a, belly: 1.2, head: { hair: '#1a1410', glasses: true } },
+  help: {}, // Shooki's help after every death (js/mission.js soft2off)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss, extra ({ route }: a patrol round, the torch sweeping the room)
     // BEGANE GROND
     [4, 58, 'bat', 0, 'shop'], [14, 61, 'makarov', -Math.PI / 2, 'shop'], [6, 54.5, 'bat', Math.PI / 2, 'kitchen'],

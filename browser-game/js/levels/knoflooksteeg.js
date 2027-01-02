@@ -86,6 +86,7 @@ export default eastSide({
   bounds: [0.5, W - 0.3, -H, 10], // world: x0, x1, z0, z1
   validateFrom: [6, 26.5],       // cell: the street
   bossLook: { cap: 0x1a1a1a, shirt: 0x7a2e1a, front: '#7a2e1a', pants: 0x1a1a1a, belly: 0.5, head: { hair: '#1a1a1a', brow: '#1a1a1a', hairLine: 44, iris: '#2a2a2a' } }, // De Kaartgever: dark red waistcoat
+  help: { first: 12 }, // at most this many men on the first visit, and Shooki's help after every death (js/mission.js soft2off)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss
     [8, 26.5, 'bat', 0, 'street'], [24, 26.5, 'makarov', -Math.PI / 2, 'street'],
     [3, 21.5, 'bat', Math.PI, 'shop'], [5, 15.5, 'makarov', Math.PI / 2, 'kitchen'], [4, 5, 'bat', 0, 'storage'],

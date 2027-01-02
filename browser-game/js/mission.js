@@ -1492,7 +1492,7 @@ export function initMission(ctx) {
   const REMIX_MODS = {
     normaal: { name: 'GEWONE AVOND', line: 'The Lampas crew restocked. Business as usual.', keep: [0.7, 0.9], pay: 1, w: 35 },
     stroom: { name: 'STROOMSTORING', line: 'Power cut. Listen for footsteps. Pay x1.3.', keep: [0.7, 0.9], pay: 1.3, dark: true, w: 20 },
-    spits: { name: 'SPITSUUR', line: 'Rush hour: the whole crew is in. Pay x1.5.', keep: [1, 1], pay: 1.5, guns: 0.15, w: 20 },
+    spits: { name: 'SPITSUUR', line: 'Rush hour: nobody has the evening off. Pay x1.5.', keep: [1, 1], pay: 1.5, guns: 0.15, w: 20 },
     kassa: { name: 'KASSA VOL', line: 'The till is full and they are armed for it. Pay x2.', keep: [0.8, 1], pay: 2, guns: 0.5, w: 10 },
     rustig: { name: 'RUSTIGE AVOND', line: 'A quiet night. Fewer Lampas crew, half pay.', keep: [0.45, 0.55], pay: 0.5, w: 15 }, // "Lampas" here becomes the joint's crew (facTip): "Fewer Lampas" on an Abdavissies joint (playtest 2026-12-14 s2 #5)
     nacht: { name: 'NACHTKLUS', line: 'Lights low, a skeleton crew. Take what you can carry and leave unseen.', keep: [0.4, 0.55], pay: 1, dark: true, w: 0 }, // heists only, never rolled
@@ -2177,18 +2177,37 @@ export function initMission(ctx) {
   // Raids two and three (the level's own `soft` list: who leaves, in that order) get a lighter version: 2 of 25 fights won there, against 10 to 16 men
   // (playtest 2027-01-02 #1). A man less, a heart, a man less, a man less (two at a time on a full evening crew), each time a little slower to fire.
   const SOFT2 = { max: 4, react: 0.15 };
-  const soft2on = () => !!(LV && LV.soft && !HEIST && !DEF && !REMIX && !VISIT && !ownsLevel(LV.id));
-  const soft2 = () => (soft2on() ? Math.min(SOFT2.max, (state.raidHelp && state.raidHelp[LV.id]) | 0) : 0);
+  // Oude Kaaswijk (`help: { first }` in the level) and winning a joint back from the Lampas (REMIX.help) stop being a wall too: 0 of 51 fights won in six
+  // raids, 0 of 10 on a retake at rush hour (playtest 2027-01-02 raid 4). At most `first` men on the first visit, a man less each time (up to six), a heart at two and four,
+  // and from the third death the boss has a hangover: his shotgun ended every fight that got to him.
+  const HELP = { react: 0.2, first: 99, max: 6, kater: 3, bossHp: 0.6 };
+  const help3 = () => !!(LV && ((LV.help && !REMIX && !ownsLevel(LV.id)) || (REMIX && REMIX.help)));
+  const soft2on = () => !!(LV && !HEIST && !DEF && !VISIT && (help3() || (LV.soft && !REMIX && !ownsLevel(LV.id))));
+  const helpKey = () => (REMIX ? 'terug:' : '') + LV.id;
+  const soft2 = () => (soft2on() ? Math.min(help3() ? HELP.max : SOFT2.max, (state.raidHelp && state.raidHelp[helpKey()]) | 0) : 0);
+  function thinOut(n, off = new Set(), shot = false) { // n ordinary men stay away, each time one from the fullest room; the bosses, the specials and a bickering pair stay. shot: the shotguns go first
+    const r = rng32(hashStr(LV.id + '#hulp')), rank = enemies.map(() => r()), room = (i) => enemies[i].userData.foe.room || '';
+    const here = (i) => { const f = enemies[i].userData.foe; return !f.wave && !off.has(i) && !(CROWD && CROWD.off.has(i)) && (!REMIX || REMIX.keep.has(i)); };
+    const free = (i) => { const f = enemies[i].userData.foe; return here(i) && !f.boss && !f.type && !f.argueK && !f.shieldK; };
+    for (; n > 0; n--) {
+      const all = enemies.map((e, i) => i).filter(here), c = {}; for (const i of all) c[room(i)] = (c[room(i)] || 0) + 1;
+      const gun = (i) => (shot && ((REMIX && REMIX.weapons[i]) || enemies[i].userData.foe.spawn[3]) === 'shotgun' ? 1 : 0);
+      const go = all.filter(free).sort((a, b) => gun(b) - gun(a) || c[room(b)] - c[room(a)] || rank[a] - rank[b])[0]; if (go === undefined) break; off.add(go);
+    }
+    return off;
+  }
   function soft2off() { // the indices that stay away this try
+    if (help3()) { const men = enemies.filter((e, i) => !e.userData.foe.wave && !(CROWD && CROWD.off.has(i)) && (!REMIX || REMIX.keep.has(i))).length, first = REMIX ? HELP.first : LV.help.first || HELP.first; return thinOut(soft2(), thinOut(Math.max(0, men - first)), true); }
     const n = [0, 1, 1, 2, 3][soft2()], here = [...new Set([...LV.soft, ...enemies.keys()])].filter((i) => enemies[i] && !enemies[i].userData.foe.boss && !enemies[i].userData.foe.wave && !(CROWD && CROWD.off.has(i))) /* the list first, then whoever is in */, crew = enemies.filter((e, i) => !e.userData.foe.wave && !(CROWD && CROWD.off.has(i))).length;
     return new Set(here.slice(0, n * (crew > 13 ? 2 : 1)));
   }
   const SOFT2_SAY = ['', 'I ordered forty kroketten on their name, bro. Somebody has to go and pick them up: one less inside.', 'Tante Gerda says hi. One heart more, she lit the candle herself.', 'I called them from the gemeente: free parking check, outside, now. Another one gone.', 'Their mother is on the phone, bro. I gave her the number. One less again, and that is all I can do.'];
+  const HELP_SAY = ['', 'I ordered forty kapsalon on their name, bro. Somebody has to go and pick them up: one less inside.', 'Another one called in sick. And Tante Gerda lit a candle: one heart more.', 'The gemeente is towing their scooters: one less. And I sent the boss a crate of jenever last night. He can barely stand.', 'One less again, and Tante Gerda lit the whole box. Another heart.', 'His mother is on the phone, bro. I gave her the number. One less.', 'Another one went home crying. That is all I can do, bro. And the boss is still not sober. The rest is you.'];
   const earlyRaid = () => !!(LV && (LV.tour || LV.soft) && !HEIST && !DEF && !REMIX && !VISIT && !ownsLevel(LV.id)); // the first three joints
   const SOFT_SAY = ['', 'I called them, bro. Forty kapsalon, other side of town. One Lampas is out delivering.', 'I lit a candle for you at Tante Gerda. You have one heart more. Don\'t ask.', 'I told them the gemeente is towing cars. One more ran outside.', 'Tante Gerda lit the whole box, bro. Another heart. Now go, before the church burns down.'];
   function softTip() { // what went wrong this time, not a random tip
     if (P.cause === 'boom') return 'Stay away from the red barrels when they shoot, or let THEM stand next to one.';
-    if (R.kills && !R.unseen && !((soft2on() ? state.raidHelp[LV.id] : state.tut.died) > 1)) return 'They all saw you coming, bro. Stay out of the yellow cones, walk up from behind: a quiet takedown makes no noise.';
+    if (R.kills && !R.unseen && !((soft2on() ? state.raidHelp[helpKey()] : state.tut.died) > 1)) return 'They all saw you coming, bro. Stay out of the yellow cones, walk up from behind: a quiet takedown makes no noise.';
     if (['bat', 'machete', 'knife', 'fists', 'scimitar'].includes(P.cause)) return 'He pulls his arm back and you hear a click: hit him right then, or step back. Never two at once: fight in a doorway.';
     if (['makarov', 'shotgun', 'revolver', 'smg', 'pump', 'dual'].includes(P.cause)) return 'A white glint on the gun: he fires in a moment. Get behind the counter or a rack, wait for him to come, hit him round the corner.';
     return 'Stay out of the yellow cones, come from behind, one by one. Seen? Back out through the door and wait beside it.';
@@ -2253,6 +2272,7 @@ export function initMission(ctx) {
       f.res = false; if (f.reserve) { f.res = !off; f.alive = false; e.visible = false; setFoeWeapon(e, null); }
       if (f.type && FOE_TYPES[f.type].phase2) f.dodge = FOE_TYPES[f.type].dodge;
       f.hpX = 1; if (bossy(f)) { const old = f.type ? FOE_TYPES[f.type].hp : 1 + (LV.foeHp || 1), nu = (f.type ? BOSS_HP[f.type] : BOSS_HP.gen[LV.foeHp || 1]) || old * 5; f.hpX = nu / old; f.hp = Math.round(f.hp * f.hpX); } // R5: boss hp from BOSS_HP (New Game+ scales with it)
+      if (f.boss && help3() && soft2() >= HELP.kater) f.hp = Math.max(2, Math.round(f.hp * (HELP.bossHp - 0.1 * (soft2() - HELP.kater)))); // 60% at the third death, 30% at the sixth
       f.hp0 = f.hp; // the boss bar's length
       setFoeWeapon(e, off || pend || f.reserve ? null : w);
       e.position.set(OX + x, 0, Z0 + z); f.post = [OX + x, Z0 + z]; f.envDown = false; e.rotation.y = r; e.visible = !off && !pend && !f.reserve /* a held-back reserve stays hidden: visible and not alive, the guards next to him found a "body" (Sumaksteeg's arguing pair broke at t=0.05 s, B2) */; rag.clear(e); u.body.rotation.set(0, 0, 0); u.body.position.y = 0; u.head.visible = true; cleanBlood(e); u.arms[1].visible = true; u.bubble.visible = false; f.laser.visible = f.glint.visible = false; f.grazed = 0; f.blind = 0;
@@ -2273,7 +2293,7 @@ export function initMission(ctx) {
     Object.assign(R, { score: 0, shieldSeen: false, combo: 0, comboT: 0, maxCombo: 0, kills: 0, execs: 0, heads: 0, glass: 0, shots: 0, hits: 0, hitShots: 0, unseen: 0, bonus: null, taken: 0, time: 0, cleared: done, revisit: done, inside: false, flee: null, results: false, lastOneShown: false, tin: false, paraAlarm: false, sideIn: false, pol: 0, foes: Math.max(1, alive().length + pendingN()) });
     if (R.loadoutAtStart) state.loadout = JSON.parse(JSON.stringify(R.loadoutAtStart)); // a restart puts back the kit you came in with
     loadKit(); P.rl = null; P.lawV = armourOf(state.loadout) && !VISIT && ctx.law && ctx.law('vest') > 0 ? 1 : 0; // De Vestwet (js/kaaskamer.js): his armour takes one hit extra
-    const hearts = EASY.hp + Math.min(3, pk('tough')) + (soft() > 1 ? 1 : 0) + (soft() > 3 ? 1 : 0) + (soft2() > 1 ? 1 : 0);
+    const hearts = EASY.hp + Math.min(3, pk('tough')) + (soft() > 1 ? 1 : 0) + (soft() > 3 ? 1 : 0) + (soft2() > 1 ? 1 : 0) + (help3() && soft2() > 3 ? 1 : 0);
     Object.assign(P, { hp: hearts, maxhp: hearts, armor: armourOf(state.loadout) ? state.loadout.vest | 0 : 0, armourT: armourOf(state.loadout), helm: state.loadout.helmet ? HELMET.hits : 0, helmWorn: !!state.loadout.helmet, plateT: 0, nadeT: 0, invT: 0, lastHurt: 0, calmAt: 0, dead: false, deadT: 0, fireT: 0, bloom: 0, exec: 0, vx: 0, vz: 0, rl: null, sprint: false, stepT: 0 });
     const u = player.userData; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; cleanBlood(player);
     player.position.copy(START()); player.rotation.y = Math.PI; P.last.copy(player.position);
@@ -2751,13 +2771,13 @@ export function initMission(ctx) {
       P.vx += dir[0] * 5; P.vz += dir[1] * 5; hud(); return;
     }
     if (CROWD && CROWD.tour && state.tut && !pol) state.tut.died = (state.tut.died | 0) + 1;
-    else if (soft2on() && !pol) { state.raidHelp = state.raidHelp || {}; state.raidHelp[LV.id] = (state.raidHelp[LV.id] | 0) + 1; }
+    else if (soft2on() && !pol) { state.raidHelp = state.raidHelp || {}; state.raidHelp[helpKey()] = (state.raidHelp[helpKey()] | 0) + 1; }
     P.hp = 0; P.dead = true; P.deadT = 0; P.cause = cause; R.combo = 0; R.comboT = 0; if (ctx.onEvent) ctx.onEvent('dead', { cause }); // Freddy Sr. in the van has something to say (js/freddy.js)
     player.rotation.y = Math.atan2(-dir[0], -dir[1]); P.vx = dir[0] * (FORCE[cause] || 4); P.vz = dir[1] * (FORCE[cause] || 4);
     if (!pol) { bloodBurst(player.position, dir, 60, 5); floorDecal(player.position.x + dir[0] * 0.3, player.position.z + dir[1] * 0.3, 1.4, Math.random() * 6); sfx('splat'); }
     sfx('die'); FX.flash = 0.5; FX.flashC = '204,0,13'; shake(0.6); hud();
     const by = { politie: 'De Beller got through, and you were still inside when they came. Next time: hit the man with the phone first.', bat: LV.batBy || 'Beaten with a honkbalknuppel.', makarov: 'Shot with a Makarov.', shotgun: 'Blown away by a sawn-off.', pump: 'Blown away by a pump shotgun.', smg: 'Sprayed by an Uzi.', m16: 'Cut down by an M16.', revolver: 'Shot with a .357.', dual: 'Shot by dual 9mms.', goldak: 'Golden AK. Very shiny, very dead.', fists: `Punched out by a ${(LV && LV.factionName) || 'Lampas'}.`, boom: P.boomBy || 'Too close to a red barrel.', hazard: (LV && LV.hazard && LV.hazard.death) || 'Burnt.' , fles: 'Burnt by a bottle of frying fat.', machete: 'Cut down with a machete.', scimitar: "Ras al Gara's scimitar. Quick, at least." }[cause] || `Killed by the ${(LV && LV.factionName) || 'Lampas'}.`;
-    setTimeout(() => { if (P.dead && M.active) showScreen(`<div class="big red">${pol ? 'GESNAPT' : 'R.I.P.'}</div><div class="hint" style="color:#ffb3bd">${by}</div>${DEF ? `<div class="hint">The ${DEF.faction || 'Lampas'} still want the warehouse. Hold it from wave 1 again, every Naknik back under his table, or let them have it.</div><div class="btn" data-act="retry">RETRY THE SIEGE · ${glyph('Backspace')}</div><div class="btn" data-act="giveup">GIVE UP THE WAREHOUSE · ${glyph('Esc')}</div>` : `${CROWD && CROWD.tour && !pol ? `<div class="hint"><b>Shooki:</b> ${softTip()}${SOFT_SAY[state.tut.died | 0] ? `<br>${SOFT_SAY[state.tut.died | 0]}` : ''}</div>` : soft2on() && !pol ? `<div class="hint"><b>Shooki:</b> ${softTip()}${SOFT2_SAY[state.raidHelp[LV.id]] ? `<br>${SOFT2_SAY[state.raidHelp[LV.id]]}` : ''}</div>` : `<div class="hint">${facTip(((tl) => tl[Math.floor(Math.random() * tl.length)])([...TIPS, ...(LV.text.tips || [])]), LV.factionName)}</div>`}${retryOk() ? `<div class="btn" data-act="retry">${REMIX ? 'RETRY THE REMIX' : 'RETRY'} · ${glyph('Backspace')}</div>` : ''}${homeOk() ? `<div class="btn" data-act="home">${HEIST ? (HS.banked.length ? 'DRIVE HOME · lose the bag, keep the van' : 'DRIVE HOME · empty-handed') : 'DRIVE HOME'}${inputMode() === 'touch' ? '' : ' · ' + glyph('Escape')}</div>` : ''}`}`); }, 900); // a siege is retried too (B4); giving up keeps the old loss
+    setTimeout(() => { if (P.dead && M.active) showScreen(`<div class="big red">${pol ? 'GESNAPT' : 'R.I.P.'}</div><div class="hint" style="color:#ffb3bd">${by}</div>${DEF ? `<div class="hint">The ${DEF.faction || 'Lampas'} still want the warehouse. Hold it from wave 1 again, every Naknik back under his table, or let them have it.</div><div class="btn" data-act="retry">RETRY THE SIEGE · ${glyph('Backspace')}</div><div class="btn" data-act="giveup">GIVE UP THE WAREHOUSE · ${glyph('Esc')}</div>` : `${CROWD && CROWD.tour && !pol ? `<div class="hint"><b>Shooki:</b> ${softTip()}${SOFT_SAY[state.tut.died | 0] ? `<br>${SOFT_SAY[state.tut.died | 0]}` : ''}</div>` : soft2on() && !pol ? `<div class="hint"><b>Shooki:</b> ${softTip()}${(help3() ? HELP_SAY : SOFT2_SAY)[state.raidHelp[helpKey()]] ? `<br>${(help3() ? HELP_SAY : SOFT2_SAY)[state.raidHelp[helpKey()]]}` : ''}</div>` : `<div class="hint">${facTip(((tl) => tl[Math.floor(Math.random() * tl.length)])([...TIPS, ...(LV.text.tips || [])]), LV.factionName)}</div>`}${retryOk() ? `<div class="btn" data-act="retry">${REMIX && !REMIX.retake ? 'RETRY THE REMIX' : 'RETRY'} · ${glyph('Backspace')}</div>` : ''}${homeOk() ? `<div class="btn" data-act="home">${HEIST ? (HS.banked.length ? 'DRIVE HOME · lose the bag, keep the van' : 'DRIVE HOME · empty-handed') : 'DRIVE HOME'}${inputMode() === 'touch' ? '' : ' · ' + glyph('Escape')}</div>` : ''}`}`); }, 900); // a siege is retried too (B4); giving up keeps the old loss
   }
 
   // ================================================================== RESULTS (Neon Vice grade: score vs. 700 per enemy)
@@ -2786,6 +2806,7 @@ export function initMission(ctx) {
     const ch = { S: gr === 'S', melee: R.shots === 0, par: R.time <= par, clean: R.taken === 0 };
     const bs = state.best[LV.id]; bs.stars = { ...(bs.stars || {}) }; const newStar = Object.keys(ch).some((k) => ch[k] && !bs.stars[k]); for (const k of Object.keys(ch)) if (ch[k]) bs.stars[k] = true;
     if (REMIX && REMIX.daily) { const d = state.daily && state.daily.date === REMIX.daily ? state.daily : { date: REMIX.daily, best: 0 }; d.best = Math.max(d.best, R.score); state.daily = d; }
+    if (REMIX && REMIX.help && state.raidHelp) delete state.raidHelp[helpKey()]; // won back: the next loss starts afresh
     Object.assign(state.lastRaid, { grade: gr, score: R.score, pay, daily: !!(REMIX && REMIX.daily) }); // pay: the market-day summary shows raid income apart (gameplay audit G3)
     if (ctx.onEvent) ctx.onEvent('results', { grade: gr, kills: R.kills, shots: R.shots, taken: R.taken, time: R.time, par, unseen: R.unseen });
     const CH = [['S', 'S GRADE'], ['melee', 'NO GUNS FIRED'], ['par', `UNDER ${Math.floor(par / 60)}:${String(par % 60).padStart(2, '0')}`], ['clean', 'NO HITS TAKEN']];
@@ -3317,7 +3338,7 @@ export function initMission(ctx) {
     if (!see && f.state === 'idle') for (const o of enemies) { const of = o.userData.foe; if (of.alive || of.found || o === e || !o.visible) continue;
       const bd = o.position.distanceTo(e.position); if (bd < EASY.vision * 0.8 && Math.abs(angDiff(e.rotation.y, Math.atan2(o.position.x - e.position.x, o.position.z - e.position.z))) < EASY.cone && los(e.position, o.position)) {
         of.found = true; f.wary = true; f.state = 'search'; f.sx = o.position.x; f.sz = o.position.z; f.searchT = 0; f.path = null; popup(e.position, 'BODY!', '#ffd36b'); sfx('alert'); say(u.bubble, 'Hé! Ze hebben Kees vermoord!', '#ff7a1a'); break; } }
-    if (see) { if (f.state !== 'chase') { spot(e); f.state = 'chase'; f.react = (W2.melee ? 0.2 : 0.5 + Math.random() * 0.25) * EASY.react * (1 + 0.15 * pk('sense')) * (LV.paravim ? PARA.react : 1) * SPX.reactX() * (1 + SOFT.react * soft() + SOFT2.react * soft2()); f.seen = true; f.argue = null; say(u.bubble, FT ? pickLine(FT, 'alert') : (LV.alertLines || ALERT_LINES)[Math.floor(Math.random() * (LV.alertLines || ALERT_LINES).length)], FT ? '#ffd36b' : '#ff7a1a'); if (FT && !f.named && !FT.harmless) { f.named = true; banner(FT.name, (FT.title || 'Mini-boss') + ' · ' + pickLine(FT, 'alert'), 2.2); bars(1.6); slowmo(0.5, 0.35, true); }
+    if (see) { if (f.state !== 'chase') { spot(e); f.state = 'chase'; f.react = (W2.melee ? 0.2 : 0.5 + Math.random() * 0.25) * EASY.react * (1 + 0.15 * pk('sense')) * (LV.paravim ? PARA.react : 1) * SPX.reactX() * (1 + SOFT.react * soft() + (help3() ? HELP.react : SOFT2.react) * soft2()); f.seen = true; f.argue = null; say(u.bubble, FT ? pickLine(FT, 'alert') : (LV.alertLines || ALERT_LINES)[Math.floor(Math.random() * (LV.alertLines || ALERT_LINES).length)], FT ? '#ffd36b' : '#ff7a1a'); if (FT && !f.named && !FT.harmless) { f.named = true; banner(FT.name, (FT.title || 'Mini-boss') + ' · ' + pickLine(FT, 'alert'), 2.2); bars(1.6); slowmo(0.5, 0.35, true); }
       if (f.boss && !FT && !f.named) { f.named = true; banner(bossName().toUpperCase(), 'De baas van de zaak. ' + (LV.text.bossTitle || ''), 2.2); bars(1.6); slowmo(0.5, 0.35, true); } popup(e.position, '!', '#e8a33d', true); sfx('alert'); if (f.shield && !R.shieldSeen) { R.shieldSeen = true; setTimeout(() => { if (f.alive && f.shield && M.active) banner('TRAY SHIELD', 'Bullets stop at the tray. Go round him, or knock him over.', 2.6); }, 500); /* a banner: the big popup sat on him just when you had to aim at him (playtest U3) */ } } f.lkx = pp.x; f.lkz = pp.z; f.seeT = 0; f.saw = true; }
     else f.seeT += dt;
     if (P.dead && f.state === 'chase') f.state = 'idle';

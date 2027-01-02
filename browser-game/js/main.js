@@ -2682,8 +2682,15 @@ function dailyChallenge() {
 }
 // an owned joint: the Lampas move back in every market day, so it can be raided again (a remix: js/mission.js)
 const lostOf = (id) => econ.isRetaken(id) || !!(tegenzet && tegenzet.isTarget(id)); // a retaken joint, or a Tegenzet move's target: the red pin and the TAKE IT BACK remix
+// tonight's remix of an owned joint. One the Lampas took back: Shooki helps after every death there, and until Eddy won one back it is never rush hour
+// or a full till (Kroketkade fell on day 9 every time, and day 9 was always rush hour: 0 of 10 won, playtest 2027-01-02 raid 4)
+function remixOf(id) {
+  const rx = { ...mission.remixFor(id, econ.ensure().day), retake: lostOf(id) };
+  if (econ.lampasHold(id)) { rx.help = true; if (!econ.ensure().wonBack && (rx.mod === 'spits' || rx.mod === 'kassa')) rx.mod = 'normaal'; }
+  return rx;
+}
 function remixInfo(n, id) {
-  const rx = mission.remixFor(id, econ.ensure().day), m0 = mission.REMIX_MODS[rx.mod], b = state.best && state.best[id];
+  const rx = remixOf(id), m0 = mission.REMIX_MODS[rx.mod], b = state.best && state.best[id];
   const fac = (mission.LEVELS[id] && mission.LEVELS[id].factionName) || 'Lampas', m = { ...m0, line: m0.line.replace(/\bLampas\b/g, fac) }; // the joint's own crew: "Fewer Lampas" on Komijnkade (playtest 2026-12-14 s2 #5)
   const job = econ.jobFor(id);
   if (tegenzet && tegenzet.isTarget(id)) return `<b style="color:#a00">TEGENZET at ${n}.</b> ${tegenzet.todo()} <b>Tonight: ${m.name}</b> (${m.line})`;
@@ -4804,7 +4811,7 @@ const wijkOpen = (k) => (k === 'almere' ? !!(blokaas && blokaas.almereOpen()) : 
 const PA_DOOR = { x: 31, z: -59.9 }; // Freddy Sr.'s front door on the Komijnstraat (js/pahuis.js)
 const makePa = () => makePerson({ ps2: LOOKS.eddySr, headKind: 'sr', shirt: 0x232a40, front: 'sr', pants: 0x4a4a52, shoes: 0x2a2018, belly: 0.6, skin: 0xdc9c82, scale: 0.96 }); // a district opens when the story reaches it
 const wijkOf = (id) => { const j = ACT_JOINTS.find((x) => x[1] === id); return !j ? null : HAAG.includes(j) ? 'haag' : PARA.includes(j) ? 'sand' : NOSH.includes(j) ? 'nosh' : ABD.includes(j) || FINAL.includes(j) ? 'docks' : 'lampas'; };
-const raidOnFoot = (id, inStreet) => { if (!econ.canRaid()) { raidRefused(); return; } const dc = dailyWanted === id ? dailyChallenge() : null; dailyWanted = null; if (dc && dc.id === id) { mission.enter(id, { remix: dc.remix, onFoot: true, inStreet }); return; } const rx = owns(id) ? { ...mission.remixFor(id, econ.ensure().day), retake: lostOf(id) } : null; if (rx && rx.retake) { const km = econ.retakeMod(); if (km) rx.mod = km; } mission.enter(id, { ...(rx ? { remix: rx } : {}), onFoot: true, inStreet }); }; // knocked on the joint's door in the open world: straight in, no van drive-in
+const raidOnFoot = (id, inStreet) => { if (!econ.canRaid()) { raidRefused(); return; } const dc = dailyWanted === id ? dailyChallenge() : null; dailyWanted = null; if (dc && dc.id === id) { mission.enter(id, { remix: dc.remix, onFoot: true, inStreet }); return; } const rx = owns(id) ? remixOf(id) : null; if (rx && rx.retake) { const km = econ.retakeMod(); if (km) rx.mod = km; } mission.enter(id, { ...(rx ? { remix: rx } : {}), onFoot: true, inStreet }); }; // knocked on the joint's door in the open world: straight in, no van drive-in
 // what the street talks about (js/wijkgek.js: somebody comes up to Eddy with it within three days)
 function heard(k, v) { const b = state.straat && typeof state.straat === 'object' ? state.straat : (state.straat = {}); (b.news = b.news || {})[k] = { ...v, day: econ.ensure().day }; }
 // Boer & Bord's trailer (js/kaaskamer.js, js/aanhanger.js): the day's delivery run to Den Kaas, twelve kazen behind the van
@@ -4831,7 +4838,7 @@ function afterDrive(res, id = null, k = 'lampas') {
     if (res.seam) { updateObjective(); return; } // (2026-12-09) rolled through a gate: js/naad.js put Eddy in the town (or on the kade) already
     if (res.air) { updateObjective(); return; } // Schiptagat is part of the A4 drive now: the trip ended at its A4 oprit and Eddy is home (js/rit.js)
     if (wijk) { wijk.enter(k, { target: id, drive: true, speed: res.speed }); return; } // arrived: Eddy rolls into the district, the joint is down the street (js/wijk.js)
-    if (id) { mission.enter(id, owns(id) ? { remix: { ...mission.remixFor(id, econ.ensure().day), retake: lostOf(id) } } : {}); return; }
+    if (id) { mission.enter(id, owns(id) ? { remix: remixOf(id) } : {}); return; }
   } else if (res.why === 'OPGEPAKT') heard('arrest', {}), toast('BACK AT THE WAREHOUSE', 'After an hour on the hard shoulder with the snelweg politie, the Oofmobiel is allowed home. The fine is paid.', 3.4);
   else if (res.why === 'OMGEKEERD') toast('BACK AT THE WAREHOUSE', 'Turned round and back on the kade. The trip can wait.', 3);
   else toast('BACK AT THE WAREHOUSE', 'The Oofmobiel limps home on three wheels.', 3);

@@ -88,6 +88,7 @@ export default eastSide({
   bounds: [0.5, W - 0.3, -H, 10],
   validateFrom: [6, 25],
   bossLook: { cap: 0x1a1a1a, shirt: 0xf3e6c8, front: '#f3e6c8', pants: 0x3a3a3a, belly: 0.4, head: { hair: '#5a5a5a', brow: '#3a3a3a', hairLine: 40, glasses: true, iris: '#3a3a3a' } }, // Boekhouder Kippenvel: shirt and glasses
+  help: { first: 12 }, // at most this many men on the first visit, and Shooki's help after every death (js/mission.js soft2off)
   spawns: [ // cell x, cell z, weapon, facing (0 = +z/south), room, boss
     [11, 25.5, 'bat', Math.PI / 2, 'terrace'], [33, 25.5, 'makarov', -Math.PI / 2, 'terrace'],
     [4, 19, 'makarov', Math.PI, 'shop'], [10, 15.5, 'bat', 0, 'shop'], [7, 21.5, 'bat', Math.PI / 2, 'shop'],

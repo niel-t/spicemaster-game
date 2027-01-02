@@ -167,7 +167,7 @@ export function createRoam(deps) {
     c.vxN = c.plan.north.filter((h) => h !== j && c.signs[h.k]).map((h) => h.x + (h.w * 0.9 / 2 - 0.72)); // the venue doors (js/wijkleven.js)
     c.vxF = c.plan.south.filter((h) => c.far[h.k]).map((h) => h.x - (h.w * 0.9 / 2 - 0.72));
     deps.addInteract({ pos: () => new THREE.Vector3(c.door.x, 0, c.door.z), r: 1.5, enabled: () => c.vis && c.st === 'done' && !deps.busy(),
-      label: () => (deps.razimAt && deps.razimAt(c.joint) ? `${jointName(c)} · Razim wacht binnen` : deps.owns(c.joint) ? `${jointName(c)} · your client` : `${jointName(c)} · ${c.joint === 'spekbuurt' || deps.owns('spekbuurt') ? (deps.raidBlock && deps.raidBlock() ? 'raid kan pas morgen' : 'raid this joint') : 'Lampas joint'}`), act: () => knock(c) });
+      label: () => (deps.razimAt && deps.razimAt(c.joint) ? `${jointName(c)} · Razim wacht binnen` : deps.owns(c.joint) && deps.retaken(c.joint) ? `${jointName(c)} · ${deps.raidBlock && deps.raidBlock() ? 'raid kan pas morgen' : 'win it back'}` : deps.owns(c.joint) ? `${jointName(c)} · your client` : `${jointName(c)} · ${c.joint === 'spekbuurt' || deps.owns('spekbuurt') ? (deps.raidBlock && deps.raidBlock() ? 'raid kan pas morgen' : 'raid this joint') : 'Lampas joint'}`), act: () => knock(c) });
   }
   const jointName = (c) => c.jointSign.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase()).replace('Snackbar Kroketkade', 'Snackbar Kroketkade');
   function knock(c) {
