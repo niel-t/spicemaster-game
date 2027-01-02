@@ -15,6 +15,7 @@ const TOWERS = [[10, 23], [36, 23], [24, 29]]; // 2x2 watchtowers (top-left cell
 
 export default eastSide({
   id: 'pindasausplein', name: 'Pindasausplein', W, H,
+  help: { first: 12 }, // at most this many men on the first visit, and Shooki's help after every death (js/mission.js soft2off): 0 of 20 fights won here (playtest 2027-01-02 finale)
   rooms: [ // name, x0, z0, x1, z1 (interior cells), floor
     ['factory', 1, 1, 30, 18, 'factory'], ['office', 32, 1, 46, 10, 'redcarpet'], ['barracks', 32, 12, 46, 18, 'hall'],
     ['yard', 1, 20, 39, 32, 'pier'], ['yard2', 40, 20, 46, 24, 'pier'], ['kiosk', 41, 26, 46, 31, 'shoptile'],

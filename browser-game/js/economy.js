@@ -120,7 +120,7 @@ export const NEWS_MIN = 0.3, NEWS_MAX = 0.55;
 export const REST_EVERY = 3; // balance 2026-11-19: one lazy day in three, the others need an outing first
 // raid day or work day (gameplay audit T7): on a raid day the van is at the raid, so Shooki's courier does tonight's round and keeps
 // COURIER_CUT of what the clients and joints pay; the day's delivery run earns a sales visit: one buyer pays VISIT_PAY more tonight, or takes VISIT_KG more
-export const COURIER_CUT = 0.25, COURIER_MAX = 0.5 /* of what the raid paid: a raid that was won never costs money (playtest 2026-12-31) */, VISIT_PAY = 0.2, VISIT_KG = 0.5;
+export const COURIER_CUT = 0.25, COURIER_MAX = 0.5 /* of what the raid paid: a raid that was won never costs money (playtest 2026-12-31) */, VISIT_PAY = 0.2, VISIT_KG = 0.5, ALT_PAY = 0.85; // ALT_PAY: what a joint pays for its second-choice blend
 // Key accounts (gameplay audit T4 + T5): every joint taken in Acts 1-3 used to buy a flat 50 kg a day of its district's blend, with no
 // trust, quality bar or penalty, and Friet, Groene and Speciaal had no buyer at all. Now each district has named buyers that open as Eddy
 // holds more of its joints (need), each with a blend (alt until that recipe opens), a kind, a minimum quality and trust like a client.
@@ -267,7 +267,7 @@ export const IDEAS = [
   { id: 'werkplaats', who: 'Monteur Mo', name: 'De Werkplaats', text: "Build and repair shoarma machines yourself from Dad's junk and Kaasplaats parts, and upgrade the Kaasdows.", hint: "Dad's junk pile could be more than junk." },
   { id: 'nachtklus', who: 'De Fluisteraar', name: 'Nachtklussen', text: 'Rob a rival quietly at night: no war, no heat, if nobody sees you. The Russian buys the hot goods.', hint: 'Not every job needs a fight.' },
   { id: 'spion', who: 'Monteur Mo', name: 'Spy module', text: 'Hide a little module in a machine you sell: it tells you about the next place you rob (a free floor plan).', hint: 'Mo knows tricks with wires. Steal something back first.' },
-  { id: 'lampastips', who: 'Kevin', name: 'Lampas-tips', text: 'Kevin warns you a day before the Lampas strike back, and for W 3.000 makes your next retake raid a quiet night.', hint: 'Not every Lampas loves his job. Wait till they get angry.' },
+  { id: 'lampastips', who: 'Kevin', name: 'Lampas-tips', text: 'Kevin tells you a day sooner which joint the Lampas want back, and for W 3.000 makes your next retake raid a quiet night.', hint: 'Not every Lampas loves his job. Wait till they get angry.' },
 ];
 const KAPING_ODDS_KROON = 1 / 2; // while a season of De Kroon runs
 const KAPING_ODDS = 1 / 3; // (design 2) a kaping on about 1 market day in 3; The Russian's price a crate is js/kaping.js TRUCKS fence (js/heist.js LOOT)
@@ -651,7 +651,7 @@ export function createEconomy(deps) {
     const sold = (c, ok) => (c.acct ? deps.onGroup && deps.onGroup(c.group, ok) : deps.onSale && deps.onSale(c.id, ok)); // a key account counts for its district's buurt
     const F = Array.isArray(e.first) ? e.first : [], fr = (c) => (F.includes(c.id) ? F.indexOf(c.id) : 9); // who Eddy put first is served first when a blend runs short (js/orders.js)
     for (const c of [...activeClients(), ...accounts()].sort((a, b) => fr(a) - fr(b))) { // the joints' clients, then the key accounts (gameplay audit T4)
-      const cb = blendFor(c);
+      const own = blendFor(c), sub = takesAlt(c) && blendOf(c.alt).kg >= 1 ? c.alt : null, cb = sub || own; // sub: none of their own blend, so they take the second choice for less
       if (deps.fresh && deps.fresh(c.id)) { rows.push({ name: c.name, note: 'new client: the first order goes out tonight', pay: 0 }); continue; } // won today, in Shooki's tour (js/tutorial.js)
       if (e.pause[c.id] > 0) { e.pause[c.id]--; if (!e.pause[c.id]) e.trust[c.id] = 30; rows.push({ name: c.name, note: e.pause[c.id] ? `buying from ${rivalOf(c)} for now` : 'willing to talk again tomorrow', pay: 0 }); continue; }
       let pp = c.acct ? pressOn(c) : null; const bomb0 = e.bombed && e.bombed[c.id]; // rival campaigns on a key account (gameplay audit T3)
@@ -665,12 +665,13 @@ export function createEconomy(deps) {
       } else {
         have.kg -= kg; if (have.kg <= 0) delete e.blends[cb]; else e.blends[cb] = have;
         const per = clientPrice(cb, have.q, c.id, null, guard) * (e.event && e.event.blend === cb ? e.event.pay : 1) * (pp ? pp.f : 1), up = vis(c.id, 'price') ? 1 + VISIT_PAY : 1; // a key account under a campaign pays less (T3)
-        let pay = Math.round(per * kg * up), note = kg < want ? `short ${want - kg} kg` : kg > want ? `on time, +${kg - want} kg on Eddy's visit` : 'on time'; const slow = !!(deps.lateOrder && deps.lateOrder(c.id)); if (slow) note = note === 'on time' ? 'came late: not packed when the koerier left' : `${note}, and late`; if (kg < want) { short++; shortKg += want - kg; }
+        let pay = Math.round(per * kg * up * (sub ? ALT_PAY : 1)), note = kg < want ? `short ${want - kg} kg` : kg > want ? `on time, +${kg - want} kg on Eddy's visit` : 'on time'; const slow = !!(deps.lateOrder && deps.lateOrder(c.id)); if (slow) note = note === 'on time' ? 'came late: not packed when the koerier left' : `${note}, and late`; if (kg < want) { short++; shortKg += want - kg; }
         if (pp && pp.f < 1) lost(pay / pp.f * (1 - pp.f));
         if (bomb0 && !guard) lost(pay / PRESSURE.bomb * (1 - PRESSURE.bomb));
         let gain = up > 1 ? pay - pay / up : Math.max(0, kg - want) * per;
         if (Math.round(have.q) < c.minQ && c.kind !== 'loyal') { pay = Math.round(pay / 2); gain /= 2; addTrust(c.id, -10); note = `"${pick(c.group === 'Den Kaas' ? COMPLAINTS_HAAG : COMPLAINTS)}" paid half`; }
-        else { addTrust(c.id, kg < want ? 0 : slow ? 1 : 4); if (kg >= want) addControl(c.id, 5); }
+        else { addTrust(c.id, kg < want ? 0 : slow || sub ? 1 : 4); if (kg >= want && !sub) addControl(c.id, 5); }
+        if (sub) note = `no ${BLENDS.find((x) => x.id === own).name}: took ${b.name} for ${Math.round((1 - ALT_PAY) * 100)}% less, ${note}`;
         seen(c.id, c.name, Math.max(0, kg - want), gain); pay = take(pay);
         if (c.kind === 'haggler' && Math.random() < 0.35 && !e.cards.some((x) => x.id === c.id)) { e.cards.push({ id: c.id, name: c.name, who: c.who, text: pick(HAGGLES), amount: pay }); note += ', wants to haggle'; pay = 0; }
         else if (c.kind === 'late' && e.terms[c.id] === 'cash') { pay = Math.round(pay * CREDIT.cash); note += ', paid cash (less)'; }
@@ -705,8 +706,12 @@ export function createEconomy(deps) {
     const e = ensure(), out = [...activeClients(), ...accounts()].filter((c) => !(e.pause[c.id] > 0) && !(c.acct && pressOn(c).poached)).map((c) => ({ id: c.id, name: c.name, kg: orderKg(c) }));
     return out;
   }
+  // while the crew mixes one blend a night a joint that wants another one got nothing at all: Kroketkade (Lams) missed every order from day 6 and fell four times in four weeks
+  // (playtest 2027-01-02). Now it takes its second choice, for less. today: the one blend of tonight's mix may still be its own
+  const takesAlt = (c, today = false) => mixMax() < 2 && !c.acct && !!c.alt && c.alt !== blendFor(c) && blendOf(blendFor(c)).kg < 1 && !(today && ensure().order === blendFor(c)) && blendOpen(BLENDS.find((x) => x.id === c.alt));
+  const buys = (c) => (takesAlt(c, true) ? c.alt : blendFor(c));
   // tonight's orders, a client a line (js/orders.js packs them during the day)
-  const orders = () => [...activeClients(), ...accounts()].filter((c) => !(ensure().pause[c.id] > 0) && !(c.acct && pressOn(c).poached)).map((c) => ({ id: c.id, name: c.name, group: c.group || '', blend: blendFor(c), kg: orderKg(c) })).filter((o) => o.kg > 0);
+  const orders = () => [...activeClients(), ...accounts()].filter((c) => !(ensure().pause[c.id] > 0) && !(c.acct && pressOn(c).poached)).map((c) => ({ id: c.id, name: c.name, group: c.group || '', blend: buys(c), kg: orderKg(c) })).filter((o) => o.kg > 0);
   function earnVisit() { const t = today(); if (t.plan === 'raid' || t.visit) return false; t.visit = { id: null }; if (deps.save) deps.save(); return true; } // the day's delivery run arrived
   function pickVisit(id, kind) { const t = today(); if (!t.visit || !visitTargets().some((x) => x.id === id)) return false; t.visit = { id, kind: kind === 'order' ? 'order' : 'price' }; if (deps.save) deps.save(); return true; }
   const addControl = (id, d) => { const e = ensure(); if (!NOT_TURF.includes(id) && !isAcct(id)) e.control[id] = clamp(controlOf(id) + d, 0, 100); };
@@ -852,6 +857,10 @@ export function createEconomy(deps) {
     }
     return out;
   }
+  const CALM = 7; // market days after a joint is won back: the Lampas leave that one alone, and take no other either (they only went for the next one: four in 22 days, playtest 2027-01-02)
+  const REST_HEAT = 79; // as angry as they get in that week: 80 takes a joint, 100 brings them to the warehouse
+  const resting = (ahead = 0) => Object.values(ensure().safe || {}).some((d) => d > ensure().day + ahead);
+  const calm = (id, ahead = 0) => (((ensure().safe || {})[id]) || 0) > ensure().day + ahead;
   function turf(rep) {
     const e = ensure(), out = rivals(rep ? (rep.paid || 0) + (rep.sales || 0) : 0), L = e.heat;
     if (state.act1) { L.lampas = 0; e.retaken = Object.fromEntries(Object.entries(e.retaken).filter(([, v]) => v && v.late)); e.turfNews = out; return out; } // Fort Pindasaus fell (js/levels/pindasausplein.js): the Lampas are finished
@@ -863,11 +872,13 @@ export function createEconomy(deps) {
     if (!e.knownOV) e.knownOV = ov.slice(); // an older save: what's already held doesn't spike the heat
     for (const id of ov) if (!e.knownOV.includes(id)) { e.knownOV.push(id); L.lampas += 10; }
     L.lampas = clamp(L.lampas + 2 * held.length + ov.length - 4 + (deps.heatBias ? deps.heatBias('lampas') : 0), 0, 100); // a buurt on Eddy's side cools it (js/buurtrep.js)
+    if (resting()) L.lampas = Math.min(L.lampas, REST_HEAT); // or they come for the warehouse instead
     const name = (id) => CLIENTS.find((c) => c.id === id).name;
-    if (L.lampas >= 40) { for (const id of held) if (!e.wh[id]) addControl(id, -5); if (!e.event) { const bl = pick(BLENDS.filter(blendOpen)); e.event = { id: 'pricewar', text: `The Lampas dump cheap ${bl.name} on your turf: clients pay 25% less for it today`, pay: 0.75, blend: bl.id }; } }
-    if (L.lampas >= 60 && held.length && Math.random() < 0.5) { const id = pick(held); addControl(id, -10); out.push(`Lampas thugs leaned on ${name(id)} (control -10).`); }
-    const weakest = held.slice().sort((a, b) => controlOf(a) - controlOf(b))[0];
-    if (weakest && (L.lampas >= 80 || controlOf(weakest) <= 0) && !Object.keys(e.retaken).length) { e.retaken[weakest] = true; e.lostOnce = true; L.lampas = clamp(L.lampas - 15, 0, 100); out.push(`They took ${name(weakest)} back! Set the route on the PC map (Wijs de weg) and kick the door in to retake it.`); }
+    const open = held.filter((id) => !calm(id)); // a joint just won back is left alone for a week: Kroketkade fell four times in four weeks, and winning joints back took 5 of 13 raids (playtest 2027-01-02)
+    if (L.lampas >= 40) { for (const id of open) if (!e.wh[id]) addControl(id, -5); if (!e.event) { const bl = pick(BLENDS.filter(blendOpen)); e.event = { id: 'pricewar', text: `The Lampas dump cheap ${bl.name} on your turf: clients pay 25% less for it today`, pay: 0.75, blend: bl.id }; } }
+    if (L.lampas >= 60 && open.length && Math.random() < 0.5) { const id = pick(open); addControl(id, -10); out.push(`Lampas thugs leaned on ${name(id)} (control -10).`); }
+    const weakest = open.slice().sort((a, b) => controlOf(a) - controlOf(b))[0];
+    if (weakest && !resting() && (L.lampas >= 80 || controlOf(weakest) <= 0) && !Object.keys(e.retaken).length) { e.retaken[weakest] = true; L.lampas = clamp(L.lampas - 15, 0, 100); out.push(`They took ${name(weakest)} back! Set the route on the PC map (Wijs de weg) and kick the door in to retake it.`); }
     if (L.lampas >= 100 && deps.siege && !e.siege) { e.siege = { faction: 'lampas', day: e.day }; L.lampas = 95; out.push('The Lampas are massing outside your warehouse. Go home and defend it, or let them take what they want.'); }
     else if (L.lampas >= 100 && !deps.siege) { const g = guarded(), keep = g ? 0.9 : 0.7; for (const k of Object.keys(e.stock)) { e.stock[k] = Math.floor(e.stock[k] * keep); if (!e.stock[k]) delete e.stock[k]; } L.lampas = 60; out.push(g ? 'They raided your warehouses, but your Naknik guard scared most of them off: 10% of the spice gone.' : 'They raided the warehouse and ran off with 30% of your spice.'); }
     e.turfNews = out;
@@ -885,19 +896,25 @@ export function createEconomy(deps) {
     return `${boost().keep < 1 ? 'The steel roller door held them up. ' : ''}${g ? 'They got in, but your Naknik guard saved most of it' : 'They ran off with some of your spice'}: ${Math.round((1 - keep) * 100)}% of the spice gone.`;
   }
   const siegeDue = () => ensure().siege;
-  function heatTomorrow() { const e = ensure(), held = ownedClients().filter((c) => !NOT_TURF.includes(c.id) && !e.retaken[c.id]).length; const ov = (deps.joints ? deps.joints() : []).filter((id) => LAMPAS_JOINTS.includes(id)), mine = ownedClients().filter((c) => !NOT_TURF.includes(c.id)), fresh = e.known ? mine.filter((c) => !e.known.includes(c.id)).length * 25 + ov.filter((id) => !(e.knownOV || ov).includes(id)).length * 10 : 0;
-    return clamp(e.heat.lampas + fresh + 2 * held + ov.length - 4 + (deps.heatBias ? deps.heatBias('lampas') : 0), 0, 100); } // the same sum as turf() tonight (it left out Oude Kaaswijk and a joint taken today)
-  // tonight they take a joint back (turf() above): which one, and what it costs to calm them down. For the goal card, until it happened once; after that only with Kevin's tips
-  function retakeDue() {
-    const e = ensure(); if (state.act1 || Object.keys(e.retaken).length || (e.lostOnce && !has('lampastips'))) return null;
-    const h1 = heatTomorrow(), w = ownedClients().filter((c) => !NOT_TURF.includes(c.id)).sort((a, b) => controlOf(a.id) - controlOf(b.id))[0];
-    return w && (h1 >= 80 || (h1 >= 60 && controlOf(w.id) <= 15)) ? { id: w.id, name: w.name, heat: Math.round(e.heat.lampas), cost: tributeCost() } : null;
+  function heatTomorrow(n = 1) { // n: nights from now
+    const e = ensure(), held = ownedClients().filter((c) => !NOT_TURF.includes(c.id) && !e.retaken[c.id]).length; const ov = (deps.joints ? deps.joints() : []).filter((id) => LAMPAS_JOINTS.includes(id)), mine = ownedClients().filter((c) => !NOT_TURF.includes(c.id)), fresh = e.known ? mine.filter((c) => !e.known.includes(c.id)).length * 25 + ov.filter((id) => !(e.knownOV || ov).includes(id)).length * 10 : 0;
+    return clamp(e.heat.lampas + fresh + n * (2 * held + ov.length - 4 + (deps.heatBias ? deps.heatBias('lampas') : 0)), 0, resting(n - 1) ? REST_HEAT : 100); } // the same sum as turf() tonight (it left out Oude Kaaswijk and a joint taken today)
+  // tonight they take a joint back (turf() above): which one, and what it costs to calm them down. For the goal card.
+  // ahead 1: tomorrow night, what Kevin knows a day sooner. short(id): this joint may miss its order tonight (js/pchelp.js)
+  const weakJoint = (ahead = 0, skip = []) => ownedClients().filter((c) => !skip.includes(c.id) && !NOT_TURF.includes(c.id) && !ensure().retaken[c.id] && !calm(c.id, ahead)).sort((a, b) => controlOf(a.id) - controlOf(b.id))[0] || null;
+  function retakeDue(ahead = 0, short = null) {
+    const e = ensure(); if (state.act1 || Object.keys(e.retaken).length || resting(ahead) || (ahead && !has('lampastips'))) return null;
+    const h1 = heatTomorrow(1 + ahead), w = weakJoint(ahead); if (!w) return null;
+    const drop = ((h1 >= 40 && !e.wh[w.id] ? 5 : 0) + (h1 >= 60 ? 10 : 0)) * (1 + ahead) + (short && short(w.id) ? 10 : 0); // the most it can lose by then
+    return h1 >= 80 || controlOf(w.id) <= drop ? { id: w.id, name: w.name, heat: Math.round(e.heat.lampas), cost: tributeCost() } : null;
   }
   const retakenJoints = () => ownedClients().filter((c) => ensure().retaken[c.id]).map((c) => c.name);
   function kevinTip() {
     const e = ensure(), h0 = e.heat.lampas, h1 = heatTomorrow();
     if (h1 >= 100) return 'They are coming for your warehouse tomorrow. Put a Naknik on guard.';
-    if (h1 >= 80 && !Object.keys(e.retaken).length) return 'The boss wants a joint back tomorrow. Your weakest one.';
+    const due = retakeDue(), due2 = !due && retakeDue(1);
+    if (due) return `The boss wants ${due.name} back tonight.`;
+    if (due2) return `The boss wants ${due2.name} back tomorrow night. You did not hear it from me.`;
     if (h1 >= 60 && h0 < 60) return 'Tomorrow they start leaning on your clients.';
     if (h1 >= 40 && h0 < 40) return 'Price war tomorrow. Cheap junk on your turf.';
     return h1 >= 40 ? 'Same as today. Angry, but nothing new.' : 'Quiet. The boss is at his mother\'s.';
@@ -1050,7 +1067,7 @@ export function createEconomy(deps) {
     if (raid.remix && !HAAG_JOINTS.includes(raid.id)) { const rf = NOSH_JOINTS.includes(raid.id) ? 'noshgey' : ABD_JOINTS.includes(raid.id) ? 'abdavissies' : PARA_JOINTS.includes(raid.id) ? 'paravim' : 'lampas'; e.heat[rf] = clamp((e.heat[rf] || 0) + (rf === 'lampas' ? 5 : -15), 0, 100); } // a show of force cools a rival
     answerRaid(raid.id);
     if (e.bombed && e.bombed[raid.id]) { delete e.bombed[raid.id]; if (deps.toast) deps.toast('REVIEWS FIXED', `After tonight, ${jointName(raid.id)} trends for the right reasons again: full pay.`, 3.5); }
-    if (e.retaken[raid.id]) { const late = e.retaken[raid.id].late; if (!late) e.wonBack = (e.wonBack | 0) + 1; delete e.retaken[raid.id]; e.control[raid.id] = 60; e.heat.lampas = clamp(e.heat.lampas - 30, 0, 100); if (deps.toast) deps.toast('TAKEN BACK', `${CLIENTS.find((c) => c.id === raid.id).name} is yours again.${late ? ' The Pand opens again.' : ' Lampas heat -30.'}`, 4); addRep(150); } // late: a Pand bezet after the finale (js/tegenzet.js)
+    if (e.retaken[raid.id]) { const late = e.retaken[raid.id].late; if (!late) e.wonBack = (e.wonBack | 0) + 1; delete e.retaken[raid.id]; e.control[raid.id] = 60; if (!late) { (e.safe = e.safe || {})[raid.id] = e.day + CALM + 1; delete e.pause[raid.id]; e.trust[raid.id] = Math.max(50, trustOf(raid.id)); } /* it buys again the same night (playtest 2027-01-02) */ e.heat.lampas = clamp(e.heat.lampas - 30, 0, 100); if (deps.toast) deps.toast('TAKEN BACK', `${CLIENTS.find((c) => c.id === raid.id).name} is yours again.${late ? ' The Pand opens again.' : ' Lampas heat -30, and they take nothing for a week.'}`, 4); addRep(150); } // late: a Pand bezet after the finale (js/tegenzet.js)
     for (const j of e.jobs || []) if (!j.done && (j.kind === 'stash' || j.kind === 'debt') && j.level === raid.id && raid.remix) finishJob(j); }
   // (design 2) the kaping's end (js/kaping.js result): the job is spent either way; crates are +100 rep and +10 heat, a truck that got away +5
   function kapingDone(n, day, k) {
@@ -1147,7 +1164,7 @@ export function createEconomy(deps) {
   // from the same shelves, so leaving any out said "You keep up" while they went home with nothing (review of #24). Willem buys from this too (T12).
   function wants() {
     const e = ensure(), want = {};
-    for (const c of [...activeClients(), ...accounts()]) if (!e.pause[c.id] && !(c.acct && pressOn(c).poached)) { const b = blendFor(c); want[b] = (want[b] || 0) + orderKg(c); }
+    for (const c of [...activeClients(), ...accounts()]) if (!e.pause[c.id] && !(c.acct && pressOn(c).poached)) { const b = buys(c); want[b] = (want[b] || 0) + orderKg(c); }
     if (e.phoneOrder) want.kip = (want.kip || 0) + e.phoneOrder.kg;
     if (deps.regularsKg) for (const [id, k] of Object.entries(deps.regularsKg() || {})) if (k > 0) want[id] = (want[id] || 0) + Math.round(k);
     if (deps.tenderKg) for (const [id, k] of Object.entries(deps.tenderKg() || {})) if (k > 0) want[id] = (want[id] || 0) + k; // tonight's tender kilos (js/contracten.js)
@@ -1471,5 +1488,5 @@ export function createEconomy(deps) {
   // Hakan's phone order (js/phone.js): Shooki brings it at the next market day
   function phoneOrder(kg) { const e = ensure(); e.phoneOrder = { kg, day: e.day }; e.phoneDay = e.day; if (deps.save) deps.save(); }
   const phoneQuote = (kg) => Math.round(clientPrice('kip', Math.max(1, blendOf('kip').q || 3), null) * kg * 1.15);
-  return { lampasHold, retakeDue, retakenJoints, scouting, raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, mixSeq, mixMax, chosen, bestMix, foremanPick, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, orderPlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, workWhy, campaignAhead, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, harbourFee, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, addTrust, rollDay, doJob, jobFor, driveDone, kapingDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, whShut, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, orders, COURIER_CUT, VISIT_PAY, VISIT_KG };
+  return { weakJoint, buys, lampasHold, retakeDue, retakenJoints, scouting, raidLeft, rank, rankCheck, salesDim, truckLate: (d) => !!(deps.truckLate && deps.truckLate(d)), weatherName: () => (deps.weatherName ? deps.weatherName() : 'Bad weather'), mixPlan, mixSeq, mixMax, chosen, bestMix, foremanPick, MIX2_RANK, accounts, wants, KEY_ACCOUNTS, orderKg, blendFor, buyRecipe, recipePlan, orderPlan, machinesOpen, sellMachine, machineCount, mcap, MACHINES, checkUnlocks, feat, FEAT_TEXT, MILESTONES, spoedTake, spoedBack, spoedPaid, SPOED_KLANTEN, dockIn, receive, REST_EVERY, restOK, restNext, rested, gradeLock, qtyLock, ingOpen: (g) => ingOpen(g, state), today, canRaid, raidWhy, workWhy, campaignAhead, NEXT_DAY, canDrive, startRaid, work, endDay, planLine, planHTML, planBind, order, inboundKg, orderRoom, expressCost, inboundHTML, ORDER_DAYS, EXPRESS, perNaknik, dayKg, helpKg, places, placesUsed, PLACE_KG, stockIn, space, wholesalePrice, phoneOrder, phoneQuote, siegeResult, siegeDue, harbourFee, INGREDIENTS, GRADES, BLENDS, STOCK_CAP, ensure, advance, update, price, buy, sell, unpackCrates, stockOf, stockTotal, mix, sellBlend, blendOf, deliver, settle, activeClients, trustOf, addTrust, rollDay, doJob, jobFor, driveDone, kapingDone, jobsHTML, jobsBind, turf, tribute, turfHTML, isRetaken, controlOf, buyMachine, installMachine, machinesHTML, machinesBind, buyWarehouse, hireAt, whNaknik, whShut, propertyHTML, propertyBind, cap, mixers, addRep, rankHTML, IDEAS, has, learn, rumour, forecast, kevinTip, bribeKevin, retakeMod, ideasHTML, blendOpen, html, bind, mixHTML, mixBind, reportHTML, reportBind, tributeCost, payFee, answerRaid, insistOdds, creditRisk, PRESSURE, CREDIT, earnVisit, pickVisit, visitTargets, orders, COURIER_CUT, VISIT_PAY, VISIT_KG };
 }

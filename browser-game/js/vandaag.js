@@ -21,7 +21,7 @@ function supply(c) {
   let tonight = b && E.blendOpen(b) && (E.mixers() || (E.helpKg && E.helpKg())) ? E.dayKg() : 0;
   if (tonight) for (const [id, w] of Object.entries(b.mix)) tonight = Math.min(tonight, Math.floor((E.GRADES.reduce((a, g) => a + E.stockOf(id, g.id), 0) + dock.filter((o) => o.id === id).reduce((a, o) => a + o.kg, 0)) * 10 / w));
   const many = !!(tonight && E.mixMax && E.mixMax() > 2 && E.chosen().length > 1), plan = many ? E.mixPlan(E.dayKg()) : null; if (many) tonight = plan.reduce((a, [, kg]) => a + kg, 0); // De Doseertoren: all of tonight's blends
-  const need = {}; for (const k of E.activeClients()) if (!(e.pause[k.id] > 0)) { const id = E.blendFor(k); need[id] = (need[id] || 0) + E.orderKg(k); }
+  const need = {}; for (const k of E.activeClients()) if (!(e.pause[k.id] > 0)) { const id = (E.buys || E.blendFor)(k); need[id] = (need[id] || 0) + E.orderKg(k); }
   let total = 0, can = 0; for (const [id, kg] of Object.entries(need)) { const have = Math.floor(E.blendOf(id).kg) + (plan ? (plan.find(([x]) => x.id === id) || [0, 0])[1] : b && id === b.id ? tonight : 0); total += kg; can += Math.min(kg, have); }
   return { tonight: Math.max(0, tonight), total, can, spare: total > 0 && can >= total };
 }
