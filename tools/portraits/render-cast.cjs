@@ -3,7 +3,7 @@
 // Needs Playwright (NODE_PATH or a local install).
 const path = require('path'), fs = require('fs');
 const { chromium } = require(process.env.PW || 'playwright');
-const { cast, CAST } = require('./cast.js');
+const { cast, CAST } = require('./cast.js'); require('./bazaar.js');
 const args = process.argv.slice(2), OUT = args.find((a) => !a.startsWith('--')) || path.join(__dirname, '../../browser-game/assets'), SHEET = args.includes('--sheet');
 const ONLY = (args.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean); // re-render just these, leave the other files alone
 (async () => {

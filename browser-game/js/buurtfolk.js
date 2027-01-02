@@ -9,9 +9,9 @@ import { BIZ } from './buurt.js';
 const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 export const mk = (o) => ({ tex: 512, skin: hex01(o.skin), hair: o.hair == null ? null : hex01(o.hair), hs: o.hs || 'normal', calm: o.calm ?? 0.8, smile: o.smile ?? 1, body: o.body || 'slim', B: { nowatch: !o.watch },
   ...(o.fem ? { fem: 1 } : {}), ...(o.beard != null ? { beard: hex01(o.beard), fluff: o.fluff ? 1 : 0 } : {}), ...(o.stubble ? { stubble: 1 } : {}), ...(o.stache ? { stache: 1 } : {}), ...(o.glasses ? { glasses: 1 } : {}),
-  ...(o.hat ? { hat: o.hat, hatC: hex01(o.hatC ?? 0x1a1a1a) } : {}), ...(o.watch ? { watch: 1 } : {}), ...(o.heels ? { heels: 1 } : {}), ...(o.skirt != null ? { skirt: hex01(o.skirt) } : {}), ...(o.robe ? { robe: o.robe } : {}),
+  ...(o.hat ? { hat: o.hat, hatC: hex01(o.hatC ?? 0x1a1a1a) } : {}), ...(o.watch ? { watch: 1 } : {}), ...(o.mouth ? { mouth: o.mouth } : {}), ...(o.iris != null ? { iris: hex01(o.iris) } : {}), ...(o.heels ? { heels: 1 } : {}), ...(o.skirt != null ? { skirt: hex01(o.skirt) } : {}), ...(o.robe ? { robe: o.robe } : {}),
   shirt: hex01(o.shirt), jacket: hex01(o.jacket ?? o.shirt), pants: hex01(o.pants), shoes: hex01(o.shoes ?? 0x1a1410), tee: 1,
-  shirtPaint: { shirt: rgb(o.shirt), pants: rgb(o.pants), skin: rgb(o.under ?? o.skin), belt: rgb(o.belt ?? 0x1a1410), vDepth: o.v ?? 1.4, chain: !!o.chain, sleeves: o.sleeves || 'long', buttons: !!o.buttons, ...(o.skirt != null ? { skirt: rgb(o.skirt) } : {}) } });
+  shirtPaint: { shirt: rgb(o.shirt), pants: rgb(o.pants), skin: rgb(o.under ?? o.skin), belt: rgb(o.belt ?? 0x1a1410), vDepth: o.v ?? 1.4, chain: !!o.chain, sleeves: o.sleeves || 'long', buttons: !!o.buttons, ...(o.apron != null ? { apron: true, apronC: rgb(o.apron) } : {}), ...(o.badge ? { badge: o.badge } : {}), ...(o.paint || {}), ...(o.skirt != null ? { skirt: rgb(o.skirt) } : {}) } });
 
 const looks = new Map();
 export const lookOf = (l) => (typeof l === 'string' ? LOOKS[l] : looks.get(l) || (looks.set(l, mk(l)), looks.get(l))); // js/kroonwie.js: a spec for mk(), or the name of a look that exists
