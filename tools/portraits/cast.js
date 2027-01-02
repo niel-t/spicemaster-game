@@ -361,7 +361,7 @@ Object.assign(CAST, {
 function cast(key, m, blink) {
   const c = CAST[key], H = HAIR[c.hair] || {}, id = key[0] + key.length;
   const shades = c.glasses === 'shades';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 320" width="256" height="320">${bg(id, c.tint)}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 320" width="256" height="320">${bg(id, c.tint)}${c.scene || ''}
   ${c.hoodBack ? scaleG(c.w, HOODBACK(c.hoodBack)) : ''}${H.back ? scaleG(c.w, H.back(c.hc)) : ''}
   ${(CLOTHES[c.clothes] || CLOTHES.collar)({ id, shade: c.shade })}
   ${NECK(c.shade)}
@@ -376,10 +376,10 @@ function cast(key, m, blink) {
   <ellipse cx="80" cy="190" rx="18" ry="11" fill="#ea7a6a" opacity=".38"/><ellipse cx="178" cy="192" rx="18" ry="11" fill="#ea7a6a" opacity=".38"/>
   ${c.nose === 'big' ? BIGNOSE(c.skin) : NOSE(c.skin)}
   <path d="M84 200 q-2 12 4 20 M172 200 q2 12 -4 20" stroke="${c.shade}" stroke-width="3" fill="none" stroke-linecap="round"/>
-  ${c.beard ? BEARD[c.beard](c.brd) : ''}${mouth(c.mouth, m)}
+  ${c.beard ? BEARD[c.beard](c.brd) : ''}${c.lips ? mouth(c.mouth, m).split(INK).join(c.lips) : mouth(c.mouth, m)}
   ${c.stache ? STACHE[c.stache](c.sc) : ''}
   ${c.extras.includes('hoops') ? EXTRA.hoops : ''}${c.extras.includes('beads') ? EXTRA.beads : ''}
   ${c.extras.filter((e) => !['stubble', 'wrinkles', 'hoops', 'beads'].includes(e)).map((e) => (e === 'peace' ? EXTRA.peace.replace('#f2c8a8', c.skin) : EXTRA[e])).join('')}
 </svg>`;
 }
-module.exports = { cast, CAST };
+module.exports = { cast, CAST, parts: { HAIR, HATS, BEARD, STACHE, CLOTHES, EXTRA, BODY, ST, INK } }; // bazaar.js adds the people of De Bazaar

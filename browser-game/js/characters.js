@@ -278,6 +278,9 @@ function charMaterial(map, cloth, mode, jig, bare) {
   return mat;
 }
 
+// a whole crowd on one painted sheet (js/drukte.js): the same paint and light, no skeleton, a colour per vertex
+export function sheetMaterial(map) { const m = charMaterial(map, false); m.vertexColors = true; return m; }
+
 // people far away as flat pictures (js/balkon.js): one instanced quad that turns to the camera round the vertical, its cell of the sheet
 // picked from how the person stands to the camera. Lit like the characters: the toon ramp, averaged over the side one sees
 let GRADP = null;
@@ -492,6 +495,8 @@ const handOff = [-1, 1].map((s) => {
 });
 const tmpM = new THREE.Matrix4(), headOff = new THREE.Matrix4().compose(new THREE.Vector3(0, 1.6, 0), new THREE.Quaternion(), new THREE.Vector3(0.75, 0.75, 0.75));
 
+// a name across the chest of an apron or a shirt (js/bazaar.js)
+export const chestText = (t, col, px = 24, Y = 1.26, X = 0) => (x, fx, ty) => { x.fillStyle = col; x.font = `900 ${px}px Arial`; x.textAlign = 'center'; x.fillText(t, fx(X), ty(Y)); };
 export function makePS2Person(look, opts = {}) {
   const root = new THREE.Group();
   const md = prepModel(look);
