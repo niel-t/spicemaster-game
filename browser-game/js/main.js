@@ -164,7 +164,7 @@ let roam = null; // js/roam.js, set up after the street and the economy
 let henk = null; // js/henk.js
 let rijkaart = null, tripPlan = null, dailyWanted = null, oofVeh = null, naad = null, seamSwap = false, sunYaw = 0; // (2026-12-09) js/naad.js; seamSwap: a van handed over at a seam (no parking checks); sunYaw: the sun turned with the network when it moved
 const HOME_NECK = { on: false, x: 250 }; // the kade runs on past the old roadworks into the Eddylaan (js/naad.js): its gate meets the kade here // (2026-11-30) the trip the map has set (OPEN DRIVE), the daily challenge a door should offer, the street Oofmobiel in the ride system
-let parkeren = null; // js/parkeren.js
+let vanRaid = false, vanWrong = { at: '', why: '' }, parkeren = null; // js/parkeren.js
 let scanauto = null; // js/scanauto.js
 let cjibPost = null; // js/cjibpost.js: CJIB letters and Kaasmeister
 let shoarmawijk = null; // js/shoarma.js
@@ -3134,7 +3134,7 @@ function skipHiddenMatrices() {
 // ------------------------------------------------------------------ save (localStorage, one versioned key)
 // Everything worth keeping lives in `state`; the world (sold junk, shutter, table, Naknikim, Freddy Sr. gone) is rebuilt from it on load.
 // Unknown fields in a save (from a newer build) are kept and written back untouched.
-registerSave(['orders', 'straat', 'scan', 'tender', 'naam', 'firstSale', 'voorraad', 'kaassan', 'kaaskorf', 'verhaal', 'potjes', 'schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'crewRota', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
+registerSave(['raidHelp', 'orders', 'straat', 'scan', 'tender', 'naam', 'firstSale', 'voorraad', 'kaassan', 'kaaskorf', 'verhaal', 'potjes', 'schaal', 'post', 'parkeer', 'cjib', 'shookiWires', 'lvlKeep', 'stations', 'top10', 'blokaas', 'blokaasRecept', 'inricht', 'koffie', 'vaste', 'introSeen', 'spoed', 'goed', 'step', 'money', 'table', 'naknik', 'mapSeen', 'kit', 'metRussian', 'raids', 'loan', 'metNabil', 'metSchmatzel', 'loot', 'spekbuurt', 'spekbuurtLootTaken', 'owned', 'lootTaken', 'district1', 'drives', 'ammo', 'pool', 'loadout', 'stash', 'econ', 'best', 'daily', 'act1', 'act2', 'act3', 'finale', 'paravim', 'rasCall', 'ngp', 'npcs', 'freddy', 'ws', 'van', 'crew', 'crewDay', 'crewRota', 'heists', 'hg', 'eddy', 'tins', 'tut', 'tips', 'loods', 'guide', 'activists', 'prod', 'sollis', 'cops', 'bills', 'winkels', 'buurtrep', 'vandaag', 'seenTabs', 'klok', 'stats', 'stam',
   // never saved before 2026-11-26 although their modules said so: gun shop buys, the weather and paper, Johan, the club, the buurt
   'mods', 'upg', 'nades', 'nadeSel', 'spares', 'gear', 'ruStock', 'weer', 'johan', 'club', 'dealer', 'buurt',
   // (2026-12-06) also never saved: Henk's texts and books, the once-a-day records (a reload no longer gives the day's
@@ -4416,6 +4416,11 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let incomeT = 0, lastStep = state.step, titleSkip = 0;
 let rafLast = 0, dtEase = 0, pauseKey = '', pauseDrew = 0;
 const earV = { x: 0, z: 0, px: 0, pz: 0 }; // how fast the listener moves (doppler, js/enginesound.js)
+// how the parked Oofmobiel stands, looked at once a second: in a raid the town's streets are gone, so the verdict from before it counts
+function lookAtVan() {
+  const v = parkeren && oofVeh && oof.visible && !oofVeh.B.on ? oofVeh : null, at = v ? `${v.B.x.toFixed(1)},${v.B.z.toFixed(1)},${v.B.h.toFixed(2)}` : '', j = v && parkeren.judgeV(v);
+  if (j) vanWrong = { at, why: !j.ok && !j.soft ? parkeren.whyOf(j.kind) || 'fout geparkeerd' : '' }; else if (at !== vanWrong.at) vanWrong = { at, why: '' }; // Eddy far away, the street not there: what it was
+}
 function tick(ts) {
   const held = isPaused() || !!(rijkaart && rijkaart.on); // the road map holds the drive like the pause menu does (js/rijkaart.js)
   autoQ.tick(performance.now(), held || state.step === 'title' || transit.busy); // frames behind a loading cover don't judge the quality
@@ -4530,9 +4535,10 @@ function tick(ts) {
   work.tick(dt);
   if (state.table) spiceInBowl.rotation.y += dt * (state.naknik ? 2 : 0);
   // a finished mission ends the market day (checked back in the hub, so the toast doesn't cover the results screen)
-  if (!mission.active && !state.inDialogue && econ.update() && !tutorial.active()) garage.afterMission(); // a mission ended: maybe a wheel clamp (not during Shooki's tour: nobody has explained a clamp yet)
+  if (mission.active) vanRaid = true;
+  else if (!state.inDialogue) { if (econ.update() && !tutorial.active()) garage.afterMission(vanWrong.why); vanRaid = false; } // a mission ended: maybe a wheel clamp, if the van stood wrong in town (not during Shooki's tour: nobody has explained a clamp yet)
   if (stations) stations.update(dt);
-  if (performance.now() >= progT) { progT = performance.now() + 1000; if (state.step === 'free' && !mission.active && !tripOn() && !state.inDialogue) { econ.checkUnlocks(); if (stations) { stations.apply(); const a = !toastQ.length && toastT <= 0 ? stations.announce() : null; if (a) toast(a.title, a.text, 7); } checkShookiWires(); } } // recipes, spices and stations open with the story
+  if (performance.now() >= progT) { progT = performance.now() + 1000; if (!vanRaid && state.step === 'free' && !mission.active) lookAtVan(); if (state.step === 'free' && !mission.active && !tripOn() && !state.inDialogue) { econ.checkUnlocks(); if (stations) { stations.apply(); const a = !toastQ.length && toastT <= 0 ? stations.announce() : null; if (a) toast(a.title, a.text, 7); } checkShookiWires(); } } // recipes, spices and stations open with the story
   if (state.step === 'free' && !mission.active) { const dp = document.getElementById('dayplan'), l = econ.planLine(); if (dp && dp.dataset.l !== l) { dp.dataset.l = l; dp.innerHTML = l; }
     const gl = wleven ? wleven.hud() : ''; let ge = document.getElementById('gunstline'); if (gl && dp && !ge) { ge = document.createElement('div'); ge.id = 'gunstline'; ge.className = 'zk-line'; dp.after(ge); } if (ge && ge.dataset.l !== gl) { ge.dataset.l = gl; ge.innerHTML = gl; ge.style.display = gl ? '' : 'none'; } } // keep today's plan line current, and a running Gunst under it (js/wijkleven.js)
   if (!mission.active) { garage.dayCheck(); const oops = crew.dayCheck(); if (oops) { const here = naknikim.filter((x, k) => x.visible && !crew.napping(k)); const who = here[Math.floor(Math.random() * here.length)]; if (who) { personBubble(who, oops, '#f2c14e'); spiceCloud(who.position); } } }

@@ -127,9 +127,9 @@ export function createGarage(deps) {
   // a mission in a level with a paid bay settles its own parking: no random clamp on top of it
   function parkingDone() { ensure().skipClamp = true; }
   // ---- parking fines: after a long time away on a mission, the van may come back clamped
-  function afterMission() {
-    const v = ensure(); if (v.skipClamp) { v.skipClamp = false; return; } if (v.clamp) return;
-    if (Math.random() < 0.22) { v.clamp = true; if (deps.toast) deps.toast('WIELKLEM!', 'You left the Oofmobiel on the pavement with the hazards on. There\'s a clamp on the front wheel.', 4.5); if (deps.save) deps.save(); }
+  function afterMission(wrong = '') { // wrong: how the van stood in town when the raid began, '' = properly (js/parkeren.js). It was 22% after any raid, wherever it stood, from day one (playtest 2027-01-02 #5)
+    const v = ensure(); if (v.skipClamp) { v.skipClamp = false; return; } if (v.clamp || !wrong || econ.ensure().day <= 7) return;
+    if (Math.random() < 0.22) { v.clamp = true; if (deps.toast) deps.toast('WIELKLEM!', `The Oofmobiel stood wrong the whole raid (${wrong}). There's a clamp on the front wheel.`, 4.5); if (deps.save) deps.save(); }
   }
   function unclamp(how, el) { // how: 'pay' | 'mo'
     const v = ensure(); if (!v.clamp) return true;
