@@ -2162,7 +2162,7 @@ export function initMission(ctx) {
   // overrides). In the quiet hours up to 40% of the ordinary crew stays away (bosses, specials and the backup car never
   // do); fewer kills also means a lower score and so less pay. Seeded per joint, so a restart gives the same floor.
   const DAY_BUSY = new Set(['kurkumaloods', 'paprikapakhuis', 'peperhaven', 'kaneelsilos', 'kardemomdok', 'komijnkade', 'kruidnagelkade', 'nootmuskade', 'saffraanpier', 'smokkelsloot', 'containerchaos', 'mayonaisemarkt', 'zaatarmarkt', 'dadelplein', 'avocadoakkers', 'quinoaplantage', 'speltpolder', 'glutenvrijegaarde']);
-  let TOD = null, CROWD = null;
+  let TOD = null, CROWD = null, THIN = 0; // THIN: men the help keeps away this try (soft2off)
   // Shooki's tour, the very first raid: one or two in each room (the level's own `tour` list) and no backup car, whatever the hour.
   // The quiet hours left five of the nine together in the prep room: harder than the second joint (playtest 2026-12-31 #2)
   function tourCrowd() {
@@ -2254,7 +2254,7 @@ export function initMission(ctx) {
     // glass and barrels come back
     for (const [k, q] of pristine.glass) { glass.set(k, q); G[q.z][q.x] = '%'; q.s.off = false; q.pane.visible = true; }
     for (const [k, b] of pristine.barrels) { if (!barrels.has(k)) root.add(b.g); barrels.set(k, b); G[b.z][b.x] = 'X'; b.s.off = false; }
-    const gone2 = soft2on() ? soft2off() : null; P.boomT = 0;
+    const gone2 = soft2on() ? soft2off() : null; THIN = gone2 ? gone2.size : 0; P.boomT = 0;
     for (const e of enemies) {
       const f = e.userData.foe, u = e.userData, i = enemies.indexOf(e);
       let [x, z, r, w] = f.spawn, off = done || !!VISIT;
@@ -3053,7 +3053,7 @@ export function initMission(ctx) {
         { k: 'home', t: 'Drive home with the haul', st: bank && !bag ? 'now' : 'next' }] }; }
     const S = [], total = R.foes || 1, left = alive().length + pendingN(), down = Math.max(0, total - left);
     const head = REMIX ? (REMIX.daily ? `DAILY · ${REMIX.m.name}` : REMIX.retake ? `TAKE IT BACK · ${area}` : `REMIX · ${REMIX.m.name}`) : R.revisit ? `${area} · YOURS` : `RAID · ${area}`;
-    const note = CROWD && !R.revisit && !REMIX ? (CROWD.k < 0.8 ? 'dun bezet: part of the crew is out' : CROWD.k > 0.95 ? 'volle bak: the whole crew is in' : '') : ''; // not rustig/druk: the threat pill said RUSTIG (now KALM), right beside it (playtest 2026-12-10 U7); a remix's name is already the crowd word: "RUSTIGE AVOND · volle bak" (playtest 2026-12-11 R9)
+    const note = CROWD && !R.revisit && !REMIX ? (CROWD.k < 0.8 || THIN ? 'dun bezet: part of the crew is out' : CROWD.k > 0.95 ? 'volle bak: the whole crew is in' : '') : ''; // not rustig/druk: the threat pill said RUSTIG (now KALM), right beside it (playtest 2026-12-10 U7); a remix's name is already the crowd word: "RUSTIGE AVOND · volle bak" (playtest 2026-12-11 R9)
     const crates = lootCrates.filter((l) => l.c.visible || (l.taken && (!REMIX || l.run))), taken = crates.filter((l) => l.taken).length; // a remix counts tonight's crates only: the ones it left out are "taken" (playtest 2026-12-12 R10)
     const fl = R.flee, out = { k: 'out', t: 'Back to the Oofmobiel (E)', st: R.cleared && !R.results ? 'now' : 'next', n: fl && fl.t > 0 ? `${Math.floor(fl.t / 60)}:${String(Math.ceil(fl.t) % 60).padStart(2, '0')}` : '', sub: fl ? (fl.t > 0 ? `Politie on its way: be gone in time for +W ${fl.bonus}` : 'The politie is here. Just drive.') : '', hot: !!(fl && fl.t > 0 && fl.t < 12) };
     if (R.revisit) {
