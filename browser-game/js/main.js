@@ -31,7 +31,7 @@ import { makeSloep, makeTourBoat, makeArk, makeBarge, rockBoat, PAL } from './bo
 import { signFace } from './livery.js'; // the warehouse sign follows the van's brand // shared van and street cars
 import { createNaad } from './naad.js'; // (2026-12-09) the seam: the snelweg network stitched onto the towns and the home kade, no loading card
 import { createRit } from './rit.js'; // every drive in the Oofmobiel, in 3D: the home street, then the ring road to the district
-import { createEconomy, rankGated, CLIENTS, BLENDS, NAK_BY_RANK } from './economy.js';
+import { createEconomy, ACT1_REP, rankGated, CLIENTS, BLENDS, NAK_BY_RANK } from './economy.js';
 import { createHeists } from './heist.js'; // Nachtklussen: the Plannenbord, tools and the fence
 import { createBazaar } from './bazaar.js'; // De Bazaar in Beverkaas, and the Voorspel with Pa
 import { createCrew } from './crew.js'; // the Naknikim as people: names, mood, errands
@@ -2365,7 +2365,7 @@ const kd = createKaasdows({ $, beep, programs: pcPrograms, afterIcons: (el, prog
   onOpenTab: (id) => { pcTab = id; renderPC(); }, onLogoff: () => closePC(),
   help: (tab) => { if (!(tab && tips.again('tab:' + tab))) kd.msg('Kaasdows Help', 'Click (or tap) an icon on the desktop, or pick a program from the green <b>start</b> button. The <b>×</b> closes a window, <b>_</b> tucks it away on the taskbar. Log off with the red button bottom-right, or <b>Esc</b>.'); } });
 pcHelp = createPcHelp({ kraak: () => (kraak ? kraak.todo() : null), kroon: () => (kroon ? kroon.todo() : null), kamer: () => (kamer ? kamer.todo() : null), haag: () => (denkaas ? denkaas.todo() : null), tegenzet: () => (tegenzet ? tegenzet.todo() : null), junkLeft: () => junkDefs.length - state.sold.size, potjes: () => potjes, naam: () => naam, tender: () => (contracten ? contracten.todo() : null), state, econ, willem: () => { if (!stations || !econ.feat('inkoop') || !(loods && loods.has('hal'))) return null; const k = stations.ensure().inkoop; return k.willem ? null : { pc: !!k.pc, cost: (k.pc ? 0 : INKOOP_PC_COST) + WILLEM_COST }; }, voorman: () => (stations ? stations.foremanAdvice() : null), foreman: () => !!(stations && stations.foreman()), // Willem de Inkoper not hired yet, once he can be (playtest 2026-12-10 T5)
-   open: (t) => { pcHelp.hideTip(); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
+   open: (t, sub) => { pcHelp.hideTip(); if (sub) pcnav.pick(t, sub); if (pcMode !== 'pc') return; if (!pcPrograms().some((p) => p.id === t)) { toast('NOT YET', `${(icons.find(([i]) => i === t) || [, , t])[2]} is not on your pc yet.`, 2); return; } kd.open(t); }, label: (t) => (icons.find(([i]) => i === t) || [, , t])[2], has: (t) => pcPrograms().some((p) => p.id === t) || (pcMode !== 'pc' && tabOpen(t)),
   bills: () => bills, garage: () => garage, loods: () => loods, nakRoom: () => ({ cap: nakCap(), home: loods.naknikCap() }), rank: () => { const r = econ.rank(); return { name: r.name, next: r.next ? r.next[1] : null, wait: r.wait ? r.wait.act : null, need: r.next ? Math.max(0, r.next[0] - Math.round(econ.ensure().rep)) : 0 }; }, newTabs: () => pcPrograms().filter((p) => p.isNew).map((p) => p.id), quiet: () => tutorial.active() });
 $('pcmedia').innerHTML = KD_ICONS.media; $('pcmedia').onclick = (e) => { e.stopPropagation(); kd.open('media'); }; // the tray note while music plays
 function openPC(tab = 'sell', mode = 'pc') { if (mission && mission.active) { toast(tab === 'map' ? 'NO MAP IN A RAID' : 'NOT DURING A RAID', 'Kaasdows waits at home. Finish the job or leave in the van.', 1.8); return; } // the PC opened under the raid HUD and closing it put the street objective back (playtest B2)
@@ -2613,10 +2613,11 @@ function onUnlock(o) { // js/economy.js checkUnlocks (Tristan 2026-11-29): a new
   } else if (o.spices.length) toast('NEW ON THE KRUIDENBEURS', nm(o.spices), 5);
   if (o.feats.length) toast('NEW ON YOUR PC', o.feats.map((f) => econ.FEAT_TEXT[f]).join('<br>'), 7);
 }
+const act1Rep = () => { const e = econ.ensure(); if (e.act1Rep) return false; e.act1Rep = 1; econ.addRep(ACT1_REP); return true; };
 function checkAct1() { // Fort Pindasaus has fallen: the Lampas are finished (no more Lampas heat, retakes or raids)
   if (state.act1 || !owns('pindasausplein') || (mission && mission.active)) return false;
-  state.act1 = true; addMoney(ACT1_BONUS, null, 'buit'); if (verhaal) verhaal.closing('lampas'); setTimeout(() => tips.show('potjesgoal'), 12000); // the money's goal from here on (gameplay audit T2)
-  toast('THE LAMPAS ARE FINISHED', `Oude Kaaswijk is yours. Bonus: W ${ACT1_BONUS.toLocaleString('nl-NL')}. No more Lampas heat. Next: the Noshgey Kariot on Hipsterheuvel.`, 8);
+  state.act1 = true; addMoney(ACT1_BONUS, null, 'buit'); act1Rep(); if (verhaal) verhaal.closing('lampas'); setTimeout(() => tips.show('potjesgoal'), 12000); // the money's goal from here on (gameplay audit T2)
+  toast('THE LAMPAS ARE FINISHED', `Oude Kaaswijk is yours. Bonus: W ${ACT1_BONUS.toLocaleString('nl-NL')} and +${ACT1_REP.toLocaleString('nl-NL')} reputation. No more Lampas heat. Next: the Noshgey Kariot on Hipsterheuvel.`, 8);
   [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'triangle', 0.06), i * 120));
   writeSave(); return true;
 }
@@ -3062,6 +3063,7 @@ function updateObjective() {
   if (['list', 'sell', 'hire', 'russian', 'free'].includes(state.step)) tips.show('step:' + state.step);
   if (state.step === 'free' && checkDistrict()) updateObjective();
   if (state.step === 'free' && checkAct1()) updateObjective();
+  if (state.step === 'free' && state.act1 && !state.act2 && rankNow() < 2 && act1Rep()) { toast('YOUR NAME GOES ROUND', `All of Kaasland talks about who finished the Lampas: <b>+${ACT1_REP.toLocaleString('nl-NL')} reputation</b>.`, 6); writeSave(); updateObjective(); } // a save from before the fall of the Lampas gave reputation, still waiting for the next chapter
   if (state.step === 'free' && checkAct2()) updateObjective();
   if (state.step === 'free' && checkAct3()) updateObjective();
   if (state.step === 'free' && checkPara()) updateObjective();
@@ -5070,7 +5072,7 @@ const STORY_CLOSE = {
     ['Freddy Sr.', 'Gerrit is in the river, holding on to a windmill sail and shouting for his lawyer. Let him shout.'], ['Freddy Sr.', 'Come here, jongen. Freddy\'s Rule Number One. The real one, the only one I never told you: family first. The rest is spice.'],
     ['Freddy Sr.', 'Now. A pita on the house. And then we mix De Gouden Mix together, you and me, like it should have been thirty years ago.']],
 };
-verhaal = createVerhaal({ actGate, openPC: (t) => openPC(t), hasHal: () => !!(loods && loods.has('hal')), state, econ, owns, rank: () => rankNow(), D1, LAMPAS, NOSH, ABD, PARA, FINAL, freddy: () => freddy, dialogue, toast, beep, save: () => writeSave(),
+verhaal = createVerhaal({ actGate, naam: () => naam, openPC: (t, sub) => { if (sub) pcnav.pick(t, sub); openPC(t); }, hasHal: () => !!(loods && loods.has('hal')), state, econ, owns, rank: () => rankNow(), D1, LAMPAS, NOSH, ABD, PARA, FINAL, freddy: () => freddy, dialogue, toast, beep, save: () => writeSave(),
   openMap: () => openPC('map'), route: (x, z, name) => { if (buurt) buurt.setPoint(x, z, name); },
   busy: () => state.step === 'title' || state.inDialogue || choiceOpen || state.inPC || pcShown() || mission.active || tripOn() || isPaused() || !!(phone && phone.isOpen) || !!(hub && hub.isOpen()),
   scene: (id) => STORY_SCENES[id] || null, closing: (id) => STORY_CLOSE[id] || null,

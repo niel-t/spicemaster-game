@@ -2,6 +2,7 @@
 // Spread into a level def: { ...NOSHGEY, id: ..., ... }.
 
 export const NOSHGEY = {
+  help: { first: 12 }, // at most this many men on the first visit, and Shooki's help after every death (js/mission.js soft2off)
   faction: 'NOSHGEY', factionName: 'Noshgey',
   foeHp: 2, // artisan body armour: every guard takes two hits (bosses one more)
   foeCap: 0xa9c46a,
